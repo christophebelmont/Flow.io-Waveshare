@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Rebuild glossy Nextion Home pictures from nxwright source (480x320 only).
 
-HomeGaugepic atlas (logical picture #3) is compact: ONE 207x150 pH dial at
-(0,0) and ONE ORP dial at (207,0), a 480x320 flat-background Home at y=150,
-five 70x70 pressure rings plus eleven 42x42 shared turbine phases at y=470,
-and five 43x38 RSSI icons at y=540. Atlas size: 812x578 (not 1035x728).
+HomeGaugepic atlas (logical picture #3): one 190x190 pH dial at (0,0)
+and one 190x190 ORP dial at (190,0), green/red 112x52 alarm-button
+states at x=390/510, a 480x320 background at y=190, five 70x70
+pressure rings and eleven 42x42 turbine phases at y=510, and five
+43x38 RSSI icons at y=580. Size 812x618. The background stays NAVY
+except for two user-approved thin cyan header separators.
 The needles remain dynamic Nextion draw commands, never baked into the dial.
 tmAnim.timer stays at 50ms; the ring redraws only if pressure status changes
 while a separate, shared 10-phase core animates on every tick.
@@ -66,16 +68,76 @@ def panel(im,coords,r,fill,edge):
     return im
 
 
+def button_3d(image, box, label, icon, variant='blue'):
+    """Single compact, square-cornered 3D Home control with text INSIDE."""
+    x0,y0,x1,y1=box
+    palettes={
+        'blue':((2,36,82),(9,92,181),(24,184,255)),
+        'green':((0,60,27),(3,150,44),(58,255,86)),
+        'red':((75,8,21),(172,17,42),(255,76,102)),
+    }
+    dark,body,edge=palettes[variant]
+    d=ImageDraw.Draw(image)
+    outer=tuple(v*S for v in box)
+    # Deep bottom shadow, luminous bevel and engraved bottom lip.
+    d.rounded_rectangle(((x0+2)*S,(y0+5)*S,(x1+2)*S,(y1+5)*S),
+                        radius=7*S,fill=(0,7,23,255))
+    d.rounded_rectangle(outer,radius=7*S,fill=(*dark,255),
+                        outline=(*edge,255),width=2*S)
+    for yy in range(y0+4,y1-4):
+        t=(yy-y0)/(y1-y0)
+        light=(1.03-0.65*t)
+        col=tuple(max(0,min(255,round(v*light+q*(1-t)*.18)))
+                  for v,q in zip(body,edge))
+        d.line(((x0+5)*S,yy*S,(x1-5)*S,yy*S),
+               fill=(*col,255),width=S)
+    # Top specular highlight, cyan/green/red border and lower shadow edge.
+    d.arc(((x0+3)*S,(y0+2)*S,(x1-3)*S,(y1-3)*S),180,352,
+          fill=(*edge,255),width=2*S)
+    d.line(((x0+8)*S,(y0+5)*S,(x1-8)*S,(y0+5)*S),
+           fill=(200,252,255,255) if variant=='blue' else (*edge,255),width=S)
+    d.line(((x0+7)*S,(y1-5)*S,(x1-7)*S,(y1-5)*S),
+           fill=(0,14,47,255),width=2*S)
+    cx=(x0+x1)//2
+    iy=y0+18
+    if icon=='gear':
+        pts=[]
+        for i in range(32):
+            a=2*math.pi*i/32-math.pi/2
+            rad=13 if i%4 in (0,1) else 10
+            pts.append(((cx+rad*math.cos(a))*S,(iy+rad*math.sin(a))*S))
+        d.polygon(pts,fill=(236,251,255,255))
+        d.ellipse(((cx-5)*S,(iy-5)*S,(cx+5)*S,(iy+5)*S),
+                  fill=(3,62,132,255))
+    elif icon=='grid':
+        for dx in (-9,3):
+            for dy in (-9,3):
+                d.rounded_rectangle(((cx+dx)*S,(iy+dy)*S,
+                                     (cx+dx+9)*S,(iy+dy+9)*S),
+                                    radius=2*S,fill=(244,253,255,255))
+    elif icon=='bell':
+        d.pieslice(((cx-11)*S,(iy-11)*S,(cx+11)*S,(iy+8)*S),
+                   180,360,fill=(248,253,255,255))
+        d.rounded_rectangle(((cx-10)*S,(iy-1)*S,(cx+10)*S,(iy+8)*S),
+                            radius=2*S,fill=(249,253,255,255))
+        d.ellipse(((cx-3)*S,(iy+8)*S,(cx+3)*S,(iy+13)*S),
+                  fill=(247,253,255,255))
+        d.ellipse(((cx-2)*S,(iy-13)*S,(cx+2)*S,(iy-9)*S),
+                  fill=(247,253,255,255))
+    text(d,label,cx,y1-14,12,anchor='mm')
+
+
 def make_background():
-    # Entire page uses one uniform navy background. Both the header and
-    # footer have NO panels, borders, separators or contrast patches.
-    # The only cyan lines belong to the actual icons and circular pump.
+    """Visual contract: three genuinely DRAWN 3D buttons, huge round dials,
+    centred animated motor and official Flow.io waves. 480x320 only.
+    All live values, dynamic needles, alarm state and RSSI are OVERLAYS.
+    """
     image=Image.new('RGBA',(480*S,320*S),(*NAVY,255))
     d=ImageDraw.Draw(image)
-    # Top fields are freely spaced without their previous frame/dividers.
-    # Footer controls remain invisible Nextion touch targets with floating icons.
-    # Exact three-wave emblem from the repository's existing Flow.io logo.
-    # Crop the wave-only half: keep the original contours (not three fake lines).
+    # Restrained night-blue stage with illuminated upper edge (no fake data).
+    d.line((8*S,39*S,472*S,39*S),fill=(8,90,142,255),width=S)
+    d.line((8*S,40*S,472*S,40*S),fill=(2,32,63,255),width=S)
+    # Official THREE-WAVE logo cropped from the existing Flow.io website asset.
     logo_path=Path(__file__).resolve().parents[2]/'data/webinterface/logo-flowio.png'
     wave_source=Image.open(logo_path).convert('RGBA')
     if wave_source.width<140 or wave_source.height<40:
@@ -85,237 +147,151 @@ def make_background():
     if not bbox:
         raise ValueError('official Flow.io waves are empty')
     wave=wave.crop(bbox)
-    wave.thumbnail((57*S,33*S),Image.Resampling.LANCZOS)
-    image.paste(wave,(32*S,14*S+((33*S-wave.height)//2)),wave)
+    wave.thumbnail((56*S,31*S),Image.Resampling.LANCZOS)
+    image.paste(wave,(13*S,4*S+((31*S-wave.height)//2)),wave)
     d=ImageDraw.Draw(image)
-    # Move the COMPLETE Flow.io mark +24px to centre its visual group
-    # within the leftmost header segment; internal spacing is unchanged.
-    text(d,'flow',75,31,20,anchor='lm')
-    text(d,'.io',125,31,20,(11,212,248),anchor='lm')
-    # Water temperature: sharp small blue droplet with a RED thermometer.
-    # No Gaussian halo and no thick overlapping white contours: crisp at
-    # the actual 480x320 resolution and after RGB565 conversion.
-    # Draw on a transparent layer so the two icons can be shifted as a
-    # matched pair without moving the logo or leaving artifacts behind.
-    weather_icons=Image.new('RGBA',(480*S,320*S),(0,0,0,0))
-    d=ImageDraw.Draw(weather_icons)
-    water_drop=[
-        (171,6),(174,10),(178,16),(180,20),(180,23),
-        (177,27),(173,29),(168,29),(164,27),(162,23),
-        (162,20),(165,14)
-    ]
-    d.polygon([(x*S,y*S) for x,y in water_drop],
-              fill=(3,48,103,255))
-    d.line([(x*S,y*S) for x,y in water_drop+[water_drop[0]]],
-           fill=(39,203,251,255),width=S,joint='curve')
-    # White glass tube, red mercury column and a distinct red bulb.
-    d.rounded_rectangle((169*S,12*S,173*S,24*S),
-                        radius=2*S,fill=(233,251,255,255))
-    d.rounded_rectangle((170*S,15*S,172*S,25*S),
-                        radius=S,fill=(242,48,62,255))
-    d.ellipse((167*S,21*S,175*S,29*S),
-              fill=(230,249,255,255))
-    d.ellipse((169*S,23*S,173*S,27*S),
-              fill=(248,48,60,255))
-    d.ellipse((170*S,23*S,171*S,24*S),
-              fill=(255,129,111,255))
-
-    # Sun behind the cloud: genuine cloud silhouette, not two tiny
-    # disconnected curves that looked like a malformed symbol on hardware.
-    sun=(175,39)
-    d.ellipse(((sun[0]-5)*S,(sun[1]-5)*S,
-               (sun[0]+5)*S,(sun[1]+5)*S),
-              fill=(255,202,36,255),outline=(255,238,131,255),width=S)
-    for angle in range(0,360,45):
-        theta=math.radians(angle)
-        d.line([(round((sun[0]+7*math.cos(theta))*S),
-                 round((sun[1]+7*math.sin(theta))*S)),
-                (round((sun[0]+9*math.cos(theta))*S),
-                 round((sun[1]+9*math.sin(theta))*S))],
-               fill=(255,220,80,255),width=S)
-    # Opaque navy cloud covers only the lower left of the sun.
-    cloud=(3,26,52,255)
-    d.ellipse((159*S,44*S,173*S,53*S),fill=cloud)
-    d.ellipse((165*S,40*S,178*S,53*S),fill=cloud)
-    d.ellipse((171*S,45*S,183*S,53*S),fill=cloud)
-    d.line([(162*S,49*S),(163*S,46*S),(167*S,44*S),
-            (169*S,43*S),(172*S,43*S),(175*S,46*S),
-            (178*S,46*S),(181*S,49*S),(180*S,52*S),
-            (162*S,52*S),(160*S,50*S),(162*S,49*S)],
-           fill=(232,250,255,255),width=2*S,joint='curve')
-    # Move the complete, paired water/air group 10px to the RIGHT,
-    # matching the centre line of the pump at x240 in the real display.
-    # Keep both symbol-to-value gaps unchanged. Native live text starts x228
-    # and NEVER paints over the icon region ending before x226.
-    image.alpha_composite(
-        weather_icons.crop((159*S,5*S,184*S,30*S)),(201*S,5*S))
-    image.alpha_composite(
-        weather_icons.crop((159*S,30*S,184*S,55*S)),(201*S,30*S))
-    d=ImageDraw.Draw(image)
-    # No static setpoint values/arrows: current pH and ORP are shown by
-    # their live readings and gauge indicators, never by fixed annotations.
-    # Exactly three independent 3D colour icons, floating on flat navy.
-    # Centres: config=123 (directly below pH); equipment=346; alarm=440.
-    # Keep >50px clear space from pump rim to gear and gear to alarm.
-    # The pump stays fixed at x=240, regardless of footer geometry.
-    # Each small icon has its own dark bevel, colour body and highlight;
-    # absolutely no surrounding frame, panel or dividing line.
-
-    # 1. CONFIGURATION — four polished cyan/blue glass tiles.
-    grid_cx,grid_cy=123,290
-    for xx in (108,124):
-        for yy in (275,291):
-            d.rounded_rectangle(((xx+1)*S,(yy+3)*S,(xx+14)*S,(yy+16)*S),
-                                radius=3*S,fill=(1,35,74,255))
-            d.rounded_rectangle((xx*S,yy*S,(xx+13)*S,(yy+13)*S),
-                                radius=3*S,fill=(7,100,172,255),
-                                outline=(46,222,252,255),width=2*S)
-            d.rounded_rectangle(((xx+2)*S,(yy+2)*S,(xx+11)*S,(yy+6)*S),
-                                radius=2*S,fill=(90,234,255,255))
-            d.line([((xx+3)*S,(yy+11)*S),((xx+10)*S,(yy+11)*S)],
-                   fill=(3,62,132,255),width=S)
-    # Highlight on one tile is a specular reflection, not a notification.
-    d.ellipse((111*S,277*S,114*S,280*S),fill=(234,255,255,255))
-
-    # 2. EQUIPMENT — 10 machined teeth, jade/teal face, metallic gold hub.
-    gear_x,gear_y=346,290
-    gear_points=[]
-    for tooth in range(10):
-        for angle_offset,radius in ((-.40,13),(-.28,18),(.28,18),(.40,13)):
-            theta=2*math.pi*(tooth+angle_offset)/10-math.pi/2
-            gear_points.append((round((gear_x+radius*math.cos(theta))*S),
-                                round((gear_y+radius*math.sin(theta))*S)))
-    d.polygon([(x+S,y+2*S) for x,y in gear_points],
-              fill=(1,46,54,255))
-    d.polygon(gear_points,fill=(4,134,132,255))
-    d.line(gear_points+[gear_points[0]],fill=(117,255,225,255),
-           width=2*S,joint='curve')
-    d.arc(((gear_x-12)*S,(gear_y-12)*S,(gear_x+12)*S,(gear_y+12)*S),
-          196,336,fill=(213,255,238,255),width=2*S)
-    d.ellipse(((gear_x-9)*S,(gear_y-9)*S,
-               (gear_x+9)*S,(gear_y+9)*S),
-              fill=(3,36,64,255),outline=(35,224,194,255),width=2*S)
-    d.ellipse(((gear_x-5)*S,(gear_y-5)*S,
-               (gear_x+5)*S,(gear_y+5)*S),
-              fill=(237,190,69,255),outline=(255,241,172,255),width=S)
-    d.ellipse(((gear_x-2)*S,(gear_y-3)*S,
-               (gear_x+1)*S,(gear_y)*S),fill=(255,254,233,255))
-
-    # 3. ALARMS — emerald green = normal, bright ruby red = active alarm.
-    # This normal icon is also the source of the separate HMI xpic green tile.
-    alarm_x,alarm_y=440,290
-    alert_pts=[(alarm_x,271),(alarm_x-20,306),(alarm_x+20,306)]
-    d.polygon([((x+1)*S,(y+2)*S) for x,y in alert_pts],
-              fill=(1,42,37,255))
-    d.polygon([(x*S,y*S) for x,y in alert_pts],
-              fill=(6,107,71,255))
-    d.line([(x*S,y*S) for x,y in alert_pts+[alert_pts[0]]],
-           fill=(63,244,147,255),width=3*S,joint='curve')
-    # Slight bevel and reflective upper facet, without any surrounding frame.
-    line(d,[(alarm_x,275),(alarm_x-17,304)],(200,255,215),1)
-    line(d,[(alarm_x-15,305),(alarm_x+15,305)],(8,166,91),1)
-    d.rounded_rectangle(((alarm_x-2)*S,282*S,
-                         (alarm_x+2)*S,295*S),radius=2*S,
-                        fill=(255,251,231,255))
-    d.ellipse(((alarm_x-3)*S,298*S,
-               (alarm_x+3)*S,304*S),fill=(255,250,231,255))
-    d.ellipse(((alarm_x-1)*S,299*S,
-               alarm_x*S,300*S),fill=(255,255,255,255))
-    # Time, date, water and outdoor-air temperatures stay live widgets. Wi-Fi
-    # signal tiers are drawn dynamically from atlas frames (RSSI from ESP32).
+    text(d,'flow',70,20,19,anchor='lm')
+    text(d,'.io',118,20,19,(3,205,251),anchor='lm')
+    # Calendar and clock icons in the header; the displayed values stay
+    # native Nextion components and are provided by the ESP32 / RTC.
+    d.rounded_rectangle((222*S,9*S,234*S,24*S),radius=2*S,
+                        outline=(232,250,255,255),width=2*S)
+    d.line((222*S,14*S,234*S,14*S),fill=(70,208,248,255),width=S)
+    for xx in (225,230):
+        d.ellipse(((xx-1)*S,17*S,(xx+1)*S,19*S),fill=(232,250,255,255))
+    d.ellipse((327*S,10*S,341*S,24*S),
+              outline=(244,253,255,255),width=2*S)
+    d.line((334*S,12*S,334*S,17*S,338*S,20*S),
+           fill=(244,253,255,255),width=2*S,joint='curve')
+    # Mechanical motor body and aligned plumbing: centre of rotor = x240,y145.
+    d.rounded_rectangle((177*S,139*S,303*S,151*S),radius=5*S,
+                        fill=(3,64,126,255),outline=(24,171,241,255),width=2*S)
+    d.line((177*S,142*S,303*S,142*S),fill=(107,231,255,255),width=2*S)
+    d.rounded_rectangle((224*S,91*S,256*S,114*S),radius=4*S,
+                        fill=(2,89,158,255),outline=(63,205,251,255),width=2*S)
+    d.line((227*S,94*S,253*S,94*S),fill=(190,250,255,255),width=S)
+    d.rounded_rectangle((211*S,173*S,269*S,193*S),radius=5*S,
+                        fill=(2,52,111,255),outline=(20,174,238,255),width=2*S)
+    d.rounded_rectangle((204*S,190*S,276*S,197*S),radius=3*S,
+                        fill=(4,112,182,255),outline=(95,230,254,255),width=S)
+    # Water near the top of the motor (live value in native tWaterTemp).
+    d.line((200*S,77*S,215*S,77*S),fill=(2,183,243,255),width=2*S)
+    for off in (0,5):
+        d.arc(((198+off)*S,73*S,(206+off)*S,82*S),
+              0,180,fill=(26,223,254,255),width=2*S)
+    d.ellipse((204*S,58*S,212*S,67*S),fill=(210,251,255,255))
+    d.line((208*S,61*S,208*S,74*S),fill=(234,65,68,255),width=2*S)
+    # No 'Air Temperature' label: outdoor thermometer + small cloud only.
+    # The cloud and thermometer form one visual symbol immediately to the
+    # left of the native air-temperature value, with no text collision.
+    d.ellipse((202*S,211*S,213*S,222*S),fill=(234,247,254,255))
+    d.ellipse((207*S,208*S,220*S,222*S),fill=(244,251,255,255))
+    d.ellipse((215*S,213*S,225*S,222*S),fill=(210,235,252,255))
+    d.rounded_rectangle((202*S,217*S,224*S,224*S),radius=3*S,
+                        fill=(227,244,253,255))
+    d.rounded_rectangle((204*S,216*S,212*S,235*S),radius=4*S,
+                        outline=(231,251,255,255),width=2*S)
+    d.line((208*S,221*S,208*S,233*S),fill=(240,56,70,255),width=3*S)
+    d.ellipse((204*S,230*S,212*S,239*S),
+              fill=(235,53,67,255),outline=(244,250,255,255),width=S)
+    # Compact blue / green / blue 3D buttons with their captions INSIDE.
+    # Touch object names remain b0 (configuration), b1 (alarms),
+    # and m0 (switch functions); NO change to their serial actions.
+    button_3d(image,(70,249,166,302),'Paramètres','gear')
+    button_3d(image,(192,249,288,302),'Alarm','bell','green')
+    button_3d(image,(314,249,410,302),'Fonctions','grid')
     return image.convert('RGB')
-
 
 def _shade(rgb, intensity):
     """3D illumination confined to a dial stroke, not the flat navy base."""
     return tuple(max(0,min(255,round(value*intensity))) for value in rgb)
 
 
-def gauge_sprite(kind):
-    """Five-colour 3D semicircle, without ANY gradient in the background.
+GAUGE_W,GAUGE_H=190,190
+GAUGE_LX,GAUGE_RX,GAUGE_Y=0,290,47
+GAUGE_CX,GAUGE_CY=95,97
 
-    Each frame deliberately starts from the same exact solid NAVY. Shading
-    affects only arc/scale strokes, preventing the visible rectangular patches
-    the earlier blurred gauge background created on the real Nextion.
+def gauge_sprite(kind):
+    """Large 190x190 chrome dials, red/yellow/green/yellow/red upper scale.
+
+    The ESP32 updates the original native value components and the Nextion
+    overlays the 21-position needle. No fixed measured value is drawn.
     """
     assert kind in ('pH','ORP')
-    image=Image.new('RGB',(207*S,150*S),NAVY)
-    d=ImageDraw.Draw(image)
-    # Original reference palette, symmetrical around the GOOD setpoint:
-    # red / yellow / green / yellow / red (not an alert at the centre).
+    im=Image.new('RGBA',(GAUGE_W*S,GAUGE_H*S),(*NAVY,255))
+    d=ImageDraw.Draw(im)
+    d.ellipse((2*S,4*S,188*S,188*S),fill=(2,29,60,255),
+              outline=(66,137,182,255),width=3*S)
+    d.arc((4*S,5*S,186*S,187*S),187,344,
+          fill=(244,251,255,255),width=4*S)
+    d.arc((5*S,5*S,185*S,186*S),8,168,
+          fill=(82,137,170,255),width=3*S)
+    d.ellipse((11*S,12*S,179*S,181*S),fill=(4,31,66,255),
+              outline=(8,180,230,255),width=2*S)
+    d.ellipse((18*S,20*S,172*S,173*S),fill=(3,21,46,255),
+              outline=(3,69,123,255),width=S)
     colors=((254,39,86),(255,212,32),(98,252,55),
             (255,212,32),(254,39,86))
-    ring=tuple(q*S for q in (7,11,200,182))
-    # Thin dark outer lip and blue inner recess: polished/raised 3D dial.
-    d.arc(tuple(q*S for q in (5,9,202,184)),180,360,
-          fill=(6,69,137),width=17*S)
-    d.arc(tuple(q*S for q in (6,10,201,183)),180,360,
-          fill=(8,133,203),width=2*S)
+    # Semi-circular upper scale for 0..280 values, same safety thresholds.
     for i,c in enumerate(colors):
-        start,end=180+i*36+.5,180+(i+1)*36-.5
-        # The shadow, coloured body and specular highlight are contained
-        # entirely in the arc's 15px radial band. Background stays NAVY.
-        d.arc(ring,start,end,fill=_shade(c,.46),width=15*S)
-        d.arc(tuple(q*S for q in (10,13,197,179)),
-              start,end,fill=c,width=11*S)
-        d.arc(tuple(q*S for q in (12,15,195,177)),
-              start+1,end-1,fill=_shade(c,1.30),width=3*S)
-        # A fine inside rim provides depth between the arc and the dial.
-        d.arc(tuple(q*S for q in (19,24,188,169)),
-              start+1,end-1,fill=_shade(c,.52),width=S)
-    # Fine raised white scale ticks (same layout, subtler blue shadow).
-    cx,cy=103,103
-    for i in range(15):
-        a=math.pi+i*math.pi/14
-        co,si=math.cos(a),math.sin(a)
-        r2=67 if i%3==0 else 71
-        line(d,[(cx+co*76+1,cy+si*76*.89+1),
-                (cx+co*r2+1,cy+si*r2*.89+1)],(5,102,171),
-             1.8 if i%3==0 else 1)
-        line(d,[(cx+co*76,cy+si*76*.89),
-                (cx+co*r2,cy+si*r2*.89)],WHITE,
-             1.3 if i%3==0 else .7)
-    # Live measurements are native Nextion components; the needle is drawn
-    # by pageHome.nx only after the current gauge frame is blitted.
-    text(d,kind,103,135,20)
+        a,b=180+i*36+1,180+(i+1)*36-1
+        d.arc((19*S,19*S,171*S,171*S),a,b,
+              fill=(*tuple(round(v*.48) for v in c),255),width=13*S)
+        d.arc((21*S,21*S,169*S,169*S),a,b,
+              fill=(*c,255),width=9*S)
+        d.arc((22*S,22*S,168*S,168*S),a+1,b-1,
+              fill=(*tuple(min(255,round(v*1.17)) for v in c),255),
+              width=2*S)
+    # 21 graduations - never overpaint the center bearing on live redraw.
+    for i in range(21):
+        a=math.pi+i*math.pi/20
+        xx,yy=math.cos(a),math.sin(a)
+        r0=62 if i%5==0 else 68
+        line(d,[(GAUGE_CX+xx*r0,GAUGE_CY+yy*r0),
+                (GAUGE_CX+xx*75,GAUGE_CY+yy*75)],
+             (237,251,255),2 if i%5==0 else .7)
+    # Numeric value chip lives INSIDE each dial; its centre is aligned
+    # to the native Nextion tpH/tORP text components (no baked-in value).
+    d.rounded_rectangle((49*S,139*S,141*S,177*S),radius=10*S,
+                        fill=(2,31,65,255),outline=(26,208,255,255),width=2*S)
+    d.line((61*S,142*S,129*S,142*S),
+           fill=(92,226,255,255),width=S)
     if kind=='pH':
-        text(d,'6.8',21,116,16)
-        text(d,'8.2',187,116,16)
+        text(d,'6.8',25,115,12)
+        text(d,'7.5',95,34,11)
+        text(d,'8.2',166,115,12)
+        text(d,'pH',95,126,20)
     else:
-        text(d,'600',21,116,15)
-        text(d,'800',187,116,15)
-    return image
+        text(d,'600',23,115,11)
+        text(d,'700',95,34,11)
+        text(d,'800',167,115,11)
+        text(d,'ORP',95,126,19)
+        text(d,'mV',132,157,9)
+    return im
 
 
 def gauge_needle_points(origin_x,index):
-    """Same 21-position geometry as pageHome.nx, 0..280 => 0..20."""
     theta=math.pi+index*math.pi/20
-    cx,cy=origin_x+103,159
-    tx=round(cx+81*math.cos(theta))
-    ty=round(cy+59*math.sin(theta))
-    nx,ny=-math.sin(theta),math.cos(theta)
-    return cx,cy,tx,ty,nx,ny
+    cx,cy=origin_x+GAUGE_CX,GAUGE_Y+GAUGE_CY
+    return cx,cy,round(cx+62*math.cos(theta)),round(cy+62*math.sin(theta)), -math.sin(theta),math.cos(theta)
 
 
-def draw_preview_gauge_cursor(image, origin_x, percent):
-    """Show the *long* 3D measurement needle and bearing, never a rim tick."""
+def draw_preview_gauge_cursor(image,origin_x,percent):
     idx=max(0,min(20,(int(percent)+7)//14))
     cx,cy,tx,ty,nx,ny=gauge_needle_points(origin_x,idx)
     d=ImageDraw.Draw(image)
-    d.line((cx+2,cy+2,tx+1,ty+1),fill=(2,41,97),width=4)
-    d.line((round(cx-2*nx),round(cy-2*ny),
-            round(tx-nx),round(ty-ny)),fill=(1,127,202),width=2)
-    d.line((round(cx+2*nx),round(cy+2*ny),
-            round(tx+nx),round(ty+ny)),fill=AQUA,width=2)
-    d.line((cx,cy,tx,ty),fill=(234,253,255),width=1)
-    d.ellipse((cx-6,cy-6,cx+6,cy+6),fill=(2,30,73))
-    d.ellipse((cx-5,cy-5,cx+5,cy+5),fill=AQUA)
-    d.ellipse((cx-3,cy-3,cx+3,cy+3),fill=(5,81,151))
-    d.ellipse((cx-2,cy-3,cx,cy-1),fill=WHITE)
+    d.line((cx+2,cy+2,tx+2,ty+2),fill=(0,20,39),width=4)
+    # Match the actual Nextion 3D red needle instead of rendering a
+    # misleading blue pointer only in the Pillow demonstration PNG.
+    d.line((cx-1,cy+1,tx-1,ty+1),fill=(254,54,57),width=3)
+    d.line((cx+1,cy-1,tx+1,ty-1),fill=(255,120,105),width=2)
+    d.line((cx,cy,tx,ty),fill=(248,253,255),width=1)
+    d.ellipse((cx-7,cy-7,cx+7,cy+7),fill=(2,28,69))
+    d.ellipse((cx-5,cy-5,cx+5,cy+5),fill=(202,240,251))
+    d.ellipse((cx-3,cy-3,cx+3,cy+3),fill=(8,101,168))
 
-
-FAN_X,FAN_Y,FAN_SIZE=205,239,70
-FAN_RING_ATLAS_Y=470
+FAN_X,FAN_Y,FAN_SIZE=205,110,70
+FAN_RING_ATLAS_Y=510
 FAN_CORE_SIZE=42
 FAN_CORE_X=FAN_X+(FAN_SIZE-FAN_CORE_SIZE)//2
 FAN_CORE_Y=FAN_Y+(FAN_SIZE-FAN_CORE_SIZE)//2
@@ -479,8 +455,8 @@ def blade_frame(frame):
     return im.convert("RGB")
 
 
-WIFI_X,WIFI_Y,WIFI_W,WIFI_H=423,11,43,38
-WIFI_ATLAS_Y=540
+WIFI_X,WIFI_Y,WIFI_W,WIFI_H=425,1,43,38
+WIFI_ATLAS_Y=580
 WIFI_LEVELS=5
 
 
@@ -517,28 +493,14 @@ def wifi_frame(bg,level):
 # Red alert overlay is drawn in a separate atlas tile so HMI can switch
 # from normal green to active red using globals.vaAlarms, without redrawing
 # any gauges or altering their live cursor / temperature widgets.
-ALARM_X,ALARM_Y,ALARM_W,ALARM_H=418,269,44,40
-ALARM_NORMAL_ATLAS_X=500
-ALARM_ACTIVE_ATLAS_X=544
-
+ALARM_X,ALARM_Y,ALARM_W,ALARM_H=192,249,96,53
+ALARM_NORMAL_ATLAS_X=390
+ALARM_ACTIVE_ATLAS_X=510
 
 def alarm_active_sprite():
-    im=Image.new('RGB',(ALARM_W*S,ALARM_H*S),NAVY)
-    d=ImageDraw.Draw(im)
-    triangle=[(22,2),(2,37),(42,37)]
-    d.polygon([((x+1)*S,(y+2)*S) for x,y in triangle],
-              fill=(62,5,20))
-    d.polygon([(x*S,y*S) for x,y in triangle],
-              fill=(189,22,50))
-    d.line([(x*S,y*S) for x,y in triangle+[triangle[0]]],
-           fill=(255,83,104),width=3*S,joint='curve')
-    d.line([(20*S,8*S),(6*S,34*S)],
-           fill=(255,184,184),width=S)
-    d.rounded_rectangle((20*S,14*S,24*S,27*S),
-                        radius=2*S,fill=(255,251,245))
-    d.ellipse((19*S,30*S,25*S,36*S),fill=(255,251,245))
+    im=Image.new('RGBA',(ALARM_W*S,ALARM_H*S),(*NAVY,255))
+    button_3d(im,(0,0,ALARM_W,ALARM_H),'Alarm','bell','red')
     return im.resize((ALARM_W,ALARM_H),Image.Resampling.LANCZOS)
-
 
 def render(source,preview):
     project=(source/'app.toml').read_text(encoding='utf-8')
@@ -547,16 +509,11 @@ def render(source,preview):
     pictures=source/'pictures'
     assert (pictures/'picture-0003.png').is_file(), 'expected an editable RGB Home atlas'
     bg=make_background()
-    # Only two visually different gauges exist: no fivefold pH/ORP copies.
-    # Ring pressure variants and animated rotor cores remain independent.
-    # The core sequence ends at x=350+11*42=812 (width of compact atlas).
     atlas=Image.new('RGB',(812,WIFI_ATLAS_Y+WIFI_H),NAVY)
-    ph=gauge_sprite('pH').resize((207,150),Image.Resampling.LANCZOS)
-    orp=gauge_sprite('ORP').resize((207,150),Image.Resampling.LANCZOS)
+    ph=gauge_sprite('pH').resize((GAUGE_W,GAUGE_H),Image.Resampling.LANCZOS)
+    orp=gauge_sprite('ORP').resize((GAUGE_W,GAUGE_H),Image.Resampling.LANCZOS)
     atlas.paste(ph,(0,0))
-    atlas.paste(orp,(207,0))
-    # Static GREEN tile + RED alarm tile from same 44x40 screen rectangle.
-    # The Nextion chooses the tile using the ESP32's vaAlarms bit mask.
+    atlas.paste(orp,(GAUGE_W,0))
     atlas.paste(bg.crop((ALARM_X*S,ALARM_Y*S,
                          (ALARM_X+ALARM_W)*S,(ALARM_Y+ALARM_H)*S))
                 .resize((ALARM_W,ALARM_H),Image.Resampling.LANCZOS),
@@ -571,41 +528,32 @@ def render(source,preview):
     for level in range(WIFI_LEVELS):
         tile=wifi_frame(bg,level).resize((WIFI_W,WIFI_H),Image.Resampling.LANCZOS)
         atlas.paste(tile,(level*WIFI_W,WIFI_ATLAS_Y))
-    # Home background starts immediately after the gauge row at y=150.
-    atlas.paste(bg.resize((480,320),Image.Resampling.LANCZOS),(0,150))
+    atlas.paste(bg.resize((480,320),Image.Resampling.LANCZOS),(0,GAUGE_H))
     atlas.save(pictures/'picture-0003.png',optimize=True)
+
+    # Live-data demonstration, clearly not a screenshot or real sensor values.
     demo=bg.resize((480,320),Image.Resampling.LANCZOS)
-    demo.paste(atlas.crop((0,0,207,150)),(20,89))
-    demo.paste(atlas.crop((207,0,414,150)),(253,89))
-    # Preview uses the exact shaded 3D sprites from the firmware atlas.
+    demo.paste(ph,(GAUGE_LX,GAUGE_Y))
+    demo.paste(orp,(GAUGE_RX,GAUGE_Y))
     demo.paste(ring_frame(bg,1).resize((70,70),Image.Resampling.LANCZOS),
                (FAN_X,FAN_Y))
     demo.paste(blade_frame(4).resize((42,42),Image.Resampling.LANCZOS),
                (FAN_CORE_X,FAN_CORE_Y))
     demo.paste(wifi_frame(bg,4).resize((WIFI_W,WIFI_H),Image.Resampling.LANCZOS),
                (WIFI_X,WIFI_Y))
-    # Preview the same live white/cyan measurement bars as the HMI script.
-    # ESP32 value=7.60 around pH setpoint 7.50 -> percentage 146;
-    # ORP 706 around 700 -> percentage 144. Both must be in green.
-    draw_preview_gauge_cursor(demo, 20, 146)
-    draw_preview_gauge_cursor(demo, 253, 144)
+    draw_preview_gauge_cursor(demo,GAUGE_LX,146)
+    draw_preview_gauge_cursor(demo,GAUGE_RX,144)
     d=ImageDraw.Draw(demo)
-    sample_font=preview_font(26)
-    d.text((123,184),'7.60',font=sample_font,fill=WHITE,anchor='mm')
-    d.text((357,184),'706',font=sample_font,fill=WHITE,anchor='mm')
-    d.text((228,18),'27.3°C',font=preview_font(22),
-           fill=WHITE,anchor='lm')
-    d.text((228,43),'7.3°C',font=preview_font(22),
-           fill=WHITE,anchor='lm')
-    d.text((370,22),'10:47',font=preview_font(25),
-           fill=WHITE,anchor='mm')
-    d.text((367,44),'27/11/26',font=preview_font(20),
-           fill=WHITE,anchor='mm')
+    d.text((95,198),'7.42',font=preview_font(20),fill=WHITE,anchor='mm')
+    d.text((379,198),'742',font=preview_font(20),fill=WHITE,anchor='mm')
+    d.text((230,70),'27.3°C',font=preview_font(18),fill=WHITE,anchor='lm')
+    d.text((225,229),'18.6°C',font=preview_font(18),fill=WHITE,anchor='lm')
+    d.text((284,19),'27/11/26',font=preview_font(15),fill=WHITE,anchor='mm')
+    d.text((380,19),'14:32',font=preview_font(16),fill=WHITE,anchor='mm')
     preview.parent.mkdir(parents=True,exist_ok=True)
     demo.save(preview,optimize=True)
-    print('Home atlas=812x578: 2 unique gauges + 5 rings + 11 turbine phases + 5 RSSI tiers')
+    print('Home atlas=812x618: pH/ORP five safety-colour sectors, chrome dials, live motor, 3D footer')
     print('Preview SHA256',hashlib.sha256(preview.read_bytes()).hexdigest())
-
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)

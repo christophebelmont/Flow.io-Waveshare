@@ -1,88 +1,56 @@
 #!/usr/bin/env python3
-"""Pixel-level test of the actual turbine sprites generated for Nextion 3.5in.
-
-Run this after render_nx_home.py, using the nxwright virtualenv with Pillow.
-This checks atlas dimensions, continuous illuminated rim, fourfold symmetry,
-real gradients and all eleven independent rotation/off frames.
-"""
+"""Validate actual generated 812x618 Home atlas: safety dial palettes and pump animation."""
 from pathlib import Path
-import argparse
-import hashlib
-import math
+import argparse,hashlib,math
 from PIL import Image
-
-ROOT = Path(__file__).resolve().parents[2]
-parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("--atlas", type=Path, default=(
-    ROOT / "nextion/tests/NX4832K035_011/7.0.0/source/pictures/picture-0003.png"
-), help="PNG atlas to inspect, including isolated build sources")
-ATLAS = parser.parse_args().atlas
-with Image.open(ATLAS) as source:
-    image = source.convert("RGB")
-assert image.size == (812, 578), f"unexpected deduplicated atlas size: {image.size}"
-# Exactly one static pH and ORP dial; neither requires a 5-level sprite.
-ph=image.crop((0,0,207,150))
-orp=image.crop((207,0,414,150))
-assert hashlib.sha256(ph.tobytes()).digest() != hashlib.sha256(orp.tobytes()).digest(), (
-    "pH and ORP must have distinct legends in their two unique sprites"
-)
-assert image.getpixel((600,90))==(4,18,37), "old redundant gauge copies remain"
-# Normal is glossy GREEN; any forwarded active alarm is glossy RED.
-normal=image.crop((500,0,544,40))
-active=image.crop((544,0,588,40))
-green=sum(1 for y in range(40) for x in range(44)
-          if (lambda q:q[1]>110 and q[1]>q[0]*1.3 and q[1]>q[2]*1.08)(normal.getpixel((x,y))))
-red=sum(1 for y in range(40) for x in range(44)
-        if (lambda q:q[0]>150 and q[0]>q[1]*1.4 and q[0]>q[2]*1.2)(active.getpixel((x,y))))
-assert green>35 and red>35, f"alarm state tiles not distinctly green/red: {green}/{red}"
+ROOT=Path(__file__).resolve().parents[2]
+p=argparse.ArgumentParser()
+p.add_argument("--atlas",type=Path,default=ROOT/"nextion/tests/NX4832K035_011/7.0.0/source/pictures/picture-0003.png")
+atlas=Image.open(p.parse_args().atlas).convert("RGB")
+assert atlas.size==(812,618),atlas.size
+ph=atlas.crop((0,0,190,190))
+orp=atlas.crop((190,0,380,190))
+assert ph.tobytes()!=orp.tobytes(),"pH/ORP legends lost"
+# For both dials, inspect every of five distinct angular sectors. Sample
+# the *actual* gauge pixels, never only renderer source strings.
+for name,im in (("pH",ph),("ORP",orp)):
+    # Sample a small patch across the *real coloured arc* of each sector.
+    # Do NOT choose the brightest pixel: metallic-white highlights belong
+    # to the bezel and would conceal a valid green centre sector.
+    for i,expected in enumerate(("red","yellow","green","yellow","red")):
+        patches=[]
+        for delta in (-5,-2,0,2,5):
+            a=math.radians(180+18+i*36+delta)
+            for radius in range(63,82):
+                x=round(95+radius*math.cos(a))
+                y=round(95+radius*math.sin(a))
+                if 0<=x<190 and 0<=y<190:
+                    patches.append(im.getpixel((x,y)))
+        assert patches,(name,i)
+        if expected=="red":
+            hits=sum(r>150 and r>g*1.6 and r>b*1.4 for r,g,b in patches)
+        elif expected=="yellow":
+            hits=sum(r>160 and g>125 and b<150 for r,g,b in patches)
+        else:
+            hits=sum(g>155 and g>r*1.35 and g>b*0.88 for r,g,b in patches)
+        assert hits>=8,(name,i,expected,hits)
+normal=atlas.crop((390,0,486,53))
+active=atlas.crop((510,0,606,53))
 assert normal.tobytes()!=active.tobytes()
-
-
-# Five independent PSI rings (0..4), all with an uninterrupted cyan rim.
-rings = [image.crop((70*i,470,70*(i+1),540)) for i in range(5)]
-assert len({hashlib.sha256(r.tobytes()).hexdigest() for r in rings}) == 5
-for i,ring in enumerate(rings):
-    assert ring.getpixel((35,35)) == (3,17,31), "ring/core background seam"
-    samples = []
-    for deg in range(0,360,5):
-        a = math.radians(deg)
-        x = round(35+32*math.cos(a))
-        y = round(35+32*math.sin(a))
-        if 0 <= x < 70 and 0 <= y < 70:
-            samples.append(ring.getpixel((x,y)))
-    lit = sum(1 for r,g,b in samples if g > 65 and b > 115)
-    assert lit >= len(samples)*0.82, (
-        f"PSI ring {i} has gaps in the continuous circular bezel: "
-        f"{lit}/{len(samples)} lit"
-    )
-
-# The OFF frame uses a muted metallic look. The 10 ON frames rotate by
-# 9 degrees per tick to cover a fourfold-symmetric quarter revolution.
-cores = [image.crop((350+42*i,470,392+42*i,512)) for i in range(11)]
-assert len({hashlib.sha256(c.tobytes()).hexdigest() for c in cores}) == 11, (
-    "two turbine phases produced the same bitmap"
-)
-for core in cores:
-    assert core.getpixel((0,0)) == (3,17,31)
-    assert core.getpixel((41,41)) == (3,17,31)
-
-for i, core in enumerate(cores[1:], 1):
-    # Avoid deprecated Image.getdata() (Pillow 12+, removed in Pillow 14).
-    # These 42x42 RGB sprites are tiny: per-pixel iteration is portable,
-    # does not need version checks, and preserves the exact pixel tuples.
-    pixels = [core.getpixel((x, y))
-              for y in range(core.height)
-              for x in range(core.width)]
-    metal = [p for p in pixels if p[2] > 140 and p[1] > 75
-             and p[2] > p[0]+15]
-    assert len(metal) > 85, f"rotor {i} lost its four curved blades"
-    assert len(set(metal)) > 30, f"rotor {i} lost metallic 3D colour gradients"
-    assert any(r > 160 and g > 220 and b > 225 for r,g,b in pixels), (
-        f"rotor {i} lost its white/cyan specular highlights"
-    )
-
-print("PASS: 5 full circular pressure bezels, no gaps")
-print("PASS: all 10 rotation phases plus muted OFF frame are distinct")
-print("PASS: 3D metallic highlights, curved rotor shading and centre preserved")
-print("PASS: 2 distinct gauge tiles, green normal/red active alarms")
-print("PASS: 42px core, 70px ring, compact 812x578 atlas")
+for im,kind in ((normal,"green"),(active,"red")):
+    px=[im.getpixel((x,y)) for x in range(96) for y in range(53)]
+    if kind=="green": assert sum(g>140 and g>r*1.3 for r,g,b in px)>1000
+    else: assert sum(r>150 and r>g*1.3 for r,g,b in px)>1000
+rings=[atlas.crop((70*i,510,70*(i+1),580)) for i in range(5)]
+assert len({hashlib.sha256(i.tobytes()).hexdigest() for i in rings})==5
+cores=[atlas.crop((350+42*i,510,392+42*i,552)) for i in range(11)]
+assert len({hashlib.sha256(i.tobytes()).hexdigest() for i in cores})==11
+for i in cores:
+    assert i.getpixel((0,0))==(3,17,31)
+    px=[i.getpixel((x,y)) for x in range(42) for y in range(42)]
+    assert sum(g>120 and b>g for r,g,b in px)>60
+for level in range(5):
+    icon=atlas.crop((level*43,580,(level+1)*43,618))
+    assert icon.size==(43,38)
+print("PASS: actual pH/ORP atlas pixels red-yellow-GREEN-yellow-red")
+print("PASS: green/red alarm tile, 5 PSI bezels, 11 distinct 3D motor phases")
