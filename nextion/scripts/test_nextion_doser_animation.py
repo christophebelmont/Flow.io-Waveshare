@@ -30,7 +30,7 @@ SRC=ROOT/'nextion/tests/NX4832K035_011/7.0.0/source'
 page=tomllib.loads((SRC/'pages/pageHome.page.toml').read_text(encoding='utf-8'))
 source=(SRC/'pages/pageHome.nx').read_text(encoding='utf-8')
 obj={i['name']:i for i in page['component']}
-assert (DOSER_X_LEFT,DOSER_X_RIGHT,DOSER_Y,DOSER_W,DOSER_H)==(9,411,238,60,58)
+assert (DOSER_X_LEFT,DOSER_X_RIGHT,DOSER_Y,DOSER_W,DOSER_H)==(0,420,238,60,58)
 assert (DOSER_ATLAS_Y,DOSER_ATLAS_H,DOSER_ATLAS_W,DOSER_FRAMES)==(618,58,600,5)
 assert [c['name'] for c in page['component'][-2:]]==['tAirTemp','vaDoseFrame']
 assert obj['vaDoseFrame']['val']==0 and obj['tmBlink']['tim']==300
@@ -40,6 +40,9 @@ assert (obj['m0']['x'],obj['m0']['y'])==(314,249)
 for doser_x in (DOSER_X_LEFT,DOSER_X_RIGHT):
     assert (doser_x+DOSER_W<=obj['b0']['x'] or doser_x>=obj['m0']['x']+obj['m0']['w'])
     assert DOSER_Y>=237 and DOSER_Y+DOSER_H<=320
+    # The two mini-pumps are now 10 px clear of each footer button.
+    assert (obj['b0']['x']-(DOSER_X_LEFT+DOSER_W))>=10
+    assert (DOSER_X_RIGHT-(obj['m0']['x']+obj['m0']['w']))>=10
 
 def event(name):
     m=re.search(r'(?ms)^on '+re.escape(name)+r':\n(.*?)(?=^on |\Z)',source)
@@ -57,8 +60,8 @@ assert 'vaDoseFrame.val+=1' in blink and 'vaDoseFrame.val%=4' in blink
 assert 'click bInjectUpdt,1' in blink
 assert 'globals.vaStates.val>>1' in inject and 'globals.vaStates.val>>2' in inject
 assert inject.count('sys1=sys1&1')==4
-assert 'xpic 9,238,60,58,sys0,618,HomeGaugepic' in inject
-assert 'xpic 411,238,60,58,sys0,618,HomeGaugepic' in inject
+assert 'xpic 0,238,60,58,sys0,618,HomeGaugepic' in inject
+assert 'xpic 420,238,60,58,sys0,618,HomeGaugepic' in inject
 assert 'sys0+=300' in inject and 'sys0*=60' in inject
 assert 'tpHInject.pco=' not in inject and 'tChlInject.pco=' not in inject
 assert 'tSWGRunning.pco=Green_Color' in inject and 'ErrorToggle==1' in inject
@@ -68,6 +71,6 @@ assert 'printh 23 03 60 09 01' in event('m1.down')
 # compiled 812x676 atlas by test_nextion_turbine_3d.py (Pillow available).
 assert 'for phase in range(DOSER_FRAMES):' in (ROOT/'nextion/scripts/render_nx_home.py').read_text()
 assert 'for blade in range(3):' in drawing
-assert 'if phase:' in drawing and 'route=[(23,21),(12,21),(9,12),(9,3)]' in drawing
+assert 'if phase:' in drawing and 'route=[(20,21),(18,21),(18,12),(18,3)]' in drawing
 print('PASS: real dosing state bits only; four independent 300ms rotor/pulse phases per injector')
 print('PASS: sprite rectangles fit outside all three footer touch targets')

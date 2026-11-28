@@ -210,3 +210,15 @@ réextrait avant promotion vers `dev`.
   pas uniquement des textes d'aperçu.
 - Contrôler le nouveau PNG de `pageHome` réellement compilé à 480×320,
   les états doseurs au repos/en injection et les valeurs RTC en réel.
+
+
+## Écartement des deux mini-doseuses (28 novembre 2026)
+
+- Seules les mini-pompes animées sont écartées horizontalement de 9 px vers
+  les bords, sans toucher à leurs dimensions 60×58 : pH `x=0`, ORP `x=420`,
+  toutes deux `y=238`. L'espace avec les boutons est désormais de 10 px.
+- Raccords de tuyaux maintenus aux mêmes points sur les jauges
+  (pH x=18, ORP x=462). Les parcours lumineux suivent les raccords.
+- Aucun redimensionnement ni déplacement des jauges, du carter central,
+  des pales, de la zone tactile, des boutons, du bandeau ou du Wi-Fi.
+- États d'injection et rafraîchissement existants inchangés.

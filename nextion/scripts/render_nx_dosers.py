@@ -11,8 +11,8 @@ import math
 from PIL import Image, ImageDraw, ImageFont
 
 NAVY = (4, 18, 37)
-DOSER_X_LEFT = 9
-DOSER_X_RIGHT = 411
+DOSER_X_LEFT = 0
+DOSER_X_RIGHT = 420
 DOSER_Y = 238
 DOSER_W = 60
 DOSER_H = 58
@@ -64,14 +64,16 @@ def _colors(kind):
 
 def _tube_path(d, side, col, bright=False):
     """From bottom of the gauge to the dosing pump without button overlap."""
-    path=[(27,0),(9,0),(9,21),(20,21)]
+    # The gauge outlet remains at absolute x=18 (pH) / 462 (ORP).
+    # Move only the two dosing motors outward 9 px, not their tube joints.
+    path=[(36,0),(18,0),(18,21),(20,21)]
     if side=='ORP':
         path=[(DOSER_W-x,y) for x,y in path]
     _line(d,path, (9,22,39), 7.5)
     _line(d,path, (151,166,168),5.5)   # silvery metal edge
     _line(d,path, col, 3.9 if bright else 3.3)
     _line(d,[(x,y-0.7) for x,y in path],(255,235,174) if side=='pH' else (255,192,154),0.8)
-    cx=9 if side=='pH' else 51
+    cx=18 if side=='pH' else 42
     _rect(d,(cx-4,9,cx+4,15),1.5,(205,213,216),(55,68,76),0.8)
     _line(d,[(cx-2,11),(cx+2,11)],(251,251,242),0.7)
 
@@ -138,7 +140,7 @@ def _paint_pump(base: Image.Image, kind: str, phase: int):
     # One illuminated particle travels from outlet to gauge.  No false motion
     # when the actual injection status bit is inactive (phase 0).
     if phase:
-        route=[(23,21),(12,21),(9,12),(9,3)]
+        route=[(20,21),(18,21),(18,12),(18,3)]
         if mirror:
             route=[(DOSER_W-x,y) for x,y in route]
         x,y=route[phase-1]

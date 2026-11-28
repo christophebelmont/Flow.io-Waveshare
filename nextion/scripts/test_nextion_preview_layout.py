@@ -70,8 +70,8 @@ assert count(425,2,468,40,green)>10
 # Visible miniature pH and ORP motors; not the historical green triangles.
 yellow=lambda r,g,b:r>135 and g>85 and b<155
 red=lambda r,g,b:r>125 and r>g*1.35 and b<165
-assert count(28,244,64,290,yellow)>65
-assert count(416,244,453,290,red)>45
+assert count(19,244,55,290,yellow)>65
+assert count(425,244,462,290,red)>45
 # All 60px-wide animated rectangles stay outside button x70..410.
 # Numeric text is demo-only; no false proof of real touch or sensor state.
 print("PASS: generated Home visually matches approved composition and 3 raised buttons")

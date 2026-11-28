@@ -509,7 +509,7 @@ on bInjectUpdt.down:
     sys0+=1
   }
   sys0*=60
-  xpic 9,238,60,58,sys0,618,HomeGaugepic
+  xpic 0,238,60,58,sys0,618,HomeGaugepic
   // Chlorine/ORP injection is independent (bit 2).
   sys1=globals.vaStates.val>>2
   sys1=sys1&1
@@ -521,7 +521,7 @@ on bInjectUpdt.down:
   }
   sys0*=60
   sys0+=300
-  xpic 411,238,60,58,sys0,618,HomeGaugepic
+  xpic 420,238,60,58,sys0,618,HomeGaugepic
   // Keep the original SWG automatic-mode and blink behaviour intact.
   sys1=globals.vaStates.val>>13   // SWG AutoMode
   sys1=sys1&1
