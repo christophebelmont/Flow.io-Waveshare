@@ -336,20 +336,23 @@ def make_background():
     # the right of the pool ladder. The last wave passes in front of its bulb.
     pool_icon_path=Path(__file__).resolve().parents[2]/'nextion/assets/flowio-water-temperature-asset.png'
     pool_icon=Image.open(pool_icon_path).convert('RGBA')
-    pool_icon=pool_icon.resize((40*S,34*S),Image.Resampling.LANCZOS)
-    image.alpha_composite(pool_icon,(181*S,53*S))
+    # Pool ladder/waves above the live value in a dedicated centre column.
+    # The gauge sprites begin at x=0..190 and x=290..480: keep the entire
+    # icon within 226..260 and leave y=76..101 for up to "99.9°C".
+    pool_icon=pool_icon.resize((27*S,22*S),Image.Resampling.LANCZOS)
+    image.alpha_composite(pool_icon,(226*S,46*S))
     d=ImageDraw.Draw(image)
-    d.rounded_rectangle((215*S,61*S,221*S,76*S),radius=3*S,
+    d.rounded_rectangle((251*S,51*S,255*S,63*S),radius=2*S,
                         fill=(239,250,255,255),
                         outline=(158,220,250,255),width=S)
-    d.ellipse((214*S,72*S,222*S,81*S),fill=(234,247,255,255),
+    d.ellipse((250*S,61*S,256*S,68*S),fill=(234,247,255,255),
               outline=(147,221,248,255),width=S)
-    d.line(((218*S),(65*S),(218*S),(76*S)),
-           fill=(246,58,66,255),width=2*S)
-    d.ellipse((216*S,75*S,220*S,79*S),fill=(248,57,64,255))
-    # Blue water running in front of the bottom of the small thermometer.
-    d.arc((209*S,75*S,226*S,84*S),195,348,
-          fill=(9,222,247,255),width=2*S)
+    d.line(((253*S),(54*S),(253*S),(63*S)),
+           fill=(246,58,66,255),width=S)
+    d.ellipse((252*S,64*S,255*S,67*S),fill=(248,57,64,255))
+    # Cyan wave in front of the red bulb, as on the approved asset.
+    d.arc((246*S,63*S,260*S,71*S),195,348,
+          fill=(9,222,247,255),width=S)
     # Compact blue / green / blue 3D buttons with their captions INSIDE.
     # Touch object names remain b0 (configuration), b1 (alarms),
     # and m0 (switch functions); NO change to their serial actions.
@@ -711,7 +714,9 @@ def render(source,preview):
     d=ImageDraw.Draw(demo)
     d.text((95,203),'7.42',font=preview_font(25),fill=WHITE,anchor='mm')
     d.text((385,203),'742',font=preview_font(25),fill=WHITE,anchor='mm')
-    d.text((229,70),'27.3°C',font=preview_font(23),fill=WHITE,anchor='lm')
+    # Stress-test the actual maximum transmitted value. The native field is
+    # centred at x=194..286, y=76..101 with 24 px Nextion font.
+    d.text((240,88),'99.9°C',font=preview_font(22),fill=WHITE,anchor='mm')
     d.text((115,19),'18.6°C',font=preview_font(20),fill=WHITE,anchor='lm')
     d.text((292,19),'28/11/26',font=preview_font(17),fill=WHITE,anchor='mm')
     d.text((380,19),'15:36',font=preview_font(18),fill=WHITE,anchor='mm')

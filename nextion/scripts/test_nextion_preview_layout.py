@@ -48,9 +48,12 @@ for cx,value,minimum,maximum in ((95,7.42,6.0,8.5),(385,742,550.0,850.0)):
     assert hits>=5, ("dynamic red needle missing",cx,hits)
 # Upper banner has only live air temperature (without T° ext:). The actual
 # pool ladder + cyan waves + red thermometer stay above the motor.
-assert count(181,54,224,87,lambda r,g,b:r>170 and g>170 and b>170)>10
-assert count(210,62,224,81,lambda r,g,b:r>160 and g<140)>3
-assert count(180,69,223,88,lambda r,g,b:g>140 and b>150)>25
+assert count(226,46,260,73,lambda r,g,b:r>170 and g>170 and b>170)>10
+assert count(249,52,258,69,lambda r,g,b:r>160 and g<140)>2
+assert count(226,56,260,73,lambda r,g,b:g>140 and b>150)>12
+# Render the longest supported 99.9°C, centred below the icon.
+# The strict geometry test checks the real Nextion text widget bounds.
+assert count(196,77,284,101,lambda r,g,b:r>195 and g>195 and b>195)>45
 # Empty gap under the motor is free of the old outdoor cloud.
 assert count(197,207,225,240,lambda r,g,b:r>200 and g>200 and b>200)<25
 # The top right signal indicator visibly reflects the green strong tier.
@@ -61,4 +64,4 @@ assert count(425,2,468,40,green)>10
 assert count(425,2,468,40,green)>10
 # Numeric text is demo-only; no false proof of real touch or sensor state.
 print("PASS: generated Home visually matches approved composition and 3 raised buttons")
-print("PASS: upper water icon, compact exterior-temperature header, lowered motor and live RSSI")
+print("PASS: 99.9C water readout below its icon, clear of ORP and pH, unchanged motor and Wi-Fi")

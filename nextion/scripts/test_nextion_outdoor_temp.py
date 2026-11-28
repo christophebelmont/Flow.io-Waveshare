@@ -14,9 +14,16 @@ assert obj["tAirTemp"]["vscope"]==obj["tWaterTemp"]["vscope"]==1
 # Live temperature components keep their old IDs and global data source.
 assert (obj["tAirTemp"]["x"],obj["tAirTemp"]["y"],obj["tAirTemp"]["w"])==(115,6,105)
 assert obj["tAirTemp"]["font"]=="Segoe24_MenuItems"
-assert (obj["tWaterTemp"]["x"],obj["tWaterTemp"]["y"])==(228,53)
-assert obj["tWaterTemp"]["font"]=="SegoeUI_28_B"
-assert obj["tWaterTemp"]["w"]>=96
+assert tuple(obj["tWaterTemp"][k] for k in ("x","y","w","h"))==(194,76,92,25)
+assert obj["tWaterTemp"]["font"]=="Segoe24_MenuItems"
+assert obj["tWaterTemp"]["xcen"]==obj["tWaterTemp"]["ycen"]==1
+# Both pH and ORP sprite footprints reach the full 47..237 height.
+# Prove that the maximum "99.9°C" will not enter either gauge or motor.
+water=obj["tWaterTemp"]
+assert 190<=water["x"] and water["x"]+water["w"]<=290
+assert water["y"]>=72 and water["y"]+water["h"]<=103
+assert len("99.9°C")<=water["txt_maxl"]
+assert water["x"]+water["w"]//2==240
 assert obj["tDate"]["x"]==244 and obj["tTime"]["x"]==345
 assert obj["tDate"]["y"]<=10 and obj["tTime"]["y"]<=10
 # No screenshot-only cloud: native air temperature is in header next to
@@ -33,9 +40,12 @@ assert "text(d,'T° ext:'" not in art
 assert "Outdoor: white cloud" not in art
 assert "pool_icon_path=" in art and "flowio-water-temperature-asset.png" in art
 assert "pool_icon=Image.open(pool_icon_path).convert('RGBA')" in art
-assert "image.alpha_composite(pool_icon,(181*S,53*S))" in art
-assert "d.line(((218*S),(65*S),(218*S),(76*S))" in art
-assert "d.arc((209*S,75*S,226*S,84*S)" in art
+assert "pool_icon=pool_icon.resize((27*S,22*S),Image.Resampling.LANCZOS)" in art
+assert "image.alpha_composite(pool_icon,(226*S,46*S))" in art
+assert "d.line(((253*S),(54*S),(253*S),(63*S))" in art
+assert "d.arc((246*S,63*S,260*S,71*S)" in art
+assert "d.text((240,88),'99.9°C'" in art
+assert "d.text((256,69),'27.3°C'" not in art
 assert "text(d,'flow',32,20,18" in art  # brand moved towards logo
 
 source=(BASE/"pages/pageHome.nx").read_text(encoding="utf-8")
@@ -43,4 +53,4 @@ assert "tWaterTemp.txt=globals.vaWaterTemp.txt" in source
 assert "tAirTemp.txt=globals.vaAirTemp.txt" in source
 assert "ref tWaterTemp" in source and "ref tAirTemp" in source
 print("PASS: live pool and outside temperatures retain existing ESP32 globals")
-print("PASS: compact header air temperature without T° ext: caption; pool ladder/waves + red thermometer")
+print("PASS: 99.9°C centred between both gauges, pool icon above, no overlay")
