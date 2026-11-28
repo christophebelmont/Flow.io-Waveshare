@@ -1,0 +1,49 @@
+#!/usr/bin/env python3
+"""Approved 480x320 Nextion 3.5" header geometry and cylindrical motor asset."""
+from pathlib import Path
+import hashlib
+import re
+import tomllib
+
+ROOT=Path(__file__).resolve().parents[2]
+SRC=ROOT/'nextion/tests/NX4832K035_011/7.0.0/source'
+page=tomllib.loads((SRC/'pages/pageHome.page.toml').read_text(encoding='utf-8'))
+obj={c['name']:c for c in page['component']}
+art=(ROOT/'nextion/scripts/render_nx_home.py').read_text(encoding='utf-8')
+asset=ROOT/'nextion/assets/flowio-approved-cylindrical-pump-carter.png'
+raw=asset.read_bytes()
+assert raw[:8]==b'\x89PNG\r\n\x1a\n'
+assert (int.from_bytes(raw[16:20],'big'),int.from_bytes(raw[20:24],'big'))==(114,108)
+assert hashlib.sha256(raw).hexdigest()=='f50639cc8a583c56319efc159b62e61145373ef0eddabbb1286c22bef14bdca3', 'approved source asset was changed'
+assert 'def draw_approved_cylindrical_pump(image):' in art
+assert "APPROVED_CASING_X,APPROVED_CASING_Y=183,105" in art
+assert 'draw_approved_cylindrical_pump(image)' in art
+assert 'def draw_colored_3d_pump_casing(image):' not in art, 'retired square chassis remains'
+assert 'APPROVED_CASING_W,APPROVED_CASING_H=114,108' in art
+# The signed/negative outside temperature must fit the native widget.
+air=obj['tAirTemp']
+assert tuple(air[k] for k in ('x','y','w','h'))==(145,6,77,27)
+assert air['font']=='SegoeUI_16'
+assert air['vscope']==1 and air['xcen']==0 and air['ycen']==1
+assert len('-12.5°C')<=air['txt_maxl']
+date=obj['tDate'];time=obj['tTime']
+assert tuple(date[k] for k in ('x','y','w','h'))==(230,6,95,27)
+assert tuple(time[k] for k in ('x','y','w','h'))==(336,6,72,27)
+assert date['xcen']==date['ycen']==time['xcen']==time['ycen']==1
+assert 110<air['x'] and air['x']+air['w']<date['x'] and date['x']+date['w']<time['x']
+assert time['x']+time['w']<425 # live RSSI sprite unchanged
+assert "image.paste(wave,(10*S," in art
+assert "text(d,'flow',42,20,18" in art
+assert "text(d,'.io',83,20,18" in art
+assert "d.text((146,19),'22.3°C'" in art
+assert "d.text((278,19),'28/11/26'" in art
+assert "d.text((372,19),'19:20'" in art
+# Exact original filtration interaction is not shifted by cosmetic repaint.
+m1=obj['m1']
+assert tuple(m1[k] for k in ('x','y','w','h'))==(205,122,70,70)
+nx=(SRC/'pages/pageHome.nx').read_text(encoding='utf-8')
+assert 'xpic 205,122,70,70' in nx and 'xpic 219,136,42,42' in nx
+assert 'printh 23 03 60 09 01' in nx
+assert 'globals.vaStates.val>>1' in nx and 'globals.vaStates.val>>2' in nx
+print('PASS: approved cylindrical carter asset is byte-exact and centred under unchanged 70x70 rotor')
+print('PASS: exterior temperature, date/time align evenly; logo and Wi-Fi remain clear')

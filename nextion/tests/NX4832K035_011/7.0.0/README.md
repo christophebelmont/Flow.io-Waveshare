@@ -197,3 +197,16 @@ réextrait avant promotion vers `dev`.
 - Sprites RGB565-ready de 60×58 pixels au bas de l'atlas (y 618..676).
   L'animation de la filtration, les trois boutons et le transport Nextion
   UART/UDP demeurent inchangés. Valider ON/OFF et réveil sur le vrai écran.
+
+
+## Correctif du design validé : carter et bandeau (28 novembre 2026)
+
+- Carrosserie cylindre inox/bronze issue du **PNG de référence approuvé**,
+  asset transparent RGB565-friendly `flowio-approved-cylindrical-pump-carter.png`.
+- Aucun déplacement des pales (toujours à `219,136,42,42`) ni de la zone
+  tactile de filtration `m1=(205,122,70,70)`.
+- Bandeau uniformisé : température extérieure `(145,6,77,27)`, date
+  `(230,6,95,27)`, heure `(336,6,72,27)`; positions des widgets live,
+  pas uniquement des textes d'aperçu.
+- Contrôler le nouveau PNG de `pageHome` réellement compilé à 480×320,
+  les états doseurs au repos/en injection et les valeurs RTC en réel.

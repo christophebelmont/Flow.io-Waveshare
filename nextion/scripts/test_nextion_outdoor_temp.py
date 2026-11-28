@@ -12,8 +12,8 @@ assert "vaAirTemp" in {c["name"] for c in globals["component"]}
 assert "vaWaterTemp" in {c["name"] for c in globals["component"]}
 assert obj["tAirTemp"]["vscope"]==obj["tWaterTemp"]["vscope"]==1
 # Live temperature components keep their old IDs and global data source.
-assert (obj["tAirTemp"]["x"],obj["tAirTemp"]["y"],obj["tAirTemp"]["w"])==(115,6,105)
-assert obj["tAirTemp"]["font"]=="Segoe24_MenuItems"
+assert (obj["tAirTemp"]["x"],obj["tAirTemp"]["y"],obj["tAirTemp"]["w"])==(145,6,77)
+assert obj["tAirTemp"]["font"]=="SegoeUI_16"
 assert tuple(obj["tWaterTemp"][k] for k in ("x","y","w","h"))==(194,76,92,25)
 assert obj["tWaterTemp"]["font"]=="Segoe24_MenuItems"
 assert obj["tWaterTemp"]["xcen"]==obj["tWaterTemp"]["ycen"]==1
@@ -24,7 +24,7 @@ assert 190<=water["x"] and water["x"]+water["w"]<=290
 assert water["y"]>=72 and water["y"]+water["h"]<=103
 assert len("99.9°C")<=water["txt_maxl"]
 assert water["x"]+water["w"]//2==240
-assert obj["tDate"]["x"]==244 and obj["tTime"]["x"]==345
+assert obj["tDate"]["x"]==230 and obj["tTime"]["x"]==336
 assert obj["tDate"]["y"]<=10 and obj["tTime"]["y"]<=10
 # No screenshot-only cloud: native air temperature is in header next to
 # the *actual* text, with no icon. User-supplied pool icon is committed
@@ -46,7 +46,7 @@ assert "d.line(((253*S),(54*S),(253*S),(63*S))" in art
 assert "d.arc((246*S,63*S,260*S,71*S)" in art
 assert "d.text((240,88),'99.9°C'" in art
 assert "d.text((256,69),'27.3°C'" not in art
-assert "text(d,'flow',32,20,18" in art  # brand moved towards logo
+assert "text(d,'flow',42,20,18" in art  # approved balanced header brand
 
 source=(BASE/"pages/pageHome.nx").read_text(encoding="utf-8")
 assert "tWaterTemp.txt=globals.vaWaterTemp.txt" in source

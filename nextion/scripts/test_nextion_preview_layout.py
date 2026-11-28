@@ -25,8 +25,13 @@ assert count(194,251,286,300,green)>250
 for left in (0,290):
     assert count(left+5,58,left+185,235,blue)>180
     assert count(left+30,60,left+160,100,green)>50
-# The motor at the centre, with a bright 70px circular bezel.
+# User-approved cylindrical motor, with bright 70px circular bezel.
 assert count(209,126,271,188,blue)>90
+# Real aluminium-and-bronze carter (not the retired angular 3D casting).
+metal=lambda r,g,b:r>120 and g>110 and abs(r-g)<50
+bronze=lambda r,g,b:r>105 and g>60 and b<120 and r>g*1.1
+assert count(198,118,282,207,metal)>300
+assert count(198,118,282,207,bronze)>60
 # The needles seen in this PNG must be RED, like the actual Nextion
 # line commands. The old cyan demonstration-only needle was misleading.
 # Validate red pixels following the real angled dynamic cursor in the

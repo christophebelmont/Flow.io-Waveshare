@@ -134,163 +134,24 @@ def button_3d(image, box, label, icon, variant='blue'):
     text(d,label,cx,y1-14,12,anchor='mm')
 
 
-def draw_colored_3d_pump_casing(image):
-    """Paint the approved industrial motor housing behind untouched 70x70 rotor.
+# This is the actual user-approved rounded stainless/bronze casing from the
+# 480x320 RGB565 mockup, not the retired square chassis. Crop: (183,105)
+# size 114x108. Masked/quantized PNG checked against its original byte SHA.
+APPROVED_CASING_X,APPROVED_CASING_Y=183,105
+APPROVED_CASING_W,APPROVED_CASING_H=114,108
 
-    Every highlight is deterministic RGB/RGB565-friendly artwork; the actual
-    animation ring and ten rotating cores are rendered separately by xpic.
-    Both rotor and native 70x70 hotspot remain at x205,y122.
-    The rest of the 480x320 background is not touched by this painter.
-    """
-    X, Y, W, H = 190, 100, 100, 114
-    art = Image.new('RGBA', (W*S, H*S), (*NAVY, 255))
+def draw_approved_cylindrical_pump(image):
+    asset=Path(__file__).resolve().parents[2]/'nextion/assets/flowio-approved-cylindrical-pump-carter.png'
+    assert asset.is_file(), f'missing approved pump sprite: {asset}'
+    carter=Image.open(asset).convert('RGBA')
+    assert carter.size==(APPROVED_CASING_W,APPROVED_CASING_H)
+    # The static carter is underneath the original ring/core xpic layers.
+    # Do NOT move the 70x70 touch target or the 42px rotating blades.
+    image.alpha_composite(
+        carter.resize((APPROVED_CASING_W*S,APPROVED_CASING_H*S),
+                      Image.Resampling.NEAREST),
+        (APPROVED_CASING_X*S,APPROVED_CASING_Y*S))
 
-    def rect(a, b, c, d):
-        return (round((a-X)*S), round((b-Y)*S),
-                round((c-X)*S), round((d-Y)*S))
-
-    def ellipse(a, b, c, d, fill, outline=None, width=1):
-        ImageDraw.Draw(art).ellipse(rect(a,b,c,d),fill=fill,
-                                   outline=outline,width=max(1,round(width*S)))
-
-    def ln(points, color, width=1):
-        ImageDraw.Draw(art).line(
-            [((x-X)*S,(y-Y)*S) for x,y in points], fill=color,
-            width=max(1,round(width*S)),joint='curve')
-
-    def polygon(points, fill, outline=None, width=1):
-        vertices=[((x-X)*S,(y-Y)*S) for x,y in points]
-        painter=ImageDraw.Draw(art)
-        painter.polygon(vertices,fill=fill)
-        if outline:
-            painter.line(vertices+[vertices[0]],fill=outline,
-                         width=max(1,round(width*S)),joint='curve')
-
-    def metal(a,b,c,d,r=0,stops=('#bdc6c7','#777e84','#30363d'),
-              edge='#c2c8ca',orient='v',gloss=True,edge_width=1):
-        """Mask-clipped 3D metal gradient with specular and recessed edges."""
-        nonlocal art
-        x0,y0,x1,y1=rect(a,b,c,d)
-        width,height=max(1,x1-x0+1),max(1,y1-y0+1)
-        mask=Image.new('L',(width,height),0)
-        md=ImageDraw.Draw(mask)
-        if r:
-            md.rounded_rectangle((0,0,width-1,height-1),
-                                 radius=r*S,fill=255)
-        else:
-            md.rectangle((0,0,width-1,height-1),fill=255)
-        colors=[tuple(int(s[i:i+2],16) for i in (1,3,5)) for s in stops]
-        gradient=Image.new('RGBA',(width,height),(0,0,0,0))
-        gd=ImageDraw.Draw(gradient)
-        extent=height if orient=='v' else width
-        for position in range(extent):
-            fraction=position/max(1,extent-1)*(len(colors)-1)
-            index=min(len(colors)-2,int(fraction))
-            blend=fraction-index
-            color=tuple(round(colors[index][j]*(1-blend)+
-                              colors[index+1][j]*blend) for j in range(3))
-            if orient=='v':
-                gd.line((0,position,width-1,position),fill=(*color,255))
-            else:
-                gd.line((position,0,position,height-1),fill=(*color,255))
-        art.paste(gradient,(x0,y0),mask)
-        painter=ImageDraw.Draw(art)
-        if edge:
-            painter.rounded_rectangle(
-                (x0,y0,x1,y1),radius=r*S if r else 0,
-                outline=edge,width=max(1,round(edge_width*S)))
-        if gloss and (c-a)>=7 and (d-b)>=5:
-            inset=round(max(r,2)*S)
-            painter.line((x0+inset,y0+round(2*S),
-                          x1-inset,y0+round(2*S)),
-                         fill='#f9f8eb',width=max(1,round(.6*S)))
-            painter.line((x0+inset,y1-round(1.6*S),
-                          x1-inset,y1-round(1.6*S)),
-                         fill='#25272d',width=max(1,round(.7*S)))
-
-    ambient=Image.new('RGBA',art.size,(0,0,0,0))
-    ImageDraw.Draw(ambient).ellipse(rect(199,114,282,202),
-                                    fill=(221,167,90,35))
-    art=Image.alpha_composite(
-        art,ambient.filter(ImageFilter.GaussianBlur(2.6*S)))
-
-    # Brushed stainless steel body: graphite shadows, pale aluminium highlights.
-    metal(199,116,281,200,12,('#d2d7d4','#889497','#464e56','#222a30'),
-          edge='#ccd2cb',edge_width=1.5)
-    metal(202,119,278,197,10,('#dddcd4','#a7adb0','#5b6971','#333a44'),
-          edge='#eff0dc')
-    ellipse(201,119,279,197,None,outline='#e3dbbf',width=.9)
-    ellipse(203,121,277,195,None,outline='#3a4651',width=.8)
-
-    # Satin-metal motor fins, dark graphite grooves and bronze end plate.
-    metal(261,130,289,192,6,('#c4c6be','#8e9390','#505c61','#2b323a'),
-          edge='#d8d6c6',edge_width=1.1)
-    metal(267,132,285,188,5,('#aaaead','#555d61','#303841'),
-          edge='#b6b9b4')
-    for yp in (138,146,154,162,170,178,186):
-        ln([(269,yp+1),(283,yp+1)],'#232a30',1.4)
-        ln([(269,yp),(282,yp)],'#d0d5ce',.7)
-        ln([(270,yp-1),(280,yp-1)],'#f8f2db',.45)
-    metal(278,136,283,181,1,('#e9c88f','#b57f4d','#634931'),
-          edge='#c7a46d',orient='v',gloss=False,edge_width=.5)
-
-    # Steel pipes, chrome flanges and champagne specular highlights.
-    for a,b in ((190,213),(267,290)):
-        metal(a,148,b,167,3,('#f5efdd','#9ea8ac','#465761'),
-              edge='#c9d1c9',edge_width=.8)
-        ln([(a+2,150),(b-2,150)],'#f5f3e8',.7)
-        ln([(a+2,165),(b-2,165)],'#333a41',.9)
-    for a,b in ((194,204),(276,286)):
-        metal(a,143,b,172,3,('#ecebdc','#b3bab7','#5c6569','#363a40'),
-              edge='#f3f0e2',orient='h',edge_width=.8)
-        ln([(a+2,146),(a+2,169)],'#fffaf0',.8)
-        ln([(b-2,145),(b-2,170)],'#252d37',1.0)
-
-    # Four small mounting ears and champagne/steel fasteners.
-    for points in (
-        [(199,129),(201,121),(209,115),(218,123),(216,130)],
-        [(262,123),(271,115),(279,121),(282,129),(275,131)],
-        [(199,184),(204,194),(212,200),(218,190),(216,183)],
-        [(263,190),(272,200),(279,194),(282,183),(274,182)],
-    ):
-        polygon(points,fill='#686e70',outline='#e0d9c0',width=.8)
-    for cx,cy in ((204,123),(276,123),(204,191),(276,191)):
-        ellipse(cx-3.1,cy-3.1,cx+3.1,cy+3.1,
-                fill='#41484b',outline='#d7d9d4',width=.8)
-        ellipse(cx-1.6,cy-1.7,cx+1.6,cy+1.5,
-                fill='#e8b16b',outline='#f4ddaa',width=.4)
-        ln([(cx-.8,cy),(cx+.8,cy)],'#745836',.5)
-
-    # Champagne-bronze priming tank and dark steel mounting foot.
-    metal(222,107,258,123,4,
-          ('#efd6a4','#bc915e','#755238','#433129'),
-          edge='#f2d89e')
-    metal(223,104,257,110,3,
-          ('#fff1cf','#d8b27b','#976c45'),
-          edge='#fff4d8',edge_width=.7)
-    metal(228,111,252,120,2,
-          ('#d1ae77','#9e7448','#4a423b'),
-          edge='#e7c894',edge_width=.6)
-    for xx in (226,254):
-        ellipse(xx-1.0,114.3,xx+1.0,116.3,fill='#f5cb91')
-    metal(214,185,266,205,5,
-          ('#bbbebc','#727e82','#373b42'),
-          edge='#c4cbc7')
-    metal(211,200,269,207,2,
-          ('#f4ecda','#abb4b2','#535b64'),
-          edge='#e1d6b8',edge_width=.7)
-    metal(207,205,273,211,2,
-          ('#c4c6c0','#767f81','#333940'),
-          edge='#c4c8c0',edge_width=.7)
-    ln([(211,206),(269,206)],'#f1eee1',.9)
-    ln([(210,210),(270,210)],'#282e36',.7)
-    for cx in (216,264):
-        ellipse(cx-1.5,207,cx+1.5,210,
-                fill='#caa274',outline='#492d25',width=.4)
-
-    # The 70x70 ring is NOT part of this static picture: ring_frame() and
-    # blade_frame() continue to draw over this casing using normal xpic.
-    image.alpha_composite(art,(X*S,Y*S))
 
 def make_background():
     """Visual contract: three genuinely DRAWN 3D buttons, huge round dials,
@@ -315,25 +176,14 @@ def make_background():
     # Compact only the logo to reserve room for air temperature alongside
     # the native date, time and the existing colour-coded Wi-Fi icon.
     wave.thumbnail((24*S,25*S),Image.Resampling.LANCZOS)
-    image.paste(wave,(7*S,7*S+((25*S-wave.height)//2)),wave)
+    image.paste(wave,(10*S,7*S+((25*S-wave.height)//2)),wave)
     d=ImageDraw.Draw(image)
-    text(d,'flow',32,20,18,anchor='lm')
-    text(d,'.io',73,20,18,(3,205,251),anchor='lm')
+    text(d,'flow',42,20,18,anchor='lm')
+    text(d,'.io',83,20,18,(3,205,251),anchor='lm')
     # Exterior temperature is a native live value, with no redundant caption.
     # RTC date, time and air temperature remain live native widgets.
-    # Mechanical motor body and aligned plumbing: centre of rotor = x240,y157.
-    d.rounded_rectangle((177*S,151*S,303*S,163*S),radius=5*S,
-                        fill=(3,64,126,255),outline=(24,171,241,255),width=2*S)
-    d.line((177*S,154*S,303*S,154*S),fill=(107,231,255,255),width=2*S)
-    d.rounded_rectangle((224*S,103*S,256*S,126*S),radius=4*S,
-                        fill=(2,89,158,255),outline=(63,205,251,255),width=2*S)
-    d.line((227*S,106*S,253*S,106*S),fill=(190,250,255,255),width=S)
-    d.rounded_rectangle((211*S,185*S,269*S,205*S),radius=5*S,
-                        fill=(2,52,111,255),outline=(20,174,238,255),width=2*S)
-    d.rounded_rectangle((204*S,202*S,276*S,209*S),radius=3*S,
-                        fill=(4,112,182,255),outline=(95,230,254,255),width=S)
-    # Approved multicolor 3D casing: keep rotor assets, xpic and touch fixed.
-    draw_colored_3d_pump_casing(image)
+    # Exact approved cylindrical stainless/bronze casting, not the retired square one.
+    draw_approved_cylindrical_pump(image)
     # Use the user's exact white ladder + cyan waves as pool-temperature
     # artwork. Add a tiny red mercury thermometer INSIDE the water, just to
     # the right of the pool ladder. The last wave passes in front of its bulb.
@@ -757,9 +607,9 @@ def render(source,preview):
     # Stress-test the actual maximum transmitted value. The native field is
     # centred at x=194..286, y=76..101 with 24 px Nextion font.
     d.text((240,88),'99.9°C',font=preview_font(22),fill=WHITE,anchor='mm')
-    d.text((115,19),'18.6°C',font=preview_font(20),fill=WHITE,anchor='lm')
-    d.text((292,19),'28/11/26',font=preview_font(17),fill=WHITE,anchor='mm')
-    d.text((380,19),'15:36',font=preview_font(18),fill=WHITE,anchor='mm')
+    d.text((146,19),'22.3°C',font=preview_font(16),fill=WHITE,anchor='lm')
+    d.text((278,19),'28/11/26',font=preview_font(17),fill=WHITE,anchor='mm')
+    d.text((372,19),'19:20',font=preview_font(18),fill=WHITE,anchor='mm')
     # Real atlas sprites in representative injection phases only.
     # Physical Nextion uses idle phase 0 unless actual state bits are ON.
     demo.paste(doser_frame(bg,'pH',2),(DOSER_X_LEFT,DOSER_Y))

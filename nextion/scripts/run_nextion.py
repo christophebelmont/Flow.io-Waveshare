@@ -143,6 +143,7 @@ def compile_nextion() -> None:
         "test_nextion_outdoor_temp.py",
         "test_nextion_footer_touch.py",
         "test_nextion_doser_animation.py",
+        "test_nextion_approved_home_layout.py",
     ):
         execute(sys.executable, str(ROOT / "nextion" / "scripts" / test_name))
     # Keep ESP32 RSSI packing and the Home atlas in sync during LOCAL builds,

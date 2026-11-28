@@ -101,3 +101,21 @@ Demander/relever immédiatement : commande exacte (`pio run` ou `pio run -e next
 - Source et tests : `render_nx_home.py`, `pageHome.page.toml`, `test_nextion_outdoor_temp.py`, `test_nextion_footer_touch.py`, `test_nextion_preview_layout.py`. Ne toucher ni à la commande du moteur, ni aux aiguilles/calibrations de jauge, ni au mode UART/UDP, ni aux écrans 5″/7″. Vérifier la prévisualisation **réellement générée**, la compilation HMI/TFT et la compatibilité firmware.
 
 - Contrôle complémentaire obligatoire : `test_nextion_doser_animation.py`, `test_nextion_turbine_3d.py` et `test_nextion_footer_touch.py` vérifient les 5 phases par doseur, les bits réels 1/2, le repos, le réveil et l’absence de chevauchement avec les boutons. Examiner les deux états dans le HMI/TFT réellement compilé ; les captures de simulation ne remplacent pas un test UART/UDP physique.
+
+
+## pageHome — carter cylindrique et bandeau équilibré (28 novembre 2026)
+
+- Le précédent carter rectangulaire est remplacé par le **carter métallique
+  cylindrique** réellement approuvé dans le PNG de référence en RGB565,
+  avec capot bleu turquoise, raccords métalliques et cerclage bronze.
+- Asset figé : `nextion/assets/flowio-approved-cylindrical-pump-carter.png`
+  (114×108 pixels, image source recadrée et détourée sans nouveau dessin).
+  Le rendu reste sous le rotor `x=205,y=122,70×70` et les pales `42×42`.
+- Bandeau haut : logo rapproché de la température, `tAirTemp` à
+  `(145,6,77,27)` en `SegoeUI_16`, date `(230,6,95,27)`, heure
+  `(336,6,72,27)`, icône RSSI inchangée. À éprouver avec valeurs réelles,
+  notamment date `28/11/26` et température `-12.5°C`.
+- Tous les IDs natifs, le runtime RS485/MQTT, les mini-pompes doseuses,
+  l'animation et la zone tactile de la filtration restent inchangés.
+- Le test `test_nextion_approved_home_layout.py` verrouille l'actif graphique
+  par SHA256 et le placement de l'ensemble des widgets de bandeau.
