@@ -71,15 +71,28 @@ assert 'printh 23 03 60 09 01' in event('m1.down')
 # compiled 812x676 atlas by test_nextion_turbine_3d.py (Pillow available).
 assert 'for phase in range(DOSER_FRAMES):' in (ROOT/'nextion/scripts/render_nx_home.py').read_text()
 assert 'for blade in range(3):' in drawing
-assert 'if phase:' in drawing and 'route=[(18,0),(7,5),(19,10),(7,15),(21,21)]' in drawing
-assert "(*c['flash'],130)" not in drawing  # prevent oversized white halo
 assert 'def draw_hose(d, path, kind, bright=False):' in drawing
-assert 'path=[(18,0),(7,5),(19,10),(7,15),(21,21)]' in drawing
-assert 'route=[(18,0),(7,5),(19,10),(7,15),(21,21)]' in drawing
-assert '_line(d,[(sx,sy),(ex,ey)],c[\'flash\'],4.6)' in drawing
-# Inactive sprites must not have moving pulse.
-assert 'if phase:' in drawing
-assert 'draw_hose(d,path,side,bright=bright)' in drawing
-assert '_line(d,path, (151,166,168),5.5)' not in drawing  # remove chrome staircase
-print('PASS: mirrored visible zigzag tubes and bright 300ms chase only when injecting')
+assert 'def hose_curve(kind):' in drawing
+assert 'def hose_tile_path(kind, screen_x, screen_y):' in drawing
+assert 'draw_hose(d,hose_tile_path(side,screen_x,DOSER_Y),side,bright=bright)' in drawing
+assert 'if 1<=phase<=2:' in drawing
+assert 'if phase:' not in drawing
+# The four phases must travel strictly UPWARD from a mini-pump to its gauge.
+pulses=static_constant(drawing,'HOSE_PULSES')
+assert len(pulses)==4
+assert [p[1] for p in pulses]==[256,246,231,217]
+assert all(pulses[i][1]>pulses[i+1][1] for i in range(3))
+assert all(0<=x<60 for x,y in pulses)
+assert 'xpic 12,211,32,26,12,164,HomeGaugepic' in inject
+assert 'xpic 436,211,32,26,336,164,HomeGaugepic' in inject
+assert 'if(vaDoseFrame.val==2)' in inject and 'if(vaDoseFrame.val==3)' in inject
+# Phase 1/2 is on the lower sprite, phase 3/4 on the upper native gauge.
+for line in ('cirs 18,231,3,65504','cirs 26,217,3,65504',
+             'cirs 462,231,3,65136','cirs 454,217,3,65136'):
+    assert line in inject,line
+assert 'if(vaDoseFrame.val==0)' not in inject
+assert 'if(vaDoseFrame.val==1)' not in inject
+assert "(*c['flash'],130)" not in drawing
+assert '_line(d,path, (151,166,168),5.5)' not in drawing
+print('PASS: 4 phase points traverse both entire mirrored serpentines from PUMP to GAUGE')
 print('PASS: sprite rectangles fit outside all three footer touch targets')

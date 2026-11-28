@@ -267,3 +267,27 @@ réextrait avant promotion vers `dev`.
 - Espacement symétrique : 14px entre boutons et **22px entre chacun des
   doseurs et le bouton voisin** ; images de doseuses, tuyaux, carter
   cylindrique, valeurs pH/ORP et animations inchangés.
+
+
+## Serpentins doseurs arrondis, 4 phases sur toute la longueur (28 novembre 2026)
+
+- Les tuyaux pH jaune et ORP rouge-orangé forment des serpentins à
+  **zigzags arrondis** (courbes Catmull-Rom), strictement symétriques.
+  Les deux éléments graphiques de chaque tuyau utilisent les **mêmes
+  points échantillonnés** ; la jonction jauge/doseur à y=237/238 reste
+  raccordée y compris après un rafraîchissement de jauge et un réveil.
+- Sens **mini-pompe → jauge**, identique pour les deux produits.
+  Quatre impulsions, toutes les 300 ms : deux près de la mini-doseuse
+  (y256, y246 dans les cinq sprites existants), puis deux près de la jauge
+  (y231, y217, par commandes Nextion `cirs`). Les impulsions parcourent
+  **tout le tuyau**, avec de plus grands bonds entre les phases.
+- Les parties supérieures sont restaurées depuis les atlas existants avant
+  chaque impulsion, évitant les points fantômes. Les deux bits d'injection
+  réels (pH bit 1, ORP bit 2) conditionnent les animations indépendamment.
+- **Aucune image supplémentaire** dans l'atlas (toujours 812×676), aucune
+  modification de composants, IDs, coordonnées des boutons/mini-pompes,
+  géométrie des cadrans, UART local ni transport Nextion UDP distant.
+- Validation : tests statiques du sens des quatre phases, des commandes
+  natives pH/ORP et du clignotement OFF, puis test des pixels des deux
+  impulsions basses sur le véritable atlas compilé. Sur matériel, confirmer
+  les quatre bonds et l'absence de scintillement après mise en veille.

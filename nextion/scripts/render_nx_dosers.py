@@ -79,14 +79,60 @@ def draw_hose(d, path, kind, bright=False):
     _line(d,path,color,2.7)
 
 
+# One sampled round serpentine from the miniature pump to the gauge.
+# All locations are absolute 480x320 screen coordinates. The two xpic
+# tiles clip the same path on opposite sides of the y=237/238 seam.
+# ORP mirrors the pH route horizontally; existing widgets never move.
+HOSE_NODES = (
+    (35,213), (20,219), (29,224), (18,231), (18,237),
+    (18,240), (7,245), (19,251), (9,255), (21,259),
+)
+# Temporal order: mini-pump -> gauge (DECREASING y).
+# Tick 0/1: lower sprite, tick 2/3: upper native drawing.
+HOSE_PULSES = ((14,256), (10,246), (18,231), (26,217))
+
+
+def hose_curve(kind):
+    """Catmull-Rom interpolation smooths all the zigzag turns."""
+    if kind not in ('pH','ORP'):
+        raise ValueError(kind)
+    pts=HOSE_NODES
+    result=[]
+    for i in range(len(pts)-1):
+        p0=pts[max(0,i-1)]
+        p1=pts[i]
+        p2=pts[i+1]
+        p3=pts[min(len(pts)-1,i+2)]
+        for tick in range(10):
+            t=tick/10.0
+            def cubic(dim):
+                a=p0[dim];b=p1[dim];c=p2[dim];d=p3[dim]
+                return .5*((2*b)+(-a+c)*t+
+                           (2*a-5*b+4*c-d)*t*t+
+                           (-a+3*b-3*c+d)*t*t*t)
+            x,y=cubic(0),cubic(1)
+            result.append((480-x if kind=='ORP' else x,y))
+    x,y=pts[-1]
+    result.append((480-x if kind=='ORP' else x,y))
+    return result
+
+
+def hose_pulse(kind, phase):
+    """Shared four-stage pulse sequence (1..4), pump toward the gauge."""
+    if kind not in ('pH','ORP') or not (1<=phase<=4):
+        raise ValueError((kind,phase))
+    x,y=HOSE_PULSES[phase-1]
+    return (480-x if kind=='ORP' else x,y)
+
+
+def hose_tile_path(kind, screen_x, screen_y):
+    return [(x-screen_x,y-screen_y) for x,y in hose_curve(kind)]
+
+
 def _tube_path(d, side, col, bright=False):
-    """Visible five-point zigzag, joined at unchanged gauge/pump ports."""
-    # The 20-pixel hose fits in the existing 60x58 doseur sprite. Keep all
-    # footer button hitboxes, dosing machine bodies and UART/UDP IDs intact.
-    path=[(18,0),(7,5),(19,10),(7,15),(21,21)]
-    if side=='ORP':
-        path=[(DOSER_W-x,y) for x,y in path]
-    draw_hose(d,path,side,bright=bright)
+    """The lower curved hose segment is clipped to the 60x58 doseur tile."""
+    screen_x=DOSER_X_LEFT if side=='pH' else DOSER_X_RIGHT
+    draw_hose(d,hose_tile_path(side,screen_x,DOSER_Y),side,bright=bright)
 
 def _paint_pump(base: Image.Image, kind: str, phase: int):
     """Return one independent 60x58 frame, already composited on the base."""
@@ -148,23 +194,17 @@ def _paint_pump(base: Image.Image, kind: str, phase: int):
            fill=(246,252,255),stroke_width=S,
            stroke_fill=(5,25,48))
 
-    # A bright travelling 6-pixel streak moves along each zigzag segment.
-    # This is deliberately much more conspicuous at native 480x320 than
-    # the previous subpixel dot on a nearly vertical tube.
-    # Zero-phase = completely static and dark; mode auto alone does nothing.
-    if phase:
-        route=[(18,0),(7,5),(19,10),(7,15),(21,21)]
-        if mirror:
-            route=[(DOSER_W-x,y) for x,y in route]
-        x0,y0=route[phase-1]
-        x1,y1=route[phase]
-        # Highlight the middle part of one full zigzag segment per frame.
-        sx,sy=x0*.33+x1*.67,y0*.33+y1*.67
-        ex,ey=x0*.67+x1*.33,y0*.67+y1*.33
-        _line(d,[(sx,sy),(ex,ey)],c['flash'],4.6)
-        mx,my=(sx+ex)/2,(sy+ey)/2
-        _ellipse(d,(mx-2.5,my-2.5,mx+2.5,my+2.5),(*c['flash'],255))
-        _ellipse(d,(mx-1.0,my-1.0,mx+1.0,my+1.0),(255,255,242,255))
+    # Four stages for the ENTIRE serpentine without more atlas frames:
+    # phase 1/2 = lower hose from the pump upwards (sprite highlight);
+    # phase 3/4 = upper hose toward the gauge (native Nextion circles).
+    # Inactive = phase 0: a completely stationary rotor and no pulse.
+    if 1<=phase<=2:
+        screen_x=DOSER_X_LEFT if kind=='pH' else DOSER_X_RIGHT
+        x,y=hose_pulse(kind,phase)
+        x-=screen_x
+        y-=DOSER_Y
+        _ellipse(d,(x-3.1,y-3.1,x+3.1,y+3.1),(*c['flash'],255))
+        _ellipse(d,(x-1.3,y-1.3,x+1.3,y+1.3),(255,255,242,255))
     return im.convert('RGB').resize((DOSER_W,DOSER_H),
                                    Image.Resampling.LANCZOS)
 

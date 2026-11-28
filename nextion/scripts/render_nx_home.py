@@ -21,7 +21,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 from render_nx_dosers import (DOSER_ATLAS_Y, DOSER_ATLAS_H, DOSER_FRAMES,
     DOSER_W, DOSER_H, DOSER_X_LEFT, DOSER_X_RIGHT, DOSER_Y,
-    doser_frame, atlas_x, draw_hose)
+    doser_frame, atlas_x, draw_hose, hose_curve, hose_tile_path)
 
 S=3
 NAVY=(4,18,37)
@@ -208,11 +208,11 @@ def make_background():
     # The cyan wave still passes in front of the tiny red mercury bulb.
     d.arc((250*S,64*S,266*S,72*S),195,348,
           fill=(9,222,247,255),width=S)
-    # The gauge xpic ends at screen y=236 and the doseurs start at y=238.
-    # One static pixel at y=237 joins the two redraw-safe tube segments.
-    # Its endpoints remain on the same x coordinates after any gauge refresh.
-    draw_hose(d,[(18,235),(18,239)],'pH')
-    draw_hose(d,[(462,235),(462,239)],'ORP')
+    # Full rounded serpentine is drawn in the background. The *same* sampled
+    # curve is clipped into both gauge and pump xpic tiles, preventing the
+    # seam at y237/238 from opening after any dynamic redraw.
+    for kind in ('pH','ORP'):
+        draw_hose(d,hose_curve(kind),kind)
     # Move outer 96x53 buttons 12px inwards; all native hotspots follow.
     # pH/ORP doseurs stay x0..60 and x420..480, now 22px clear.
     # Compact blue / green / blue 3D buttons with their captions INSIDE.
@@ -233,19 +233,10 @@ GAUGE_LX,GAUGE_RX,GAUGE_Y=0,290,47
 GAUGE_CX,GAUGE_CY=95,97
 
 def dosing_gauge_pipe(d,kind):
-    """Mirrored upper zigzag terminating at the unchanged pH/ORP tube joint.
-
-    This piece is embedded in the *real* gauge xpic tile so a gauge needle
-    refresh does not erase it. The animated continuation below y=238 uses
-    the existing 60x58 dosing tiles (no touchscreen geometry changes).
-    """
+    """Same rounded serpentine in the dynamic gauge xpic source image."""
     assert kind in ('pH','ORP')
-    path=[(35,166),(24,170),(32,175),(19,180),
-          (26,185),(18,190)]
-    if kind=='ORP':
-        path=[(GAUGE_W-x,y) for x,y in path]
-    draw_hose(d,path,kind)
-
+    origin_x=GAUGE_LX if kind=='pH' else GAUGE_RX
+    draw_hose(d,hose_tile_path(kind,origin_x,GAUGE_Y),kind)
 
 def gauge_sprite(kind):
     """Large 190x190 chrome dials, red/yellow/green/yellow/red upper scale.
@@ -576,7 +567,8 @@ def render(source,preview):
         tile=wifi_frame(bg,level).resize((WIFI_W,WIFI_H),Image.Resampling.LANCZOS)
         atlas.paste(tile,(level*WIFI_W,WIFI_ATLAS_Y))
     atlas.paste(bg.resize((480,320),Image.Resampling.LANCZOS),(0,GAUGE_H))
-    # Full self-erasing frames per dosing pump, with moving light in hoses.
+    # Four stages for the *entire* hose: existing lower pump frames for 1/2,
+    # native Nextion overlays in the gauge for 3/4, no extra atlas frames.
     for kind in ('pH','ORP'):
         for phase in range(DOSER_FRAMES):
             atlas.paste(doser_frame(bg,kind,phase),

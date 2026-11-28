@@ -119,3 +119,18 @@ Demander/relever immédiatement : commande exacte (`pio run` ou `pio run -e next
   l'animation et la zone tactile de la filtration restent inchangés.
 - Le test `test_nextion_approved_home_layout.py` verrouille l'actif graphique
   par SHA256 et le placement de l'ensemble des widgets de bandeau.
+
+
+### Mini-doseuses : serpentin complet et sens du flux (28 novembre 2026)
+
+Le tuyau doit ressembler à un serpentin arrondi, sans angles pointus, et
+l'impulsion doit circuler **de la mini-pompe vers la jauge**, jamais en sens
+inverse. Seules **quatre phases / 300 ms** sont utilisées pour la totalité du
+trajet, en allant de y256 → y246 → y231 → y217 (ORP en miroir horizontal).
+Deux phases sont dans les sprites de pompe existants ; les deux autres sont
+dessinées dynamiquement sur le haut des jauges par Nextion après restauration
+locale du fond. Les bits réels d'injection décident indépendamment du flux,
+avec arrêt immédiat et suppression des points lorsque l'injection cesse.
+Préserver l'atlas 812×676, les trois boutons et toutes leurs zones tactiles,
+le carter et les pales de filtration, la résolution 480×320 RGB565, ainsi
+que les commandes Nextion UART et UDP.
