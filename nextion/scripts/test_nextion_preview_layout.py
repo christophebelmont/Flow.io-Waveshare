@@ -12,7 +12,7 @@ navy=(4,18,37)
 for x,y in ((10,42),(230,42),(470,42),(240,243),(8,280),(475,280),(245,317)):
     assert im.getpixel((x,y))==navy,(x,y,im.getpixel((x,y)))
 assert im.getpixel((100,39))!=navy and im.getpixel((100,40))!=navy
-# Three actual raised 3D buttons occupying their labelled 112x52 regions.
+# Three actual raised 3D buttons occupying their labelled 96x53 regions.
 def count(x0,y0,x1,y1,pred):
     return sum(bool(pred(*im.getpixel((x,y))))
       for y in range(y0,y1) for x in range(x0,x1))
@@ -29,15 +29,31 @@ for left in (0,290):
 assert count(209,114,271,176,blue)>90
 # The needles seen in this PNG must be RED, like the actual Nextion
 # line commands. The old cyan demonstration-only needle was misleading.
-for cx in (95,385):
-    needle_red=count(cx-3,93,cx+4,142,
-        lambda r,g,b:r>150 and r>g*1.6 and r>b*1.3)
-    assert needle_red>=6, ("red live needle missing",cx,needle_red)
+# Validate red pixels following the real angled dynamic cursor in the
+# freshly rendered demo; ORP is tilted and must not be sampled vertically.
+import math
+for cx,value,minimum,maximum in ((95,7.42,6.0,8.5),(385,742,550.0,850.0)):
+    pct=round((value-minimum)/(maximum-minimum)*280)
+    idx=min(20,max(0,(pct+7)//14))
+    theta=math.pi+idx*math.pi/20
+    hits=0
+    for radius in range(13,60,3):
+        x=round(cx+radius*math.cos(theta))
+        y=round(144+radius*math.sin(theta))
+        if any(0<=x+dx<480 and 0<=y+dy<320 and
+               (lambda p:p[0]>150 and p[0]>p[1]*1.6 and p[0]>p[2]*1.3)(
+                   im.getpixel((x+dx,y+dy))) for dx in (-2,-1,0,1,2)
+               for dy in (-2,-1,0,1,2)):
+            hits+=1
+    assert hits>=5, ("dynamic red needle missing",cx,hits)
 # Air temperature is a single cloud+thermometer icon beneath the motor.
 assert count(197,208,225,240,lambda r,g,b:r>190 and g>190 and b>190)>10
 assert count(202,225,217,240,lambda r,g,b:r>150 and g<140)>3
 # The top right signal indicator visibly reflects the green strong tier.
 assert count(425,2,468,40,green)>10
+# The removed calendar/clock icons stay absent from the source background,
+# and the enlarged date has enough uninterrupted header area.
+assert count(220,9,235,26,lambda r,g,b:r>210 and g>210 and b>210)<40
 # Numeric text is demo-only; no false proof of real touch or sensor state.
 print("PASS: generated Home visually matches approved composition and 3 raised buttons")
 print("PASS: red/yellow/green safety rings, centred motor, cloud thermometer and RSSI")

@@ -13,15 +13,18 @@ orp=atlas.crop((190,0,380,190))
 assert ph.tobytes()!=orp.tobytes(),"pH/ORP legends lost"
 # For both dials, inspect every of five distinct angular sectors. Sample
 # the *actual* gauge pixels, never only renderer source strings.
-for name,im in (("pH",ph),("ORP",orp)):
-    # Sample a small patch across the *real coloured arc* of each sector.
-    # Do NOT choose the brightest pixel: metallic-white highlights belong
-    # to the bezel and would conceal a valid green centre sector.
-    for i,expected in enumerate(("red","yellow","green","yellow","red")):
+# Probe the true sector midpoints (angular widths depend on thresholds),
+# not five equal geometric slices as in the rejected original preview.
+for name,im,minimum,maximum,mids in (
+    ("pH",ph,6.0,8.5,(6.25,6.75,7.35,7.85,8.25)),
+    ("ORP",orp,550.0,850.0,(575,625,700,775,825)),
+):
+    for i,(expected,value) in enumerate(zip(("red","orange","green","orange","red"),mids)):
         patches=[]
+        angle=180+180*(value-minimum)/(maximum-minimum)
         for delta in (-5,-2,0,2,5):
-            a=math.radians(180+18+i*36+delta)
-            for radius in range(63,82):
+            a=math.radians(angle+delta)
+            for radius in range(63,80):
                 x=round(95+radius*math.cos(a))
                 y=round(95+radius*math.sin(a))
                 if 0<=x<190 and 0<=y<190:
@@ -29,11 +32,11 @@ for name,im in (("pH",ph),("ORP",orp)):
         assert patches,(name,i)
         if expected=="red":
             hits=sum(r>150 and r>g*1.6 and r>b*1.4 for r,g,b in patches)
-        elif expected=="yellow":
-            hits=sum(r>160 and g>125 and b<150 for r,g,b in patches)
+        elif expected=="orange":
+            hits=sum(r>160 and 70<g<210 and b<150 for r,g,b in patches)
         else:
             hits=sum(g>155 and g>r*1.35 and g>b*0.88 for r,g,b in patches)
-        assert hits>=8,(name,i,expected,hits)
+        assert hits>=8,(name,value,expected,hits)
 normal=atlas.crop((390,0,486,53))
 active=atlas.crop((510,0,606,53))
 assert normal.tobytes()!=active.tobytes()
@@ -52,5 +55,5 @@ for i in cores:
 for level in range(5):
     icon=atlas.crop((level*43,580,(level+1)*43,618))
     assert icon.size==(43,38)
-print("PASS: actual pH/ORP atlas pixels red-yellow-GREEN-yellow-red")
+print("PASS: real pH/ORP threshold-weighted broad arcs red-orange-GREEN-orange-red")
 print("PASS: green/red alarm tile, 5 PSI bezels, 11 distinct 3D motor phases")

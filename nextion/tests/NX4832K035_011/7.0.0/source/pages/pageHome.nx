@@ -147,6 +147,7 @@ on bUpdateGauge.down:
     xpic 0,47,190,190,0,0,HomeGaugepic
     tpH.bco=132
     vis tpH,1
+    ref tpH
     sys2=vapHPercent.val
     if(sys2>280)
     {
@@ -317,6 +318,7 @@ on bUpdateGauge.down:
     xpic 290,47,190,190,190,0,HomeGaugepic
     tORP.bco=132
     vis tORP,1
+    ref tORP
     sys2=vaOrpPercent.val
     if(sys2>280)
     {

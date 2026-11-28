@@ -213,6 +213,21 @@ static uint16_t gaugePercentFromSetpoint_(float value, float setpoint)
     return (uint16_t)lroundf(normalized);
 }
 
+// The new 3.5in Home atlas uses fixed physical pH / ORP ranges and real
+// safety thresholds. The only shipped V7 3.5in TFT uses this scale; legacy
+// V2/V6 5in and 7in screens keep their historical setpoint-relative scale.
+// Both local UART and remote UDP already convey the display version.
+static uint16_t gaugePercentForNextion35V7_(float value, HmiHomeGaugeField field)
+{
+    const float minimum = field == HmiHomeGaugeField::PhPercent ? 6.0f : 550.0f;
+    const float maximum = field == HmiHomeGaugeField::PhPercent ? 8.5f : 850.0f;
+    if (!isfinite(value)) return 140U;
+    const float percent = ((value - minimum) / (maximum - minimum)) * 280.0f;
+    if (percent <= 0.0f) return 0U;
+    if (percent >= 280.0f) return 280U;
+    return (uint16_t)lroundf(percent);
+}
+
 static inline uint8_t normalizeLedPage_(uint8_t page)
 {
     return (page == 2U) ? 2U : 1U;
@@ -1357,7 +1372,15 @@ bool HMIModule::publishHomeGaugePercent_(HmiHomeGaugeField field)
     const bool hasValue = dsSvc_ && dsSvc_->store &&
         readSharedAnalogValue_(dsSvc_->store, ioId, rawValue);
 
-    const uint16_t percent = hasValue ? gaugePercentFromSetpoint_(rawValue, setpoint) : 140U;
+    // V7 currently belongs to NX4832K035 only. The new atlas is painted
+    // with absolute physical 6.0..8.5 pH and 550..850 mV ORP scales.
+    // On V2/V6 (5in/7in) preserve the existing ±30% PID-relative needle.
+    const bool usesAbsoluteBands = driver_->hasDisplayVersion() &&
+        driver_->displayVersion() &&
+        strcmp(driver_->displayVersion(), "7.0.0") == 0;
+    const uint16_t percent = !hasValue ? 140U :
+        (usesAbsoluteBands ? gaugePercentForNextion35V7_(rawValue, field)
+                           : gaugePercentFromSetpoint_(rawValue, setpoint));
     return driver_->publishHomeGaugePercent(field, percent);
 }
 

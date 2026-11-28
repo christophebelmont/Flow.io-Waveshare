@@ -31,11 +31,11 @@ assert "printh 23 03 60 09 01" in evt("m1.down")
 assert "m2" not in obj
 for box,label,icon,color in (
   ("(70,249,166,302)","Paramètres","gear","blue"),
-  ("(192,249,288,302)","Alarm","bell","green"),
+  ("(192,249,288,302)","Alarmes","bell","green"),
   ("(314,249,410,302)","Fonctions","grid","blue"),
 ):
     assert f"button_3d(image,{box},'{label}','{icon}'" in art
-assert "button_3d(im,(0,0,ALARM_W,ALARM_H),'Alarm','bell','red')" in art
+assert "button_3d(im,(0,0,ALARM_W,ALARM_H),'Alarmes','bell','red')" in art
 assert "d.line((8*S,39*S,472*S,39*S)" in art
 assert "d.line((8*S,40*S,472*S,40*S)" in art
 assert "NAVY=(4,18,37)" in art
