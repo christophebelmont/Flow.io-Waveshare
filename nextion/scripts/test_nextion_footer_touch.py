@@ -9,7 +9,7 @@ obj={c["name"]:c for c in tomllib.loads((BASE/"pages/pageHome.page.toml").read_t
 source=(BASE/"pages/pageHome.nx").read_text(encoding="utf-8")
 art=(ROOT/"nextion/scripts/render_nx_home.py").read_text(encoding="utf-8")
 targets={"b0":(70,249,96,53),"b1":(192,249,96,53),
-         "m0":(314,249,96,53),"m1":(205,110,70,70)}
+         "m0":(314,249,96,53),"m1":(205,122,70,70)}
 def evt(name):
  m=re.search(r"(?ms)^on "+re.escape(name)+r":\n(.*?)(?=^on |\Z)",source)
  assert m,name

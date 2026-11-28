@@ -12,7 +12,7 @@ assert "vaAirTemp" in {c["name"] for c in globals["component"]}
 assert "vaWaterTemp" in {c["name"] for c in globals["component"]}
 assert obj["tAirTemp"]["vscope"]==obj["tWaterTemp"]["vscope"]==1
 # Live temperature components keep their old IDs and global data source.
-assert (obj["tAirTemp"]["x"],obj["tAirTemp"]["y"],obj["tAirTemp"]["w"])==(155,6,85)
+assert (obj["tAirTemp"]["x"],obj["tAirTemp"]["y"],obj["tAirTemp"]["w"])==(115,6,105)
 assert obj["tAirTemp"]["font"]=="Segoe24_MenuItems"
 assert (obj["tWaterTemp"]["x"],obj["tWaterTemp"]["y"])==(228,53)
 assert obj["tWaterTemp"]["font"]=="SegoeUI_28_B"
@@ -29,7 +29,7 @@ raw=asset.read_bytes()
 assert raw[:8]==b"\x89PNG\r\n\x1a\n"
 assert int.from_bytes(raw[16:20],"big")==68
 assert int.from_bytes(raw[20:24],"big")==58
-assert "text(d,'T° ext:',103,20,13" in art
+assert "text(d,'T° ext:'" not in art
 assert "Outdoor: white cloud" not in art
 assert "pool_icon_path=" in art and "flowio-water-temperature-asset.png" in art
 assert "pool_icon=Image.open(pool_icon_path).convert('RGBA')" in art
@@ -43,4 +43,4 @@ assert "tWaterTemp.txt=globals.vaWaterTemp.txt" in source
 assert "tAirTemp.txt=globals.vaAirTemp.txt" in source
 assert "ref tWaterTemp" in source and "ref tAirTemp" in source
 print("PASS: live pool and outside temperatures retain existing ESP32 globals")
-print("PASS: header T° ext: without icon; user pool ladder/waves + red thermometer")
+print("PASS: compact header air temperature without T° ext: caption; pool ladder/waves + red thermometer")

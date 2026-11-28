@@ -25,8 +25,8 @@ for f in ("tWaterTemp","tAirTemp","tTime","tDate"):
 assert "click bUpdateGauge,1" in post and "click bInjectUpdt,1" in post
 assert "xpic 0,47,190,190,0,0,HomeGaugepic" in update
 assert "xpic 290,47,190,190,190,0,HomeGaugepic" in update
-assert "xpic 205,110,70,70,0,510,HomeGaugepic" in post
-assert "xpic 219,124,42,42,350,510,HomeGaugepic" in post
+assert "xpic 205,122,70,70,0,510,HomeGaugepic" in post
+assert "xpic 219,136,42,42,350,510,HomeGaugepic" in post
 assert "xpic 425,1,43,38,sys1,580,HomeGaugepic" in update
 assert "xpic 192,249,96,53,510,0,HomeGaugepic" in update
 assert "xpic 192,249,96,53,390,0,HomeGaugepic" in update

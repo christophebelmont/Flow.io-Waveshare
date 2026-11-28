@@ -26,7 +26,7 @@ for left in (0,290):
     assert count(left+5,58,left+185,235,blue)>180
     assert count(left+30,60,left+160,100,green)>50
 # The motor at the centre, with a bright 70px circular bezel.
-assert count(209,114,271,176,blue)>90
+assert count(209,126,271,188,blue)>90
 # The needles seen in this PNG must be RED, like the actual Nextion
 # line commands. The old cyan demonstration-only needle was misleading.
 # Validate red pixels following the real angled dynamic cursor in the
@@ -46,7 +46,7 @@ for cx,value,minimum,maximum in ((95,7.42,6.0,8.5),(385,742,550.0,850.0)):
                for dy in (-2,-1,0,1,2)):
             hits+=1
     assert hits>=5, ("dynamic red needle missing",cx,hits)
-# Upper banner uses literal T° ext: (no air pictogram); the actual
+# Upper banner has only live air temperature (without T° ext:). The actual
 # pool ladder + cyan waves + red thermometer stay above the motor.
 assert count(181,54,224,87,lambda r,g,b:r>170 and g>170 and b>170)>10
 assert count(210,62,224,81,lambda r,g,b:r>160 and g<140)>3
@@ -61,4 +61,4 @@ assert count(425,2,468,40,green)>10
 assert count(425,2,468,40,green)>10
 # Numeric text is demo-only; no false proof of real touch or sensor state.
 print("PASS: generated Home visually matches approved composition and 3 raised buttons")
-print("PASS: upper water icon and T° ext: header, centred motor and live RSSI")
+print("PASS: upper water icon, compact exterior-temperature header, lowered motor and live RSSI")

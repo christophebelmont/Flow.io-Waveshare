@@ -37,8 +37,8 @@ on pageHome.loadend:
   ref tORP
   // Paint the OFF pressure ring, now BELOW both gauges and in the footer gap.
   // The timer changes only the 42x42 centre on each 50ms tick.
-  xpic 205,110,70,70,0,510,HomeGaugepic
-  xpic 219,124,42,42,350,510,HomeGaugepic
+  xpic 205,122,70,70,0,510,HomeGaugepic
+  xpic 219,136,42,42,350,510,HomeGaugepic
   ref tpHInject
   ref tChlInject
   ref tSWGRunning
@@ -84,11 +84,11 @@ on tmAnim.timer:
   {
     vaPrvPSINid.val=sys1
     sys0=sys1*70
-    xpic 205,110,70,70,sys0,510,HomeGaugepic
+    xpic 205,122,70,70,sys0,510,HomeGaugepic
   }
   sys0=temp*42
   sys0+=350
-  xpic 219,124,42,42,sys0,510,HomeGaugepic
+  xpic 219,136,42,42,sys0,510,HomeGaugepic
 
 on tmUpdate.timer:
   // Update the values

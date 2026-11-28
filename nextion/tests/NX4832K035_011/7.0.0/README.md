@@ -161,3 +161,22 @@ Les tests suivants sont exécutés avant la compilation Nextion :
 `test_nextion_picture_refs.py` (table PNG, dépendances, identifiants)
 et `test_nextion_page_navigation.py` (graphe de navigation). Ils
 ne remplacent pas un test tactile sur le NX4832K035_011.
+
+## pageHome — dernier ajustement ergonomique (28 novembre 2026)
+
+- Pompe, turbine et zone tactile `m1` descendues de 12 pixels : couronne
+  `(205,122,70,70)`, pales `(219,136,42,42)` ; corps et pied de moteur
+  abaissés de la même valeur. Animation à 50 ms et commande série inchangées.
+- Unité `mV` repositionnée à droite dans le cadran ORP, au niveau de l'aiguille
+  (sprite local `(151,106)`), hors du cadre de la mesure. `tORP` conserve
+  `x=344`, devient large de 82 px et centre le texte sur `x=385`.
+- Bandeau haut : suppression du texte statique `T° ext:` ; température
+  extérieure native déplacée à `(115,6)` sur 105 px. Date, heure, Wi-Fi
+  et logo officiels inchangés.
+- Aucun ID Nextion, événement, payload UART ou protocole UDP n'est modifié.
+  Le dépôt RemoteDisplay n'a pas besoin de changement pour cet ajustement
+  graphique ; l'essai sur matériel réel reste nécessaire.
+
+La référence de rendu est la pageHome validée le 28 novembre. Exécuter
+`pio run -e nextion`, vérifier les PNG natifs `480×320` et le HMI/TFT
+réextrait avant promotion vers `dev`.

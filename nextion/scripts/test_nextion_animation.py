@@ -21,14 +21,14 @@ assert "if(temp1==1)" in tick
 assert "temp%=10" in tick and "temp+=1" in tick
 assert "temp=0" in tick
 assert "sys0=temp*42" in tick and "sys0+=350" in tick
-assert "xpic 219,124,42,42,sys0,510,HomeGaugepic" in tick
-assert "xpic 205,110,70,70,sys0,510,HomeGaugepic" in tick
+assert "xpic 219,136,42,42,sys0,510,HomeGaugepic" in tick
+assert "xpic 205,122,70,70,sys0,510,HomeGaugepic" in tick
 assert "sys1!=vaPrvPSINid.val" in tick
-assert "xpic 219,124,42,42,350,510,HomeGaugepic" in evt("pageHome.loadend")
-assert (o["m1"]["x"],o["m1"]["y"],o["m1"]["w"],o["m1"]["h"])==(205,110,70,70)
+assert "xpic 219,136,42,42,350,510,HomeGaugepic" in evt("pageHome.loadend")
+assert (o["m1"]["x"],o["m1"]["y"],o["m1"]["w"],o["m1"]["h"])==(205,122,70,70)
 assert "printh 23 03 60 09 01" in evt("m1.down")
 assert "on m2.down:" not in s and "m2" not in o
-assert "FAN_X,FAN_Y,FAN_SIZE=205,110,70" in art
+assert "FAN_X,FAN_Y,FAN_SIZE=205,122,70" in art
 assert "FAN_RING_ATLAS_Y=510" in art
 assert "FAN_CORE_SIZE=42" in art
 assert "FAN_FRAMES=11" in art and "blade_frame(frame)" in art

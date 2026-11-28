@@ -157,19 +157,18 @@ def make_background():
     d=ImageDraw.Draw(image)
     text(d,'flow',32,20,18,anchor='lm')
     text(d,'.io',73,20,18,(3,205,251),anchor='lm')
-    # No exterior-temperature pictogram: user-approved text only.
-    text(d,'T° ext:',103,20,13,(217,244,253),anchor='lm')
+    # Exterior temperature is a native live value, with no redundant caption.
     # RTC date, time and air temperature remain live native widgets.
-    # Mechanical motor body and aligned plumbing: centre of rotor = x240,y145.
-    d.rounded_rectangle((177*S,139*S,303*S,151*S),radius=5*S,
+    # Mechanical motor body and aligned plumbing: centre of rotor = x240,y157.
+    d.rounded_rectangle((177*S,151*S,303*S,163*S),radius=5*S,
                         fill=(3,64,126,255),outline=(24,171,241,255),width=2*S)
-    d.line((177*S,142*S,303*S,142*S),fill=(107,231,255,255),width=2*S)
-    d.rounded_rectangle((224*S,91*S,256*S,114*S),radius=4*S,
+    d.line((177*S,154*S,303*S,154*S),fill=(107,231,255,255),width=2*S)
+    d.rounded_rectangle((224*S,103*S,256*S,126*S),radius=4*S,
                         fill=(2,89,158,255),outline=(63,205,251,255),width=2*S)
-    d.line((227*S,94*S,253*S,94*S),fill=(190,250,255,255),width=S)
-    d.rounded_rectangle((211*S,173*S,269*S,193*S),radius=5*S,
+    d.line((227*S,106*S,253*S,106*S),fill=(190,250,255,255),width=S)
+    d.rounded_rectangle((211*S,185*S,269*S,205*S),radius=5*S,
                         fill=(2,52,111,255),outline=(20,174,238,255),width=2*S)
-    d.rounded_rectangle((204*S,190*S,276*S,197*S),radius=3*S,
+    d.rounded_rectangle((204*S,202*S,276*S,209*S),radius=3*S,
                         fill=(4,112,182,255),outline=(95,230,254,255),width=S)
     # Use the user's exact white ladder + cyan waves as pool-temperature
     # artwork. Add a tiny red mercury thermometer INSIDE the water, just to
@@ -269,7 +268,8 @@ def gauge_sprite(kind):
         text(d,'pH',95,125,20)
     else:
         text(d,'ORP',95,125,19)
-        text(d,'mV',136,166,9)
+        # Unit above the value capsule, beside the dial needle.
+        text(d,'mV',151,106,9)
 
     return im
 
@@ -294,7 +294,7 @@ def draw_preview_gauge_cursor(image,origin_x,percent):
     d.ellipse((cx-5,cy-5,cx+5,cy+5),fill=(202,240,251))
     d.ellipse((cx-3,cy-3,cx+3,cy+3),fill=(8,101,168))
 
-FAN_X,FAN_Y,FAN_SIZE=205,110,70
+FAN_X,FAN_Y,FAN_SIZE=205,122,70
 FAN_RING_ATLAS_Y=510
 FAN_CORE_SIZE=42
 FAN_CORE_X=FAN_X+(FAN_SIZE-FAN_CORE_SIZE)//2
@@ -549,9 +549,9 @@ def render(source,preview):
     draw_preview_gauge_cursor(demo,GAUGE_RX,round((742-550)/(850-550)*280))
     d=ImageDraw.Draw(demo)
     d.text((95,203),'7.42',font=preview_font(25),fill=WHITE,anchor='mm')
-    d.text((379,203),'742',font=preview_font(25),fill=WHITE,anchor='mm')
+    d.text((385,203),'742',font=preview_font(25),fill=WHITE,anchor='mm')
     d.text((229,70),'27.3°C',font=preview_font(23),fill=WHITE,anchor='lm')
-    d.text((155,19),'18.6°C',font=preview_font(20),fill=WHITE,anchor='lm')
+    d.text((115,19),'18.6°C',font=preview_font(20),fill=WHITE,anchor='lm')
     d.text((292,19),'28/11/26',font=preview_font(17),fill=WHITE,anchor='mm')
     d.text((380,19),'15:36',font=preview_font(18),fill=WHITE,anchor='mm')
     # Preview-only sample indicator states, matching actual Nextion
