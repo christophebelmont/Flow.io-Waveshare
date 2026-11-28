@@ -11,22 +11,36 @@ assert "tAirTemp"==page["component"][-1]["name"],"preserve component IDs"
 assert "vaAirTemp" in {c["name"] for c in globals["component"]}
 assert "vaWaterTemp" in {c["name"] for c in globals["component"]}
 assert obj["tAirTemp"]["vscope"]==obj["tWaterTemp"]["vscope"]==1
-assert (obj["tAirTemp"]["x"],obj["tAirTemp"]["y"])==(230,211)
-assert (obj["tWaterTemp"]["x"],obj["tWaterTemp"]["y"])==(227,56)
-assert obj["tAirTemp"]["font"]==obj["tWaterTemp"]["font"]=="Segoe24_MenuItems"
-assert obj["tDate"]["x"]==225 and obj["tTime"]["x"]==345
+# Live temperature components keep their old IDs and global data source.
+assert (obj["tAirTemp"]["x"],obj["tAirTemp"]["y"],obj["tAirTemp"]["w"])==(155,6,85)
+assert obj["tAirTemp"]["font"]=="Segoe24_MenuItems"
+assert (obj["tWaterTemp"]["x"],obj["tWaterTemp"]["y"])==(228,53)
+assert obj["tWaterTemp"]["font"]=="SegoeUI_28_B"
+assert obj["tWaterTemp"]["w"]>=96
+assert obj["tDate"]["x"]==244 and obj["tTime"]["x"]==345
 assert obj["tDate"]["y"]<=10 and obj["tTime"]["y"]<=10
+# No screenshot-only cloud: native air temperature is in header next to
+# the *actual* text, with no icon. User-supplied pool icon is committed
+# as a PNG and contains ladder + cyan waves, with a RED thermometer
+# drawn immediately beside its ladder by the Home atlas renderer.
 art=(ROOT/"nextion/scripts/render_nx_home.py").read_text(encoding="utf-8")
-assert "Outdoor: white cloud hugging a red thermometer" in art
-assert "text(d,'Air Temperature'" not in art
-assert "d.ellipse((205*S,205*S,220*S,221*S)" in art
-assert "d.rounded_rectangle((207*S,219*S,214*S,234*S)" in art
-assert "d.arc(((196+off)*S,72*S,(211+off)*S,81*S)" in art
-assert "d.rounded_rectangle((204*S,59*S,214*S,76*S)" in art
-assert "d.line(((209*S),(62*S),(209*S),(74*S))" in art
+asset=ROOT/"nextion/assets/flowio-water-temperature-asset.png"
+raw=asset.read_bytes()
+assert raw[:8]==b"\x89PNG\r\n\x1a\n"
+assert int.from_bytes(raw[16:20],"big")==68
+assert int.from_bytes(raw[20:24],"big")==58
+assert "text(d,'T° ext:',103,20,13" in art
+assert "Outdoor: white cloud" not in art
+assert "pool_icon_path=" in art and "flowio-water-temperature-asset.png" in art
+assert "pool_icon=Image.open(pool_icon_path).convert('RGBA')" in art
+assert "image.alpha_composite(pool_icon,(181*S,53*S))" in art
+assert "d.line(((218*S),(65*S),(218*S),(76*S))" in art
+assert "d.arc((209*S,75*S,226*S,84*S)" in art
+assert "text(d,'flow',32,20,18" in art  # brand moved towards logo
+
 source=(BASE/"pages/pageHome.nx").read_text(encoding="utf-8")
 assert "tWaterTemp.txt=globals.vaWaterTemp.txt" in source
 assert "tAirTemp.txt=globals.vaAirTemp.txt" in source
 assert "ref tWaterTemp" in source and "ref tAirTemp" in source
 print("PASS: live pool and outside temperatures retain existing ESP32 globals")
-print("PASS: outdoor cloud+thermometer and NO text heading; status/date remain separated")
+print("PASS: header T° ext: without icon; user pool ladder/waves + red thermometer")

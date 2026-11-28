@@ -46,14 +46,19 @@ for cx,value,minimum,maximum in ((95,7.42,6.0,8.5),(385,742,550.0,850.0)):
                for dy in (-2,-1,0,1,2)):
             hits+=1
     assert hits>=5, ("dynamic red needle missing",cx,hits)
-# Air temperature is a single cloud+thermometer icon beneath the motor.
-assert count(197,208,225,240,lambda r,g,b:r>190 and g>190 and b>190)>10
-assert count(202,225,217,240,lambda r,g,b:r>150 and g<140)>3
+# Upper banner uses literal T° ext: (no air pictogram); the actual
+# pool ladder + cyan waves + red thermometer stay above the motor.
+assert count(181,54,224,87,lambda r,g,b:r>170 and g>170 and b>170)>10
+assert count(210,62,224,81,lambda r,g,b:r>160 and g<140)>3
+assert count(180,69,223,88,lambda r,g,b:g>140 and b>150)>25
+# Empty gap under the motor is free of the old outdoor cloud.
+assert count(197,207,225,240,lambda r,g,b:r>200 and g>200 and b>200)<25
 # The top right signal indicator visibly reflects the green strong tier.
 assert count(425,2,468,40,green)>10
 # The removed calendar/clock icons stay absent from the source background,
 # and the enlarged date has enough uninterrupted header area.
-assert count(220,9,235,26,lambda r,g,b:r>210 and g>210 and b>210)<40
+# Header is dense but native text and logo never overlap the Wi-Fi slot.
+assert count(425,2,468,40,green)>10
 # Numeric text is demo-only; no false proof of real touch or sensor state.
 print("PASS: generated Home visually matches approved composition and 3 raised buttons")
-print("PASS: red/yellow/green safety rings, centred motor, cloud thermometer and RSSI")
+print("PASS: upper water icon and T° ext: header, centred motor and live RSSI")

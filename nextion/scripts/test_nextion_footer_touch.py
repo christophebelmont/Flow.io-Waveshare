@@ -39,7 +39,18 @@ assert "button_3d(im,(0,0,ALARM_W,ALARM_H),'Alarmes','bell','red')" in art
 assert "d.line((8*S,39*S,472*S,39*S)" in art
 assert "d.line((8*S,40*S,472*S,40*S)" in art
 assert "NAVY=(4,18,37)" in art
-for c in ("tpHInject","tChlInject","tSWGRunning"):
-    assert obj[c]["y"]+obj[c]["h"]<=261
+# Dosing triangles are deliberately OUTSIDE the bottom buttons. They
+# remain existing live Nextion elements, not newly clickable hotspots.
+assert tuple(obj["tpHInject"][k] for k in ("x","y","w","h"))==(40,264,24,23)
+assert tuple(obj["tChlInject"][k] for k in ("x","y","w","h"))==(416,264,24,23)
+assert tuple(obj["tSWGRunning"][k] for k in ("x","y","w","h"))==(231,210,24,23)
+assert obj["tpHInject"]["x"]+obj["tpHInject"]["w"]<obj["b0"]["x"]
+assert obj["tChlInject"]["x"]>obj["m0"]["x"]+obj["m0"]["w"]
+native=evt("bInjectUpdt.down")
+assert "globals.vaStates.val>>1" in native and "tpHInject.pco=Green_Color" in native
+assert "globals.vaStates.val>>2" in native and "tChlInject.pco=Green_Color" in native
+assert "globals.vaStates.val>>14" in native and "tSWGRunning.pco=Green_Color" in native
+assert "ErrorToggle==1" in native
+assert "tmBlink.timer" in source and "click bInjectUpdt,1" in evt("tmBlink.timer")
 print("PASS: three visible 3D full-size footer buttons, unchanged nav actions")
-print("PASS: alarm GREEN normal/RED alert; motor is separate 70px switch")
+print("PASS: pH and ORP injection triangles flank footer, keeping live blinking logic")

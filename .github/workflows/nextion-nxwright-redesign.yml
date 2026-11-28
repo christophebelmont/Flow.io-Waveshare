@@ -9,6 +9,7 @@ on:
       - 'nextion/scripts/pio_nextion_targets.py'
       - 'nextion/scripts/run_nextion.py'
       - 'nextion/scripts/render_nx_home.py'
+      - 'nextion/assets/flowio-water-temperature-asset.png'
       - 'nextion/scripts/render_nx_switches.py'
       - 'nextion/scripts/render_nx_config.py'
       - 'nextion/scripts/test_nextion_cfg_preview.py'

@@ -150,12 +150,16 @@ def make_background():
     if not bbox:
         raise ValueError('official Flow.io waves are empty')
     wave=wave.crop(bbox)
-    wave.thumbnail((56*S,31*S),Image.Resampling.LANCZOS)
-    image.paste(wave,(13*S,4*S+((31*S-wave.height)//2)),wave)
+    # Compact only the logo to reserve room for air temperature alongside
+    # the native date, time and the existing colour-coded Wi-Fi icon.
+    wave.thumbnail((24*S,25*S),Image.Resampling.LANCZOS)
+    image.paste(wave,(7*S,7*S+((25*S-wave.height)//2)),wave)
     d=ImageDraw.Draw(image)
-    text(d,'flow',70,20,19,anchor='lm')
-    text(d,'.io',118,20,19,(3,205,251),anchor='lm')
-    # Calendar and clock glyphs removed: RTC date/time remain live text.
+    text(d,'flow',32,20,18,anchor='lm')
+    text(d,'.io',73,20,18,(3,205,251),anchor='lm')
+    # No exterior-temperature pictogram: user-approved text only.
+    text(d,'T° ext:',103,20,13,(217,244,253),anchor='lm')
+    # RTC date, time and air temperature remain live native widgets.
     # Mechanical motor body and aligned plumbing: centre of rotor = x240,y145.
     d.rounded_rectangle((177*S,139*S,303*S,151*S),radius=5*S,
                         fill=(3,64,126,255),outline=(24,171,241,255),width=2*S)
@@ -167,38 +171,25 @@ def make_background():
                         fill=(2,52,111,255),outline=(20,174,238,255),width=2*S)
     d.rounded_rectangle((204*S,190*S,276*S,197*S),radius=3*S,
                         fill=(4,112,182,255),outline=(95,230,254,255),width=S)
-    # Pool water: a SMALL mercury thermometer is genuinely immersed in
-    # two cyan water waves. Their foreground crests cross the stem.
-    # This icon and the outdoor one use the same legible visual language.
-    d.rounded_rectangle((204*S,59*S,214*S,76*S),radius=5*S,
-                        fill=(10,56,86,255),outline=(215,250,255,255),width=S)
-    d.ellipse((205*S,70*S,213*S,79*S),fill=(238,251,255,255),
-              outline=(168,228,249,255),width=S)
-    d.line(((209*S),(62*S),(209*S),(74*S)),fill=(254,75,84,255),width=3*S)
-    d.ellipse((206*S,72*S,212*S,78*S),fill=(255,72,80,255))
-    # Blue water is IN FRONT of the submerged lower thermometer (not
-    # underneath a thermometer hovering above the pool).
-    for off in (0,10):
-        d.arc(((196+off)*S,72*S,(211+off)*S,81*S),
-              200,350,fill=(7,217,248,255),width=3*S)
-        d.arc(((196+off)*S,78*S,(211+off)*S,87*S),
-              200,350,fill=(76,155,255,255),width=2*S)
-    # Outdoor: white cloud hugging a red thermometer, distinct from water.
-    d.ellipse((199*S,208*S,211*S,221*S),fill=(229,247,255,255))
-    d.ellipse((205*S,205*S,220*S,221*S),fill=(247,253,255,255))
-    d.ellipse((214*S,209*S,225*S,222*S),fill=(227,244,253,255))
-    d.rounded_rectangle((200*S,214*S,223*S,221*S),radius=3*S,
-                        fill=(241,251,255,255))
-    d.line(((202*S),(220*S),(223*S),(220*S)),
-           fill=(106,194,233,255),width=S)
-    d.rounded_rectangle((207*S,219*S,214*S,234*S),radius=3*S,
-                        fill=(227,244,252,255),
-                        outline=(190,230,251,255),width=S)
-    d.ellipse((206*S,230*S,215*S,240*S),fill=(244,252,255,255),
-              outline=(177,231,251,255),width=S)
-    d.line(((210*S),(222*S),(210*S),(233*S)),
-           fill=(248,71,82,255),width=3*S)
-    d.ellipse((208*S,232*S,213*S,237*S),fill=(247,58,72,255))
+    # Use the user's exact white ladder + cyan waves as pool-temperature
+    # artwork. Add a tiny red mercury thermometer INSIDE the water, just to
+    # the right of the pool ladder. The last wave passes in front of its bulb.
+    pool_icon_path=Path(__file__).resolve().parents[2]/'nextion/assets/flowio-water-temperature-asset.png'
+    pool_icon=Image.open(pool_icon_path).convert('RGBA')
+    pool_icon=pool_icon.resize((40*S,34*S),Image.Resampling.LANCZOS)
+    image.alpha_composite(pool_icon,(181*S,53*S))
+    d=ImageDraw.Draw(image)
+    d.rounded_rectangle((215*S,61*S,221*S,76*S),radius=3*S,
+                        fill=(239,250,255,255),
+                        outline=(158,220,250,255),width=S)
+    d.ellipse((214*S,72*S,222*S,81*S),fill=(234,247,255,255),
+              outline=(147,221,248,255),width=S)
+    d.line(((218*S),(65*S),(218*S),(76*S)),
+           fill=(246,58,66,255),width=2*S)
+    d.ellipse((216*S,75*S,220*S,79*S),fill=(248,57,64,255))
+    # Blue water running in front of the bottom of the small thermometer.
+    d.arc((209*S,75*S,226*S,84*S),195,348,
+          fill=(9,222,247,255),width=2*S)
     # Compact blue / green / blue 3D buttons with their captions INSIDE.
     # Touch object names remain b0 (configuration), b1 (alarms),
     # and m0 (switch functions); NO change to their serial actions.
@@ -559,10 +550,14 @@ def render(source,preview):
     d=ImageDraw.Draw(demo)
     d.text((95,203),'7.42',font=preview_font(25),fill=WHITE,anchor='mm')
     d.text((379,203),'742',font=preview_font(25),fill=WHITE,anchor='mm')
-    d.text((230,70),'27.3°C',font=preview_font(18),fill=WHITE,anchor='lm')
-    d.text((225,229),'18.6°C',font=preview_font(18),fill=WHITE,anchor='lm')
-    d.text((280,19),'27/11/26',font=preview_font(19),fill=WHITE,anchor='mm')
-    d.text((378,19),'14:32',font=preview_font(18),fill=WHITE,anchor='mm')
+    d.text((229,70),'27.3°C',font=preview_font(23),fill=WHITE,anchor='lm')
+    d.text((155,19),'18.6°C',font=preview_font(20),fill=WHITE,anchor='lm')
+    d.text((292,19),'28/11/26',font=preview_font(17),fill=WHITE,anchor='mm')
+    d.text((380,19),'15:36',font=preview_font(18),fill=WHITE,anchor='mm')
+    # Preview-only sample indicator states, matching actual Nextion
+    # injection glyph locations. Live firmware controls their visibility.
+    d.regular_polygon((52,280,6),3,rotation=180,fill=(57,233,141,255))
+    d.regular_polygon((428,280,6),3,rotation=180,fill=(57,233,141,255))
     preview.parent.mkdir(parents=True,exist_ok=True)
     demo.save(preview,optimize=True)
     print('Home atlas=812x618: pH/ORP five safety-colour sectors, chrome dials, live motor, 3D footer')
