@@ -62,20 +62,29 @@ def _colors(kind):
                     tube=(227,65,41),flash=(255,208,129))
     raise ValueError(kind)
 
+def draw_hose(d, path, kind, bright=False):
+    """Thin continuous rounded pH/ORP tubing; no metallic staircase.
+
+    Shared by the native gauge tiles, static one-pixel seam, and the five
+    dosing tiles, so live gauge redrawing cannot remove the connection.
+    """
+    if kind not in ('pH','ORP'):
+        raise ValueError(kind)
+    color=(246,190,36) if kind=='pH' else (243,88,54)
+    if not bright:
+        color=tuple(round(x*.89) for x in color)
+    # A two-colour tube reads cleanly at 480x320, without the old three
+    # outlines, bright white trim or large crimp in the middle.
+    _line(d,path,(18,33,45),4.6)
+    _line(d,path,color,2.7)
+
+
 def _tube_path(d, side, col, bright=False):
-    """From bottom of the gauge to the dosing pump without button overlap."""
-    # The gauge outlet remains at absolute x=18 (pH) / 462 (ORP).
-    # Move only the two dosing motors outward 9 px, not their tube joints.
-    path=[(36,0),(18,0),(18,21),(20,21)]
+    """Smooth continuation of the fixed gauge joint at x18 / x462."""
+    path=[(18,0),(18,11),(18,16),(18.5,19),(21,21)]
     if side=='ORP':
         path=[(DOSER_W-x,y) for x,y in path]
-    _line(d,path, (9,22,39), 7.5)
-    _line(d,path, (151,166,168),5.5)   # silvery metal edge
-    _line(d,path, col, 3.9 if bright else 3.3)
-    _line(d,[(x,y-0.7) for x,y in path],(255,235,174) if side=='pH' else (255,192,154),0.8)
-    cx=18 if side=='pH' else 42
-    _rect(d,(cx-4,9,cx+4,15),1.5,(205,213,216),(55,68,76),0.8)
-    _line(d,[(cx-2,11),(cx+2,11)],(251,251,242),0.7)
+    draw_hose(d,path,side,bright=bright)
 
 def _paint_pump(base: Image.Image, kind: str, phase: int):
     """Return one independent 60x58 frame, already composited on the base."""
@@ -140,12 +149,14 @@ def _paint_pump(base: Image.Image, kind: str, phase: int):
     # One illuminated particle travels from outlet to gauge.  No false motion
     # when the actual injection status bit is inactive (phase 0).
     if phase:
-        route=[(20,21),(18,21),(18,12),(18,3)]
+        route=[(18,18),(18,14),(18,10),(18,5)]
         if mirror:
             route=[(DOSER_W-x,y) for x,y in route]
         x,y=route[phase-1]
-        _ellipse(d,(x-3.6,y-3.6,x+3.6,y+3.6),(*c['flash'],130))
-        _ellipse(d,(x-1.6,y-1.6,x+1.6,y+1.6),c['flash'])
+        # Draw on the opaque RGB sprite: a semi-transparent RGBA halo
+        # converted to RGB used to create an oversized pale blob.
+        _ellipse(d,(x-2.0,y-2.0,x+2.0,y+2.0),(*c['tube'],255))
+        _ellipse(d,(x-0.9,y-0.9,x+0.9,y+0.9),(*c['flash'],255))
     return im.convert('RGB').resize((DOSER_W,DOSER_H),
                                    Image.Resampling.LANCZOS)
 

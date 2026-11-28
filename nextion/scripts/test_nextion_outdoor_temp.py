@@ -14,14 +14,14 @@ assert obj["tAirTemp"]["vscope"]==obj["tWaterTemp"]["vscope"]==1
 # Live temperature components keep their old IDs and global data source.
 assert (obj["tAirTemp"]["x"],obj["tAirTemp"]["y"],obj["tAirTemp"]["w"])==(145,6,77)
 assert obj["tAirTemp"]["font"]=="SegoeUI_16"
-assert tuple(obj["tWaterTemp"][k] for k in ("x","y","w","h"))==(194,76,92,25)
-assert obj["tWaterTemp"]["font"]=="Segoe24_MenuItems"
+assert tuple(obj["tWaterTemp"][k] for k in ("x","y","w","h"))==(190,73,100,31)
+assert obj["tWaterTemp"]["font"]=="SegoeUI_28_B"
 assert obj["tWaterTemp"]["xcen"]==obj["tWaterTemp"]["ycen"]==1
 # Both pH and ORP sprite footprints reach the full 47..237 height.
 # Prove that the maximum "99.9°C" will not enter either gauge or motor.
 water=obj["tWaterTemp"]
 assert 190<=water["x"] and water["x"]+water["w"]<=290
-assert water["y"]>=72 and water["y"]+water["h"]<=103
+assert water["y"]>=72 and water["y"]+water["h"]<=104
 assert len("99.9°C")<=water["txt_maxl"]
 assert water["x"]+water["w"]//2==240
 assert obj["tDate"]["x"]==230 and obj["tTime"]["x"]==336
@@ -44,7 +44,7 @@ assert "pool_icon=pool_icon.resize((27*S,22*S),Image.Resampling.LANCZOS)" in art
 assert "image.alpha_composite(pool_icon,(226*S,46*S))" in art
 assert "d.line(((253*S),(54*S),(253*S),(63*S))" in art
 assert "d.arc((246*S,63*S,260*S,71*S)" in art
-assert "d.text((240,88),'99.9°C'" in art
+assert "d.text((240,89),'99.9°C',font=preview_font(26)" in art
 assert "d.text((256,69),'27.3°C'" not in art
 assert "text(d,'flow',42,20,18" in art  # approved balanced header brand
 
@@ -53,4 +53,4 @@ assert "tWaterTemp.txt=globals.vaWaterTemp.txt" in source
 assert "tAirTemp.txt=globals.vaAirTemp.txt" in source
 assert "ref tWaterTemp" in source and "ref tAirTemp" in source
 print("PASS: live pool and outside temperatures retain existing ESP32 globals")
-print("PASS: 99.9°C centred between both gauges, pool icon above, no overlay")
+print("PASS: 99.9°C rendered with 28px native font in 100x31 centre slot, no dial overlap")

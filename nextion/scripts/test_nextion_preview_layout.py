@@ -58,7 +58,15 @@ assert count(249,52,258,69,lambda r,g,b:r>160 and g<140)>2
 assert count(226,56,260,73,lambda r,g,b:g>140 and b>150)>12
 # Render the longest supported 99.9°C, centred below the icon.
 # The strict geometry test checks the real Nextion text widget bounds.
-assert count(196,77,284,101,lambda r,g,b:r>195 and g>195 and b>195)>45
+assert count(191,73,289,104,lambda r,g,b:r>195 and g>195 and b>195)>75
+# Continuous thin tubing, including the 1px seam between gauge and doseur.
+for x,kind in ((18,'ph'),(462,'orp')):
+    for y in (235,237,239):
+        r,g,b=im.getpixel((x,y))
+        if kind=='ph':
+            assert r>130 and g>85 and b<120,(x,y,(r,g,b))
+        else:
+            assert r>135 and r>g*1.5 and b<140,(x,y,(r,g,b))
 # Empty gap under the motor is free of the old outdoor cloud.
 assert count(197,207,225,240,lambda r,g,b:r>200 and g>200 and b>200)<25
 # The top right signal indicator visibly reflects the green strong tier.

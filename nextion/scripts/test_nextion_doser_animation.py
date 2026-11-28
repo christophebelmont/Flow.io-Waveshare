@@ -71,6 +71,10 @@ assert 'printh 23 03 60 09 01' in event('m1.down')
 # compiled 812x676 atlas by test_nextion_turbine_3d.py (Pillow available).
 assert 'for phase in range(DOSER_FRAMES):' in (ROOT/'nextion/scripts/render_nx_home.py').read_text()
 assert 'for blade in range(3):' in drawing
-assert 'if phase:' in drawing and 'route=[(20,21),(18,21),(18,12),(18,3)]' in drawing
+assert 'if phase:' in drawing and 'route=[(18,18),(18,14),(18,10),(18,5)]' in drawing
+assert "(*c['flash'],130)" not in drawing  # prevent oversized white halo
+assert 'def draw_hose(d, path, kind, bright=False):' in drawing
+assert 'draw_hose(d,path,side,bright=bright)' in drawing
+assert '_line(d,path, (151,166,168),5.5)' not in drawing  # remove chrome staircase
 print('PASS: real dosing state bits only; four independent 300ms rotor/pulse phases per injector')
 print('PASS: sprite rectangles fit outside all three footer touch targets')

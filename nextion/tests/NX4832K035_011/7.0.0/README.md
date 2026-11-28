@@ -222,3 +222,16 @@ réextrait avant promotion vers `dev`.
 - Aucun redimensionnement ni déplacement des jauges, du carter central,
   des pales, de la zone tactile, des boutons, du bandeau ou du Wi-Fi.
 - États d'injection et rafraîchissement existants inchangés.
+
+
+## Tuyaux et température de l'eau — ajustement (28 novembre 2026)
+
+- Les tuyaux pH et ORP sont désormais fins, arrondis et continus. Les couches
+  métalliques parasites et les coudes anguleux ont été supprimés. Un pont
+  statique à y=237 relie les sprites des jauges (y=47..236) aux sprites
+  animés des doseuses (y=238..295), même après un rafraîchissement xpic.
+- Seuls les tuyaux ont été retracés ; doseuses et boutons gardent leurs
+  dimensions/positions, ainsi que l'animation et les états d'injection.
+- `tWaterTemp` utilise désormais la police `SegoeUI_28_B` dans le champ
+  centré `(190,73,100,31)`, compatible avec la valeur maximale `99.9°C`.
+  Le pictogramme reste au-dessus et les deux cadrans inchangés.

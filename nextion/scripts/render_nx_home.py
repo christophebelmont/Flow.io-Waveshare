@@ -21,7 +21,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 from render_nx_dosers import (DOSER_ATLAS_Y, DOSER_ATLAS_H, DOSER_FRAMES,
     DOSER_W, DOSER_H, DOSER_X_LEFT, DOSER_X_RIGHT, DOSER_Y,
-    doser_frame, atlas_x)
+    doser_frame, atlas_x, draw_hose)
 
 S=3
 NAVY=(4,18,37)
@@ -206,6 +206,11 @@ def make_background():
     # Cyan wave in front of the red bulb, as on the approved asset.
     d.arc((246*S,63*S,260*S,71*S),195,348,
           fill=(9,222,247,255),width=S)
+    # The gauge xpic ends at screen y=236 and the doseurs start at y=238.
+    # One static pixel at y=237 joins the two redraw-safe tube segments.
+    # Its endpoints remain on the same x coordinates after any gauge refresh.
+    draw_hose(d,[(18,235),(18,239)],'pH')
+    draw_hose(d,[(462,235),(462,239)],'ORP')
     # Compact blue / green / blue 3D buttons with their captions INSIDE.
     # Touch object names remain b0 (configuration), b1 (alarms),
     # and m0 (switch functions); NO change to their serial actions.
@@ -224,33 +229,19 @@ GAUGE_LX,GAUGE_RX,GAUGE_Y=0,290,47
 GAUGE_CX,GAUGE_CY=95,97
 
 def dosing_gauge_pipe(d,kind):
-    """Keep the upstream hose segment in each gauge sprite.
+    """Continuous curved outlet from the pH/ORP gauge to its dosing hose.
 
-    Native xpic gauge redraws cover y=47..236. Drawing the segment inside
-    the dial (not on the static background) prevents the coloured hose from
-    disappearing whenever a live pH or ORP needle moves.
-    Its lower end meets the injector sprite at absolute y=238.
+    The native xpic redraws x0..190 and x290..480, y47..236.  Each hose
+    therefore ends at x18/x462 at the bottom of its gauge sprite, connects
+    through the fixed one-pixel background join, and resumes in its own
+    doseur sprite.  No sharp L elbows, chrome steps or loose metal collars.
     """
     assert kind in ('pH','ORP')
-    if kind=='pH':
-        points=((32,165),(18,165),(18,189))
-        liquid=(243,185,26,255)
-        rim=(254,229,125,255)
-        clamp=(218,223,215,255)
-        left,right=15,21
-    else:
-        points=((158,165),(172,165),(172,189))
-        liquid=(243,73,43,255)
-        rim=(255,162,100,255)
-        clamp=(218,223,215,255)
-        left,right=169,175
-    line(d,points,(7,24,44),7)
-    line(d,points,(143,161,167),5)
-    line(d,points,liquid,3)
-    line(d,((points[0][0],164),(points[1][0],164)),rim,1)
-    d.rounded_rectangle((left*S,184*S,right*S,189*S),
-                        radius=2*S,fill=clamp,
-                        outline=(60,80,89,255),width=S)
+    path=[(34,166),(31,166.6),(27,168),(23,170),
+          (20,173),(18.5,177),(18,181),(18,190)]
+    if kind=='ORP':
+        path=[(GAUGE_W-x,y) for x,y in path]
+    draw_hose(d,path,kind)
 
 
 def gauge_sprite(kind):
@@ -605,8 +596,9 @@ def render(source,preview):
     d.text((95,203),'7.42',font=preview_font(25),fill=WHITE,anchor='mm')
     d.text((385,203),'742',font=preview_font(25),fill=WHITE,anchor='mm')
     # Stress-test the actual maximum transmitted value. The native field is
-    # centred at x=194..286, y=76..101 with 24 px Nextion font.
-    d.text((240,88),'99.9°C',font=preview_font(22),fill=WHITE,anchor='mm')
+    # centred at x=190..290, y=73..104 with the larger 28 px Nextion font.
+    # The 26 px DejaVu preview has a 97 px-wide stress-test sample.
+    d.text((240,89),'99.9°C',font=preview_font(26),fill=WHITE,anchor='mm')
     d.text((146,19),'22.3°C',font=preview_font(16),fill=WHITE,anchor='lm')
     d.text((278,19),'28/11/26',font=preview_font(17),fill=WHITE,anchor='mm')
     d.text((372,19),'19:20',font=preview_font(18),fill=WHITE,anchor='mm')
