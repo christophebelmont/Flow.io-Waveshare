@@ -79,21 +79,24 @@ def draw_hose(d, path, kind, bright=False):
     _line(d,path,color,2.7)
 
 
-# One sampled round serpentine from the miniature pump to the gauge.
-# All locations are absolute 480x320 screen coordinates. The two xpic
-# tiles clip the same path on opposite sides of the y=237/238 seam.
-# ORP mirrors the pH route horizontally; existing widgets never move.
+# Exactly ONE gently rounded injection tube per pump, plus ONE separate
+# straight suction tube in the background. All points below are screen pixels.
+# The injection starts at the pump's UNDERSIDE x30,y295, drops straight to
+# y304, rounds the one large U below the body, then rises beside the body
+# in one clean continuous curve to the gauge. No zigzags or upper fittings.
+# ORP mirrors the whole path about x240: underside outlet x450.
 HOSE_NODES = (
-    (35,213), (20,219), (29,224), (18,231), (18,237),
-    (18,240), (7,245), (19,251), (9,255), (21,259),
+    (30,295), (30,304), (27,307), (20,309), (13,307),
+    (8,302), (6,295), (6,286), (6,270), (6,252),
+    (8,243), (14,235), (18,231), (26,217), (35,213),
 )
-# Temporal order: mini-pump -> gauge (DECREASING y).
-# Tick 0/1: lower sprite, tick 2/3: upper native drawing.
-HOSE_PULSES = ((14,256), (10,246), (18,231), (26,217))
+# Four equally timed 300ms flow positions from PUMP to GAUGE.
+# Ticks 0/1 are in the lower pump sprite, 2/3 in native gauge overlay.
+HOSE_PULSES = ((6,286), (7,250), (18,231), (26,217))
 
 
 def hose_curve(kind):
-    """Catmull-Rom interpolation smooths all the zigzag turns."""
+    """Catmull-Rom samples a single rounded U and one smooth rising hose."""
     if kind not in ('pH','ORP'):
         raise ValueError(kind)
     pts=HOSE_NODES
@@ -179,13 +182,17 @@ def _paint_pump(base: Image.Image, kind: str, phase: int):
     _ellipse(d,(cx-2.8,28.2,cx+2.8,33.8),(212,222,221),(29,65,78),0.8)
     _ellipse(d,(cx-1.1,30,cx+1.1,32),(36,57,67))
 
-    # Side union near the tube (hose connects physically to the head).
-    edge_x=(cx-18) if kind=='pH' else cx+18
-    _rect(d,(edge_x-2,17,edge_x+2,28),1,(213,216,206),(64,78,86),.7)
+    # TWO physical ports, BOTH below each mini-pump, never on its top.
+    # The injection hose emerges from the inner bottom port at x30 (pH),
+    # and makes its small vertical drop / rounded U outside this sprite.
+    # The separate suction hose goes straight down from x48 (pH).
     _rect(d,(cx-17,47,cx+17,54),2,(96,109,113),(218,231,225),1)
     _line(d,[(cx-14,49),(cx+14,49)],(251,248,225),.7)
     _line(d,[(cx-19,55),(cx+19,55)],(68,79,87),1.7)
     _line(d,[(cx-16,53),(cx+16,53)],(225,229,212),.9)
+    for offset in (-9,9):
+        _rect(d,(cx+offset-2,52,cx+offset+2,58),1,
+              (194,204,205),(63,87,99),.65)
 
     # Tiny legible local 3.5" label; static and dynamic frames are identical.
     label='pH' if kind=='pH' else 'ORP'

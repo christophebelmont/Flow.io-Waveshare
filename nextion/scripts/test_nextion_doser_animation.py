@@ -80,7 +80,8 @@ assert 'if phase:' not in drawing
 # The four phases must travel strictly UPWARD from a mini-pump to its gauge.
 pulses=static_constant(drawing,'HOSE_PULSES')
 assert len(pulses)==4
-assert [p[1] for p in pulses]==[256,246,231,217]
+assert [p[1] for p in pulses]==[286,250,231,217]
+assert [p[0] for p in pulses]==[6,7,18,26]
 assert all(pulses[i][1]>pulses[i+1][1] for i in range(3))
 assert all(0<=x<60 for x,y in pulses)
 assert 'xpic 12,211,32,26,12,164,HomeGaugepic' in inject
@@ -94,5 +95,24 @@ assert 'if(vaDoseFrame.val==0)' not in inject
 assert 'if(vaDoseFrame.val==1)' not in inject
 assert "(*c['flash'],130)" not in drawing
 assert '_line(d,path, (151,166,168),5.5)' not in drawing
-print('PASS: 4 phase points traverse both entire mirrored serpentines from PUMP to GAUGE')
+print('PASS: four 300ms flow phases along each SINGLE rounded tube, pump -> gauge')
 print('PASS: sprite rectangles fit outside all three footer touch targets')
+
+# Static discharge hoses begin beneath both pump feet and reach the last
+# display row; each is same colour as its matching curved injection hose.
+home=(ROOT/'nextion/scripts/render_nx_home.py').read_text(encoding='utf-8')
+assert "('pH', DOSER_X_LEFT+48),('ORP',DOSER_X_RIGHT+12)" in home
+assert 'draw_hose(d,[(x,292),(x,325)],kind)' in home
+nodes=static_constant(drawing,'HOSE_NODES')
+assert nodes[0:2]==((30,295),(30,304))   # starts under the pump, down 9px
+assert nodes[3]==(20,309) and nodes[6]==(6,295)  # single rounded U
+assert max(y for x,y in nodes)==309
+assert all(nodes[i][1]>=nodes[i+1][1] for i in range(3,len(nodes)-1)), "multiple zigzags"
+# Tube rises along the side without lateral S-bends after the U.
+assert all(5<=x<=35 for x,y in nodes)
+assert [(x,y) for x,y in nodes[6:10]]==[(6,295),(6,286),(6,270),(6,252)]
+assert nodes[-1]==(35,213)
+assert 'edge_x=(cx-18)' not in drawing  # remove the old lateral 3rd fitting
+assert 'for offset in (-9,9):' in drawing  # exactly 2 underside fittings
+assert 'for kind in (\'pH\',\'ORP\'):' in home
+print('PASS: exactly two underside pipes per pump: pH x30/48 and ORP x450/432; first tube bends back upward')

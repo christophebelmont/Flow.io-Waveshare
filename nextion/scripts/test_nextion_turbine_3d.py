@@ -69,7 +69,7 @@ for left in (0,300):
 for left in (0,300):
     frames=[atlas.crop((left+i*60,618,left+(i+1)*60,676))
             for i in range(5)]
-    for phase,(x,y) in enumerate(((14,18),(10,8)),start=1):
+    for phase,(x,y) in enumerate(((6,48),(7,12)),start=1):
         cx=round(60-x) if left==300 else round(x)
         cy=round(y)
         frame=frames[phase]
@@ -92,3 +92,25 @@ for left in (0,300):
 print("PASS: lower 2 stages move upward from each mini-pump; upper 2 use native gauge overlays")
 print("PASS: 4 active rotor frames + one OFF frame fit original 812x676 atlas")
 
+
+# The LAST pixel row in the atlas background (y190+319) has both
+# independently coloured vertical discharge pipes, even when idle.
+for x,kind in ((48,'pH'),(432,'ORP')):
+    for screen_y in (301,314,319):
+        r,g,b=atlas.getpixel((x,190+screen_y))
+        if kind=='pH':
+            assert r>165 and g>110 and b<100,(kind,x,screen_y,(r,g,b))
+        else:
+            assert r>165 and 40<g<125 and b<120,(kind,x,screen_y,(r,g,b))
+print('PASS: pH and ORP bottom outlets visible through the bottom RGB565 row')
+
+# The second tube is NOT coming out of the pump top or its side: it emerges
+# from the separate underside collar, continues DOWN, then U-turns upwards.
+for x,kind in ((30,'pH'),(450,'ORP')):
+    for y in (301,302):
+        r,g,b=atlas.getpixel((x,190+y))
+        if kind=='pH':
+            assert r>165 and g>110 and b<100,(kind,x,y,(r,g,b))
+        else:
+            assert r>165 and 40<g<125 and b<120,(kind,x,y,(r,g,b))
+print('PASS: rounded single injection tubes leave the underside, dip, U-turn then rise')

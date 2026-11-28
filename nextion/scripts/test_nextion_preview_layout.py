@@ -8,8 +8,9 @@ p.add_argument("--preview",type=Path,required=True)
 im=Image.open(p.parse_args().preview).convert("RGB")
 assert im.size==(480,320),im.size
 navy=(4,18,37)
-# The approved two thin lines exist; no header/footer panel or gradient.
-for x,y in ((10,42),(230,42),(470,42),(240,243),(8,280),(475,280),(245,317)):
+# Header/footer are clean; sample the now-free gaps between the two pumps
+# and neighbouring buttons (the serpentine itself now occupies x8/y280).
+for x,y in ((10,42),(230,42),(470,42),(240,243),(68,280),(411,280),(245,317)):
     assert im.getpixel((x,y))==navy,(x,y,im.getpixel((x,y)))
 assert im.getpixel((100,39))!=navy and im.getpixel((100,40))!=navy
 # Three actual raised 3D buttons occupying their labelled 96x53 regions.
@@ -87,7 +88,30 @@ yellow=lambda r,g,b:r>135 and g>85 and b<155
 red=lambda r,g,b:r>125 and r>g*1.35 and b<165
 assert count(19,244,55,290,yellow)>65
 assert count(425,244,462,290,red)>45
+# Two independent unlit discharge tubes, below the dosing feet, run all
+# the way to the LAST visible row, with the original pH/ORP tube colours.
+for x,kind in ((48,'pH'),(432,'ORP')):
+    for y in (301,307,318,319):
+        r,g,b=im.getpixel((x,y))
+        if kind=='pH':
+            assert r>165 and g>110 and b<100,(kind,x,y,(r,g,b))
+        else:
+            assert r>165 and 40<g<125 and b<120,(kind,x,y,(r,g,b))
+# Sprites, buttons and hose extensions must remain in separate zones.
+for x in (74,405):
+    assert im.getpixel((x,312))==navy,(x,im.getpixel((x,312)))
 # All 60px-wide dosing sprites have 22px clearance from buttons x82..398.
 # Numeric text is demo-only; no false proof of real touch or sensor state.
 print("PASS: aligned bold 24px header, centred 3 raised buttons with extra dosing clearance")
-print("PASS: larger water icon, 99.9C readout and mirrored zigzag tubes; no other layout changes")
+print("PASS: larger water icon and mirrored single rounded injection tubes; no other layout changes")
+
+# At 480x320 each pump has TWO bottom tubes, not one or three:
+# straight suction x48/x432 and curving injection x30/x450.
+for x,kind in ((30,'pH'),(450,'ORP')):
+    for y in (301,302):
+        r,g,b=im.getpixel((x,y))
+        if kind=='pH':
+            assert r>165 and g>110 and b<100,(kind,x,y,(r,g,b))
+        else:
+            assert r>165 and 40<g<125 and b<120,(kind,x,y,(r,g,b))
+print('PASS: exactly two physically separate underside connections per mini-pump')

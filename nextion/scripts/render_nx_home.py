@@ -208,11 +208,27 @@ def make_background():
     # The cyan wave still passes in front of the tiny red mercury bulb.
     d.arc((250*S,64*S,266*S,72*S),195,348,
           fill=(9,222,247,255),width=S)
-    # Full rounded serpentine is drawn in the background. The *same* sampled
-    # curve is clipped into both gauge and pump xpic tiles, preventing the
-    # seam at y237/238 from opening after any dynamic redraw.
+    # One rounded delivery tube per pump is drawn in the background.
+    # The SAME curve is clipped into gauge and pump xpic tiles, keeping
+    # the y237/238 joint continuous after dynamic redraws.
     for kind in ('pH','ORP'):
         draw_hose(d,hose_curve(kind),kind)
+    # EXACTLY TWO tubes leave the BOTTOM of each pump (never its top):
+    # (1) vertical suction hose at pH x48 / ORP x432 clips through
+    #     row 319 (path extends beyond frame to keep the edge fully lit);
+    # (2) injection hose at pH x30 / ORP x450 drops first to y304,
+    #     curls in a rounded U at y309, then rises in ONE smooth bend.
+    # The second path is part of hose_curve(kind) rendered above.
+    # Native 60x58 pump xpic covers y238..295, so the 2 connections
+    # emerge only beneath the pump and never obscure its rotor or label.
+    for kind,x in (('pH', DOSER_X_LEFT+48),('ORP',DOSER_X_RIGHT+12)):
+        draw_hose(d,[(x,292),(x,325)],kind)
+    # Metallic couplings are visible below the tile's lower edge y295.
+    for x in (30,48,450,432):
+        d.rounded_rectangle((round((x-2)*S),296*S,
+                             round((x+2)*S),299*S),
+                            radius=S,fill=(107,126,133,255),
+                            outline=(216,225,222,255),width=S)
     # Move outer 96x53 buttons 12px inwards; all native hotspots follow.
     # pH/ORP doseurs stay x0..60 and x420..480, now 22px clear.
     # Compact blue / green / blue 3D buttons with their captions INSIDE.

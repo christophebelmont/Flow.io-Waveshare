@@ -291,3 +291,45 @@ réextrait avant promotion vers `dev`.
   natives pH/ORP et du clignotement OFF, puis test des pixels des deux
   impulsions basses sur le véritable atlas compilé. Sur matériel, confirmer
   les quatre bonds et l'absence de scintillement après mise en veille.
+
+
+## Sorties de tuyaux verticales sous les mini-doseuses (28 novembre 2026)
+
+- Sous chaque mini-doseuse, un tuyau **vertical fixe** continue jusqu'au bord
+  inférieur de l'écran (dernier pixel `y=319`). pH : jaune en `x=39` ;
+  ORP : rouge orangé en `x=441`, avec la même épaisseur/couleur que leurs
+  serpentins respectifs. Le tube démarre sous le pied de la pompe vers
+  `y=296` et n'entre jamais dans les boutons.
+- Aucun nouvel élément Nextion, aucune modification des images des pompes,
+  des zones tactiles, des valeurs, du carter ni des animations en quatre
+  phases (mini-doseuse → jauge) au-dessus. Les nouvelles sorties sont
+  statiques : aucun ajout d'image ni de trame au protocole UART/UDP.
+- Vérification pixel par pixel jusqu'à la dernière ligne des PNG/atlas.
+
+
+### Deux raccordements sous chaque pompe — dessin corrigé
+
+Après revue de la maquette, le tuyau d'injection ne doit **jamais** démarrer
+au-dessus ou sur le côté de la pompe : il part de la **première prise sous
+le corps** (pH x30, ORP x450), descend verticalement de 9 pixels jusqu'à y304,
+fait un U doux vers l'extérieur, puis rejoint le serpentin existant en remontant
+vers la jauge. Le **deuxième** tuyau part aussi sous le corps (pH x48,
+ORP x432), reste droit et se termine au bord de l'écran y319. Deux raccords
+par doseuse, pas trois. Les deux couleurs et les zones tactiles sont inchangées.
+Les quatre positions d'impulsion restent orientées doseuse → jauge.
+
+
+### Tuyaux arrondis validés — version sans serpentins (28 novembre 2026)
+
+- Le trajet d'injection pH et ORP est maintenant **un seul tuyau arrondi**,
+  sans succession de zigzags. Sous chaque pompe, la sortie intérieure
+  (pH x30, ORP x450) descend de y295 à y304, fait un U unique autour de
+  y309, puis remonte doucement à l'extérieur du corps vers la jauge.
+- L'autre tuyau, sous la seconde prise (pH x48, ORP x432), reste
+  parfaitement vertical jusqu'au bord inférieur y319. Aucun troisième
+  raccord, aucun départ par le dessus.
+- L'animation reste en **quatre phases / 300 ms**, en allant de la pompe
+  vers sa jauge, y286 → y250 → y231 → y217, y compris au niveau du
+  changement entre les sprites de pompe et de cadran.
+- Les positions, dimensions, valeurs, boutons, zones tactiles et
+  contenus du firmware/UDP ne sont pas modifiés.
