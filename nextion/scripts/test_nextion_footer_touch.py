@@ -39,18 +39,21 @@ assert "button_3d(im,(0,0,ALARM_W,ALARM_H),'Alarmes','bell','red')" in art
 assert "d.line((8*S,39*S,472*S,39*S)" in art
 assert "d.line((8*S,40*S,472*S,40*S)" in art
 assert "NAVY=(4,18,37)" in art
-# Dosing triangles are deliberately OUTSIDE the bottom buttons. They
-# remain existing live Nextion elements, not newly clickable hotspots.
+# Historical dosing text IDs remain outside the footer touch zones but
+# are hidden; real dynamic 3D pump sprites occupy the gaps.
 assert tuple(obj["tpHInject"][k] for k in ("x","y","w","h"))==(40,264,24,23)
 assert tuple(obj["tChlInject"][k] for k in ("x","y","w","h"))==(416,264,24,23)
 assert tuple(obj["tSWGRunning"][k] for k in ("x","y","w","h"))==(231,210,24,23)
 assert obj["tpHInject"]["x"]+obj["tpHInject"]["w"]<obj["b0"]["x"]
 assert obj["tChlInject"]["x"]>obj["m0"]["x"]+obj["m0"]["w"]
 native=evt("bInjectUpdt.down")
-assert "globals.vaStates.val>>1" in native and "tpHInject.pco=Green_Color" in native
-assert "globals.vaStates.val>>2" in native and "tChlInject.pco=Green_Color" in native
+assert "globals.vaStates.val>>1" in native
+assert "globals.vaStates.val>>2" in native
+assert "xpic 9,238,60,58,sys0,618,HomeGaugepic" in native
+assert "xpic 411,238,60,58,sys0,618,HomeGaugepic" in native
+assert "vis tpHInject,0" in native and "vis tChlInject,0" in native
 assert "globals.vaStates.val>>14" in native and "tSWGRunning.pco=Green_Color" in native
 assert "ErrorToggle==1" in native
 assert "tmBlink.timer" in source and "click bInjectUpdt,1" in evt("tmBlink.timer")
 print("PASS: three visible 3D full-size footer buttons, unchanged nav actions")
-print("PASS: pH and ORP injection triangles flank footer, keeping live blinking logic")
+print("PASS: dosing glyph IDs kept hidden; independently animated pH/ORP sprites")

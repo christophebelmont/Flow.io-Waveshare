@@ -180,3 +180,20 @@ ne remplacent pas un test tactile sur le NX4832K035_011.
 La référence de rendu est la pageHome validée le 28 novembre. Exécuter
 `pio run -e nextion`, vérifier les PNG natifs `480×320` et le HMI/TFT
 réextrait avant promotion vers `dev`.
+
+## Mini-pompes doseuses en 3D (28 novembre 2026)
+
+- pH : mini-pompe jaune avec tuyau jaune à gauche de Paramètres.
+- ORP/chlore : mini-pompe rouge-orangé avec tuyau rouge à droite de Fonctions.
+- Chaque doseur possède une phase **statique** et **4 phases animées** :
+  rotor peristaltique + point lumineux dans le tuyau. `tmBlink` pilote les
+  images toutes les **300 ms**.
+- Le pH tourne **uniquement** pendant une injection confirmée par le bit 1
+  de `globals.vaStates`, l'ORP uniquement lorsque le bit 2 est actif.
+  Être en mode automatique ne suffit pas à lancer l'animation.
+- La variable `vaDoseFrame` est ajoutée à la fin de `pageHome.page.toml` :
+  aucun ancien identifiant n'est déplacé. Les composants texte historiques
+  `tpHInject` et `tChlInject` restent déclarés mais masqués.
+- Sprites RGB565-ready de 60×58 pixels au bas de l'atlas (y 618..676).
+  L'animation de la filtration, les trois boutons et le transport Nextion
+  UART/UDP demeurent inchangés. Valider ON/OFF et réveil sur le vrai écran.

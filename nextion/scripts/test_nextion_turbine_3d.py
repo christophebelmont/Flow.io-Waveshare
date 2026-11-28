@@ -7,7 +7,7 @@ ROOT=Path(__file__).resolve().parents[2]
 p=argparse.ArgumentParser()
 p.add_argument("--atlas",type=Path,default=ROOT/"nextion/tests/NX4832K035_011/7.0.0/source/pictures/picture-0003.png")
 atlas=Image.open(p.parse_args().atlas).convert("RGB")
-assert atlas.size==(812,618),atlas.size
+assert atlas.size==(812,676),atlas.size
 ph=atlas.crop((0,0,190,190))
 orp=atlas.crop((190,0,380,190))
 assert ph.tobytes()!=orp.tobytes(),"pH/ORP legends lost"
@@ -57,3 +57,9 @@ for level in range(5):
     assert icon.size==(43,38)
 print("PASS: real pH/ORP threshold-weighted broad arcs red-orange-GREEN-orange-red")
 print("PASS: green/red alarm tile, 5 PSI bezels, 11 distinct 3D motor phases")
+
+# 10 independent dosing sprites use atlas rows appended after Wi-Fi.
+for left in (0,300):
+    dosers=[atlas.crop((left+i*60,618,left+(i+1)*60,676)) for i in range(5)]
+    assert len({hashlib.sha256(im.tobytes()).hexdigest() for im in dosers})==5
+print("PASS: static/active injection pumps and 4 rotor/pulse phases per side")

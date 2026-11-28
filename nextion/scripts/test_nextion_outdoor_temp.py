@@ -7,7 +7,7 @@ BASE=ROOT/"nextion/tests/NX4832K035_011/7.0.0/source"
 page=tomllib.loads((BASE/"pages/pageHome.page.toml").read_text(encoding="utf-8"))
 globals=tomllib.loads((BASE/"pages/globals.page.toml").read_text(encoding="utf-8"))
 obj={c["name"]:c for c in page["component"]}
-assert "tAirTemp"==page["component"][-1]["name"],"preserve component IDs"
+assert [c["name"] for c in page["component"][-2:]]==["tAirTemp","vaDoseFrame"],"append-only dosing variable preserves previous IDs"
 assert "vaAirTemp" in {c["name"] for c in globals["component"]}
 assert "vaWaterTemp" in {c["name"] for c in globals["component"]}
 assert obj["tAirTemp"]["vscope"]==obj["tWaterTemp"]["vscope"]==1

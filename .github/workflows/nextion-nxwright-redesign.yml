@@ -9,6 +9,8 @@ on:
       - 'nextion/scripts/pio_nextion_targets.py'
       - 'nextion/scripts/run_nextion.py'
       - 'nextion/scripts/render_nx_home.py'
+      - 'nextion/scripts/render_nx_dosers.py'
+      - 'nextion/scripts/test_nextion_doser_animation.py'
       - 'nextion/assets/flowio-water-temperature-asset.png'
       - 'nextion/scripts/render_nx_switches.py'
       - 'nextion/scripts/render_nx_config.py'
@@ -57,6 +59,7 @@ jobs:
           python nextion/scripts/test_nextion_page_navigation.py
           python nextion/scripts/test_nextion_outdoor_temp.py
           python nextion/scripts/test_nextion_footer_touch.py
+          python nextion/scripts/test_nextion_doser_animation.py
           python scripts/tests/test_nextion_wifi_rssi.py
           python -m py_compile nextion/scripts/render_nx_home.py nextion/scripts/render_nx_switches.py nextion/scripts/test_nextion_switch_preview.py nextion/scripts/render_nx_config.py nextion/scripts/test_nextion_cfg_preview.py
       - name: Seed obsolete previews to verify automatic cleanup

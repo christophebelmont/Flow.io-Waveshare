@@ -30,4 +30,6 @@ assert "xpic 219,136,42,42,350,510,HomeGaugepic" in post
 assert "xpic 425,1,43,38,sys1,580,HomeGaugepic" in update
 assert "xpic 192,249,96,53,510,0,HomeGaugepic" in update
 assert "xpic 192,249,96,53,390,0,HomeGaugepic" in update
+assert "vaDoseFrame.val=0" in post
+assert "click bInjectUpdt,1" in post
 print("PASS: wake fully restores both safety gauges, motor, alarm, RSSI and live temps")

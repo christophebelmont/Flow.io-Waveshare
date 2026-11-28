@@ -14,6 +14,9 @@ on pageHome.load:
   vis tErrMessage,0
   // tProp component retained for compatibility; centered rotating bitmaps are drawn via xpic.
   vis tProp,0
+  // Historical text widgets retain their IDs but must not paint triangles.
+  vis tpHInject,0
+  vis tChlInject,0
 
 on pageHome.loadend:
   // Draw the complete navy Flow.io background from the extra atlas rows.
@@ -39,8 +42,7 @@ on pageHome.loadend:
   // The timer changes only the 42x42 centre on each 50ms tick.
   xpic 205,122,70,70,0,510,HomeGaugepic
   xpic 219,136,42,42,350,510,HomeGaugepic
-  ref tpHInject
-  ref tChlInject
+  vaDoseFrame.val=0
   ref tSWGRunning
   // Only useful footer actions remain: grid/config, gear/switches,
   // alarm/alarms and central turbine/filtration. All touch targets are
@@ -488,31 +490,39 @@ on tmBlink.timer:
   //Error Toggle
   ErrorToggle+=1
   ErrorToggle%=2
+  vaDoseFrame.val+=1
+  vaDoseFrame.val%=4
   click bInjectUpdt,1
 
 on bInjectUpdt.down:
-  // Visible or not
-  //// pH Injection Pump if AutoMode
-  sys1=globals.vaStates.val>>4   // pH AutoMode
+  // Keep old component IDs for UART and UDP compatibility. Their picture
+  // is now supplied by full-colour sprites rather than text glyphs.
+  vis tpHInject,0
+  vis tChlInject,0
+  // Animate only when Flow.io is actually injecting pH (bit 1).
+  sys1=globals.vaStates.val>>1
   sys1=sys1&1
+  sys0=0
   if(sys1==1)
   {
-    vis tpHInject,1
-  }else
-  {
-    vis tpHInject,0
+    sys0=vaDoseFrame.val
+    sys0+=1
   }
-  //// Chl Injection Pump if AutoMode
-  sys1=globals.vaStates.val>>5   // Orp AutoMode
+  sys0*=60
+  xpic 9,238,60,58,sys0,618,HomeGaugepic
+  // Chlorine/ORP injection is independent (bit 2).
+  sys1=globals.vaStates.val>>2
   sys1=sys1&1
+  sys0=0
   if(sys1==1)
   {
-    vis tChlInject,1
-  }else
-  {
-    vis tChlInject,0
+    sys0=vaDoseFrame.val
+    sys0+=1
   }
-  //// SWG if AutoMode
+  sys0*=60
+  sys0+=300
+  xpic 411,238,60,58,sys0,618,HomeGaugepic
+  // Keep the original SWG automatic-mode and blink behaviour intact.
   sys1=globals.vaStates.val>>13   // SWG AutoMode
   sys1=sys1&1
   if(sys1==1)
@@ -522,30 +532,6 @@ on bInjectUpdt.down:
   {
     vis tSWGRunning,0
   }
-  // Blinking or not (please note that if it blinks, turn the visibility on)
-  //// pH Injection Pump
-  sys1=globals.vaStates.val>>1   // pH Injection Pump status
-  sys1=sys1&1
-  if(sys1==1&&ErrorToggle==1)
-  {
-    tpHInject.pco=Green_Color
-    vis tpHInject,1
-  }else
-  {
-    tpHInject.pco=Grey_Color
-  }
-  //// Chl Injection Pump
-  sys1=globals.vaStates.val>>2   // Chl Injection Pump status
-  sys1=sys1&1
-  if(sys1==1&&ErrorToggle==1)
-  {
-    tChlInject.pco=Green_Color
-    vis tChlInject,1
-  }else
-  {
-    tChlInject.pco=Grey_Color
-  }
-  //// SWG
   sys1=globals.vaStates.val>>14   // SWG
   sys1=sys1&1
   if(sys1==1&&ErrorToggle==1)

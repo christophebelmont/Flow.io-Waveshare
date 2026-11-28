@@ -62,6 +62,12 @@ assert count(425,2,468,40,green)>10
 # and the enlarged date has enough uninterrupted header area.
 # Header is dense but native text and logo never overlap the Wi-Fi slot.
 assert count(425,2,468,40,green)>10
+# Visible miniature pH and ORP motors; not the historical green triangles.
+yellow=lambda r,g,b:r>135 and g>85 and b<155
+red=lambda r,g,b:r>125 and r>g*1.35 and b<165
+assert count(28,244,64,290,yellow)>65
+assert count(416,244,453,290,red)>45
+# All 60px-wide animated rectangles stay outside button x70..410.
 # Numeric text is demo-only; no false proof of real touch or sensor state.
 print("PASS: generated Home visually matches approved composition and 3 raised buttons")
 print("PASS: 99.9C water readout below its icon, clear of ORP and pH, unchanged motor and Wi-Fi")

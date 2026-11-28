@@ -33,6 +33,6 @@ assert "FAN_RING_ATLAS_Y=510" in art
 assert "FAN_CORE_SIZE=42" in art
 assert "FAN_FRAMES=11" in art and "blade_frame(frame)" in art
 assert "width=max(1,round(width*S))" in art
-assert "atlas=Image.new('RGB',(812,WIFI_ATLAS_Y+WIFI_H),NAVY)" in art
+assert "atlas=Image.new('RGB',(812,DOSER_ATLAS_Y+DOSER_ATLAS_H),NAVY)" in art
 print("PASS: live filtration bit controls rotation; OFF is stationary, not optimistic")
 print("PASS: 70px 3D motor hotspot, 11 phases, 50ms timer, unchanged filtration command")

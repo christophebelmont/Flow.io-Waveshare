@@ -19,6 +19,9 @@ import hashlib
 import math
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
+from render_nx_dosers import (DOSER_ATLAS_Y, DOSER_ATLAS_H, DOSER_FRAMES,
+    DOSER_W, DOSER_H, DOSER_X_LEFT, DOSER_X_RIGHT, DOSER_Y,
+    doser_frame, atlas_x)
 
 S=3
 NAVY=(4,18,37)
@@ -370,6 +373,36 @@ GAUGE_W,GAUGE_H=190,190
 GAUGE_LX,GAUGE_RX,GAUGE_Y=0,290,47
 GAUGE_CX,GAUGE_CY=95,97
 
+def dosing_gauge_pipe(d,kind):
+    """Keep the upstream hose segment in each gauge sprite.
+
+    Native xpic gauge redraws cover y=47..236. Drawing the segment inside
+    the dial (not on the static background) prevents the coloured hose from
+    disappearing whenever a live pH or ORP needle moves.
+    Its lower end meets the injector sprite at absolute y=238.
+    """
+    assert kind in ('pH','ORP')
+    if kind=='pH':
+        points=((32,165),(18,165),(18,189))
+        liquid=(243,185,26,255)
+        rim=(254,229,125,255)
+        clamp=(218,223,215,255)
+        left,right=15,21
+    else:
+        points=((158,165),(172,165),(172,189))
+        liquid=(243,73,43,255)
+        rim=(255,162,100,255)
+        clamp=(218,223,215,255)
+        left,right=169,175
+    line(d,points,(7,24,44),7)
+    line(d,points,(143,161,167),5)
+    line(d,points,liquid,3)
+    line(d,((points[0][0],164),(points[1][0],164)),rim,1)
+    d.rounded_rectangle((left*S,184*S,right*S,189*S),
+                        radius=2*S,fill=clamp,
+                        outline=(60,80,89,255),width=S)
+
+
 def gauge_sprite(kind):
     """Large 190x190 chrome dials, red/yellow/green/yellow/red upper scale.
 
@@ -435,6 +468,8 @@ def gauge_sprite(kind):
         # Unit above the value capsule, beside the dial needle.
         text(d,'mV',151,106,9)
 
+    # A continuous coloured hose meets the animated miniature injector.
+    dosing_gauge_pipe(d,kind)
     return im
 
 
@@ -677,7 +712,7 @@ def render(source,preview):
     pictures=source/'pictures'
     assert (pictures/'picture-0003.png').is_file(), 'expected an editable RGB Home atlas'
     bg=make_background()
-    atlas=Image.new('RGB',(812,WIFI_ATLAS_Y+WIFI_H),NAVY)
+    atlas=Image.new('RGB',(812,DOSER_ATLAS_Y+DOSER_ATLAS_H),NAVY)
     ph=gauge_sprite('pH').resize((GAUGE_W,GAUGE_H),Image.Resampling.LANCZOS)
     orp=gauge_sprite('ORP').resize((GAUGE_W,GAUGE_H),Image.Resampling.LANCZOS)
     atlas.paste(ph,(0,0))
@@ -697,6 +732,11 @@ def render(source,preview):
         tile=wifi_frame(bg,level).resize((WIFI_W,WIFI_H),Image.Resampling.LANCZOS)
         atlas.paste(tile,(level*WIFI_W,WIFI_ATLAS_Y))
     atlas.paste(bg.resize((480,320),Image.Resampling.LANCZOS),(0,GAUGE_H))
+    # Full self-erasing frames per dosing pump, with moving light in hoses.
+    for kind in ('pH','ORP'):
+        for phase in range(DOSER_FRAMES):
+            atlas.paste(doser_frame(bg,kind,phase),
+                        (atlas_x(kind,phase),DOSER_ATLAS_Y))
     atlas.save(pictures/'picture-0003.png',optimize=True)
 
     # Live-data demonstration, clearly not a screenshot or real sensor values.
@@ -720,13 +760,13 @@ def render(source,preview):
     d.text((115,19),'18.6°C',font=preview_font(20),fill=WHITE,anchor='lm')
     d.text((292,19),'28/11/26',font=preview_font(17),fill=WHITE,anchor='mm')
     d.text((380,19),'15:36',font=preview_font(18),fill=WHITE,anchor='mm')
-    # Preview-only sample indicator states, matching actual Nextion
-    # injection glyph locations. Live firmware controls their visibility.
-    d.regular_polygon((52,280,6),3,rotation=180,fill=(57,233,141,255))
-    d.regular_polygon((428,280,6),3,rotation=180,fill=(57,233,141,255))
+    # Real atlas sprites in representative injection phases only.
+    # Physical Nextion uses idle phase 0 unless actual state bits are ON.
+    demo.paste(doser_frame(bg,'pH',2),(DOSER_X_LEFT,DOSER_Y))
+    demo.paste(doser_frame(bg,'ORP',3),(DOSER_X_RIGHT,DOSER_Y))
     preview.parent.mkdir(parents=True,exist_ok=True)
     demo.save(preview,optimize=True)
-    print('Home atlas=812x618: pH/ORP five safety-colour sectors, chrome dials, live motor, 3D footer')
+    print('Home atlas=812x676: pH/ORP safety sectors, live motor, 2 five-frame dosing pumps')
     print('Preview SHA256',hashlib.sha256(preview.read_bytes()).hexdigest())
 
 if __name__=='__main__':

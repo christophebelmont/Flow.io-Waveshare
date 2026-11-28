@@ -39,7 +39,7 @@ assert "sys1=sys0*43" in home
 assert "xpic 425,1,43,38,sys1,580,HomeGaugepic" in home
 assert "WIFI_ATLAS_Y=580" in art and "WIFI_LEVELS=5" in art
 assert "WIFI_X,WIFI_Y,WIFI_W,WIFI_H=425,1,43,38" in art
-assert "atlas=Image.new('RGB',(812,WIFI_ATLAS_Y+WIFI_H),NAVY)" in art
+assert "atlas=Image.new('RGB',(812,DOSER_ATLAS_Y+DOSER_ATLAS_H),NAVY)" in art
 assert "def wifi_frame(bg,level):" in art
 assert "vis tWifiState,0" in home
 
@@ -49,7 +49,7 @@ components=page["component"]
 by_name={item["name"]:item for item in components}
 assert "vaPrvWifiLevel" in by_name
 assert by_name["vaPrvWifiLevel"]["val"]==-1
-assert components[-1]["name"]=="tAirTemp", "new widgets must not reorder legacy IDs"
+assert [c["name"] for c in components[-2:]]==["tAirTemp","vaDoseFrame"], "new widgets must only append IDs"
 names=[item["name"] for item in components]
 for preserved in ("tWifiState","tProp","tmAnim","b0","b1","m0","m1",
                   "tpH","tORP","bUpdateGauge","tErrMessage"):

@@ -374,3 +374,8 @@ pco = "#ffffff"
 ycen = 1
 txt = "__._°C"
 txt_maxl = 20
+
+[[component]]
+name = "vaDoseFrame"
+type = "variable"
+val = 0

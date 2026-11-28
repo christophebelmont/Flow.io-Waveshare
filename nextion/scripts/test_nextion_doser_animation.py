@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Real injector-bit driven mini-pump animation, RGB565 atlas and touch safety."""
+from pathlib import Path
+import re
+import tomllib
+# This check must work before the isolated nxwright Pillow venv exists.
+# Real pixels and all ten distinct frames are verified by
+# test_nextion_turbine_3d.py after rendering.
+import ast
+def static_constant(source, name):
+    tree=ast.parse(source)
+    for node in tree.body:
+        if isinstance(node,ast.Assign) and len(node.targets)==1 and isinstance(node.targets[0],ast.Name) and node.targets[0].id==name:
+            return ast.literal_eval(node.value)
+    raise AssertionError(name)
+drawing=(Path(__file__).resolve().parent/'render_nx_dosers.py').read_text(encoding='utf-8')
+DOSER_X_LEFT=static_constant(drawing,'DOSER_X_LEFT')
+DOSER_X_RIGHT=static_constant(drawing,'DOSER_X_RIGHT')
+DOSER_Y=static_constant(drawing,'DOSER_Y')
+DOSER_W=static_constant(drawing,'DOSER_W')
+DOSER_H=static_constant(drawing,'DOSER_H')
+DOSER_FRAMES=static_constant(drawing,'DOSER_FRAMES')
+DOSER_ATLAS_Y=static_constant(drawing,'DOSER_ATLAS_Y')
+DOSER_ATLAS_H=DOSER_H
+DOSER_ATLAS_W=DOSER_W*DOSER_FRAMES*2
+assert 'def doser_frame(' in drawing and 'def atlas_x(' in drawing
+assert 'Image.Resampling.LANCZOS' in drawing
+ROOT=Path(__file__).resolve().parents[2]
+SRC=ROOT/'nextion/tests/NX4832K035_011/7.0.0/source'
+page=tomllib.loads((SRC/'pages/pageHome.page.toml').read_text(encoding='utf-8'))
+source=(SRC/'pages/pageHome.nx').read_text(encoding='utf-8')
+obj={i['name']:i for i in page['component']}
+assert (DOSER_X_LEFT,DOSER_X_RIGHT,DOSER_Y,DOSER_W,DOSER_H)==(9,411,238,60,58)
+assert (DOSER_ATLAS_Y,DOSER_ATLAS_H,DOSER_ATLAS_W,DOSER_FRAMES)==(618,58,600,5)
+assert [c['name'] for c in page['component'][-2:]]==['tAirTemp','vaDoseFrame']
+assert obj['vaDoseFrame']['val']==0 and obj['tmBlink']['tim']==300
+assert (obj['m1']['x'],obj['m1']['y'],obj['m1']['w'],obj['m1']['h'])==(205,122,70,70)
+assert (obj['b0']['x'],obj['b0']['y'])==(70,249)
+assert (obj['m0']['x'],obj['m0']['y'])==(314,249)
+for doser_x in (DOSER_X_LEFT,DOSER_X_RIGHT):
+    assert (doser_x+DOSER_W<=obj['b0']['x'] or doser_x>=obj['m0']['x']+obj['m0']['w'])
+    assert DOSER_Y>=237 and DOSER_Y+DOSER_H<=320
+
+def event(name):
+    m=re.search(r'(?ms)^on '+re.escape(name)+r':\n(.*?)(?=^on |\Z)',source)
+    assert m, name
+    return m.group(1)
+load=event('pageHome.load')
+post=event('pageHome.loadend')
+inject=event('bInjectUpdt.down')
+blink=event('tmBlink.timer')
+assert 'vis tpHInject,0' in load and 'vis tChlInject,0' in load
+assert 'vis tpHInject,0' in inject and 'vis tChlInject,0' in inject
+assert 'ref tpHInject' not in post and 'ref tChlInject' not in post
+assert 'vaDoseFrame.val=0' in post and 'click bInjectUpdt,1' in post
+assert 'vaDoseFrame.val+=1' in blink and 'vaDoseFrame.val%=4' in blink
+assert 'click bInjectUpdt,1' in blink
+assert 'globals.vaStates.val>>1' in inject and 'globals.vaStates.val>>2' in inject
+assert inject.count('sys1=sys1&1')==4
+assert 'xpic 9,238,60,58,sys0,618,HomeGaugepic' in inject
+assert 'xpic 411,238,60,58,sys0,618,HomeGaugepic' in inject
+assert 'sys0+=300' in inject and 'sys0*=60' in inject
+assert 'tpHInject.pco=' not in inject and 'tChlInject.pco=' not in inject
+assert 'tSWGRunning.pco=Green_Color' in inject and 'ErrorToggle==1' in inject
+assert 'printh 23 03 60 09 01' in event('m1.down')
+
+# Bitmap phase distinctness, alpha and geometry are verified on the
+# compiled 812x676 atlas by test_nextion_turbine_3d.py (Pillow available).
+assert 'for phase in range(DOSER_FRAMES):' in (ROOT/'nextion/scripts/render_nx_home.py').read_text()
+assert 'for blade in range(3):' in drawing
+assert 'if phase:' in drawing and 'route=[(23,21),(12,21),(9,12),(9,3)]' in drawing
+print('PASS: real dosing state bits only; four independent 300ms rotor/pulse phases per injector')
+print('PASS: sprite rectangles fit outside all three footer touch targets')
