@@ -22,20 +22,36 @@ assert 'def draw_colored_3d_pump_casing(image):' not in art, 'retired square cha
 assert 'APPROVED_CASING_W,APPROVED_CASING_H=114,108' in art
 # The signed/negative outside temperature must fit the native widget.
 air=obj['tAirTemp']
-assert tuple(air[k] for k in ('x','y','w','h'))==(145,6,77,27)
-assert air['font']=='SegoeUI_16'
-assert air['vscope']==1 and air['xcen']==0 and air['ycen']==1
+assert tuple(air[k] for k in ('x','y','w','h'))==(118,6,105,27)
+assert air['font']=='Segoe24_MenuItems'
+assert air['vscope']==1 and air['xcen']==1 and air['ycen']==1
 assert len('-12.5°C')<=air['txt_maxl']
 date=obj['tDate'];time=obj['tTime']
 assert tuple(date[k] for k in ('x','y','w','h'))==(230,6,95,27)
 assert tuple(time[k] for k in ('x','y','w','h'))==(336,6,72,27)
 assert date['xcen']==date['ycen']==time['xcen']==time['ycen']==1
+assert air['font']==date['font']==time['font']=='Segoe24_MenuItems'
+# Verify real native 24px glyph widths, not approximate desktop preview fonts.
+font_bytes=(SRC/'fonts/Segoe24_MenuItems.zi').read_bytes()
+assert font_bytes[:1]==bytes([4]) and font_bytes[0x10]==6
+assert font_bytes[7]==24
+map_start=44+font_bytes[0x11]
+n_chars=int.from_bytes(font_bytes[12:16],'little')
+advances={}
+for k in range(n_chars):
+    ptr=map_start+k*10
+    glyph=int.from_bytes(font_bytes[ptr:ptr+2],'little')
+    advances[chr(glyph)]=font_bytes[ptr+2]
+for label,widget in (('-12.5°C',air),('28/11/26',date),('19:20',time)):
+    assert all(c in advances for c in label),(label,'glyph absent')
+    width=sum(advances[c] for c in label)
+    assert width<=widget['w'],(label,width,widget['w'])
 assert 110<air['x'] and air['x']+air['w']<date['x'] and date['x']+date['w']<time['x']
 assert time['x']+time['w']<425 # live RSSI sprite unchanged
 assert "image.paste(wave,(10*S," in art
 assert "text(d,'flow',42,20,18" in art
 assert "text(d,'.io',83,20,18" in art
-assert "d.text((146,19),'22.3°C'" in art
+assert "d.text((170,19),'22.3°C',font=preview_font(18)" in art
 assert "d.text((278,19),'28/11/26'" in art
 assert "d.text((372,19),'19:20'" in art
 # Exact original filtration interaction is not shifted by cosmetic repaint.

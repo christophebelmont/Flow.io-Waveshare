@@ -18,8 +18,8 @@ def count(x0,y0,x1,y1,pred):
       for y in range(y0,y1) for x in range(x0,x1))
 blue=lambda r,g,b:g>105 and b>135 and b>r+40
 green=lambda r,g,b:g>110 and g>r*1.3 and g>b*0.9
-assert count(72,251,164,300,blue)>250
-assert count(316,251,408,300,blue)>250
+assert count(84,251,176,300,blue)>250
+assert count(304,251,396,300,blue)>250
 assert count(194,251,286,300,green)>250
 # Both large dial chrome bezels and colour sectors must appear visibly.
 for left in (0,290):
@@ -87,7 +87,7 @@ yellow=lambda r,g,b:r>135 and g>85 and b<155
 red=lambda r,g,b:r>125 and r>g*1.35 and b<165
 assert count(19,244,55,290,yellow)>65
 assert count(425,244,462,290,red)>45
-# All 60px-wide animated rectangles stay outside button x70..410.
+# All 60px-wide dosing sprites have 22px clearance from buttons x82..398.
 # Numeric text is demo-only; no false proof of real touch or sensor state.
-print("PASS: generated Home visually matches approved composition and 3 raised buttons")
+print("PASS: aligned bold 24px header, centred 3 raised buttons with extra dosing clearance")
 print("PASS: larger water icon, 99.9C readout and mirrored zigzag tubes; no other layout changes")

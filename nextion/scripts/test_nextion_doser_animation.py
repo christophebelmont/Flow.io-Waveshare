@@ -35,14 +35,14 @@ assert (DOSER_ATLAS_Y,DOSER_ATLAS_H,DOSER_ATLAS_W,DOSER_FRAMES)==(618,58,600,5)
 assert [c['name'] for c in page['component'][-2:]]==['tAirTemp','vaDoseFrame']
 assert obj['vaDoseFrame']['val']==0 and obj['tmBlink']['tim']==300
 assert (obj['m1']['x'],obj['m1']['y'],obj['m1']['w'],obj['m1']['h'])==(205,122,70,70)
-assert (obj['b0']['x'],obj['b0']['y'])==(70,249)
-assert (obj['m0']['x'],obj['m0']['y'])==(314,249)
+assert (obj['b0']['x'],obj['b0']['y'])==(82,249)
+assert (obj['m0']['x'],obj['m0']['y'])==(302,249)
 for doser_x in (DOSER_X_LEFT,DOSER_X_RIGHT):
     assert (doser_x+DOSER_W<=obj['b0']['x'] or doser_x>=obj['m0']['x']+obj['m0']['w'])
     assert DOSER_Y>=237 and DOSER_Y+DOSER_H<=320
-    # The two mini-pumps are now 10 px clear of each footer button.
-    assert (obj['b0']['x']-(DOSER_X_LEFT+DOSER_W))>=10
-    assert (DOSER_X_RIGHT-(obj['m0']['x']+obj['m0']['w']))>=10
+    # The mini-pumps are now 22px from the unchanged 96x53 buttons.
+    assert (obj['b0']['x']-(DOSER_X_LEFT+DOSER_W))>=22
+    assert (DOSER_X_RIGHT-(obj['m0']['x']+obj['m0']['w']))>=22
 
 def event(name):
     m=re.search(r'(?ms)^on '+re.escape(name)+r':\n(.*?)(?=^on |\Z)',source)

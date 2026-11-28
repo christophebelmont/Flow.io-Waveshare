@@ -8,8 +8,8 @@ BASE=ROOT/"nextion/tests/NX4832K035_011/7.0.0/source"
 obj={c["name"]:c for c in tomllib.loads((BASE/"pages/pageHome.page.toml").read_text(encoding="utf-8"))["component"]}
 source=(BASE/"pages/pageHome.nx").read_text(encoding="utf-8")
 art=(ROOT/"nextion/scripts/render_nx_home.py").read_text(encoding="utf-8")
-targets={"b0":(70,249,96,53),"b1":(192,249,96,53),
-         "m0":(314,249,96,53),"m1":(205,122,70,70)}
+targets={"b0":(82,249,96,53),"b1":(192,249,96,53),
+         "m0":(302,249,96,53),"m1":(205,122,70,70)}
 def evt(name):
  m=re.search(r"(?ms)^on "+re.escape(name)+r":\n(.*?)(?=^on |\Z)",source)
  assert m,name
@@ -30,9 +30,9 @@ assert "page pageHomeSwtch" in evt("m0.down")
 assert "printh 23 03 60 09 01" in evt("m1.down")
 assert "m2" not in obj
 for box,label,icon,color in (
-  ("(70,249,166,302)","Paramètres","gear","blue"),
+  ("(82,249,178,302)","Paramètres","gear","blue"),
   ("(192,249,288,302)","Alarmes","bell","green"),
-  ("(314,249,410,302)","Fonctions","grid","blue"),
+  ("(302,249,398,302)","Fonctions","grid","blue"),
 ):
     assert f"button_3d(image,{box},'{label}','{icon}'" in art
 assert "button_3d(im,(0,0,ALARM_W,ALARM_H),'Alarmes','bell','red')" in art
@@ -46,6 +46,12 @@ assert tuple(obj["tChlInject"][k] for k in ("x","y","w","h"))==(416,264,24,23)
 assert tuple(obj["tSWGRunning"][k] for k in ("x","y","w","h"))==(231,210,24,23)
 assert obj["tpHInject"]["x"]+obj["tpHInject"]["w"]<obj["b0"]["x"]
 assert obj["tChlInject"]["x"]>obj["m0"]["x"]+obj["m0"]["w"]
+# Doseur sprite edges x60 and x420; outer buttons must stay 22px away.
+assert obj["b0"]["x"]-(0+60)==22
+assert 420-(obj["m0"]["x"]+obj["m0"]["w"])==22
+# Centre button remains untouched; equal 14px gaps between buttons.
+assert obj["b1"]["x"]-(obj["b0"]["x"]+obj["b0"]["w"])==14
+assert obj["m0"]["x"]-(obj["b1"]["x"]+obj["b1"]["w"])==14
 native=evt("bInjectUpdt.down")
 assert "globals.vaStates.val>>1" in native
 assert "globals.vaStates.val>>2" in native
@@ -55,5 +61,5 @@ assert "vis tpHInject,0" in native and "vis tChlInject,0" in native
 assert "globals.vaStates.val>>14" in native and "tSWGRunning.pco=Green_Color" in native
 assert "ErrorToggle==1" in native
 assert "tmBlink.timer" in source and "click bInjectUpdt,1" in evt("tmBlink.timer")
-print("PASS: three visible 3D full-size footer buttons, unchanged nav actions")
+print("PASS: outer 96x53 buttons shifted 12px inwards; 22px dosing clearance, unchanged actions")
 print("PASS: dosing glyph IDs kept hidden; independently animated pH/ORP sprites")

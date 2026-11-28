@@ -12,8 +12,9 @@ assert "vaAirTemp" in {c["name"] for c in globals["component"]}
 assert "vaWaterTemp" in {c["name"] for c in globals["component"]}
 assert obj["tAirTemp"]["vscope"]==obj["tWaterTemp"]["vscope"]==1
 # Live temperature components keep their old IDs and global data source.
-assert (obj["tAirTemp"]["x"],obj["tAirTemp"]["y"],obj["tAirTemp"]["w"])==(145,6,77)
-assert obj["tAirTemp"]["font"]=="SegoeUI_16"
+assert (obj["tAirTemp"]["x"],obj["tAirTemp"]["y"],obj["tAirTemp"]["w"])==(118,6,105)
+assert obj["tAirTemp"]["font"]=="Segoe24_MenuItems"
+assert obj["tDate"]["font"]==obj["tTime"]["font"]==obj["tAirTemp"]["font"]
 assert tuple(obj["tWaterTemp"][k] for k in ("x","y","w","h"))==(190,73,100,31)
 assert obj["tWaterTemp"]["font"]=="SegoeUI_28_B"
 assert obj["tWaterTemp"]["xcen"]==obj["tWaterTemp"]["ycen"]==1
@@ -53,4 +54,4 @@ assert "tWaterTemp.txt=globals.vaWaterTemp.txt" in source
 assert "tAirTemp.txt=globals.vaAirTemp.txt" in source
 assert "ref tWaterTemp" in source and "ref tAirTemp" in source
 print("PASS: live pool and outside temperatures retain existing ESP32 globals")
-print("PASS: larger 32x26 water pictogram, 99.9°C still 28px inside centre slot")
+print("PASS: larger 32x26 water pictogram; three header values share bold 24px hour font")

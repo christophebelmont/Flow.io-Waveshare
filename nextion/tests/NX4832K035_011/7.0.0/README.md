@@ -250,3 +250,20 @@ réextrait avant promotion vers `dev`.
 - Les deux mini-pompes restent à `x=0` et `x=420`, leurs sprites restent
   à 60×58, et toutes les zones tactiles/boutons restent inchangés.
 - Validation par l'image générée, HMI/TFT et test sur écran réel requis.
+
+
+## Bandeau uniforme et espacement du pied de page (28 novembre 2026)
+
+- `tAirTemp`, `tDate` et `tTime` partagent désormais la police bitmap
+  native de l'heure : `Segoe24_MenuItems` en 24 px, rendue en gras.
+  La température extérieure utilise un champ agrandi et centré à
+  `(118,6,105,27)` afin de conserver les valeurs signées et l'unité °C.
+  Les trois textes restent des composants **dynamiques** ; seule leur
+  géométrie/police change, sans modifier la source des mesures ni les IDs.
+- Les boutons Paramètres et Fonctions **conservent leurs tailles 96×53** et
+  se déplacent uniquement de 12 pixels vers Alarmes, qui reste à sa place :
+  Paramètres `(82,249)`, Alarmes `(192,249)`, Fonctions `(302,249)`.
+  Les hotspots natifs suivent exactement les visuels.
+- Espacement symétrique : 14px entre boutons et **22px entre chacun des
+  doseurs et le bouton voisin** ; images de doseuses, tuyaux, carter
+  cylindrique, valeurs pH/ORP et animations inchangés.

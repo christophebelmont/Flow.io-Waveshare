@@ -213,12 +213,14 @@ def make_background():
     # Its endpoints remain on the same x coordinates after any gauge refresh.
     draw_hose(d,[(18,235),(18,239)],'pH')
     draw_hose(d,[(462,235),(462,239)],'ORP')
+    # Move outer 96x53 buttons 12px inwards; all native hotspots follow.
+    # pH/ORP doseurs stay x0..60 and x420..480, now 22px clear.
     # Compact blue / green / blue 3D buttons with their captions INSIDE.
     # Touch object names remain b0 (configuration), b1 (alarms),
     # and m0 (switch functions); NO change to their serial actions.
-    button_3d(image,(70,249,166,302),'Paramètres','gear')
+    button_3d(image,(82,249,178,302),'Paramètres','gear')
     button_3d(image,(192,249,288,302),'Alarmes','bell','green')
-    button_3d(image,(314,249,410,302),'Fonctions','grid')
+    button_3d(image,(302,249,398,302),'Fonctions','grid')
     return image.convert('RGB')
 
 def _shade(rgb, intensity):
@@ -600,8 +602,10 @@ def render(source,preview):
     # centred at x=190..290, y=73..104 with the larger 28 px Nextion font.
     # The 26 px DejaVu preview has a 97 px-wide stress-test sample.
     d.text((240,89),'99.9°C',font=preview_font(26),fill=WHITE,anchor='mm')
-    d.text((146,19),'22.3°C',font=preview_font(16),fill=WHITE,anchor='lm')
-    d.text((278,19),'28/11/26',font=preview_font(17),fill=WHITE,anchor='mm')
+    # All three live header fields use the same bold Segoe24_MenuItems
+    # bitmap on the Nextion. Match their weight and 24px look in preview.
+    d.text((170,19),'22.3°C',font=preview_font(18),fill=WHITE,anchor='mm')
+    d.text((278,19),'28/11/26',font=preview_font(18),fill=WHITE,anchor='mm')
     d.text((372,19),'19:20',font=preview_font(18),fill=WHITE,anchor='mm')
     # Real atlas sprites in representative injection phases only.
     # Physical Nextion uses idle phase 0 unless actual state bits are ON.
