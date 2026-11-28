@@ -40,10 +40,10 @@ assert "text(d,'T° ext:'" not in art
 assert "Outdoor: white cloud" not in art
 assert "pool_icon_path=" in art and "flowio-water-temperature-asset.png" in art
 assert "pool_icon=Image.open(pool_icon_path).convert('RGBA')" in art
-assert "pool_icon=pool_icon.resize((27*S,22*S),Image.Resampling.LANCZOS)" in art
-assert "image.alpha_composite(pool_icon,(226*S,46*S))" in art
-assert "d.line(((253*S),(54*S),(253*S),(63*S))" in art
-assert "d.arc((246*S,63*S,260*S,71*S)" in art
+assert "pool_icon=pool_icon.resize((32*S,26*S),Image.Resampling.LANCZOS)" in art
+assert "image.alpha_composite(pool_icon,(221*S,45*S))" in art
+assert "d.line(((259*S),(52*S),(259*S),(64*S))" in art
+assert "d.arc((250*S,64*S,266*S,72*S)" in art
 assert "d.text((240,89),'99.9°C',font=preview_font(26)" in art
 assert "d.text((256,69),'27.3°C'" not in art
 assert "text(d,'flow',42,20,18" in art  # approved balanced header brand
@@ -53,4 +53,4 @@ assert "tWaterTemp.txt=globals.vaWaterTemp.txt" in source
 assert "tAirTemp.txt=globals.vaAirTemp.txt" in source
 assert "ref tWaterTemp" in source and "ref tAirTemp" in source
 print("PASS: live pool and outside temperatures retain existing ESP32 globals")
-print("PASS: 99.9°C rendered with 28px native font in 100x31 centre slot, no dial overlap")
+print("PASS: larger 32x26 water pictogram, 99.9°C still 28px inside centre slot")

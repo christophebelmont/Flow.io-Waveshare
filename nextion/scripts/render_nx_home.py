@@ -189,22 +189,24 @@ def make_background():
     # the right of the pool ladder. The last wave passes in front of its bulb.
     pool_icon_path=Path(__file__).resolve().parents[2]/'nextion/assets/flowio-water-temperature-asset.png'
     pool_icon=Image.open(pool_icon_path).convert('RGBA')
-    # Pool ladder/waves above the live value in a dedicated centre column.
-    # The gauge sprites begin at x=0..190 and x=290..480: keep the entire
-    # icon within 226..260 and leave y=76..101 for up to "99.9°C".
-    pool_icon=pool_icon.resize((27*S,22*S),Image.Resampling.LANCZOS)
-    image.alpha_composite(pool_icon,(226*S,46*S))
+    # Water ladder/waves enlarged by ~18%, retaining the *actual* approved
+    # drawing. It lives inside x221..266,y45..72, in the centre column
+    # between the native dials x0..190 and x290..480.  The 28px "99.9°C"
+    # live text beneath remains completely untouched at y73..104.
+    pool_icon=pool_icon.resize((32*S,26*S),Image.Resampling.LANCZOS)
+    image.alpha_composite(pool_icon,(221*S,45*S))
     d=ImageDraw.Draw(image)
-    d.rounded_rectangle((251*S,51*S,255*S,63*S),radius=2*S,
+    # Keep the mercury thermometer adjacent to (not hidden by) the ladder.
+    d.rounded_rectangle((257*S,49*S,261*S,63*S),radius=2*S,
                         fill=(239,250,255,255),
                         outline=(158,220,250,255),width=S)
-    d.ellipse((250*S,61*S,256*S,68*S),fill=(234,247,255,255),
+    d.ellipse((256*S,61*S,263*S,69*S),fill=(234,247,255,255),
               outline=(147,221,248,255),width=S)
-    d.line(((253*S),(54*S),(253*S),(63*S)),
+    d.line(((259*S),(52*S),(259*S),(64*S)),
            fill=(246,58,66,255),width=S)
-    d.ellipse((252*S,64*S,255*S,67*S),fill=(248,57,64,255))
-    # Cyan wave in front of the red bulb, as on the approved asset.
-    d.arc((246*S,63*S,260*S,71*S),195,348,
+    d.ellipse((258*S,65*S,261*S,68*S),fill=(248,57,64,255))
+    # The cyan wave still passes in front of the tiny red mercury bulb.
+    d.arc((250*S,64*S,266*S,72*S),195,348,
           fill=(9,222,247,255),width=S)
     # The gauge xpic ends at screen y=236 and the doseurs start at y=238.
     # One static pixel at y=237 joins the two redraw-safe tube segments.
@@ -229,16 +231,15 @@ GAUGE_LX,GAUGE_RX,GAUGE_Y=0,290,47
 GAUGE_CX,GAUGE_CY=95,97
 
 def dosing_gauge_pipe(d,kind):
-    """Continuous curved outlet from the pH/ORP gauge to its dosing hose.
+    """Mirrored upper zigzag terminating at the unchanged pH/ORP tube joint.
 
-    The native xpic redraws x0..190 and x290..480, y47..236.  Each hose
-    therefore ends at x18/x462 at the bottom of its gauge sprite, connects
-    through the fixed one-pixel background join, and resumes in its own
-    doseur sprite.  No sharp L elbows, chrome steps or loose metal collars.
+    This piece is embedded in the *real* gauge xpic tile so a gauge needle
+    refresh does not erase it. The animated continuation below y=238 uses
+    the existing 60x58 dosing tiles (no touchscreen geometry changes).
     """
     assert kind in ('pH','ORP')
-    path=[(34,166),(31,166.6),(27,168),(23,170),
-          (20,173),(18.5,177),(18,181),(18,190)]
+    path=[(35,166),(24,170),(32,175),(19,180),
+          (26,185),(18,190)]
     if kind=='ORP':
         path=[(GAUGE_W-x,y) for x,y in path]
     draw_hose(d,path,kind)

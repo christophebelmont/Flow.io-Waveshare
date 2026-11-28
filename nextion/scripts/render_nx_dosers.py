@@ -80,8 +80,10 @@ def draw_hose(d, path, kind, bright=False):
 
 
 def _tube_path(d, side, col, bright=False):
-    """Smooth continuation of the fixed gauge joint at x18 / x462."""
-    path=[(18,0),(18,11),(18,16),(18.5,19),(21,21)]
+    """Visible five-point zigzag, joined at unchanged gauge/pump ports."""
+    # The 20-pixel hose fits in the existing 60x58 doseur sprite. Keep all
+    # footer button hitboxes, dosing machine bodies and UART/UDP IDs intact.
+    path=[(18,0),(7,5),(19,10),(7,15),(21,21)]
     if side=='ORP':
         path=[(DOSER_W-x,y) for x,y in path]
     draw_hose(d,path,side,bright=bright)
@@ -146,17 +148,23 @@ def _paint_pump(base: Image.Image, kind: str, phase: int):
            fill=(246,252,255),stroke_width=S,
            stroke_fill=(5,25,48))
 
-    # One illuminated particle travels from outlet to gauge.  No false motion
-    # when the actual injection status bit is inactive (phase 0).
+    # A bright travelling 6-pixel streak moves along each zigzag segment.
+    # This is deliberately much more conspicuous at native 480x320 than
+    # the previous subpixel dot on a nearly vertical tube.
+    # Zero-phase = completely static and dark; mode auto alone does nothing.
     if phase:
-        route=[(18,18),(18,14),(18,10),(18,5)]
+        route=[(18,0),(7,5),(19,10),(7,15),(21,21)]
         if mirror:
             route=[(DOSER_W-x,y) for x,y in route]
-        x,y=route[phase-1]
-        # Draw on the opaque RGB sprite: a semi-transparent RGBA halo
-        # converted to RGB used to create an oversized pale blob.
-        _ellipse(d,(x-2.0,y-2.0,x+2.0,y+2.0),(*c['tube'],255))
-        _ellipse(d,(x-0.9,y-0.9,x+0.9,y+0.9),(*c['flash'],255))
+        x0,y0=route[phase-1]
+        x1,y1=route[phase]
+        # Highlight the middle part of one full zigzag segment per frame.
+        sx,sy=x0*.33+x1*.67,y0*.33+y1*.67
+        ex,ey=x0*.67+x1*.33,y0*.67+y1*.33
+        _line(d,[(sx,sy),(ex,ey)],c['flash'],4.6)
+        mx,my=(sx+ex)/2,(sy+ey)/2
+        _ellipse(d,(mx-2.5,my-2.5,mx+2.5,my+2.5),(*c['flash'],255))
+        _ellipse(d,(mx-1.0,my-1.0,mx+1.0,my+1.0),(255,255,242,255))
     return im.convert('RGB').resize((DOSER_W,DOSER_H),
                                    Image.Resampling.LANCZOS)
 

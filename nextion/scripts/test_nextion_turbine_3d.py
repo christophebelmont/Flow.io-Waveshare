@@ -62,4 +62,26 @@ print("PASS: green/red alarm tile, 5 PSI bezels, 11 distinct 3D motor phases")
 for left in (0,300):
     dosers=[atlas.crop((left+i*60,618,left+(i+1)*60,676)) for i in range(5)]
     assert len({hashlib.sha256(im.tobytes()).hexdigest() for im in dosers})==5
+# Verify the chased highlight really moves through all four distinct
+# zigzag segments, rather than only changing motor rotors or a hidden pixel.
+# The pale high-contrast core is designed to survive RGB565 quantization.
+zigzag=[(12.5,2.5),(13,7.5),(13,12.5),(14,18)]
+for left in (0,300):
+    frames=[atlas.crop((left+i*60,618,left+(i+1)*60,676)) for i in range(5)]
+    for phase,(x,y) in enumerate(zigzag,1):
+        cx=round(60-x) if left==300 else round(x)
+        cy=round(y)
+        frame=frames[phase]
+        samples=[frame.getpixel((xx,yy))
+                 for yy in range(max(0,cy-3),min(58,cy+4))
+                 for xx in range(max(0,cx-3),min(60,cx+4))]
+        bright=sum(r>225 and g>216 and b>175 for r,g,b in samples)
+        assert bright>=2,(left,phase,bright)
+        # Compare with idle, which must not display a white chasing bolus.
+        idle=[frames[0].getpixel((xx,yy))
+              for yy in range(max(0,cy-3),min(58,cy+4))
+              for xx in range(max(0,cx-3),min(60,cx+4))]
+        idle_bright=sum(r>225 and g>216 and b>175 for r,g,b in idle)
+        assert bright>idle_bright,(left,phase,bright,idle_bright)
+print("PASS: both zigzag hoses carry a clearly visible 4-phase illuminated pulse")
 print("PASS: static/active injection pumps and 4 rotor/pulse phases per side")

@@ -235,3 +235,18 @@ réextrait avant promotion vers `dev`.
 - `tWaterTemp` utilise désormais la police `SegoeUI_28_B` dans le champ
   centré `(190,73,100,31)`, compatible avec la valeur maximale `99.9°C`.
   Le pictogramme reste au-dessus et les deux cadrans inchangés.
+
+
+## PageHome — zigzag doseurs et pictogramme eau (28 novembre 2026)
+
+- L'icône d'eau d'origine (ladder + vagues et thermomètre) est légèrement
+  agrandie de **27×22 à 32×26 px**, sans changer le champ de valeur
+  `tWaterTemp`, les jauges ou le bandeau.
+- Les tuyaux pH jaune et ORP rouge sont en **zigzag miroir**, avec jonction
+  préservée x=18 / x=462 à la frontière jauge/doseur (y=236..238).
+- Une impulsion **claire et contrastée de 5 px** parcourt les quatre
+  segments du tuyau bas à chaque intervalle de 300 ms ; rotor et éclairage
+  exclusivement quand les bits réels d'injection pH/ORP sont actifs.
+- Les deux mini-pompes restent à `x=0` et `x=420`, leurs sprites restent
+  à 60×58, et toutes les zones tactiles/boutons restent inchangés.
+- Validation par l'image générée, HMI/TFT et test sur écran réel requis.

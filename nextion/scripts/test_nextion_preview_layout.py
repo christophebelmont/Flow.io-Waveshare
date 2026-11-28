@@ -53,20 +53,27 @@ for cx,value,minimum,maximum in ((95,7.42,6.0,8.5),(385,742,550.0,850.0)):
     assert hits>=5, ("dynamic red needle missing",cx,hits)
 # Upper banner has only live air temperature (without T° ext:). The actual
 # pool ladder + cyan waves + red thermometer stay above the motor.
-assert count(226,46,260,73,lambda r,g,b:r>170 and g>170 and b>170)>10
-assert count(249,52,258,69,lambda r,g,b:r>160 and g<140)>2
-assert count(226,56,260,73,lambda r,g,b:g>140 and b>150)>12
+assert count(219,42,269,73,lambda r,g,b:r>170 and g>170 and b>170)>20
+assert count(255,49,265,70,lambda r,g,b:r>160 and g<140)>2
+assert count(219,52,269,73,lambda r,g,b:g>140 and b>150)>16
 # Render the longest supported 99.9°C, centred below the icon.
 # The strict geometry test checks the real Nextion text widget bounds.
 assert count(191,73,289,104,lambda r,g,b:r>195 and g>195 and b>195)>75
-# Continuous thin tubing, including the 1px seam between gauge and doseur.
-for x,kind in ((18,'ph'),(462,'orp')):
+# The gauge-to-doseur join is a thin diagonally anti-aliased zigzag.
+# Verify visible coloured pixels across three scanlines in a narrow 13px
+# band around the joint, rather than pretending it is a vertical line.
+for cx,kind in ((18,'ph'),(462,'orp')):
     for y in (235,237,239):
-        r,g,b=im.getpixel((x,y))
+        pixels=[im.getpixel((xx,yy))
+                for xx in range(cx-7,cx+8)
+                for yy in range(y-1,y+2)]
         if kind=='ph':
-            assert r>130 and g>85 and b<120,(x,y,(r,g,b))
+            hits=sum(r>125 and g>75 and b<130 and r>g*1.25
+                     for r,g,b in pixels)
         else:
-            assert r>135 and r>g*1.5 and b<140,(x,y,(r,g,b))
+            hits=sum(r>135 and r>g*1.5 and b<145
+                     for r,g,b in pixels)
+        assert hits>=2,(kind,y,hits)
 # Empty gap under the motor is free of the old outdoor cloud.
 assert count(197,207,225,240,lambda r,g,b:r>200 and g>200 and b>200)<25
 # The top right signal indicator visibly reflects the green strong tier.
@@ -83,4 +90,4 @@ assert count(425,244,462,290,red)>45
 # All 60px-wide animated rectangles stay outside button x70..410.
 # Numeric text is demo-only; no false proof of real touch or sensor state.
 print("PASS: generated Home visually matches approved composition and 3 raised buttons")
-print("PASS: 99.9C water readout below its icon, clear of ORP and pH, unchanged motor and Wi-Fi")
+print("PASS: larger water icon, 99.9C readout and mirrored zigzag tubes; no other layout changes")
