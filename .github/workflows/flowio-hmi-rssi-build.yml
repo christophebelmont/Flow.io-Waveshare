@@ -9,6 +9,7 @@ on:
       - 'src/Modules/Network/WifiModule/WifiModule.h'
       - 'src/Modules/Network/WifiModule/WifiModule.cpp'
       - 'src/Modules/HMIModule/HMIModule.cpp'
+      - 'src/Modules/HMIModule/Drivers/NextionDriver.cpp'
       - 'scripts/tests/test_nextion_wifi_rssi.py'
       - 'src/Core/OtaPsramPolicy.h'
       - 'src/Modules/Network/FirmwareUpdateModule/FirmwareUpdateModule.cpp'
@@ -65,6 +66,8 @@ jobs:
           test -s binary/release.json
           test -s binary/manifest.json
           test -s binary/FlowIO_Nextion_NX4832K035_011-7.0.0.tft
+          test -s binary/FlowIO_Nextion_NX8048P050_011-7.0.0.tft
+          test -s binary/FlowIO_Nextion_NX8048P070_011-7.0.0.tft
           echo "ESP32-S3 and SPIFFS paired OTA release built successfully." >> "$GITHUB_STEP_SUMMARY"
           du -h binary/* | sort -h
       - name: Save firmware build for hardware testing
