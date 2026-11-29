@@ -35,7 +35,7 @@ def icon_bg(wallpaper: Image.Image, x: int, y: int) -> Image.Image:
     # Home sidebar t13: black, aph=70; blur gives a soft transition that
     # closely follows the real backdrop without a hard square border.
     base = wallpaper.crop((x, y, x + ICON_SIZE, y + ICON_SIZE))
-    return blended(base, (0, 0, 0), 0.70).resize(
+    return blended(base, (0, 0, 0), 0.55).resize(
         (ICON_SIZE*S, ICON_SIZE*S), Image.Resampling.BICUBIC)
 
 
@@ -107,8 +107,8 @@ def browse_atlas(wallpaper: Image.Image, x: int, w: int) -> Image.Image:
         y=50+56*i
         original=wallpaper.crop((x,y,x+w,y+54))
         # Page's tBckGround black, then row shade. Match left-cell tint.
-        original=blended(original,(0,0,0),0.70)
-        original=blended(original,ROW_COLOR,0.80)
+        original=blended(original,(0,0,0),0.55)
+        original=blended(original,ROW_COLOR,0.45)
         draw=ImageDraw.Draw(original)
         draw.line((0,0,w-1,0),fill=TEXT_BORDER,width=1)
         draw.line((0,53,w-1,53),fill=TEXT_BORDER,width=1)
