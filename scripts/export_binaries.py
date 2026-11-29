@@ -374,7 +374,12 @@ def _update_manifest():
     }
 
     manifest_path = out_dir / "manifest.json"
-    manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    temporary = manifest_path.with_name(manifest_path.name + ".tmp")
+    try:
+        temporary.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        temporary.replace(manifest_path)
+    finally:
+        temporary.unlink(missing_ok=True)
     rel_manifest = manifest_path.relative_to(_project_dir())
     print(f"[export_binaries] manifest updated -> {rel_manifest}")
 
@@ -450,6 +455,43 @@ def _export_nextion_release():
     _update_manifest()
 
 
+
+def _ensure_missing_nextion_tfts():
+    """Publish checked-in TFT releases when building Flow.io alone, no TFT compile.
+
+    A native Nextion build replaces the 3.5-inch TFT afterwards. Existing local
+    TFTs are preserved, so an incremental S3 build cannot downgrade them.
+    """
+    version = _resolve_define_version("TFT_FIRMW")
+    release = _project_dir() / "nextion" / "releases" / version
+    binary = _binary_dir()
+    required_models = ("NX4832K035_011", "NX8048P050_011", "NX8048P070_011")
+    missing = []
+    for model in required_models:
+        name = f"FlowIO_Nextion_{model}-{version}.tft"
+        dst = binary / name
+        if not dst.is_file() or dst.stat().st_size == 0:
+            missing.append(name)
+    if not missing:
+        return
+    if not release.is_dir():
+        raise RuntimeError(f"[export_binaries] cannot complete OTA manifest: missing Nextion release {release}")
+    # Reuse existing validation for TFT model IDs and size, but do not replace
+    # a local nxwright-generated image already present in binary/.
+    for name in missing:
+        src = release / name
+        if not src.is_file() or not 4096 <= src.stat().st_size <= 6 * 1024 * 1024:
+            raise RuntimeError(f"[export_binaries] missing or invalid TFT release: {name}")
+        tmp = (binary / name).with_suffix(".tft.nextion-tmp")
+        try:
+            shutil.copyfile(src, tmp)
+            tmp.replace(binary / name)
+        finally:
+            tmp.unlink(missing_ok=True)
+        if _sha256(binary / name) != _sha256(src):
+            raise RuntimeError(f"[export_binaries] copied TFT hash mismatch: {name}")
+        print(f"[export_binaries] reused checked-in Nextion TFT: {name}")
+
 def _export_program_bin(source, target, env):
     build_dir = Path(env.subst("$BUILD_DIR"))
     env_name = env.subst("$PIOENV")
@@ -459,7 +501,11 @@ def _export_program_bin(source, target, env):
         _copy_if_exists(build_dir / "firmware.bin", f"flowios3-{fw_version}.bin")
         _write_release_package(fw_version)
         _assert_complete_release(fw_version)
-        # TFT is built/exported only by the independent [env:nextion].
+        # No HMI/TFT compilation here. Reuse checked-in TFTs only if missing.
+        # This keeps the OTA manifest usable after 'pio run -e Flowio...' alone.
+        _ensure_missing_nextion_tfts()
+        _update_manifest()
+        # The independent [env:nextion] may publish a newer locally compiled TFT.
 
 
 def _export_spiffs_bin(source, target, env):

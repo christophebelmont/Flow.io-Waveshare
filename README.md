@@ -222,3 +222,18 @@ this is a single code source compiled for both chips. The ESP32 firmware and
 its SHA-256 manifest are exported only into `NextionRemoteDisplay/binary/`.
 Keep the old RemoteDisplay repository available until real UART/UDP,
 Nextion 6.0.0-to-7.0.0 upgrade and Wi-Fi provisioning tests are validated.
+
+### Manifests OTA des trois projets
+
+La commande `pio run` conserve **deux manifestes indépendants** :
+
+- `binary/manifest.json` : firmware **Flow.io ESP32-S3**, **SPIFFS** et les TFT **Nextion 3,5″ / 5″ / 7″**, chacun avec taille et SHA-256.
+- `NextionRemoteDisplay/binary/manifest.json` : firmware **RemoteDisplay ESP32 classique**, avec taille et SHA-256.
+
+Le premier est utilisé par le mécanisme OTA Flow.io/Nextion ; le second identifie le firmware du module distant et ne doit pas être fusionné avec celui du contrôleur S3. Un build Flow.io seul réutilise les TFT précompilés manquants, **sans lancer leur compilation**, pour conserver un manifeste OTA exploitable. Les vérifications croisées sont disponibles avec :
+
+```bash
+python scripts/verify_release_manifests.py --scope all
+```
+
+Ne publier les répertoires de firmware qu'après la réussite de cette vérification.

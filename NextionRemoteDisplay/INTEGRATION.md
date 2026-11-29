@@ -71,3 +71,32 @@ platform, repair the existing Core once; do not install a second CLI.
 The CI pins the **single** `pioarduino==6.2.0` Core distribution, not a simultaneous
 installation of `platformio`, `pioarduino` and `pioarduino-core`. This prevents
 older Core packages from overriding the `pio` entry point in a shared penv.
+
+## Independent OTA manifests (mandatory verification)
+
+The main OTA UI requires `binary/manifest.json` with **Flow.io ESP32-S3
+firmware**, paired **SPIFFS** and all **three model-specific Nextion TFTs**.
+The paired firmware+SPIFFS `flowio-release-<version>.json`, `release.json`
+and OTA ZIP keep their original, independent schemas. A standalone Flow.io
+build copies missing *precompiled* model-specific TFT releases (no nxwright
+compile), preserving any already-built local TFT.
+
+The classic RemoteDisplay's `NextionRemoteDisplay/binary/manifest.json`
+has a separate schema and must always contain its own **ESP32 firmware**,
+with an existing file, matching byte size and SHA-256. It is intentionally
+not merged into the Waveshare OTA manifest: the two devices use different
+update endpoints and flashing formats. The remote portal's Nextion firmware
+upload accepts a direct model-validated TFT file; it does not fetch this
+firmware manifest.
+
+Release verification (also enforced in CI after the build sequence):
+
+```bash
+python scripts/verify_release_manifests.py --scope all
+# Independently:
+python scripts/verify_release_manifests.py --scope main
+python scripts/verify_release_manifests.py --scope remote
+```
+
+All required artifacts must be present before publishing `binary/` and
+`NextionRemoteDisplay/binary/` to any OTA server.

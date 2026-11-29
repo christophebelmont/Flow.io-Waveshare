@@ -34,6 +34,20 @@ def export(target, source, env):
     temporary_manifest = destination / "manifest.json.tmp"
     temporary_manifest.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     temporary_manifest.replace(manifest_path)
+    # Verify the exported firmware and metadata, not just the input ELF/BIN.
+    import sys
+    sys.path.insert(0, str(root / "scripts"))
+    from verify_release_manifests import verify_remote_manifest, verify_main_manifest
+    verify_remote_manifest(root)
+
+    # Bare 'pio run' executes S3 -> Nextion -> RemoteDisplay. Enforce that
+    # all OTA entries survive the complete three-target build. A standalone
+    # RemoteDisplay build remains independent on a fresh checkout.
+    main_bin = root / "binary"
+    if (main_bin / "release.json").is_file() and (
+        main_bin / "FlowIO_Nextion_NX4832K035_011-7.0.0.tft"
+    ).is_file():
+        verify_main_manifest(root)
     print(f"[RemoteDisplay] exported {final.relative_to(root)} (SHA-256 {digest})")
 
 env.AddPostAction("$BUILD_DIR/${PROGNAME}.bin", export)

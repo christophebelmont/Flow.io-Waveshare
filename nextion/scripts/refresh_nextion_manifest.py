@@ -117,6 +117,14 @@ def main() -> None:
         if file.stat().st_size > 6 * 1024 * 1024:
             raise RuntimeError(f"Nextion TFT exceeds 6 MiB PSRAM staging limit: {name}")
         print(f"OK: {model} V7 -> binary/{name} ({file.stat().st_size} bytes)")
+    # The Nextion-only build must not overwrite/erase Flow.io and SPIFFS
+    # entries when their images are already available.
+    if (binary_dir / "release.json").is_file():
+        sys.path.insert(0, str(root / "scripts"))
+        from verify_release_manifests import verify_main_manifest
+        verify_main_manifest(root)
+    else:
+        print("NOTE: Nextion-only checkout has no Flow.io image; build Flow.io before publishing OTA manifest.")
     print("OK: 3.5-inch, 5-inch and 7-inch V7 TFTs + binary/manifest.json verified.")
     print("The 5-inch/7-inch DEV files are for testing; physical signoff remains separate.")
     print("No ESP32/SPIFFS compile; paired OTA release ZIP remains unchanged.")

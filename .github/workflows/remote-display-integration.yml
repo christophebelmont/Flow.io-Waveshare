@@ -4,7 +4,7 @@ on:
     branches: [feature/nextion-remote-display-integration]
     paths: ['NextionRemoteDisplay/**', 'shared/hmi/**', 'src/Core/Hmi/**', 'src/Core/Services/IHmi.h', 'src/Modules/HMIModule/Drivers/**', 'platformio.ini', '.github/workflows/hmi-config-hierarchy.yml', '.github/workflows/remote-display-integration.yml']
   pull_request:
-    paths: ['NextionRemoteDisplay/**', 'shared/hmi/**', 'src/Core/Hmi/**', 'src/Core/Services/IHmi.h', 'src/Modules/HMIModule/Drivers/**', 'scripts/tests/test_shared_hmi_contract.py', 'scripts/tests/test_platformio_build_matrix.py', 'platformio.ini', '.github/workflows/remote-display-integration.yml']
+    paths: ['NextionRemoteDisplay/**', 'shared/hmi/**', 'src/Core/Hmi/**', 'src/Core/Services/IHmi.h', 'src/Modules/HMIModule/Drivers/**', 'scripts/tests/test_shared_hmi_contract.py', 'scripts/tests/test_platformio_build_matrix.py', 'scripts/tests/test_ota_manifest_completeness.py', 'scripts/verify_release_manifests.py', 'platformio.ini', '.github/workflows/remote-display-integration.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,6 +21,8 @@ jobs:
         run: python scripts/tests/test_shared_hmi_contract.py
       - name: Validate remote Nextion UART/UDP compatibility
         run: python NextionRemoteDisplay/scripts/tests/test_nextion_udp_menu_compat.py
+      - name: Test missing and corrupted OTA manifests
+        run: python scripts/tests/test_ota_manifest_completeness.py
       - name: Validate independent three-environment PlatformIO build matrix
         run: python scripts/tests/test_platformio_build_matrix.py
       - name: Install PlatformIO
@@ -37,6 +39,8 @@ jobs:
         run: |
           pio run -e nextion -t manifest
           python -c "import json,pathlib; p=pathlib.Path('binary/manifest.json'); m=json.loads(p.read_text()); assert len(m['artifacts']['nextion'])==3"
+      - name: Validate ALL OTA manifests and artifacts together
+        run: python scripts/verify_release_manifests.py --scope all
       - name: Check isolated exported artifacts
         run: |
           test -s .pio/build/NextionRemoteDisplay/firmware.bin
