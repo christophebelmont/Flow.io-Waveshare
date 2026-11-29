@@ -79,20 +79,23 @@ def draw_hose(d, path, kind, bright=False):
     _line(d,path,color,2.7)
 
 
-# Reference drawing: ONE round U-shaped injection tube under each mini-pump.
-# Both ports face DOWN. The outboard injection tube (pH x30, ORP x450)
-# drops, rounds one broad U and rises almost vertically along the OUTSIDE
-# edge of the pump, before arcing smoothly into the gauge at x35/y213.
-# The other port goes straight to the bottom edge (drawn in render_nx_home).
-# These are screen coordinates, mirrored about the middle for ORP.
+# Two genuine underside connections on EACH mini-pump (as on the
+# approved reference).  pH: outward injection at x30, vertical suction at
+# x48; ORP is mirrored (injection x450, suction x432).  The injection
+# hose descends below its collar, makes ONE broad rounded U, rises along
+# the outside and curves inward into the gauge at (35, 213).
+# Keep the constant-x rising section and a single smooth final bend:
+# no extra S-bend or side-mounted pump fitting.
 HOSE_NODES = (
-    (30,295), (30,299), (29,302), (26,305), (20,307),
-    (14,306), (10,302), (8,298), (8,289), (8,272),
-    (8,252), (9,241), (13,234), (18,231), (26,217), (35,213),
+    (30,295), (30,299), (28,303), (23,307), (17,307),
+    (12,305), (8,300), (8,287), (8,263), (8,251),
+    (9,242), (11,237), (15,234), (18,231), (26,222), (35,213),
 )
-# Four 300ms flow phases, from the mini-pump UP into the gauge.
-# The x positions follow the smooth actual tube, not the old zigzags.
-HOSE_PULSES = ((8,286), (8,250), (18,231), (26,217))
+# Four distinct 300ms luminous circulation phases, moving OUT from
+# the pump towards its gauge. These are ON the same route as HOSE_NODES:
+# 1/2 = lower sprite, 3/4 = native gauge overlay.  Rotation directions
+# are separate and must NOT be changed to adjust the product flow.
+HOSE_PULSES = ((8,286), (8,250), (18,231), (26,222))
 
 
 def hose_curve(kind):

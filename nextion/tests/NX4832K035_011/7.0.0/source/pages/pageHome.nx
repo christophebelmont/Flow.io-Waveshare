@@ -529,8 +529,8 @@ on bInjectUpdt.down:
     }
     if(vaDoseFrame.val==3)
     {
-      cirs 26,217,3,65504
-      cirs 26,217,1,65535
+      cirs 26,222,3,65504
+      cirs 26,222,1,65535
     }
   }
   // Chlorine/ORP injection is independent (bit 2).
@@ -554,8 +554,8 @@ on bInjectUpdt.down:
     }
     if(vaDoseFrame.val==3)
     {
-      cirs 454,217,3,65136
-      cirs 454,217,1,65535
+      cirs 454,222,3,65136
+      cirs 454,222,1,65535
     }
   }
   // Keep the original SWG automatic-mode and blink behaviour intact.
