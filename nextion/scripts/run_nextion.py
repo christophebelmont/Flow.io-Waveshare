@@ -5,9 +5,11 @@ Use from the repository root:
   pio run -e nextion                 # ignored .pio/ output; refresh binary/ manifest
   pio run -e nextion -t manifest     # no compile: just TFT copy + manifest
 
-Only NX4832K035_011, 480x320, release 7.0.0 on the development fork.
-Does NOT touch tracked HMI, TFT, preview.png or picture-0003.png.
-Never compiles ESP32, SPIFFS, 5-inch/7-inch displays, or flashes hardware.
+Compiles NX4832K035_011 480x320 and exports all three model-specific V7 TFTs
+into binary/manifest.json on the DEV TEST branch. The 5/7-inch shared HMI and
+both TFTs are compiled independently by nxwright GitHub Actions and versioned
+under nextion/releases/7.0.0/, not rebuilt by this 3.5-inch command.
+Does NOT change tracked releases or sources, build ESP32/SPIFFS, or flash hardware.
 """
 from __future__ import annotations
 
