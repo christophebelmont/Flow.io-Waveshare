@@ -219,7 +219,8 @@ def validate_relayout_and_approved_regions(
     return regions
 
 
-def compare(reference: dict[str, Path], rebuilt: dict[str, Path], output: Path,\n            approved_regions: dict[str, list[tuple[int, int, int, int]]]) -> bool:
+def compare(reference: dict[str, Path], rebuilt: dict[str, Path], output: Path,
+            approved_regions: dict[str, list[tuple[int, int, int, int]]]) -> bool:
     if reference.keys() != rebuilt.keys():
         raise ValueError(f"page lists differ: 6.0={list(reference)} 7.0={list(rebuilt)}")
     records = []
