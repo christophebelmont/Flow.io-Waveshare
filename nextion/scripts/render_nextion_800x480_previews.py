@@ -58,6 +58,28 @@ def render_pages(source: Path, output: Path, prefix: str) -> dict[str, Path]:
     return rendered
 
 
+def check_code_unchanged(legacy_source: Path, rebuilt_source: Path, output: Path) -> None:
+    """Fail if any original serial command, page event or program line changed."""
+    before = {p.relative_to(legacy_source): p.read_bytes()
+              for p in legacy_source.rglob("*.nx")}
+    after = {p.relative_to(rebuilt_source): p.read_bytes()
+             for p in rebuilt_source.rglob("*.nx")}
+    keys = sorted(set(before) | set(after))
+    mismatched = [str(key) for key in keys if before.get(key) != after.get(key)]
+    report = {
+        "checked_files": len(keys),
+        "code_byte_identical": not mismatched,
+        "different_files": mismatched,
+        "scope": "all .nx page events, component handlers and program code",
+    }
+    (output / "source-code-identity.json").write_text(
+        json.dumps(report, indent=2), encoding="utf-8"
+    )
+    if mismatched:
+        raise ValueError(f"Nextion page/program code changed: {mismatched}")
+    print(f"[SOURCE] PASS: {len(keys)} Nextion .nx files byte-identical", flush=True)
+
+
 def compare(reference: dict[str, Path], rebuilt: dict[str, Path], output: Path) -> bool:
     if reference.keys() != rebuilt.keys():
         raise ValueError(f"page lists differ: 6.0={list(reference)} 7.0={list(rebuilt)}")
@@ -114,6 +136,7 @@ def main() -> None:
         legacy, rebuilt = root / "legacy", root / "rebuilt"
         extract(args.nxwright, args.legacy_hmi.resolve(), legacy)
         extract(args.nxwright, args.rebuilt_hmi.resolve(), rebuilt)
+        check_code_unchanged(legacy, rebuilt, args.output)
         before = render_pages(legacy, args.output / "6.0.0", "6.0.0")
         after = render_pages(rebuilt, args.output / "7.0.0", "7.0.0")
         if not compare(before, after, args.output):
