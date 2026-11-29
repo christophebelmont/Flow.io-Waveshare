@@ -12,6 +12,16 @@
 - Pour les PNG, privilégier **la simulation headless native de `nxwright`** à la résolution de l'écran, en sauvegardant une capture par page et une comparaison avec la référence approuvée. Identifier clairement ces captures comme **simulations**, non comme photos du TFT physique ; la simulation ne remplace pas les essais tactiles et matériels.
 - Toute erreur, limitation de `nxwright` ou différence visuelle bloque la promotion vers `dev` et OTA ; joindre les logs et les artefacts du workflow de validation pour diagnostic.
 
+## Validation matérielle différée : Nextion 5″ et 7″ (29/11/2026)
+
+- **Deux modèles conservés à chaque évolution du HMI commun 800 × 480** : un seul HMI éditable, mais deux TFT compilés distinctement (`NX8048P050_011` et `NX8048P070_011`). Aucun changement destiné au 7″ ne doit écarter, renommer ou omettre le 5″ du pipeline, et inversement.
+- **7″ — validation matérielle par le propriétaire du dépôt** : il dispose du Nextion 7″ et effectue les essais physiques au fil des versions. Statut actuel : **en cours de test**, ne pas annoncer « validé sur matériel » avant son retour.
+- **5″ — validation matérielle ultérieure par Christophe** : le propriétaire du dépôt ne possède pas ce modèle. Christophe fera ses essais 5″ après finalisation des modifications communes. Statut actuel : **en attente de validation matérielle**.
+- **À chaque modification** : exécuter `nxwright` et les tests GitHub Actions pour **les deux TFT**, vérifier leurs modèles internes, intégrité, taille, contrôles et les PNG simulés 800 × 480. Conserver les deux artefacts sur le dépôt même si seul le 7″ peut être testé physiquement immédiatement.
+- **Suivi distinct par écran** : consigner « compilation 5″ OK / test matériel 5″ en attente » et « compilation 7″ OK / test matériel 7″ [en cours/OK/échec] » sans transférer automatiquement une validation physique d'un modèle à l'autre.
+- **Publication et tests** : l'absence temporaire d'un 5″ ne bloque pas le développement ni les essais du 7″, mais **ne jamais prétendre que le 5″ a été validé physiquement**. Ne pas publier de TFT 5″ comme version matérielle définitivement validée avant le retour de Christophe. Préserver la distinction entre artefacts candidats, tests logiciels et releases OTA.
+- Pour chaque modèle, contrôler au minimum démarrage, affichage de toutes les pages, navigation/tactile, rafraîchissement après veille, valeurs et couleurs dynamiques pH/ORP, et compatibilité **UART local / UDP RemoteDisplay** selon le raccordement applicable.
+
 ## Compilation distante obligatoire lorsque l'environnement local est indisponible (GitHub Actions)
 
 - **Ne pas transférer la compilation sur le PC de l'utilisateur** : si l'assistant dispose d'un accès au dépôt GitHub mais ne peut pas récupérer le gros HMI binaire, installer le compilateur ou exécuter PlatformIO dans son propre environnement, utiliser **GitHub Actions dans le dépôt** comme environnement de compilation. L'accès GitHub seul ne constitue pas une preuve de compilation.
