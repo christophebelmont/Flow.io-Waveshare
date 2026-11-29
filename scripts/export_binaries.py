@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import zipfile
@@ -403,6 +404,118 @@ def _compile_nextion_for_firmware(source, target, env):
         cwd=str(_project_dir()),
         check=True,
     )
+
+
+def _export_nextion_7inch_test_candidate():
+    """Publish the explicitly tested 7-inch V7 candidate to local binary/.
+
+    The shared 5-inch/7-inch HMI is compiled for BOTH panels in CI, but the
+    5-inch TFT remains a candidate until Christophe can validate his screen.
+    The 7-inch owner can test OTA now; never modify tracked releases/.
+    """
+    filename = "FlowIO_Nextion_NX8048P070_011-7.0.0.tft"
+    root = _project_dir()
+    base = root / "nextion" / "tests" / "NX8048P050_011" / "7.0.0"
+    candidate = base / "candidate" / filename
+    app = base / "source" / "app.toml"
+    variables = base / "source" / "pages" / "globals.page.toml"
+    if not (candidate.is_file() and app.is_file() and variables.is_file()):
+        raise RuntimeError("Nextion 7-inch V7 test candidate or its source is missing")
+    if 'name = "FlowIO_Nextion_NX8048P050_011-7.0.0"' not in app.read_text(encoding="utf-8"):
+        raise RuntimeError("Nextion 5/7 shared HMI still has a 6.0 project name")
+    if not re.search(r'(?m)^txt\s*=\s*"7\.0\.0"\s*
+    version = _resolve_define_version("TFT_FIRMW")
+    release_dir = _project_dir() / "nextion" / "releases" / version
+    if not release_dir.is_dir():
+        raise RuntimeError(f"release Nextion introuvable: {release_dir}")
+
+    tft_files = sorted(release_dir.glob("*.tft"))
+    if not tft_files:
+        raise RuntimeError(f"aucun artefact TFT dans: {release_dir}")
+    for src in tft_files:
+        parsed = _parse_nextion_filename(src.name)
+        if parsed["version"] != version:
+            raise RuntimeError(
+                f"version TFT incohérente pour '{src.name}': {parsed['version']} != {version}"
+            )
+        dst = _binary_dir() / src.name
+        shutil.copy2(src, dst)
+        print(f"[export_binaries] copied {src.name} -> {dst.relative_to(_project_dir())}")
+    if version == "7.0.0":
+        _export_nextion_7inch_test_candidate()
+    _update_manifest()
+
+
+def _export_program_bin(source, target, env):
+    build_dir = Path(env.subst("$BUILD_DIR"))
+    env_name = env.subst("$PIOENV")
+    fw_version = _resolve_firmware_version()
+
+    if env_name == _WAVESHARE_ENV:
+        _copy_if_exists(build_dir / "firmware.bin", f"flowios3-{fw_version}.bin")
+        _write_release_package(fw_version)
+        _assert_complete_release(fw_version)
+        # TFT is built by the independent default 'nextion' target. Keeping
+        # it separate also handles an incremental build with no ESP32 relink.
+
+
+def _export_spiffs_bin(source, target, env):
+    build_dir = Path(env.subst("$BUILD_DIR"))
+    env_name = env.subst("$PIOENV")
+    fw_version = _resolve_firmware_version()
+    if env_name == _WAVESHARE_ENV:
+        _copy_if_exists(build_dir / "spiffs.bin", f"flowios3-spiffs-{fw_version}.bin")
+        _write_release_package(fw_version)
+        return
+
+
+env.AddPostAction("$BUILD_DIR/${PROGNAME}.bin", _export_program_bin)
+
+# The platform normally creates the filesystem target only for `buildfs` or
+# `uploadfs`. Register the same builder here so a clean firmware build always
+# has both images before the release ZIP export runs.
+if env.subst("$PIOENV") == _WAVESHARE_ENV:
+    release_filesystem = env.DataToBin("$BUILD_DIR/spiffs", "$PROJECT_DATA_DIR")
+    env.AlwaysBuild(release_filesystem)
+    env.Depends("$BUILD_DIR/${PROGNAME}.bin", release_filesystem)
+
+    # platformio.ini defaults to 'buildprog, nextion'. A separate target
+    # avoids skipping HMI changes when firmware.bin itself is up to date.
+    # An explicit dependency makes the HTTP-release manifest publish last.
+    env.AddCustomTarget(
+        name="nextion",
+        # Ensure firmware/SPIFFS export completes before the final
+        # Nextion manifest is published (also when SCons is parallel).
+        dependencies="$BUILD_DIR/${PROGNAME}.bin",
+        actions=_compile_nextion_for_firmware,
+        title="Nextion HMI + TFT + manifest",
+        description="Build the 3.5in Nextion and publish TFT + manifest into binary/",
+        always_build=True,
+    )
+
+env.AddPostAction("$BUILD_DIR/spiffs.bin", _export_spiffs_bin)
+, variables.read_text(encoding="utf-8")):
+        raise RuntimeError("Nextion 5/7 globals.vaVersion still reports 6.0")
+    # Fail closed: verify the embedded hardware identity and dimensions.
+    with candidate.open("rb") as stream:
+        header = stream.read(0x32)
+    if len(header) < 0x32 or struct.unpack_from("<HH", header, 0x0c) != (800, 480):
+        raise RuntimeError("Nextion 7-inch candidate has incorrect 800x480 resolution")
+    if header[0x2e:0x32] != bytes.fromhex("a7ba27da"):
+        raise RuntimeError("Nextion 7-inch candidate embeds the wrong hardware model")
+    if not 4096 <= candidate.stat().st_size <= 6 * 1024 * 1024:
+        raise RuntimeError("Nextion 7-inch candidate exceeds OTA size or is too small")
+    output = _binary_dir() / filename
+    temp = output.with_name(output.name + ".nextion-tmp")
+    try:
+        shutil.copy2(candidate, temp)
+        temp.replace(output)
+    finally:
+        temp.unlink(missing_ok=True)
+    if _sha256(output) != _sha256(candidate):
+        raise RuntimeError("Nextion 7-inch candidate SHA-256 copy mismatch")
+    print(f"[export_binaries] TEST 7-inch Nextion candidate -> {output.relative_to(root)}"
+          " (5-inch remains unvalidated and is NOT OTA-published)")
 
 
 def _export_nextion_release():
