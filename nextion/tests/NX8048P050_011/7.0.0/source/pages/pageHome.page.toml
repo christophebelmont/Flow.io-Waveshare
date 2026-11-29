@@ -1,0 +1,698 @@
+[page]
+name = "pageHome"
+type = "page"
+x = 0
+y = 0
+w = 800
+h = 480
+effect = 9
+sta = 2
+pic = "picture-0000"
+
+[[component]]
+name = "t13"
+type = "text"
+aph = 70
+x = 481
+y = 0
+w = 318
+h = 480
+bco = "#000000"
+txt = ""
+
+[[component]]
+name = "p2"
+type = "picture"
+x = 553
+y = 294
+w = 170
+h = 170
+pic = "picture-0001"
+
+[[component]]
+name = "p1"
+type = "picture"
+x = 553
+y = 82
+w = 170
+h = 170
+pic = "picture-0001"
+
+[[component]]
+name = "tTime"
+type = "text"
+x = 31
+y = 8
+w = 181
+h = 40
+sta = 3
+font = "Montserrat_40_bold"
+bco = "#000000"
+pco = "#ffffff"
+xcen = 0
+txt = "__:__"
+txt_maxl = 5
+
+[[component]]
+name = "vapHPercent"
+type = "gauge"
+x = 566
+y = 307
+w = 144
+h = 144
+pic = "picture-0000"
+val = 140
+format = 310
+up = 26
+down = 0
+left = 30
+pco = "#4a8252"
+pco2 = "#4a8252"
+hig = 85
+vvs0 = 2
+vvs1 = 25
+vvs2 = 0
+
+[[component]]
+name = "tpH"
+type = "text"
+x = 589
+y = 356
+w = 100
+h = 49
+sta = 3
+font = "Montserrat_40_bold"
+pco = "#ffffff"
+txt = "_._"
+
+[[component]]
+name = "vaOrpPercent"
+type = "gauge"
+x = 566
+y = 95
+w = 144
+h = 144
+pic = "picture-0000"
+val = 140
+format = 310
+up = 26
+down = 0
+left = 30
+pco = "#4a8252"
+pco2 = "#4a8252"
+hig = 85
+vvs0 = 2
+vvs1 = 25
+vvs2 = 0
+
+[[component]]
+name = "tORP"
+type = "text"
+x = 589
+y = 140
+w = 100
+h = 49
+sta = 3
+font = "Montserrat_40_bold"
+pco = "#ffffff"
+txt = "___"
+
+[[component]]
+name = "tWaterTemp"
+type = "text"
+x = 545
+y = 6
+w = 116
+h = 40
+sta = 3
+font = "Montserra_24_medium"
+pco = "#ffffff"
+xcen = 0
+txt = "__._Â°C"
+
+[[component]]
+name = "t8"
+type = "text"
+x = 589
+y = 430
+w = 100
+h = 30
+sta = 3
+font = "Montserra_24_medium"
+pco = "#ffffff"
+txt = "pH"
+txt_maxl = 5
+
+[[component]]
+name = "t9"
+type = "text"
+x = 591
+y = 218
+w = 100
+h = 30
+sta = 3
+font = "Montserra_24_medium"
+pco = "#ffffff"
+txt = "ORP"
+txt_maxl = 5
+
+[[component]]
+name = "tAirTemp"
+type = "text"
+x = 690
+y = 7
+w = 83
+h = 40
+sta = 3
+font = "Montserra_24_medium"
+pco = "#ffffff"
+xcen = 0
+txt = "__._Â°C"
+
+[[component]]
+name = "tmDateTime"
+type = "timer"
+tim = 5000
+
+[[component]]
+name = "vaBuildDatTime"
+type = "variable"
+sta = 1
+txt = ""
+txt_maxl = 4
+
+[[component]]
+name = "t2"
+type = "text"
+x = 590
+y = 175
+w = 100
+h = 30
+sta = 3
+font = "Montserra_24_medium"
+pco = "#ffffff"
+txt = "mV"
+txt_maxl = 2
+
+[[component]]
+name = "tmUpdateGauge"
+type = "timer"
+tim = 500
+
+[[component]]
+name = "btAuto"
+type = "dual-state-button"
+x = 38
+y = 91
+w = 70
+h = 75
+sta = 2
+font = "Home_Icons_40"
+pic = "picture-0002"
+pic2 = "picture-0003"
+pco = "#c6c3c6"
+txt = "H"
+
+[[component]]
+name = "p4"
+type = "picture"
+x = 18
+y = 16
+w = 3
+h = 50
+pic = "picture-0004"
+
+[[component]]
+name = "btAutoORP"
+type = "dual-state-button"
+aph = 115
+x = 149
+y = 91
+w = 70
+h = 75
+sta = 2
+font = "Home_Icons_40"
+pic = "picture-0002"
+pic2 = "picture-0003"
+pco = "#c6c3c6"
+txt = "m"
+
+[[component]]
+name = "btAutoPH"
+type = "dual-state-button"
+aph = 115
+x = 258
+y = 91
+w = 70
+h = 75
+sta = 2
+font = "Home_Icons_40"
+pic = "picture-0002"
+pic2 = "picture-0003"
+pco = "#c6c3c6"
+txt = "F"
+
+[[component]]
+name = "btRobot"
+type = "dual-state-button"
+aph = 115
+x = 258
+y = 227
+w = 70
+h = 75
+sta = 2
+font = "Home_Icons_40"
+pic = "picture-0002"
+pic2 = "picture-0003"
+pco = "#c6c3c6"
+txt = "J"
+
+[[component]]
+name = "btWinter"
+type = "dual-state-button"
+aph = 115
+x = 38
+y = 227
+w = 70
+h = 75
+sta = 2
+font = "Home_Icons_40"
+pic = "picture-0002"
+pic2 = "picture-0003"
+pco = "#c6c3c6"
+txt = "E"
+
+[[component]]
+name = "btLight"
+type = "dual-state-button"
+aph = 115
+x = 149
+y = 227
+w = 70
+h = 75
+sta = 2
+font = "Home_Icons_40"
+pic = "picture-0002"
+pic2 = "picture-0003"
+pco = "#c6c3c6"
+txt = "Q"
+
+[[component]]
+name = "t0"
+type = "text"
+x = 24
+y = 162
+w = 100
+h = 48
+sta = 3
+font = "Montserrat_20"
+pco = "#ffffff"
+txt = "   Auto\r\nFiltration"
+txt_maxl = 20
+
+[[component]]
+name = "tIconWT"
+type = "text"
+x = 506
+y = 6
+w = 40
+h = 40
+sta = 3
+font = "Home_Icons_40"
+pco = "#ffffff"
+txt = "A"
+txt_maxl = 1
+
+[[component]]
+name = "t1"
+type = "text"
+x = 647
+y = 7
+w = 40
+h = 40
+sta = 3
+font = "Home_Icons_40"
+pco = "#ffffff"
+txt = "B"
+txt_maxl = 1
+
+[[component]]
+name = "t4"
+type = "text"
+x = 135
+y = 161
+w = 100
+h = 47
+sta = 3
+font = "Montserrat_20"
+pco = "#ffffff"
+txt = "Auto\r\nORP"
+txt_maxl = 20
+
+[[component]]
+name = "t5"
+type = "text"
+x = 244
+y = 162
+w = 100
+h = 47
+sta = 3
+font = "Montserrat_20"
+pco = "#ffffff"
+txt = "Auto\r\n pH"
+txt_maxl = 20
+
+[[component]]
+name = "t6"
+type = "text"
+x = 23
+y = 298
+w = 100
+h = 30
+sta = 3
+font = "Montserrat_20"
+pco = "#ffffff"
+txt = "Hivers"
+
+[[component]]
+name = "t7"
+type = "text"
+x = 136
+y = 298
+w = 100
+h = 30
+sta = 3
+font = "Montserrat_20"
+pco = "#ffffff"
+txt = "Eclairage"
+txt_maxl = 20
+
+[[component]]
+name = "t10"
+type = "text"
+x = 247
+y = 298
+w = 100
+h = 30
+sta = 3
+font = "Montserrat_20"
+pco = "#ffffff"
+txt = "Robot"
+txt_maxl = 20
+
+[[component]]
+name = "bMenu"
+type = "button"
+x = 366
+y = 358
+w = 70
+h = 75
+sta = 2
+font = "Home_Icons_40"
+pic = "picture-0002"
+pic2 = "picture-0003"
+pco = "#c6c3c6"
+txt = "Z"
+
+[[component]]
+name = "t3"
+type = "text"
+x = 339
+y = 431
+w = 129
+h = 30
+sta = 3
+font = "Montserrat_20"
+pco = "#ffffff"
+txt = "RÃ©glages"
+txt_maxl = 15
+
+[[component]]
+name = "tDate"
+type = "text"
+x = 31
+y = 34
+w = 206
+h = 40
+sta = 3
+font = "Montserra_24_medium"
+pco = "#ffffff"
+xcen = 0
+txt = "__ _____"
+txt_maxl = 30
+
+[[component]]
+name = "btAlarms"
+type = "button"
+aph = 125
+x = 149
+y = 358
+w = 70
+h = 75
+sta = 2
+font = "Home_Icons_40"
+pic = "picture-0002"
+pic2 = "picture-0003"
+pco = "#c6c3c6"
+pco2 = "#bd1000"
+txt = ""
+
+[[component]]
+name = "btElectro"
+type = "dual-state-button"
+x = 548
+y = 70
+w = 32
+h = 32
+sta = 2
+style = 0
+pic = "picture-0005"
+pic2 = "picture-0007"
+
+[[component]]
+name = "tmUpdateBt"
+type = "timer"
+tim = 200
+
+[[component]]
+name = "btPump"
+type = "dual-state-button"
+x = 258
+y = 358
+w = 70
+h = 75
+sta = 2
+font = "Home_Icons_40"
+pic = "picture-0002"
+pic2 = "picture-0003"
+pco = "#c6c3c6"
+txt = "0"
+
+[[component]]
+name = "t12"
+type = "text"
+x = 244
+y = 430
+w = 100
+h = 30
+sta = 3
+font = "Montserrat_20"
+pco = "#ffffff"
+txt = "Filtration"
+txt_maxl = 20
+
+[[component]]
+name = "tWifiState"
+type = "text"
+x = 430
+y = 6
+w = 38
+h = 40
+sta = 3
+font = "Home_Icons_40"
+pco = "#ffffff"
+txt = "C"
+txt_maxl = 1
+
+[[component]]
+name = "btPHPump"
+type = "dual-state-button"
+aph = 115
+x = 366
+y = 91
+w = 70
+h = 75
+sta = 2
+font = "Home_Icons_40"
+pic = "picture-0002"
+pic2 = "picture-0003"
+pco = "#c6c3c6"
+txt = "j"
+
+[[component]]
+name = "btCHLPump"
+type = "dual-state-button"
+aph = 115
+x = 366
+y = 227
+w = 70
+h = 75
+sta = 2
+font = "Home_Icons_40"
+pic = "picture-0002"
+pic2 = "picture-0003"
+pco = "#c6c3c6"
+txt = "i"
+
+[[component]]
+name = "t14"
+type = "text"
+x = 352
+y = 162
+w = 100
+h = 47
+sta = 3
+font = "Montserrat_20"
+pco = "#ffffff"
+txt = "Pompe\r\n   PH"
+txt_maxl = 20
+
+[[component]]
+name = "t15"
+type = "text"
+x = 355
+y = 298
+w = 100
+h = 47
+sta = 3
+font = "Montserrat_20"
+pco = "#ffffff"
+txt = "Pompe\r\nChlore"
+txt_maxl = 20
+
+[[component]]
+name = "btFill"
+type = "dual-state-button"
+sendkey = 2
+x = 38
+y = 358
+w = 70
+h = 75
+sta = 2
+font = "Home_Icons_40"
+pic = "picture-0002"
+pic2 = "picture-0003"
+pco = "#c6c3c6"
+txt = ""
+
+[[component]]
+name = "t16"
+type = "text"
+x = 133
+y = 431
+w = 100
+h = 30
+sta = 3
+font = "Montserrat_20"
+pco = "#ffffff"
+txt = "Alertes"
+txt_maxl = 20
+
+[[component]]
+name = "p0"
+type = "picture"
+x = 0
+y = 0
+w = 60
+h = 60
+
+[[component]]
+name = "tErrorMessage"
+type = "scrolling-text"
+x = 129
+y = 8
+w = 298
+h = 36
+sta = 3
+font = "Montserra_24_medium"
+pco = "#f74d39"
+dis = 8
+tim = 100
+txt = ""
+txt_maxl = 31
+
+[[component]]
+name = "tFConnectState"
+type = "text"
+x = 757
+y = 435
+w = 38
+h = 40
+sta = 3
+font = "Home_Icons_40"
+pco = "#0086b5"
+txt = "a"
+txt_maxl = 1
+
+[[component]]
+name = "bUpdateBt"
+type = "button"
+x = 262
+y = 8
+w = 37
+h = 42
+
+[[component]]
+name = "bUpdateGauge"
+type = "button"
+x = 311
+y = 6
+w = 38
+h = 43
+
+[[component]]
+name = "vaTmpDateTime"
+type = "variable"
+sta = 1
+txt = ""
+txt_maxl = 30
+
+[[component]]
+name = "bDateTime"
+type = "button"
+x = 358
+y = 4
+w = 38
+h = 43
+
+[[component]]
+name = "tmPropeller"
+type = "timer"
+tim = 50
+en = 0
+
+[[component]]
+name = "tmAlarmBlink"
+type = "timer"
+tim = 50
+
+[[component]]
+name = "vaUpDown"
+type = "variable"
+
+[[component]]
+name = "tAlerts"
+type = "text"
+x = 160
+y = 375
+w = 48
+h = 38
+sta = 3
+font = "Home_Icons_40"
+pco = "#c6c3c6"
+txt = "f"
+txt_maxl = 2
+
+[[component]]
+name = "vaPrevStates"
+type = "variable"
