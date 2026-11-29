@@ -250,7 +250,7 @@ def validate_relayout_and_approved_regions(
             if (reboot.get("type") != "button"
                     or reboot.get("txt") != "REBOOT"
                     or reboot.get("font") != "Montserra_24_medium"
-                    or reboot.get("sta") != 1
+                    or reboot.get("sta", 1) != 1
                     or reboot.get("style") != 1
                     or reboot.get("borderw") != 1
                     or tuple(reboot.get(k) for k in ("x", "y", "w", "h"))
