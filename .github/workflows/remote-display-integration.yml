@@ -11,7 +11,7 @@ permissions:
 jobs:
   remote-esp32:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -25,6 +25,12 @@ jobs:
         run: python -m pip install 'platformio>=6.2,<7'
       - name: Compile independent ESP32 firmware
         run: pio run -e NextionRemoteDisplay
+      - name: Check that the RemoteDisplay build did not downgrade Core
+        run: |
+          pio --version
+          python -c 'import platformio; from semantic_version import Version; v=Version.coerce(platformio.__version__); assert v >= Version("6.2.0"), f"RemoteDisplay downgraded Core to {v}"'
+      - name: Verify Flow.io can compile after RemoteDisplay on the same host
+        run: pio run -e Flowio-waveshare-esp32-s3 -t buildprog
       - name: Check isolated exported artifacts
         run: |
           test -s .pio/build/NextionRemoteDisplay/firmware.bin

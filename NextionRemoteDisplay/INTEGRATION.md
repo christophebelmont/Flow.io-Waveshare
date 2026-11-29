@@ -12,7 +12,7 @@ pio run -e NextionRemoteDisplay -t upload
 pio device monitor -b 115200
 ```
 
-This environment uses ESP32 DevKit V1, Arduino/pioarduino 55.03.38, without PSRAM. Firmware and its SHA-256 manifest are exported to `NextionRemoteDisplay/binary/` without affecting the Waveshare `binary/`, release manifests or OTA paths.
+This environment uses ESP32 DevKit V1, Arduino/pioarduino 55.03.313 (same platform tool release as the Waveshare S3, while retaining the classic ESP32 DevKit V1 board), without PSRAM. Firmware and its SHA-256 manifest are exported to `NextionRemoteDisplay/binary/` without affecting the Waveshare `binary/`, release manifests or OTA paths.
 
 The default `pio run` behavior and `pio run -e nextion` are unchanged. `NextionRemoteDisplay/src` and `NextionRemoteDisplay/include` are isolated from the main S3 sources.
 
@@ -50,3 +50,17 @@ pio run -e Flowio-waveshare-esp32-s3 -t buildprog
 ```
 
 GitHub Actions runs the contract checks and builds both targets. Physical touch/reboot/update testing still required.
+
+## PlatformIO Core compatibility regression
+
+The original RemoteDisplay platform `55.03.38` included a `builder/penv_setup.py`
+that explicitly installs `pioarduino/platformio-core` **v6.1.19** into the
+shared `~/.platformio/penv` during the ESP32 build. A successful RemoteDisplay
+build therefore downgraded the CLI required for the next ESP32-S3 build.
+
+Both environments now pin `platform-espressif32 55.03.313`, which requires
+Core 6.2.0 or newer. The classic ESP32 board, compile flags, memory profile,
+partition table, UART pins, and independently exported binary remain unchanged.
+The CI builds RemoteDisplay **then Flow.io ESP32-S3 in the same runner** to catch
+any renewed Core downgrade. When updating a local machine affected by the old
+platform, repair the existing Core once; do not install a second CLI.
