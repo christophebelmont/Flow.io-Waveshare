@@ -6,9 +6,11 @@ on:
       - dev
       - feature/nextion-800x480-v7-ci-20261129
       - feature/nextion-v7-3models-dev-release-20261129
+      - feature/nextion-800x480-wifi-rssi-color-20261129
     paths:
       - '.github/workflows/nextion-800x480-v7-validation.yml'
       - 'nextion/scripts/render_nextion_800x480_previews.py'
+      - 'nextion/scripts/render_nextion_800x480_wifi.py'
       - 'nextion/scripts/nxwright_p_gauge_compat.py'
       - 'nextion/scripts/stage_nextion_800x480_candidate.py'
       - 'nextion/scripts/stage_nextion_800x480_release.py'
@@ -45,7 +47,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p .pio/nextion-output/800x480/7.0.0
-          python -m py_compile nextion/scripts/build_nextion_800x480.py nextion/scripts/test_nextion_800x480_dual.py nextion/scripts/render_nextion_800x480_previews.py nextion/scripts/nxwright_p_gauge_compat.py nextion/scripts/stage_nextion_800x480_candidate.py nextion/scripts/stage_nextion_800x480_release.py
+          python -m py_compile nextion/scripts/build_nextion_800x480.py nextion/scripts/test_nextion_800x480_dual.py nextion/scripts/render_nextion_800x480_previews.py nextion/scripts/nxwright_p_gauge_compat.py nextion/scripts/stage_nextion_800x480_candidate.py nextion/scripts/stage_nextion_800x480_release.py nextion/scripts/render_nextion_800x480_wifi.py
           python -m py_compile scripts/export_binaries.py nextion/scripts/refresh_nextion_manifest.py
           python nextion/scripts/test_nextion_800x480_dual.py 2>&1 | tee .pio/nextion-output/800x480/7.0.0/preflight.log
           python - <<'PY'
@@ -62,7 +64,15 @@ jobs:
           .pio/nextion-nxwright-venv/bin/python -m pip install --upgrade pip
           .pio/nextion-nxwright-venv/bin/python -m pip install --no-cache-dir 'git+https://github.com/nixiewright/nxwright.git@e9443a409cc9deb866db7486854fa962d382accc'
           .pio/nextion-nxwright-venv/bin/nxwright --help
-      - name: Rebuild the 7.0 shared HMI without any graphical edits
+      - name: Generate the single 5-tier Wi-Fi RSSI atlas used by both 5in and 7in
+        shell: bash
+        run: |
+          set -euo pipefail
+          .pio/nextion-nxwright-venv/bin/python nextion/scripts/render_nextion_800x480_wifi.py \
+            --source nextion/tests/NX8048P050_011/7.0.0/source \
+            --preview .pio/nextion-output/800x480/7.0.0/previews/wifi-rssi-5-levels.png
+          .pio/nextion-nxwright-venv/bin/python scripts/tests/test_nextion_wifi_rssi.py
+      - name: Rebuild the 7.0 shared HMI preserving all non-WiFi graphics
         shell: bash
         run: |
           set -euo pipefail
@@ -98,9 +108,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # Generating the Wi-Fi picture in a fresh branch may create one
+          # new (untracked) source asset. Existing tracked sources must remain
+          # unchanged after deterministic regeneration.
           git diff --exit-code
           test -z "$(git status --porcelain --untracked-files=no)"
-          echo "No tracked HMI, TFT or firmware release was modified."
+          echo "No unrelated tracked source/HMI/firmware assets were modified."
       - name: Stage shared HMI and BOTH model-specific TFTs in dev release/7.0.0
         shell: bash
         run: |
@@ -164,7 +177,7 @@ jobs:
           PY
           git diff --exit-code -- nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0.tft
       - name: Commit tested 800x480 HMI, two TFTs and page PNGs to dev test release
-        if: github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/feature/nextion-v7-3models-dev-release-20261129'
+        if: github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/feature/nextion-v7-3models-dev-release-20261129' || github.ref == 'refs/heads/feature/nextion-800x480-wifi-rssi-color-20261129'
         shell: bash
         run: |
           set -euo pipefail
@@ -174,7 +187,8 @@ jobs:
             nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.HMI \
             nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.tft \
             nextion/releases/7.0.0/FlowIO_Nextion_NX8048P070_011-7.0.0.tft \
-            nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0-*.png
+            nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0-*.png \
+            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0014.png
           if git diff --cached --quiet; then
             echo "Both 800x480 TFTs/HMI and page PNGs already match the dev release."
           else

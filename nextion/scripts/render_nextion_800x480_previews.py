@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Render every 800x480 HMI page using nxwright's actual headless simulator.
 
-Produces native PNGs of the unchanged 6.0 reference and reconstructed 7.0
+Produces native PNGs of the 6.0 reference and updated shared 7.0
 plus per-page pixel comparisons. This is a simulator screenshot, not a photograph
 of a real display or a replacement for a Nextion physical touch test.
 """
@@ -59,25 +59,71 @@ def render_pages(source: Path, output: Path, prefix: str) -> dict[str, Path]:
 
 
 def check_code_unchanged(legacy_source: Path, rebuilt_source: Path, output: Path) -> None:
-    """Fail if any original serial command, page event or program line changed."""
+    """Verify every native event is identical EXCEPT the exact Home Wi-Fi patch.
+
+    This narrow exception is deliberately explicit: do not normalize all of
+    pageHome or accidentally hide changes to buttons/alarms/serial commands.
+    """
     before = {p.relative_to(legacy_source): p.read_bytes()
               for p in legacy_source.rglob("*.nx")}
     after = {p.relative_to(rebuilt_source): p.read_bytes()
              for p in rebuilt_source.rglob("*.nx")}
     keys = sorted(set(before) | set(after))
-    mismatched = [str(key) for key in keys if before.get(key) != after.get(key)]
+    home = Path("pages/pageHome.nx")
+    differing = [str(key) for key in keys if before.get(key) != after.get(key)]
+    if not keys or set(differing) - {str(home)}:
+        raise ValueError(f"Native program/page code altered outside pageHome Wi-Fi: {differing}")
+    if home not in before or home not in after:
+        raise ValueError("the shared 800x480 pageHome event file is missing")
+    old = before[home].decode("utf-8")
+    new = after[home].decode("utf-8")
+    old_load = "  vis tFConnectState,0\n  vis bUpdateBt,0"
+    new_load = (
+        "  vis tFConnectState,0\n"
+        "  // Reuse the native Home Wi-Fi slot, with live 0..4 RSSI sprites.\n"
+        "  // The legacy font glyph stays in the HMI but must not cover the atlas.\n"
+        "  vis tWifiState,0\n"
+        "  vaPrevStates.val=-1\n"
+        "  vis bUpdateBt,0"
+    )
+    old_start = "    // bit 7\n"
+    new_start = "    // Real ESP32 Wi-Fi RSSI level: Home state bits 16..18, 0..4.\n"
+    end_marker = "    // bit 9\n"
+    if (old_load not in old or new.count(new_load) != 1
+            or old.count(old_start) != 1 or new.count(new_start) != 1
+            or old.count(end_marker) != 1 or new.count(end_marker) != 1):
+        raise ValueError("unrecognized historical or updated Home Wi-Fi contract")
+    old_start_idx = old.index(old_start)
+    new_start_idx = new.index(new_start)
+    old_end_idx = old.index(end_marker, old_start_idx)
+    new_end_idx = new.index(end_marker, new_start_idx)
+    old_wifi = old[old_start_idx:old_end_idx]
+    new_wifi = new[new_start_idx:new_end_idx]
+    if ("vis tWifiState,1" not in old_wifi
+            or "tWifiState.pco=65535" not in old_wifi
+            or "sys0=globals.vaStates.val\n" not in new_wifi
+            or "sys0=sys0/65536\n" not in new_wifi
+            or "sys0=sys0%8\n" not in new_wifi
+            or "sys1=sys0*38\n" not in new_wifi
+            or "xpic 430,6,38,40,sys1,0,@pic(picture-0014)\n" not in new_wifi):
+        raise ValueError("Home Wi-Fi native RSSI contract mismatch: old=" + repr(old_wifi) + " new=" + repr(new_wifi))
+    normalized = new.replace(new_load, old_load)
+    normalized = normalized.replace(new_wifi, old_wifi)
+    if normalized != old:
+        raise ValueError("Home code differs beyond the approved Wi-Fi RSSI change")
+
     report = {
         "checked_files": len(keys),
-        "code_byte_identical": not mismatched,
-        "different_files": mismatched,
-        "scope": "all .nx page events, component handlers and program code",
+        "code_byte_identical": not differing,
+        "unrelated_code_byte_identical": True,
+        "home_wifi_rssi_change_verified": True,
+        "different_files": differing,
+        "scope": "all native .nx files: Home Wi-Fi patch is the only permitted change",
     }
     (output / "source-code-identity.json").write_text(
-        json.dumps(report, indent=2), encoding="utf-8"
-    )
-    if mismatched:
-        raise ValueError(f"Nextion page/program code changed: {mismatched}")
-    print(f"[SOURCE] PASS: {len(keys)} Nextion .nx files byte-identical", flush=True)
+        json.dumps(report, indent=2), encoding="utf-8")
+    print(f"[SOURCE] PASS: {len(keys)} .nx files verified; only exact Home Wi-Fi patch changed",
+          flush=True)
 
 
 def compare(reference: dict[str, Path], rebuilt: dict[str, Path], output: Path) -> bool:
@@ -91,7 +137,14 @@ def compare(reference: dict[str, Path], rebuilt: dict[str, Path], output: Path) 
             b = b.convert("RGB")
             diff = ImageChops.difference(a, b)
             different = diff.getbbox() is not None
-            if different:
+            bounds = diff.getbbox()
+            # The deliberate Wi-Fi replacement is inside the existing 38x40
+            # icon slot. Every other pixel and all other pages must match 6.0.
+            wifi_only = page == "pageHome" and bool(bounds) and (
+                430 <= bounds[0] and 6 <= bounds[1]
+                and bounds[2] <= 468 and bounds[3] <= 46
+            )
+            if different and not wifi_only:
                 unchanged = False
                 diff.save(output / f"diff-{page}.png")
             records.append({
@@ -99,13 +152,17 @@ def compare(reference: dict[str, Path], rebuilt: dict[str, Path], output: Path) 
                 "reference": reference[page].name,
                 "rebuilt": rebuilt[page].name,
                 "same_pixels": not different,
+                "wifi_slot_only_change": wifi_only,
+                "difference_bounds": list(bounds) if bounds else None,
             })
-            print(f"[COMPARE] {page}: {'DIFFERENT' if different else 'IDENTICAL'}", flush=True)
+            print(f"[COMPARE] {page}: {'WIFI-ONLY' if wifi_only else ('UNEXPECTED DIFF' if different else 'IDENTICAL')}", flush=True)
     result = {"source": "historical shared 6.0.0 HMI",
               "target": "one shared 7.0.0 HMI + two model-specific 7.0.0 TFTs",
               "renderer": "nxwright HeadlessSimulation",
               "size": [800, 480],
-              "no_graphical_change_confirmed_in_simulation": unchanged,
+              "no_graphical_change_confirmed_in_simulation": all(r["same_pixels"] for r in records),
+              "no_unexpected_graphical_change": unchanged,
+              "approved_change": "pageHome Wi-Fi RSSI icon only, x430..467 y6..45",
               "pages": records}
     (output / "comparison.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
     (output / "comparison.md").write_text(
@@ -116,8 +173,8 @@ def compare(reference: dict[str, Path], rebuilt: dict[str, Path], output: Path) 
         + "".join(f"| {r['page']} | {'identical' if r['same_pixels'] else 'DIFFERENT'} |\n"
                   for r in records)
         + "\n"
-        + ("PASS: all pages are pixel-identical in simulation.\n" if unchanged
-           else "FAIL: visual differences require review before promotion.\n"),
+        + ("PASS: all pages unchanged except the approved Home Wi-Fi RSSI icon.\n" if unchanged
+           else "FAIL: visual differences outside Home Wi-Fi require review.\n"),
         encoding="utf-8",
     )
     return unchanged
