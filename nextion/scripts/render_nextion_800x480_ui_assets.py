@@ -117,6 +117,39 @@ def browse_atlas(wallpaper: Image.Image, x: int, w: int) -> Image.Image:
     return result
 
 
+def native_table_background(wallpaper: Image.Image, left_edge: int,
+                            x: int = 18, y: int = 47,
+                            w: int = 764, h: int = 337) -> Image.Image:
+    """Pre-render the visible right-hand rows into an actual HMI picture.
+
+    Unlike runtime xpic, a native picture component redraws automatically when
+    the page loads or wakes, independently of ESP32/UDP HMI identity detection.
+    It has the same bounds/component name as the former tBckGround object:
+    no new touch component or editor overlap is introduced.
+    """
+    base = wallpaper.crop((x, y, x + w, y + h)).convert("RGB")
+    # Approximate the original 70%-black translucent tBckGround text.
+    base = blended(base, (0, 0, 0), 0.70)
+    for i in range(6):
+        row_y = 50 + 56 * i - y
+        start = left_edge - x
+        right = 780 - x
+        rect = (start, row_y, right, row_y + 54)
+        under = base.crop(rect)
+        fill = blended(under, ROW_COLOR, 0.80)
+        base.paste(fill, (start, row_y))
+        draw = ImageDraw.Draw(base)
+        # Native labels draw their own borders on the left. Continue top and
+        # bottom horizontal rules through the entire unused right-hand area.
+        draw.line((start, row_y, right - 1, row_y),
+                  fill=TEXT_BORDER, width=1)
+        draw.line((start, row_y + 53, right - 1, row_y + 53),
+                  fill=TEXT_BORDER, width=1)
+        draw.line((right - 1, row_y, right - 1, row_y + 53),
+                  fill=TEXT_BORDER, width=1)
+    return base
+
+
 def build(source: Path, preview: Path | None) -> None:
     pictures=source/"pictures"
     wallpaper=Image.open(pictures/BG).convert("RGB")
@@ -126,9 +159,15 @@ def build(source: Path, preview: Path | None) -> None:
     icons.paste(water_icon(icon_bg(wallpaper,506,6)),(0,0))
     icons.paste(air_icon(icon_bg(wallpaper,647,7)),(40,0))
     files={
+        # Historical runtime assets remain ID-stable; the next four resources
+        # are permanent native Nextion components, not runtime xpic calls.
         "picture-0015.png":icons,
         "picture-0016.png":browse_atlas(wallpaper,444,336),
         "picture-0017.png":browse_atlas(wallpaper,584,196),
+        "picture-0018.png":icons.crop((0,0,40,40)),
+        "picture-0019.png":icons.crop((40,0,80,40)),
+        "picture-0020.png":native_table_background(wallpaper,444),
+        "picture-0021.png":native_table_background(wallpaper,584),
     }
     for name,picture in files.items():
         path=pictures/name
@@ -143,10 +182,8 @@ def build(source: Path, preview: Path | None) -> None:
         home.save(preview/"colored-temperature-icons-source-composite.png")
         for model,x in (("config",444),("alarms",584)):
             full=wallpaper.copy()
-            sheet=files["picture-0016.png" if model=="config" else "picture-0017.png"]
-            for i in range(6):
-                full.paste(sheet.crop((0,54*i,sheet.width,54*(i+1))),
-                           (x,50+56*i))
+            background=files["picture-0020.png" if model=="config" else "picture-0021.png"]
+            full.paste(background,(18,47))
             full.save(preview/f"{model}-full-width-browse-rows-source-composite.png")
 
 
