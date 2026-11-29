@@ -4,6 +4,18 @@
 
 **Règle bloquante : ne rien committer ni pousser sur `dev`, et ne pas annoncer « terminé », tant que le build des modifications et la comparaison des vrais PNG à la référence approuvée ne sont pas effectués avec succès.** Les tests pré-commit se font sur la copie de travail ou une branche de test, avant le commit, et non au moyen de commits successifs sur `dev`.
 
+## Compilation distante obligatoire lorsque l'environnement local est indisponible (GitHub Actions)
+
+- **Ne pas transférer la compilation sur le PC de l'utilisateur** : si l'assistant dispose d'un accès au dépôt GitHub mais ne peut pas récupérer le gros HMI binaire, installer le compilateur ou exécuter PlatformIO dans son propre environnement, utiliser **GitHub Actions dans le dépôt** comme environnement de compilation. L'accès GitHub seul ne constitue pas une preuve de compilation.
+- Préparer si nécessaire un workflow `workflow_dispatch` dédié, avec sources et outils versionnés, sur **une branche de test** ou une PR ; utiliser l'environnement GitHub Actions pour lire le HMI binaire déjà présent dans le dépôt et installer la version **épinglée** de nxwright. Ne pas modifier automatiquement les releases ni `binary/manifest.json`.
+- Pour le HMI commun historique **5″/7″ 800 × 480**, repartir du HMI original 6.0.0, l'extraire et conserver intégralement pages, images, polices, composants, événements et commandes. Construire la version 7.0.0 **sans retouche graphique**, depuis **une seule source éditable**, mais compiler **deux TFT indépendants** : `NX8048P050_011` et `NX8048P070_011`. Vérifier les identifiants matériels intégrés : renommer un TFT ne le convertit pas en autre modèle.
+- Dans le job : vérifier les dépendances, lancer les tests, `nxwright extract/check/build/compile/tft-read`, valider HMI réextrait, résolution, identifiants matériels, taille, SHA-256 et codes de sortie. **Produire les véritables PNG de prévisualisation de toutes les pages en 800 × 480** depuis les ressources HMI construites ; si l'outil ne fournit pas de rendu fidèle, signaler explicitement cette limite et ne pas fabriquer de dessin de substitution.
+- Publier dans les **artifacts du run GitHub Actions** les deux TFT, le HMI commun, tous les PNG par nom de page, les logs de compilation et un rapport de vérification ; les artifacts doivent être consultables **avant** toute promotion sur `dev`.
+- **Afficher à l'utilisateur les PNG réellement générés**, comparer à la référence 6.0.0 et demander sa validation visuelle avant les essais sur les écrans physiques. Une capture PIL est identifiée comme prévisualisation et ne garantit ni les polices réelles ni les zones tactiles.
+- **Ne pousser sur `dev` les modifications HMI / TFT / scripts de production qu'après** succès de la compilation distante, contrôles et validation des PNG. Une branche de test / PR et ses artifacts sont autorisés pour préparer cette validation. Ne jamais annoncer une compilation « simulée » comme réussie lorsque le workflow n'a pas été exécuté.
+- Vérifier aussi les chemins **UART local et UDP RemoteDisplay** et documenter si `stephdust/Flow.io-RemoteDisplay` nécessite une adaptation. Les essais sur matériel restent distincts et nécessaires avant publication OTA définitive.
+- `pio run -e nextion` reste la compilation du **3,5″** ; ne pas l'utiliser comme preuve que les TFT 5″/7″ ont été construits. Utiliser leur pipeline 800 × 480 distinct.
+
 ## 1. Figer les exigences
 - Identifier le modèle, la version, la résolution, les pages, les fonctions à préserver et les changements demandés.
 - Conserver le **dernier PNG / capture approuvé par l'utilisateur** comme référence. Une illustration conceptuelle n'est pas une référence de rendu compilé.
