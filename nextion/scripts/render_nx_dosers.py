@@ -63,62 +63,50 @@ def _colors(kind):
     raise ValueError(kind)
 
 def draw_hose(d, path, kind, bright=False):
-    """Thin continuous rounded pH/ORP tubing; no metallic staircase.
-
-    Shared by the native gauge tiles, static one-pixel seam, and the five
-    dosing tiles, so live gauge redrawing cannot remove the connection.
-    """
+    """Single polished tube shared by Home, gauge and pump sprite tiles."""
     if kind not in ('pH','ORP'):
         raise ValueError(kind)
-    color=(246,190,36) if kind=='pH' else (243,88,54)
+    body=(245,188,30) if kind=='pH' else (242,85,51)
+    shine=(255,225,111) if kind=='pH' else (255,157,122)
     if not bright:
-        color=tuple(round(x*.89) for x in color)
-    # A two-colour tube reads cleanly at 480x320, without the old three
-    # outlines, bright white trim or large crimp in the middle.
-    _line(d,path,(18,33,45),4.6)
-    _line(d,path,color,2.7)
+        body=tuple(round(channel*.91) for channel in body)
+    _line(d,path,(12,29,44),5.0)
+    _line(d,path,body,3.0)
+    # This thin reflection is part of the same hose, NOT another tube.
+    _line(d,[(x-.32,y-.32) for x,y in path],shine,.6)
 
 
-# Two genuine underside connections on EACH mini-pump (as on the
-# approved reference).  pH: outward injection at x30, vertical suction at
-# x48; ORP is mirrored (injection x450, suction x432).  The injection
-# hose descends below its collar, makes ONE broad rounded U, rises along
-# the outside and curves inward into the gauge at (35, 213).
-# Keep the constant-x rising section and a single smooth final bend:
-# no extra S-bend or side-mounted pump fitting.
-HOSE_NODES = (
-    (30,295), (30,299), (28,303), (23,307), (17,307),
-    (12,305), (8,300), (8,287), (8,263), (8,251),
-    (9,242), (11,237), (15,234), (18,231), (26,222), (35,213),
+# Exactly TWO underside hoses: injection at x30/pH or x450/ORP,
+# and separate straight suction at x48/pH or x432/ORP.
+# Five tangent-aligned cubic Beziers give one smooth lower U, vertical
+# rise, and a long upper arch entering the gauge horizontally.
+# This replaces the old Catmull-Rom nodes and their sharp upper kink.
+HOSE_BEZIERS = (
+    ((30,295), (30,297), (30,298), (30,299)),
+    ((30,299), (30,306), (25,307), (19,307)),
+    ((19,307), (10,307), (8,302), (8,295)),
+    ((8,295), (8,279), (8,264), (8,247)),
+    ((8,247), (8,228), (23,213), (35,213)),
 )
-# Four distinct 300ms luminous circulation phases, moving OUT from
-# the pump towards its gauge. These are ON the same route as HOSE_NODES:
-# 1/2 = lower sprite, 3/4 = native gauge overlay.  Rotation directions
-# are separate and must NOT be changed to adjust the product flow.
-HOSE_PULSES = ((8,286), (8,250), (18,231), (26,222))
+# Pump -> gauge along ONE ascending injection hose, in four 300ms
+# positions. Rotor direction is defined independently and unchanged.
+HOSE_PULSES = ((8,286), (8,250), (13,229), (24,217))
 
 
 def hose_curve(kind):
-    """Catmull-Rom samples a single rounded U and one smooth rising hose."""
+    """Sample smooth cubic Beziers, sharing coordinates across all tiles."""
     if kind not in ('pH','ORP'):
         raise ValueError(kind)
-    pts=HOSE_NODES
     result=[]
-    for i in range(len(pts)-1):
-        p0=pts[max(0,i-1)]
-        p1=pts[i]
-        p2=pts[i+1]
-        p3=pts[min(len(pts)-1,i+2)]
-        for tick in range(10):
-            t=tick/10.0
-            def cubic(dim):
-                a=p0[dim];b=p1[dim];c=p2[dim];d=p3[dim]
-                return .5*((2*b)+(-a+c)*t+
-                           (2*a-5*b+4*c-d)*t*t+
-                           (-a+3*b-3*c+d)*t*t*t)
-            x,y=cubic(0),cubic(1)
+    for controls in HOSE_BEZIERS:
+        for tick in range(28):
+            t=tick/28.0
+            u=1.0-t
+            weights=(u*u*u,3*u*u*t,3*u*t*t,t*t*t)
+            x=sum(weights[j]*controls[j][0] for j in range(4))
+            y=sum(weights[j]*controls[j][1] for j in range(4))
             result.append((480-x if kind=='ORP' else x,y))
-    x,y=pts[-1]
+    x,y=HOSE_BEZIERS[-1][-1]
     result.append((480-x if kind=='ORP' else x,y))
     return result
 
@@ -221,8 +209,10 @@ def _paint_pump(base: Image.Image, kind: str, phase: int):
         x,y=hose_pulse(kind,phase)
         x-=screen_x
         y-=DOSER_Y
-        _ellipse(d,(x-3.1,y-3.1,x+3.1,y+3.1),(*c['flash'],255))
-        _ellipse(d,(x-1.3,y-1.3,x+1.3,y+1.3),(255,255,242,255))
+        # A flush luminous streak follows the hose axis; never a round
+        # detached white bead at 480x320.
+        _line(d,[(x,y+3.2),(x,y-3.2)],(*c['flash'],255),1.8)
+        _line(d,[(x-.3,y+2),(x-.3,y-2)],(255,244,187,255),.55)
     return im.convert('RGB').resize((DOSER_W,DOSER_H),
                                    Image.Resampling.LANCZOS)
 

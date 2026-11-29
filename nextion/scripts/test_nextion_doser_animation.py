@@ -84,22 +84,25 @@ assert 'if phase:' not in drawing
 # The four phases must travel strictly UPWARD from a mini-pump to its gauge.
 pulses=static_constant(drawing,'HOSE_PULSES')
 assert len(pulses)==4
-assert [p[1] for p in pulses]==[286,250,231,222]
-assert [p[0] for p in pulses]==[8,8,18,26]
+assert [p[1] for p in pulses]==[286,250,229,217]
+assert [p[0] for p in pulses]==[8,8,13,24]
 assert all(pulses[i][1]>pulses[i+1][1] for i in range(3))
 assert all(0<=x<60 for x,y in pulses)
-assert 'xpic 12,211,32,26,12,164,HomeGaugepic' in inject
-assert 'xpic 436,211,32,26,336,164,HomeGaugepic' in inject
+assert 'xpic 6,211,38,26,6,164,HomeGaugepic' in inject
+assert 'xpic 436,211,38,26,336,164,HomeGaugepic' in inject
 assert 'if(vaDoseFrame.val==2)' in inject and 'if(vaDoseFrame.val==3)' in inject
 # Phase 1/2 is on the lower sprite, phase 3/4 on the upper native gauge.
-for line in ('cirs 18,231,3,65504','cirs 26,222,3,65504',
-             'cirs 462,231,3,65136','cirs 454,222,3,65136'):
+for line in ('line 11,232,15,226,65504','line 21,220,27,215,65504',
+             'line 469,232,465,226,65136','line 459,220,453,215,65136'):
     assert line in inject,line
+assert 'cirs 13,229' not in inject and 'cirs 467,229' not in inject
+assert "round white bead" not in drawing
+assert "_line(d,[(x,y+3.2),(x,y-3.2)]" in drawing
 assert 'if(vaDoseFrame.val==0)' not in inject
 assert 'if(vaDoseFrame.val==1)' not in inject
 assert "(*c['flash'],130)" not in drawing
 assert '_line(d,path, (151,166,168),5.5)' not in drawing
-print('PASS: four 300ms product pulses ascend the new mirrored tube, pump -> gauge')
+print('PASS: four 300ms in-hose luminous streaks ascend pump -> gauge, no detached round beads')
 print('PASS: sprite rectangles fit outside all three footer touch targets')
 
 # Static discharge hoses begin beneath both pump feet and reach the last
@@ -107,20 +110,25 @@ print('PASS: sprite rectangles fit outside all three footer touch targets')
 home=(ROOT/'nextion/scripts/render_nx_home.py').read_text(encoding='utf-8')
 assert "('pH', DOSER_X_LEFT+48),('ORP',DOSER_X_RIGHT+12)" in home
 assert 'draw_hose(d,[(x,292),(x,325)],kind)' in home
-nodes=static_constant(drawing,'HOSE_NODES')
-assert nodes[0:2]==((30,295),(30,299))  # outlet points DOWN
-assert nodes[3]==(23,307) and nodes[6]==(8,300)  # one broad rounded U
-assert max(y for x,y in nodes)==307
-assert all(nodes[i][1]>=nodes[i+1][1] for i in range(4,len(nodes)-1)), "multiple zigzags"
-assert nodes[0][0]==30 and nodes[-1]==(35,213), 'hose endpoints changed'
-assert sum(1 for x,y in nodes if y==307)==2, 'U bottom must be broad and smooth'
+beziers=static_constant(drawing,'HOSE_BEZIERS')
+assert len(beziers)==5, 'one pump outlet, one U, one rise, one upper arch'
+assert beziers[0][0]==(30,295) and beziers[-1][-1]==(35,213)
+assert beziers[1][-1]==(19,307) and beziers[2][0]==(19,307)
+assert beziers[3][0]==(8,295) and beziers[3][-1]==(8,247)
+assert beziers[-1][1][0]==8, 'upper curve must leave vertical rise tangentially'
+assert beziers[-1][-2][1]==213, 'upper connection must enter gauge horizontally'
+# Verify there are NO sharp elbows between cubic segments (G1 continuity).
+for previous,nxt in zip(beziers,beziers[1:]):
+    assert previous[-1]==nxt[0], 'disconnected injection pipe'
+    a=(previous[-1][0]-previous[-2][0],previous[-1][1]-previous[-2][1])
+    b=(nxt[1][0]-nxt[0][0],nxt[1][1]-nxt[0][1])
+    assert a[0]*b[1]-a[1]*b[0]==0, 'visible corner between hose segments'
+    assert a[0]*b[0]+a[1]*b[1]>0, 'reverse direction at hose join'
 assert all(pulses[i][1]>pulses[i+1][1] for i in range(3)), 'injection running backwards'
-# Tube rises along the side without lateral S-bends after the U.
-assert all(7<=x<=35 for x,y in nodes)
-assert [(x,y) for x,y in nodes[6:10]]==[(8,300),(8,287),(8,263),(8,251)]
-assert nodes[-1]==(35,213)
+assert "rotation_sign = -1 if kind=='pH' else 1" in drawing
+# The other hose remains straight and both fittings sit beneath the pump.
 assert 'edge_x=(cx-18)' not in drawing  # remove the old lateral 3rd fitting
 assert 'for offset in (-9,9):' in drawing  # exactly 2 underside fittings
 assert 'for kind in (\'pH\',\'ORP\'):' in home
-print('PASS: smooth U-shaped injection + separate vertical suction (pH x30/48, ORP x450/432)')
+print('PASS: smooth one-piece upper arch + U and two underside ports (pH x30/48, ORP x450/432)')
 print('PASS: only pH rotor direction reversed; ORP original direction retained')

@@ -503,11 +503,11 @@ on bInjectUpdt.down:
   // tiles. This clears the previous glowing point without touching the
   // native values or needles. Lower tiles self-erase on their xpic update.
   // Lower edge y236 is connected by the unchanged 1px bridge at y237.
-  xpic 12,211,32,26,12,164,HomeGaugepic
-  xpic 436,211,32,26,336,164,HomeGaugepic
+  xpic 6,211,38,26,6,164,HomeGaugepic
+  xpic 436,211,38,26,336,164,HomeGaugepic
   // Four TOTAL stages, flowing MINI-PUMP -> GAUGE:
   // ticks 0/1: lower serpentine pixels in the pump sprites;
-  // ticks 2/3: upper serpentine overlaid using cirs.
+  // ticks 2/3: narrow illuminated segments follow the upper Bezier.
   // Every phase remains 300ms; no new atlas frames.
   // Animate only when Flow.io is actually injecting pH (bit 1).
   sys1=globals.vaStates.val>>1
@@ -524,13 +524,13 @@ on bInjectUpdt.down:
   {
     if(vaDoseFrame.val==2)
     {
-      cirs 18,231,3,65504
-      cirs 18,231,1,65535
+      line 11,232,15,226,65504
+      line 12,230,14,228,65535
     }
     if(vaDoseFrame.val==3)
     {
-      cirs 26,222,3,65504
-      cirs 26,222,1,65535
+      line 21,220,27,215,65504
+      line 23,218,25,216,65535
     }
   }
   // Chlorine/ORP injection is independent (bit 2).
@@ -549,13 +549,13 @@ on bInjectUpdt.down:
   {
     if(vaDoseFrame.val==2)
     {
-      cirs 462,231,3,65136
-      cirs 462,231,1,65535
+      line 469,232,465,226,65136
+      line 468,230,466,228,65535
     }
     if(vaDoseFrame.val==3)
     {
-      cirs 454,222,3,65136
-      cirs 454,222,1,65535
+      line 459,220,453,215,65136
+      line 457,218,455,216,65535
     }
   }
   // Keep the original SWG automatic-mode and blink behaviour intact.
