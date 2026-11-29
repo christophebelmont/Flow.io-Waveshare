@@ -17,18 +17,21 @@ y = 98
 w = 261
 h = 76
 sta = 0
+picc = "picture-0059"
 style = 0
 font = "SegoeUI_59_Keypad"
 bco = "#071c30"
 pco = "#ffffff"
 xcen = 1
 ycen = 1
-txt = ""
+txt = "10"
+txt_maxl = 16
 
 [[component]]
 name = "tmCountDown"
 type = "timer"
 tim = 1000
+en = 0
 
 [[component]]
 name = "vaCountDown"
@@ -67,6 +70,7 @@ y = 175
 w = 260
 h = 24
 sta = 0
+picc = "picture-0059"
 font = "Segoe24_MenuItems"
 bco = "#071c30"
 pco = "#a0def6"

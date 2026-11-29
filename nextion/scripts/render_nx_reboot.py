@@ -121,8 +121,10 @@ def render(source,preview=None):
         button=comp["bCancel"]
         assert cancel.size==(button["w"],button["h"])
         image.paste(cancel,(button["x"],button["y"]))
-        # '10' is sample countdown data; the HMI still updates t0 every 1s.
-        sample_text(image,comp["t0"],"10",55,WHITE)
+        # The sample is the ACTUAL initial native text, not a hardcoded
+        # preview-only "10" that could conceal a blank Nextion widget.
+        assert comp["t0"]["txt"] == "10", "HMI countdown must be initially visible"
+        sample_text(image,comp["t0"],comp["t0"]["txt"],55,WHITE)
         sample_text(image,comp["t1"],"Initialisation",23,(150,225,249))
         preview.parent.mkdir(parents=True,exist_ok=True)
         image.save(preview,optimize=True)
