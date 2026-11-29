@@ -9,7 +9,8 @@ client = src("src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/F
 protocol = src("../shared/hmi/HmiUdpProtocol.h")
 models = src("src/Modules/HMIModule/ConfigMenuModel.h")
 config = src("../platformio.ini")
-assert 'strcmp(displayVersion_, "7.0.0") == 0' in driver\nassert "identityDetected_" in driver
+assert 'strcmp(displayVersion_, "7.0.0") == 0' in driver
+assert "identityDetected_" in driver
 assert "parseNextionConnectResponse(response, detected)" in driver
 assert "detectDisplayIdentity()" in driver
 assert "NX4832K035" in driver
