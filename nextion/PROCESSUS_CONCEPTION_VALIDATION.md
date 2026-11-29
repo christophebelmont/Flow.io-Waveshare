@@ -40,7 +40,7 @@
 ## Grille commune `pageCfgMenu` / `pageAlarms` — disposition 800 × 480
 
 - **Même HMI pour 5″ et 7″, deux TFT compilés ensemble**. Les deux pages affichent six rangées de **58 px de hauteur** à `y = 50 + 59 × i` pour `i = 0..5` : une table de 764 px de largeur (`x=18..781`), sous l'en-tête `tPath x=18,y=2,w=764,h=40`.
-- **Configuration :** étiquettes `tL0..5` de `x=20` à `483`, valeurs `tV0..5` de `x=484` à `703`, boutons d'action `bR0..5` de `x=704` à `779`. Les composants ne doivent pas se recouvrir.
+- **Configuration :** étiquettes `tL0..5` de `x=20` à `443`, valeurs `tV0..5` de `x=444` à `703` (largeur de valeur 260 px préservée), boutons d'action `bR0..5` de `x=704` à `779`. Les composants ne doivent pas se recouvrir.
 - **Alarmes :** étiquettes `tL0..5` de `x=20` à `583`, états `tV0..5` de `x=584` à `703`, action `bR0..5` de `x=704` à `779`.
 - **Tous les boutons au bas de l'écran :** `y=410,h=64`. Accueil `bHome x=18`, Retour `bBack x=102`, Précédent `bPrev x=266`, Suivant `bNext x=464`, Valider `bValid x=712` et, uniquement sur Alarmes, Aide `bHelp x=626`. Le firmware conserve la maîtrise de `vis` / `tsw` et les événements `printh` restent identiques. Ne pas supprimer un bouton seulement parce qu'un autre workflow l'utilise rarement.
 - **Pagination strictement centrée** entre les deux flèches : `nPage x=344,w=38`, séparateur `t0 x=382,w=34`, `nPages x=416,w=38`, donc centre à `x=399`. Aucun chevauchement avec les vrais boutons ni avec la table ; aucun changement à la barre de redémarrage `jReboot` en bas.
