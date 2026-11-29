@@ -8,6 +8,7 @@ from pathlib import Path
 import argparse
 import tomllib
 from PIL import Image, ImageDraw, ImageFont
+from font_compat import load_font
 
 NAVY=(4,18,37)
 W,H,S=480,320,3
@@ -157,14 +158,8 @@ def nav(kind,on=False,w=50,h=52):
 def sample_text(canvas,c,text,size=16,color=(239,248,255)):
     # Text is sample data, clipped to native component bounds like the HMI.
     x,y,w,h=[c[k] for k in ("x","y","w","h")]
-    try:
-        # Keep accented French labels readable in the actual preview PNG.
-        # The Pillow built-in default font substitutes missing glyphs with boxes.
-        f=ImageFont.truetype("DejaVuSans.ttf",size)
-    except OSError as exc:
-        raise RuntimeError(
-            "DejaVuSans.ttf is required for French text in the Nextion preview"
-        ) from exc
+    # Full Unicode TrueType, with Windows Arial fallback for accented labels.
+    f=load_font(size, bold=False)
     layer=Image.new("RGBA",(w,h),(0,0,0,0))
     d=ImageDraw.Draw(layer)
     box=d.textbbox((0,0),text,font=f)

@@ -156,6 +156,9 @@ def compile_nextion() -> None:
     execute(sys.executable, str(ROOT / "scripts/tests/test_nextion_wifi_rssi.py"))
     nx = nxwright_path()
     python = VENV / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    # Check Windows Arial + Linux DejaVu font resolution in the same interpreter
+    # used by the graphic renderers, before creating any NX source artwork.
+    execute(str(python), str(ROOT / "nextion/scripts/test_nextion_font_portability.py"))
     renderer = ROOT / "nextion/scripts/render_nx_home.py"
     OUTPUT.mkdir(parents=True, exist_ok=True)
     (ROOT / ".pio").mkdir(exist_ok=True)

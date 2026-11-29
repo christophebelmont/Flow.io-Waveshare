@@ -6,7 +6,8 @@ Active sprites have fixed per-function neon accents and static halos to avoid fl
 """
 from pathlib import Path
 import argparse, math, tomllib
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
+from font_compat import load_font
 
 S=3
 W,H=480,320
@@ -32,13 +33,7 @@ CAPTIONS={"filtration":"Auto Filtration","orp":"Auto ORP","ph":"Auto pH",
           "light":"Éclairage","robot":"Robot"}
 
 def font(size,bold=True):
-    names=("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-           "C:/Windows/Fonts/arialbd.ttf" if bold else "C:/Windows/Fonts/arial.ttf",
-           "DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf")
-    for name in names:
-        try: return ImageFont.truetype(name,size*S)
-        except OSError: continue
-    raise RuntimeError("DejaVu Sans/Arial TTF needed for Functions assets")
+    return load_font(size*S, bold=bold)
 
 def sc(b): return tuple(round(v*S) for v in b)
 def line(d,coords,c,w=1):
@@ -251,7 +246,7 @@ def render(source,preview=None,preview_on=None):
     im.paste(sprite,(home["x"],home["y"]))
     # Preview-only stand-ins for native live RTC and RSSI.
     d=ImageDraw.Draw(im)
-    f=ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",14)
+    f=load_font(14, bold=True)
     d.text((232,15),"29/11/26",font=f,fill=WHITE,anchor="mm")
     d.text((349,15),"10:21",font=f,fill=WHITE,anchor="mm")
     for i,(rgb,h) in enumerate(zip(((246,78,82),(255,155,49),(250,221,52),

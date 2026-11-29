@@ -8,7 +8,8 @@ Picture IDs 59-61 are appended after Config's 42-58, never renumbered.
 from pathlib import Path
 import argparse
 import tomllib
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
+from font_compat import load_font
 
 S=3
 W,H=480,320
@@ -32,14 +33,7 @@ def ellipse(d, bounds, fill, outline=None, width=1):
     d.ellipse(pt(bounds),fill=fill,outline=outline,width=round(width*S))
 
 def font(size):
-    for name in ("DejaVuSans-Bold.ttf",
-                 "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-                 "C:/Windows/Fonts/arialbd.ttf"):
-        try:
-            return ImageFont.truetype(name,round(size*S))
-        except OSError:
-            continue
-    raise RuntimeError("DejaVu Sans Bold required for pageReboot 3D sprites")
+    return load_font(round(size*S), bold=True)
 
 def power_icon(d,cx,cy):
     """Fixed decorative symbol, not a second touch target."""
@@ -102,7 +96,7 @@ def sample_text(im,comp,label,size,color):
     box=(comp["x"],comp["y"],comp["w"],comp["h"])
     layer=Image.new("RGBA",(box[2],box[3]),(0,0,0,0))
     d=ImageDraw.Draw(layer)
-    f=ImageFont.truetype("DejaVuSans-Bold.ttf",size)
+    f=load_font(size, bold=True)
     d.text((box[2]//2,box[3]//2),label,font=f,
            anchor="mm",fill=(*color,255))
     im.paste(layer,(box[0],box[1]),layer)
