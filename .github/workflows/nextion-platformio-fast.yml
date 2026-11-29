@@ -42,8 +42,15 @@ jobs:
           exported = Path("binary") / name
           manifest = json.loads(Path("binary/manifest.json").read_text(encoding="utf-8"))
           entries = manifest["artifacts"]["nextion"]
-          assert len(entries) == 1, entries
-          entry = entries[0]
+          assert len(entries) == 2, entries
+          by_model = {e["display_compatibility"]: e for e in entries}
+          assert set(by_model) == {"NX4832K035_011", "NX8048P070_011"}
+          entry = by_model["NX4832K035_011"]
+          seven = by_model["NX8048P070_011"]
+          seven_path = Path("binary") / seven["path"]
+          assert seven["version"] == "7.0.0" and seven_path.is_file()
+          assert seven["size"] == seven_path.stat().st_size
+          assert seven["sha256"] == hashlib.sha256(seven_path.read_bytes()).hexdigest()
           expected_hash = hashlib.sha256(release.read_bytes()).hexdigest()
           assert release.stat().st_size >= 1000000
           assert release.stat().st_size == exported.stat().st_size
