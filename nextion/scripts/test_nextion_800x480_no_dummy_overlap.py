@@ -67,9 +67,14 @@ for page, layout in PAGES.items():
                      *([ "bHelp" ] if page == "pageAlarms" else [])):
         btn = get(components, btn_name)
         assert btn["type"] == "button" and btn["sta"] == 2
-        assert btn["pic"] == "picture-0022"
-        assert btn["pic2"] == "picture-0023", (
-            f"{page}/{btn_name}: old wallpaper-cropped button border still used"
+        assets = {
+            "bHome":(22,23), "bBack":(24,25), "bPrev":(26,27),
+            "bNext":(28,29), "bHelp":(30,31), "bValid":(32,33),
+        }
+        normal, pressed = assets[btn_name]
+        assert btn["pic"] == f"picture-{normal:04}"
+        assert btn["pic2"] == f"picture-{pressed:04}", (
+            f"{page}/{btn_name}: incorrect 70x54 native footer texture"
         )
     # Bottom border must be complete and stay within the physical panel,
     # independent of the legacy full-screen image crops.
