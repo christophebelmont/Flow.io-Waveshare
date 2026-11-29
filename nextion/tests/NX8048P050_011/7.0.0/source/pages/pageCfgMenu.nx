@@ -8,9 +8,6 @@ on pageCfgMenu.load:
   {
     printh 23 02 50 0A
   }
-  tsw bDummy1,0
-  tsw bDummy2,0
-  tsw bDummy3,0
   vis tL0,0
   vis tL1,0
   vis tL2,0
