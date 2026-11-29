@@ -266,9 +266,6 @@ void FlowConnectDisplayUdpClientModule::sendHello_(uint32_t nowMs, bool force)
 void FlowConnectDisplayUdpClientModule::probeNextionVersion_(uint32_t nowMs, bool force)
 {
     if (nextion_.isSleeping()) return;
-    if (!nextion_.hasDisplayIdentity()) {
-        (void)nextion_.detectDisplayIdentity();
-    }
     const bool hadVersion = nextion_.hasDisplayVersion();
     char previousVersion[HMI_DISPLAY_VERSION_TEXT_MAX]{};
     if (hadVersion) {
@@ -278,6 +275,10 @@ void FlowConnectDisplayUdpClientModule::probeNextionVersion_(uint32_t nowMs, boo
     const uint32_t period = hadVersion ? VersionRecheckPeriodMs : VersionProbeRetryMs;
     if (!force && (uint32_t)(nowMs - lastVersionProbeMs_) < period) return;
     lastVersionProbeMs_ = nowMs;
+    // Never flush the Nextion UART on every 1-second UDP Hello.
+    if (!nextion_.hasDisplayIdentity()) {
+        (void)nextion_.detectDisplayIdentity();
+    }
 
     if (nextion_.detectDisplayVersion(0U, force || hadVersion)) {
         const char* currentVersion = nextion_.displayVersion();
