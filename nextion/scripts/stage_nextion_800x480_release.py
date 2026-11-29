@@ -50,10 +50,18 @@ def verify() -> dict:
 
     comp = json.loads((BUILT / "previews/comparison.json").read_text(encoding="utf-8"))
     identity = json.loads((BUILT / "previews/source-code-identity.json").read_text(encoding="utf-8"))
-    if not comp.get("no_graphical_change_confirmed_in_simulation") or len(comp.get("pages", [])) != 9:
-        raise RuntimeError("Nine HMI page PNGs have not been compared successfully")
-    if not identity.get("code_byte_identical"):
-        raise RuntimeError("HMI Nextion event/program code differs from approved reference")
+    if not comp.get("no_unexpected_graphical_change") or len(comp.get("pages", [])) != 9:
+        raise RuntimeError("Unexpected HMI graphical differences outside approved Wi-Fi slot")
+    if (not identity.get("unrelated_code_byte_identical")
+            or not identity.get("home_wifi_rssi_change_verified")):
+        raise RuntimeError("Native Nextion code differs outside approved Home Wi-Fi RSSI update")
+    wifi_atlas = SOURCE / "pictures/picture-0014.png"
+    if not wifi_atlas.is_file():
+        raise RuntimeError("Missing versioned 800x480 Home Wi-Fi RSSI sprite atlas")
+    from PIL import Image
+    with Image.open(wifi_atlas) as image:
+        if image.size != (190, 40):
+            raise RuntimeError("The RSSI atlas must contain five 38x40 frames")
 
     for name in FILES:
         file = BUILT / name
@@ -95,6 +103,10 @@ def main() -> None:
         dst = RELEASE / (BASE_NAME + "-" + suffix)
         if not dst.is_file() or sha256(dst) != sha256(src):
             shutil.copyfile(src, dst)
+    demo = BUILT / "previews" / "wifi-rssi-5-levels.png"
+    if not demo.is_file():
+        raise RuntimeError("Missing real source-derived Wi-Fi five-state preview")
+    shutil.copyfile(demo, RELEASE / (BASE_NAME + "-wifi-rssi-5-levels.png"))
 
     # The approved 3.5-inch files stay under their existing model filenames.
     for name in (
