@@ -124,6 +124,14 @@ def check_code_unchanged(legacy_source: Path, rebuilt_source: Path, output: Path
                 "  if(jReboot.val==100)\n  {\n"
                 "    //printh 23 01 43  // Execture arbitrary commands\n"
                 "    tmReboot.en=0\n    jReboot.val=0\n    page pageReboot\n  }\n",
+                "on tmReboot.timer:\n"
+                "  jReboot.val+=5\n"
+                "  if(jReboot.val>=100)\n"
+                "  {\n"
+                "    tmReboot.en=0\n"
+                "    jReboot.val=0\n"
+                "    page pageReboot\n"
+                "  }\n\n"
                 "on bReboot.down:\n"
                 "  // Dedicated Reboot: 20 timer ticks x 100ms = 2 seconds.\n"
                 "  jReboot.val=0\n"
@@ -133,15 +141,7 @@ def check_code_unchanged(legacy_source: Path, rebuilt_source: Path, output: Path
                 "  // Releasing early cancels reboot; progress never persists.\n"
                 "  tmReboot.en=0\n"
                 "  jReboot.val=0\n"
-                "  vis jReboot,0\n\n"
-                "on tmReboot.timer:\n"
-                "  jReboot.val+=5\n"
-                "  if(jReboot.val>=100)\n"
-                "  {\n"
-                "    tmReboot.en=0\n"
-                "    jReboot.val=0\n"
-                "    page pageReboot\n"
-                "  }\n")
+                "  vis jReboot,0\n")
             if "on bHome.down:" in expected:
                 raise ValueError("Home must no longer initiate a reboot")
         actual = after[page].decode("utf-8")
