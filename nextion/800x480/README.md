@@ -43,6 +43,16 @@ nextion/tests/NX8048P050_011/7.0.0/source/
 **Do not copy the 480 × 320 project into this location:** the shared source
 must be the original 800 × 480 content, not a resized 3.5″ HMI.
 
+## Migration 6.0 → 7.0 (sans changement graphique)
+
+Le HMI commun de référence est `nextion/releases/6.0.0/FlowIO_Nextion_NX8048P050_011-6.0.0.HMI`. La conversion explicite extrait **ce HMI original** sans le modifier, conserve ses images, polices, pages et événements, et génère deux compilations distinctes pour le 5″ et le 7″. La version 7.0 porte sur les noms des artefacts de sortie ; aucune refonte visuelle n'est appliquée.
+
+```sh
+python nextion/scripts/build_nextion_800x480.py --migrate-6 --version 7.0.0 --build --download
+```
+
+Les sorties restent isolées dans `.pio/nextion-output/800x480/7.0.0/`, sans publication OTA automatique. La migration n'est **pas encore une compilation validée sur matériel** et ne remplace ni les releases 6.0 ni la chaîne 3.5″. Avant diffusion, comparer pages, ressources graphiques, identifiants de composants et comportement des boutons avec la version 6.0.
+
 Run the new helper from the repository root:
 
 ```sh
