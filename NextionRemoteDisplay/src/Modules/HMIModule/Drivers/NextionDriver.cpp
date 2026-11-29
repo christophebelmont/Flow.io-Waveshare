@@ -963,8 +963,7 @@ bool NextionDriver::refreshConfigMenuValues(const ConfigMenuView& view)
     // A keyboard return or navigation invalidates the whole page, so a
     // values-only reply must also restore labels, buttons and visibility.
     if (configVisibilityKnownMask_ == 0U) return renderConfigMenu(view);
-    const bool fullRowMenu = versionDetected_ &&
-                             strcmp(displayVersion_, "7.0.0") == 0;
+    const bool fullRowMenu = isFullRowMenuLayout_();
     if (fullRowMenu)
         (void)sendCmdFmt_("vaCfgEdit.val=%u",
                           view.mode == ConfigMenuMode::Edit ? 1U : 0U);
@@ -1008,7 +1007,7 @@ bool NextionDriver::refreshConfigMenuValues(const ConfigMenuView& view)
             (void)setConfigVisibility_((uint8_t)(visibilityBit + 2U), rowButtonObj, showRowButton);
             (void)sendCmdFmt_("tsw %s,%u", rowButtonObj, showRowButton ? 1U : 0U);
             if (alarmLatchOk) {
-                if (!threeDMenu) (void)sendCmdFmt_("%s.bco=%u", rowButtonObj, 64520U);
+                if (!fullRowMenu) (void)sendCmdFmt_("%s.bco=%u", rowButtonObj, 64520U);
             }
         }
 

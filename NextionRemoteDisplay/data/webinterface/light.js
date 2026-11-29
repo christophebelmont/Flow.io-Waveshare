@@ -331,6 +331,11 @@ function uploadFirmwareFile(options) {
     statusNode.textContent = "Le fichier doit avoir l’extension " + options.extension + ".";
     return;
   }
+  if (options.extension === ".tft" &&
+      !/^FlowIO_Nextion_NX[A-Za-z0-9_-]+-[0-9]+\.[0-9]+\.[0-9]+\.tft$/.test(file.name)) {
+    statusNode.textContent = "Nom de TFT non standard. Utilisez FlowIO_Nextion_<MODELE>-<VERSION>.tft.";
+    return;
+  }
   if (!window.confirm(options.confirmText)) return;
 
   const button = $(options.buttonId);
@@ -341,6 +346,7 @@ function uploadFirmwareFile(options) {
   statusNode.textContent = "Envoi du firmware...";
   request.open("POST", options.endpoint);
   request.setRequestHeader("Content-Type", "application/octet-stream");
+  if (options.extension === ".tft") request.setRequestHeader("X-Flowio-TFT-Name", file.name);
   request.timeout = 180000;
   request.upload.onprogress = (event) => {
     if (!event.lengthComputable) return;
@@ -355,8 +361,9 @@ function uploadFirmwareFile(options) {
       statusNode.textContent = options.successText;
       return;
     }
-    statusNode.textContent = options.failureText ||
-      "Mise à jour refusée ou invalide (HTTP " + request.status + ").";
+    statusNode.textContent = result && result.error
+      ? "Mise à jour refusée : " + result.error
+      : (options.failureText || "Mise à jour refusée ou invalide (HTTP " + request.status + ").");
     button.disabled = false;
   };
   request.onerror = () => {

@@ -7,6 +7,7 @@
 
 #include "App/BuildFlags.h"
 #include "Core/FirmwareVersion.h"
+#include "Modules/HMIModule/Drivers/NextionDisplayIdentity.h"
 #if defined(FLOW_PROFILE_FLOW_CONNECT_DISPLAY)
 #include "Core/Generated/ProvisioningPortalAssets_Generated.h"
 #endif
@@ -1060,9 +1061,15 @@ void WifiProvisioningModule::handleLightPortalClient_()
     }
 
     size_t contentLen = 0U;
+    portalNextionFilename_[0] = '\0';
     while (readHeaderLine_(client, portalBody_, sizeof(portalBody_))) {
         if (portalBody_[0] == '\0') {
             break;
+        }
+        if (strncasecmp(portalBody_, "X-Flowio-TFT-Name:", 18) == 0) {
+            const char* value = portalBody_ + 18;
+            while (*value == ' ' || *value == '\t') ++value;
+            snprintf(portalNextionFilename_, sizeof(portalNextionFilename_), "%s", value);
         }
         if (strncasecmp(portalBody_, "Content-Length:", 15) == 0) {
             const char* value = portalBody_ + 15;
@@ -1345,6 +1352,31 @@ void WifiProvisioningModule::handleNextionFirmwareUpload_(WiFiClient& client, si
         return;
     }
 
+    // Filename-based model preflight: this checks the published release
+    // naming contract, not the untrusted TFT binary's internal model header.
+    char targetModel[HMI_DISPLAY_MODEL_TEXT_MAX]{};
+    char tftVersion[HMI_DISPLAY_VERSION_TEXT_MAX]{};
+    if (!parseNextionArtifactFilename(portalNextionFilename_,
+                                      targetModel, sizeof(targetModel),
+                                      tftVersion, sizeof(tftVersion))) {
+        sendJson_(client, "400 Bad Request",
+                  "{\"ok\":false,\"error\":\"canonical_tft_filename_required\"}");
+        return;
+    }
+    HmiDisplayIdentity connectedDisplay{};
+    if (!hmiSvc_ || !hmiSvc_->getLocalDisplayIdentity ||
+        !hmiSvc_->getLocalDisplayIdentity(hmiSvc_->ctx, &connectedDisplay)) {
+        sendJson_(client, "503 Service Unavailable",
+                  "{\"ok\":false,\"error\":\"nextion_model_not_detected\"}");
+        return;
+    }
+    if (!isNextionDisplayCompatible(connectedDisplay, targetModel)) {
+        LOGW("Nextion TFT model mismatch display=%s requested=%s version=%s",
+             connectedDisplay.compatibility, targetModel, tftVersion);
+        sendJson_(client, "409 Conflict",
+                  "{\"ok\":false,\"error\":\"tft_model_mismatch\"}");
+        return;
+    }
     WiFiClient* sourceClient = &client;
     const HmiFirmwareReadCallback readFirmware = [](void* ctx,
                                                     uint8_t* out,

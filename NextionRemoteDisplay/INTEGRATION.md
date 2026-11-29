@@ -38,7 +38,7 @@ One ESP32 RemoteDisplay firmware supports both versions without an intervening E
 
 For legacy 6.0.0 controls, Auto toggles explicitly select Manual or Auto using the last published status bits; they do not cycle unexpectedly into Winter. The old Winter toggle enters Winter, or returns to Manual if already in Winter. Until the first state bitmap arrives, these legacy mode toggles are ignored rather than making an unsafe assumption. Independent pH/ORP auto buttons (old event IDs 6/7) are retired in Flow.io and are deliberately *not* remapped to an unrelated action. Other existing controls and legacy menu layout are retained.
 
-The Nextion TFT upload remains a streamed UART transfer of 4096-byte blocks; firmware ESP32 OTA remains independent. **TFT hardware/filename preflight before UART transfer is not yet enforced**; use only the correct model-specific TFT and verify on real 3.5/5/7-inch screens before decommissioning the old repository.
+The Nextion TFT upload remains a streamed UART transfer of 4096-byte blocks; firmware ESP32 OTA remains independent. The portal now checks the **canonical filename's Nextion model** against the model reported by the connected display, and refuses a transfer if identity is unknown or differs. This is a protection against accidentally choosing the wrong named artifact, **not a cryptographic inspection of the TFT contents**. Choose an original trusted firmware file matching its name; do not rename a TFT for a different model. Old generically-named TFT files must be obtained with their model-specific canonical release filename before using the portal. Keep the 4096-byte streaming transfer unchanged, and verify on real 3.5/5/7-inch hardware before decommissioning the old repository.
 
 ### Regression gates
 

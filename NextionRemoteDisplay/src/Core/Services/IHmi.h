@@ -78,6 +78,7 @@ struct HmiService {
     bool (*setLedEnabled)(void* ctx, bool enabled);
     bool (*setLedBrightness)(void* ctx, uint8_t brightness);
     bool (*getDisplayVersion)(void* ctx, char* out, size_t outLen);
+    bool (*getLocalDisplayIdentity)(void* ctx, HmiDisplayIdentity* out);
     bool (*readRtc)(void* ctx, HmiRtcDateTime* out, uint16_t timeoutMs);
     bool (*writeRtc)(void* ctx, const HmiRtcDateTime* value);
     bool (*isDisplaySleeping)(void* ctx);

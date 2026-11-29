@@ -34,6 +34,8 @@ void FlowConnectDisplayUdpClientModule::init(ConfigStore& cfgStore, ServiceRegis
     nextion_.setDebugCallback(&FlowConnectDisplayUdpClientModule::nextionDebugCallback_, this);
     nextionMutex_ = xSemaphoreCreateMutex();
     hmiService_.ctx = this;
+    hmiService_.getLocalDisplayIdentity =
+        ServiceBinding::bind<&FlowConnectDisplayUdpClientModule::getNextionDisplayIdentity_>;
     hmiService_.uploadNextionFirmware =
         ServiceBinding::bind<&FlowConnectDisplayUdpClientModule::uploadNextionFirmware_>;
     if (!nextionMutex_ || !services.add(ServiceId::Hmi, &hmiService_)) {
@@ -164,6 +166,20 @@ void FlowConnectDisplayUdpClientModule::tick(uint32_t nowMs)
             handleLinkLost_();
         }
     }
+}
+
+
+bool FlowConnectDisplayUdpClientModule::getNextionDisplayIdentity_(HmiDisplayIdentity* out)
+{
+    if (!out || !nextionMutex_ ||
+        xSemaphoreTake(nextionMutex_, pdMS_TO_TICKS(700)) != pdTRUE) return false;
+    if (!nextion_.hasDisplayIdentity()) {
+        (void)nextion_.detectDisplayIdentity();
+    }
+    const bool known = nextion_.hasDisplayIdentity();
+    if (known) *out = nextion_.displayIdentity();
+    xSemaphoreGive(nextionMutex_);
+    return known;
 }
 
 bool FlowConnectDisplayUdpClientModule::uploadNextionFirmware_(size_t imageSize,

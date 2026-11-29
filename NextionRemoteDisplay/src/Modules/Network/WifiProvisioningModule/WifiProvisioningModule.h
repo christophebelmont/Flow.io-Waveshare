@@ -209,6 +209,7 @@ private:
     char portalPath_[384] = {0};
     char portalMethod_[8] = {0};
     char portalBody_[384] = {0};
+    char portalNextionFilename_[96] = {0};
     char portalSsid_[33] = {0};
     char portalPass_[65] = {0};
     char portalJson_[320] = {0};

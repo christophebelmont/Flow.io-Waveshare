@@ -171,6 +171,7 @@ private:
     void markSeen_(uint32_t nowMs);
     void handleLinkLost_();
     bool wifiConnected_() const;
+    bool getNextionDisplayIdentity_(HmiDisplayIdentity* out);
     bool uploadNextionFirmware_(size_t imageSize, HmiFirmwareReadCallback read, void* readCtx);
     static void copyText_(char* out, size_t outLen, const char* in);
     static void nextionDebugCallback_(void* ctx, const char* kind, const uint8_t* data, uint8_t len);
