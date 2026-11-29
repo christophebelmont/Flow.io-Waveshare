@@ -16,6 +16,12 @@ on pageHome.loadend:
   click bUpdateBt,1
   click bUpdateGauge,1
   click bDateTime,1
+  // Premium colored icons: a cyan water drop and a gold sun/blue cloud.
+  // Hide only the historical monochrome temperature glyphs.
+  vis tIconWT,0
+  vis t1,0
+  xpic 506,6,40,40,0,0,15
+  xpic 647,7,40,40,40,0,15
 
 on tmDateTime.timer:
   click bDateTime,1
