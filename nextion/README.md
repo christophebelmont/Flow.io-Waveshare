@@ -15,6 +15,8 @@ Les fichiers Nextion sont rangés **uniquement par version** dans `releases/<ver
 
 **Cas 800 × 480 (6.0.0) :** une source HMI historique unique sert aux écrans 5″ (`NX8048P050_011`) et 7″ (`NX8048P070_011`). Elle est rangée sous le nom canonique `FlowIO_Nextion_NX8048P050_011-6.0.0.HMI` ; cela **n'affirme pas** que le fichier compilé est utilisable indifféremment sur les deux écrans. Les TFT restent séparés par modèle.
 
+**Préparation 5″/7″ (800 × 480) :** voir le [plan d'architecture et le précontrôle read-only](800x480/README.md). Une source de conception commune, deux cibles matérielles et deux TFT validés séparément ; aucune publication 7.0.0 automatique pour ces écrans tant que leur HMI n'est pas validé. La chaîne `pio run -e nextion` reste dédiée au 3,5″.
+
 La valeur de `common.nextion_firmware_version` dans [`platformio.ini`](../platformio.ini) reste **7.0.0**.
 Sur le **fork `stephdust/dev`**, les fichiers
 [`releases/7.0.0/`](releases/7.0.0/) contiennent maintenant le **nouveau HMI et
