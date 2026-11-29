@@ -22,8 +22,26 @@ int main()
     assert(OtaPsramPolicy::canStageSegmentedImage(
         3U * MiB, 5632U * KiB, 128U * KiB, kChunk));
 
-    // All OTA targets share 1 MiB reserve, including ZIP and Nextion.
+    // Nextion alone uses 400 KiB; paired firmware/SPIFFS and ZIP keep 1 MiB.
+    static_assert(OtaPsramPolicy::kNextionReserveBytes == 400U * KiB);
     static_assert(OtaPsramPolicy::kReserveBytes == 1U * MiB);
+    // 4 MiB staged + exactly 400 KiB spare: accepted; one byte less: rejected.
+    const size_t justEnough = 4U * MiB + 400U * KiB;
+    assert(OtaPsramPolicy::canStageSegmentedImage(
+        4U * MiB, justEnough, 64U * KiB, kChunk,
+        OtaPsramPolicy::kNextionReserveBytes));
+    assert(!OtaPsramPolicy::canStageSegmentedImage(
+        4U * MiB, justEnough - 1U, 64U * KiB, kChunk,
+        OtaPsramPolicy::kNextionReserveBytes));
+    assert(!OtaPsramPolicy::canStageSegmentedImage(
+        4U * MiB, justEnough, 32U * KiB, kChunk,
+        OtaPsramPolicy::kNextionReserveBytes)); // Cannot allocate 64 KiB.
+    assert(!OtaPsramPolicy::canStageSegmentedImage(
+        1U * MiB, 400U * KiB, 1U * MiB, kChunk,
+        OtaPsramPolicy::kNextionReserveBytes));
+    // Default segmented admission still uses the shared 1 MiB:
+    assert(!OtaPsramPolicy::canStageSegmentedImage(
+        4U * MiB, justEnough, 64U * KiB, kChunk));
     assert(OtaPsramPolicy::canStageSegmentedImage(
         4U * MiB, 5U * MiB, 64U * KiB, kChunk));
     assert(!OtaPsramPolicy::canStageSegmentedImage(
@@ -47,7 +65,7 @@ int main()
     assert(!OtaPsramPolicy::canStageSegmentedImage(
         tft, 7U * MiB, 7U * MiB, 0U));
 
-    std::puts("PASS: all OTA images retain full preverify and a unified "
-              "1 MiB PSRAM reserve");
+    std::puts("PASS: Nextion 400 KiB reserve with 64 KiB chunks; "
+              "firmware/SPIFFS and ZIP retain 1 MiB");
     return 0;
 }

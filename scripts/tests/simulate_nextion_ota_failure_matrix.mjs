@@ -9,15 +9,16 @@
 const report = (function runNextionFailureMatrix() {
   const stats={psram:0,httpResponses:0,httpSessions:0,uart:0,admission:0,progress:0,modbus:0,negative:0};
   function check(ok,message){if(!ok)throw Error("FAIL: "+message);}
-  const reserve=2*1024*1024;
+  const reserve=400*1024; // Nextion; firmware/SPIFFS and ZIP retain 1 MiB.
   const actualTftSizes=[1854492,1233260,1233260,1854488,1103148];
-  const canStage=(bytes,free,largest)=>bytes>0&&free>reserve&&bytes<=free-reserve&&bytes<=largest;
+  const chunk=64*1024; // Nextion segmented PSRAM staging
+  const canStage=(bytes,free,largest)=>bytes>0&&free>reserve&&bytes<=free-reserve&&largest>=Math.min(bytes,chunk);
   for (const size of [0,1,4095,4096,4097,...actualTftSizes,6*1048576]) {
     for (const free of [0,reserve-1,reserve,reserve+1,reserve+size-1,reserve+size,reserve+size+1,8*1048576]) {
       for (const largest of [0,size-1,size,size+1,8*1048576]) {
         const admitted=canStage(size,free,largest);
-        check(admitted===(size>0&&free>reserve&&size<=free-reserve&&size<=largest),"PSRAM boundary");
-        if(admitted)check(size<=largest&&free-size>=reserve,"PSRAM reserve violation");
+        check(admitted===(size>0&&free>reserve&&size<=free-reserve&&largest>=Math.min(size,chunk)),"PSRAM boundary");
+        if(admitted)check(largest>=Math.min(size,chunk)&&free-size>=reserve,"PSRAM reserve violation");
         stats.psram++;
       }
     }

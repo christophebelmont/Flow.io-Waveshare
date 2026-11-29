@@ -114,8 +114,9 @@ def main() -> None:
     print(f"OK: source={source} (tracked release left untouched)")
     print(f"OK: {destination.relative_to(root)} ({size} bytes)")
     print(f"OK: {manifest.relative_to(root)}; Nextion entry, size and SHA-256 verified")
-    # ESP32-S3 has 8 MiB PSRAM; all OTA paths reserve at least 1 MiB.
-    # Nextion can stage up to 96 x 64 KiB = 6 MiB of TFT. Runtime allocations
+    # ESP32-S3 has 8 MiB PSRAM. Nextion reserves 400 KiB, while
+    # firmware/SPIFFS and ZIP keep 1 MiB. Nextion stages up to 96 x
+    # 64 KiB = 6 MiB of TFT. Runtime allocations
     # and fragmentation further limit usable staging memory.
     maximum_ota_size = 6 * 1024 * 1024
     if size > maximum_ota_size:
@@ -127,7 +128,7 @@ def main() -> None:
     else:
         print(
             "NOTE: Nextion OTA additionally requires at least TFT size "
-            "+ 1 MiB reserve in free PSRAM; staging uses 64 KiB segments."
+            "+ 400 KiB reserve in free PSRAM; staging uses 64 KiB segments."
         )
     print("No ESP32/SPIFFS compile; paired OTA release ZIP remains unchanged.")
     print("If using a separate HTTP server, upload both the TFT and manifest.json there.")

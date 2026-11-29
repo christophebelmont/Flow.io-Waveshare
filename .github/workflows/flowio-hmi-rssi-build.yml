@@ -16,6 +16,8 @@ on:
       - 'nextion/scripts/refresh_nextion_manifest.py'
       - 'scripts/tests/check_ota_psram_preverify.mjs'
       - 'scripts/tests/check_zip_psram_preverify_async.mjs'
+      - 'scripts/tests/check_nextion_ota_priority.mjs'
+      - 'scripts/tests/simulate_nextion_ota_failure_matrix.mjs'
 permissions:
   contents: read
 
@@ -35,7 +37,7 @@ jobs:
           python-version: '3.11'
       - name: Validate RSSI protocol / compatibility
         run: python scripts/tests/test_nextion_wifi_rssi.py
-      - name: Test uniform 1 MiB PSRAM OTA admission and ZIP simulations
+      - name: Test Nextion 400 KiB and paired/ZIP 1 MiB PSRAM OTA admission
         shell: bash
         run: |
           set -euo pipefail
@@ -43,6 +45,7 @@ jobs:
           /tmp/test-nextion-psram
           node scripts/tests/check_ota_psram_preverify.mjs
           node scripts/tests/check_zip_psram_preverify_async.mjs
+          node scripts/tests/simulate_nextion_ota_failure_matrix.mjs
       - name: Install PlatformIO Core
         run: python -m pip install 'platformio>=6.2,<7'
       - name: Verify the tested Arduino-ESP32 3.3.13 platform is pinned

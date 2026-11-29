@@ -2253,16 +2253,17 @@ bool FirmwareUpdateModule::runNextionUpdate_(const UpdateJob& job, char* errOut,
     LOGI("[NEXTION-OTA] op=%lu stage=psram_admission bytes=%lu free=%lu largest=%lu reserve=%lu",
          (unsigned long)job.operationId, (unsigned long)expected,
          (unsigned long)freePsram, (unsigned long)largestPsram,
-         (unsigned long)OtaPsramPolicy::kReserveBytes);
+         (unsigned long)OtaPsramPolicy::kNextionReserveBytes);
     if (!OtaPsramPolicy::canStageSegmentedImage(
-            expected, freePsram, largestPsram, SegmentedNextionPsram::kChunkBytes))
-        return writeSimpleError_(errOut, errOutLen, "Nextion PSRAM insufficient (1 MiB reserve)");
+            expected, freePsram, largestPsram, SegmentedNextionPsram::kChunkBytes,
+            OtaPsramPolicy::kNextionReserveBytes))
+        return writeSimpleError_(errOut, errOutLen, "Nextion PSRAM insufficient (400 KiB reserve)");
     SegmentedNextionPsram staged;
     if (!staged.allocate(expected))
         return writeSimpleError_(errOut, errOutLen, "Nextion PSRAM segmented image allocation failed");
     // Enforce the reserve AFTER allocator metadata and segment bookkeeping.
     if (heap_caps_get_free_size(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) <
-        OtaPsramPolicy::kReserveBytes)
+        OtaPsramPolicy::kNextionReserveBytes)
         return writeSimpleError_(errOut, errOutLen, "Nextion PSRAM reserve exhausted after staging");
     LOGI("[NEXTION-OTA] op=%lu stage=psram_segmented_ready bytes=%lu chunk=%lu largest_before=%lu free_after=%lu",
          (unsigned long)job.operationId, (unsigned long)expected,
