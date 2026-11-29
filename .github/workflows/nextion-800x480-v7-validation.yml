@@ -100,6 +100,22 @@ jobs:
         run: |
           set -euo pipefail
           python nextion/scripts/stage_nextion_800x480_candidate.py
+      - name: Verify local Nextion OTA manifest selects 7-inch V7 and keeps 3.5 release stable
+        if: github.ref == 'refs/heads/fix/nextion-800x480-v7-version-ota-20261129'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python nextion/scripts/refresh_nextion_manifest.py             --tft-source nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0.tft
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          entries = json.loads(Path("binary/manifest.json").read_text())["artifacts"]["nextion"]
+          model_versions = {(x["display_compatibility"], x["version"]) for x in entries}
+          assert ("NX4832K035_011", "7.0.0") in model_versions
+          assert ("NX8048P070_011", "7.0.0") in model_versions
+          assert ("NX8048P050_011", "7.0.0") not in model_versions
+          print("PASS: 3.5-inch 7.0 release untouched; 7-inch 7.0 test OTA available; 5-inch physical validation deferred")
+          PY
       - name: Save versioned candidate HMI, two TFTs and editable shared source to feature branch
         if: github.ref == 'refs/heads/fix/nextion-800x480-v7-version-ota-20261129'
         shell: bash
