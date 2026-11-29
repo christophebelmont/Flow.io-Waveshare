@@ -150,6 +150,37 @@ def native_table_background(wallpaper: Image.Image, left_edge: int,
     return base
 
 
+def footer_skin(wallpaper: Image.Image, pressed: bool = False) -> Image.Image:
+    """Full-screen image background for picture-cropped footer buttons.
+
+    The legacy button pic/pic2 referenced image 0002/0003 which carried
+    borders painted at obsolete coordinates. Cropping that atlas at the
+    new footer Y leaves the rounded bottom missing. Instead, draw every
+    full rounded border at exactly the geometry used by the HMI buttons.
+    This is image-only: all touch handlers and icon fonts remain native.
+    """
+    base = Image.new("RGB", (800, 480), (0, 0, 0))
+    base.paste(wallpaper, (0, 0))
+    base.paste(wallpaper.crop((798, 0, 799, 480)), (799, 0))
+    scale = 3
+    skin = base.resize((800 * scale, 480 * scale), Image.Resampling.BICUBIC)
+    overlay = Image.new("RGBA", skin.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(overlay, "RGBA")
+    positions = (18, 102, 266, 464, 626, 712)
+    for x in positions:
+        x0,y0,x1,y1 = (x*scale,393*scale,(x+70-1)*scale,(393+54-1)*scale)
+        # Solid but translucent pool-blue body and complete white/blue border.
+        fill = (18, 111, 187, 235) if pressed else (7, 45, 99, 210)
+        border = (170, 241, 255, 255) if pressed else (215, 243, 255, 255)
+        d.rounded_rectangle((x0,y0,x1,y1), radius=13*scale,
+                            fill=fill, outline=border, width=2*scale)
+        # Small sheen; inset so it cannot hide the lower border.
+        d.arc((x0+4*scale,y0+3*scale,x1-4*scale,y1-5*scale),
+              198,320,fill=(229,252,255,90),width=1*scale)
+    return Image.alpha_composite(skin.convert("RGBA"), overlay).convert(
+        "RGB").resize((800,480),Image.Resampling.LANCZOS)
+
+
 def build(source: Path, preview: Path | None) -> None:
     pictures=source/"pictures"
     wallpaper=Image.open(pictures/BG).convert("RGB")
@@ -168,6 +199,8 @@ def build(source: Path, preview: Path | None) -> None:
         "picture-0019.png":icons.crop((40,0,80,40)),
         "picture-0020.png":native_table_background(wallpaper,444),
         "picture-0021.png":native_table_background(wallpaper,584),
+        "picture-0022.png":footer_skin(wallpaper,False),
+        "picture-0023.png":footer_skin(wallpaper,True),
     }
     for name,picture in files.items():
         path=pictures/name
@@ -185,6 +218,7 @@ def build(source: Path, preview: Path | None) -> None:
             background=files["picture-0020.png" if model=="config" else "picture-0021.png"]
             full.paste(background,(18,47))
             full.save(preview/f"{model}-full-width-browse-rows-source-composite.png")
+        files["picture-0022.png"].save(preview/"footer-native-all-borders-complete.png")
 
 
 def main():
