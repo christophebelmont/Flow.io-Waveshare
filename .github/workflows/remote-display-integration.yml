@@ -2,7 +2,7 @@ name: RemoteDisplay ESP32 integration
 on:
   push:
     branches: [feature/nextion-remote-display-integration]
-    paths: ['NextionRemoteDisplay/**', 'shared/hmi/**', 'src/Core/Hmi/**', 'src/Core/Services/IHmi.h', 'src/Modules/HMIModule/Drivers/**', 'platformio.ini', '.github/workflows/remote-display-integration.yml']
+    paths: ['NextionRemoteDisplay/**', 'shared/hmi/**', 'src/Core/Hmi/**', 'src/Core/Services/IHmi.h', 'src/Modules/HMIModule/Drivers/**', 'platformio.ini', '.github/workflows/hmi-config-hierarchy.yml', '.github/workflows/remote-display-integration.yml']
   pull_request:
     paths: ['NextionRemoteDisplay/**', 'shared/hmi/**', 'src/Core/Hmi/**', 'src/Core/Services/IHmi.h', 'src/Modules/HMIModule/Drivers/**', 'scripts/tests/test_shared_hmi_contract.py', 'platformio.ini', '.github/workflows/remote-display-integration.yml']
   workflow_dispatch:

@@ -191,3 +191,15 @@ Le résultat recherché est une eau plus régulière, moins d'interventions rép
 ---
 
 Pour la construction matérielle, l'installation, la compilation, la cartographie des raccordements et la structure du logiciel, consulter la [documentation technique de flow.io](docs/README.md).
+
+## Nextion RemoteDisplay (classic ESP32)
+
+The remote Nextion companion is now developed in this repository under
+[`NextionRemoteDisplay/`](NextionRemoteDisplay/INTEGRATION.md). Build its
+independent ESP32 DevKit V1 image with `pio run -e NextionRemoteDisplay`.
+The existing ESP32-S3 Flow.io and native `nextion` environments stay separate.
+Shared HMI UDP framing, command IDs and model detection live in `shared/hmi/`;
+this is a single code source compiled for both chips. The ESP32 firmware and
+its SHA-256 manifest are exported only into `NextionRemoteDisplay/binary/`.
+Keep the old RemoteDisplay repository available until real UART/UDP,
+Nextion 6.0.0-to-7.0.0 upgrade and Wi-Fi provisioning tests are validated.

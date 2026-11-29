@@ -39,6 +39,13 @@ assert "HmiCommandId::HomeOperatingModeSet" in remote
 assert "HmiCommandId::HomeOperatingModeCycle" in remote
 assert "HmiCommandId::HomeWinterModeSelect" in remote
 assert "nextion_.detectDisplayIdentity()" in client
+portal = read("NextionRemoteDisplay/src/Modules/Network/WifiProvisioningModule/WifiProvisioningModule.cpp")
+assert "canonical_tft_filename_required" in portal
+assert "tft_model_mismatch" in portal
+assert "nextion_model_not_detected" in portal
+assert "parseNextionArtifactFilename(portalNextionFilename_" in portal
+assert "isNextionDisplayCompatible(connectedDisplay, targetModel)" in portal
+
 assert "HMI_DISPLAY_MODEL_TEXT_MAX" in read("shared/hmi/HmiDisplayIdentity.h")
 assert "HmiDisplayIdentity" in read("shared/hmi/NextionDisplayIdentity.h")
 
@@ -62,6 +69,8 @@ int main() {
     if (strcmp(model.compatibility, "NX8048P050_011") != 0) return 5;
     if (!parseNextionDisplayModel("NX8048P070_011R", model)) return 6;
     if (strcmp(model.compatibility, "NX8048P070_011") != 0) return 7;
+    if (!isNextionDisplayCompatible(model, "NX8048P070_011")) return 13;
+    if (isNextionDisplayCompatible(model, "NX8048P050_011")) return 14;
     char hw[HMI_DISPLAY_MODEL_TEXT_MAX]{};
     char ver[HMI_DISPLAY_VERSION_TEXT_MAX]{};
     if (!parseNextionArtifactFilename(
