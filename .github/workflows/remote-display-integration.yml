@@ -2,9 +2,9 @@ name: RemoteDisplay ESP32 integration
 on:
   push:
     branches: [feature/nextion-remote-display-integration]
-    paths: ['NextionRemoteDisplay/**', 'shared/hmi/**', 'src/Core/Hmi/**', 'src/Core/Services/IHmi.h', 'src/Modules/HMIModule/Drivers/**', 'platformio.ini', '.github/workflows/hmi-config-hierarchy.yml', '.github/workflows/remote-display-integration.yml']
+    paths: ['NextionRemoteDisplay/**', 'shared/hmi/**', 'shared/core/**', 'shared/build/**', 'src/Core/**', 'scripts/generate_datamodel.py', 'scripts/tests/test_shared_core_contract.py', 'src/Core/Services/IHmi.h', 'src/Modules/HMIModule/Drivers/**', 'platformio.ini', '.github/workflows/hmi-config-hierarchy.yml', '.github/workflows/remote-display-integration.yml']
   pull_request:
-    paths: ['NextionRemoteDisplay/**', 'shared/hmi/**', 'src/Core/Hmi/**', 'src/Core/Services/IHmi.h', 'src/Modules/HMIModule/Drivers/**', 'scripts/tests/test_shared_hmi_contract.py', 'scripts/tests/test_platformio_build_matrix.py', 'scripts/tests/test_ota_manifest_completeness.py', 'scripts/verify_release_manifests.py', 'platformio.ini', '.github/workflows/remote-display-integration.yml']
+    paths: ['NextionRemoteDisplay/**', 'shared/hmi/**', 'shared/core/**', 'shared/build/**', 'src/Core/**', 'scripts/generate_datamodel.py', 'scripts/tests/test_shared_core_contract.py', 'src/Core/Services/IHmi.h', 'src/Modules/HMIModule/Drivers/**', 'scripts/tests/test_shared_hmi_contract.py', 'scripts/tests/test_platformio_build_matrix.py', 'scripts/tests/test_ota_manifest_completeness.py', 'scripts/verify_release_manifests.py', 'platformio.ini', '.github/workflows/remote-display-integration.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,6 +17,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: Validate shared Core and independent data models
+        run: python scripts/tests/test_shared_core_contract.py
       - name: Validate common UDP, command IDs and model parser
         run: python scripts/tests/test_shared_hmi_contract.py
       - name: Validate remote Nextion UART/UDP compatibility
@@ -56,6 +58,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: Validate shared Core and independent data models
+        run: python scripts/tests/test_shared_core_contract.py
       - name: Validate shared HMI protocol
         run: python scripts/tests/test_shared_hmi_contract.py
       - name: Validate three independent PlatformIO build environments

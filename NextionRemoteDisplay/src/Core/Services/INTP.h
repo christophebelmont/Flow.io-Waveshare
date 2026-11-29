@@ -1,6 +1,3 @@
 #pragma once
-/**
- * @file INTP.h
- * @brief Backward-compatible include for time service.
- */
-#include "ITime.h"
+// Thin compatibility include: shared/core is the single source of truth.
+#include "../../../../shared/core/Services/INTP.h"

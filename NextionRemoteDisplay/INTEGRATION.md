@@ -146,3 +146,21 @@ RemoteDisplay**. Their existing class implementations, capacities and
 update APIs are intentionally left separate. The UDP v7 packet size and
 six-row payload remain binary-compatible; regression tests compile host-side
 C++ assertions and CI compiles both ESP32 firmwares.
+
+## Proposal 1: strictly identical Core utilities and generator
+
+The source of truth for identical Core utilities and service interfaces is
+`shared/core/`. Legacy target-local paths remain thin include/compile
+adapters. Real `ServiceRegistry`, `LogSinkRegistry` and `SystemStats`
+code is compiled once per target from the shared implementation; board-specific
+ServiceIds, logs, serial pins and memory choices remain unchanged.
+
+`shared/build/generate_datamodel.py` is the canonical module data generator.
+The two former `scripts/generate_datamodel.py` entry points retain their
+PlatformIO invocation paths, passing **separate** Waveshare and RemoteDisplay
+source roots. Each writes only its own `Core/Generated/` output.
+
+The HMI protocol, model identification, 6.0.0/7.0.0 branches, UDP v7
+wire ABI, OTA paths and manifests have **not** changed in this proposal.
+Validation: `python scripts/tests/test_shared_core_contract.py`, followed
+by both firmware compiles, v6/v7 HMI regression checks and OTA verification.

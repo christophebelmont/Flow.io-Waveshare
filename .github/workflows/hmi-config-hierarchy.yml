@@ -8,6 +8,10 @@ on:
       - 'scripts/tests/test_hmi_config_hierarchy.py'
       - 'scripts/tests/test_shared_hmi_contract.py'
       - 'shared/hmi/**'
+      - 'shared/core/**'
+      - 'shared/build/**'
+      - 'scripts/generate_datamodel.py'
+      - 'scripts/tests/test_shared_core_contract.py'
       - 'NextionRemoteDisplay/**'
       - 'src/Core/Hmi/HmiUdpConfigTitle.h'
       - 'src/Modules/Network/HmiUdpServerModule/HmiUdpServerModule.cpp'
@@ -37,6 +41,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: Validate shared Core and source-root isolation
+        run: python scripts/tests/test_shared_core_contract.py
       - name: Generate the Web tree once and validate Nextion C++/MQTT/HA parity
         run: python scripts/tests/test_hmi_config_hierarchy.py
       - name: Install PlatformIO with pinned firmware environment

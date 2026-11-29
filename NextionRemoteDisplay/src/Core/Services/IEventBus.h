@@ -1,10 +1,3 @@
 #pragma once
-/**
- * @file IEventBus.h
- * @brief Event bus service interface.
- */
-
-/** @brief Service wrapper for access to the EventBus instance. */
-struct EventBusService {
-    class EventBus* bus;
-};
+// Thin compatibility include: shared/core is the single source of truth.
+#include "../../../../shared/core/Services/IEventBus.h"
