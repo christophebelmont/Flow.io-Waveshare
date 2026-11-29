@@ -96,6 +96,8 @@ for page, layout in PAGES.items():
     if page == "pageCfgMenu":
         reboot = get(components, "bReboot")
         assert reboot["type"] == "button" and reboot["txt"] == "REBOOT"
+        assert reboot["sta"] == 1 and reboot["style"] == 1 and reboot["borderw"] == 1,\
+            "Reboot must be a visibly boxed color button"
         assert reboot.get("font") == "Montserra_24_medium"
         assert "on bHome.down:" not in event, "Home long-press must not reboot"
         assert "on bReboot.down:" in event and "on bReboot.up:" in event
