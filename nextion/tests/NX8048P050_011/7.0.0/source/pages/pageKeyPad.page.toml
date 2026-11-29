@@ -1,0 +1,502 @@
+[page]
+name = "pageKeyPad"
+type = "page"
+x = 0
+y = 0
+w = 800
+h = 480
+sta = 2
+bco = "#e7ebf7"
+pic = "picture-0000"
+
+[[component]]
+name = "t1"
+type = "text"
+aph = 60
+x = 110
+y = 90
+w = 249
+h = 165
+txt = ""
+
+[[component]]
+name = "b10"
+type = "button"
+aph = 115
+x = 388
+y = 347
+w = 70
+h = 70
+sta = 2
+font = "Keyboard_Text_50"
+pic = "picture-0009"
+picc = "picture-0005"
+pic2 = "picture-0010"
+picc2 = "picture-0006"
+pco = "#ffffff"
+pco2 = "#e7ebf7"
+txt = "0"
+
+[[component]]
+name = "tName"
+type = "text"
+vscope = 1
+x = 112
+y = 167
+w = 243
+h = 82
+sta = 3
+font = "Montserra_24_medium"
+bco = "#e7ebf7"
+picc = 24
+pco = "#ffffff"
+xcen = 2
+ycen = 0
+txt = "Line1"
+txt_maxl = 30
+
+[[component]]
+name = "b1"
+type = "button"
+aph = 115
+x = 388
+y = 262
+w = 70
+h = 70
+sta = 2
+font = "Keyboard_Text_50"
+pic = "picture-0009"
+picc = "picture-0005"
+pic2 = "picture-0010"
+picc2 = "picture-0006"
+pco = "#ffffff"
+pco2 = "#e7ebf7"
+txt = "1"
+
+[[component]]
+name = "b2"
+type = "button"
+aph = 115
+x = 470
+y = 260
+w = 70
+h = 70
+sta = 2
+font = "Keyboard_Text_50"
+pic = "picture-0009"
+picc = "picture-0005"
+pic2 = "picture-0010"
+picc2 = "picture-0006"
+pco = "#ffffff"
+pco2 = "#e7ebf7"
+txt = "2"
+
+[[component]]
+name = "b3"
+type = "button"
+aph = 115
+x = 552
+y = 260
+w = 70
+h = 70
+sta = 2
+font = "Keyboard_Text_50"
+pic = "picture-0009"
+picc = "picture-0005"
+pic2 = "picture-0010"
+picc2 = "picture-0006"
+pco = "#ffffff"
+pco2 = "#e7ebf7"
+txt = "3"
+
+[[component]]
+name = "b4"
+type = "button"
+aph = 115
+x = 388
+y = 177
+w = 70
+h = 70
+sta = 2
+font = "Keyboard_Text_50"
+pic = "picture-0009"
+picc = "picture-0005"
+pic2 = "picture-0010"
+picc2 = "picture-0006"
+pco = "#ffffff"
+pco2 = "#e7ebf7"
+txt = "4"
+
+[[component]]
+name = "b5"
+type = "button"
+aph = 115
+x = 470
+y = 175
+w = 70
+h = 70
+sta = 2
+font = "Keyboard_Text_50"
+pic = "picture-0009"
+picc = "picture-0005"
+pic2 = "picture-0010"
+picc2 = "picture-0006"
+pco = "#ffffff"
+pco2 = "#e7ebf7"
+txt = "5"
+
+[[component]]
+name = "b6"
+type = "button"
+aph = 115
+x = 552
+y = 175
+w = 70
+h = 70
+sta = 2
+font = "Keyboard_Text_50"
+pic = "picture-0009"
+picc = "picture-0005"
+pic2 = "picture-0010"
+picc2 = "picture-0006"
+pco = "#ffffff"
+pco2 = "#e7ebf7"
+txt = "6"
+
+[[component]]
+name = "b7"
+type = "button"
+aph = 115
+x = 388
+y = 92
+w = 70
+h = 70
+sta = 2
+font = "Keyboard_Text_50"
+pic = "picture-0009"
+picc = "picture-0005"
+pic2 = "picture-0010"
+picc2 = "picture-0006"
+pco = "#ffffff"
+pco2 = "#e7ebf7"
+txt = "7"
+
+[[component]]
+name = "b8"
+type = "button"
+aph = 115
+x = 470
+y = 90
+w = 70
+h = 70
+sta = 2
+font = "Keyboard_Text_50"
+pic = "picture-0009"
+picc = "picture-0005"
+pic2 = "picture-0010"
+picc2 = "picture-0006"
+pco = "#ffffff"
+pco2 = "#e7ebf7"
+txt = "8"
+
+[[component]]
+name = "b9"
+type = "button"
+aph = 115
+x = 552
+y = 90
+w = 70
+h = 70
+sta = 2
+font = "Keyboard_Text_50"
+pic = "picture-0009"
+picc = "picture-0005"
+pic2 = "picture-0010"
+picc2 = "picture-0006"
+pco = "#ffffff"
+pco2 = "#e7ebf7"
+txt = "9"
+
+[[component]]
+name = "t0"
+type = "text"
+vscope = 1
+x = 114
+y = 96
+w = 240
+h = 65
+sta = 3
+style = 1
+borderc = "#adaaad"
+borderw = 1
+font = "Keyboard_Text_50"
+picc = 24
+pco = "#ffffff"
+xcen = 2
+ycen = 0
+txt = "0"
+
+[[component]]
+name = "va0"
+type = "variable"
+sta = 1
+
+[[component]]
+name = "va1"
+type = "variable"
+
+[[component]]
+name = "vaNbPts"
+type = "variable"
+
+[[component]]
+name = "vaPoint"
+type = "variable"
+vscope = 1
+
+[[component]]
+name = "va2"
+type = "variable"
+
+[[component]]
+name = "vaMaxi"
+type = "variable"
+vscope = 1
+
+[[component]]
+name = "vaReel"
+type = "variable"
+
+[[component]]
+name = "vaError"
+type = "variable"
+
+[[component]]
+name = "vaMini"
+type = "variable"
+vscope = 1
+
+[[component]]
+name = "vaPosit"
+type = "variable"
+
+[[component]]
+name = "b11"
+type = "button"
+aph = 115
+x = 470
+y = 345
+w = 70
+h = 70
+sta = 2
+font = "Keyboard_Text_50"
+pic = "picture-0009"
+picc = "picture-0005"
+pic2 = "picture-0010"
+picc2 = "picture-0006"
+pco = "#ffffff"
+pco2 = "#e7ebf7"
+txt = "."
+
+[[component]]
+name = "b12"
+type = "button"
+aph = 115
+x = 634
+y = 90
+w = 70
+h = 70
+sta = 2
+font = "Keyboard_Text_50"
+pic = "picture-0010"
+picc = "picture-0009"
+pic2 = "picture-0009"
+picc2 = "picture-0009"
+pco = "#ffffff"
+pco2 = "#e7ebf7"
+txt = "Â¹"
+
+[[component]]
+name = "b13"
+type = "button"
+aph = 115
+x = 634
+y = 175
+w = 70
+h = 70
+sta = 2
+font = "Keyboard_Text_50"
+pic = "picture-0010"
+picc = "picture-0009"
+pic2 = "picture-0009"
+picc2 = "picture-0009"
+pco = "#ffffff"
+pco2 = "#e7ebf7"
+txt = "C"
+
+[[component]]
+name = "b14"
+type = "button"
+aph = 115
+x = 634
+y = 260
+w = 70
+h = 70
+sta = 2
+font = "Keyboard_Text_50"
+pic = "picture-0010"
+picc = "picture-0009"
+pic2 = "picture-0009"
+picc2 = "picture-0009"
+pco = "#ffffff"
+pco2 = "#e7ebf7"
+txt = "Â©"
+
+[[component]]
+name = "bplus"
+type = "button"
+aph = 115
+x = 260
+y = 262
+w = 70
+h = 70
+sta = 2
+font = "Keyboard_Text_50"
+pic = "picture-0010"
+picc = "picture-0009"
+pic2 = "picture-0009"
+picc2 = "picture-0009"
+pco = "#ffffff"
+pco2 = "#e7ebf7"
+txt = "Â¥"
+
+[[component]]
+name = "bminus"
+type = "button"
+aph = 115
+x = 151
+y = 262
+w = 70
+h = 70
+sta = 2
+font = "Keyboard_Text_50"
+pic = "picture-0010"
+picc = "picture-0009"
+pic2 = "picture-0009"
+picc2 = "picture-0009"
+pco = "#ffffff"
+pco2 = "#e7ebf7"
+txt = "ÂŠ"
+
+[[component]]
+name = "va3"
+type = "variable"
+sta = 1
+txt_maxl = 30
+
+[[component]]
+name = "vaFloat"
+type = "variable"
+
+[[component]]
+name = "tm0"
+type = "timer"
+tim = 100
+
+[[component]]
+name = "repeat_tm"
+type = "timer"
+tim = 500
+en = 0
+
+[[component]]
+name = "tc0"
+type = "touch-capture"
+
+[[component]]
+name = "button_i"
+type = "variable"
+
+[[component]]
+name = "tick_c"
+type = "variable"
+
+[[component]]
+name = "va4"
+type = "variable"
+sta = 1
+txt = ""
+
+[[component]]
+name = "bCleanText"
+type = "button"
+x = 712
+y = 56
+w = 73
+h = 21
+font = "SegoeUI_16"
+txt = "CleanNum"
+txt_maxl = 15
+
+[[component]]
+name = "bCheckLength"
+type = "button"
+x = 714
+y = 88
+w = 79
+h = 25
+font = "SegoeUI_16"
+txt = "CheckComma"
+
+[[component]]
+name = "t2"
+type = "text"
+x = 713
+y = 10
+w = 60
+h = 30
+font = "SegoeUI_16"
+txt = "TempText"
+
+[[component]]
+name = "vaTxtMaxAv"
+type = "variable"
+vscope = 1
+
+[[component]]
+name = "vaTxtMaxAp"
+type = "variable"
+vscope = 1
+
+[[component]]
+name = "vaOkCancel"
+type = "variable"
+vscope = 1
+
+[[component]]
+name = "vaReturnPage"
+type = "variable"
+vscope = 1
+
+[[component]]
+name = "vaReturnObjId"
+type = "variable"
+vscope = 1
+
+[[component]]
+name = "b0"
+type = "button"
+aph = 115
+x = 16
+y = 92
+w = 70
+h = 70
+sta = 2
+font = "Keyboard_Text_50"
+pic = "picture-0010"
+picc = "picture-0009"
+pic2 = "picture-0009"
+picc2 = "picture-0009"
+pco = "#ffffff"
+pco2 = "#e7ebf7"
+txt = "Â®"

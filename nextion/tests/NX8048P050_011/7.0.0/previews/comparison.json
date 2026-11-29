@@ -1,0 +1,66 @@
+{
+  "source": "historical shared 6.0.0 HMI",
+  "target": "one shared 7.0.0 HMI + two model-specific 7.0.0 TFTs",
+  "renderer": "nxwright HeadlessSimulation",
+  "size": [
+    800,
+    480
+  ],
+  "no_graphical_change_confirmed_in_simulation": true,
+  "pages": [
+    {
+      "page": "globals",
+      "reference": "6.0.0-globals.png",
+      "rebuilt": "7.0.0-globals.png",
+      "same_pixels": true
+    },
+    {
+      "page": "pageHome",
+      "reference": "6.0.0-pageHome.png",
+      "rebuilt": "7.0.0-pageHome.png",
+      "same_pixels": true
+    },
+    {
+      "page": "pageCfgMenu",
+      "reference": "6.0.0-pageCfgMenu.png",
+      "rebuilt": "7.0.0-pageCfgMenu.png",
+      "same_pixels": true
+    },
+    {
+      "page": "Splash",
+      "reference": "6.0.0-Splash.png",
+      "rebuilt": "7.0.0-Splash.png",
+      "same_pixels": true
+    },
+    {
+      "page": "pageReboot",
+      "reference": "6.0.0-pageReboot.png",
+      "rebuilt": "7.0.0-pageReboot.png",
+      "same_pixels": true
+    },
+    {
+      "page": "pageKeyBoard",
+      "reference": "6.0.0-pageKeyBoard.png",
+      "rebuilt": "7.0.0-pageKeyBoard.png",
+      "same_pixels": true
+    },
+    {
+      "page": "pageKeyPad",
+      "reference": "6.0.0-pageKeyPad.png",
+      "rebuilt": "7.0.0-pageKeyPad.png",
+      "same_pixels": true
+    },
+    {
+      "page": "pageAlarms",
+      "reference": "6.0.0-pageAlarms.png",
+      "rebuilt": "7.0.0-pageAlarms.png",
+      "same_pixels": true
+    },
+    {
+      "page": "pageHelp",
+      "reference": "6.0.0-pageHelp.png",
+      "rebuilt": "7.0.0-pageHelp.png",
+      "same_pixels": true
+    }
+  ]
+}
