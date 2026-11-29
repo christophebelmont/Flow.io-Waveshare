@@ -8,6 +8,7 @@ of a real display or a replacement for a Nextion physical touch test.
 from __future__ import annotations
 
 import argparse
+import difflib
 from io import BytesIO
 import json
 from pathlib import Path
@@ -90,9 +91,68 @@ def check_code_unchanged(legacy_source: Path, rebuilt_source: Path, output: Path
             if expected.count(command) != 1:
                 raise ValueError(f"unexpected original dummy command {page}: {command!r}")
             expected = expected.replace(command, "", 1)
+        if page == cfg:
+            def precise_replace(pattern: str, replacement: str) -> None:
+                nonlocal expected
+                if expected.count(pattern) != 1:
+                    raise ValueError(
+                        f"{page}: historical code does not match approved Reboot source "
+                        f"near {pattern[:48]!r}")
+                expected = expected.replace(pattern, replacement, 1)
+
+            precise_replace(
+                "  vis bR5,0\n  vis jReboot,0",
+                "  vis bR5,0\n"
+                "  // Reboot is now a dedicated footer button, never a Home long-press.\n"
+                "  tmReboot.en=0\n"
+                "  jReboot.val=0\n"
+                "  vis jReboot,0")
+            precise_replace(
+                "on pageCfgMenu.unload:\n  printh 23 02 51 06",
+                "on pageCfgMenu.unload:\n  tmReboot.en=0\n  printh 23 02 51 06")
+            precise_replace(
+                "on bHome.down:\n  tmReboot.en=1\n\n"
+                "on bHome.up:\n  tmReboot.en=0\n  jReboot.val=0\n"
+                "  vis jReboot,0\n  printh 23 02 51 06\n  page pageHome",
+                "on bHome.up:\n"
+                "  // A normal Home tap navigates immediately, never starting a reboot.\n"
+                "  printh 23 02 51 06\n"
+                "  page pageHome")
+            precise_replace(
+                "on tmReboot.timer:\n  jReboot.val+=1\n"
+                "  if(jReboot.val==20)\n  {\n    vis jReboot,1\n  }\n"
+                "  if(jReboot.val==100)\n  {\n"
+                "    //printh 23 01 43  // Execture arbitrary commands\n"
+                "    tmReboot.en=0\n    jReboot.val=0\n    page pageReboot\n  }\n",
+                "on tmReboot.timer:\n"
+                "  jReboot.val+=5\n"
+                "  if(jReboot.val>=100)\n"
+                "  {\n"
+                "    tmReboot.en=0\n"
+                "    jReboot.val=0\n"
+                "    page pageReboot\n"
+                "  }\n\n"
+                "on bReboot.down:\n"
+                "  // Dedicated Reboot: 20 timer ticks x 100ms = 2 seconds.\n"
+                "  jReboot.val=0\n"
+                "  vis jReboot,1\n"
+                "  tmReboot.en=1\n\n"
+                "on bReboot.up:\n"
+                "  // Releasing early cancels reboot; progress never persists.\n"
+                "  tmReboot.en=0\n"
+                "  jReboot.val=0\n"
+                "  vis jReboot,0\n")
+            if "on bHome.down:" in expected:
+                raise ValueError("Home must no longer initiate a reboot")
         actual = after[page].decode("utf-8")
         if expected != actual:
-            raise ValueError(f"unapproved page event change (not only obsolete dummies): {page}")
+            diff = "".join(list(difflib.unified_diff(
+                expected.splitlines(keepends=True),
+                actual.splitlines(keepends=True),
+                fromfile="approved historical events",
+                tofile="actual compiled events",
+                n=3))[:80])
+            raise ValueError(f"unapproved page event change outside Reboot/dummies: {page}\n{diff}")
         for event in ("on bPrev.up:", "on bNext.up:", "on bBack.up:"):
             if event not in actual:
                 raise ValueError(f"navigation event missing from {page}: {event}")
@@ -141,12 +201,13 @@ def check_code_unchanged(legacy_source: Path, rebuilt_source: Path, output: Path
         "unrelated_code_byte_identical": True,
         "home_wifi_rssi_change_verified": True,
         "no_overlap_dummy_removal_verified": True,
+        "dedicated_reboot_event_verified": True,
         "different_files": differing,
-        "scope": "all native .nx files: Home Wi-Fi and six obsolete dummy-button commands only",
+        "scope": "all native .nx files: Home Wi-Fi, dummy removal, and dedicated Reboot event only",
     }
     (output / "source-code-identity.json").write_text(
         json.dumps(report, indent=2), encoding="utf-8")
-    print(f"[SOURCE] PASS: {len(keys)} .nx files; exact Home Wi-Fi + 6 dummy directives only",
+    print(f"[SOURCE] PASS: {len(keys)} .nx files; approved Home Wi-Fi, 6 dummy removals and dedicated Reboot only",
           flush=True)
 
 
@@ -179,20 +240,46 @@ def validate_relayout_and_approved_regions(
         if not removed.issubset(old_all):
             raise ValueError(f"{page}: historical dummy buttons not found")
         old_filtered = [c for c in old_components if c["name"] not in removed]
-        if [c["name"] for c in old_filtered] != [c["name"] for c in new_components]:
+        # Config alone gets ONE new, explicit Reboot button. No other pages
+        # may change their component sets or order.
+        if page == "pageCfgMenu":
+            reboot = [c for c in new_components if c["name"] == "bReboot"]
+            if len(reboot) != 1:
+                raise ValueError("pageCfgMenu: expected exactly one dedicated Reboot")
+            reboot = reboot[0]
+            if (reboot.get("type") != "button"
+                    or reboot.get("txt") != "REBOOT"
+                    or reboot.get("font") != "Montserra_24_medium"
+                    or reboot.get("sta", 1) != 1
+                    or reboot.get("style") != 1
+                    or reboot.get("borderw") != 1
+                    or tuple(reboot.get(k) for k in ("x", "y", "w", "h"))
+                        != (550, 410, 140, 64)):
+                raise ValueError(f"pageCfgMenu: unexpected Reboot identity/bounds: {reboot!r}")
+            new_filtered = [c for c in new_components if c["name"] != "bReboot"]
+        else:
+            new_filtered = new_components
+        if [c["name"] for c in old_filtered] != [c["name"] for c in new_filtered]:
             raise ValueError(f"{page}: components added, removed or reordered unexpectedly")
         allowed_names = core | {f"{prefix}{i}" for prefix in ("tL", "tV", "bR")
                                 for i in range(6)}
         if page == "pageAlarms":
             allowed_names.add("bHelp")
+        else:
+            allowed_names.add("jReboot")
         changes = set()
         boxes = []
-        for original, updated in zip(old_filtered, new_components):
+        for original, updated in zip(old_filtered, new_filtered):
             name = updated["name"]
             attrs_before = {key: value for key, value in original.items()
                             if key not in ("x", "y", "w", "h")}
             attrs_after = {key: value for key, value in updated.items()
                            if key not in ("x", "y", "w", "h")}
+            if page == "pageCfgMenu" and name == "tmReboot":
+                if (attrs_before.get("tim"), attrs_after.get("tim")) != (50, 100):
+                    raise ValueError("Reboot hold must use the 100ms timer for exactly 2s")
+                attrs_before.pop("tim")
+                attrs_after.pop("tim")
             if attrs_before != attrs_after:
                 raise ValueError(f"{page}/{name}: event, font, visual or ID metadata changed")
             geometry = ("x", "y", "w", "h")
@@ -222,9 +309,11 @@ def validate_relayout_and_approved_regions(
             c = old_all[name]
             x, y, w, h = (c[k] for k in ("x", "y", "w", "h"))
             boxes.append((x, y, x + w, y + h))
+        if page == "pageCfgMenu":
+            boxes.append((550, 410, 690, 474))  # dedicated Reboot button
         regions[page] = boxes
         print(f"[LAYOUT] {page}: verified {len(changes)} moved components and "
-              f"3 removed dummies, all non-geometric properties intact", flush=True)
+              f"3 removed dummies; only Config Reboot timer may change", flush=True)
     return regions
 
 
@@ -278,7 +367,7 @@ def compare(reference: dict[str, Path], rebuilt: dict[str, Path], output: Path,
               "size": [800, 480],
               "no_graphical_change_confirmed_in_simulation": all(r["same_pixels"] for r in records),
               "no_unexpected_graphical_change": unchanged,
-              "approved_change": "Home Wi-Fi RSSI; Config/Alarms table and footer relayout; obsolete dummies removed",
+              "approved_change": "Home Wi-Fi; Config/Alarms relayout and dummies; Config dedicated Reboot (2s)",
               "pages": records}
     (output / "comparison.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
     (output / "comparison.md").write_text(
@@ -289,7 +378,7 @@ def compare(reference: dict[str, Path], rebuilt: dict[str, Path], output: Path,
         + "".join(f"| {r['page']} | {'identical' if r['same_pixels'] else 'DIFFERENT'} |\n"
                   for r in records)
         + "\n"
-        + ("PASS: all pages unchanged except Wi-Fi and validated full-width table/footer layouts.\n" if unchanged
+        + ("PASS: unchanged except Wi-Fi, approved relayout, and dedicated Config Reboot.\n" if unchanged
            else "FAIL: differences outside approved Wi-Fi, table or footer regions require review.\n"),
         encoding="utf-8",
     )

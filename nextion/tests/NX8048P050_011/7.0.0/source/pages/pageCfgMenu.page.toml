@@ -541,16 +541,37 @@ type = "variable"
 [[component]]
 name = "tmReboot"
 type = "timer"
-tim = 50
+tim = 100
 en = 0
 
 [[component]]
 name = "jReboot"
 type = "progress-bar"
 aph = 80
-x = 0
+x = 550
 y = 475
-w = 800
+w = 140
 h = 5
 val = 0
 pco = "#f74d39"
+
+[[component]]
+name = "bReboot"
+type = "button"
+x = 550
+y = 410
+w = 140
+h = 64
+sta = 1
+style = 1
+borderc = "#f74d39"
+borderw = 1
+font = "Montserra_24_medium"
+bco = "#313431"
+bco2 = "#f74d39"
+pco = "#f7f3f7"
+pco2 = "#ffffff"
+xcen = 1
+ycen = 1
+txt = "REBOOT"
+txt_maxl = 8

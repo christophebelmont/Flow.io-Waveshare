@@ -22,7 +22,7 @@ FOOTER = {
 }
 PAGES = {
     "pageCfgMenu": {"label_width": 424, "value_x": 444, "value_width": 260,
-                    "footer": FOOTER},
+                    "footer": {**FOOTER, "bReboot": (550, 410, 140, 64)}},
     "pageAlarms": {"label_width": 564, "value_x": 584, "value_width": 120,
                    "footer": {**FOOTER, "bHelp": (626, 410, 70, 64)}},
 }
@@ -93,6 +93,33 @@ for page, layout in PAGES.items():
     assert footer["bNext"][0] > right
     for name in ("bHome", "bBack", "bPrev", "bNext", "bValid"):
         assert f"on {name}." in event, f"{page}: {name} touch event deleted"
+    if page == "pageCfgMenu":
+        reboot = get(components, "bReboot")
+        assert reboot["type"] == "button" and reboot["txt"] == "REBOOT"
+        assert reboot["sta"] == 1 and reboot["style"] == 1 and reboot["borderw"] == 1,\
+            "Reboot must be a visibly boxed color button"
+        assert reboot.get("font") == "Montserra_24_medium"
+        assert "on bHome.down:" not in event, "Home long-press must not reboot"
+        assert "on bReboot.down:" in event and "on bReboot.up:" in event
+        down = event.split("on bReboot.down:\n", 1)[1].split("\non ", 1)[0]
+        up = event.split("on bReboot.up:\n", 1)[1].split("\non ", 1)[0]
+        timer = event.split("on tmReboot.timer:\n", 1)[1].split("\non ", 1)[0]
+        assert "jReboot.val=0" in down and "vis jReboot,1" in down
+        assert "tmReboot.en=1" in down
+        assert "tmReboot.en=0" in up and "vis jReboot,0" in up
+        assert "jReboot.val+=5" in timer and "if(jReboot.val>=100)" in timer
+        assert "page pageReboot" in timer
+        assert get(components, "tmReboot")["tim"] == 100
+        assert get(components, "tmReboot")["en"] == 0
+        assert box(get(components, "jReboot")) == (550, 475, 140, 5)
+        home = event.split("on bHome.up:\n", 1)[1].split("\non ", 1)[0]
+        assert "page pageHome" in home and "tmReboot.en=1" not in home
+        assert "on pageCfgMenu.unload:\n  tmReboot.en=0" in event
+        # The confirmation screen is shared but not touched by this change.
+        confirm = (SRC / "pageReboot.nx").read_text(encoding="utf-8")
+        assert "vaCountDown.val-=1" in confirm
+        assert "printh 23 03 60 10 01" in confirm
+        assert "on bCancel.down:\n  page pageHome" in confirm
     if page == "pageAlarms":
         assert "on bHelp.up:" in event
     for button, frame in (
@@ -113,5 +140,5 @@ for command in ("tsw bPrev,%u", "tsw bNext,%u", "vis bPrev,1",
 assert "view.pageIndex > 0U" in fw
 assert "view.pageIndex + 1U < view.pageCount" in fw
 print("PASS: common 5/7-inch Config and Alarms six-row tables use full 764px width")
-print("PASS: footer buttons are grouped with pagination centered at 400px")
-print("PASS: no obsolete dummy or footer collisions; touch frames unchanged")
+print("PASS: footer buttons are grouped with pagination centered at 400px, Reboot isolated")
+print("PASS: no obsolete dummy or footer collisions; 2s dedicated Reboot and cancel preserved")
