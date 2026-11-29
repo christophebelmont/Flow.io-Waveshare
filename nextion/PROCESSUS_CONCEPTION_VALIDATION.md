@@ -49,7 +49,7 @@
 ## Bouton Reboot dédié — pageCfgMenu du HMI commun 5″/7″
 
 - **Accueil (`bHome`) n'arme jamais le redémarrage** : un appui normal renvoie directement à `pageHome`. L'ancien appui long de 5 secondes sur `bHome` est supprimé.
-- **Bouton dédié `bReboot`** : en bas de `pageCfgMenu`, `x=550,y=410,w=140,h=64`, texte `REBOOT` et couleur d'avertissement. Il ne recouvre ni `bNext`, ni la pagination centrée, ni `bValid`. Sa présence ne requiert aucune modification de l'autre page `pageAlarms`.
+- **Bouton dédié `bReboot`** : en bas de `pageCfgMenu`, `x=550,y=410,w=140,h=64`, texte `REBOOT`, fond opaque (`sta=1`) et bordure rouge contrastée : ce doit être un vrai bouton encadré, **pas** un texte flottant sur le fond. Il ne recouvre ni `bNext`, ni la pagination centrée, ni `bValid`. Sa présence ne requiert aucune modification de l'autre page `pageAlarms`.
 - **Protection contre les appuis involontaires** : maintenir le bouton pendant environ **2 secondes** (`tmReboot.tim=100` ms, 20 incréments de `jReboot.val+=5`). La barre `jReboot` est située **juste sous le bouton** (`x=550,y=475,w=140,h=5`) et représente la progression de l'appui. Relâcher avant le seuil annule et remet la barre à zéro. Un appui long validé ouvre la page `pageReboot` déjà existante.
 - **Confirmation conservée** : `pageReboot` affiche le compte à rebours de dix secondes et le bouton `Annuler`. Le protocole `printh 23 03 60 10 01` et les mécanismes de reboot existants sont inchangés.
 - **Source unique** : intégrer la même modification au HMI commun des deux tailles **dans la même PR** et compiler séparément les TFT du 5″ (`NX8048P050_011`) et du 7″ (`NX8048P070_011`). Ne pas toucher au 3,5″ déjà validé.
