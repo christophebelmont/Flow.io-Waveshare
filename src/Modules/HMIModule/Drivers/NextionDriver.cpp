@@ -730,7 +730,6 @@ bool NextionDriver::renderConfigMenu(const ConfigMenuView& view)
                              strcmp(displayVersion_, "7.0.0") == 0 &&
                              identityDetected_ &&
                              strncmp(displayIdentity_.compatibility, "NX4832K035", 10U) == 0;
-
     (void)sendCmd_("vis tLoading,0");
     (void)sendText_("tPath", view.breadcrumb);
     if (fullRowMenu)
@@ -850,7 +849,6 @@ bool NextionDriver::refreshConfigMenuValues(const ConfigMenuView& view)
                              strcmp(displayVersion_, "7.0.0") == 0 &&
                              identityDetected_ &&
                              strncmp(displayIdentity_.compatibility, "NX4832K035", 10U) == 0;
-
     if (fullRowMenu)
         (void)sendCmdFmt_("vaCfgEdit.val=%u",
                           view.mode == ConfigMenuMode::Edit ? 1U : 0U);
