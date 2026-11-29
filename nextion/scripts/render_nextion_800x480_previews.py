@@ -168,7 +168,25 @@ def compare(reference: dict[str, Path], rebuilt: dict[str, Path], output: Path) 
                 430 <= bounds[0] and 6 <= bounds[1]
                 and bounds[2] <= 468 and bounds[3] <= 46
             )
-            if different and not wifi_only:
+            # Removing six inert dummy buttons intentionally restores the
+            # original interactive Prev/Next/Back artwork. Allow differences
+            # ONLY within the exact former dummy rectangles, pixel by pixel;
+            # every pixel outside these zones must match the archived HMI.
+            removed_dummy_bounds = {
+                "pageCfgMenu": ((281, 401, 351, 476),
+                                (449, 401, 519, 476),
+                                (16, 241, 86, 316)),
+                "pageAlarms": ((281, 401, 351, 476),
+                               (449, 401, 519, 476),
+                               (18, 253, 88, 328)),
+            }
+            overlap_only = False
+            if page in removed_dummy_bounds and different:
+                residual = diff.copy()
+                for rect in removed_dummy_bounds[page]:
+                    residual.paste((0, 0, 0), rect)
+                overlap_only = residual.getbbox() is None
+            if different and not (wifi_only or overlap_only):
                 unchanged = False
                 diff.save(output / f"diff-{page}.png")
             records.append({
@@ -177,16 +195,20 @@ def compare(reference: dict[str, Path], rebuilt: dict[str, Path], output: Path) 
                 "rebuilt": rebuilt[page].name,
                 "same_pixels": not different,
                 "wifi_slot_only_change": wifi_only,
+                "removed_dummy_rectangles_only": overlap_only,
                 "difference_bounds": list(bounds) if bounds else None,
             })
-            print(f"[COMPARE] {page}: {'WIFI-ONLY' if wifi_only else ('UNEXPECTED DIFF' if different else 'IDENTICAL')}", flush=True)
+            outcome = ("WIFI-ONLY" if wifi_only else
+                       "DUMMY-ONLY" if overlap_only else
+                       "UNEXPECTED DIFF" if different else "IDENTICAL")
+            print(f"[COMPARE] {page}: {outcome}", flush=True)
     result = {"source": "historical shared 6.0.0 HMI",
               "target": "one shared 7.0.0 HMI + two model-specific 7.0.0 TFTs",
               "renderer": "nxwright HeadlessSimulation",
               "size": [800, 480],
               "no_graphical_change_confirmed_in_simulation": all(r["same_pixels"] for r in records),
               "no_unexpected_graphical_change": unchanged,
-              "approved_change": "pageHome Wi-Fi RSSI icon only, x430..467 y6..45",
+              "approved_change": "Wi-Fi RSSI slot plus 3 obsolete dummy rectangles on each of pageCfgMenu/pageAlarms",
               "pages": records}
     (output / "comparison.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
     (output / "comparison.md").write_text(
@@ -197,8 +219,8 @@ def compare(reference: dict[str, Path], rebuilt: dict[str, Path], output: Path) 
         + "".join(f"| {r['page']} | {'identical' if r['same_pixels'] else 'DIFFERENT'} |\n"
                   for r in records)
         + "\n"
-        + ("PASS: all pages unchanged except the approved Home Wi-Fi RSSI icon.\n" if unchanged
-           else "FAIL: visual differences outside Home Wi-Fi require review.\n"),
+        + ("PASS: all pages unchanged except approved Wi-Fi + 6 dummy-button footprints.\n" if unchanged
+           else "FAIL: differences outside approved Wi-Fi/dummy regions require review.\n"),
         encoding="utf-8",
     )
     return unchanged
@@ -221,7 +243,7 @@ def main() -> None:
         before = render_pages(legacy, args.output / "6.0.0", "6.0.0")
         after = render_pages(rebuilt, args.output / "7.0.0", "7.0.0")
         if not compare(before, after, args.output):
-            parser.exit(2, "ERROR: PNGs differ; do not promote 7.0 to dev or OTA\n")
+            parser.exit(2, "ERROR: unexpected PNG differences; do not promote 7.0 to dev or OTA\n")
 
 
 if __name__ == "__main__":
