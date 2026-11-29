@@ -28,9 +28,11 @@ for name in (
 ):
     assert name in plan, name
 assert "No automatic publish to binary/, releases/" in plan
-assert "5/7" not in (ROOT / "nextion/scripts/run_nextion.py").read_text(
-    encoding="utf-8"
-).split("VENV =", 1)[0], "existing 3.5 runner must remain standalone"
+small_runner = (ROOT / "nextion/scripts/run_nextion.py").read_text(encoding="utf-8")
+assert 'MODEL = "NX4832K035_011"' in small_runner, "3.5-inch runner model changed"
+assert "build_nextion_800x480.py" not in small_runner, (
+    "3.5-inch runner must not compile 800x480; export of their release TFTs is allowed"
+)
 
 # Historical 6.0.0 is a ground-truth, same-source, distinct-device precedent.
 release = ROOT / "nextion/releases/6.0.0"
