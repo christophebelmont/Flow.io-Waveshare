@@ -1,0 +1,30 @@
+name: RemoteDisplay ESP32 integration
+on:
+  push:
+    branches: [feature/nextion-remote-display-integration]
+    paths: ['NextionRemoteDisplay/**', 'platformio.ini', '.github/workflows/remote-display-integration.yml']
+  pull_request:
+    paths: ['NextionRemoteDisplay/**', 'platformio.ini', '.github/workflows/remote-display-integration.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  remote-esp32:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Validate remote Nextion UART/UDP compatibility
+        run: python NextionRemoteDisplay/scripts/tests/test_nextion_udp_menu_compat.py
+      - name: Install PlatformIO
+        run: python -m pip install 'platformio>=6.2,<7'
+      - name: Compile independent ESP32 firmware
+        run: pio run -e NextionRemoteDisplay
+      - name: Check isolated exported artifacts
+        run: |
+          test -s .pio/build/NextionRemoteDisplay/firmware.bin
+          test -s NextionRemoteDisplay/binary/FlowIO_RemoteDisplay_ESP32-0.7.2.bin
+          python -c "import hashlib,json,pathlib; r=pathlib.Path('NextionRemoteDisplay/binary'); m=json.loads((r/'manifest.json').read_text()); p=r/m['firmware']['file']; assert p.stat().st_size==m['firmware']['size']; assert hashlib.sha256(p.read_bytes()).hexdigest()==m['firmware']['sha256']"
