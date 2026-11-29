@@ -52,6 +52,13 @@ jobs:
           "$nx" extract "$original" "$stage"
           "$nx" check "$stage"
           "$nx" build "$stage" "$output"
+          echo "=== Gauge update event ==="
+          grep -n -C 6 -E 'vapHPercent\.pco2|vaOrpPercent\.pco2' "$stage/pages/pageHome.nx" || true
+          echo "=== Matching component types ==="
+          grep -n -B 8 -A 15 -E '(vapHPercent|vaOrpPercent)' "$stage/pages/pageHome.page.toml" || true
+          mkdir -p .pio/nextion-output/800x480/7.0.0/diagnostics
+          cp "$stage/pages/pageHome.nx" .pio/nextion-output/800x480/7.0.0/diagnostics/pageHome.nx
+          cp "$stage/pages/pageHome.page.toml" .pio/nextion-output/800x480/7.0.0/diagnostics/pageHome.page.toml
       - name: Render every HMI page at 800x480 and compare legacy vs rebuilt graphics
         shell: bash
         run: |
