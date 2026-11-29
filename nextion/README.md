@@ -1,6 +1,6 @@
 # Ressources Nextion flow.io
 
-**Procédure obligatoire pour toute modification d'écran :** [processus de conception, simulation, contrôle des PNG et validation pré-commit](PROCESSUS_CONCEPTION_VALIDATION.md). Compiler **avant commit** avec `pio run -e nextion`, ouvrir les véritables PNG compilés et les comparer côte à côte à la référence validée. Un simple `PASS` CI ne prouve ni la conformité du dessin ni la compilation locale.
+**Procédure obligatoire pour toute modification d'écran :** [processus de conception, simulation, contrôle des PNG et validation pré-commit](PROCESSUS_CONCEPTION_VALIDATION.md). Compiler **avant commit** avec `pio run -e nextion` pour le 3,5″ ou le pipeline `nxwright` 800 × 480 pour le HMI commun 5″/7″, ouvrir les véritables PNG simulés et les comparer côte à côte à la référence validée. Un simple `PASS` CI ne remplace pas l'inspection visuelle ni la validation sur les écrans réels.
 
 **Prévention des incompatibilités en 2027 :** à chaque modification Nextion, exécuter `python nextion/scripts/test_nextion_pillow_compat.py` (également lancé par la compilation locale et CI), vérifier l'absence d'appels Pillow dépréciés, et lire les `DeprecationWarning` des journaux. Ne pas supprimer ces avertissements : corriger l'API source (ex. `Image.getdata()` → `getpixel()` ou `get_flattened_data()` selon le besoin). Voir la checklist obligatoire dans le [processus de validation](PROCESSUS_CONCEPTION_VALIDATION.md).
 
@@ -15,7 +15,11 @@ Les fichiers Nextion sont rangés **uniquement par version** dans `releases/<ver
 
 **Cas 800 × 480 (6.0.0) :** une source HMI historique unique sert aux écrans 5″ (`NX8048P050_011`) et 7″ (`NX8048P070_011`). Elle est rangée sous le nom canonique `FlowIO_Nextion_NX8048P050_011-6.0.0.HMI` ; cela **n'affirme pas** que le fichier compilé est utilisable indifféremment sur les deux écrans. Les TFT restent séparés par modèle.
 
-**Préparation 5″/7″ (800 × 480) :** voir le [plan d'architecture et le précontrôle read-only](800x480/README.md). Une source de conception commune, deux cibles matérielles et deux TFT validés séparément ; aucune publication 7.0.0 automatique pour ces écrans tant que leur HMI n'est pas validé. La chaîne `pio run -e nextion` reste dédiée au 3,5″.
+**HMI commun 5″/7″ (800 × 480) — version 7.0.0 :** la source éditable unique se trouve dans [`tests/NX8048P050_011/7.0.0/source/`](tests/NX8048P050_011/7.0.0/source/), les deux TFT de test et les PNG dans [`tests/NX8048P050_011/7.0.0/`](tests/NX8048P050_011/7.0.0/). Le dossier porte le nom du **modèle canonique 5″ mais sert obligatoirement aux DEUX écrans** : chaque modification du 7″ s'applique immédiatement au 5″, et inversement. Le pipeline `nextion/scripts/build_nextion_800x480.py` et le [workflow de validation](../.github/workflows/nextion-800x480-v7-validation.yml) compilent toujours séparément un TFT 5″ et un TFT 7″ à partir de cette seule source (voir [les directives bloquantes](PROCESSUS_CONCEPTION_VALIDATION.md)).
+
+**Identifiants TFT intégrés :** `NX8048P050_011` (5″) = `883d9555`, `NX8048P070_011` (7″) = `a7ba27da` ; il est interdit de simplement renommer un TFT pour changer de modèle. Le 7″ est en cours de validation sur matériel ; le 5″ est compilé et contrôlé en parallèle mais sera validé physiquement par Christophe. Le TFT 7″ 7.0.0 est inclus dans le **manifeste OTA local de test**, avec le 3,5″ 7.0.0 validé ; le 5″ n'est pas encore une release OTA validée. La chaîne `pio run -e nextion` seule reste dédiée au **3,5″**.
+
+**Historique :** les notes d'architecture initialement sous `nextion/800x480/README.md` sont consolidées ici. La version 6.0 d'origine demeure archivée. Le dépôt distinct [Flow.io-RemoteDisplay](https://github.com/stephdust/Flow.io-RemoteDisplay) dispose aussi de ressources Nextion 800 × 480 ; leur compatibilité ne doit pas être présumée à partir de la seule résolution. Toute modification du protocole nécessite une vérification dans les deux dépôts.
 
 La valeur de `common.nextion_firmware_version` dans [`platformio.ini`](../platformio.ini) reste **7.0.0**.
 Sur le **fork `stephdust/dev`**, les fichiers
@@ -30,7 +34,7 @@ comportement sur le véritable Nextion doit encore être validé.
 n'est pas modifiée par ce travail. Aucun PR n'est ouvert à ce stade.**
 Une sauvegarde de notre ancienne 7.0.0 fonctionnelle est disponible dans
 [`backup/nextion-v7-validated-20261127`](https://github.com/stephdust/Flow.io-Waveshare/tree/backup/nextion-v7-validated-20261127).
-Les sources/TFT des Nextion **5″ et 7″ restent strictement inchangés**.
+Les sources HMI 7.0.0 communes aux **5″ et 7″** sont désormais présentes comme candidats testés en compilation ; les deux TFT sont régénérés ensemble à chaque modification, sans prétendre à une validation physique du 5″.
 
 La [version 6.0.0](releases/6.0.0/) reste archivée et intacte, avec ses sources et ses TFT ; elle n'est plus sélectionnée par `platformio.ini`.
 
