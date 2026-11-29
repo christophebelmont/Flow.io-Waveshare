@@ -730,15 +730,6 @@ bool NextionDriver::renderConfigMenu(const ConfigMenuView& view)
                              strcmp(displayVersion_, "7.0.0") == 0 &&
                              identityDetected_ &&
                              strncmp(displayIdentity_.compatibility, "NX4832K035", 10U) == 0;
-    // The P-series shared 5/7-inch HMI has fixed component widths: Nextion
-    // cannot change a text component's .w at runtime. Complete only empty
-    // list/value regions using model-specific, precomposed row backgrounds.
-    // 3.5-inch HMI and other models must never receive these xpic commands.
-    const bool fullWidthBrowse800 = versionDetected_ &&
-        strcmp(displayVersion_, "7.0.0") == 0 && identityDetected_ &&
-        (strncmp(displayIdentity_.compatibility, "NX8048P050", 10U) == 0 ||
-         strncmp(displayIdentity_.compatibility, "NX8048P070", 10U) == 0);
-
     (void)sendCmd_("vis tLoading,0");
     (void)sendText_("tPath", view.breadcrumb);
     if (fullRowMenu)
@@ -824,25 +815,6 @@ bool NextionDriver::renderConfigMenu(const ConfigMenuView& view)
         char paddedLabel[64]{};
         snprintf(paddedLabel, sizeof(paddedLabel), " %s", row.label);
         (void)sendText_(leftObj, paddedLabel);
-        if (fullWidthBrowse800) {
-            // Complete each visible row without overlapping editor objects or
-            // changing touch targets. Pictures #16/17 were generated from the
-            // native wallpaper and 80%-opacity row theme. Atlas is per-row.
-            const uint32_t y = 50U + 56U * (uint32_t)i;
-            const uint32_t atlasY = 54U * (uint32_t)i;
-            const bool alarmsPage = isAlarmPage();
-            const uint32_t pictureId = alarmsPage ? 17U : 16U;
-            if (!showValue) {
-                (void)sendCmdFmt_("xpic %u,%u,%u,54,0,%u,%u",
-                    alarmsPage ? 584U : 444U, y,
-                    alarmsPage ? 196U : 336U, atlasY, pictureId);
-            } else if (!showRowButton) {
-                // A visible value occupies its column; fill only the unused
-                // action column (76px), leaving the value / touch untouched.
-                (void)sendCmdFmt_("xpic 704,%u,76,54,%u,%u,%u",
-                    y, alarmsPage ? 120U : 260U, atlasY, pictureId);
-            }
-        }
         if (!row.valueVisible) continue;
 
         if (showSwitch) {
@@ -877,15 +849,6 @@ bool NextionDriver::refreshConfigMenuValues(const ConfigMenuView& view)
                              strcmp(displayVersion_, "7.0.0") == 0 &&
                              identityDetected_ &&
                              strncmp(displayIdentity_.compatibility, "NX4832K035", 10U) == 0;
-    // The P-series shared 5/7-inch HMI has fixed component widths: Nextion
-    // cannot change a text component's .w at runtime. Complete only empty
-    // list/value regions using model-specific, precomposed row backgrounds.
-    // 3.5-inch HMI and other models must never receive these xpic commands.
-    const bool fullWidthBrowse800 = versionDetected_ &&
-        strcmp(displayVersion_, "7.0.0") == 0 && identityDetected_ &&
-        (strncmp(displayIdentity_.compatibility, "NX8048P050", 10U) == 0 ||
-         strncmp(displayIdentity_.compatibility, "NX8048P070", 10U) == 0);
-
     if (fullRowMenu)
         (void)sendCmdFmt_("vaCfgEdit.val=%u",
                           view.mode == ConfigMenuMode::Edit ? 1U : 0U);
@@ -943,29 +906,12 @@ bool NextionDriver::refreshConfigMenuValues(const ConfigMenuView& view)
             snprintf(rightObjHidden, sizeof(rightObjHidden), "tV%u", (unsigned)i);
             (void)sendCmdFmt_("vis %s,0", rightObjHidden);
             (void)sendCmdFmt_("tsw %s,0", rightObjHidden);
-            if (fullWidthBrowse800 && row.visible) {
-                const uint32_t y = 50U + 56U * (uint32_t)i;
-                const uint32_t atlasY = 54U * (uint32_t)i;
-                const bool alarmsPage = isAlarmPage();
-                (void)sendCmdFmt_("xpic %u,%u,%u,54,0,%u,%u",
-                    alarmsPage ? 584U : 444U, y,
-                    alarmsPage ? 196U : 336U,
-                    atlasY, alarmsPage ? 17U : 16U);
-            }
             continue;
         }
 
         char rightObj[8]{};
         snprintf(rightObj, sizeof(rightObj), "tV%u", (unsigned)i);
         (void)sendCmdFmt_("vis %s,1", rightObj);
-        if (fullWidthBrowse800 && row.visible && !showRowButton) {
-            const uint32_t y = 50U + 56U * (uint32_t)i;
-            const uint32_t atlasY = 54U * (uint32_t)i;
-            const bool alarmsPage = isAlarmPage();
-            (void)sendCmdFmt_("xpic 704,%u,76,54,%u,%u,%u",
-                y, alarmsPage ? 120U : 260U, atlasY,
-                alarmsPage ? 17U : 16U);
-        }
         if (alarmRow && showValue) {
             (void)sendCmdFmt_("%s.bco=%lu", rightObj, (unsigned long)(alarmCritical ? 53925U : 64520U));
         }

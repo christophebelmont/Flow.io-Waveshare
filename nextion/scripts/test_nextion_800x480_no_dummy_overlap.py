@@ -11,20 +11,20 @@ import tomllib
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "nextion/tests/NX8048P050_011/7.0.0/source/pages"
 FOOTER = {
-    "bHome": (18, 395, 70, 64),
-    "bBack": (102, 395, 70, 64),
-    "bPrev": (266, 395, 70, 64),
-    "nPage": (344, 395, 38, 64),
-    "t0": (382, 395, 34, 64),
-    "nPages": (416, 395, 38, 64),
-    "bNext": (464, 395, 70, 64),
-    "bValid": (712, 395, 70, 64),
+    "bHome": (18, 393, 70, 54),
+    "bBack": (102, 393, 70, 54),
+    "bPrev": (266, 393, 70, 54),
+    "nPage": (344, 393, 38, 54),
+    "t0": (382, 393, 34, 54),
+    "nPages": (416, 393, 38, 54),
+    "bNext": (464, 393, 70, 54),
+    "bValid": (712, 393, 70, 54),
 }
 PAGES = {
     "pageCfgMenu": {"label_width": 424, "value_x": 444, "value_width": 260,
-                    "footer": {**FOOTER, "bReboot": (550, 395, 140, 64)}},
+                    "footer": {**FOOTER, "bReboot": (550, 393, 140, 54)}},
     "pageAlarms": {"label_width": 564, "value_x": 584, "value_width": 120,
-                   "footer": {**FOOTER, "bHelp": (626, 395, 70, 64)}},
+                   "footer": {**FOOTER, "bHelp": (626, 393, 70, 54)}},
 }
 GEOMETRY = ("x", "y", "w", "h")
 
@@ -57,7 +57,28 @@ for page, layout in PAGES.items():
         assert dummy not in components and dummy not in event, (
             f"{page}: obsolete overlapping dummy {dummy}")
     assert box(get(components, "tPath")) == (18, 2, 764, 40), page
-    assert box(get(components, "tBckGround")) == (18, 47, 764, 343), page
+    assert box(get(components, "tBckGround")) == (18, 47, 764, 337), page
+    backing = get(components, "tBckGround")
+    assert backing["type"] == "picture", f"{page}: table must use native picture"
+    assert backing["pic"] == (
+        "picture-0020" if page == "pageCfgMenu" else "picture-0021"
+    ), f"{page}: missing permanent full-width backing"
+    for btn_name in ("bHome","bBack","bPrev","bNext","bValid",
+                     *([ "bHelp" ] if page == "pageAlarms" else [])):
+        btn = get(components, btn_name)
+        assert btn["type"] == "button" and btn["sta"] == 2
+        assets = {
+            "bHome":(22,23), "bBack":(24,25), "bPrev":(26,27),
+            "bNext":(28,29), "bHelp":(30,31), "bValid":(32,33),
+        }
+        normal, pressed = assets[btn_name]
+        assert btn["pic"] == f"picture-{normal:04}"
+        assert btn["pic2"] == f"picture-{pressed:04}", (
+            f"{page}/{btn_name}: incorrect 70x54 native footer texture"
+        )
+    # Bottom border must be complete and stay within the physical panel,
+    # independent of the legacy full-screen image crops.
+
     for i in range(6):
         y = 50 + 56 * i
         cells = (
@@ -79,7 +100,7 @@ for page, layout in PAGES.items():
         comp = get(components, name)
         assert box(comp) == expected, (
             f"{page}: {name} should be in bottom bar: {box(comp)}")
-        assert expected[1] >= 395 and expected[1] + expected[3] <= 459
+        assert expected[1] >= 393 and expected[1] + expected[3] <= 447
     for i, (name, bounds) in enumerate(footer.items()):
         for other, other_box in list(footer.items())[i+1:]:
             assert not intersects(bounds, other_box), (
@@ -111,7 +132,7 @@ for page, layout in PAGES.items():
         assert "page pageReboot" in timer
         assert get(components, "tmReboot")["tim"] == 100
         assert get(components, "tmReboot")["en"] == 0
-        assert box(get(components, "jReboot")) == (550, 461, 140, 5)
+        assert box(get(components, "jReboot")) == (550, 449, 140, 5)
         home = event.split("on bHome.up:\n", 1)[1].split("\non ", 1)[0]
         assert "page pageHome" in home and "tmReboot.en=1" not in home
         assert "on pageCfgMenu.unload:\n  tmReboot.en=0" in event
@@ -139,16 +160,24 @@ for command in ("tsw bPrev,%u", "tsw bNext,%u", "vis bPrev,1",
     assert command in fw, f"firmware lost pagination control: {command}"
 assert "view.pageIndex > 0U" in fw
 assert "view.pageIndex + 1U < view.pageCount" in fw
-# Runtime source must extend ONLY empty 5/7-inch list rows; changing
-# 3.5-inch coordinates/commands or assigning an unsupported .w is forbidden.
-assert fw.count('strncmp(displayIdentity_.compatibility, "NX8048P050", 10U)') == 2
-assert fw.count('strncmp(displayIdentity_.compatibility, "NX8048P070", 10U)') == 2
-assert "fullWidthBrowse800" in fw
-assert fw.count('"xpic %u,%u,%u,54,0,%u,%u"') == 2
-assert fw.count('"xpic 704,%u,76,54,%u,%u,%u"') == 2
+# No render-at-runtime dependency for the 5/7-inch tables:
+# exactly one native image for every page, independent of UART/UDP handshake.
+assert "fullWidthBrowse800" not in fw
+assert '"xpic %u,%u,%u,54,0,%u,%u"' not in fw
+assert '"xpic 704,%u,76,54,%u,%u,%u"' not in fw
 assert 'tL0.w=' not in fw and 'tL%u.w' not in fw
+home = (SRC / "pageHome.page.toml").read_text(encoding="utf-8")
+assert home.count('name = "tIconWT"') == 1
+assert home.count('name = "t1"') == 1
+home_parts = tomllib.loads(home)["component"]
+for name, pic in (("tIconWT", "picture-0018"),("t1", "picture-0019")):
+    icon = next(c for c in home_parts if c["name"] == name)
+    assert icon["type"] == "picture" and icon["pic"] == pic
+home_code = (SRC / "pageHome.nx").read_text(encoding="utf-8")
+for obsolete in ("vis tIconWT,0","vis t1,0","xpic 506,6","xpic 647,7"):
+    assert obsolete not in home_code, "disappearing runtime icon still present"
 
 print("PASS: common 5/7-inch Config and Alarms six-row tables use full 764px width")
 print("PASS: footer buttons are grouped with pagination centered at 400px, Reboot isolated")
-print("PASS: footer shifted 15px upward, no clipping, 2s dedicated Reboot preserved")
-print("PASS: 800x480 browse rows extended without unsupported .w or overlapping objects")
+print("PASS: native rounded footer borders at y=393..446, 33px bottom clearance, Reboot preserved")
+print("PASS: permanent full-width tables and Home icons; no runtime xpic dependencies")

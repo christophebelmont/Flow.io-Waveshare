@@ -117,6 +117,78 @@ def browse_atlas(wallpaper: Image.Image, x: int, w: int) -> Image.Image:
     return result
 
 
+def native_table_background(wallpaper: Image.Image, left_edge: int,
+                            x: int = 18, y: int = 47,
+                            w: int = 764, h: int = 337) -> Image.Image:
+    """Pre-render six entire full-width rows into an actual HMI picture.
+
+    Unlike runtime xpic, a native picture component redraws automatically when
+    the page loads or wakes, independently of ESP32/UDP HMI identity detection.
+    It has the same bounds/component name as the former tBckGround object:
+    no new touch component or editor overlap is introduced.
+    """
+    base = wallpaper.crop((x, y, x + w, y + h)).convert("RGB")
+    # Approximate the original 70%-black translucent tBckGround text.
+    base = blended(base, (0, 0, 0), 0.70)
+    for i in range(6):
+        row_y = 50 + 56 * i - y
+        # Always draw the ENTIRE 6-row line on the native backing. The
+        # labels and value/button widgets will paint above it on runtime data.
+        start = 20 - x
+        right = 780 - x
+        rect = (start, row_y, right, row_y + 54)
+        under = base.crop(rect)
+        fill = blended(under, ROW_COLOR, 0.80)
+        base.paste(fill, (start, row_y))
+        draw = ImageDraw.Draw(base)
+        # Native labels draw their own borders on the left. Continue top and
+        # bottom horizontal rules through the entire unused right-hand area.
+        draw.line((start, row_y, right - 1, row_y),
+                  fill=TEXT_BORDER, width=1)
+        draw.line((start, row_y + 53, right - 1, row_y + 53),
+                  fill=TEXT_BORDER, width=1)
+        draw.line((right - 1, row_y, right - 1, row_y + 53),
+                  fill=TEXT_BORDER, width=1)
+    return base
+
+
+def footer_skin(wallpaper: Image.Image, x: int,
+                pressed: bool = False) -> Image.Image:
+    """One precisely 70x54 native button picture, with a complete border.
+
+    The Nextion image-button (sta=2) draws the source bitmap from its own
+    (0,0), NOT from the full-screen coordinate of the component. A full-screen
+    button picture therefore showed only a black square on the real device.
+    Each button gets its own normal/pressed picture, cropped from the ACTUAL
+    pool wallpaper at the exact component coordinate, then decorated with a
+    full anti-aliased rounded border. No U-shaped clipped historical border.
+    """
+    base = wallpaper.crop((x, 393, x + 70, 447)).convert("RGB")
+    scale = 4
+    image = base.resize((70 * scale, 54 * scale), Image.Resampling.BICUBIC)
+    overlay = Image.new("RGBA", image.size, (0, 0, 0, 0))
+    draw = ImageDraw.Draw(overlay, "RGBA")
+    frame = (3*scale,2*scale, (70-4)*scale,(54-3)*scale)
+    fill = (14, 111, 178, 225) if pressed else (5, 48, 101, 225)
+    border = (184, 255, 255, 255) if pressed else (221, 246, 255, 255)
+    draw.rounded_rectangle(frame, radius=12*scale, fill=fill,
+                           outline=border, width=2*scale)
+    draw.arc((8*scale,6*scale,62*scale,47*scale), 198, 332,
+             fill=(237,255,255,80), width=scale)
+    return Image.alpha_composite(image.convert("RGBA"), overlay).convert(
+        "RGB").resize((70,54), Image.Resampling.LANCZOS)
+
+
+FOOTER_BUTTON_X = {
+    "bHome":18, "bBack":102, "bPrev":266, "bNext":464,
+    "bHelp":626, "bValid":712,
+}
+FOOTER_PICTURE_IDS = {
+    "bHome":(22,23), "bBack":(24,25), "bPrev":(26,27),
+    "bNext":(28,29), "bHelp":(30,31), "bValid":(32,33),
+}
+
+
 def build(source: Path, preview: Path | None) -> None:
     pictures=source/"pictures"
     wallpaper=Image.open(pictures/BG).convert("RGB")
@@ -126,10 +198,21 @@ def build(source: Path, preview: Path | None) -> None:
     icons.paste(water_icon(icon_bg(wallpaper,506,6)),(0,0))
     icons.paste(air_icon(icon_bg(wallpaper,647,7)),(40,0))
     files={
+        # Historical runtime assets remain ID-stable; the next four resources
+        # are permanent native Nextion components, not runtime xpic calls.
         "picture-0015.png":icons,
         "picture-0016.png":browse_atlas(wallpaper,444,336),
         "picture-0017.png":browse_atlas(wallpaper,584,196),
+        "picture-0018.png":icons.crop((0,0,40,40)),
+        "picture-0019.png":icons.crop((40,0,80,40)),
+        "picture-0020.png":native_table_background(wallpaper,444),
+        "picture-0021.png":native_table_background(wallpaper,584),
+
     }
+    for name, x in FOOTER_BUTTON_X.items():
+        normal, pressed = FOOTER_PICTURE_IDS[name]
+        files[f"picture-{normal:04}.png"] = footer_skin(wallpaper, x, False)
+        files[f"picture-{pressed:04}.png"] = footer_skin(wallpaper, x, True)
     for name,picture in files.items():
         path=pictures/name
         picture.save(path,format="PNG",optimize=True)
@@ -143,11 +226,14 @@ def build(source: Path, preview: Path | None) -> None:
         home.save(preview/"colored-temperature-icons-source-composite.png")
         for model,x in (("config",444),("alarms",584)):
             full=wallpaper.copy()
-            sheet=files["picture-0016.png" if model=="config" else "picture-0017.png"]
-            for i in range(6):
-                full.paste(sheet.crop((0,54*i,sheet.width,54*(i+1))),
-                           (x,50+56*i))
+            background=files["picture-0020.png" if model=="config" else "picture-0021.png"]
+            full.paste(background,(18,47))
             full.save(preview/f"{model}-full-width-browse-rows-source-composite.png")
+        footer_preview = wallpaper.copy()
+        for name, x in FOOTER_BUTTON_X.items():
+            first = FOOTER_PICTURE_IDS[name][0]
+            footer_preview.paste(files[f"picture-{first:04}.png"],(x,393))
+        footer_preview.save(preview/"footer-native-all-borders-complete.png")
 
 
 def main():

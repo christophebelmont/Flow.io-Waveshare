@@ -312,29 +312,21 @@ txt_maxl = 20
 
 [[component]]
 name = "tIconWT"
-type = "text"
+type = "picture"
 x = 506
 y = 6
 w = 40
 h = 40
-sta = 3
-font = "Home_Icons_40"
-pco = "#ffffff"
-txt = "A"
-txt_maxl = 1
+pic = "picture-0018"
 
 [[component]]
 name = "t1"
-type = "text"
+type = "picture"
 x = 647
 y = 7
 w = 40
 h = 40
-sta = 3
-font = "Home_Icons_40"
-pco = "#ffffff"
-txt = "B"
-txt_maxl = 1
+pic = "picture-0019"
 
 [[component]]
 name = "t4"

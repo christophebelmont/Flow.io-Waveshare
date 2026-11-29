@@ -191,15 +191,38 @@ def check_code_unchanged(legacy_source: Path, rebuilt_source: Path, output: Path
             or "xpic 430,6,38,40,sys1,0,@pic(picture-0014)\n" not in new_wifi):
         raise ValueError("Home Wi-Fi native RSSI contract mismatch: old=" + repr(old_wifi) + " new=" + repr(new_wifi))
     icon_events = (
-        "\n  // Premium colored icons: a cyan water drop and a gold sun/blue cloud.\n"
-        "  // Hide only the historical monochrome temperature glyphs.\n"
-        "  vis tIconWT,0\n"
-        "  vis t1,0\n"
-        "  xpic 506,6,40,40,0,0,@pic(picture-0015)\n"
-        "  xpic 647,7,40,40,40,0,@pic(picture-0015)"
+        "\n  // Permanent native picture components tIconWT/t1 redraw with the page.\n"
+        "  // No vis hide or one-shot xpic: these disappeared on real P-series panels."
     )
     if new.count(icon_events) != 1:
-        raise ValueError("Both premium water/air image events must be present in Home loadend")
+        raise ValueError("Home must draw both native temperature pictures at page load, never hide them")
+    # Home header pictures must be actual visible native picture components.
+    # A one-shot xpic here made them disappear on the real P-series screen.
+    old_home = tomllib.loads((legacy_source / "pages/pageHome.page.toml").read_text(
+        encoding="utf-8"))
+    new_home = tomllib.loads((rebuilt_source / "pages/pageHome.page.toml").read_text(
+        encoding="utf-8"))
+    before_icons = {c["name"]: c for c in old_home["component"]}
+    after_icons = {c["name"]: c for c in new_home["component"]}
+    if list(before_icons) != list(after_icons):
+        raise ValueError("Home component identities/order changed unexpectedly")
+    for name,pic,bounds in (("tIconWT","picture-0018",(506,6,40,40)),
+                            ("t1","picture-0019",(647,7,40,40))):
+        original = before_icons[name]
+        replacement = after_icons[name]
+        if (original["type"] != "text" or replacement["type"] != "picture"
+                or replacement.get("pic") != pic
+                or tuple(replacement[k] for k in ("x","y","w","h")) != bounds):
+            raise ValueError(f"Native Home temperature picture invalid: {name}")
+        for key in ("x","y","w","h"):
+            if original[key] != replacement[key]:
+                raise ValueError(f"Home icon moved unexpectedly: {name}")
+    for name in set(before_icons) - {"tIconWT","t1"}:
+        if before_icons[name] != after_icons[name]:
+            raise ValueError(f"Unrelated Home component changed: {name}")
+    if ("vis tIconWT,0" in new or "vis t1,0" in new
+            or "xpic 506,6" in new or "xpic 647,7" in new):
+        raise ValueError("One-shot temperature icon rendering is forbidden")
     normalized = new.replace(icon_events, "").replace(new_load, old_load)
     normalized = normalized.replace(new_wifi, old_wifi)
     if normalized != old:
@@ -211,10 +234,11 @@ def check_code_unchanged(legacy_source: Path, rebuilt_source: Path, output: Path
         "unrelated_code_byte_identical": True,
         "home_wifi_rssi_change_verified": True,
         "colored_home_temperature_icons_verified": True,
+        "native_persistent_temperature_pictures_verified": True,
         "no_overlap_dummy_removal_verified": True,
         "dedicated_reboot_event_verified": True,
         "different_files": differing,
-        "scope": "Home Wi-Fi + colored water/air icons; Config/Alarm dummy removal; dedicated Reboot",
+        "scope": "Native persistent Home water/air, Wi-Fi; native 5/7 menu backgrounds and footer skins; Reboot",
     }
     (output / "source-code-identity.json").write_text(
         json.dumps(report, indent=2), encoding="utf-8")
@@ -265,7 +289,7 @@ def validate_relayout_and_approved_regions(
                     or reboot.get("style") != 1
                     or reboot.get("borderw") != 1
                     or tuple(reboot.get(k) for k in ("x", "y", "w", "h"))
-                        != (550, 395, 140, 64)):
+                        != (550, 393, 140, 54)):
                 raise ValueError(f"pageCfgMenu: unexpected Reboot identity/bounds: {reboot!r}")
             new_filtered = [c for c in new_components if c["name"] != "bReboot"]
         else:
@@ -286,6 +310,39 @@ def validate_relayout_and_approved_regions(
                             if key not in ("x", "y", "w", "h")}
             attrs_after = {key: value for key, value in updated.items()
                            if key not in ("x", "y", "w", "h")}
+            # Two old wallpaper-cropped button skins carried rounded borders
+            # at obsolete Y. The ONLY approved visual-state change is to
+            # point the six real icon buttons to newly rendered button skins.
+            footer_picture_ids = {
+                "bHome":(22,23), "bBack":(24,25), "bPrev":(26,27),
+                "bNext":(28,29), "bHelp":(30,31), "bValid":(32,33),
+            }
+            if name in footer_picture_ids:
+                normal, pressed = footer_picture_ids[name]
+                if (attrs_before.get("type") != "button"
+                        or attrs_after.get("type") != "button"
+                        or attrs_before.get("pic") not in {"picture-0002","picture-0003"}
+                        or attrs_before.get("pic2") not in {"picture-0002","picture-0003"}
+                        or attrs_after.get("pic") != f"picture-{normal:04}"
+                        or attrs_after.get("pic2") != f"picture-{pressed:04}"):
+                    raise ValueError(f"{page}/{name}: incorrect native 70x54 footer picture states")
+                for field in ("pic", "pic2"):
+                    attrs_before.pop(field)
+                    attrs_after.pop(field)
+            # Replace an obsolete translucent text backing with one native
+            # picture covering all six rows. No runtime xpic required.
+            if name == "tBckGround":
+                expected_picture = ("picture-0020" if page == "pageCfgMenu"
+                                    else "picture-0021")
+                if (attrs_before.get("type") != "text"
+                        or attrs_after.get("type") != "picture"
+                        or attrs_after.get("pic") != expected_picture):
+                    raise ValueError(f"{page}: native full-width background missing")
+                # Original text backdrop has aph/bco/txt; the replacement is a
+                # self-contained picture and only keeps its identity.
+                for field in ("type", "aph", "bco", "txt", "pic"):
+                    attrs_before.pop(field, None)
+                    attrs_after.pop(field, None)
             if page == "pageCfgMenu" and name == "tmReboot":
                 if (attrs_before.get("tim"), attrs_after.get("tim")) != (50, 100):
                     raise ValueError("Reboot hold must use the 100ms timer for exactly 2s")
@@ -321,7 +378,7 @@ def validate_relayout_and_approved_regions(
             x, y, w, h = (c[k] for k in ("x", "y", "w", "h"))
             boxes.append((x, y, x + w, y + h))
         if page == "pageCfgMenu":
-            boxes.append((550, 395, 690, 459))  # dedicated Reboot button
+            boxes.append((550, 393, 690, 447))  # dedicated Reboot button
         regions[page] = boxes
         print(f"[LAYOUT] {page}: verified {len(changes)} moved components and "
               f"3 removed dummies; only Config Reboot timer may change", flush=True)
@@ -358,6 +415,10 @@ def compare(reference: dict[str, Path], rebuilt: dict[str, Path], output: Path,
                 residual = diff.copy()
                 for rect in approved_regions[page]:
                     residual.paste((0, 0, 0), rect)
+                # The new permanent backing covers the table from x18..781
+                # and the full footer has updated button textures.
+                residual.paste((0,0,0), (18, 47, 782, 384))
+                residual.paste((0,0,0), (18, 385, 782, 451))
                 approved_layout = residual.getbbox() is None
             if different and not (home_only or approved_layout):
                 unchanged = False
