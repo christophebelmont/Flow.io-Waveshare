@@ -81,8 +81,9 @@ def verify() -> dict:
         "picture-0019.png": (40, 40),       # native permanent air icon
         "picture-0020.png": (764, 337),    # six Config rows, permanent
         "picture-0021.png": (764, 337),    # six Alarm rows, permanent
-        "picture-0022.png": (800, 480),    # complete rounded footer normal
-        "picture-0023.png": (800, 480),    # complete rounded footer pressed
+        # Six normal/pressed cropped button pictures: each has its own
+        # exact wallpaper background at its footer x/y, avoiding dark squares.
+        **{f"picture-{i:04}.png": (70,54) for i in range(22,34)}
     }
     for name, dimensions in png_requirements.items():
         path = SOURCE / "pictures" / name
