@@ -5,7 +5,7 @@ import os
 import re
 from pathlib import Path
 from sys import path as _sys_path
-_sys_path.insert(0, str(Path(__file__).resolve().parents[1] / 'shared' / 'build'))
+_sys_path.insert(0, str(Path.cwd() / 'shared' / 'build'))
 from write_if_changed import generated_text_writer, write_text_if_changed
 import sys
 sys.path.insert(0, str(Path.cwd() / "scripts"))
