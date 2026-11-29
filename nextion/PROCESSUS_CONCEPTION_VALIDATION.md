@@ -22,6 +22,13 @@
 - **Tests matériels et publication OTA distincts :** le 7″ est testé par le propriétaire du dépôt ; le 5″ sera testé ensuite par Christophe. Cette différence de calendrier ne justifie **aucune différence de code ou de compilation**. Le 5″ reste candidat non validé physiquement jusqu'à son essai ; une publication OTA définitive exige sa validation séparée et ne doit pas être présentée comme déjà acquise.
 - **Références :** les directives officielles sont dans le présent document ; la source commune et ses candidats sont sous `nextion/tests/NX8048P050_011/7.0.0/`. Le dossier historique `nextion/800x480/` n'est ni une source ni une entrée de build et doit rester absent pour éviter une seconde documentation périmée.
 
+## Rôle de `dev` et publication des trois TFT de test
+
+- **La branche `stephdust/dev` est une branche de développement et de TEST**, et non la release définitive de Christophe. Après validation logicielle `nxwright` des deux TFT 800 × 480, enregistrer **sur `dev`** le HMI commun `FlowIO_Nextion_NX8048P050_011-7.0.0.HMI` et **les deux TFT 5″/7″** dans `nextion/releases/7.0.0/`, exactement comme le HMI/TFT du 3,5″ ; sauvegarder aussi les vrais PNG simulés par page.
+- **Dans `binary/`, publier les trois TFT ensemble** via l'export local et `binary/manifest.json` : `NX4832K035_011`, `NX8048P050_011`, `NX8048P070_011`, chacun en 7.0.0 avec modèle, taille et SHA-256 vérifiés. Ne pas exclure le 5″ du manifeste au seul motif qu'il n'a pas encore pu être essayé sur matériel : c'est justement le rôle de `dev` de permettre ces tests.
+- `pio run -e nextion` compile **le 3,5″** et exporte aussi les deux TFT 800 × 480 déjà validés et versionnés sous `releases/7.0.0/`. Le pipeline distinct `nxwright` 5″/7″ les compile **systématiquement ensemble** et met à jour leur release de test après contrôle du HMI et des PNG. `pio run -e nextion -t manifest` réalise la copie et le manifeste sans recompilation.
+- **Ne pas confondre présence dans `releases/7.0.0/` sur `dev` avec validation sur les écrans réels ni avec publication sur la branche amont de Christophe.** Le propriétaire teste le 7″ ; Christophe testera ensuite le 5″. Conserver ces deux statuts indépendants avant toute promotion amont/diffusion définitive. Conserver les protections d'identité matérielle, d'intégrité et de PSRAM lors des mises à jour OTA.
+
 ## Validation matérielle différée : Nextion 5″ et 7″ (29/11/2026)
 
 - **Deux modèles conservés à chaque évolution du HMI commun 800 × 480** : un seul HMI éditable, mais deux TFT compilés distinctement (`NX8048P050_011` et `NX8048P070_011`). Aucun changement destiné au 7″ ne doit écarter, renommer ou omettre le 5″ du pipeline, et inversement.
