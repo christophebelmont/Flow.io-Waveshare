@@ -43,6 +43,16 @@ nextion/tests/NX8048P050_011/7.0.0/source/
 **Do not copy the 480 × 320 project into this location:** the shared source
 must be the original 800 × 480 content, not a resized 3.5″ HMI.
 
+## Version HMI 7.0 et essai OTA 7 pouces
+
+- La version que Flow.io lit dans l'écran vient de `globals.vaVersion.txt`, **pas du seul nom du TFT**. Dans la source commune 7.0, les deux métadonnées `app.toml:name` et `globals.vaVersion.txt` doivent indiquer `7.0.0`.
+- À partir de la source V7 éditable, `nxwright` construit **les deux modèles 5″ et 7″**, puis compare les captures des neuf pages à la 6.0. Le contenu visuel et les événements Nextion restent inchangés.
+- Dans la version de test locale, la commande standard de compilation/rafraîchissement du manifeste conserve **le TFT 3,5″ 7.0 officiel** et ajoute dans `binary/` **le TFT 7″ 7.0 candidat**, destiné aux tests matériels du propriétaire. La page MAJ doit afficher la version disponible `7.0.0` pour le 7″ si le serveur HTTP utilisé expose ce nouveau `binary/manifest.json` et le TFT correspondant.
+- **Le 5″ reste compilé et contrôlé à chaque changement**, mais son TFT n'est pas publié dans le manifeste OTA local avant l'essai matériel de Christophe.
+- Attention : le firmware doit activer les menus « ligne tactile complète » **uniquement pour le modèle NX4832K035 3,5″ en 7.0.0**, jamais pour le HMI 800×480 5″/7″ qui garde l'architecture graphique de la 6.0.
+- L'écran déjà flashé en 6.0 continue logiquement de signaler **version installée : 6.0.0** jusqu'à son premier flash réussi en 7.0. Vérifier séparément « version disponible », « version installée », puis la détection après redémarrage.
+- Les fichiers `nextion/releases/6.0.0/` et la release 3,5″ 7.0 restent inchangés. Aucun essai distant en UDP ne remplace la validation d'un Nextion local pour la mise à jour UART.
+
 ## Migration 6.0 → 7.0 (sans changement graphique)
 
 Le HMI commun de référence est `nextion/releases/6.0.0/FlowIO_Nextion_NX8048P050_011-6.0.0.HMI`. La conversion explicite extrait **ce HMI original** sans le modifier, conserve ses images, polices, pages et événements, et génère deux compilations distinctes pour le 5″ et le 7″. La version 7.0 porte sur les noms des artefacts de sortie ; aucune refonte visuelle n'est appliquée.

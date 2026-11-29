@@ -1,5 +1,5 @@
 format = 1
-name = "FlowIO_Nextion_NX8048P050_011-6.0.0"
+name = "FlowIO_Nextion_NX8048P050_011-7.0.0"
 language = "nextion_do_not_change_manually"  # use `nxwright language <source-folder> nxlang` to change
 screen = "NX8048P050"
 rotation = 0

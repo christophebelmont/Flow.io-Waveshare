@@ -723,8 +723,13 @@ bool NextionDriver::renderConfigMenu(const ConfigMenuView& view)
         return false;
     }
 
+    // The full-row 7.0 menu is a 3.5-inch HMI layout feature, not a
+    // generic version feature. The 5/7-inch shared HMI is also 7.0.0
+    // but deliberately keeps its legacy 800x480 menu components/events.
     const bool fullRowMenu = versionDetected_ &&
-                             strcmp(displayVersion_, "7.0.0") == 0;
+                             strcmp(displayVersion_, "7.0.0") == 0 &&
+                             identityDetected_ &&
+                             strncmp(displayIdentity_.compatibility, "NX4832K035", 10U) == 0;
     (void)sendCmd_("vis tLoading,0");
     (void)sendText_("tPath", view.breadcrumb);
     if (fullRowMenu)
@@ -837,8 +842,13 @@ bool NextionDriver::refreshConfigMenuValues(const ConfigMenuView& view)
     if (!started_ || !pageReady_) return false;
     if (sleeping_) return false;
     if (configRebuildRequired_) return renderConfigMenu(view);
+    // The full-row 7.0 menu is a 3.5-inch HMI layout feature, not a
+    // generic version feature. The 5/7-inch shared HMI is also 7.0.0
+    // but deliberately keeps its legacy 800x480 menu components/events.
     const bool fullRowMenu = versionDetected_ &&
-                             strcmp(displayVersion_, "7.0.0") == 0;
+                             strcmp(displayVersion_, "7.0.0") == 0 &&
+                             identityDetected_ &&
+                             strncmp(displayIdentity_.compatibility, "NX4832K035", 10U) == 0;
     if (fullRowMenu)
         (void)sendCmdFmt_("vaCfgEdit.val=%u",
                           view.mode == ConfigMenuMode::Edit ? 1U : 0U);

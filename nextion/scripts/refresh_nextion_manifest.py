@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Refresh the Flow.io 7.0.0 Nextion TFT and binary/manifest.json without PlatformIO.
+"""Refresh 3.5-inch production and 7-inch test Nextion TFTs in binary/manifest.json.
 
 Called internally by: pio run -e nextion -t manifest
 This reuses scripts/export_binaries.py's production naming, hash, and manifest
@@ -61,7 +61,7 @@ def main() -> None:
     # Fresh clones may not have binary/ yet (it is gitignored).
     # Exporting a Nextion-only manifest must not require an ESP32 build.
     binary_dir.mkdir(parents=True, exist_ok=True)
-    # Avoid accidental exports of 5-inch / 7-inch files from this helper.
+    # The tracked release must remain 3.5-inch only. The 7-inch V7 candidate\n    # is intentionally copied separately from tests/ after identity validation.
     other_tfts = [p.name for p in release_dir.glob("*.tft") if p.name != filename]
     if other_tfts:
         parser.error("unexpected TFT in 7.0.0 release: " + ", ".join(other_tfts))
@@ -89,6 +89,7 @@ def main() -> None:
         finally:
             if temporary.exists():
                 temporary.unlink()
+        exporter_functions["_export_nextion_7inch_test_candidate"]()
         exporter_functions["_update_manifest"]()
     manifest = binary_dir / "manifest.json"
     assert destination.read_bytes() == source.read_bytes(), "TFT copy mismatch"
@@ -111,6 +112,24 @@ def main() -> None:
             or artifact.get("target") != "nextion"
             or artifact.get("kind") != "nextion-tft"):
         raise RuntimeError("Nextion manifest entry does not match the published TFT")
+    # The 5/7-inch shared HMI V7 compiles for both targets; only the 7-inch
+    # TFT is staged for owner's current physical test. The 5-inch remains
+    # an unvalidated candidate until Christophe tests it.
+    seven_filename = "FlowIO_Nextion_NX8048P070_011-7.0.0.tft"
+    seven_path = binary_dir / seven_filename
+    seven_entries = [
+        item for item in payload.get("artifacts", {}).get("nextion", [])
+        if item.get("display_compatibility") == "NX8048P070_011"
+        and item.get("version") == args.version
+    ]
+    if len(seven_entries) != 1 or not seven_path.is_file():
+        raise RuntimeError("Nextion 7-inch V7 OTA candidate not registered in manifest")
+    seven_entry = seven_entries[0]
+    if (seven_entry.get("path") != seven_filename
+            or seven_entry.get("size") != seven_path.stat().st_size
+            or seven_entry.get("sha256") != hashlib.sha256(seven_path.read_bytes()).hexdigest()):
+        raise RuntimeError("Nextion 7-inch V7 OTA manifest size/SHA-256 mismatch")
+    print(f"OK: 7-inch V7 candidate available in binary/ and local manifest; 5-inch is test-only")
     print(f"OK: source={source} (tracked release left untouched)")
     print(f"OK: {destination.relative_to(root)} ({size} bytes)")
     print(f"OK: {manifest.relative_to(root)}; Nextion entry, size and SHA-256 verified")
