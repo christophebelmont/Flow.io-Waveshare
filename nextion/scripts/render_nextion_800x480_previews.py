@@ -105,7 +105,7 @@ def check_code_unchanged(legacy_source: Path, rebuilt_source: Path, output: Path
             or "sys0=sys0/65536\n" not in new_wifi
             or "sys0=sys0%8\n" not in new_wifi
             or "sys1=sys0*38\n" not in new_wifi
-            or "xpic 430,6,38,40,sys1,0,14\n" not in new_wifi):
+            or "xpic 430,6,38,40,sys1,0,@pic(picture-0014)\n" not in new_wifi):
         raise ValueError("Home Wi-Fi native RSSI contract mismatch: old=" + repr(old_wifi) + " new=" + repr(new_wifi))
     normalized = new.replace(new_load, old_load)
     normalized = normalized.replace(new_wifi, old_wifi)
