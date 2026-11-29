@@ -8,6 +8,7 @@ of a real display or a replacement for a Nextion physical touch test.
 from __future__ import annotations
 
 import argparse
+import difflib
 from io import BytesIO
 import json
 from pathlib import Path
@@ -145,7 +146,13 @@ def check_code_unchanged(legacy_source: Path, rebuilt_source: Path, output: Path
                 raise ValueError("Home must no longer initiate a reboot")
         actual = after[page].decode("utf-8")
         if expected != actual:
-            raise ValueError(f"unapproved page event change outside Reboot/dummies: {page}")
+            diff = "".join(list(difflib.unified_diff(
+                expected.splitlines(keepends=True),
+                actual.splitlines(keepends=True),
+                fromfile="approved historical events",
+                tofile="actual compiled events",
+                n=3))[:80])
+            raise ValueError(f"unapproved page event change outside Reboot/dummies: {page}\n{diff}")
         for event in ("on bPrev.up:", "on bNext.up:", "on bBack.up:"):
             if event not in actual:
                 raise ValueError(f"navigation event missing from {page}: {event}")
