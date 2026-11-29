@@ -190,7 +190,17 @@ def check_code_unchanged(legacy_source: Path, rebuilt_source: Path, output: Path
             or "sys1=sys0*38\n" not in new_wifi
             or "xpic 430,6,38,40,sys1,0,@pic(picture-0014)\n" not in new_wifi):
         raise ValueError("Home Wi-Fi native RSSI contract mismatch: old=" + repr(old_wifi) + " new=" + repr(new_wifi))
-    normalized = new.replace(new_load, old_load)
+    icon_events = (
+        "\n  // Premium colored icons: a cyan water drop and a gold sun/blue cloud.\n"
+        "  // Hide only the historical monochrome temperature glyphs.\n"
+        "  vis tIconWT,0\n"
+        "  vis t1,0\n"
+        "  xpic 506,6,40,40,0,0,@pic(picture-0015)\n"
+        "  xpic 647,7,40,40,40,0,@pic(picture-0015)"
+    )
+    if new.count(icon_events) != 1:
+        raise ValueError("Both premium water/air image events must be present in Home loadend")
+    normalized = new.replace(icon_events, "").replace(new_load, old_load)
     normalized = normalized.replace(new_wifi, old_wifi)
     if normalized != old:
         raise ValueError("Home code differs beyond the approved Wi-Fi RSSI change")
@@ -200,10 +210,11 @@ def check_code_unchanged(legacy_source: Path, rebuilt_source: Path, output: Path
         "code_byte_identical": not differing,
         "unrelated_code_byte_identical": True,
         "home_wifi_rssi_change_verified": True,
+        "colored_home_temperature_icons_verified": True,
         "no_overlap_dummy_removal_verified": True,
         "dedicated_reboot_event_verified": True,
         "different_files": differing,
-        "scope": "all native .nx files: Home Wi-Fi, dummy removal, and dedicated Reboot event only",
+        "scope": "Home Wi-Fi + colored water/air icons; Config/Alarm dummy removal; dedicated Reboot",
     }
     (output / "source-code-identity.json").write_text(
         json.dumps(report, indent=2), encoding="utf-8")
@@ -254,7 +265,7 @@ def validate_relayout_and_approved_regions(
                     or reboot.get("style") != 1
                     or reboot.get("borderw") != 1
                     or tuple(reboot.get(k) for k in ("x", "y", "w", "h"))
-                        != (550, 410, 140, 64)):
+                        != (550, 395, 140, 64)):
                 raise ValueError(f"pageCfgMenu: unexpected Reboot identity/bounds: {reboot!r}")
             new_filtered = [c for c in new_components if c["name"] != "bReboot"]
         else:
@@ -310,7 +321,7 @@ def validate_relayout_and_approved_regions(
             x, y, w, h = (c[k] for k in ("x", "y", "w", "h"))
             boxes.append((x, y, x + w, y + h))
         if page == "pageCfgMenu":
-            boxes.append((550, 410, 690, 474))  # dedicated Reboot button
+            boxes.append((550, 395, 690, 459))  # dedicated Reboot button
         regions[page] = boxes
         print(f"[LAYOUT] {page}: verified {len(changes)} moved components and "
               f"3 removed dummies; only Config Reboot timer may change", flush=True)
@@ -330,12 +341,15 @@ def compare(reference: dict[str, Path], rebuilt: dict[str, Path], output: Path,
             diff = ImageChops.difference(a, b)
             different = diff.getbbox() is not None
             bounds = diff.getbbox()
-            # The deliberate Wi-Fi replacement is inside the existing 38x40
-            # icon slot. Every other pixel and all other pages must match 6.0.
-            wifi_only = page == "pageHome" and bool(bounds) and (
-                430 <= bounds[0] and 6 <= bounds[1]
-                and bounds[2] <= 468 and bounds[3] <= 46
-            )
+            # Approved Home changes are bounded to three small header
+            # rectangles: RSSI and the two new 40px water/air icons.
+            home_only = False
+            if page == "pageHome" and different:
+                residual = diff.copy()
+                for rect in ((430, 6, 468, 46), (506, 6, 546, 46),
+                             (647, 7, 687, 47)):
+                    residual.paste((0, 0, 0), rect)
+                home_only = residual.getbbox() is None
             # Config/Alarms legitimately reflow to full-width tables and
             # grouped bottom controls. Masks are calculated from extracted
             # old/new component bounds only AFTER source metadata auditing.
@@ -345,7 +359,7 @@ def compare(reference: dict[str, Path], rebuilt: dict[str, Path], output: Path,
                 for rect in approved_regions[page]:
                     residual.paste((0, 0, 0), rect)
                 approved_layout = residual.getbbox() is None
-            if different and not (wifi_only or approved_layout):
+            if different and not (home_only or approved_layout):
                 unchanged = False
                 diff.save(output / f"diff-{page}.png")
             records.append({
@@ -353,11 +367,11 @@ def compare(reference: dict[str, Path], rebuilt: dict[str, Path], output: Path,
                 "reference": reference[page].name,
                 "rebuilt": rebuilt[page].name,
                 "same_pixels": not different,
-                "wifi_slot_only_change": wifi_only,
+                "approved_home_header_changes_only": home_only,
                 "approved_table_footer_layout_only": approved_layout,
                 "difference_bounds": list(bounds) if bounds else None,
             })
-            outcome = ("WIFI-ONLY" if wifi_only else
+            outcome = ("HOME-HEADER-ONLY" if home_only else
                        "LAYOUT-ONLY" if approved_layout else
                        "UNEXPECTED DIFF" if different else "IDENTICAL")
             print(f"[COMPARE] {page}: {outcome}", flush=True)
@@ -367,7 +381,7 @@ def compare(reference: dict[str, Path], rebuilt: dict[str, Path], output: Path,
               "size": [800, 480],
               "no_graphical_change_confirmed_in_simulation": all(r["same_pixels"] for r in records),
               "no_unexpected_graphical_change": unchanged,
-              "approved_change": "Home Wi-Fi; Config/Alarms relayout and dummies; Config dedicated Reboot (2s)",
+              "approved_change": "Wi-Fi, water/air icons, 5/7 table continuation, corrected Config/Alarm footer, dedicated Reboot",
               "pages": records}
     (output / "comparison.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
     (output / "comparison.md").write_text(
@@ -378,7 +392,7 @@ def compare(reference: dict[str, Path], rebuilt: dict[str, Path], output: Path,
         + "".join(f"| {r['page']} | {'identical' if r['same_pixels'] else 'DIFFERENT'} |\n"
                   for r in records)
         + "\n"
-        + ("PASS: unchanged except Wi-Fi, approved relayout, and dedicated Config Reboot.\n" if unchanged
+        + ("PASS: changed only Home header icons and approved Config/Alarms table/footer areas.\n" if unchanged
            else "FAIL: differences outside approved Wi-Fi, table or footer regions require review.\n"),
         encoding="utf-8",
     )
