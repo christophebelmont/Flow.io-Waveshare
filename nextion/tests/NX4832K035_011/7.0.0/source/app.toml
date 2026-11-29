@@ -9,7 +9,6 @@ pages = [
     "pageHome",
     "pageKeyPad",
     "pageKeyBoard",
-    "pageSetTime",
     "pageHomeSwtch",
     "pageCfgMenu",
     "pageReboot",

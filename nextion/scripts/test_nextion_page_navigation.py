@@ -13,7 +13,10 @@ ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "nextion/tests/NX4832K035_011/7.0.0/source"
 app = tomllib.loads((SRC / "app.toml").read_text(encoding="utf-8"))
 pages = app["pages"]
-assert len(pages) == 9, "review page inventory before asset cleanup"
+assert len(pages) == 8, "review page inventory before asset cleanup"
+assert "pageSetTime" not in pages, "obsolete date/time page is still registered"
+assert not (SRC / "pages/pageSetTime.page.toml").exists()
+assert not (SRC / "pages/pageSetTime.nx").exists()
 program = (SRC / "program.nx").read_text(encoding="utf-8")
 assert re.search(r"(?m)^page pageHome\b", program), "startup Home lost"
 
@@ -38,13 +41,9 @@ assert {"pageHome", "pageCfgMenu", "pageAlarms", "pageHomeSwtch",
     f"lost access to an existing user page: {reachable}"
 )
 disconnected = sorted(set(pages) - reachable - {"globals"})
-assert set(disconnected) <= {"pageSetTime"}, (
-    f"unexplained page with no native touch path: {disconnected}"
+assert not disconnected, (
+    f"all remaining user pages must be touch-reachable: {disconnected}"
 )
-if "pageSetTime" in disconnected:
-    print("NOTICE: pageSetTime has no direct native 'page pageSetTime' "
-          "link; it may still be opened by a serial command. "
-          "Keep picture-0005 and the date/time page.")
 print(f"PASS: {len(pages)} pages; native Home graph reaches "
       f"{len(reachable)} pages")
 print("PASS: config, alarm, switches, keypad, keyboard and reboot linked")

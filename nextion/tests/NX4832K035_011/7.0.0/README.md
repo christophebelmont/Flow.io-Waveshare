@@ -144,13 +144,16 @@ leurs références :
 | `picture-0031` | `picture-0022` | boutons équipements |
 | `picture-0032` | `picture-0023` | boutons équipements |
 
-**À conserver :** `picture-0005.png` (goutte/vagues) est encore
-référencé dans `pageSetTime`, la page de réglage date/heure. Cette page
-n'a pas de lien `page pageSetTime` direct depuis les autres pages du
-HMI : elle est *non atteignable par le graphe tactile natif* aujourd'hui.
-Cela ne prouve pas qu'aucune commande série externe ne peut l'ouvrir,
-et ne justifie donc pas la suppression de sa ressource. Conserver cette
-page pour un futur correctif de navigation.
+**Nettoyage 29/11/2026 :** l'écran inutilisé `pageSetTime` (définition
+TOML et événements NX) est supprimé du HMI 7.0.0, et son pictogramme
+exclusif « goutte/vagues » est retiré. Son ancien emplacement
+`picture-0005.png` est devenu un carré bleu nuit neutre de 16×16 px :
+cet emplacement technique conserve les indices des images déjà utilisées
+par les autres pages (y compris les constantes numériques de `program.nx`).
+Les fonds et boutons `picture-0000`, `0004`, `0006`, `0007`,
+partagés avec le pavé numérique ou le clavier, restent inchangés.
+Il subsiste **huit pages**, dont `globals`; toutes les pages
+utilisateur restantes sont atteignables depuis Home.
 
 Les autres pages accessibles par navigation native depuis Home sont :
 configuration, alarmes, équipements, clavier texte, pavé numérique

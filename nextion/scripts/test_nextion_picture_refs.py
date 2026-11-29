@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Guard the compact 3.5in picture table against accidental ID drift.
 
-Only unreferenced pictures AFTER index 20 are pruned. Keeping 0..20 at
-their original positions protects xpic HomeGaugepic=3, LEDpic=1 and
-PSIGaugepic=20. In particular picture-0005 is used on pageSetTime.
+Picture slots 0..61 stay in place to protect hardcoded xpic/LED/gauge
+indices. The retired pageSetTime was the only owner of the artwork in slot
+0005: that slot now contains a tiny neutral navy PNG, NOT the retired
+water-drop/waves icon. The numeric slot itself must not be deleted.
 """
 from pathlib import Path
+import hashlib
 import re
 import tomllib
 
@@ -44,19 +46,30 @@ for path in sorted((SRC / "pages").glob("*.page.toml")):
 
 board = (SRC / "pages/pageKeyBoard.page.toml").read_text(encoding="utf-8")
 sw = (SRC / "pages/pageHomeSwtch.page.toml").read_text(encoding="utf-8")
-date = (SRC / "pages/pageSetTime.page.toml").read_text(encoding="utf-8")
 assert '"picture-0021"' in board
 assert '"picture-0024"' in sw and '"picture-0040"' in sw
 assert 'name = "pHomeIcon"' in sw and 'type = "picture"' in sw, (
     "Home must have an independently visible picture component"
 )
-assert '"picture-0005"' in date, "date/time page still uses picture 0005"
 assert '"picture-0025"' not in board
 assert '"picture-0031"' in sw and '"picture-0032"' in sw
-assert (SRC / "pictures/picture-0005.png").is_file()
+# Slot 5 is reserved for compatibility, but its obsolete icon is removed.
+# The placeholder is an opaque 16x16 NAVY PNG; the hardcoded numbering
+# used by the RTC/LED/keyboard and other native pages cannot shift.
+assert not (SRC / "pages/pageSetTime.nx").exists()
+assert not (SRC / "pages/pageSetTime.page.toml").exists()
+assert len(app["pages"]) == 8 and "pageSetTime" not in app["pages"]
+reserved = (SRC / "pictures/picture-0005.png").read_bytes()
+assert hashlib.sha256(reserved).hexdigest() == (
+    "24010cbe13677c3e1aaafabdadf2865e3665ebdd37510c2d9f16e86446826eac"
+), "slot 5 must not contain the obsolete water-drop/waves icon"
+assert not any("picture-0005" in path.read_text(encoding="utf-8")
+               for path in (SRC / "pages").glob("*.page.toml")), (
+    "retired icon must not be referenced by an active page"
+)
 reboot = (SRC / "pages/pageReboot.page.toml").read_text(encoding="utf-8")
 assert '"picture-0059"' in reboot and '"picture-0060"' in reboot and '"picture-0061"' in reboot
 assert (ROOT / "nextion/scripts/render_nx_reboot.py").is_file()
-print("PASS: original 24 source images plus 18 build-time 3D switch sprites")
-print("PASS: Home, PSI/LED, keypad, date/time, switches IDs preserved")
-print("PASS: no dangling named picture references across 9 HMI pages")
+print("PASS: 24 legacy picture slots retained; retired icon replaced by inert navy slot 5")
+print("PASS: Home, PSI/LED, keypad and switches picture IDs preserved")
+print("PASS: no dangling picture references across 8 HMI pages")
