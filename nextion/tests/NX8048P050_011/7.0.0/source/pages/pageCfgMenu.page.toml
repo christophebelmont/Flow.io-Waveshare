@@ -305,7 +305,7 @@ txt_maxl = 2
 [[component]]
 name = "t0"
 type = "text"
-x = 390
+x = 382
 y = 410
 w = 34
 h = 64
@@ -318,9 +318,9 @@ txt_maxl = 1
 [[component]]
 name = "nPage"
 type = "number"
-x = 350
+x = 344
 y = 410
-w = 40
+w = 38
 h = 64
 sta = 3
 font = "Montserra_24_medium"
@@ -330,7 +330,7 @@ xcen = 2
 [[component]]
 name = "nPages"
 type = "number"
-x = 424
+x = 416
 y = 410
 w = 38
 h = 64
@@ -450,7 +450,7 @@ txt_maxl = 25
 [[component]]
 name = "bPrev"
 type = "button"
-x = 270
+x = 266
 y = 410
 w = 70
 h = 64
@@ -471,7 +471,7 @@ txt_maxl = 1
 [[component]]
 name = "bNext"
 type = "button"
-x = 460
+x = 464
 y = 410
 w = 70
 h = 64
