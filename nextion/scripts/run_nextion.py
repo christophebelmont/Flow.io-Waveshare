@@ -36,6 +36,7 @@ TFT_NAME = f"FlowIO_Nextion_{MODEL}-{VERSION}.tft"
 PREVIEW_PAGE = "pageHome"
 PREVIEW_NAME = f"{Path(HMI_NAME).stem}-{PREVIEW_PAGE}.png"
 SWITCH_PREVIEW_NAME = f"{Path(HMI_NAME).stem}-pageHomeSwtch.png"
+SWITCH_ALL_ON_PREVIEW_NAME = f"{Path(HMI_NAME).stem}-pageHomeSwtch-allON.png"
 CONFIG_PREVIEW_NAME = f"{Path(HMI_NAME).stem}-pageCfgMenu.png"
 ALARMS_PREVIEW_NAME = f"{Path(HMI_NAME).stem}-pageAlarms.png"
 REBOOT_PREVIEW_NAME = f"{Path(HMI_NAME).stem}-pageReboot.png"
@@ -165,6 +166,7 @@ def compile_nextion() -> None:
         shutil.copytree(SOURCE, work_source)
         work_preview = scratch / PREVIEW_NAME
         work_switch_preview = scratch / SWITCH_PREVIEW_NAME
+        work_switch_all_on_preview = scratch / SWITCH_ALL_ON_PREVIEW_NAME
         work_config_preview = scratch / CONFIG_PREVIEW_NAME
         work_alarms_preview = scratch / ALARMS_PREVIEW_NAME
         work_reboot_preview = scratch / REBOOT_PREVIEW_NAME
@@ -177,10 +179,12 @@ def compile_nextion() -> None:
         # Generate the 3D icons of pageHomeSwtch in the isolated build copy.
         execute(str(python), str(ROOT / "nextion/scripts/render_nx_switches.py"),
                 "--source", str(work_source),
-                "--preview", str(work_switch_preview))
-        # Check the switch preview against the exact sprite files used by the HMI.
+                "--preview", str(work_switch_preview),
+                "--preview-on", str(work_switch_all_on_preview))
+        # Check real native ON/OFF sprites and both mixed/all-ON previews.
         execute(str(python), str(ROOT / "nextion/scripts/test_nextion_switch_preview.py"),
-                "--source", str(work_source), "--preview", str(work_switch_preview))
+                "--source", str(work_source), "--preview", str(work_switch_preview),
+                "--preview-on", str(work_switch_all_on_preview))
         # Generate genuine pageCfgMenu pictures and check their touch/layout contract.
         execute(str(python), str(ROOT / "nextion/scripts/render_nx_config.py"),
                 "--source", str(work_source), "--preview", str(work_config_preview))
@@ -216,6 +220,7 @@ def compile_nextion() -> None:
         publish_file(staged_tft, OUTPUT / TFT_NAME)
         publish_file(work_preview, PREVIEW_OUTPUT)
         publish_file(work_switch_preview, PREVIEW_OUTPUT.parent / SWITCH_PREVIEW_NAME)
+        publish_file(work_switch_all_on_preview, PREVIEW_OUTPUT.parent / SWITCH_ALL_ON_PREVIEW_NAME)
         publish_file(work_config_preview, PREVIEW_OUTPUT.parent / CONFIG_PREVIEW_NAME)
         publish_file(work_alarms_preview, PREVIEW_OUTPUT.parent / ALARMS_PREVIEW_NAME)
         publish_file(work_reboot_preview, PREVIEW_OUTPUT.parent / REBOOT_PREVIEW_NAME)
@@ -225,6 +230,7 @@ def compile_nextion() -> None:
         print(f"[NEXTION] Alarms preview: {(PREVIEW_OUTPUT.parent / ALARMS_PREVIEW_NAME).relative_to(ROOT)}")
         print(f"[NEXTION] Reboot preview: {(PREVIEW_OUTPUT.parent / REBOOT_PREVIEW_NAME).relative_to(ROOT)}")
         print(f"[NEXTION] Switch preview: {(PREVIEW_OUTPUT.parent / SWITCH_PREVIEW_NAME).relative_to(ROOT)}")
+        print(f"[NEXTION] All-ON switch preview: {(PREVIEW_OUTPUT.parent / SWITCH_ALL_ON_PREVIEW_NAME).relative_to(ROOT)}")
         print(f"[NEXTION] Preview for page {PREVIEW_PAGE}: {PREVIEW_OUTPUT.relative_to(ROOT)}",
               flush=True)
         print("[NEXTION] HMI/TFT built in ignored .pio/nextion-output; "

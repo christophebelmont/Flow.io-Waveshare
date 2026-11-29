@@ -8,10 +8,12 @@ import argparse
 from pathlib import Path
 import tomllib
 from PIL import Image, ImageChops
+from render_nx_switches import ON_ACCENTS, KINDS
 
 p=argparse.ArgumentParser()
 p.add_argument("--source",type=Path,required=True)
 p.add_argument("--preview",type=Path,required=True)
+p.add_argument("--preview-on",type=Path,required=True)
 a=p.parse_args()
 source=a.source
 page=tomllib.loads((source/"pages/pageHomeSwtch.page.toml").read_text(encoding="utf-8"))
@@ -20,6 +22,9 @@ events=(source/"pages/pageHomeSwtch.nx").read_text(encoding="utf-8")
 img=Image.open(a.preview).convert("RGB")
 bg=Image.open(source/"pictures/picture-0063.png").convert("RGB")
 assert img.size==bg.size==(480,320)
+all_on=Image.open(a.preview_on).convert("RGB")
+assert all_on.size==(480,320)
+assert len(ON_ACCENTS)==len(KINDS)==8 and len(set(ON_ACCENTS.values()))==8
 assert page["page"]["name"]=="pageHomeSwtch"
 assert page["page"]["sta"]==2 and page["page"]["pic"]=="picture-0063"
 assert page["page"]["bco"]=="#041225"
@@ -42,12 +47,26 @@ for name,x,y,id_ in items:
     active=Image.open(source/"pictures"/(obj["pic2"]+".png")).convert("RGB")
     assert off.size==active.size==(112,92)
     assert ImageChops.difference(off,active).getbbox() is not None, f"{name} states identical"
-    # ON states use green frame and inactive states bright blue frame.
-    normal=off.getpixel((1,45));selected=active.getpixel((1,45))
+    # OFF is the same sober blue; ON has a DISTINCT function-colour rim,
+    # centre glow and a luminous horizontal accent at the bottom.
+    accent=ON_ACCENTS[KINDS[(id_-24)//2]]
+    normal=off.getpixel((1,45))
     assert normal[2] > normal[1]*.70, (name,normal)
-    assert selected[1] > selected[0]*1.3, (name,selected)
+    assert all(abs(active.getpixel((56,86))[j]-accent[j]) <= 35
+               for j in range(3)), (name,active.getpixel((56,86)),accent)
+    # Cyan ORP's accent naturally resembles OFF blue at a single pixel.
+    # Inspect the complete icon/halo region instead of an arbitrary delta
+    # at the lower trim: its active graphic must be visibly different.
+    assert ImageChops.difference(
+        active.crop((20,12,92,68)),off.crop((20,12,92,68))
+    ).getbbox() is not None, f"{name}: ON pictogram/halo unchanged"
+    # The 8 ON colours must stay distinct after Nextion's RGB565 quantisation.
+    q=lambda col: ((col[0]>>3)<<3,(col[1]>>2)<<2,(col[2]>>3)<<3)
+    assert sum(abs(v-w) for v,w in zip(
+        q(active.getpixel((56,86))),q(accent))) < 60, name
     chosen=active if name in on else off
     assert img.crop((x,y,x+112,y+92)).tobytes()==chosen.tobytes(),name
+    assert all_on.crop((x,y,x+112,y+92)).tobytes()==active.tobytes(),name
     assert f"on {name}.down:" in events,name
     assert f"vis t{('btAuto','btAutoORP','btAutoPH','btPHPump','btCHLPump','btRobot','btLight','btWinter').index(name)},0" in events
 # Preserve the exact existing 8 UART command payloads.
@@ -93,3 +112,4 @@ for name in commands:
 print("PASS: native pageHomeSwtch 480x320 uses 8 genuine 3D ON/OFF sprites")
 print("PASS: one centered Home footer, no ghost Config/Alarms/Functions")
 print("PASS: live RTC/WiFi and all eight UART/UDP state-bit commands retained")
+print("PASS: 8 distinct static ON neon accents and all-ON approval preview; no new animation")

@@ -95,6 +95,7 @@ jobs:
           tft = compiled / name
           assert (compiled / 'NX4832K035_011/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageHome.png').stat().st_size > 4096
           assert (compiled / 'NX4832K035_011/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageHomeSwtch.png').stat().st_size > 4096
+          assert (compiled / 'NX4832K035_011/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageHomeSwtch-allON.png').stat().st_size > 4096
           assert (compiled / 'NX4832K035_011/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageCfgMenu.png').stat().st_size > 4096
           assert (compiled / 'NX4832K035_011/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageAlarms.png').stat().st_size > 4096
           assert (compiled / 'NX4832K035_011/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageReboot.png').stat().st_size > 4096
@@ -134,6 +135,7 @@ jobs:
             .pio/nextion-output/FlowIO_Nextion_NX4832K035_011-7.0.0.tft
             .pio/nextion-output/NX4832K035_011/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageHome.png
             .pio/nextion-output/NX4832K035_011/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageHomeSwtch.png
+            .pio/nextion-output/NX4832K035_011/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageHomeSwtch-allON.png
             .pio/nextion-output/NX4832K035_011/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageCfgMenu.png
             .pio/nextion-output/NX4832K035_011/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageAlarms.png
             .pio/nextion-output/NX4832K035_011/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageReboot.png
@@ -155,6 +157,7 @@ jobs:
           cp .pio/nextion-output/NX4832K035_011/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageHome.png nextion/tests/NX4832K035_011/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageHome.png
           cp .pio/nextion-output/NX4832K035_011/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageHome.png nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageHome.png
           cp .pio/nextion-output/NX4832K035_011/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageHomeSwtch.png nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageHomeSwtch.png
+          cp .pio/nextion-output/NX4832K035_011/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageHomeSwtch-allON.png nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageHomeSwtch-allON.png
           cp .pio/nextion-output/NX4832K035_011/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageCfgMenu.png nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageCfgMenu.png
           cp .pio/nextion-output/NX4832K035_011/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageAlarms.png nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageAlarms.png
           cp .pio/nextion-output/NX4832K035_011/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageReboot.png nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageReboot.png
@@ -164,6 +167,7 @@ jobs:
           git add -- nextion/tests/NX4832K035_011/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageHome.png
           git add -- nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageHome.png
           git add -- nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageHomeSwtch.png
+          git add -- nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageHomeSwtch-allON.png
           git add -- nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageCfgMenu.png
           git add -- nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageAlarms.png
           git add -- nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageReboot.png
