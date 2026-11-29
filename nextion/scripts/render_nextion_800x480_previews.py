@@ -59,10 +59,10 @@ def render_pages(source: Path, output: Path, prefix: str) -> dict[str, Path]:
 
 
 def check_code_unchanged(legacy_source: Path, rebuilt_source: Path, output: Path) -> None:
-    """Verify every native event is identical EXCEPT the exact Home Wi-Fi patch.
+    """Verify all native events except approved Wi-Fi and dummy-overlap repairs.
 
-    This narrow exception is deliberately explicit: do not normalize all of
-    pageHome or accidentally hide changes to buttons/alarms/serial commands.
+    Each exception is explicit: never silently normalize buttons, alarms or
+    serial commands.
     """
     before = {p.relative_to(legacy_source): p.read_bytes()
               for p in legacy_source.rglob("*.nx")}
@@ -70,9 +70,32 @@ def check_code_unchanged(legacy_source: Path, rebuilt_source: Path, output: Path
              for p in rebuilt_source.rglob("*.nx")}
     keys = sorted(set(before) | set(after))
     home = Path("pages/pageHome.nx")
+    cfg = Path("pages/pageCfgMenu.nx")
+    alarms = Path("pages/pageAlarms.nx")
     differing = [str(key) for key in keys if before.get(key) != after.get(key)]
-    if not keys or set(differing) - {str(home)}:
-        raise ValueError(f"Native program/page code altered outside pageHome Wi-Fi: {differing}")
+    permitted = {str(home), str(cfg), str(alarms)}
+    if not keys or set(differing) - permitted:
+        raise ValueError(f"Native program/page code altered outside approved pages: {differing}")
+    # Six obsolete dummy-button directives must be the ONLY differences in
+    # these two page event files. Navigation events/printh bytes stay intact.
+    removals = {
+        cfg: ("  tsw bDummy1,0\n", "  tsw bDummy2,0\n", "  tsw bDummy3,0\n"),
+        alarms: ("  tsw bDummy1,0\n", "  tsw bDummy2,0\n", "  vis bDummy3,0\n"),
+    }
+    for page, commands in removals.items():
+        if page not in before or page not in after:
+            raise ValueError(f"missing Nextion page event source {page}")
+        expected = before[page].decode("utf-8")
+        for command in commands:
+            if expected.count(command) != 1:
+                raise ValueError(f"unexpected original dummy command {page}: {command!r}")
+            expected = expected.replace(command, "", 1)
+        actual = after[page].decode("utf-8")
+        if expected != actual:
+            raise ValueError(f"unapproved page event change (not only obsolete dummies): {page}")
+        for event in ("on bPrev.up:", "on bNext.up:", "on bBack.up:"):
+            if event not in actual:
+                raise ValueError(f"navigation event missing from {page}: {event}")
     if home not in before or home not in after:
         raise ValueError("the shared 800x480 pageHome event file is missing")
     old = before[home].decode("utf-8")
@@ -117,12 +140,13 @@ def check_code_unchanged(legacy_source: Path, rebuilt_source: Path, output: Path
         "code_byte_identical": not differing,
         "unrelated_code_byte_identical": True,
         "home_wifi_rssi_change_verified": True,
+        "no_overlap_dummy_removal_verified": True,
         "different_files": differing,
-        "scope": "all native .nx files: Home Wi-Fi patch is the only permitted change",
+        "scope": "all native .nx files: Home Wi-Fi and six obsolete dummy-button commands only",
     }
     (output / "source-code-identity.json").write_text(
         json.dumps(report, indent=2), encoding="utf-8")
-    print(f"[SOURCE] PASS: {len(keys)} .nx files verified; only exact Home Wi-Fi patch changed",
+    print(f"[SOURCE] PASS: {len(keys)} .nx files; exact Home Wi-Fi + 6 dummy directives only",
           flush=True)
 
 
@@ -144,7 +168,25 @@ def compare(reference: dict[str, Path], rebuilt: dict[str, Path], output: Path) 
                 430 <= bounds[0] and 6 <= bounds[1]
                 and bounds[2] <= 468 and bounds[3] <= 46
             )
-            if different and not wifi_only:
+            # Removing six inert dummy buttons intentionally restores the
+            # original interactive Prev/Next/Back artwork. Allow differences
+            # ONLY within the exact former dummy rectangles, pixel by pixel;
+            # every pixel outside these zones must match the archived HMI.
+            removed_dummy_bounds = {
+                "pageCfgMenu": ((281, 401, 351, 476),
+                                (449, 401, 519, 476),
+                                (16, 241, 86, 316)),
+                "pageAlarms": ((281, 401, 351, 476),
+                               (449, 401, 519, 476),
+                               (18, 253, 88, 328)),
+            }
+            overlap_only = False
+            if page in removed_dummy_bounds and different:
+                residual = diff.copy()
+                for rect in removed_dummy_bounds[page]:
+                    residual.paste((0, 0, 0), rect)
+                overlap_only = residual.getbbox() is None
+            if different and not (wifi_only or overlap_only):
                 unchanged = False
                 diff.save(output / f"diff-{page}.png")
             records.append({
@@ -153,16 +195,20 @@ def compare(reference: dict[str, Path], rebuilt: dict[str, Path], output: Path) 
                 "rebuilt": rebuilt[page].name,
                 "same_pixels": not different,
                 "wifi_slot_only_change": wifi_only,
+                "removed_dummy_rectangles_only": overlap_only,
                 "difference_bounds": list(bounds) if bounds else None,
             })
-            print(f"[COMPARE] {page}: {'WIFI-ONLY' if wifi_only else ('UNEXPECTED DIFF' if different else 'IDENTICAL')}", flush=True)
+            outcome = ("WIFI-ONLY" if wifi_only else
+                       "DUMMY-ONLY" if overlap_only else
+                       "UNEXPECTED DIFF" if different else "IDENTICAL")
+            print(f"[COMPARE] {page}: {outcome}", flush=True)
     result = {"source": "historical shared 6.0.0 HMI",
               "target": "one shared 7.0.0 HMI + two model-specific 7.0.0 TFTs",
               "renderer": "nxwright HeadlessSimulation",
               "size": [800, 480],
               "no_graphical_change_confirmed_in_simulation": all(r["same_pixels"] for r in records),
               "no_unexpected_graphical_change": unchanged,
-              "approved_change": "pageHome Wi-Fi RSSI icon only, x430..467 y6..45",
+              "approved_change": "Wi-Fi RSSI slot plus 3 obsolete dummy rectangles on each of pageCfgMenu/pageAlarms",
               "pages": records}
     (output / "comparison.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
     (output / "comparison.md").write_text(
@@ -173,8 +219,8 @@ def compare(reference: dict[str, Path], rebuilt: dict[str, Path], output: Path) 
         + "".join(f"| {r['page']} | {'identical' if r['same_pixels'] else 'DIFFERENT'} |\n"
                   for r in records)
         + "\n"
-        + ("PASS: all pages unchanged except the approved Home Wi-Fi RSSI icon.\n" if unchanged
-           else "FAIL: visual differences outside Home Wi-Fi require review.\n"),
+        + ("PASS: all pages unchanged except approved Wi-Fi + 6 dummy-button footprints.\n" if unchanged
+           else "FAIL: differences outside approved Wi-Fi/dummy regions require review.\n"),
         encoding="utf-8",
     )
     return unchanged
@@ -197,7 +243,7 @@ def main() -> None:
         before = render_pages(legacy, args.output / "6.0.0", "6.0.0")
         after = render_pages(rebuilt, args.output / "7.0.0", "7.0.0")
         if not compare(before, after, args.output):
-            parser.exit(2, "ERROR: PNGs differ; do not promote 7.0 to dev or OTA\n")
+            parser.exit(2, "ERROR: unexpected PNG differences; do not promote 7.0 to dev or OTA\n")
 
 
 if __name__ == "__main__":

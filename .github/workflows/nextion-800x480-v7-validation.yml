@@ -7,10 +7,12 @@ on:
       - feature/nextion-800x480-v7-ci-20261129
       - feature/nextion-v7-3models-dev-release-20261129
       - feature/nextion-800x480-wifi-rssi-color-20261129
+      - fix/nextion-800x480-remove-overlap-dummies-20261129
     paths:
       - '.github/workflows/nextion-800x480-v7-validation.yml'
       - 'nextion/scripts/render_nextion_800x480_previews.py'
       - 'nextion/scripts/render_nextion_800x480_wifi.py'
+      - 'nextion/scripts/test_nextion_800x480_no_dummy_overlap.py'
       - 'nextion/scripts/nxwright_p_gauge_compat.py'
       - 'nextion/scripts/stage_nextion_800x480_candidate.py'
       - 'nextion/scripts/stage_nextion_800x480_release.py'
@@ -47,9 +49,10 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p .pio/nextion-output/800x480/7.0.0
-          python -m py_compile nextion/scripts/build_nextion_800x480.py nextion/scripts/test_nextion_800x480_dual.py nextion/scripts/render_nextion_800x480_previews.py nextion/scripts/nxwright_p_gauge_compat.py nextion/scripts/stage_nextion_800x480_candidate.py nextion/scripts/stage_nextion_800x480_release.py nextion/scripts/render_nextion_800x480_wifi.py
+          python -m py_compile nextion/scripts/test_nextion_800x480_no_dummy_overlap.py nextion/scripts/build_nextion_800x480.py nextion/scripts/test_nextion_800x480_dual.py nextion/scripts/render_nextion_800x480_previews.py nextion/scripts/nxwright_p_gauge_compat.py nextion/scripts/stage_nextion_800x480_candidate.py nextion/scripts/stage_nextion_800x480_release.py nextion/scripts/render_nextion_800x480_wifi.py
           python -m py_compile scripts/export_binaries.py nextion/scripts/refresh_nextion_manifest.py
           python nextion/scripts/test_nextion_800x480_dual.py 2>&1 | tee .pio/nextion-output/800x480/7.0.0/preflight.log
+          python nextion/scripts/test_nextion_800x480_no_dummy_overlap.py
           python - <<'PY'
           from pathlib import Path
           code = Path("src/Modules/HMIModule/Drivers/NextionDriver.cpp").read_text(encoding="utf-8")
@@ -177,7 +180,7 @@ jobs:
           PY
           git diff --exit-code -- nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0.tft
       - name: Commit tested 800x480 HMI, two TFTs and page PNGs to dev test release
-        if: github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/feature/nextion-v7-3models-dev-release-20261129' || github.ref == 'refs/heads/feature/nextion-800x480-wifi-rssi-color-20261129'
+        if: github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/feature/nextion-v7-3models-dev-release-20261129' || github.ref == 'refs/heads/feature/nextion-800x480-wifi-rssi-color-20261129' || github.ref == 'refs/heads/fix/nextion-800x480-remove-overlap-dummies-20261129'
         shell: bash
         run: |
           set -euo pipefail

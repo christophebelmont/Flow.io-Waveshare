@@ -448,22 +448,6 @@ txt = ""
 txt_maxl = 25
 
 [[component]]
-name = "bDummy1"
-type = "button"
-aph = 50
-x = 281
-y = 401
-w = 70
-h = 75
-sta = 2
-font = "Home_Icons_40"
-pic = "picture-0002"
-pic2 = "picture-0002"
-pco = "#f7f3f7"
-txt = "S"
-txt_maxl = 1
-
-[[component]]
 name = "bPrev"
 type = "button"
 x = 281
@@ -482,40 +466,6 @@ bco2 = "#c6c3c6"
 pco = "#c6c3c6"
 pco2 = "#0092d6"
 txt = "S"
-txt_maxl = 1
-
-[[component]]
-name = "bDummy2"
-type = "button"
-aph = 50
-x = 449
-y = 401
-w = 70
-h = 75
-sta = 2
-font = "Home_Icons_40"
-pic = "picture-0002"
-pic2 = "picture-0002"
-pco = "#f7f3f7"
-txt = "P"
-txt_maxl = 1
-
-[[component]]
-name = "bDummy3"
-type = "button"
-aph = 50
-x = 16
-y = 241
-w = 70
-h = 75
-groupid0 = 1794771660
-groupid1 = -645886277
-sta = 2
-font = "Home_Icons_40"
-pic = "picture-0002"
-pic2 = "picture-0002"
-pco = "#f7f3f7"
-txt = "T"
 txt_maxl = 1
 
 [[component]]
