@@ -4,14 +4,14 @@
  * @brief Memory-only admission policy for experimental remote A/B OTA.
  *
  * No ESP32 dependencies: the policy is host-testable. Only a complete image
- * may be staged, and at least 2 MiB of PSRAM remain available for system
- * services. A contiguous block large enough for the image is mandatory.
+ * may be staged, leaving at least 1 MiB of PSRAM free for system services.
+ * Monolithic image allocations also need a contiguous free block.
  */
 #include <stddef.h>
 
 namespace OtaPsramPolicy {
 
-constexpr size_t kReserveBytes = 2U * 1024U * 1024U;
+constexpr size_t kReserveBytes = 1U * 1024U * 1024U; // All OTA targets
 
 inline bool canStageImage(size_t imageSize, size_t freeBytes,
                           size_t largestFreeBlock)
@@ -24,9 +24,9 @@ inline bool canStageImage(size_t imageSize, size_t freeBytes,
 
 /** A fragmented image may still be safely pre-verified in bounded PSRAM chunks.
  *
- * The 2 MiB reserve and full-image pre-stage requirement are unchanged. Only
- * the contiguous-block requirement is reduced to one chunk at a time; each
- * individual allocation is still checked by the caller before any HTTP GET.
+ * The same 1 MiB reserve applies to all image types. The full-image
+ * pre-stage requirement is unchanged; only the contiguous-block requirement
+ * is reduced to one chunk at a time. Every chunk is checked before HTTP GET.
  */
 inline bool canStageSegmentedImage(size_t imageSize, size_t freeBytes,
                                    size_t largestFreeBlock, size_t chunkBytes)

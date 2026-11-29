@@ -22,11 +22,18 @@ int main()
     assert(OtaPsramPolicy::canStageSegmentedImage(
         3U * MiB, 5632U * KiB, 128U * KiB, kChunk));
 
-    // Do not weaken the existing 2 MiB safety reserve.
+    // All OTA targets share 1 MiB reserve, including ZIP and Nextion.
+    static_assert(OtaPsramPolicy::kReserveBytes == 1U * MiB);
+    assert(OtaPsramPolicy::canStageSegmentedImage(
+        4U * MiB, 5U * MiB, 64U * KiB, kChunk));
     assert(!OtaPsramPolicy::canStageSegmentedImage(
-        4U * MiB, 5U * MiB, 4U * MiB, kChunk));
+        4U * MiB, 5U * MiB - 1U, 64U * KiB, kChunk));
     assert(!OtaPsramPolicy::canStageSegmentedImage(
-        1U * MiB, 2U * MiB, 1U * MiB, kChunk));
+        1U * MiB, 1U * MiB, 1U * MiB, kChunk));
+    assert(OtaPsramPolicy::canStageImage(
+        4U * MiB, 5U * MiB, 4U * MiB)); // ZIP monolithic admission
+    assert(!OtaPsramPolicy::canStageImage(
+        4U * MiB, 5U * MiB - 1U, 4U * MiB));
 
     // Chunk must still be individually allocatable.
     assert(!OtaPsramPolicy::canStageSegmentedImage(
@@ -40,7 +47,7 @@ int main()
     assert(!OtaPsramPolicy::canStageSegmentedImage(
         tft, 7U * MiB, 7U * MiB, 0U));
 
-    std::puts("PASS: segmented Nextion staging keeps the full-image "
-              "preverify and 2 MiB PSRAM reserve");
+    std::puts("PASS: all OTA images retain full preverify and a unified "
+              "1 MiB PSRAM reserve");
     return 0;
 }

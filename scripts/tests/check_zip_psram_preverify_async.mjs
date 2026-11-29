@@ -50,7 +50,7 @@ for (const token of [
   "OtaPsramPolicy::canStageImage(totalSize, freeBytes, largestBlock)",
   "heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)",
   "heap_caps_malloc(totalSize, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)",
-  'failLocalRelease_("ZIP PSRAM insufficient (2 MiB reserve)")',
+  'failLocalRelease_("ZIP PSRAM insufficient (1 MiB reserve)")',
   "localRelease_.stagedBytes = totalSize"
 ]) has(begin, token, "allocate single ZIP image with reserve");
 for (const token of [
@@ -101,14 +101,14 @@ before(zip, "await waitForZipImageFlash(transactionId, 'spiffs')", "uploadReleas
        "do not start firmware early");
 before(zip, "await waitForZipImageFlash(transactionId, 'firmware')", "fetchOkJson('/api/upgrade/commit'",
        "commit only after firmware Flash success");
-has(policy, "constexpr size_t kReserveBytes = 2U * 1024U * 1024U", "2 MiB safety reserve");
+has(policy, "constexpr size_t kReserveBytes = 1U * 1024U * 1024U", "1 MiB safety reserve");
 has(fw, "esp_ota_set_boot_partition(target)", "A/B activation unchanged");
 has(fw, "candidate.targetSlot = ReleaseStorage::inactiveSlot()", "slot setup");
 
 const MiB = 1024 * 1024;
 class SimulatedZip {
   constructor(free = 5_672_000, largest = 5_610_000) {
-    this.free = free; this.largest = largest; this.reserve = 2 * MiB;
+    this.free = free; this.largest = largest; this.reserve = 1 * MiB;
     this.stage = "prepared"; this.flashTouched = false;
     this.queued = false; this.started = false; this.psram = 0;
   }
@@ -186,7 +186,7 @@ scenario(() => { // SHA mismatch
   fullUpload(m,1572864); assert.equal(m.preverify(false),false);
   assert.equal(m.flashTouched,false); m.abort(); assert.equal(m.psram,0);
 });
-scenario(() => { // fail closed if no 2 MiB reserve
+scenario(() => { // fail closed if no 1 MiB reserve
   const m = new SimulatedZip(3 * MiB,3 * MiB);
   assert.equal(m.begin("firmware",2850560),false); assert.equal(m.flashTouched,false);
 });
@@ -221,7 +221,7 @@ scenario(() => { // cancel / retry without reboot
 });
 scenario(() => { // both images at once are NOT allowed within reserve
   const total = 1572864 + 2850560;
-  const m = new SimulatedZip();
+  const m = new SimulatedZip(5_000_000,5_000_000);
   assert.equal(m.begin("firmware",total),false);
 });
 console.log("PASS: " + checks + " source contracts, " + cases +

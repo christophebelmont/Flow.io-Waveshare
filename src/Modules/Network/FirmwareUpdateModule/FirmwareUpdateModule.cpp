@@ -75,7 +75,7 @@ private:
 class SegmentedNextionPsram {
 public:
     static constexpr size_t kChunkBytes = 64U * 1024U;
-    static constexpr size_t kMaxChunks = 96U; // up to 6 MiB, 2 MiB reserved
+    static constexpr size_t kMaxChunks = 96U; // Up to 6 MiB staged; 1 MiB reserve
 
     SegmentedNextionPsram() = default;
     SegmentedNextionPsram(const SegmentedNextionPsram&) = delete;
@@ -1591,7 +1591,7 @@ bool FirmwareUpdateModule::runWaveshareUpdate_(const UpdateJob& job, char* errOu
 
         // Experimental preverified PSRAM mode. Download and validate each
         // complete artifact BEFORE erasing/writing its inactive A/B partition.
-        // Keep 2 MiB free for Wi-Fi, AsyncTCP, MQTT, web assets and other tasks.
+        // Keep 1 MiB free for Wi-Fi, AsyncTCP, MQTT, web assets and other tasks.
         // If allocation is impossible, use the unchanged 1 KiB streaming path.
         constexpr size_t kRamReserveBytes = OtaPsramPolicy::kReserveBytes;
         constexpr size_t kRamReadBytes = 1024U;
@@ -2256,7 +2256,7 @@ bool FirmwareUpdateModule::runNextionUpdate_(const UpdateJob& job, char* errOut,
          (unsigned long)OtaPsramPolicy::kReserveBytes);
     if (!OtaPsramPolicy::canStageSegmentedImage(
             expected, freePsram, largestPsram, SegmentedNextionPsram::kChunkBytes))
-        return writeSimpleError_(errOut, errOutLen, "Nextion PSRAM insufficient (2 MiB reserve)");
+        return writeSimpleError_(errOut, errOutLen, "Nextion PSRAM insufficient (1 MiB reserve)");
     SegmentedNextionPsram staged;
     if (!staged.allocate(expected))
         return writeSimpleError_(errOut, errOutLen, "Nextion PSRAM segmented image allocation failed");
@@ -3313,7 +3313,7 @@ bool FirmwareUpdateModule::beginLocalImage_(uint32_t transactionId,
          (unsigned long)totalSize, label);
     const bool remotePaired = remoteReleaseWorker_ != nullptr &&
                               remoteReleaseWorker_ == xTaskGetCurrentTaskHandle();
-    // Local ZIP: allocate one complete image, preserve a 2MiB PSRAM reserve.
+    // Local ZIP: allocate one complete image and preserve the shared 1 MiB reserve.
     // Do not erase or even start writing the inactive Flash before the full
     // image hash has been authenticated against manifest.json.
     if (!remotePaired) {
@@ -3325,8 +3325,8 @@ bool FirmwareUpdateModule::beginLocalImage_(uint32_t transactionId,
                  (unsigned long)totalSize, (unsigned long)freeBytes,
                  (unsigned long)largestBlock,
                  (unsigned long)OtaPsramPolicy::kReserveBytes);
-            failLocalRelease_("ZIP PSRAM insufficient (2 MiB reserve)");
-            return writeSimpleError_(errOut, errOutLen, "ZIP PSRAM insufficient (2 MiB reserve)");
+            failLocalRelease_("ZIP PSRAM insufficient (1 MiB reserve)");
+            return writeSimpleError_(errOut, errOutLen, "ZIP PSRAM insufficient (1 MiB reserve)");
         }
         localRelease_.stagedImage = static_cast<uint8_t*>(
             heap_caps_malloc(totalSize, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));

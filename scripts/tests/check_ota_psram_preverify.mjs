@@ -24,13 +24,15 @@ const release = read("src/Core/ReleaseStorage.cpp");
 
 assert.match(ota, /#include "Core\/OtaPsramPolicy.h"/);
 assert.match(ota, /OtaPsramPolicy::canStageImage\(\s*expectedSize,\s*ramFreeBefore,\s*ramLargestBefore\)/);
-assert.match(policy, /2U \* 1024U \* 1024U/);
+assert.match(policy, /constexpr size_t kReserveBytes = 1U \* 1024U \* 1024U/);
 assert.match(policy, /freeBytes - kReserveBytes/);
 assert.match(policy, /imageSize <= largestFreeBlock/);
 assert.match(ota, /heap_caps_malloc\(expectedSize,\s*MALLOC_CAP_SPIRAM \| MALLOC_CAP_8BIT\)/);
 assert.match(ota, /std::unique_ptr<uint8_t,\s*decltype\(&heap_caps_free\)> ramImage/);
-assert.equal([...ota.matchAll(/uint8_t chunk\[1024\]\{\};/g)].length, 1,
-  "share a single 1 KiB internal OTA stack buffer");
+// Two independent and non-overlapping call paths each use one 1 KiB
+// INTERNAL buffer: remote paired PSRAM/streaming replay and local ZIP flash.
+assert.equal([...ota.matchAll(/uint8_t chunk\[1024\]\{\};/g)].length, 2,
+  "expect one internal OTA replay buffer and one ZIP flash buffer");
 
 const start = ota.indexOf("// Experimental preverified PSRAM mode.");
 const fallback = ota.indexOf('stage=fallback_stream', start);
@@ -87,10 +89,10 @@ try {
     "  assert(canStageImage(2827728U, 5700000U, 5630000U));",
     "  assert(canStageImage(1572864U, 5700000U, 5630000U));",
     "  assert(!canStageImage(0U, 5700000U, 5630000U));",
-    "  assert(!canStageImage(2827728U, 4U * MiB, 4U * MiB));",
+    "  assert(!canStageImage(2827728U, 3U * MiB, 3U * MiB));",
     "  assert(!canStageImage(2827728U, 6U * MiB, 2U * MiB));",
-    "  assert(canStageImage(2U * MiB, 4U * MiB, 2U * MiB));",
-    "  assert(!canStageImage(2U * MiB, 4U * MiB - 1U, 2U * MiB));",
+    "  assert(canStageImage(2U * MiB, 3U * MiB, 2U * MiB));",
+    "  assert(!canStageImage(2U * MiB, 3U * MiB - 1U, 2U * MiB));",
     "}"
   ].join("\n");
   writeFileSync(cpp, harness);
