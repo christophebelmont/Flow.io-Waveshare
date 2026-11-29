@@ -177,7 +177,8 @@ print("PASS: Home simple, Reboot long-press 2.0s, row5 Boolean fixed")
 
 # All six sample captions contain accents; the preview font must support them.
 renderer=(Path(__file__).resolve().parents[2]/"nextion/scripts/render_nx_config.py").read_text(encoding="utf-8")
-assert 'ImageFont.truetype("DejaVuSans.ttf",size)' in renderer
+assert "from font_compat import load_font" in renderer
+assert "f=load_font(size, bold=False)" in renderer
 assert c["tPath"]["font"]=="Segoe24_MenuItems"
 print("PASS: 24px breadcrumb, arrow-free rows and accented preview labels supported")
 
