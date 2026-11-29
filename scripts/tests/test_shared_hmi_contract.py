@@ -16,21 +16,40 @@ assert '#include "../../../shared/hmi/HmiUdpProtocol.cpp"' in read("src/Core/Hmi
 assert '#include "../../../../shared/hmi/HmiUdpProtocol.cpp"' in read(
     "NextionRemoteDisplay/src/Core/Hmi/HmiUdpProtocol.cpp")
 
-# Every wire-facing HMI event/driver type has ONE authoritative header.
-# Target-specific includes resolve their own IHmi/ConfigMenuModel, while the
-# shared header contains common enums, state bits, events and driver ABI.
+# Each target continues to include its own compact forwarding header,
+# but shared/hmi/ owns events, wire protocol and view declarations.
 assert '#include "../../../../shared/hmi/HmiDriverTypes.h"' in read(
     "src/Modules/HMIModule/Drivers/HmiDriverTypes.h")
 assert '#include "../../../../../shared/hmi/HmiDriverTypes.h"' in read(
     "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/HmiDriverTypes.h")
 shared_types = read("shared/hmi/HmiDriverTypes.h")
-assert '#include "HmiCommandIds.h"' in shared_types
+assert '#include "HmiEventTypes.h"' in shared_types
 assert '"Core/Services/IHmi.h"' in shared_types
 assert '"Modules/HMIModule/ConfigMenuModel.h"' in shared_types
 assert "class IHmiDriver" in shared_types
-assert "enum class HmiEventType" in shared_types
-assert "HMI_HOME_STATE_WINTER_MODE = 6" in shared_types
-assert "HMI_HOME_ALARM_PSI = 5" in shared_types
+
+events = read("shared/hmi/HmiEventTypes.h")
+assert '#include "HmiCommandIds.h"' in events
+assert "enum class HmiEventType" in events
+assert "HMI_HOME_STATE_WINTER_MODE = 6" in events
+assert "HMI_HOME_ALARM_PSI = 5" in events
+assert "struct HmiEvent" in events
+
+config_view = read("shared/hmi/HmiViews/ConfigMenuView.h")
+assert "struct ConfigMenuRowViewTemplate" in config_view
+assert "struct ConfigMenuViewTemplate" in config_view
+assert "char key[KeyCapacity]{};" in config_view
+assert "ConfigMenuRowViewTemplate<KeyCapacity> rows[6]{};" in config_view
+assert "using ConfigMenuView = ConfigMenuViewTemplate<64>;" in read(
+    "src/Modules/HMIModule/ConfigMenuModel.h")
+assert "using ConfigMenuView = ConfigMenuViewTemplate<28>;" in read(
+    "NextionRemoteDisplay/src/Modules/HMIModule/ConfigMenuModel.h")
+assert "RowsPerPage = 6;" in read("src/Modules/HMIModule/ConfigMenuModel.h")
+assert "RowsPerPage = 6;" in read("NextionRemoteDisplay/src/Modules/HMIModule/ConfigMenuModel.h")
+for model in ("src/Modules/HMIModule/ConfigMenuModel.h",
+              "NextionRemoteDisplay/src/Modules/HMIModule/ConfigMenuModel.h"):
+    assert "struct ConfigMenuView {" not in read(model)
+    assert "struct ConfigMenuRowView {" not in read(model)
 # Adapter headers must contain no local enum/struct/class definitions.
 for stub in (
     "src/Modules/HMIModule/Drivers/HmiDriverTypes.h",
@@ -41,10 +60,16 @@ for stub in (
     assert "struct HmiEvent" not in body
 
 protocol = read("shared/hmi/HmiUdpProtocol.h")
-assert "HMI_UDP_VERSION = 7;" in protocol
-assert "HMI_UDP_PORT = 42110;" in protocol
-assert "HMI_UDP_MAX_PACKET = 512;" in protocol
-assert "ConfigViewSnapshot = 34" in protocol
+wire = read("shared/hmi/HmiWireTypes.h")
+assert '#include "HmiWireTypes.h"' in protocol
+assert "HMI_UDP_VERSION = 7;" in wire
+assert "HMI_UDP_PORT = 42110;" in wire
+assert "HMI_UDP_MAX_PACKET = 512;" in wire
+assert "HMI_UDP_CONFIG_SNAPSHOT_ROWS = 6;" in wire
+assert "ConfigViewSnapshot = 34" in wire
+assert "sizeof(HmiUdpHeader) == 13" in wire
+assert "sizeof(HmiUdpConfigViewSnapshotPayload) == 345" in wire
+assert "struct HmiUdpHeader {" not in protocol
 
 remote = read("NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp")
 client = read("NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp")
@@ -76,7 +101,24 @@ assert "HmiDisplayIdentity" in read("shared/hmi/NextionDisplayIdentity.h")
 cpp = r"""
 #include "HmiCommandIds.h"
 #include "NextionDisplayIdentity.h"
+#include "HmiEventTypes.h"
+#include "HmiWireTypes.h"
+#include "HmiViews/ConfigMenuView.h"
 #include <string.h>
+#include <stddef.h>
+
+using FlowView = ConfigMenuViewTemplate<64>;
+using RemoteView = ConfigMenuViewTemplate<28>;
+static_assert(sizeof(((ConfigMenuRowViewTemplate<64>*)nullptr)->key) == 64, "S3 key capacity changed");
+static_assert(sizeof(((ConfigMenuRowViewTemplate<28>*)nullptr)->key) == 28, "Remote key capacity changed");
+static_assert(sizeof(((FlowView*)nullptr)->rows) / sizeof(ConfigMenuRowViewTemplate<64>) == 6, "S3 row count changed");
+static_assert(sizeof(((RemoteView*)nullptr)->rows) / sizeof(ConfigMenuRowViewTemplate<28>) == 6, "Remote row count changed");
+static_assert(sizeof(HmiUdpHeader) == 13, "UDP header ABI changed");
+static_assert(sizeof(HmiUdpConfigRowPayload) == 52, "UDP row ABI changed");
+static_assert(sizeof(HmiUdpConfigViewSnapshotPayload) == 345, "UDP view ABI changed");
+static_assert(HMI_UDP_VERSION == 7 && HMI_UDP_CONFIG_SNAPSHOT_ROWS == 6, "UDP version/row count changed");
+static_assert(HMI_HOME_STATE_WINTER_MODE == 6, "Home state wire contract changed");
+static_assert((uint8_t)HmiEventType::DisplayWake == 17, "HMI event IDs changed");
 
 static_assert((uint8_t)HmiCommandId::HomeOperatingModeSet == 2, "wrong command 2");
 static_assert((uint8_t)HmiCommandId::HomeOperatingModeCycle == 5, "wrong command 5");
@@ -119,5 +161,6 @@ with tempfile.TemporaryDirectory(prefix="flowio-shared-hmi-") as directory:
         check=True, cwd=ROOT,
     )
     subprocess.run([str(binary)], check=True, cwd=ROOT)
-print("PASS: common HMI wire v7, stable command IDs, ESP32/ESP32-S3 identity parser")
+print("PASS: common HMI wire v7 binary layout, event IDs, 64/28-byte view keys")
+print("PASS: ESP32/ESP32-S3 Nextion identity parser")
 print("PASS: v6 legacy mode mapping; v7 3.5 hotspots gated by model identity")

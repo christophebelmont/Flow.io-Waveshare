@@ -130,3 +130,19 @@ respective firmware sources. Do not copy one over the other.
 
 The `scripts/tests/test_shared_hmi_contract.py` regression gate checks
 forwarding headers and critical UDP wire constants in CI.
+
+## Shared HMI header modules (2026-11-29)
+
+The common headers are split by responsibility:
+`shared/hmi/HmiEventTypes.h` owns command events, home fields, state/alarm
+bits; `HmiWireTypes.h` owns the UDP v7 packed structures and fixed numeric
+wire IDs; `HmiViews/ConfigMenuView.h` owns configuration view models; and
+`HmiDriverTypes.h` owns the driver interface. `HmiUdpProtocol.h` remains
+the original public API and includes the new wire definition header.
+
+`ConfigMenuModel.h` is still different between both targets: its shared
+view is parameterized for **64-byte keys on the S3** and **28-byte keys on
+RemoteDisplay**. Their existing class implementations, capacities and
+update APIs are intentionally left separate. The UDP v7 packet size and
+six-row payload remain binary-compatible; regression tests compile host-side
+C++ assertions and CI compiles both ESP32 firmwares.

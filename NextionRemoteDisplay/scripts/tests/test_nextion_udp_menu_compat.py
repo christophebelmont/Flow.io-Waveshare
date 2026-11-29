@@ -6,7 +6,9 @@ ROOT = Path(__file__).resolve().parents[2]
 def src(p): return (ROOT / p).read_text(encoding="utf-8")
 driver = src("src/Modules/HMIModule/Drivers/NextionDriver.cpp")
 client = src("src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp")
-protocol = src("../shared/hmi/HmiUdpProtocol.h")
+protocol = src("../shared/hmi/HmiWireTypes.h")
+protocol_api = src("../shared/hmi/HmiUdpProtocol.h")
+assert '#include "HmiWireTypes.h"' in protocol_api
 models = src("src/Modules/HMIModule/ConfigMenuModel.h")
 config = src("../platformio.ini")
 assert 'strcmp(displayVersion_, "7.0.0") == 0' in driver
@@ -28,7 +30,7 @@ assert "return emitted || restoreContext;" in driver
 assert "HMI_UDP_VERSION = 7;" in protocol
 assert "HMI_UDP_PORT = 42110;" in protocol
 assert "HMI_UDP_MAX_PACKET = 512;" in protocol
-assert "HMI_UDP_CONFIG_SNAPSHOT_ROWS = ConfigMenuModel::RowsPerPage" in protocol
+assert "HMI_UDP_CONFIG_SNAPSHOT_ROWS = 6;" in protocol
 assert "ConfigViewSnapshot = 34" in protocol
 assert "RowsPerPage = 6;" in models
 assert "configView_.contextRef = p->contextRef;" in client
