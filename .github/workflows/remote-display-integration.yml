@@ -22,7 +22,7 @@ jobs:
       - name: Validate remote Nextion UART/UDP compatibility
         run: python NextionRemoteDisplay/scripts/tests/test_nextion_udp_menu_compat.py
       - name: Install PlatformIO
-        run: python -m pip install 'platformio>=6.2,<7'
+        run: python -m pip install 'pioarduino==6.2.0'
       - name: Compile independent ESP32 firmware
         run: pio run -e NextionRemoteDisplay
       - name: Check that the RemoteDisplay build did not downgrade Core
@@ -48,6 +48,6 @@ jobs:
       - name: Validate shared HMI protocol
         run: python scripts/tests/test_shared_hmi_contract.py
       - name: Install PlatformIO
-        run: python -m pip install 'platformio>=6.2,<7'
+        run: python -m pip install 'pioarduino==6.2.0'
       - name: Compile Waveshare ESP32-S3 firmware (without Nextion assets)
         run: pio run -e Flowio-waveshare-esp32-s3 -t buildprog

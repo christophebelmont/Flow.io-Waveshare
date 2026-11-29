@@ -40,7 +40,7 @@ jobs:
       - name: Generate the Web tree once and validate Nextion C++/MQTT/HA parity
         run: python scripts/tests/test_hmi_config_hierarchy.py
       - name: Install PlatformIO with pinned firmware environment
-        run: python -m pip install 'platformio>=6.2,<7'
+        run: python -m pip install 'pioarduino==6.2.0'
       - name: Compile real Flow.io ESP32-S3 firmware
         run: pio run -e Flowio-waveshare-esp32-s3
       - name: Confirm compiled firmware exists

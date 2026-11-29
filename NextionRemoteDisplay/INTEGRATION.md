@@ -64,3 +64,7 @@ partition table, UART pins, and independently exported binary remain unchanged.
 The CI builds RemoteDisplay **then Flow.io ESP32-S3 in the same runner** to catch
 any renewed Core downgrade. When updating a local machine affected by the old
 platform, repair the existing Core once; do not install a second CLI.
+
+The CI pins the **single** `pioarduino==6.2.0` Core distribution, not a simultaneous
+installation of `platformio`, `pioarduino` and `pioarduino-core`. This prevents
+older Core packages from overriding the `pio` entry point in a shared penv.
