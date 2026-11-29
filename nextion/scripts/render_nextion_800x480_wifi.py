@@ -53,8 +53,10 @@ def frame(background: Image.Image, level: int) -> Image.Image:
 def build(source: Path, preview: Path | None = None) -> Path:
     picture_dir = source / "pictures"
     bg = Image.open(picture_dir / BG_NAME).convert("RGB")
-    if bg.size != (800, 480):
-        raise ValueError(f"expected original 800x480 Home background; got {bg.size}")
+    # The archived native Home wallpaper is deliberately 799x480 even
+    # though its page is 800x480; do not resize it or touch its pixels.
+    if bg.size not in ((799, 480), (800, 480)):
+        raise ValueError(f"expected original 799/800x480 Home wallpaper; got {bg.size}")
     atlas = Image.new("RGB", (W*5, H))
     for level in range(5):
         atlas.paste(frame(bg, level), (level*W, 0))
@@ -64,7 +66,8 @@ def build(source: Path, preview: Path | None = None) -> Path:
     if preview is not None:
         preview.parent.mkdir(parents=True, exist_ok=True)
         # 800x480 Home screenshot-level preview: show all five levels side by side.
-        base = bg.copy()
+        base = Image.new("RGB", (800, 480), (0, 0, 0))
+        base.paste(bg, (0, 0))
         montage = Image.new("RGB", (800*5, 480))
         for level in range(5):
             page = base.copy()
