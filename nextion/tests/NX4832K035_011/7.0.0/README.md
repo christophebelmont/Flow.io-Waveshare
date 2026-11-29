@@ -333,3 +333,21 @@ Les quatre positions d'impulsion restent orientées doseuse → jauge.
   changement entre les sprites de pompe et de cadran.
 - Les positions, dimensions, valeurs, boutons, zones tactiles et
   contenus du firmware/UDP ne sont pas modifiés.
+
+
+### Référence visuelle et sens du rotor pH — 29 novembre 2026
+
+- Retouche du tracé d'injection **uniquement** pour reproduire les deux
+  tuyaux arrondis du visuel approuvé : sous la mini-pompe (pH x30 / ORP
+  x450), petite descente verticale, U souple vers le bord extérieur
+  (minimum environ y307), puis montée quasi droite et une courbe finale
+  vers la jauge. Les tuyaux verticaux de sortie (pH x48 / ORP x432)
+  et les éléments graphiques voisins sont inchangés.
+- **Seule la mini-pompe pH inverse sa rotation** : angles du rotor
+  `0°, -30°, -60°, -90°` au lieu de `0°, +30°, +60°, +90°`.
+  La mini-pompe ORP conserve rigoureusement le sens d'origine.
+- Les quatre positions du flux vont toujours de la mini-doseuse vers
+  la jauge, les bits réels d'injection et le timer 300 ms restent identiques,
+  sans nouveaux sprites ni changement UART/UDP/ESP32.
+- Validation par simulation des phases pH/ORP, tracé des impulsions,
+  vrais PNG/atlas 480×320 et compilation HMI/TFT.

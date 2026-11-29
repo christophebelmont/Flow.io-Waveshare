@@ -71,6 +71,10 @@ assert 'printh 23 03 60 09 01' in event('m1.down')
 # compiled 812x676 atlas by test_nextion_turbine_3d.py (Pillow available).
 assert 'for phase in range(DOSER_FRAMES):' in (ROOT/'nextion/scripts/render_nx_home.py').read_text()
 assert 'for blade in range(3):' in drawing
+assert 'angle=rotor_angle(kind,phase)' in drawing
+assert "rotation_sign = -1 if kind=='pH' else 1" in drawing
+assert 'def rotor_angle(kind, phase):' in drawing
+assert 'angle=0 if phase==0 else (phase-1)*math.pi/6' not in drawing
 assert 'def draw_hose(d, path, kind, bright=False):' in drawing
 assert 'def hose_curve(kind):' in drawing
 assert 'def hose_tile_path(kind, screen_x, screen_y):' in drawing
@@ -81,7 +85,7 @@ assert 'if phase:' not in drawing
 pulses=static_constant(drawing,'HOSE_PULSES')
 assert len(pulses)==4
 assert [p[1] for p in pulses]==[286,250,231,217]
-assert [p[0] for p in pulses]==[6,7,18,26]
+assert [p[0] for p in pulses]==[8,8,18,26]
 assert all(pulses[i][1]>pulses[i+1][1] for i in range(3))
 assert all(0<=x<60 for x,y in pulses)
 assert 'xpic 12,211,32,26,12,164,HomeGaugepic' in inject
@@ -104,15 +108,16 @@ home=(ROOT/'nextion/scripts/render_nx_home.py').read_text(encoding='utf-8')
 assert "('pH', DOSER_X_LEFT+48),('ORP',DOSER_X_RIGHT+12)" in home
 assert 'draw_hose(d,[(x,292),(x,325)],kind)' in home
 nodes=static_constant(drawing,'HOSE_NODES')
-assert nodes[0:2]==((30,295),(30,304))   # starts under the pump, down 9px
-assert nodes[3]==(20,309) and nodes[6]==(6,295)  # single rounded U
-assert max(y for x,y in nodes)==309
-assert all(nodes[i][1]>=nodes[i+1][1] for i in range(3,len(nodes)-1)), "multiple zigzags"
+assert nodes[0:2]==((30,295),(30,299))  # outlet points DOWN
+assert nodes[4]==(20,307) and nodes[7]==(8,298)  # single broad rounded U
+assert max(y for x,y in nodes)==307
+assert all(nodes[i][1]>=nodes[i+1][1] for i in range(4,len(nodes)-1)), "multiple zigzags"
 # Tube rises along the side without lateral S-bends after the U.
-assert all(5<=x<=35 for x,y in nodes)
-assert [(x,y) for x,y in nodes[6:10]]==[(6,295),(6,286),(6,270),(6,252)]
+assert all(7<=x<=35 for x,y in nodes)
+assert [(x,y) for x,y in nodes[7:11]]==[(8,298),(8,289),(8,272),(8,252)]
 assert nodes[-1]==(35,213)
 assert 'edge_x=(cx-18)' not in drawing  # remove the old lateral 3rd fitting
 assert 'for offset in (-9,9):' in drawing  # exactly 2 underside fittings
 assert 'for kind in (\'pH\',\'ORP\'):' in home
-print('PASS: exactly two underside pipes per pump: pH x30/48 and ORP x450/432; first tube bends back upward')
+print('PASS: reference-matched U-shaped pipes with two underside ports (pH x30/48, ORP x450/432)')
+print('PASS: only pH rotor direction reversed; ORP original direction retained')

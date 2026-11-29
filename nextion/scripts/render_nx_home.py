@@ -216,8 +216,9 @@ def make_background():
     # EXACTLY TWO tubes leave the BOTTOM of each pump (never its top):
     # (1) vertical suction hose at pH x48 / ORP x432 clips through
     #     row 319 (path extends beyond frame to keep the edge fully lit);
-    # (2) injection hose at pH x30 / ORP x450 drops first to y304,
-    #     curls in a rounded U at y309, then rises in ONE smooth bend.
+    # (2) injection hose at pH x30 / ORP x450 drops first to y299,
+    #     curls in a rounded U at y307, then rises in ONE smooth bend,
+    #     just as in the user-approved 1536x1024 reference screenshot.
     # The second path is part of hose_curve(kind) rendered above.
     # Native 60x58 pump xpic covers y238..295, so the 2 connections
     # emerge only beneath the pump and never obscure its rotor or label.

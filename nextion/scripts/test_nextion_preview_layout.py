@@ -60,21 +60,26 @@ assert count(219,52,269,73,lambda r,g,b:g>140 and b>150)>16
 # Render the longest supported 99.9°C, centred below the icon.
 # The strict geometry test checks the real Nextion text widget bounds.
 assert count(191,73,289,104,lambda r,g,b:r>195 and g>195 and b>195)>75
-# The gauge-to-doseur join is a thin diagonally anti-aliased zigzag.
-# Verify visible coloured pixels across three scanlines in a narrow 13px
-# band around the joint, rather than pretending it is a vertical line.
-for cx,kind in ((18,'ph'),(462,'orp')):
+# The approved smooth U hose bends slightly outward at the xpic seam;
+# sample the ACTUAL curve, rather than a retired zigzag's hardcoded x18.
+# This checks continuity in the finished RGB565-like preview at y235/237/239.
+from render_nx_dosers import hose_curve
+for kind in ('pH','ORP'):
+    curve=hose_curve(kind)
     for y in (235,237,239):
+        near=[x for x,yy in curve if abs(yy-y)<0.6]
+        assert near,(kind,y,'no hose node at seam')
+        cx=round(sum(near)/len(near))
         pixels=[im.getpixel((xx,yy))
-                for xx in range(cx-7,cx+8)
+                for xx in range(max(0,cx-5),min(480,cx+6))
                 for yy in range(y-1,y+2)]
-        if kind=='ph':
+        if kind=='pH':
             hits=sum(r>125 and g>75 and b<130 and r>g*1.25
                      for r,g,b in pixels)
         else:
             hits=sum(r>135 and r>g*1.5 and b<145
                      for r,g,b in pixels)
-        assert hits>=2,(kind,y,hits)
+        assert hits>=2,(kind,y,cx,hits)
 # Empty gap under the motor is free of the old outdoor cloud.
 assert count(197,207,225,240,lambda r,g,b:r>200 and g>200 and b>200)<25
 # The top right signal indicator visibly reflects the green strong tier.
@@ -105,13 +110,21 @@ for x in (74,405):
 print("PASS: aligned bold 24px header, centred 3 raised buttons with extra dosing clearance")
 print("PASS: larger water icon and mirrored single rounded injection tubes; no other layout changes")
 
-# At 480x320 each pump has TWO bottom tubes, not one or three:
-# straight suction x48/x432 and curving injection x30/x450.
-for x,kind in ((30,'pH'),(450,'ORP')):
+# At 480x320 each pump has TWO bottom pipes, not one or three:
+# straight suction x48/x432 and curved injection x30/x450. The smooth
+# reference U has two branches at y301/302. Probe its outgoing stem next to
+# the fitting, rather than its dark anti-aliased boundary or the outer return.
+for kind in ('pH','ORP'):
+    pts=hose_curve(kind)
     for y in (301,302):
-        r,g,b=im.getpixel((x,y))
+        xs=[xx for xx,yy in pts if abs(yy-y)<0.6]
+        assert xs,(kind,y,'missing bottom connection')
+        cx=round(max(xs) if kind=='pH' else min(xs))
+        pixels=[im.getpixel((xx,yy)) for xx in range(cx-3,cx+4)
+                for yy in range(y-1,y+2)]
         if kind=='pH':
-            assert r>165 and g>110 and b<100,(kind,x,y,(r,g,b))
+            hits=sum(r>165 and g>110 and b<100 for r,g,b in pixels)
         else:
-            assert r>165 and 40<g<125 and b<120,(kind,x,y,(r,g,b))
-print('PASS: exactly two physically separate underside connections per mini-pump')
+            hits=sum(r>165 and 40<g<125 and b<120 for r,g,b in pixels)
+        assert hits>=2,(kind,cx,y,hits)
+print('PASS: exactly two coloured underside connections per mini-pump')

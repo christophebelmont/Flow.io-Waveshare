@@ -79,20 +79,20 @@ def draw_hose(d, path, kind, bright=False):
     _line(d,path,color,2.7)
 
 
-# Exactly ONE gently rounded injection tube per pump, plus ONE separate
-# straight suction tube in the background. All points below are screen pixels.
-# The injection starts at the pump's UNDERSIDE x30,y295, drops straight to
-# y304, rounds the one large U below the body, then rises beside the body
-# in one clean continuous curve to the gauge. No zigzags or upper fittings.
-# ORP mirrors the whole path about x240: underside outlet x450.
+# Reference drawing: ONE round U-shaped injection tube under each mini-pump.
+# Both ports face DOWN. The outboard injection tube (pH x30, ORP x450)
+# drops, rounds one broad U and rises almost vertically along the OUTSIDE
+# edge of the pump, before arcing smoothly into the gauge at x35/y213.
+# The other port goes straight to the bottom edge (drawn in render_nx_home).
+# These are screen coordinates, mirrored about the middle for ORP.
 HOSE_NODES = (
-    (30,295), (30,304), (27,307), (20,309), (13,307),
-    (8,302), (6,295), (6,286), (6,270), (6,252),
-    (8,243), (14,235), (18,231), (26,217), (35,213),
+    (30,295), (30,299), (29,302), (26,305), (20,307),
+    (14,306), (10,302), (8,298), (8,289), (8,272),
+    (8,252), (9,241), (13,234), (18,231), (26,217), (35,213),
 )
-# Four equally timed 300ms flow positions from PUMP to GAUGE.
-# Ticks 0/1 are in the lower pump sprite, 2/3 in native gauge overlay.
-HOSE_PULSES = ((6,286), (7,250), (18,231), (26,217))
+# Four 300ms flow phases, from the mini-pump UP into the gauge.
+# The x positions follow the smooth actual tube, not the old zigzags.
+HOSE_PULSES = ((8,286), (8,250), (18,231), (26,217))
 
 
 def hose_curve(kind):
@@ -130,6 +130,14 @@ def hose_pulse(kind, phase):
 
 def hose_tile_path(kind, screen_x, screen_y):
     return [(x-screen_x,y-screen_y) for x,y in hose_curve(kind)]
+
+
+def rotor_angle(kind, phase):
+    """pH rotates opposite ORP; the already-correct ORP direction is kept."""
+    if kind not in ('pH','ORP') or not 0 <= phase < DOSER_FRAMES:
+        raise ValueError((kind,phase))
+    rotation_sign = -1 if kind=='pH' else 1
+    return 0 if phase==0 else rotation_sign*(phase-1)*math.pi/6
 
 
 def _tube_path(d, side, col, bright=False):
@@ -172,7 +180,7 @@ def _paint_pump(base: Image.Image, kind: str, phase: int):
             _ellipse(d,(cx+dx-1.6,31+dy-1.6,cx+dx+1.6,31+dy+1.6),
                      (222,191,134),(59,72,83),0.6)
     # Distinct three-leaf rotor positions with a small steel core.
-    angle=0 if phase==0 else (phase-1)*math.pi/6
+    angle=rotor_angle(kind,phase)
     for blade in range(3):
         t=angle+blade*2*math.pi/3-math.pi/2
         bx=cx+5.9*math.cos(t);by=31+5.9*math.sin(t)

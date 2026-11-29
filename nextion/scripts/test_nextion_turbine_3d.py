@@ -4,6 +4,9 @@ from pathlib import Path
 import argparse,hashlib,math
 from PIL import Image
 ROOT=Path(__file__).resolve().parents[2]
+import sys
+sys.path.insert(0,str(ROOT/'nextion/scripts'))
+from render_nx_dosers import rotor_angle, hose_curve, hose_pulse
 p=argparse.ArgumentParser()
 p.add_argument("--atlas",type=Path,default=ROOT/"nextion/tests/NX4832K035_011/7.0.0/source/pictures/picture-0003.png")
 atlas=Image.open(p.parse_args().atlas).convert("RGB")
@@ -69,7 +72,7 @@ for left in (0,300):
 for left in (0,300):
     frames=[atlas.crop((left+i*60,618,left+(i+1)*60,676))
             for i in range(5)]
-    for phase,(x,y) in enumerate(((6,48),(7,12)),start=1):
+    for phase,(x,y) in enumerate(((8,48),(8,12)),start=1):
         cx=round(60-x) if left==300 else round(x)
         cy=round(y)
         frame=frames[phase]
@@ -106,11 +109,39 @@ print('PASS: pH and ORP bottom outlets visible through the bottom RGB565 row')
 
 # The second tube is NOT coming out of the pump top or its side: it emerges
 # from the separate underside collar, continues DOWN, then U-turns upwards.
-for x,kind in ((30,'pH'),(450,'ORP')):
+for kind in ('pH','ORP'):
+    pts=hose_curve(kind)
     for y in (301,302):
-        r,g,b=atlas.getpixel((x,190+y))
+        # The curved U has both descending and ascending branches at y301:
+        # check the descending one directly below each actual pump collar.
+        xs=[xx for xx,yy in pts if abs(yy-y)<0.6]
+        assert xs,(kind,y,'missing pump outlet')
+        cx=round(max(xs) if kind=='pH' else min(xs))
+        pixels=[atlas.getpixel((xx,190+yy)) for xx in range(cx-3,cx+4)
+                for yy in range(y-1,y+2)]
         if kind=='pH':
-            assert r>165 and g>110 and b<100,(kind,x,y,(r,g,b))
+            hits=sum(r>165 and g>110 and b<100 for r,g,b in pixels)
         else:
-            assert r>165 and 40<g<125 and b<120,(kind,x,y,(r,g,b))
+            hits=sum(r>165 and 40<g<125 and b<120 for r,g,b in pixels)
+        assert hits>=2,(kind,cx,y,hits)
 print('PASS: rounded single injection tubes leave the underside, dip, U-turn then rise')
+
+# Pixel frames change, but their phase ANGLES must be in opposite senses:
+# pH clockwise/counterclockwise reversal requested, ORP unchanged.
+assert rotor_angle('pH',0)==rotor_angle('ORP',0)==0
+for phase in (1,2,3,4):
+    assert math.isclose(rotor_angle('pH',phase),
+                        -(phase-1)*math.pi/6,abs_tol=1e-10)
+    assert math.isclose(rotor_angle('ORP',phase),
+                         (phase-1)*math.pi/6,abs_tol=1e-10)
+# The enlarged reference's two tubes follow a single outward U: no zigzag,
+# and the 4 particle positions stay near the continuous curve.
+for kind in ('pH','ORP'):
+    route=hose_curve(kind)
+    assert len(route)>100
+    for phase in range(1,5):
+        x,y=hose_pulse(kind,phase)
+        minimum=min(math.hypot(x-px,y-py) for px,py in route)
+        assert minimum<3.2,(kind,phase,minimum)
+print('PASS: pH rotor direction reversed; ORP keeps its original rotation sign')
+print('PASS: all four pulse centres follow the smooth reference U-shaped tubes')
