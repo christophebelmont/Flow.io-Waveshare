@@ -14,7 +14,7 @@ SRC = ROOT / "nextion/tests/NX4832K035_011/7.0.0/source"
 app = tomllib.loads((SRC / "app.toml").read_text(encoding="utf-8"))
 program = (SRC / "program.nx").read_text(encoding="utf-8")
 pictures = app["pictures"]
-expected = [f"picture-{i:04d}" for i in range(59)]
+expected = [f"picture-{i:04d}" for i in range(62)]
 assert pictures == expected, "Nextion picture order changed"
 found = sorted(p.stem for p in (SRC / "pictures").glob("picture-*.png"))
 assert found == expected[:24], "original 24 source pictures changed"
@@ -54,6 +54,9 @@ assert '"picture-0005"' in date, "date/time page still uses picture 0005"
 assert '"picture-0025"' not in board
 assert '"picture-0031"' in sw and '"picture-0032"' in sw
 assert (SRC / "pictures/picture-0005.png").is_file()
+reboot = (SRC / "pages/pageReboot.page.toml").read_text(encoding="utf-8")
+assert '"picture-0059"' in reboot and '"picture-0060"' in reboot and '"picture-0061"' in reboot
+assert (ROOT / "nextion/scripts/render_nx_reboot.py").is_file()
 print("PASS: original 24 source images plus 18 build-time 3D switch sprites")
 print("PASS: Home, PSI/LED, keypad, date/time, switches IDs preserved")
 print("PASS: no dangling named picture references across 9 HMI pages")

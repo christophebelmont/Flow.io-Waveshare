@@ -5,20 +5,24 @@ x = 0
 y = 0
 w = 480
 h = 320
-sta = 0
+sta = 2
+pic = "picture-0059"
+bco = "#041225"
 
 [[component]]
 name = "t0"
 type = "text"
 x = 110
-y = 79
+y = 98
 w = 261
-h = 123
-style = 1
-borderc = "#0086b5"
+h = 76
+sta = 0
+style = 0
 font = "SegoeUI_59_Keypad"
-bco = "#f74d39"
+bco = "#071c30"
 pco = "#ffffff"
+xcen = 1
+ycen = 1
 txt = ""
 
 [[component]]
@@ -40,27 +44,33 @@ en = 0
 [[component]]
 name = "bCancel"
 type = "button"
-x = 176
-y = 209
-w = 136
-h = 40
+x = 148
+y = 228
+w = 184
+h = 64
+sta = 2
 style = 0
 font = "SegoeB_28"
-pic = "picture-0000"
-bco = "#f74d39"
-pic2 = "picture-0000"
+pic = "picture-0060"
+bco = "#041225"
+pic2 = "picture-0061"
+bco2 = "#041225"
 pco = "#ffffff"
-txt = "Annuler"
+pco2 = "#ffffff"
+txt = ""
 
 [[component]]
 name = "t1"
 type = "text"
 x = 110
-y = 85
-w = 259
-h = 30
+y = 175
+w = 260
+h = 24
+sta = 0
 font = "Segoe24_MenuItems"
-bco = "#f74d39"
-pco = "#ffffff"
+bco = "#071c30"
+pco = "#a0def6"
+xcen = 1
+ycen = 1
 txt = "Initialisation"
 txt_maxl = 30
