@@ -59,10 +59,10 @@ def render_pages(source: Path, output: Path, prefix: str) -> dict[str, Path]:
 
 
 def check_code_unchanged(legacy_source: Path, rebuilt_source: Path, output: Path) -> None:
-    """Verify every native event is identical EXCEPT the exact Home Wi-Fi patch.
+    """Verify all native events except approved Wi-Fi and dummy-overlap repairs.
 
-    This narrow exception is deliberately explicit: do not normalize all of
-    pageHome or accidentally hide changes to buttons/alarms/serial commands.
+    Each exception is explicit: never silently normalize buttons, alarms or
+    serial commands.
     """
     before = {p.relative_to(legacy_source): p.read_bytes()
               for p in legacy_source.rglob("*.nx")}
@@ -70,9 +70,32 @@ def check_code_unchanged(legacy_source: Path, rebuilt_source: Path, output: Path
              for p in rebuilt_source.rglob("*.nx")}
     keys = sorted(set(before) | set(after))
     home = Path("pages/pageHome.nx")
+    cfg = Path("pages/pageCfgMenu.nx")
+    alarms = Path("pages/pageAlarms.nx")
     differing = [str(key) for key in keys if before.get(key) != after.get(key)]
-    if not keys or set(differing) - {str(home)}:
-        raise ValueError(f"Native program/page code altered outside pageHome Wi-Fi: {differing}")
+    permitted = {str(home), str(cfg), str(alarms)}
+    if not keys or set(differing) - permitted:
+        raise ValueError(f"Native program/page code altered outside approved pages: {differing}")
+    # Six obsolete dummy-button directives must be the ONLY differences in
+    # these two page event files. Navigation events/printh bytes stay intact.
+    removals = {
+        cfg: ("  tsw bDummy1,0\n", "  tsw bDummy2,0\n", "  tsw bDummy3,0\n"),
+        alarms: ("  tsw bDummy1,0\n", "  tsw bDummy2,0\n", "  vis bDummy3,0\n"),
+    }
+    for page, commands in removals.items():
+        if page not in before or page not in after:
+            raise ValueError(f"missing Nextion page event source {page}")
+        expected = before[page].decode("utf-8")
+        for command in commands:
+            if expected.count(command) != 1:
+                raise ValueError(f"unexpected original dummy command {page}: {command!r}")
+            expected = expected.replace(command, "", 1)
+        actual = after[page].decode("utf-8")
+        if expected != actual:
+            raise ValueError(f"unapproved page event change (not only obsolete dummies): {page}")
+        for event in ("on bPrev.up:", "on bNext.up:", "on bBack.up:"):
+            if event not in actual:
+                raise ValueError(f"navigation event missing from {page}: {event}")
     if home not in before or home not in after:
         raise ValueError("the shared 800x480 pageHome event file is missing")
     old = before[home].decode("utf-8")
@@ -117,12 +140,13 @@ def check_code_unchanged(legacy_source: Path, rebuilt_source: Path, output: Path
         "code_byte_identical": not differing,
         "unrelated_code_byte_identical": True,
         "home_wifi_rssi_change_verified": True,
+        "no_overlap_dummy_removal_verified": True,
         "different_files": differing,
-        "scope": "all native .nx files: Home Wi-Fi patch is the only permitted change",
+        "scope": "all native .nx files: Home Wi-Fi and six obsolete dummy-button commands only",
     }
     (output / "source-code-identity.json").write_text(
         json.dumps(report, indent=2), encoding="utf-8")
-    print(f"[SOURCE] PASS: {len(keys)} .nx files verified; only exact Home Wi-Fi patch changed",
+    print(f"[SOURCE] PASS: {len(keys)} .nx files; exact Home Wi-Fi + 6 dummy directives only",
           flush=True)
 
 
