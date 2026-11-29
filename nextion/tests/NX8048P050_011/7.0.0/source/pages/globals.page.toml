@@ -27,7 +27,7 @@ name = "vaVersion"
 type = "variable"
 vscope = 1
 sta = 1
-txt = "6.0.0"
+txt = "7.0.0"
 txt_maxl = 8
 val = 1
 
