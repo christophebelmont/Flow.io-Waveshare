@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+"""Render every 800x480 HMI page using nxwright's actual headless simulator.
+
+Produces native PNGs of the unchanged 6.0 reference and reconstructed 7.0
+plus per-page pixel comparisons. This is a simulator screenshot, not a photograph
+of a real display or a replacement for a Nextion physical touch test.
+"""
+from __future__ import annotations
+
+import argparse
+from io import BytesIO
+import json
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+import tomllib
+
+from PIL import Image, ImageChops
+from nxwright.mcp_server.headless import HeadlessSimulation
+
+
+def extract(nxwright: Path, hmi: Path, target: Path) -> None:
+    print(f"[PREVIEW] Extracting {hmi.name}", flush=True)
+    subprocess.run([str(nxwright), "extract", str(hmi), str(target)], check=True)
+
+
+def get_pages(source: Path) -> list[str]:
+    app = tomllib.loads((source / "app.toml").read_text(encoding="utf-8"))
+    pages = app.get("pages", [])
+    if not pages or not isinstance(pages, list) or not all(isinstance(p, str) for p in pages):
+        raise ValueError(f"{source}: app.toml has no valid pages list")
+    return pages
+
+
+def render_pages(source: Path, output: Path, prefix: str) -> dict[str, Path]:
+    output.mkdir(parents=True, exist_ok=True)
+    rendered = {}
+    for page in get_pages(source):
+        if not re.fullmatch(r"[a-zA-Z0-9_-]+", page):
+            raise ValueError(f"unsafe page name {page!r}")
+        simulator = HeadlessSimulation(source, page=page)
+        try:
+            screenshot = simulator.screen(picture=True)
+            data = screenshot.get("png")
+            if screenshot.get("page") != page or not isinstance(data, bytes):
+                raise ValueError(f"{page}: no PNG or wrong page from simulator")
+            image = Image.open(BytesIO(data))
+            image.load()
+            if image.size != (800, 480):
+                raise ValueError(f"{page}: PNG {image.size} instead of 800x480")
+            path = output / f"{prefix}-{page}.png"
+            path.write_bytes(data)
+            rendered[page] = path
+            print(f"[PREVIEW] {path.name}: {image.width}x{image.height}", flush=True)
+        finally:
+            simulator.stop()
+    return rendered
+
+
+def compare(reference: dict[str, Path], rebuilt: dict[str, Path], output: Path) -> bool:
+    if reference.keys() != rebuilt.keys():
+        raise ValueError(f"page lists differ: 6.0={list(reference)} 7.0={list(rebuilt)}")
+    records = []
+    unchanged = True
+    for page in reference:
+        with Image.open(reference[page]) as a, Image.open(rebuilt[page]) as b:
+            a = a.convert("RGB")
+            b = b.convert("RGB")
+            diff = ImageChops.difference(a, b)
+            different = diff.getbbox() is not None
+            if different:
+                unchanged = False
+                diff.save(output / f"diff-{page}.png")
+            records.append({
+                "page": page,
+                "reference": reference[page].name,
+                "rebuilt": rebuilt[page].name,
+                "same_pixels": not different,
+            })
+            print(f"[COMPARE] {page}: {'DIFFERENT' if different else 'IDENTICAL'}", flush=True)
+    result = {"source": "historical shared 6.0.0 HMI",
+              "target": "one shared 7.0.0 HMI + two model-specific 7.0.0 TFTs",
+              "renderer": "nxwright HeadlessSimulation",
+              "size": [800, 480],
+              "no_graphical_change_confirmed_in_simulation": unchanged,
+              "pages": records}
+    (output / "comparison.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
+    (output / "comparison.md").write_text(
+        "# Nextion 5/7-inch shared HMI — simulator PNG comparison\n\n"
+        "The PNGs come from nxwright's headless simulation of extracted HMI projects "
+        "(800×480), not from an actual screen; hardware display/touch validation remains pending.\n\n"
+        "| Page | 6.0 vs 7.0 pixels |\n| --- | --- |\n"
+        + "".join(f"| {r['page']} | {'identical' if r['same_pixels'] else 'DIFFERENT'} |\n"
+                  for r in records)
+        + "\n"
+        + ("PASS: all pages are pixel-identical in simulation.\n" if unchanged
+           else "FAIL: visual differences require review before promotion.\n"),
+        encoding="utf-8",
+    )
+    return unchanged
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--nxwright", required=True, type=Path)
+    parser.add_argument("--legacy-hmi", required=True, type=Path)
+    parser.add_argument("--rebuilt-hmi", required=True, type=Path)
+    parser.add_argument("--output", required=True, type=Path)
+    args = parser.parse_args()
+    args.output.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="nextion-800x480-preview-") as temporary:
+        root = Path(temporary)
+        legacy, rebuilt = root / "legacy", root / "rebuilt"
+        extract(args.nxwright, args.legacy_hmi.resolve(), legacy)
+        extract(args.nxwright, args.rebuilt_hmi.resolve(), rebuilt)
+        before = render_pages(legacy, args.output / "6.0.0", "6.0.0")
+        after = render_pages(rebuilt, args.output / "7.0.0", "7.0.0")
+        if not compare(before, after, args.output):
+            parser.exit(2, "ERROR: PNGs differ; do not promote 7.0 to dev or OTA\n")
+
+
+if __name__ == "__main__":
+    main()
