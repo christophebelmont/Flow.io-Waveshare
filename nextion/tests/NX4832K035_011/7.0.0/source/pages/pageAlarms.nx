@@ -8,6 +8,7 @@ on pageAlarms.load:
   {
     printh 23 02 50 0B
   }
+  vaCfgEdit.val=0
   vis tL0,0
   vis tL1,0
   vis tL2,0
@@ -30,16 +31,8 @@ on pageAlarms.load:
 on pageAlarms.unload:
   printh 23 02 51 06
 
-on tPath.up:
-  printh 23 02 51 02
-
 on bHome.down:
-  tmReboot.en=1
-
-on bHome.up:
-  tmReboot.en=0
-  vaRebtCounter.val=0
-  printh 23 02 51 06
+  // Alarm list Home: direct return, no reboot or intermediate menu.
   page pageHome
 
 on tL0.down:
@@ -84,15 +77,32 @@ on bPrev.up:
 on bNext.up:
   printh 23 02 51 04
 
-on tmReboot.timer:
-  vaRebtCounter.val+=1
-  if(vaRebtCounter.val<=bHome.w)
-  {
-    fill bHome.x,bHome.y,vaRebtCounter.val,bHome.h,62307
-  }else
-  {
-    //printh 23 01 43  // Execture arbitrary commands
-    tmReboot.en=0
-    vaRebtCounter.val=0
-    page pageReboot
-  }
+on tV0.down:
+  // An editable alarm status sits above the full-row touch hotspot.
+  // Relay that touch to the original row-selection protocol.
+  printh 23 02 52 00
+
+on tV1.down:
+  // An editable alarm status sits above the full-row touch hotspot.
+  // Relay that touch to the original row-selection protocol.
+  printh 23 02 52 01
+
+on tV2.down:
+  // An editable alarm status sits above the full-row touch hotspot.
+  // Relay that touch to the original row-selection protocol.
+  printh 23 02 52 02
+
+on tV3.down:
+  // An editable alarm status sits above the full-row touch hotspot.
+  // Relay that touch to the original row-selection protocol.
+  printh 23 02 52 03
+
+on tV4.down:
+  // An editable alarm status sits above the full-row touch hotspot.
+  // Relay that touch to the original row-selection protocol.
+  printh 23 02 52 04
+
+on tV5.down:
+  // An editable alarm status sits above the full-row touch hotspot.
+  // Relay that touch to the original row-selection protocol.
+  printh 23 02 52 05

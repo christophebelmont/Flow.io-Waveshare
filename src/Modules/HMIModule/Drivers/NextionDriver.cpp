@@ -229,8 +229,12 @@ bool NextionDriver::showConfigLoading(const char* title)
     }
     ok = sendText_("tPath", path) && ok;
     ok = sendCmd_("vis bHome,0") && ok;
-    ok = sendCmd_("vis bBack,0") && ok;
-    ok = sendCmd_("vis bValid,0") && ok;
+    // The alarm page intentionally has only Home/Prev/Next; do not address
+    // absent Back/Valid controls (Nextion returns errors for missing names).
+    if (!isAlarmPage()) {
+        ok = sendCmd_("vis bBack,0") && ok;
+        ok = sendCmd_("vis bValid,0") && ok;
+    }
     ok = sendCmd_("vis bPrev,0") && ok;
     ok = sendCmd_("vis bNext,0") && ok;
     ok = sendCmd_("vaCtxRef.val=0") && ok;
@@ -728,12 +732,14 @@ bool NextionDriver::renderConfigMenu(const ConfigMenuView& view)
                           view.mode == ConfigMenuMode::Edit ? 1U : 0U);
     (void)sendCmd_("vis bHome,1");
     (void)sendCmdFmt_("tsw bHome,%u", view.canHome ? 1U : 0U);
-    // Keep the 3D Back/Validate icons visible even when unavailable.
-    // Disable touch rather than removing the visual button.
-    (void)sendCmd_("vis bBack,1");
-    (void)sendCmdFmt_("tsw bBack,%u", view.canBack ? 1U : 0U);
-    (void)sendCmd_("vis bValid,1");
-    (void)sendCmdFmt_("tsw bValid,%u", view.canValidate ? 1U : 0U);
+    // Config has Back/Validate. Alarm deliberately has neither; its
+    // bottom bar contains only Home, Prev and Next, like its native HMI.
+    if (!isAlarmPage()) {
+        (void)sendCmd_("vis bBack,1");
+        (void)sendCmdFmt_("tsw bBack,%u", view.canBack ? 1U : 0U);
+        (void)sendCmd_("vis bValid,1");
+        (void)sendCmdFmt_("tsw bValid,%u", view.canValidate ? 1U : 0U);
+    }
     updateConfigPagination_(view);
     (void)sendCmdFmt_("vaCtxRef.val=%lu", (unsigned long)view.contextRef);
 
