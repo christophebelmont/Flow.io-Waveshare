@@ -3,10 +3,12 @@ name: Validate Nextion 5in+7in HMI 7.0 (build and native PNGs)
 on:
   push:
     branches:
+      - dev
       - feature/nextion-800x480-v7-ci-20261129
     paths:
       - '.github/workflows/nextion-800x480-v7-validation.yml'
       - 'nextion/scripts/render_nextion_800x480_previews.py'
+      - 'nextion/scripts/nxwright_p_gauge_compat.py'
       - 'nextion/scripts/build_nextion_800x480.py'
       - 'nextion/scripts/test_nextion_800x480_dual.py'
       - 'nextion/releases/6.0.0/**'
@@ -31,7 +33,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p .pio/nextion-output/800x480/7.0.0
-          python -m py_compile nextion/scripts/build_nextion_800x480.py nextion/scripts/test_nextion_800x480_dual.py nextion/scripts/render_nextion_800x480_previews.py
+          python -m py_compile nextion/scripts/build_nextion_800x480.py nextion/scripts/test_nextion_800x480_dual.py nextion/scripts/render_nextion_800x480_previews.py nextion/scripts/nxwright_p_gauge_compat.py
           python nextion/scripts/test_nextion_800x480_dual.py 2>&1 | tee .pio/nextion-output/800x480/7.0.0/preflight.log
       - name: Install pinned nxwright in isolated virtual environment
         shell: bash
