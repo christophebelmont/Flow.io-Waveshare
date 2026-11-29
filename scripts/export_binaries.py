@@ -5,6 +5,8 @@ import json
 from pathlib import Path
 import re
 import shutil
+import struct
+import subprocess
 import sys
 import zipfile
 
@@ -388,7 +390,29 @@ def _copy_if_exists(src_path, dst_name):
     _update_manifest()
 
 
+def _compile_nextion_for_firmware(source, target, env):
+    """Separate default build target, also run on incremental 'pio run'.
+
+    Reuses the pinned isolated nxwright pipeline. A failed Nextion compile
+    must fail the overall PlatformIO invocation, not publish stale images.
+    The runner compiles first and only then publishes TFT + manifest.
+    """
+    runner = _project_dir() / "nextion" / "scripts" / "run_nextion.py"
+    print("[export_binaries] compiling Nextion HMI/TFT for combined build", flush=True)
+    subprocess.run(
+        [sys.executable, str(runner), "compile"],
+        cwd=str(_project_dir()),
+        check=True,
+    )
+
+
 def _export_nextion_release():
+    """Export all model-specific 7.0.0 TFTs from the shared DEV release.
+
+    DEV is a test branch, so the 5-inch TFT is exported while Christophe's
+    real hardware test remains pending. Firmware always selects a TFT by
+    strictly detected model; never rename or swap a TFT image.
+    """
     version = _resolve_define_version("TFT_FIRMW")
     release_dir = _project_dir() / "nextion" / "releases" / version
     if not release_dir.is_dir():
@@ -397,6 +421,31 @@ def _export_nextion_release():
     tft_files = sorted(release_dir.glob("*.tft"))
     if not tft_files:
         raise RuntimeError(f"aucun artefact TFT dans: {release_dir}")
+    if version == "7.0.0":
+        expected = {
+            "NX4832K035_011": "FlowIO_Nextion_NX4832K035_011-7.0.0.tft",
+            "NX8048P050_011": "FlowIO_Nextion_NX8048P050_011-7.0.0.tft",
+            "NX8048P070_011": "FlowIO_Nextion_NX8048P070_011-7.0.0.tft",
+        }
+        got = {_parse_nextion_filename(p.name)["display_compatibility"]: p.name for p in tft_files}
+        if got != expected or len(tft_files) != 3:
+            raise RuntimeError(f"release Nextion 7.0.0 incomplete: {got}; expected: {expected}")
+        # A filename alone cannot prove that the correct hardware was built.
+        device_ids = {
+            "NX8048P050_011": bytes.fromhex("883d9555"),
+            "NX8048P070_011": bytes.fromhex("a7ba27da"),
+        }
+        for model, device_id in device_ids.items():
+            src = release_dir / expected[model]
+            with src.open("rb") as stream:
+                header = stream.read(0x32)
+            if (len(header) < 0x32
+                    or struct.unpack_from("<HH", header, 0x0c) != (800, 480)
+                    or header[0x2e:0x32] != device_id):
+                raise RuntimeError(f"Nextion 7.0.0 TFT incompatible with {model}")
+            if not 4096 <= src.stat().st_size <= 6 * 1024 * 1024:
+                raise RuntimeError(f"Nextion 7.0.0 TFT invalid/too large: {src.name}")
+
     for src in tft_files:
         parsed = _parse_nextion_filename(src.name)
         if parsed["version"] != version:
@@ -404,7 +453,16 @@ def _export_nextion_release():
                 f"version TFT incohérente pour '{src.name}': {parsed['version']} != {version}"
             )
         dst = _binary_dir() / src.name
-        shutil.copy2(src, dst)
+        # Writing to a temp file prevents a manifest from pointing to a
+        # partially copied TFT. A copy failure is a build failure.
+        temp = dst.with_name(dst.name + ".nextion-tmp")
+        try:
+            shutil.copy2(src, temp)
+            temp.replace(dst)
+        finally:
+            temp.unlink(missing_ok=True)
+        if _sha256(dst) != _sha256(src):
+            raise RuntimeError(f"Nextion TFT SHA mismatch: {src.name}")
         print(f"[export_binaries] copied {src.name} -> {dst.relative_to(_project_dir())}")
     _update_manifest()
 
@@ -418,7 +476,8 @@ def _export_program_bin(source, target, env):
         _copy_if_exists(build_dir / "firmware.bin", f"flowios3-{fw_version}.bin")
         _write_release_package(fw_version)
         _assert_complete_release(fw_version)
-        _export_nextion_release()
+        # TFT is built by the independent default 'nextion' target. Keeping
+        # it separate also handles an incremental build with no ESP32 relink.
 
 
 def _export_spiffs_bin(source, target, env):
@@ -440,5 +499,19 @@ if env.subst("$PIOENV") == _WAVESHARE_ENV:
     release_filesystem = env.DataToBin("$BUILD_DIR/spiffs", "$PROJECT_DATA_DIR")
     env.AlwaysBuild(release_filesystem)
     env.Depends("$BUILD_DIR/${PROGNAME}.bin", release_filesystem)
+
+    # platformio.ini defaults to 'buildprog, nextion'. A separate target
+    # avoids skipping HMI changes when firmware.bin itself is up to date.
+    # An explicit dependency makes the HTTP-release manifest publish last.
+    env.AddCustomTarget(
+        name="nextion",
+        # Ensure firmware/SPIFFS export completes before the final
+        # Nextion manifest is published (also when SCons is parallel).
+        dependencies="$BUILD_DIR/${PROGNAME}.bin",
+        actions=_compile_nextion_for_firmware,
+        title="Nextion HMI + TFT + manifest",
+        description="Build the 3.5in Nextion and publish TFT + manifest into binary/",
+        always_build=True,
+    )
 
 env.AddPostAction("$BUILD_DIR/spiffs.bin", _export_spiffs_bin)

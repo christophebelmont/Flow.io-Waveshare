@@ -1,0 +1,391 @@
+[page]
+name = "pageHomeSwtch"
+type = "page"
+x = 0
+y = 0
+w = 480
+h = 320
+bco = "#041225"
+sta = 2
+pic = "picture-0063"
+
+[[component]]
+name = "bHome"
+type = "hotspot"
+x = 176
+y = 270
+w = 128
+h = 43
+
+[[component]]
+name = "btAuto"
+type = "dual-state-button"
+x = 12
+y = 61
+w = 112
+h = 92
+sta = 2
+style = 0
+font = "Home_Icons_37"
+pic = "picture-0024"
+pic2 = "picture-0025"
+pco = "#d6d7de"
+txt = ""
+txt_maxl = 1
+
+[[component]]
+name = "btAutoORP"
+type = "dual-state-button"
+x = 128
+y = 61
+w = 112
+h = 92
+sta = 2
+style = 0
+font = "Home_Icons_37"
+pic = "picture-0026"
+pic2 = "picture-0027"
+pco = "#d6d7de"
+txt = ""
+txt_maxl = 1
+
+[[component]]
+name = "btAutoPH"
+type = "dual-state-button"
+x = 244
+y = 61
+w = 112
+h = 92
+sta = 2
+style = 0
+font = "Home_Icons_37"
+pic = "picture-0028"
+pic2 = "picture-0029"
+pco = "#d6d7de"
+txt = ""
+txt_maxl = 1
+
+[[component]]
+name = "btPHPump"
+type = "dual-state-button"
+x = 360
+y = 61
+w = 112
+h = 92
+sta = 2
+style = 0
+font = "Home_Icons_37"
+pic = "picture-0030"
+pic2 = "picture-0031"
+pco = "#d6d7de"
+txt = ""
+txt_maxl = 1
+
+[[component]]
+name = "btCHLPump"
+type = "dual-state-button"
+x = 360
+y = 157
+w = 112
+h = 92
+sta = 2
+style = 0
+font = "Home_Icons_37"
+pic = "picture-0032"
+pic2 = "picture-0033"
+pco = "#d6d7de"
+txt = ""
+txt_maxl = 1
+
+[[component]]
+name = "btWinter"
+type = "dual-state-button"
+x = 12
+y = 157
+w = 112
+h = 92
+sta = 2
+style = 0
+font = "Home_Icons_37"
+pic = "picture-0034"
+pic2 = "picture-0035"
+pco = "#d6d7de"
+txt = ""
+txt_maxl = 1
+
+[[component]]
+name = "btLight"
+type = "dual-state-button"
+x = 128
+y = 157
+w = 112
+h = 92
+sta = 2
+style = 0
+font = "Home_Icons_37"
+pic = "picture-0036"
+pic2 = "picture-0037"
+pco = "#d6d7de"
+txt = ""
+txt_maxl = 1
+
+[[component]]
+name = "btRobot"
+type = "dual-state-button"
+x = 244
+y = 157
+w = 112
+h = 92
+sta = 2
+style = 0
+font = "Home_Icons_37"
+pic = "picture-0038"
+pic2 = "picture-0039"
+pco = "#d6d7de"
+txt = ""
+txt_maxl = 1
+
+[[component]]
+name = "bUpdateBt"
+type = "button"
+x = 210
+y = 270
+w = 60
+h = 37
+
+[[component]]
+name = "tmUpdateBt"
+type = "timer"
+tim = 200
+
+[[component]]
+name = "tErrMessage"
+type = "scrolling-text"
+x = 132
+y = 271
+w = 326
+h = 30
+font = "SegoeUI_28"
+bco = "#041225"
+pco = "#f74d39"
+dis = 8
+tim = 100
+txt = ""
+txt_maxl = 31
+
+[[component]]
+name = "vapHPercent"
+type = "variable"
+val = 140
+
+[[component]]
+name = "vaOrpPercent"
+type = "variable"
+val = 140
+
+[[component]]
+name = "t0"
+type = "text"
+font = "Segoe24_MenuItems"
+xcen = 1
+ycen = 1
+x = 14
+y = 101
+w = 112
+h = 48
+bco = "#041225"
+pco = "#ffffff"
+txt = "Auto\r\nFiltration"
+txt_maxl = 20
+isbr = 1
+
+[[component]]
+name = "t1"
+type = "text"
+font = "Segoe24_MenuItems"
+xcen = 1
+ycen = 1
+x = 127
+y = 101
+w = 112
+h = 48
+bco = "#041225"
+pco = "#ffffff"
+txt = "Auto\r\nORP"
+txt_maxl = 20
+isbr = 1
+
+[[component]]
+name = "t2"
+type = "text"
+font = "Segoe24_MenuItems"
+xcen = 1
+ycen = 1
+x = 240
+y = 101
+w = 112
+h = 48
+bco = "#041225"
+pco = "#ffffff"
+txt = "Auto\r\npH"
+txt_maxl = 20
+isbr = 1
+
+[[component]]
+name = "t3"
+type = "text"
+font = "Segoe24_MenuItems"
+xcen = 1
+ycen = 1
+x = 353
+y = 101
+w = 112
+h = 48
+bco = "#041225"
+pco = "#ffffff"
+txt = "Pompe\r\npH"
+txt_maxl = 20
+isbr = 1
+
+[[component]]
+name = "t4"
+type = "text"
+font = "Segoe24_MenuItems"
+xcen = 1
+ycen = 1
+x = 353
+y = 219
+w = 112
+h = 48
+bco = "#041225"
+pco = "#ffffff"
+txt = "Pompe\r\nChlore"
+txt_maxl = 20
+isbr = 1
+
+[[component]]
+name = "t5"
+type = "text"
+font = "Segoe24_MenuItems"
+xcen = 1
+ycen = 1
+x = 240
+y = 219
+w = 112
+h = 48
+bco = "#041225"
+pco = "#ffffff"
+txt = "Robot"
+txt_maxl = 20
+isbr = 1
+
+[[component]]
+name = "t6"
+type = "text"
+font = "Segoe24_MenuItems"
+xcen = 1
+ycen = 1
+x = 127
+y = 219
+w = 112
+h = 48
+bco = "#041225"
+pco = "#ffffff"
+txt = "Eclairage"
+txt_maxl = 20
+isbr = 1
+
+[[component]]
+name = "t7"
+type = "text"
+font = "Segoe24_MenuItems"
+xcen = 1
+ycen = 1
+x = 14
+y = 219
+w = 112
+h = 48
+bco = "#041225"
+pco = "#ffffff"
+txt = "Hivernage"
+txt_maxl = 20
+isbr = 1
+
+[[component]]
+name = "tHomeCaption"
+type = "text"
+x = 177
+y = 273
+w = 126
+h = 37
+font = "Segoe24_MenuItems"
+xcen = 1
+ycen = 1
+bco = "#041225"
+pco = "#ffffff"
+txt = "HOME"
+txt_maxl = 8
+
+[[component]]
+name = "pHomeIcon"
+type = "picture"
+x = 176
+y = 270
+w = 128
+h = 43
+pic = "picture-0040"
+
+[[component]]
+name = "tDate"
+type = "text"
+x = 180
+y = 3
+w = 105
+h = 23
+font = "SegoeUI_16"
+bco = "#041225"
+pco = "#ffffff"
+xcen = 1
+ycen = 1
+txt = "__/__/__"
+txt_maxl = 12
+
+[[component]]
+name = "tTime"
+type = "text"
+x = 307
+y = 3
+w = 80
+h = 23
+font = "SegoeUI_16"
+bco = "#041225"
+pco = "#ffffff"
+xcen = 1
+ycen = 1
+txt = "__:__"
+txt_maxl = 7
+
+[[component]]
+name = "tmClock"
+type = "timer"
+tim = 60000
+
+[[component]]
+name = "bClockUpdate"
+type = "button"
+x = 180
+y = 1
+w = 20
+h = 20
+
+[[component]]
+name = "vaClockTmp"
+type = "variable"
+sta = 1
+txt = ""
+txt_maxl = 20
+
+[[component]]
+name = "vaPrevWifi"
+type = "variable"
+val = -1

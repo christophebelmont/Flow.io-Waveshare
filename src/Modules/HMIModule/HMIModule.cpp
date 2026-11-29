@@ -100,6 +100,18 @@ static constexpr uint32_t kHomePublishAll = kHomePublishWaterTemp |
                                             kHomePublishErrorMessage |
                                             kHomePublishPsi;
 static constexpr uint32_t kClockPublishCheckMs = 1000U;
+// The standard Home state bitmap already crosses the ESP32/Nextion boundary.
+// Bits 16..18 are unused by existing HMI screens; old screens ignore them.
+// New NX4832K035 7.0.0: 0=offline, 1=weak, 2=fair, 3=good, 4=excellent.
+static constexpr uint8_t kHomeWifiRssiLevelShift = 16U;
+static uint8_t wifiRssiLevel_(int32_t rssi)
+{
+    if (rssi <= -127) return 0U;
+    if (rssi <= -85) return 1U;
+    if (rssi <= -76) return 2U;
+    if (rssi <= -68) return 3U;
+    return 4U;
+}
 static constexpr uint32_t kHomePeriodicRefreshPeriodMs = 10000U;
 static constexpr uint32_t kNextionPageProbeInitialPeriodMs = 1000U;
 static constexpr uint8_t kNextionPageProbeInitialAttempts = 10U;
@@ -114,6 +126,8 @@ static constexpr uint16_t kLocalNextionRtcReadTimeoutMs = 180U;
 static constexpr uint16_t kRemoteNextionRtcReadTimeoutMs = 200U;
 static constexpr const char* kNextionDisplayVersionExpected = TFT_FIRMW;
 static constexpr const char* kNextionLegacyV2DisplayVersion = "2.0.0";
+// Nextion 5/7-inch screens and remote-display installations may still run 6.0.0.
+static constexpr const char* kNextionLegacyV6DisplayVersion = "6.0.0";
 static constexpr uint8_t kNextionHomePagePrimary = 0U;
 static constexpr uint8_t kNextionHomePageAlias = 1U;
 static constexpr uint8_t kNextionConfigPagePrimary = 10U;
@@ -150,6 +164,7 @@ static bool isSupportedNextionDisplayVersion_(const char* version)
 {
     return version &&
            (strcmp(version, kNextionDisplayVersionExpected) == 0 ||
+            strcmp(version, kNextionLegacyV6DisplayVersion) == 0 ||
             strcmp(version, kNextionLegacyV2DisplayVersion) == 0);
 }
 
@@ -196,6 +211,21 @@ static uint16_t gaugePercentFromSetpoint_(float value, float setpoint)
     if (normalized <= 0.0f) return 0U;
     if (normalized >= 280.0f) return 280U;
     return (uint16_t)lroundf(normalized);
+}
+
+// The new 3.5in Home atlas uses fixed physical pH / ORP ranges and real
+// safety thresholds. The only shipped V7 3.5in TFT uses this scale; legacy
+// V2/V6 5in and 7in screens keep their historical setpoint-relative scale.
+// Both local UART and remote UDP already convey the display version.
+static uint16_t gaugePercentForNextion35V7_(float value, HmiHomeGaugeField field)
+{
+    const float minimum = field == HmiHomeGaugeField::PhPercent ? 6.0f : 550.0f;
+    const float maximum = field == HmiHomeGaugeField::PhPercent ? 8.5f : 850.0f;
+    if (!isfinite(value)) return 140U;
+    const float percent = ((value - minimum) / (maximum - minimum)) * 280.0f;
+    if (percent <= 0.0f) return 0U;
+    if (percent >= 280.0f) return 280U;
+    return (uint16_t)lroundf(percent);
 }
 
 static inline uint8_t normalizeLedPage_(uint8_t page)
@@ -1191,6 +1221,13 @@ uint32_t HMIModule::buildHomeStateBits_() const
         }
         if (isNetworkConnected_(dsSvc_)) bits |= (1UL << HMI_HOME_STATE_WIFI_READY);
         if (mqttReady(*dsSvc_->store)) bits |= (1UL << HMI_HOME_STATE_MQTT_READY);
+        // Keep bit 7 and bit 8 semantics unchanged for every older display.
+        // RSSI represents the actual ESP32 station signal, never Ethernet.
+        if (wifiSvc_ && wifiSvc_->isConnected &&
+            wifiSvc_->isConnected(wifiSvc_->ctx) && wifiSvc_->getRssi) {
+            const uint8_t level = wifiRssiLevel_(wifiSvc_->getRssi(wifiSvc_->ctx));
+            bits |= ((uint32_t)level << kHomeWifiRssiLevelShift);
+        }
     }
 
     (void)readPoolLogicModeFlags_(modes.autoMode, modes.winterMode, modes.phAutoMode, modes.orpAutoMode);
@@ -1335,7 +1372,15 @@ bool HMIModule::publishHomeGaugePercent_(HmiHomeGaugeField field)
     const bool hasValue = dsSvc_ && dsSvc_->store &&
         readSharedAnalogValue_(dsSvc_->store, ioId, rawValue);
 
-    const uint16_t percent = hasValue ? gaugePercentFromSetpoint_(rawValue, setpoint) : 140U;
+    // V7 currently belongs to NX4832K035 only. The new atlas is painted
+    // with absolute physical 6.0..8.5 pH and 550..850 mV ORP scales.
+    // On V2/V6 (5in/7in) preserve the existing ±30% PID-relative needle.
+    const bool usesAbsoluteBands = driver_->hasDisplayVersion() &&
+        driver_->displayVersion() &&
+        strcmp(driver_->displayVersion(), "7.0.0") == 0;
+    const uint16_t percent = !hasValue ? 140U :
+        (usesAbsoluteBands ? gaugePercentForNextion35V7_(rawValue, field)
+                           : gaugePercentFromSetpoint_(rawValue, setpoint));
     return driver_->publishHomeGaugePercent(field, percent);
 }
 
@@ -1373,9 +1418,10 @@ bool HMIModule::validateDriverDisplayVersion_(bool requireDetection)
          driver_->driverId());
 
     if (!isSupportedNextionDisplayVersion_(nextionVersion_)) {
-        LOGW("Ecran Nextion version %s non supportee (supportees %s et %s). Affichage Nextion desactive.",
+        LOGW("Ecran Nextion version %s non supportee (supportees %s, %s et %s). Affichage Nextion desactive.",
              nextionVersion_,
              kNextionDisplayVersionExpected,
+             kNextionLegacyV6DisplayVersion,
              kNextionLegacyV2DisplayVersion);
         displayDisabledByVersion_ = true;
         applyOutputConfig_();
@@ -2216,7 +2262,10 @@ void HMIModule::handleDriverEvent_(const HmiEvent& e)
             changed = menu_.prevPage();
             break;
         case HmiEventType::RowActivate: {
+            // A folder opens its children; a leaf module opens its values.
+            // There is no longer a visible arrow button for leaf editing.
             changed = menu_.enterRow(e.row);
+            if (!changed) changed = menu_.editRow(e.row);
             if (!changed) {
                 ConfigMenuView view{};
                 menu_.buildView(view);
@@ -2802,7 +2851,13 @@ bool HMIModule::render_()
 #if FLOW_HMI_CONFIG_MENU_ENABLED
     {
         if (!ensureConfigMenuReady_()) return false;
+        const uint32_t buildStartedMs = millis();
         menu_.buildView(view);
+        const uint32_t buildDurationMs = (uint32_t)(millis() - buildStartedMs);
+        if (buildDurationMs >= 250U) {
+            LOGW("Config menu build slow ms=%lu mode=%u",
+                 (unsigned long)buildDurationMs, (unsigned)view.mode);
+        }
         view.contextRef = cacheCurrentConfigContext_();
     }
 #else
@@ -2823,7 +2878,12 @@ bool HMIModule::render_()
         snprintf(view.rows[0].value, sizeof(view.rows[0].value), "disabled");
     }
 #endif
+    const uint32_t sendStartedMs = millis();
     const bool ok = driver_->renderConfigMenu(view);
+    const uint32_t sendDurationMs = (uint32_t)(millis() - sendStartedMs);
+    if (sendDurationMs >= 500U) {
+        LOGW("Config menu transport slow ms=%lu", (unsigned long)sendDurationMs);
+    }
     if (ok) {
         lastRenderMs_ = millis();
         lastConfigValueRefreshMs_ = lastRenderMs_;
@@ -2852,7 +2912,13 @@ bool HMIModule::refreshConfigMenuValues_()
     {
         if (!ensureConfigMenuReady_()) return false;
         ConfigMenuView view{};
+        const uint32_t buildStartedMs = millis();
         menu_.buildView(view);
+        const uint32_t buildDurationMs = (uint32_t)(millis() - buildStartedMs);
+        if (buildDurationMs >= 250U) {
+            LOGW("Config menu build slow ms=%lu mode=%u",
+                 (unsigned long)buildDurationMs, (unsigned)view.mode);
+        }
         view.contextRef = cacheCurrentConfigContext_();
         const bool ok = driver_->refreshConfigMenuValues(view);
         if (ok) lastConfigValueRefreshMs_ = millis();
@@ -3128,9 +3194,13 @@ void HMIModule::loop()
         }
     } else if (kConfigMenuEnabled &&
                configMenuActive_ &&
+               menu_.isEditing() &&
                driver_ &&
                !displaySleeping &&
                (uint32_t)(now - lastConfigValueRefreshMs_) >= 5000U) {
+        // Browse pages are static until a ConfigChanged/page event marks them
+        // dirty. Polling all six navigation rows every 5 s saturates serial
+        // traffic and delays touch handling, especially on remote UDP links.
         (void)refreshConfigMenuValues_();
     }
     if (homePageVisible_) {

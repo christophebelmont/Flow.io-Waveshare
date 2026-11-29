@@ -1,0 +1,32 @@
+on pageReboot.loadend:
+  // Page picture 0059 is already loaded; now paint native live text on it.
+  // Initialize EVERY visit, including a return after Cancel.
+  tmCountDown.en=0
+  tmHold.en=0
+  vaCountDown.val=10
+  covx vaCountDown.val,t0.txt,0,0
+  vis t0,1
+  ref t0
+  ref t1
+  tmCountDown.en=1
+
+on tmCountDown.timer:
+  vaCountDown.val-=1
+  covx vaCountDown.val,t0.txt,0,0
+  ref t0
+  if(vaCountDown.val==0)
+  {
+    tmCountDown.en=0
+    t0.txt="Init...."
+    ref t0
+    printh 23 03 60 10 01
+    tmHold.en=1
+  }
+
+on tmHold.timer:
+  rest
+
+on bCancel.down:
+  tmCountDown.en=0
+  tmHold.en=0
+  page pageHome

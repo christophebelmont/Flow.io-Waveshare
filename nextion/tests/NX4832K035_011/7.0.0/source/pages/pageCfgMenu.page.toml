@@ -1,0 +1,570 @@
+[page]
+name = "pageCfgMenu"
+type = "page"
+x = 0
+y = 0
+w = 480
+h = 320
+bco = "#041225"
+pic = "picture-0042"
+sta = 2
+
+[[component]]
+name = "tPath"
+type = "text"
+aph = 100
+x = 62
+y = 4
+w = 391
+h = 25
+font = "Segoe24_MenuItems"
+bco = "#041225"
+pco = "#ffffff"
+xcen = 0
+txt = "flow>config"
+txt_maxl = 50
+sta = 0
+picc = "picture-0042"
+style = 0
+ycen = 1
+
+[[component]]
+name = "bHome"
+type = "button"
+x = 0
+y = 268
+w = 56
+h = 52
+style = 0
+font = "Home_Icons_32"
+pic = "picture-0047"
+bco = "#041225"
+pic2 = "picture-0048"
+bco2 = "#041225"
+pco = "#c6c3c6"
+pco2 = "#0092d6"
+txt = ""
+sta = 2
+
+[[component]]
+name = "bValid"
+type = "button"
+x = 365
+y = 268
+w = 110
+h = 52
+style = 0
+font = "Home_Icons_32"
+pic = "picture-0055"
+bco = "#041225"
+pic2 = "picture-0056"
+bco2 = "#041225"
+pco = "#c6c3c6"
+pco2 = "#0092d6"
+txt = ""
+txt_maxl = 1
+sta = 2
+
+[[component]]
+name = "tL0"
+type = "text"
+aph = 80
+x = 15
+y = 37
+w = 452
+h = 34
+style = 0
+borderc = "#c6c3c6"
+borderw = 0
+font = "Segoe24_MenuItems"
+bco = "#041225"
+pco = "#ffffff"
+xcen = 0
+txt = ""
+txt_maxl = 40
+sta = 0
+picc = "picture-0042"
+ycen = 1
+
+[[component]]
+name = "tL1"
+type = "text"
+aph = 80
+x = 15
+y = 75
+w = 452
+h = 34
+style = 0
+borderc = "#c6c3c6"
+borderw = 0
+font = "Segoe24_MenuItems"
+bco = "#041225"
+pco = "#ffffff"
+xcen = 0
+txt = ""
+txt_maxl = 40
+sta = 0
+picc = "picture-0042"
+ycen = 1
+
+[[component]]
+name = "tL2"
+type = "text"
+aph = 80
+x = 15
+y = 113
+w = 452
+h = 34
+style = 0
+borderc = "#c6c3c6"
+borderw = 0
+font = "Segoe24_MenuItems"
+bco = "#041225"
+pco = "#ffffff"
+xcen = 0
+txt = ""
+txt_maxl = 40
+sta = 0
+picc = "picture-0042"
+ycen = 1
+
+[[component]]
+name = "tL3"
+type = "text"
+aph = 80
+x = 15
+y = 151
+w = 452
+h = 34
+style = 0
+borderc = "#c6c3c6"
+borderw = 0
+font = "Segoe24_MenuItems"
+bco = "#041225"
+pco = "#ffffff"
+xcen = 0
+txt = ""
+txt_maxl = 40
+sta = 0
+picc = "picture-0042"
+ycen = 1
+
+[[component]]
+name = "tL4"
+type = "text"
+aph = 80
+x = 15
+y = 189
+w = 452
+h = 34
+style = 0
+borderc = "#c6c3c6"
+borderw = 0
+font = "Segoe24_MenuItems"
+bco = "#041225"
+pco = "#ffffff"
+xcen = 0
+txt = ""
+txt_maxl = 40
+sta = 0
+picc = "picture-0042"
+ycen = 1
+
+[[component]]
+name = "tL5"
+type = "text"
+aph = 80
+x = 15
+y = 227
+w = 452
+h = 34
+style = 0
+borderc = "#c6c3c6"
+borderw = 0
+font = "Segoe24_MenuItems"
+bco = "#041225"
+pco = "#ffffff"
+xcen = 0
+txt = ""
+txt_maxl = 40
+sta = 0
+picc = "picture-0042"
+ycen = 1
+
+[[component]]
+name = "bR0"
+type = "hotspot"
+x = 5
+y = 37
+w = 470
+h = 34
+
+[[component]]
+name = "bR1"
+type = "hotspot"
+x = 5
+y = 75
+w = 470
+h = 34
+
+[[component]]
+name = "bR2"
+type = "hotspot"
+x = 5
+y = 113
+w = 470
+h = 34
+
+[[component]]
+name = "bR3"
+type = "hotspot"
+x = 5
+y = 151
+w = 470
+h = 34
+
+[[component]]
+name = "bR4"
+type = "hotspot"
+x = 5
+y = 189
+w = 470
+h = 34
+
+[[component]]
+name = "bR5"
+type = "hotspot"
+x = 5
+y = 227
+w = 470
+h = 34
+
+[[component]]
+name = "t0"
+type = "text"
+x = 195
+y = 285
+w = 12
+h = 24
+font = "SegoeUI_16"
+bco = "#041225"
+pco = "#ffffff"
+txt = "/"
+txt_maxl = 1
+sta = 0
+style = 0
+picc = "picture-0042"
+xcen = 1
+ycen = 1
+
+[[component]]
+name = "nPage"
+type = "number"
+x = 178
+y = 285
+w = 17
+h = 24
+font = "SegoeUI_16"
+bco = "#041225"
+pco = "#ffffff"
+xcen = 1
+sta = 0
+style = 0
+picc = "picture-0042"
+ycen = 1
+
+[[component]]
+name = "nPages"
+type = "number"
+x = 207
+y = 285
+w = 18
+h = 24
+font = "SegoeUI_16"
+bco = "#041225"
+pco = "#ffffff"
+xcen = 1
+sta = 0
+style = 0
+picc = "picture-0042"
+ycen = 1
+
+[[component]]
+name = "tV0"
+type = "dual-state-button"
+aph = 80
+x = 234
+y = 39
+w = 185
+h = 30
+style = 0
+borderc = "#0092d6"
+borderw = 0
+font = "Segoe24_MenuItems"
+bco = "#041225"
+bco2 = "#041225"
+pco = "#ffffff"
+txt = ""
+txt_maxl = 25
+sta = 2
+pic = "picture-0043"
+pic2 = "picture-0044"
+xcen = 1
+ycen = 1
+pco2 = "#ffffff"
+
+[[component]]
+name = "tV1"
+type = "dual-state-button"
+aph = 80
+x = 234
+y = 77
+w = 185
+h = 30
+style = 0
+borderc = "#0092d6"
+borderw = 0
+font = "Segoe24_MenuItems"
+bco = "#041225"
+bco2 = "#041225"
+pco = "#ffffff"
+txt = ""
+txt_maxl = 25
+sta = 2
+pic = "picture-0043"
+pic2 = "picture-0044"
+xcen = 1
+ycen = 1
+pco2 = "#ffffff"
+
+[[component]]
+name = "tV2"
+type = "dual-state-button"
+aph = 80
+x = 234
+y = 115
+w = 185
+h = 30
+style = 0
+borderc = "#0092d6"
+borderw = 0
+font = "Segoe24_MenuItems"
+bco = "#041225"
+bco2 = "#041225"
+pco = "#ffffff"
+txt = ""
+txt_maxl = 25
+sta = 2
+pic = "picture-0043"
+pic2 = "picture-0044"
+xcen = 1
+ycen = 1
+pco2 = "#ffffff"
+
+[[component]]
+name = "tV3"
+type = "dual-state-button"
+aph = 80
+x = 234
+y = 153
+w = 185
+h = 30
+style = 0
+borderc = "#0092d6"
+borderw = 0
+font = "Segoe24_MenuItems"
+bco = "#041225"
+bco2 = "#041225"
+pco = "#ffffff"
+txt = ""
+txt_maxl = 25
+sta = 2
+pic = "picture-0043"
+pic2 = "picture-0044"
+xcen = 1
+ycen = 1
+pco2 = "#ffffff"
+
+[[component]]
+name = "tV4"
+type = "dual-state-button"
+aph = 80
+x = 234
+y = 191
+w = 185
+h = 30
+style = 0
+borderc = "#0092d6"
+borderw = 0
+font = "Segoe24_MenuItems"
+bco = "#041225"
+bco2 = "#041225"
+pco = "#ffffff"
+txt = ""
+txt_maxl = 25
+sta = 2
+pic = "picture-0043"
+pic2 = "picture-0044"
+xcen = 1
+ycen = 1
+pco2 = "#ffffff"
+
+[[component]]
+name = "tV5"
+type = "dual-state-button"
+aph = 80
+x = 234
+y = 229
+w = 185
+h = 30
+style = 0
+borderc = "#0092d6"
+borderw = 0
+font = "Segoe24_MenuItems"
+bco = "#041225"
+bco2 = "#041225"
+pco = "#ffffff"
+txt = ""
+txt_maxl = 25
+sta = 2
+pic = "picture-0043"
+pic2 = "picture-0044"
+xcen = 1
+ycen = 1
+pco2 = "#ffffff"
+
+[[component]]
+name = "bPrev"
+type = "button"
+x = 120
+y = 268
+w = 50
+h = 52
+style = 0
+borderc = "#c6c3c6"
+borderw = 1
+font = "Home_Icons_32"
+pic = "picture-0051"
+bco = "#041225"
+pic2 = "picture-0052"
+bco2 = "#041225"
+pco = "#c6c3c6"
+pco2 = "#0092d6"
+txt = ""
+txt_maxl = 1
+sta = 2
+
+[[component]]
+name = "bNext"
+type = "button"
+x = 232
+y = 268
+w = 50
+h = 52
+style = 0
+borderc = "#c6c3c6"
+borderw = 1
+font = "Home_Icons_32"
+pic = "picture-0053"
+bco = "#041225"
+pic2 = "picture-0054"
+bco2 = "#041225"
+pco = "#c6c3c6"
+pco2 = "#0092d6"
+txt = ""
+txt_maxl = 1
+sta = 2
+
+[[component]]
+name = "bBack"
+type = "button"
+x = 60
+y = 268
+w = 56
+h = 52
+style = 0
+font = "Home_Icons_32"
+pic = "picture-0049"
+bco = "#041225"
+pic2 = "picture-0050"
+bco2 = "#041225"
+pco = "#c6c3c6"
+pco2 = "#0092d6"
+txt = ""
+txt_maxl = 1
+sta = 2
+
+[[component]]
+name = "vaEditType0"
+type = "variable"
+
+[[component]]
+name = "vaEditType1"
+type = "variable"
+
+[[component]]
+name = "vaEditType2"
+type = "variable"
+
+[[component]]
+name = "vaEditType3"
+type = "variable"
+
+[[component]]
+name = "vaEditType4"
+type = "variable"
+
+[[component]]
+name = "vaEditType5"
+type = "variable"
+
+[[component]]
+name = "vaCfgEdit"
+type = "variable"
+
+[[component]]
+name = "vaCtxRef"
+type = "variable"
+
+[[component]]
+name = "vaRebtCounter"
+type = "variable"
+
+[[component]]
+name = "vaDelay"
+type = "variable"
+
+[[component]]
+name = "tmReboot"
+type = "timer"
+tim = 50
+en = 0
+
+[[component]]
+name = "tHomeCaption"
+type = "text"
+x = 477
+y = 263
+w = 2
+h = 2
+sta = 0
+picc = "picture-0042"
+font = "SegoeUI_16"
+pco = "#ffffff"
+xcen = 0
+ycen = 1
+txt = ""
+txt_maxl = 8
+
+[[component]]
+name = "bReboot"
+type = "button"
+x = 291
+y = 268
+w = 62
+h = 52
+sta = 2
+style = 0
+pic = "picture-0057"
+pic2 = "picture-0058"
+txt = ""

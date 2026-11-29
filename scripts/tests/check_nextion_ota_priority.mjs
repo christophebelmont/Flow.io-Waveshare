@@ -104,7 +104,7 @@ for (const step of order) {
   previous = position;
 }
 assert.match(nextion, /OtaHttpRetryPolicy::kMaxAttempts/);
-assert.match(nextion, /Nextion PSRAM insufficient \(2 MiB reserve\)/);
+assert.match(nextion, /Nextion PSRAM insufficient \(400 KiB reserve\)/);
 assert.doesNotMatch(nextion, /nextion\.upload\(buffer,/);
 assert.match(nextion, /"nextion_download"/);
 assert.match(nextion, /"nextion_verify"/);

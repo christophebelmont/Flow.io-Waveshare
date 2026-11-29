@@ -92,6 +92,17 @@ Sémantique :
 - `globals.vaStates.val` : bitmap d'état compact
 - `globals.vaAlarms.val` : bitmap d'alarmes compact
 
+### Home Nextion 3,5″ : eau et air extérieur
+
+Le profil NX4832K035_011 (480×320) reprend désormais les deux mesures
+présentes sur les versions 5″/7″ : `tWaterTemp.txt` et
+`tAirTemp.txt` affichent les valeurs globales
+`globals.vaWaterTemp.txt` et `globals.vaAirTemp.txt`.
+La mise à jour est locale à la page Home via `bUpdateGauge.down`,
+notamment après le réveil. Le nouveau composant `tAirTemp` est
+ajouté en dernier, sans modifier les identifiants des composants
+existants ni le protocole série ESP32↔Nextion.
+
 ### Bitmap `globals.vaStates`
 
 Bits actuellement utilisés :
@@ -108,6 +119,25 @@ Bits actuellement utilisés :
 - bit `10` : éclairage ON
 - bit `11` : chauffage ON
 - bit `12` : remplissage ON
+
+**Nextion Enhanced NX4832K035_011 / 7.0.0 (RSSI Wi-Fi réel)** : les bits
+`16..18` de `globals.vaStates.val` portent un niveau de 0 à 4, calculé
+par l'ESP32 à partir de `WiFi.RSSI()`. L'ancien bit 7 (« réseau connecté »)
+et le bit 8 (« MQTT prêt ») restent inchangés :
+
+| Valeur | Mesure RSSI de la station | Couleur |
+|---|---|---|
+| 0 | Déconnecté / aucune mesure | Gris |
+| 1 | ≤ −85 dBm | Rouge |
+| 2 | −84 à −76 dBm | Jaune / ambre |
+| 3 | −75 à −68 dBm | Cyan |
+| 4 | ≥ −67 dBm | Vert |
+
+Le niveau est mis à jour via la publication périodique Home (10 secondes)
+et les événements de réseau, sans nouvelle commande série. Il reste à 0
+si le Wi-Fi n'est pas associé, même si Ethernet est disponible. La mise à
+jour visuelle nécessite **le firmware ESP32 et le TFT Nextion assortis** ;
+les écrans précédents ignorent ces bits libres.
 
 ### Bitmap `globals.vaAlarms`
 

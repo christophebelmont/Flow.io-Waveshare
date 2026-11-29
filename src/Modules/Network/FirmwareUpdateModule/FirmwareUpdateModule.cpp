@@ -68,6 +68,68 @@ private:
     bool acquired_ = false;
 };
 
+// Preallocate the *whole* TFT in bounded PSRAM chunks. The image is still
+// fully downloaded, SHA-256 verified and kept in RAM until the UART transfer
+// is finished; unlike a monolithic allocation, fragmentation does not require
+// a multi-megabyte single free block.
+class SegmentedNextionPsram {
+public:
+    static constexpr size_t kChunkBytes = 64U * 1024U;
+    static constexpr size_t kMaxChunks = 96U; // Up to 6 MiB staged; 1 MiB reserve
+
+    SegmentedNextionPsram() = default;
+    SegmentedNextionPsram(const SegmentedNextionPsram&) = delete;
+    SegmentedNextionPsram& operator=(const SegmentedNextionPsram&) = delete;
+
+    ~SegmentedNextionPsram() { reset(); }
+
+    bool allocate(size_t bytes)
+    {
+        if (bytes == 0U || bytes > kMaxChunks * kChunkBytes) return false;
+        reset();
+        totalBytes_ = bytes;
+        const size_t count = (bytes + kChunkBytes - 1U) / kChunkBytes;
+        for (size_t i = 0U; i < count; ++i) {
+            const size_t remaining = bytes - i * kChunkBytes;
+            const size_t length = remaining < kChunkBytes ? remaining : kChunkBytes;
+            chunks_[i] = static_cast<uint8_t*>(
+                heap_caps_malloc(length, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+            if (!chunks_[i]) {
+                reset();
+                return false;
+            }
+        }
+        return true;
+    }
+
+    uint8_t* at(size_t offset)
+    {
+        if (offset >= totalBytes_) return nullptr;
+        return chunks_[offset / kChunkBytes] + (offset % kChunkBytes);
+    }
+
+    size_t contiguousBytes(size_t offset) const
+    {
+        if (offset >= totalBytes_) return 0U;
+        const size_t inChunk = kChunkBytes - (offset % kChunkBytes);
+        const size_t remaining = totalBytes_ - offset;
+        return remaining < inChunk ? remaining : inChunk;
+    }
+
+private:
+    void reset()
+    {
+        for (auto& chunk : chunks_) {
+            if (chunk) heap_caps_free(chunk);
+            chunk = nullptr;
+        }
+        totalBytes_ = 0U;
+    }
+
+    uint8_t* chunks_[kMaxChunks]{};
+    size_t totalBytes_ = 0U;
+};
+
 class PartitionWriteStream final : public Stream {
 public:
     using ProgressCallback = void (*)(void* context, size_t writtenBytes);
@@ -1529,7 +1591,7 @@ bool FirmwareUpdateModule::runWaveshareUpdate_(const UpdateJob& job, char* errOu
 
         // Experimental preverified PSRAM mode. Download and validate each
         // complete artifact BEFORE erasing/writing its inactive A/B partition.
-        // Keep 2 MiB free for Wi-Fi, AsyncTCP, MQTT, web assets and other tasks.
+        // Keep 1 MiB free for Wi-Fi, AsyncTCP, MQTT, web assets and other tasks.
         // If allocation is impossible, use the unchanged 1 KiB streaming path.
         constexpr size_t kRamReserveBytes = OtaPsramPolicy::kReserveBytes;
         constexpr size_t kRamReadBytes = 1024U;
@@ -2191,14 +2253,23 @@ bool FirmwareUpdateModule::runNextionUpdate_(const UpdateJob& job, char* errOut,
     LOGI("[NEXTION-OTA] op=%lu stage=psram_admission bytes=%lu free=%lu largest=%lu reserve=%lu",
          (unsigned long)job.operationId, (unsigned long)expected,
          (unsigned long)freePsram, (unsigned long)largestPsram,
-         (unsigned long)OtaPsramPolicy::kReserveBytes);
-    if (!OtaPsramPolicy::canStageImage(expected, freePsram, largestPsram))
-        return writeSimpleError_(errOut, errOutLen, "Nextion PSRAM insufficient (2 MiB reserve)");
-    std::unique_ptr<uint8_t, decltype(&heap_caps_free)> staged(
-        static_cast<uint8_t*>(heap_caps_malloc(expected, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)),
-        &heap_caps_free);
-    if (!staged)
-        return writeSimpleError_(errOut, errOutLen, "Nextion PSRAM image allocation failed");
+         (unsigned long)OtaPsramPolicy::kNextionReserveBytes);
+    if (!OtaPsramPolicy::canStageSegmentedImage(
+            expected, freePsram, largestPsram, SegmentedNextionPsram::kChunkBytes,
+            OtaPsramPolicy::kNextionReserveBytes))
+        return writeSimpleError_(errOut, errOutLen, "Nextion PSRAM insufficient (400 KiB reserve)");
+    SegmentedNextionPsram staged;
+    if (!staged.allocate(expected))
+        return writeSimpleError_(errOut, errOutLen, "Nextion PSRAM segmented image allocation failed");
+    // Enforce the reserve AFTER allocator metadata and segment bookkeeping.
+    if (heap_caps_get_free_size(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) <
+        OtaPsramPolicy::kNextionReserveBytes)
+        return writeSimpleError_(errOut, errOutLen, "Nextion PSRAM reserve exhausted after staging");
+    LOGI("[NEXTION-OTA] op=%lu stage=psram_segmented_ready bytes=%lu chunk=%lu largest_before=%lu free_after=%lu",
+         (unsigned long)job.operationId, (unsigned long)expected,
+         (unsigned long)SegmentedNextionPsram::kChunkBytes,
+         (unsigned long)largestPsram,
+         (unsigned long)heap_caps_get_free_size(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
 
     setStatus_(UpdateState::Downloading, FirmwareUpdateTarget::Nextion, 0,
                "downloading Nextion TFT to PSRAM", job.operationId);
@@ -2276,9 +2347,10 @@ bool FirmwareUpdateModule::runNextionUpdate_(const UpdateJob& job, char* errOut,
                         continue;
                     }
                     size_t amount = available > 1024U ? 1024U : available;
-                    if (amount > expected - received) amount = expected - received;
+                    if (amount > staged.contiguousBytes(received))
+                        amount = staged.contiguousBytes(received);
                     const int got = stream->readBytes(
-                        reinterpret_cast<char*>(staged.get() + received), amount);
+                        reinterpret_cast<char*>(staged.at(received)), amount);
                     if (got <= 0) {
                         if (!http.connected() ||
                             (millis() - lastReadMs) > Limits::FirmwareUpdate::Http::StreamReadTimeoutMs) {
@@ -2334,9 +2406,11 @@ bool FirmwareUpdateModule::runNextionUpdate_(const UpdateJob& job, char* errOut,
     mbedtls_sha256_init(&hash);
     bool hashOk = mbedtls_sha256_starts(&hash, 0) == 0;
     for (size_t offset = 0U; hashOk && offset < expected;) {
-        const size_t count = expected - offset > 16U * 1024U
+        size_t count = expected - offset > 16U * 1024U
             ? 16U * 1024U : expected - offset;
-        hashOk = mbedtls_sha256_update(&hash, staged.get() + offset, count) == 0;
+        if (count > staged.contiguousBytes(offset))
+            count = staged.contiguousBytes(offset);
+        hashOk = mbedtls_sha256_update(&hash, staged.at(offset), count) == 0;
         offset += count;
         setOtaStage_("nextion_verify",
                      (uint8_t)(((uint64_t)offset * 100U) / expected));
@@ -2397,8 +2471,10 @@ bool FirmwareUpdateModule::runNextionUpdate_(const UpdateJob& job, char* errOut,
         uint8_t lastSentPct = 0U;
         size_t lastSentLog = 0U;
         while (sent < expected) {
-            const size_t count = expected - sent > 1024U ? 1024U : expected - sent;
-            if (!nextion.upload(staged.get() + sent, count)) {
+            size_t count = expected - sent > 1024U ? 1024U : expected - sent;
+            if (count > staged.contiguousBytes(sent))
+                count = staged.contiguousBytes(sent);
+            if (!nextion.upload(staged.at(sent), count)) {
                 LOGE("[NEXTION-OTA] op=%lu stage=uart_send_failed bytes=%lu/%lu reason=%s",
                      (unsigned long)job.operationId, (unsigned long)sent,
                      (unsigned long)expected, nextion.statusMessage.c_str());
@@ -3238,7 +3314,7 @@ bool FirmwareUpdateModule::beginLocalImage_(uint32_t transactionId,
          (unsigned long)totalSize, label);
     const bool remotePaired = remoteReleaseWorker_ != nullptr &&
                               remoteReleaseWorker_ == xTaskGetCurrentTaskHandle();
-    // Local ZIP: allocate one complete image, preserve a 2MiB PSRAM reserve.
+    // Local ZIP: allocate one complete image and preserve the shared 1 MiB reserve.
     // Do not erase or even start writing the inactive Flash before the full
     // image hash has been authenticated against manifest.json.
     if (!remotePaired) {
@@ -3250,8 +3326,8 @@ bool FirmwareUpdateModule::beginLocalImage_(uint32_t transactionId,
                  (unsigned long)totalSize, (unsigned long)freeBytes,
                  (unsigned long)largestBlock,
                  (unsigned long)OtaPsramPolicy::kReserveBytes);
-            failLocalRelease_("ZIP PSRAM insufficient (2 MiB reserve)");
-            return writeSimpleError_(errOut, errOutLen, "ZIP PSRAM insufficient (2 MiB reserve)");
+            failLocalRelease_("ZIP PSRAM insufficient (1 MiB reserve)");
+            return writeSimpleError_(errOut, errOutLen, "ZIP PSRAM insufficient (1 MiB reserve)");
         }
         localRelease_.stagedImage = static_cast<uint8_t*>(
             heap_caps_malloc(totalSize, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));

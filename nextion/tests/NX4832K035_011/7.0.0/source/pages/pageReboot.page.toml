@@ -1,0 +1,80 @@
+[page]
+name = "pageReboot"
+type = "page"
+x = 0
+y = 0
+w = 480
+h = 320
+sta = 2
+pic = "picture-0059"
+bco = "#041225"
+
+[[component]]
+name = "t0"
+type = "text"
+x = 110
+y = 98
+w = 261
+h = 76
+sta = 0
+picc = "picture-0059"
+style = 0
+font = "SegoeUI_59_Keypad"
+bco = "#071c30"
+pco = "#ffffff"
+xcen = 1
+ycen = 1
+txt = "10"
+txt_maxl = 16
+
+[[component]]
+name = "tmCountDown"
+type = "timer"
+tim = 1000
+en = 0
+
+[[component]]
+name = "vaCountDown"
+type = "variable"
+val = 10
+
+[[component]]
+name = "tmHold"
+type = "timer"
+tim = 2000
+en = 0
+
+[[component]]
+name = "bCancel"
+type = "button"
+x = 148
+y = 228
+w = 184
+h = 64
+sta = 2
+style = 0
+font = "SegoeB_28"
+pic = "picture-0060"
+bco = "#041225"
+pic2 = "picture-0061"
+bco2 = "#041225"
+pco = "#ffffff"
+pco2 = "#ffffff"
+txt = ""
+
+[[component]]
+name = "t1"
+type = "text"
+x = 110
+y = 175
+w = 260
+h = 24
+sta = 0
+picc = "picture-0059"
+font = "Segoe24_MenuItems"
+bco = "#071c30"
+pco = "#a0def6"
+xcen = 1
+ycen = 1
+txt = "Initialisation"
+txt_maxl = 30

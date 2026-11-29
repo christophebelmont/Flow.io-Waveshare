@@ -1,0 +1,261 @@
+on pageHome.load:
+  tsw btElectro,0
+  printh 23 02 50 00
+  printh 23 03 60 03 00
+  tsw btAlarms,0
+  vis tFConnectState,0
+  // Reuse the native Home Wi-Fi slot, with live 0..4 RSSI sprites.
+  // The legacy font glyph stays in the HMI but must not cover the atlas.
+  vis tWifiState,0
+  vaPrevStates.val=-1
+  vis bUpdateBt,0
+  vis bUpdateGauge,0
+  vis bDateTime,0
+
+on pageHome.loadend:
+  click bUpdateBt,1
+  click bUpdateGauge,1
+  click bDateTime,1
+  // Permanent native picture components tIconWT/t1 redraw with the page.
+  // No vis hide or one-shot xpic: these disappeared on real P-series panels.
+
+on tmDateTime.timer:
+  click bDateTime,1
+
+on tmUpdateGauge.timer:
+  click bUpdateGauge,1
+
+on btAuto.down:
+  printh 23 03 60 0A 01
+
+on btAutoORP.down:
+  printh 23 03 60 0B 01
+
+on btAutoPH.down:
+  printh 23 03 60 0C 01
+
+on btRobot.down:
+  printh 23 03 60 0F 01
+
+on btWinter.down:
+  printh 23 03 60 0D 01
+
+on btLight.down:
+  printh 23 03 60 0E 01
+
+on bMenu.down:
+  //printh 23 03 60 04 01
+
+on bMenu.up:
+  page pageCfgMenu
+
+on btAlarms.up:
+  page pageAlarms
+
+on tmUpdateBt.timer:
+  click bUpdateBt,1
+
+on btPump.down:
+  printh 23 03 60 09 01
+
+on btPHPump.down:
+  printh 23 03 60 07 01
+
+on btCHLPump.down:
+  printh 23 03 60 08 01
+
+on btFill.down:
+  //if(bt6.val==1)
+  //{
+  //  printh 23 03 60 01 01
+  //}else
+  //{
+  //  printh 23 03 60 01 00
+  //}
+
+on bUpdateBt.down:
+  //Update Alarm puce
+  if(globals.vaAlarms.val!=0)
+  {
+    tmAlarmBlink.en=1
+    btAlarms.val=1
+  }else
+  {
+    tmAlarmBlink.en=0
+    btAlarms.val=0
+    tAlerts.pco=50712
+  }
+  if(globals.vaStates.val!=vaPrevStates.val)
+  {
+    vaPrevStates.val=globals.vaStates.val
+    // bit 0
+    sys1=globals.vaStates.val
+    sys1=sys1/1
+    sys1=sys1%2
+    btPump.val=sys1
+    tmPropeller.en=sys1
+    // bit 1
+    sys1=globals.vaStates.val
+    sys1=sys1/2
+    sys1=sys1%2
+    btPHPump.val=sys1
+    // bit 2
+    sys1=globals.vaStates.val
+    sys1=sys1/4
+    sys1=sys1%2
+    btCHLPump.val=sys1
+    // bit 3
+    sys1=globals.vaStates.val
+    sys1=sys1/8
+    sys1=sys1%2
+    btAuto.val=sys1
+    // bit 4
+    sys1=globals.vaStates.val
+    sys1=sys1/16
+    sys1=sys1%2
+    btAutoPH.val=sys1
+    // bit 5
+    sys1=globals.vaStates.val
+    sys1=sys1/32
+    sys1=sys1%2
+    btAutoORP.val=sys1
+    // bit 6
+    sys1=globals.vaStates.val
+    sys1=sys1/64
+    sys1=sys1%2
+    btWinter.val=sys1
+    // Real ESP32 Wi-Fi RSSI level: Home state bits 16..18, 0..4.
+    // The full-resolution 800x480 picture #14 contains the five color
+    // states from the approved 3.5-inch display. Legacy bits 7 and 8
+    // remain in globals.vaStates for compatibility; they do not
+    // override the real RSSI color.
+    sys0=globals.vaStates.val
+    sys0=sys0/65536
+    sys0=sys0%8
+    if(sys0>4)
+    {
+      sys0=0
+    }
+    sys1=sys0*38
+    xpic 430,6,38,40,sys1,0,14
+    // bit 9
+    sys1=globals.vaStates.val
+    sys1=sys1/512
+    sys1=sys1%2
+    btRobot.val=sys1
+    // bit 10
+    sys1=globals.vaStates.val
+    sys1=sys1/1024
+    sys1=sys1%2
+    btLight.val=sys1
+    // bit 12
+    sys1=globals.vaStates.val
+    sys1=sys1/8192
+    sys1=sys1%2
+    btFill.val=sys1
+  }
+
+on bUpdateGauge.down:
+  //Update error message
+  tErrorMessage.txt=globals.vaErrMsg.txt
+  //Temperature
+  tWaterTemp.txt=globals.vaWaterTemp.txt
+  tAirTemp.txt=globals.vaAirTemp.txt
+  //Update Values
+  tORP.txt=globals.vaOrpValue.txt
+  tpH.txt=globals.vaPhValue.txt
+  //Update Gauge Colors
+  varTM20=vapHPercent.val
+  if(varTM20>126&&varTM20<155)
+  {
+    varTM21=19466
+  }else if(varTM20>101&&varTM20<178)
+  {
+    varTM21=19917
+  }else if(varTM20>81&&varTM20<200)
+  {
+    varTM21=63011
+  }else if(varTM20>51&&varTM20<230)
+  {
+    varTM21=58340
+  }else if(varTM20>20&&varTM20<261)
+  {
+    varTM21=53924
+  }else
+  {
+    varTM21=49605
+  }
+  vapHPercent.pco=varTM21
+  vapHPercent.pco2=varTM21
+  //Update Op
+  varTM20=vaOrpPercent.val
+  if(varTM20>126&&varTM20<155)
+  {
+    varTM21=19466
+  }else if(varTM20>101&&varTM20<178)
+  {
+    varTM21=19917
+  }else if(varTM20>81&&varTM20<200)
+  {
+    varTM21=63011
+  }else if(varTM20>51&&varTM20<230)
+  {
+    varTM21=58340
+  }else if(varTM20>20&&varTM20<261)
+  {
+    varTM21=53924
+  }else
+  {
+    varTM21=49605
+  }
+  vaOrpPercent.pco=varTM21
+  vaOrpPercent.pco2=varTM21
+
+on bDateTime.down:
+  // Build Time
+  vaTmpDateTime.txt=""
+  covx rtc3,vaBuildDatTime.txt,2,0
+  vaTmpDateTime.txt+=vaBuildDatTime.txt
+  vaTmpDateTime.txt+=":"
+  covx rtc4,vaBuildDatTime.txt,2,0
+  vaTmpDateTime.txt+=vaBuildDatTime.txt
+  if(vaTmpDateTime.txt!=tTime.txt)
+  {
+    tTime.txt=vaTmpDateTime.txt
+  }
+  // Build Date
+  vaTmpDateTime.txt=""
+  covx rtc2,vaBuildDatTime.txt,2,0
+  vaTmpDateTime.txt+=vaBuildDatTime.txt
+  vaTmpDateTime.txt+=" "
+  vaTmpDateTime.txt+=globals.vaMonthText.txt
+  if(vaTmpDateTime.txt!=tDate.txt)
+  {
+    tDate.txt=vaTmpDateTime.txt
+  }
+
+on tmPropeller.timer:
+  covx varPROP00,btPump.txt,0,0
+  varPROP00+=1
+  varPROP00%=10
+
+on tmAlarmBlink.timer:
+  tAlerts.pco=58340
+  if(vaUpDown.val==1)
+  {
+    tAlerts.aph+=15
+  }else if(vaUpDown.val==0)
+  {
+    tAlerts.aph-=15
+  }
+  if(tAlerts.aph>=110)
+  {
+    vaUpDown.val=0
+  }
+  if(tAlerts.aph<=50)
+  {
+    vaUpDown.val=1
+  }
+
+on tAlerts.up:
+  page pageAlarms

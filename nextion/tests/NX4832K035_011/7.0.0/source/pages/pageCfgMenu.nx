@@ -1,0 +1,473 @@
+on pageCfgMenu.load:
+  if(globals.vaKbdCtxRef.val>0)
+  {
+    printh 23 06 50 0A
+    print globals.vaKbdCtxRef.val
+    globals.vaKbdCtxRef.val=0
+  }else
+  {
+    printh 23 02 50 0A
+  }
+  tmReboot.en=0
+  vaRebtCounter.val=0
+  vaCfgEdit.val=0
+  vis tL0,0
+  vis tL1,0
+  vis tL2,0
+  vis tL3,0
+  vis tL4,0
+  vis tL5,0
+  vis tV0,0
+  vis tV1,0
+  vis tV2,0
+  vis tV3,0
+  vis tV4,0
+  vis tV5,0
+  vis bR0,0
+  vis bR1,0
+  vis bR2,0
+  vis bR3,0
+  vis bR4,0
+  vis bR5,0
+
+on pageCfgMenu.unload:
+  tmReboot.en=0
+  printh 23 02 51 06
+
+on tPath.up:
+  printh 23 02 51 02
+
+on bHome.down:
+  // A normal Home press navigates immediately, never rebooting.
+  page pageHome
+
+on bValid.down:
+  printh 23 02 51 03
+
+on tL0.down:
+  // The text is an independent touch object above the full-row hotspot.
+  // Route it identically to the rest of the same visible button.
+  if(vaCfgEdit.val==0)
+  {
+    printh 23 02 52 00
+  }else
+  {
+    click tV0,1
+  }
+
+on tL1.down:
+  // The text is an independent touch object above the full-row hotspot.
+  // Route it identically to the rest of the same visible button.
+  if(vaCfgEdit.val==0)
+  {
+    printh 23 02 52 01
+  }else
+  {
+    click tV1,1
+  }
+
+on tL2.down:
+  // The text is an independent touch object above the full-row hotspot.
+  // Route it identically to the rest of the same visible button.
+  if(vaCfgEdit.val==0)
+  {
+    printh 23 02 52 02
+  }else
+  {
+    click tV2,1
+  }
+
+on tL3.down:
+  // The text is an independent touch object above the full-row hotspot.
+  // Route it identically to the rest of the same visible button.
+  if(vaCfgEdit.val==0)
+  {
+    printh 23 02 52 03
+  }else
+  {
+    click tV3,1
+  }
+
+on tL4.down:
+  // The text is an independent touch object above the full-row hotspot.
+  // Route it identically to the rest of the same visible button.
+  if(vaCfgEdit.val==0)
+  {
+    printh 23 02 52 04
+  }else
+  {
+    click tV4,1
+  }
+
+on tL5.down:
+  // The text is an independent touch object above the full-row hotspot.
+  // Route it identically to the rest of the same visible button.
+  if(vaCfgEdit.val==0)
+  {
+    printh 23 02 52 05
+  }else
+  {
+    click tV5,1
+  }
+
+on bR0.down:
+  // The full row is clickable: browse enters a folder/leaf,
+  // edit delegates to the existing text/number/switch value handler.
+  if(vaCfgEdit.val==0)
+  {
+    printh 23 02 52 00
+  }else
+  {
+    click tV0,1
+  }
+
+on bR1.down:
+  // The full row is clickable: browse enters a folder/leaf,
+  // edit delegates to the existing text/number/switch value handler.
+  if(vaCfgEdit.val==0)
+  {
+    printh 23 02 52 01
+  }else
+  {
+    click tV1,1
+  }
+
+on bR2.down:
+  // The full row is clickable: browse enters a folder/leaf,
+  // edit delegates to the existing text/number/switch value handler.
+  if(vaCfgEdit.val==0)
+  {
+    printh 23 02 52 02
+  }else
+  {
+    click tV2,1
+  }
+
+on bR3.down:
+  // The full row is clickable: browse enters a folder/leaf,
+  // edit delegates to the existing text/number/switch value handler.
+  if(vaCfgEdit.val==0)
+  {
+    printh 23 02 52 03
+  }else
+  {
+    click tV3,1
+  }
+
+on bR4.down:
+  // The full row is clickable: browse enters a folder/leaf,
+  // edit delegates to the existing text/number/switch value handler.
+  if(vaCfgEdit.val==0)
+  {
+    printh 23 02 52 04
+  }else
+  {
+    click tV4,1
+  }
+
+on bR5.down:
+  // The full row is clickable: browse enters a folder/leaf,
+  // edit delegates to the existing text/number/switch value handler.
+  if(vaCfgEdit.val==0)
+  {
+    printh 23 02 52 05
+  }else
+  {
+    click tV5,1
+  }
+
+on tV0.down:
+  if(vaEditType0.val==0) // TEXT
+  {
+    pageKeyBoard.InputCommand.txt=tV0.txt
+    globals.vaKbdCtxRef.val=vaCtxRef.val
+    globals.vaKbdRow.val=0
+    printh 23 02 50 0B
+    page pageKeyBoard
+  }else if(vaEditType0.val==1) // INTEGER
+  {
+    globals.vaKbdCtxRef.val=vaCtxRef.val
+    globals.vaKbdRow.val=0
+    pageKeyPad.vaReturnPage.val=dp
+    pageKeyPad.vaTxtMaxAv.val=5
+    pageKeyPad.vaTxtMaxAp.val=0
+    pageKeyPad.vaMaxi.val=9999
+    pageKeyPad.vaMini.val=0
+    pageKeyPad.tName.txt=tL0.txt
+    pageKeyPad.tName.txt+="\r"
+    pageKeyPad.tName.txt+=tV0.txt
+    pageKeyPad.tName.txt+=" "
+    printh 23 02 50 0B
+    page pageKeyPad
+  }else if(vaEditType0.val==2) // FLOAT
+  {
+    globals.vaKbdCtxRef.val=vaCtxRef.val
+    globals.vaKbdRow.val=0
+    pageKeyPad.vaReturnPage.val=dp
+    pageKeyPad.vaTxtMaxAv.val=5
+    pageKeyPad.vaTxtMaxAp.val=2
+    pageKeyPad.vaMaxi.val=9999
+    pageKeyPad.vaMini.val=0
+    pageKeyPad.tName.txt=tL0.txt
+    pageKeyPad.tName.txt+="\r"
+    pageKeyPad.tName.txt+=tV0.txt
+    pageKeyPad.tName.txt+=" "
+    printh 23 02 50 0B
+    page pageKeyPad
+  }else if(vaEditType0.val==3) // BOOLEAN
+  {
+    printh 23 02 52 00
+  }
+
+on tV1.down:
+  if(vaEditType1.val==0) // TEXT
+  {
+    pageKeyBoard.InputCommand.txt=tV1.txt
+    globals.vaKbdCtxRef.val=vaCtxRef.val
+    globals.vaKbdRow.val=1
+    printh 23 02 50 0B
+    page pageKeyBoard
+  }else if(vaEditType1.val==1) // INTEGER
+  {
+    globals.vaKbdCtxRef.val=vaCtxRef.val
+    globals.vaKbdRow.val=1
+    pageKeyPad.vaReturnPage.val=dp
+    // virgule autorisée pour consigne pH
+    pageKeyPad.vaTxtMaxAv.val=5
+    pageKeyPad.vaTxtMaxAp.val=0
+    pageKeyPad.vaMaxi.val=9999
+    pageKeyPad.vaMini.val=0
+    pageKeyPad.tName.txt=tL1.txt
+    pageKeyPad.tName.txt+="\r"
+    pageKeyPad.tName.txt+=tV1.txt
+    pageKeyPad.tName.txt+=" "
+    printh 23 02 50 0B
+    page pageKeyPad
+  }else if(vaEditType1.val==2) // FLOAT
+  {
+    globals.vaKbdCtxRef.val=vaCtxRef.val
+    globals.vaKbdRow.val=1
+    pageKeyPad.vaReturnPage.val=dp
+    pageKeyPad.vaTxtMaxAv.val=5
+    pageKeyPad.vaTxtMaxAp.val=2
+    pageKeyPad.vaMaxi.val=9999
+    pageKeyPad.vaMini.val=0
+    pageKeyPad.tName.txt=tL1.txt
+    pageKeyPad.tName.txt+="\r"
+    pageKeyPad.tName.txt+=tV1.txt
+    pageKeyPad.tName.txt+=" "
+    printh 23 02 50 0B
+    page pageKeyPad
+  }else if(vaEditType1.val==3) // BOOLEAN
+  {
+    printh 23 02 52 01
+  }
+
+on tV2.down:
+  if(vaEditType2.val==0) // TEXT
+  {
+    pageKeyBoard.InputCommand.txt=tV2.txt
+    globals.vaKbdCtxRef.val=vaCtxRef.val
+    globals.vaKbdRow.val=2
+    printh 23 02 50 0B
+    page pageKeyBoard
+  }else if(vaEditType2.val==1) // INTEGER
+  {
+    globals.vaKbdCtxRef.val=vaCtxRef.val
+    globals.vaKbdRow.val=2
+    pageKeyPad.vaReturnPage.val=dp
+    // virgule autorisée pour consigne pH
+    pageKeyPad.vaTxtMaxAv.val=5
+    pageKeyPad.vaTxtMaxAp.val=0
+    pageKeyPad.vaMaxi.val=9999
+    pageKeyPad.vaMini.val=0
+    pageKeyPad.tName.txt=tL2.txt
+    pageKeyPad.tName.txt+="\r"
+    pageKeyPad.tName.txt+=tV2.txt
+    pageKeyPad.tName.txt+=" "
+    printh 23 02 50 0B
+    page pageKeyPad
+  }else if(vaEditType2.val==2) // FLOAT
+  {
+    globals.vaKbdCtxRef.val=vaCtxRef.val
+    globals.vaKbdRow.val=2
+    pageKeyPad.vaReturnPage.val=dp
+    pageKeyPad.vaTxtMaxAv.val=5
+    pageKeyPad.vaTxtMaxAp.val=2
+    pageKeyPad.vaMaxi.val=9999
+    pageKeyPad.vaMini.val=0
+    pageKeyPad.tName.txt=tL2.txt
+    pageKeyPad.tName.txt+="\r"
+    pageKeyPad.tName.txt+=tV2.txt
+    pageKeyPad.tName.txt+=" "
+    printh 23 02 50 0B
+    page pageKeyPad
+  }else if(vaEditType2.val==3) // BOOLEAN
+  {
+    printh 23 02 52 02
+  }
+
+on tV3.down:
+  if(vaEditType3.val==0) // TEXT
+  {
+    pageKeyBoard.InputCommand.txt=tV3.txt
+    globals.vaKbdCtxRef.val=vaCtxRef.val
+    globals.vaKbdRow.val=3
+    printh 23 02 50 0B
+    page pageKeyBoard
+  }else if(vaEditType3.val==1) // INTEGER
+  {
+    globals.vaKbdCtxRef.val=vaCtxRef.val
+    globals.vaKbdRow.val=3
+    pageKeyPad.vaReturnPage.val=dp
+    // virgule autorisée pour consigne pH
+    pageKeyPad.vaTxtMaxAv.val=5
+    pageKeyPad.vaTxtMaxAp.val=0
+    pageKeyPad.vaMaxi.val=9999
+    pageKeyPad.vaMini.val=0
+    pageKeyPad.tName.txt=tL3.txt
+    pageKeyPad.tName.txt+="\r"
+    pageKeyPad.tName.txt+=tV3.txt
+    pageKeyPad.tName.txt+=" "
+    printh 23 02 50 0B
+    page pageKeyPad
+  }else if(vaEditType3.val==2) // FLOAT
+  {
+    globals.vaKbdCtxRef.val=vaCtxRef.val
+    globals.vaKbdRow.val=3
+    pageKeyPad.vaReturnPage.val=dp
+    pageKeyPad.vaTxtMaxAv.val=5
+    pageKeyPad.vaTxtMaxAp.val=2
+    pageKeyPad.vaMaxi.val=9999
+    pageKeyPad.vaMini.val=0
+    pageKeyPad.tName.txt=tL3.txt
+    pageKeyPad.tName.txt+="\r"
+    pageKeyPad.tName.txt+=tV3.txt
+    pageKeyPad.tName.txt+=" "
+    printh 23 02 50 0B
+    page pageKeyPad
+  }else if(vaEditType3.val==3) // BOOLEAN
+  {
+    printh 23 02 52 03
+  }
+
+on tV4.down:
+  if(vaEditType4.val==0) // TEXT
+  {
+    pageKeyBoard.InputCommand.txt=tV4.txt
+    globals.vaKbdCtxRef.val=vaCtxRef.val
+    globals.vaKbdRow.val=4
+    printh 23 02 50 0B
+    page pageKeyBoard
+  }else if(vaEditType4.val==1) // INTEGER
+  {
+    globals.vaKbdCtxRef.val=vaCtxRef.val
+    globals.vaKbdRow.val=4
+    pageKeyPad.vaReturnPage.val=dp
+    // virgule autorisée pour consigne pH
+    pageKeyPad.vaTxtMaxAv.val=5
+    pageKeyPad.vaTxtMaxAp.val=0
+    pageKeyPad.vaMaxi.val=9999
+    pageKeyPad.vaMini.val=0
+    pageKeyPad.tName.txt=tL4.txt
+    pageKeyPad.tName.txt+="\r"
+    pageKeyPad.tName.txt+=tV4.txt
+    pageKeyPad.tName.txt+=" "
+    printh 23 02 50 0B
+    page pageKeyPad
+  }else if(vaEditType4.val==2) // FLOAT
+  {
+    globals.vaKbdCtxRef.val=vaCtxRef.val
+    globals.vaKbdRow.val=4
+    pageKeyPad.vaReturnPage.val=dp
+    pageKeyPad.vaTxtMaxAv.val=5
+    pageKeyPad.vaTxtMaxAp.val=2
+    pageKeyPad.vaMaxi.val=9999
+    pageKeyPad.vaMini.val=0
+    pageKeyPad.tName.txt=tL4.txt
+    pageKeyPad.tName.txt+="\r"
+    pageKeyPad.tName.txt+=tV4.txt
+    pageKeyPad.tName.txt+=" "
+    printh 23 02 50 0B
+    page pageKeyPad
+  }else if(vaEditType4.val==3) // BOOLEAN
+  {
+    printh 23 02 52 04
+  }
+
+on tV5.down:
+  if(vaEditType5.val==0) // TEXT
+  {
+    pageKeyBoard.InputCommand.txt=tV5.txt
+    globals.vaKbdCtxRef.val=vaCtxRef.val
+    globals.vaKbdRow.val=5
+    printh 23 02 50 0B
+    page pageKeyBoard
+  }else if(vaEditType5.val==1) // INTEGER
+  {
+    globals.vaKbdCtxRef.val=vaCtxRef.val
+    globals.vaKbdRow.val=5
+    pageKeyPad.vaReturnPage.val=dp
+    // virgule autorisée pour consigne pH
+    pageKeyPad.vaTxtMaxAv.val=5
+    pageKeyPad.vaTxtMaxAp.val=0
+    pageKeyPad.vaMaxi.val=9999
+    pageKeyPad.vaMini.val=0
+    pageKeyPad.tName.txt=tL5.txt
+    pageKeyPad.tName.txt+="\r"
+    pageKeyPad.tName.txt+=tV5.txt
+    pageKeyPad.tName.txt+=" "
+    printh 23 02 50 0B
+    page pageKeyPad
+  }else if(vaEditType5.val==2) // FLOAT
+  {
+    globals.vaKbdCtxRef.val=vaCtxRef.val
+    globals.vaKbdRow.val=5
+    pageKeyPad.vaReturnPage.val=dp
+    pageKeyPad.vaTxtMaxAv.val=5
+    pageKeyPad.vaTxtMaxAp.val=2
+    pageKeyPad.vaMaxi.val=9999
+    pageKeyPad.vaMini.val=0
+    pageKeyPad.tName.txt=tL5.txt
+    pageKeyPad.tName.txt+="\r"
+    pageKeyPad.tName.txt+=tV5.txt
+    pageKeyPad.tName.txt+=" "
+    printh 23 02 50 0B
+    page pageKeyPad
+  }else if(vaEditType5.val==3) // BOOLEAN
+  {
+    printh 23 02 52 05
+  }
+
+on bPrev.up:
+  printh 23 02 51 05
+
+on bNext.up:
+  printh 23 02 51 04
+
+on bBack.up:
+  printh 23 02 51 02
+
+on bReboot.down:
+  // 40 ticks x 50 ms = 2 seconds.
+  vaRebtCounter.val=0
+  tmReboot.en=1
+
+on bReboot.up:
+  // Releasing early cancels restart and redraws the visible button.
+  tmReboot.en=0
+  vaRebtCounter.val=0
+  ref bReboot
+
+on tmReboot.timer:
+  vaRebtCounter.val+=1
+  if(vaRebtCounter.val<40)
+  {
+    // Thin hold indicator below the label: never paint over the power icon.
+    fill bReboot.x+6,bReboot.y+49,vaRebtCounter.val,2,65535
+  }else
+  {
+    tmReboot.en=0
+    vaRebtCounter.val=0
+    page pageReboot
+  }

@@ -229,8 +229,12 @@ bool NextionDriver::showConfigLoading(const char* title)
     }
     ok = sendText_("tPath", path) && ok;
     ok = sendCmd_("vis bHome,0") && ok;
-    ok = sendCmd_("vis bBack,0") && ok;
-    ok = sendCmd_("vis bValid,0") && ok;
+    // The alarm page intentionally has only Home/Prev/Next; do not address
+    // absent Back/Valid controls (Nextion returns errors for missing names).
+    if (!isAlarmPage()) {
+        ok = sendCmd_("vis bBack,0") && ok;
+        ok = sendCmd_("vis bValid,0") && ok;
+    }
     ok = sendCmd_("vis bPrev,0") && ok;
     ok = sendCmd_("vis bNext,0") && ok;
     ok = sendCmd_("vaCtxRef.val=0") && ok;
@@ -719,14 +723,28 @@ bool NextionDriver::renderConfigMenu(const ConfigMenuView& view)
         return false;
     }
 
+    // The full-row 7.0 menu is a 3.5-inch HMI layout feature, not a
+    // generic version feature. The 5/7-inch shared HMI is also 7.0.0
+    // but deliberately keeps its legacy 800x480 menu components/events.
+    const bool fullRowMenu = versionDetected_ &&
+                             strcmp(displayVersion_, "7.0.0") == 0 &&
+                             identityDetected_ &&
+                             strncmp(displayIdentity_.compatibility, "NX4832K035", 10U) == 0;
     (void)sendCmd_("vis tLoading,0");
     (void)sendText_("tPath", view.breadcrumb);
-    (void)sendCmdFmt_("vis bHome,%u", view.canHome ? 1U : 0U);
+    if (fullRowMenu)
+        (void)sendCmdFmt_("vaCfgEdit.val=%u",
+                          view.mode == ConfigMenuMode::Edit ? 1U : 0U);
+    (void)sendCmd_("vis bHome,1");
     (void)sendCmdFmt_("tsw bHome,%u", view.canHome ? 1U : 0U);
-    (void)sendCmdFmt_("vis bBack,%u", view.canBack ? 1U : 0U);
-    (void)sendCmdFmt_("tsw bBack,%u", view.canBack ? 1U : 0U);
-    (void)sendCmdFmt_("vis bValid,%u", view.canValidate ? 1U : 0U);
-    (void)sendCmdFmt_("tsw bValid,%u", view.canValidate ? 1U : 0U);
+    // Config has Back/Validate. Alarm deliberately has neither; its
+    // bottom bar contains only Home, Prev and Next, like its native HMI.
+    if (!isAlarmPage()) {
+        (void)sendCmd_("vis bBack,1");
+        (void)sendCmdFmt_("tsw bBack,%u", view.canBack ? 1U : 0U);
+        (void)sendCmd_("vis bValid,1");
+        (void)sendCmdFmt_("tsw bValid,%u", view.canValidate ? 1U : 0U);
+    }
     updateConfigPagination_(view);
     (void)sendCmdFmt_("vaCtxRef.val=%lu", (unsigned long)view.contextRef);
 
@@ -751,12 +769,20 @@ bool NextionDriver::renderConfigMenu(const ConfigMenuView& view)
         bool showValue = row.visible && row.valueVisible;
         bool showRowButton = row.visible &&
                              view.mode == ConfigMenuMode::Browse &&
-                             (row.canEdit || row.canEnter);
+                             row.valueVisible && (row.canEdit || row.canEnter);
         bool leftTouchable = row.visible && view.mode == ConfigMenuMode::Browse;
+        if (fullRowMenu) {
+            // bR is a single transparent hotspot covering the whole 7.0.0 row.
+            // In Edit mode it delegates to tV's existing keyboard/switch handler.
+            showRowButton = row.visible &&
+                ((view.mode == ConfigMenuMode::Browse && (row.canEnter || row.canEdit)) ||
+                 (view.mode == ConfigMenuMode::Edit && row.valueVisible && row.editable));
+            leftTouchable = false; // prevent duplicate events under the hotspot
+        }
         if (alarmRow) {
             showValue = alarmCritical || alarmLatchOk;
-            showRowButton = alarmLatchOk;
-            leftTouchable = showRowButton;
+            showRowButton = fullRowMenu ? (alarmLatchOk && row.editable) : alarmLatchOk;
+            leftTouchable = fullRowMenu ? false : showRowButton;
         }
         uint8_t editType = row.editType;
         if (editType > 3U) editType = 0U;
@@ -774,7 +800,7 @@ bool NextionDriver::renderConfigMenu(const ConfigMenuView& view)
                 (void)sendCmdFmt_("%s.bco=%lu", rightObj, (unsigned long)(alarmCritical ? 53925U : 64520U));
             }
             if (alarmLatchOk) {
-                (void)sendCmdFmt_("%s.bco=%u", rowButtonObj, 64520U);
+                // 7.0.0: bR is a transparent hotspot; it has no background property.
             }
         }
         (void)sendCmdFmt_("%s.val=%u", editTypeObj, (unsigned)editType);
@@ -816,6 +842,16 @@ bool NextionDriver::refreshConfigMenuValues(const ConfigMenuView& view)
     if (!started_ || !pageReady_) return false;
     if (sleeping_) return false;
     if (configRebuildRequired_) return renderConfigMenu(view);
+    // The full-row 7.0 menu is a 3.5-inch HMI layout feature, not a
+    // generic version feature. The 5/7-inch shared HMI is also 7.0.0
+    // but deliberately keeps its legacy 800x480 menu components/events.
+    const bool fullRowMenu = versionDetected_ &&
+                             strcmp(displayVersion_, "7.0.0") == 0 &&
+                             identityDetected_ &&
+                             strncmp(displayIdentity_.compatibility, "NX4832K035", 10U) == 0;
+    if (fullRowMenu)
+        (void)sendCmdFmt_("vaCfgEdit.val=%u",
+                          view.mode == ConfigMenuMode::Edit ? 1U : 0U);
     updateConfigPagination_(view);
     (void)sendCmdFmt_("vaCtxRef.val=%lu", (unsigned long)view.contextRef);
 
@@ -827,16 +863,27 @@ bool NextionDriver::refreshConfigMenuValues(const ConfigMenuView& view)
         bool showValue = row.visible && row.valueVisible;
         bool showRowButton = row.visible &&
                              view.mode == ConfigMenuMode::Browse &&
-                             (row.canEdit || row.canEnter);
+                             row.valueVisible && (row.canEdit || row.canEnter);
+        if (fullRowMenu) {
+            showRowButton = row.visible &&
+                ((view.mode == ConfigMenuMode::Browse && (row.canEnter || row.canEdit)) ||
+                 (view.mode == ConfigMenuMode::Edit && row.valueVisible && row.editable));
+        }
         if (alarmRow) {
             showValue = alarmCritical || alarmLatchOk;
-            showRowButton = alarmLatchOk;
+            showRowButton = fullRowMenu ? (alarmLatchOk && row.editable) : alarmLatchOk;
         }
 
         char leftObj[8]{};
         char rowButtonObj[8]{};
         snprintf(leftObj, sizeof(leftObj), "tL%u", (unsigned)i);
         snprintf(rowButtonObj, sizeof(rowButtonObj), "bR%u", (unsigned)i);
+        if (fullRowMenu) {
+            // In-place value refreshes must restore full-row touch as well.
+            (void)sendCmdFmt_("vis %s,%u", rowButtonObj, showRowButton ? 1U : 0U);
+            (void)sendCmdFmt_("tsw %s,%u", rowButtonObj, showRowButton ? 1U : 0U);
+            (void)sendCmdFmt_("tsw %s,0", leftObj);
+        }
 
         if (alarmRow) {
             const uint32_t leftBco = alarmCritical ? 53925U : (alarmLatchOk ? 64520U : 12710U);
@@ -844,7 +891,7 @@ bool NextionDriver::refreshConfigMenuValues(const ConfigMenuView& view)
             (void)sendCmdFmt_("vis %s,%u", rowButtonObj, showRowButton ? 1U : 0U);
             (void)sendCmdFmt_("tsw %s,%u", rowButtonObj, showRowButton ? 1U : 0U);
             if (alarmLatchOk) {
-                (void)sendCmdFmt_("%s.bco=%u", rowButtonObj, 64520U);
+                // 7.0.0: no background property on the transparent hotspot.
             }
         }
 
@@ -893,9 +940,10 @@ void NextionDriver::updateConfigPagination_(const ConfigMenuView& view)
     const bool canNext = view.pageCount > 1U && (uint16_t)view.pageIndex + 1U < view.pageCount;
     (void)sendCmdFmt_("nPage.val=%u", (unsigned)(view.pageIndex + 1U));
     (void)sendCmdFmt_("nPages.val=%u", (unsigned)view.pageCount);
-    (void)sendCmdFmt_("vis bPrev,%u", canPrev ? 1U : 0U);
+    // Display page navigation consistently, but do not allow invalid taps.
+    (void)sendCmd_("vis bPrev,1");
     (void)sendCmdFmt_("tsw bPrev,%u", canPrev ? 1U : 0U);
-    (void)sendCmdFmt_("vis bNext,%u", canNext ? 1U : 0U);
+    (void)sendCmd_("vis bNext,1");
     (void)sendCmdFmt_("tsw bNext,%u", canNext ? 1U : 0U);
 }
 

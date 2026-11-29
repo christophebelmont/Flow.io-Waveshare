@@ -4,6 +4,7 @@
  */
 
 #include "Modules/HMIModule/ConfigMenuModel.h"
+#include "Modules/HMIModule/ConfigMenuPaths.h"
 #include "Domain/Pool/PoolDomain.h"
 
 #include "Core/BufferUsageTracker.h"
@@ -373,11 +374,10 @@ bool ConfigMenuModel::enterRow(uint8_t rowOnPage)
 
     const uint8_t idx = (uint8_t)((uint16_t)pageIndex_ * RowsPerPage + rowOnPage);
 
-    char fullPath[28]{};
+    char fullPath[PathCapacity]{};
     char label[28]{};
     bool hasChildren = false;
     bool hasModule = false;
-    bool hasAttributes = false;
     if (!branchRowAt_(currentModule_,
                       idx,
                       fullPath,
@@ -385,8 +385,7 @@ bool ConfigMenuModel::enterRow(uint8_t rowOnPage)
                       label,
                       sizeof(label),
                       hasChildren,
-                      hasModule,
-                      hasAttributes)) {
+                      hasModule)) {
         return false;
     }
     if (!hasChildren) return false;
@@ -404,11 +403,10 @@ bool ConfigMenuModel::editRow(uint8_t rowOnPage)
 
     const uint8_t idx = (uint8_t)((uint16_t)pageIndex_ * RowsPerPage + rowOnPage);
 
-    char fullPath[28]{};
+    char fullPath[PathCapacity]{};
     char label[28]{};
     bool hasChildren = false;
     bool hasModule = false;
-    bool hasAttributes = false;
     if (!branchRowAt_(currentModule_,
                       idx,
                       fullPath,
@@ -416,11 +414,12 @@ bool ConfigMenuModel::editRow(uint8_t rowOnPage)
                       label,
                       sizeof(label),
                       hasChildren,
-                      hasModule,
-                      hasAttributes)) {
+                      hasModule)) {
         return false;
     }
-    if (!hasModule || !hasAttributes) return false;
+    // Opening a registered leaf must not depend on its JSON having already
+    // been exported and fully parsed by moduleRowCount_().
+    if (!hasModule) return false;
     return openModule(fullPath);
 }
 
@@ -461,30 +460,56 @@ uint8_t ConfigMenuModel::currentRowCount_() const
     return moduleRowCount_(currentModule_);
 }
 
-uint8_t ConfigMenuModel::branchRowCount_(const char* branch) const
+uint8_t ConfigMenuModel::collectBranchPaths_(const char* branch, BranchPath* paths) const
 {
-    // Keep the full-store enumeration off the HMI task stack.
+    if (!paths) return 0U;
+    // Same semantics as the Web: a declared virtual folder uses its
+    // explicit children, not an independently reconstructed list.
+    // These are generated from the SAME Web metadata at build time.
+    if (HmiConfigPaths::isVirtualBranch(branch)) {
+        const size_t count = HmiConfigPaths::virtualChildCount(branch);
+        const uint8_t bounded = (uint8_t)((count < MaxRows) ? count : MaxRows);
+        for (uint8_t i = 0U; i < bounded; ++i) {
+            if (!HmiConfigPaths::virtualChildAt(branch, i,
+                    paths[i].path, sizeof(paths[i].path))) return i;
+        }
+        return bounded;
+    }
+    // Normal folders use registered modules and the generated display aliases.
+    // Keep lists on heap to protect the small ESP32 HMI task stack.
     std::unique_ptr<const char*[]> modules(new (std::nothrow) const char*[MaxModules]{});
     const size_t moduleCount = listSortedModules_(modules.get(), MaxModules);
-
-    uint8_t count = 0;
-    char lastFullPath[28]{};
+    uint8_t count = 0U;
     for (size_t i = 0; i < moduleCount; ++i) {
-        char child[28]{};
-        char fullPath[28]{};
-        if (!immediateChildForBranch_(modules[i],
-                                      branch,
-                                      child,
-                                      sizeof(child),
-                                      fullPath,
-                                      sizeof(fullPath))) {
-            continue;
+        char display[PathCapacity]{};
+        if (!HmiConfigPaths::toDisplay(modules[i], display, sizeof(display))) continue;
+        char child[PathCapacity]{};
+        char full[PathCapacity]{};
+        if (!immediateChildForBranch_(display, branch, child, sizeof(child),
+                                      full, sizeof(full))) continue;
+        bool duplicate = false;
+        for (uint8_t j = 0; j < count; ++j) {
+            if (strcmp(paths[j].path, full) == 0) {
+                duplicate = true;
+                break;
+            }
         }
-        if (lastFullPath[0] != '\0' && strcmp(lastFullPath, fullPath) == 0) continue;
-        copyStr_(lastFullPath, sizeof(lastFullPath), fullPath);
-        if (count < MaxRows) ++count;
+        if (duplicate) continue;
+        if (count >= MaxRows) break;
+        copyStr_(paths[count].path, sizeof(paths[count].path), full);
+        ++count;
     }
+    std::sort(paths, paths + count,
+              [](const BranchPath& a, const BranchPath& b) {
+                  return strcmp(a.path, b.path) < 0;
+              });
     return count;
+}
+
+uint8_t ConfigMenuModel::branchRowCount_(const char* branch) const
+{
+    std::unique_ptr<BranchPath[]> paths(new (std::nothrow) BranchPath[MaxRows]{});
+    return paths ? collectBranchPaths_(branch, paths.get()) : 0U;
 }
 
 uint8_t ConfigMenuModel::moduleRowCount_(const char* module) const
@@ -496,8 +521,13 @@ uint8_t ConfigMenuModel::moduleRowCount_(const char* module) const
     jsonBuf[0] = '\0';
 
     bool truncated = false;
+    char store[PathCapacity]{};
+    if (!HmiConfigPaths::toStore(module, store, sizeof(store))) {
+        free(jsonBuf);
+        return 0;
+    }
     const bool ok = cfgSvc_->toJsonModule(cfgSvc_->ctx,
-                                          module,
+                                          store,
                                           jsonBuf,
                                           Limits::Mqtt::Buffers::StateCfg,
                                           &truncated);
@@ -516,7 +546,7 @@ uint8_t ConfigMenuModel::moduleRowCount_(const char* module) const
     for (JsonPairConst kv : obj) {
         if (count >= MaxRows) break;
         Row row{};
-        if (fillRowFromJson_(module, kv.key().c_str(), kv.value(), row)) {
+        if (fillRowFromJson_(store, kv.key().c_str(), kv.value(), row)) {
             ++count;
         }
     }
@@ -530,50 +560,27 @@ bool ConfigMenuModel::branchRowAt_(const char* branch,
                                    char* label,
                                    size_t labelLen,
                                    bool& hasChildren,
-                                   bool& hasModule,
-                                   bool& hasAttributes) const
+                                   bool& hasModule) const
 {
-    if (!fullPath || fullPathLen == 0 || !label || labelLen == 0) return false;
+    if (!fullPath || fullPathLen == 0U || !label || labelLen == 0U) return false;
     fullPath[0] = '\0';
     label[0] = '\0';
     hasChildren = false;
     hasModule = false;
-    hasAttributes = false;
 
-    // Keep the full-store enumeration off the HMI task stack.
-    std::unique_ptr<const char*[]> modules(new (std::nothrow) const char*[MaxModules]{});
-    const size_t moduleCount = listSortedModules_(modules.get(), MaxModules);
-
-    uint8_t current = 0;
-    char lastFullPath[28]{};
-    for (size_t i = 0; i < moduleCount; ++i) {
-        char child[28]{};
-        char path[28]{};
-        if (!immediateChildForBranch_(modules[i],
-                                      branch,
-                                      child,
-                                      sizeof(child),
-                                      path,
-                                      sizeof(path))) {
-            continue;
-        }
-        if (lastFullPath[0] != '\0' && strcmp(lastFullPath, path) == 0) continue;
-        copyStr_(lastFullPath, sizeof(lastFullPath), path);
-        if (current != index) {
-            if (current < MaxRows) ++current;
-            continue;
-        }
-
-        copyStr_(fullPath, fullPathLen, path);
-        if (!decorateBranchLabel_(path, child, label, labelLen)) {
-            copyStr_(label, labelLen, child);
-        }
-        hasModule = moduleExists_(path);
-        hasChildren = moduleHasChildren_(path);
-        hasAttributes = hasModule && moduleRowCount_(path) > 0;
-        return fullPath[0] != '\0' && label[0] != '\0';
-    }
-    return false;
+    std::unique_ptr<BranchPath[]> paths(new (std::nothrow) BranchPath[MaxRows]{});
+    if (!paths || index >= collectBranchPaths_(branch, paths.get())) return false;
+    const char* selected = paths[index].path;
+    if (!HmiConfigPaths::copyPath(selected, fullPath, fullPathLen)) return false;
+    const char* slash = strrchr(selected, '/');
+    const char* child = slash ? slash + 1U : selected;
+    if (!decorateBranchLabel_(selected, child, label, labelLen))
+        copyStr_(label, labelLen, child);
+    hasModule = moduleExists_(selected);
+    hasChildren = moduleHasChildren_(selected);
+    // Browse never requires a successful JSON field snapshot to select a
+    // registered module. The edit screen reads its values after entry.
+    return label[0] != '\0';
 }
 
 bool ConfigMenuModel::decorateBranchLabel_(const char* fullPath,
@@ -588,6 +595,15 @@ bool ConfigMenuModel::decorateBranchLabel_(const char* fullPath,
     const char* ref = slash ? (slash + 1) : child;
     if (!ref || ref[0] == '\0') ref = child;
     if (!ref || ref[0] == '\0') return false;
+
+    // Match the Web ConfigStore tree: show Port 502/503/504 rather than
+    // anonymous numeric leaves, keeping the real key untouched.
+    if (strncmp(fullPath, "network/modbus-tcp/", 19U) == 0 &&
+        (strcmp(ref, "502") == 0 || strcmp(ref, "503") == 0 ||
+         strcmp(ref, "504") == 0)) {
+        const int n = snprintf(out, outLen, "Port %s", ref);
+        return n > 0 && (size_t)n < outLen;
+    }
 
     char textName[40]{};
     bool hasName = false;
@@ -630,8 +646,13 @@ bool ConfigMenuModel::readModuleNameField_(const char* modulePath,
     jsonBuf[0] = '\0';
 
     bool truncated = false;
+    char store[PathCapacity]{};
+    if (!HmiConfigPaths::toStore(modulePath, store, sizeof(store))) {
+        free(jsonBuf);
+        return false;
+    }
     const bool ok = cfgSvc_->toJsonModule(cfgSvc_->ctx,
-                                          modulePath,
+                                          store,
                                           jsonBuf,
                                           Limits::Mqtt::Buffers::StateCfg,
                                           &truncated);
@@ -676,12 +697,14 @@ const char* ConfigMenuModel::poolDeviceDisplayNameByRef_(const char* ref) const
 
 bool ConfigMenuModel::moduleExists_(const char* module) const
 {
-    if (!module || module[0] == '\0') return false;
-    // Keep the full-store enumeration off the HMI task stack.
+    if (!module || module[0] == '\0' ||
+        HmiConfigPaths::isVirtualBranch(module)) return false;
+    char store[PathCapacity]{};
+    if (!HmiConfigPaths::toStore(module, store, sizeof(store))) return false;
     std::unique_ptr<const char*[]> modules(new (std::nothrow) const char*[MaxModules]{});
     const size_t moduleCount = listSortedModules_(modules.get(), MaxModules);
     for (size_t i = 0; i < moduleCount; ++i) {
-        if (strcmp(modules[i], module) == 0) return true;
+        if (strcmp(modules[i], store) == 0) return true;
     }
     return false;
 }
@@ -689,11 +712,14 @@ bool ConfigMenuModel::moduleExists_(const char* module) const
 bool ConfigMenuModel::moduleHasChildren_(const char* module) const
 {
     if (!module || module[0] == '\0') return false;
-    // Keep the full-store enumeration off the HMI task stack.
+    if (HmiConfigPaths::isVirtualBranch(module))
+        return HmiConfigPaths::virtualChildCount(module) != 0U;
     std::unique_ptr<const char*[]> modules(new (std::nothrow) const char*[MaxModules]{});
     const size_t moduleCount = listSortedModules_(modules.get(), MaxModules);
     for (size_t i = 0; i < moduleCount; ++i) {
-        if (startsWithBranch_(modules[i], module)) return true;
+        char display[PathCapacity]{};
+        if (!HmiConfigPaths::toDisplay(modules[i], display, sizeof(display))) continue;
+        if (startsWithBranch_(display, module)) return true;
     }
     return false;
 }
@@ -708,8 +734,13 @@ bool ConfigMenuModel::configRowAt_(const char* module, uint8_t index, Row& out) 
     jsonBuf[0] = '\0';
 
     bool truncated = false;
+    char store[PathCapacity]{};
+    if (!HmiConfigPaths::toStore(module, store, sizeof(store))) {
+        free(jsonBuf);
+        return false;
+    }
     const bool ok = cfgSvc_->toJsonModule(cfgSvc_->ctx,
-                                          module,
+                                          store,
                                           jsonBuf,
                                           Limits::Mqtt::Buffers::StateCfg,
                                           &truncated);
@@ -728,7 +759,7 @@ bool ConfigMenuModel::configRowAt_(const char* module, uint8_t index, Row& out) 
     for (JsonPairConst kv : obj) {
         if (current >= MaxRows) break;
         Row row{};
-        if (!fillRowFromJson_(module, kv.key().c_str(), kv.value(), row)) continue;
+        if (!fillRowFromJson_(store, kv.key().c_str(), kv.value(), row)) continue;
         if (current == index) {
             out = row;
             return true;
@@ -901,42 +932,71 @@ void ConfigMenuModel::buildView(ConfigMenuView& out) const
 
 void ConfigMenuModel::buildHomeView_(ConfigMenuView& out) const
 {
-    const uint8_t count = branchRowCount_(currentModule_);
-    out.pageCount = count == 0 ? 1 : (uint8_t)((count + RowsPerPage - 1U) / RowsPerPage);
+    // One branch listing and one registered-module listing per page render.
+    // Previously branchRowAt_ repeated enumeration, sorting and heap
+    // allocations for every visible row (as many as six times per render),
+    // plus a complete JSON export for every prospective leaf.
+    std::unique_ptr<BranchPath[]> paths(new (std::nothrow) BranchPath[MaxRows]{});
+    if (!paths) return;
+    const uint8_t count = collectBranchPaths_(currentModule_, paths.get());
+    out.pageCount = count == 0 ? 1 :
+        (uint8_t)((count + RowsPerPage - 1U) / RowsPerPage);
+    if (!count || !cfgSvc_ || !cfgSvc_->listModules) return;
 
-    uint8_t visible = 0;
+    std::unique_ptr<const char*[]> modules(new (std::nothrow) const char*[MaxModules]{});
+    if (!modules) return;
+    const size_t moduleCount = std::min(
+        cfgSvc_->listModules(cfgSvc_->ctx, modules.get(), MaxModules), MaxModules);
+
     const uint8_t first = (uint8_t)((uint16_t)pageIndex_ * RowsPerPage);
+    uint8_t visible = 0;
     for (uint8_t i = 0; i < RowsPerPage; ++i) {
         const uint8_t idx = (uint8_t)(first + i);
         if (idx >= count) break;
 
-        char fullPath[28]{};
+        const char* selected = paths[idx].path;
+        if (!selected || !selected[0]) break;
+        const char* slash = strrchr(selected, '/');
+        const char* child = slash ? slash + 1U : selected;
+
         char label[28]{};
-        bool hasChildren = false;
+        if (!decorateBranchLabel_(selected, child, label, sizeof(label)))
+            copyStr_(label, sizeof(label), child);
+
+        const bool virtualBranch = HmiConfigPaths::isVirtualBranch(selected);
+        bool hasChildren = virtualBranch &&
+                           HmiConfigPaths::virtualChildCount(selected) != 0U;
         bool hasModule = false;
-        bool hasAttributes = false;
-        if (!branchRowAt_(currentModule_,
-                          idx,
-                          fullPath,
-                          sizeof(fullPath),
-                          label,
-                          sizeof(label),
-                          hasChildren,
-                          hasModule,
-                          hasAttributes)) {
-            break;
+        char store[PathCapacity]{};
+        const bool storeReady = !virtualBranch &&
+                                HmiConfigPaths::toStore(selected, store, sizeof(store));
+
+        for (size_t j = 0; j < moduleCount; ++j) {
+            const char* module = modules[j];
+            if (!module || !module[0]) continue;
+            if (storeReady && !hasModule && strcmp(module, store) == 0)
+                hasModule = true;
+            if (!virtualBranch && !hasChildren) {
+                char display[PathCapacity]{};
+                if (HmiConfigPaths::toDisplay(module, display, sizeof(display)) &&
+                    startsWithBranch_(display, selected))
+                    hasChildren = true;
+            }
+            if (hasModule && hasChildren) break;
         }
 
         ConfigMenuRowView& vr = out.rows[i];
         vr.visible = true;
         vr.valueVisible = false;
-        vr.editable = hasAttributes;
+        vr.editable = hasModule;
         vr.canEnter = hasChildren;
-        vr.canEdit = hasAttributes;
+        vr.canEdit = hasModule;
         vr.widget = ConfigMenuWidget::Text;
         vr.editType = 0U;
-        copyStr_(vr.key, sizeof(vr.key), fullPath);
-        if (hasChildren) snprintf(vr.label, sizeof(vr.label), "%s/", label);
+        copyStr_(vr.key, sizeof(vr.key), selected);
+        if (hasChildren)
+            snprintf(vr.label, sizeof(vr.label), "%.*s/",
+                     (int)(sizeof(vr.label) - 2U), label);
         else copyStr_(vr.label, sizeof(vr.label), label);
         vr.value[0] = '\0';
         ++visible;
@@ -953,8 +1013,13 @@ void ConfigMenuModel::buildModuleView_(ConfigMenuView& out) const
     jsonBuf[0] = '\0';
 
     bool truncated = false;
+    char store[PathCapacity]{};
+    if (!HmiConfigPaths::toStore(currentModule_, store, sizeof(store))) {
+        free(jsonBuf);
+        return ;
+    }
     const bool ok = cfgSvc_->toJsonModule(cfgSvc_->ctx,
-                                          currentModule_,
+                                          store,
                                           jsonBuf,
                                           Limits::Mqtt::Buffers::StateCfg,
                                           &truncated);
@@ -976,7 +1041,7 @@ void ConfigMenuModel::buildModuleView_(ConfigMenuView& out) const
         if (total >= MaxRows) break;
 
         Row row{};
-        if (!fillRowFromJson_(currentModule_, kv.key().c_str(), kv.value(), row)) continue;
+        if (!fillRowFromJson_(store, kv.key().c_str(), kv.value(), row)) continue;
 
         if (total >= first && visible < RowsPerPage) {
             ConfigMenuRowView& vr = out.rows[visible];
