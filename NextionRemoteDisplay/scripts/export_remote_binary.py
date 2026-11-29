@@ -13,7 +13,7 @@ if not version or not all(c.isalnum() or c in ".-_" for c in version):
     raise RuntimeError("Invalid RemoteDisplay version")
 
 def export(target, source, env):
-    firmware = Path(str(source[0]))
+    firmware = Path(str(target[0]))
     if not firmware.is_file():
         raise RuntimeError(f"RemoteDisplay binary missing: {firmware}")
     destination.mkdir(parents=True, exist_ok=True)
