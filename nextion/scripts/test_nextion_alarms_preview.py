@@ -54,18 +54,32 @@ for i in range(6):
 assert not any(k in c for k in ("bBack","bValid","bReboot","tmReboot","vaRebtCounter"))
 for name in ("bHome","bPrev","bNext"):
     obj=c[name]; ref=cfg[name]
-    assert (obj["x"],obj["y"],obj["w"],obj["h"])==(
-        ref["x"],ref["y"],ref["w"],ref["h"])
+    if name=="bHome":
+        assert (obj["x"],obj["y"],obj["w"],obj["h"])==(
+            ref["x"],ref["y"],ref["w"],ref["h"])
+    else:
+        assert (obj["x"],obj["y"],obj["w"],obj["h"])==(
+            {"bPrev":159,"bNext":271}[name],268,50,52
+        )
     assert obj["type"]=="button" and obj["sta"]==2
     assert (obj["pic"],obj["pic2"])==(ref["pic"],ref["pic2"])
     sprite=Image.open(source/"pictures"/(obj["pic"]+".png")).convert("RGB")
     assert img.crop((obj["x"],obj["y"],obj["x"]+obj["w"],obj["y"]+obj["h"])).tobytes()==sprite.tobytes(),name
 # Unused Config controls must not remain as muted background ghosts.
-for x,y in ((80,286),(310,286),(420,286)):
+for x,y in ((80,286),(350,286),(420,286),(210,300)):
     assert img.getpixel((x,y))==(4,18,37), (x,y,img.getpixel((x,y)))
-assert base.getpixel((210,300)) != (4,18,37), "pager capsule lost"
-for name in ("t0","nPage","nPages"):
-    assert all(c[name][key]==cfg[name][key] for key in ("x","y","w","h","font"))
+# 162-pixel group is exactly centred on the 480-pixel Nextion, not x=201.
+assert (c["bPrev"]["x"] + c["bNext"]["x"] + c["bNext"]["w"]) / 2 == 240
+assert c["bPrev"]["x"]+c["bPrev"]["w"]<=212
+assert 268<=c["bNext"]["x"]
+assert base.getpixel((250,300)) != (4,18,37), "centred pager capsule lost"
+for name,expectedX in (("nPage",217),("t0",234),("nPages",246)):
+    assert c[name]["x"]==expectedX, f"{name} must move with the pager"
+    assert all(c[name][key]==cfg[name][key] for key in ("y","w","h","font"))
+    assert c[name]["picc"]=="picture-0062"
+# All pager text widgets together span [217,264], centred at x=240.5.
+assert c["nPage"]["x"]+c["nPage"]["w"]==c["t0"]["x"]
+assert c["t0"]["x"]+c["t0"]["w"]==c["nPages"]["x"]
 assert c["vaCfgEdit"]["type"]=="variable" and c["vaCtxRef"]["type"]=="variable"
 assert "on bHome.down:\n  // Alarm list Home: direct return, no reboot or intermediate menu.\n  page pageHome" in events
 assert "on bHome.up:" not in events

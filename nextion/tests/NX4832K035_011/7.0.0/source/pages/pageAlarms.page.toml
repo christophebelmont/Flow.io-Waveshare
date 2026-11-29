@@ -223,7 +223,7 @@ h = 34
 [[component]]
 name = "t0"
 type = "text"
-x = 195
+x = 234
 y = 285
 w = 12
 h = 24
@@ -241,7 +241,7 @@ ycen = 1
 [[component]]
 name = "nPage"
 type = "number"
-x = 178
+x = 217
 y = 285
 w = 17
 h = 24
@@ -257,7 +257,7 @@ ycen = 1
 [[component]]
 name = "nPages"
 type = "number"
-x = 207
+x = 246
 y = 285
 w = 18
 h = 24
@@ -405,7 +405,7 @@ pco2 = "#ffffff"
 [[component]]
 name = "bPrev"
 type = "button"
-x = 120
+x = 159
 y = 268
 w = 50
 h = 52
@@ -426,7 +426,7 @@ sta = 2
 [[component]]
 name = "bNext"
 type = "button"
-x = 232
+x = 271
 y = 268
 w = 50
 h = 52

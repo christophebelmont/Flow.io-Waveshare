@@ -29,8 +29,10 @@ def render(source, preview):
     alarm_bg=config_bg.copy()
     footer=ImageDraw.Draw(alarm_bg)
     footer.rectangle((0,268,479,319),fill=NAVY)
-    alarm_bg.paste(config_bg.crop((173,279,229,310)),(173,279))
-    for kind,x,width in (("home",0,56),("prev",120,50),("next",232,50)):
+    # The stock pager capsule spans 56 px; its old centre was x=201.
+    # Place it at x=240 to match Prev / page count / Next positions.
+    alarm_bg.paste(config_bg.crop((173,279,229,310)),(212,279))
+    for kind,x,width in (("home",0,56),("prev",159,50),("next",271,50)):
         button=nav(kind,False,width,52)
         muted=Image.blend(button,Image.new("RGB",button.size,NAVY),0.36)
         alarm_bg.paste(muted,(x,268))
