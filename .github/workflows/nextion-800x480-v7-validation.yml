@@ -5,12 +5,14 @@ on:
     branches:
       - dev
       - feature/nextion-800x480-v7-ci-20261129
-      - fix/nextion-800x480-v7-version-ota-20261129
+      - feature/nextion-v7-3models-dev-release-20261129
     paths:
       - '.github/workflows/nextion-800x480-v7-validation.yml'
       - 'nextion/scripts/render_nextion_800x480_previews.py'
       - 'nextion/scripts/nxwright_p_gauge_compat.py'
       - 'nextion/scripts/stage_nextion_800x480_candidate.py'
+      - 'nextion/scripts/stage_nextion_800x480_release.py'
+      - 'nextion/releases/7.0.0/FlowIO_Nextion_NX8048*'
       - 'nextion/tests/NX8048P050_011/7.0.0/**'
       - 'nextion/scripts/build_nextion_800x480.py'
       - 'nextion/scripts/test_nextion_800x480_dual.py'
@@ -43,7 +45,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p .pio/nextion-output/800x480/7.0.0
-          python -m py_compile nextion/scripts/build_nextion_800x480.py nextion/scripts/test_nextion_800x480_dual.py nextion/scripts/render_nextion_800x480_previews.py nextion/scripts/nxwright_p_gauge_compat.py nextion/scripts/stage_nextion_800x480_candidate.py
+          python -m py_compile nextion/scripts/build_nextion_800x480.py nextion/scripts/test_nextion_800x480_dual.py nextion/scripts/render_nextion_800x480_previews.py nextion/scripts/nxwright_p_gauge_compat.py nextion/scripts/stage_nextion_800x480_candidate.py nextion/scripts/stage_nextion_800x480_release.py
           python -m py_compile scripts/export_binaries.py nextion/scripts/refresh_nextion_manifest.py
           python nextion/scripts/test_nextion_800x480_dual.py 2>&1 | tee .pio/nextion-output/800x480/7.0.0/preflight.log
           python - <<'PY'
@@ -99,41 +101,94 @@ jobs:
           git diff --exit-code
           test -z "$(git status --porcelain --untracked-files=no)"
           echo "No tracked HMI, TFT or firmware release was modified."
-      - name: Stage reviewed 7.0 files as NON-OTA GitHub test candidates
-        if: github.ref == 'refs/heads/fix/nextion-800x480-v7-version-ota-20261129'
+      - name: Stage shared HMI and BOTH model-specific TFTs in dev release/7.0.0
         shell: bash
         run: |
           set -euo pipefail
-          python nextion/scripts/stage_nextion_800x480_candidate.py
-      - name: Verify local Nextion OTA manifest selects 7-inch V7 and keeps 3.5 release stable
-        if: github.ref == 'refs/heads/fix/nextion-800x480-v7-version-ota-20261129'
+          python nextion/scripts/stage_nextion_800x480_release.py
+          git diff --exit-code -- nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0.HMI \
+            nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0.tft
+      - name: Validate three-model local binary manifest and sha256
         shell: bash
         run: |
           set -euo pipefail
-          python nextion/scripts/refresh_nextion_manifest.py             --tft-source nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0.tft
+          python nextion/scripts/refresh_nextion_manifest.py \
+            --tft-source nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0.tft
           python - <<'PY'
+          import hashlib
           import json
           from pathlib import Path
-          entries = json.loads(Path("binary/manifest.json").read_text())["artifacts"]["nextion"]
-          model_versions = {(x["display_compatibility"], x["version"]) for x in entries}
-          assert ("NX4832K035_011", "7.0.0") in model_versions
-          assert ("NX8048P070_011", "7.0.0") in model_versions
-          assert ("NX8048P050_011", "7.0.0") not in model_versions
-          print("PASS: 3.5-inch 7.0 release untouched; 7-inch 7.0 test OTA available; 5-inch physical validation deferred")
+          release = Path("nextion/releases/7.0.0")
+          output = Path("binary")
+          entries = json.loads((output / "manifest.json").read_text())["artifacts"]["nextion"]
+          entries = [e for e in entries if e.get("version") == "7.0.0"]
+          names = {
+              "NX4832K035_011": "FlowIO_Nextion_NX4832K035_011-7.0.0.tft",
+              "NX8048P050_011": "FlowIO_Nextion_NX8048P050_011-7.0.0.tft",
+              "NX8048P070_011": "FlowIO_Nextion_NX8048P070_011-7.0.0.tft",
+          }
+          assert len(entries) == 3, entries
+          assert {e["display_compatibility"] for e in entries} == set(names)
+          for entry in entries:
+              name = names[entry["display_compatibility"]]
+              source = release / name
+              exported = output / name
+              assert source.is_file() and exported.is_file()
+              assert source.read_bytes() == exported.read_bytes()
+              assert entry["path"] == name
+              assert entry["sha256"] == hashlib.sha256(source.read_bytes()).hexdigest()
+              assert entry["size"] == source.stat().st_size
+          print("PASS: all three V7 TFTs are exported with correct identities and SHA256")
           PY
-      - name: Save versioned candidate HMI, two TFTs and editable shared source to feature branch
-        if: github.ref == 'refs/heads/fix/nextion-800x480-v7-version-ota-20261129'
+      - name: Test full native PlatformIO Nextion command exports all 3 TFTs
         shell: bash
         run: |
           set -euo pipefail
-          git config user.name "flowio-nextion-ci"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add -f nextion/tests/NX8048P050_011/7.0.0/
+          python -m pip install 'platformio>=6.2,<7'
+          pio run -e nextion 2>&1 | tee .pio/nextion-output/800x480/7.0.0/platformio-3models.log
+          pio run -e nextion -t manifest
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          release = Path('nextion/releases/7.0.0')
+          binary = Path('binary')
+          entries = json.loads((binary/'manifest.json').read_text())['artifacts']['nextion']
+          selected = {e['display_compatibility']: e for e in entries if e['version'] == '7.0.0'}
+          assert set(selected) == {'NX4832K035_011', 'NX8048P050_011', 'NX8048P070_011'}
+          for model in ('NX8048P050_011', 'NX8048P070_011'):
+              name = selected[model]['path']
+              assert (binary/name).read_bytes() == (release/name).read_bytes()
+              assert selected[model]['sha256'] == hashlib.sha256((release/name).read_bytes()).hexdigest()
+          assert (binary / selected['NX4832K035_011']['path']).is_file()
+          print('PASS: pio run -e nextion and -t manifest both export three model-specific V7 TFTs')
+          PY
+          git diff --exit-code -- nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0.tft
+      - name: Commit tested 800x480 HMI, two TFTs and page PNGs to dev test release
+        if: github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/feature/nextion-v7-3models-dev-release-20261129'
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f -- \
+            nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.HMI \
+            nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.tft \
+            nextion/releases/7.0.0/FlowIO_Nextion_NX8048P070_011-7.0.0.tft \
+            nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0-*.png
           if git diff --cached --quiet; then
-            echo "Candidate files already up to date; no new commit."
+            echo "Both 800x480 TFTs/HMI and page PNGs already match the dev release."
           else
-            git commit -m "nextion: retain 800x480 v7 shared HMI and model-specific TFT test candidates"
-            git push origin HEAD:refs/heads/fix/nextion-800x480-v7-version-ota-20261129
+            git commit -m "build(nextion): publish 5-inch and 7-inch V7 TFTs to dev test release [skip ci]"
+            for n in 1 2 3; do
+              git fetch origin "$GITHUB_REF_NAME"
+              git rebase "origin/$GITHUB_REF_NAME"
+              if git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"; then
+                echo "Published approved 800x480 test release to $GITHUB_REF_NAME"
+                exit 0
+              fi
+            done
+            echo "ERROR: could not safely push release without non-fast-forward" >&2
+            exit 1
           fi
       - name: Upload HMI, two TFTs, all page PNGs and logs for human review
         if: always()

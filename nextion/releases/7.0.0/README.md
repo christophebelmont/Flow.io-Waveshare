@@ -1,8 +1,32 @@
-# Nextion Flow.io 7.0.0 — NX4832K035_011 (480 × 320)
+# Nextion Flow.io 7.0.0 — 3,5″ + 5″ + 7″ (DEV de test)
 
-> **Branche de travail : `stephdust/dev`.** La référence reste
-> `christophebelmont/Flow.io-Waveshare:dev` jusqu'au PR.
-> Les Nextion 5″ et 7″ sont inchangés.
+> **Branche `stephdust/dev` : environnement de développement et de test.**
+> Les trois HMI/TFT y sont disponibles pour les essais, sans attendre la
+> validation matérielle finale. La branche de Christophe reste indépendante.
+> 3,5″ : matériel validé. 7″ : essais en cours. 5″ : essais ultérieurs de Christophe.
+
+## HMI commun 5″/7″ et trois TFT disponibles
+
+Dans ce répertoire :
+- `FlowIO_Nextion_NX4832K035_011-7.0.0.HMI` et son `.tft` pour 3,5″ ;
+- **un seul HMI commun 800 × 480** : `FlowIO_Nextion_NX8048P050_011-7.0.0.HMI` pour les 5″ et 7″ ;
+- **deux TFT physiquement distincts** : `FlowIO_Nextion_NX8048P050_011-7.0.0.tft` et `FlowIO_Nextion_NX8048P070_011-7.0.0.tft`.
+
+Les deux TFT 800 × 480 sont recompilés ensemble depuis
+[`nextion/tests/NX8048P050_011/7.0.0/source/`](../../tests/NX8048P050_011/7.0.0/source/)
+par le workflow `nextion-800x480-v7-validation.yml`, puis copiés ici après
+validation `nxwright` et comparaison des PNG. La source commune reste dans
+`tests/` ; aucun TFT n'est créé par simple renommage de fichier.
+
+Pour une compilation locale, `pio run -e nextion` compile toujours **le 3,5″**
+et copie **les TFT 5″/7″ versionnés de ce répertoire** dans `binary/`, puis
+enregistre **les trois modèles** dans `binary/manifest.json`.
+`pio run -e nextion -t manifest` réalise uniquement la copie et le manifeste.
+Aucune de ces deux commandes ne recompile elle-même les TFT 800 × 480 :
+leur pipeline indépendant `nxwright` est exécuté par GitHub Actions.
+
+Les tests matériels restent **indépendants** : avoir les trois TFT dans la release
+de **test** ne signifie pas que les 5″ et 7″ ont été validés physiquement.
 
 Cette release contient le HMI et le TFT 7.0.0 compilés avec **nxwright**
 depuis le projet éditable
