@@ -22,19 +22,20 @@ assert 'def draw_colored_3d_pump_casing(image):' not in art, 'retired square cha
 assert 'APPROVED_CASING_W,APPROVED_CASING_H=114,108' in art
 # The signed/negative outside temperature must fit the native widget.
 air=obj['tAirTemp']
-assert tuple(air[k] for k in ('x','y','w','h'))==(118,6,105,27)
-assert air['font']=='Segoe24_MenuItems'
+assert tuple(air[k] for k in ('x','y','w','h'))==(118,5,105,29)
+assert air['font']=='SegoeUI_28_B'
 assert air['vscope']==1 and air['xcen']==1 and air['ycen']==1
 assert len('-12.5°C')<=air['txt_maxl']
 date=obj['tDate'];time=obj['tTime']
-assert tuple(date[k] for k in ('x','y','w','h'))==(230,6,95,27)
-assert tuple(time[k] for k in ('x','y','w','h'))==(336,6,72,27)
+assert tuple(date[k] for k in ('x','y','w','h'))==(230,5,95,29)
+assert tuple(time[k] for k in ('x','y','w','h'))==(336,5,72,29)
 assert date['xcen']==date['ycen']==time['xcen']==time['ycen']==1
-assert air['font']==date['font']==time['font']=='Segoe24_MenuItems'
-# Verify real native 24px glyph widths, not approximate desktop preview fonts.
-font_bytes=(SRC/'fonts/Segoe24_MenuItems.zi').read_bytes()
+assert air['font']==date['font']==time['font']=='SegoeUI_28_B'
+assert all((widget['y'],widget['h'])==(5,29) for widget in (air,date,time))
+# Verify actual 28px bold Nextion glyph widths, not desktop approximations.
+font_bytes=(SRC/'fonts/SegoeUI_28_B.zi').read_bytes()
 assert font_bytes[:1]==bytes([4]) and font_bytes[0x10]==6
-assert font_bytes[7]==24
+assert font_bytes[7]==28
 map_start=44+font_bytes[0x11]
 n_chars=int.from_bytes(font_bytes[12:16],'little')
 advances={}
@@ -51,7 +52,7 @@ assert time['x']+time['w']<425 # live RSSI sprite unchanged
 assert "image.paste(wave,(10*S," in art
 assert "text(d,'flow',42,20,18" in art
 assert "text(d,'.io',83,20,18" in art
-assert "d.text((170,19),'22.3°C',font=preview_font(18)" in art
+assert "d.text((170,19),'22.3°C',font=preview_font(19)" in art
 assert "d.text((278,19),'28/11/26'" in art
 assert "d.text((372,19),'19:20'" in art
 # Exact original filtration interaction is not shifted by cosmetic repaint.
@@ -62,4 +63,4 @@ assert 'xpic 205,122,70,70' in nx and 'xpic 219,136,42,42' in nx
 assert 'printh 23 03 60 09 01' in nx
 assert 'globals.vaStates.val>>1' in nx and 'globals.vaStates.val>>2' in nx
 print('PASS: approved cylindrical carter asset is byte-exact and centred under unchanged 70x70 rotor')
-print('PASS: exterior temperature, date/time align evenly; logo and Wi-Fi remain clear')
+print('PASS: bold 28px outdoor temp/date/time fit header; logo and Wi-Fi remain clear')

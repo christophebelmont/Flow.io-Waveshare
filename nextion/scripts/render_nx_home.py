@@ -21,7 +21,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 from render_nx_dosers import (DOSER_ATLAS_Y, DOSER_ATLAS_H, DOSER_FRAMES,
     DOSER_W, DOSER_H, DOSER_X_LEFT, DOSER_X_RIGHT, DOSER_Y,
-    doser_frame, atlas_x, draw_hose, hose_curve, hose_tile_path)
+    doser_frame, atlas_x, draw_hose, hose_curve, hose_pulse, hose_tile_path)
 
 S=3
 NAVY=(4,18,37)
@@ -187,10 +187,11 @@ def make_background():
     # Single self-contained pool-temperature icon. Draw directly at the
     # 3x supersampling scale: no enlarged bitmap or separately overlaid
     # thermometer that could appear disconnected at 480x320.
-    # Bounds: x220..270, y44..72; the live value starts at y73.
+    # Shift the entire icon 5px left: centre x240 matches the native value.
+    # Final bounds: x215..264, y44..72; live value starts at y73.
     d=ImageDraw.Draw(image)
     def pt(x,y):
-        return (round(x*S),round(y*S))
+        return (round((x-5)*S),round(y*S))
     def stroke(points, colour, width=1.0, joint="curve"):
         d.line([pt(x,y) for x,y in points],fill=colour,
                width=max(1,round(width*S)),joint=joint)
@@ -633,15 +634,22 @@ def render(source,preview):
     # centred at x=190..290, y=73..104 with the larger 28 px Nextion font.
     # The 26 px DejaVu preview has a 97 px-wide stress-test sample.
     d.text((240,89),'99.9°C',font=preview_font(26),fill=WHITE,anchor='mm')
-    # All three live header fields use the same bold Segoe24_MenuItems
-    # bitmap on the Nextion. Match their weight and 24px look in preview.
-    d.text((170,19),'22.3°C',font=preview_font(18),fill=WHITE,anchor='mm')
-    d.text((278,19),'28/11/26',font=preview_font(18),fill=WHITE,anchor='mm')
-    d.text((372,19),'19:20',font=preview_font(18),fill=WHITE,anchor='mm')
+    # All three native live header fields now use SegoeUI_28_B.
+    # Approximate its larger bold glyphs without overshooting widget widths.
+    d.text((170,19),'22.3°C',font=preview_font(19),fill=WHITE,anchor='mm')
+    d.text((278,19),'28/11/26',font=preview_font(19),fill=WHITE,anchor='mm')
+    d.text((372,19),'19:20',font=preview_font(19),fill=WHITE,anchor='mm')
     # Real atlas sprites in representative injection phases only.
     # Physical Nextion uses idle phase 0 unless actual state bits are ON.
     demo.paste(doser_frame(bg,'pH',2),(DOSER_X_LEFT,DOSER_Y))
     demo.paste(doser_frame(bg,'ORP',3),(DOSER_X_RIGHT,DOSER_Y))
+    # The upper two flow phases are drawn by native Nextion 'cirs'
+    # commands rather than embedded in the pump sprite. Mirror the
+    # actual ORP phase-3 4px dot in this DEMO image so the preview
+    # matches the live display; these are not static HMI sensor data.
+    px,py=hose_pulse('ORP',3)
+    d.ellipse((px-4,py-4,px+4,py+4),fill=(255,89,55))
+    d.ellipse((px-2,py-2,px+2,py+2),fill=WHITE)
     preview.parent.mkdir(parents=True,exist_ok=True)
     demo.save(preview,optimize=True)
     print('Home atlas=812x676: pH/ORP safety sectors, live motor, 2 five-frame dosing pumps')

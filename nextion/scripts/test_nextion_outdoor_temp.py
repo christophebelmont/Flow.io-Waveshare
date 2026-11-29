@@ -12,9 +12,10 @@ assert "vaAirTemp" in {c["name"] for c in globals["component"]}
 assert "vaWaterTemp" in {c["name"] for c in globals["component"]}
 assert obj["tAirTemp"]["vscope"]==obj["tWaterTemp"]["vscope"]==1
 # Live temperature components keep their old IDs and global data source.
-assert (obj["tAirTemp"]["x"],obj["tAirTemp"]["y"],obj["tAirTemp"]["w"])==(118,6,105)
-assert obj["tAirTemp"]["font"]=="Segoe24_MenuItems"
+assert (obj["tAirTemp"]["x"],obj["tAirTemp"]["y"],obj["tAirTemp"]["w"])==(118,5,105)
+assert obj["tAirTemp"]["font"]=="SegoeUI_28_B"
 assert obj["tDate"]["font"]==obj["tTime"]["font"]==obj["tAirTemp"]["font"]
+assert all((obj[n]["y"],obj[n]["h"])==(5,29) for n in ("tAirTemp","tDate","tTime"))
 assert tuple(obj["tWaterTemp"][k] for k in ("x","y","w","h"))==(190,73,100,31)
 assert obj["tWaterTemp"]["font"]=="SegoeUI_28_B"
 assert obj["tWaterTemp"]["xcen"]==obj["tWaterTemp"]["ycen"]==1
@@ -26,7 +27,7 @@ assert water["y"]>=72 and water["y"]+water["h"]<=104
 assert len("99.9°C")<=water["txt_maxl"]
 assert water["x"]+water["w"]//2==240
 assert obj["tDate"]["x"]==230 and obj["tTime"]["x"]==336
-assert obj["tDate"]["y"]<=10 and obj["tTime"]["y"]<=10
+assert obj["tDate"]["y"]==5 and obj["tTime"]["y"]==5
 # No screenshot-only cloud: native air temperature stays in the header.
 # The water icon is ONE integrated drawing: turquoise rim and waves,
 # metallic ladder, and a red-mercury thermometer. Keep checking those
@@ -35,6 +36,8 @@ art=(ROOT/"nextion/scripts/render_nx_home.py").read_text(encoding="utf-8")
 assert "text(d,'T° ext:'" not in art
 assert "Outdoor: white cloud" not in art
 assert "d.rounded_rectangle((*pt(220,57),*pt(269,71))" in art, "pool outline missing"
+assert "return (round((x-5)*S),round(y*S))" in art, "water icon not centred"
+assert abs(((220-5)+(269-5))/2-(water["x"]+water["w"]/2))<=1, "icon/value center mismatch"
 assert "for x in (232,243):" in art, "metallic ladder rails missing"
 assert "for y in (61.5,66):" in art, "two water ripples missing"
 assert "d.rounded_rectangle((*pt(255,47),*pt(262,65))" in art, "thermometer casing missing"
@@ -51,4 +54,4 @@ assert "tWaterTemp.txt=globals.vaWaterTemp.txt" in source
 assert "tAirTemp.txt=globals.vaAirTemp.txt" in source
 assert "ref tWaterTemp" in source and "ref tAirTemp" in source
 print("PASS: live pool and outside temperatures retain existing ESP32 globals")
-print("PASS: unified pool-temperature artwork; header retains native 24px values")
+print("PASS: centred pool-temperature icon/value and bold 28px native header")

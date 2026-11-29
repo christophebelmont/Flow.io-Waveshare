@@ -209,10 +209,11 @@ def _paint_pump(base: Image.Image, kind: str, phase: int):
         x,y=hose_pulse(kind,phase)
         x-=screen_x
         y-=DOSER_Y
-        # A flush luminous streak follows the hose axis; never a round
-        # detached white bead at 480x320.
-        _line(d,[(x,y+3.2),(x,y-3.2)],(*c['flash'],255),1.8)
-        _line(d,[(x-.3,y+2),(x-.3,y-2)],(255,244,187,255),.55)
+        # Distinct larger 7.6px luminous DOT, centered exactly on the
+        # existing product path (not a third tube or a new connection).
+        # Only emitted when the relevant actual injection bit is active.
+        _ellipse(d,(x-3.8,y-3.8,x+3.8,y+3.8),(*c['flash'],255))
+        _ellipse(d,(x-1.6,y-1.6,x+1.6,y+1.6),(255,252,224,255))
     return im.convert('RGB').resize((DOSER_W,DOSER_H),
                                    Image.Resampling.LANCZOS)
 

@@ -93,6 +93,17 @@ yellow=lambda r,g,b:r>135 and g>85 and b<155
 red=lambda r,g,b:r>125 and r>g*1.35 and b<165
 assert count(19,244,55,290,yellow)>65
 assert count(425,244,462,290,red)>45
+# The demonstration uses pH phase 2 (lower sprite) and ORP phase 3
+# (upper native circle). Check BOTH larger luminous points in the actual
+# 480x320 PNG, not merely in Python constants or static HMI commands.
+for x,y in ((8,250),(467,229)):
+    r,g,b=im.getpixel((x,y))
+    assert min(r,g,b)>210,(x,y,(r,g,b),'bright injection point absent')
+# Validate that the pool icon is centred over the native temperature value:
+# cyan rim should now straddle x240 with no 5px right drift.
+assert im.getpixel((216,60))[1]>80, 'left rim of centred water icon missing'
+assert im.getpixel((263,60))[1]>80, 'right rim of centred water icon missing'
+
 # Two independent unlit discharge tubes, below the dosing feet, run all
 # the way to the LAST visible row, with the original pH/ORP tube colours.
 for x,kind in ((48,'pH'),(432,'ORP')):
@@ -107,7 +118,7 @@ for x in (74,405):
     assert im.getpixel((x,312))==navy,(x,im.getpixel((x,312)))
 # All 60px-wide dosing sprites have 22px clearance from buttons x82..398.
 # Numeric text is demo-only; no false proof of real touch or sensor state.
-print("PASS: aligned bold 24px header, centred 3 raised buttons with extra dosing clearance")
+print("PASS: aligned bold 28px native header, centred 3 raised buttons with dosing clearance")
 print("PASS: larger water icon and mirrored single rounded injection tubes; no other layout changes")
 
 # At 480x320 each pump has TWO bottom pipes, not one or three:

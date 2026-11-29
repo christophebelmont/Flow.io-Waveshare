@@ -507,7 +507,7 @@ on bInjectUpdt.down:
   xpic 436,211,38,26,336,164,HomeGaugepic
   // Four TOTAL stages, flowing MINI-PUMP -> GAUGE:
   // ticks 0/1: lower serpentine pixels in the pump sprites;
-  // ticks 2/3: narrow illuminated segments follow the upper Bezier.
+  // ticks 2/3: larger 4px luminous dots follow the upper Bezier.
   // Every phase remains 300ms; no new atlas frames.
   // Animate only when Flow.io is actually injecting pH (bit 1).
   sys1=globals.vaStates.val>>1
@@ -524,13 +524,13 @@ on bInjectUpdt.down:
   {
     if(vaDoseFrame.val==2)
     {
-      line 11,232,15,226,65504
-      line 12,230,14,228,65535
+      cirs 13,229,4,65504
+      cirs 13,229,2,65535
     }
     if(vaDoseFrame.val==3)
     {
-      line 21,220,27,215,65504
-      line 23,218,25,216,65535
+      cirs 24,217,4,65504
+      cirs 24,217,2,65535
     }
   }
   // Chlorine/ORP injection is independent (bit 2).
@@ -549,13 +549,13 @@ on bInjectUpdt.down:
   {
     if(vaDoseFrame.val==2)
     {
-      line 469,232,465,226,65136
-      line 468,230,466,228,65535
+      cirs 467,229,4,65136
+      cirs 467,229,2,65535
     }
     if(vaDoseFrame.val==3)
     {
-      line 459,220,453,215,65136
-      line 457,218,455,216,65535
+      cirs 456,217,4,65136
+      cirs 456,217,2,65535
     }
   }
   // Keep the original SWG automatic-mode and blink behaviour intact.

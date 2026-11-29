@@ -92,17 +92,17 @@ assert 'xpic 6,211,38,26,6,164,HomeGaugepic' in inject
 assert 'xpic 436,211,38,26,336,164,HomeGaugepic' in inject
 assert 'if(vaDoseFrame.val==2)' in inject and 'if(vaDoseFrame.val==3)' in inject
 # Phase 1/2 is on the lower sprite, phase 3/4 on the upper native gauge.
-for line in ('line 11,232,15,226,65504','line 21,220,27,215,65504',
-             'line 469,232,465,226,65136','line 459,220,453,215,65136'):
+for line in ('cirs 13,229,4,65504','cirs 24,217,4,65504',
+             'cirs 467,229,4,65136','cirs 456,217,4,65136'):
     assert line in inject,line
-assert 'cirs 13,229' not in inject and 'cirs 467,229' not in inject
-assert "round white bead" not in drawing
-assert "_line(d,[(x,y+3.2),(x,y-3.2)]" in drawing
+assert '_ellipse(d,(x-3.8,y-3.8,x+3.8,y+3.8)' in drawing, 'lower dots not enlarged'
+assert '_ellipse(d,(x-1.6,y-1.6,x+1.6,y+1.6)' in drawing, 'dot highlight missing'
+assert '_line(d,[(x,y+3.2),(x,y-3.2)]' not in drawing, 'old thin streak remains'
 assert 'if(vaDoseFrame.val==0)' not in inject
 assert 'if(vaDoseFrame.val==1)' not in inject
 assert "(*c['flash'],130)" not in drawing
 assert '_line(d,path, (151,166,168),5.5)' not in drawing
-print('PASS: four 300ms in-hose luminous streaks ascend pump -> gauge, no detached round beads')
+print('PASS: four larger in-hose luminous dots ascend pump -> gauge when injecting')
 print('PASS: sprite rectangles fit outside all three footer touch targets')
 
 # Static discharge hoses begin beneath both pump feet and reach the last
