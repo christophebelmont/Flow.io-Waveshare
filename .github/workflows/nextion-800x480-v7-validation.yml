@@ -8,6 +8,7 @@ on:
       - feature/nextion-v7-3models-dev-release-20261129
       - feature/nextion-800x480-wifi-rssi-color-20261129
       - fix/nextion-800x480-remove-overlap-dummies-20261129
+      - feature/nextion-800x480-reboot-button-20261129
       - feature/nextion-800x480-cfg-alarms-fullwidth-footer-20261129
     paths:
       - '.github/workflows/nextion-800x480-v7-validation.yml'
