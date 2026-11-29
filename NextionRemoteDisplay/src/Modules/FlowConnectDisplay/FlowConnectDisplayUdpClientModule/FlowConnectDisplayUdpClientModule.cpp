@@ -173,6 +173,10 @@ bool FlowConnectDisplayUdpClientModule::getNextionDisplayIdentity_(HmiDisplayIde
 {
     if (!out || !nextionMutex_ ||
         xSemaphoreTake(nextionMutex_, pdMS_TO_TICKS(700)) != pdTRUE) return false;
+    if (!nextion_.hasDisplayIdentity() && nextion_.isSleeping()) {
+        // TFT upgrade requests must still work when the screen has slept.
+        if (nextion_.wakeFromSleep()) delay(100U);
+    }
     if (!nextion_.hasDisplayIdentity()) {
         (void)nextion_.detectDisplayIdentity();
     }
