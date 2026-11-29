@@ -129,6 +129,25 @@ L'écran tactile [Nextion](https://nextion.tech/) peut être installé dans le l
   <em>Écran Nextion présenté dans un boîtier dédié.</em>
 </p>
 
+### Compilation des trois projets avec PlatformIO
+
+Depuis la racine du dépôt, `pio run` exécute **successivement** les trois environnements indépendants :
+`Flowio-waveshare-esp32-s3` (firmware + SPIFFS),
+`nextion` (HMI/TFT) et `NextionRemoteDisplay` (ESP32 classique).
+
+Pour compiler seulement une partie :
+
+```bash
+pio run -e Flowio-waveshare-esp32-s3
+pio run -e nextion
+pio run -e NextionRemoteDisplay
+```
+
+Le firmware Flow.io **ne relance pas** la compilation Nextion à l'intérieur de son environnement.
+Les TFT et leur manifeste restent publiés par `nextion` dans `binary/`, tandis
+que le firmware RemoteDisplay est publié indépendamment dans `NextionRemoteDisplay/binary/`.
+`pio run -e nextion -t manifest` actualise uniquement les TFT/manifeste sans compiler.
+
 ### Compilation Nextion 7.0.0 avec PlatformIO (fork `dev`)
 
 Pour l'écran **NX4832K035_011 (480 × 320)** uniquement, depuis la racine du dépôt :
@@ -137,7 +156,7 @@ Pour l'écran **NX4832K035_011 (480 × 320)** uniquement, depuis la racine du d�
 pio run -e nextion
 ```
 
-Compile le **HMI et le TFT avec nxwright**, copie le TFT dans `nextion/releases/7.0.0/` et `binary/`, puis régénère `binary/manifest.json`.
+Compile le **HMI et le TFT avec nxwright**, publie le TFT dans `binary/` et régénère `binary/manifest.json` sans modifier les fichiers de release suivis par Git.
 
 ```bash
 pio run -e nextion -t manifest
@@ -197,7 +216,7 @@ Pour la construction matérielle, l'installation, la compilation, la cartographi
 The remote Nextion companion is now developed in this repository under
 [`NextionRemoteDisplay/`](NextionRemoteDisplay/INTEGRATION.md). Build its
 independent ESP32 DevKit V1 image with `pio run -e NextionRemoteDisplay`.
-The existing ESP32-S3 Flow.io and native `nextion` environments stay separate.
+The ESP32-S3 Flow.io and native `nextion` environments stay separate; bare `pio run` selects all three.
 Shared HMI UDP framing, command IDs and model detection live in `shared/hmi/`;
 this is a single code source compiled for both chips. The ESP32 firmware and
 its SHA-256 manifest are exported only into `NextionRemoteDisplay/binary/`.

@@ -54,10 +54,11 @@ uniquement le marqueur tactile `R` ou `C`: les variantes résistive et capacitiv
 d'un même modèle utilisent le même TFT. Les autres suffixes matériels restent
 significatifs.
 
-Lors de la compilation FlowIOS3, les TFT de la release correspondant à
-`TFT_FIRMW` sont copiés dans `binary/`. Le générateur reporte dans
+Lors de la compilation de l'environnement `nextion`, les TFT de la release
+correspondant à `TFT_FIRMW` sont copiés dans `binary/`. Le générateur reporte dans
 `manifest.json` la clé `display_compatibility` extraite du nom et refuse les
-noms ambigus ou les doublons modèle/version.
+noms ambigus ou les doublons modèle/version. Flow.io ESP32-S3 n'exécute plus
+la compilation TFT : les deux environnements restent indépendants.
 
 ## Organisation des ressources Nextion
 
@@ -66,7 +67,8 @@ noms ambigus ou les doublons modèle/version.
 - `tests/NX4832K035_011/7.0.0/source/` : sources nxwright éditables (pages, images, polices).
 - `.github/workflows/nextion-*.yml` (hors `nextion/`) : lanceurs GitHub Actions obligatoirement situés dans le répertoire reconnu par GitHub.
 
-La compilation **Waveshare ESP32-S3** et son empaquetage restent pilotés par `platformio.ini` et le point d'entrée `scripts/export_binaries.py`. Le `pio run` standard enchaîne désormais les **deux cibles `buildprog, nextion`**, y compris lorsque seul le projet Nextion a changé. La cible Nextion appelle la même chaîne `run_nextion.py` que `pio run -e nextion`, puis publie le TFT et le manifeste dans `binary/`. Les tests OTA firmware restent sous `scripts/tests/`.
+La compilation **Waveshare ESP32-S3** et son empaquetage restent pilotés par `platformio.ini` et `scripts/export_binaries.py`, **sans cible Nextion interne**.
+Le `pio run` standard exécute désormais les trois environnements indépendants dans l'ordre : `Flowio-waveshare-esp32-s3`, `nextion`, `NextionRemoteDisplay`. Le seul environnement `nextion` appelle `run_nextion.py` et publie le TFT et le manifeste dans `binary/`. Les tests OTA firmware restent sous `scripts/tests/`.
 
 ### Chaîne nxwright actuellement maintenue
 
@@ -74,7 +76,7 @@ L'ancien décompilateur Nextion2Text, les scripts de patchage binaire HMI et
 leurs workflows expérimentaux ont été retirés. Une **seule méthode** reste
 active : modifier directement les sources nxwright dans
 [`tests/NX4832K035_011/7.0.0/source/`](tests/NX4832K035_011/7.0.0/source/),
-puis utiliser `pio run` (firmware + Nextion), `pio run -e nextion` (Nextion seul) ou `pio run -e nextion -t manifest` (copie seule).
+puis utiliser `pio run` (les trois projets), `pio run -e nextion` (Nextion seul) ou `pio run -e nextion -t manifest` (copie seule).
 
 Le générateur d'images actuel est `scripts/render_nx_home.py`. Les scripts
 `scripts/test_nextion_wake.py` et `scripts/test_nextion_animation.py`

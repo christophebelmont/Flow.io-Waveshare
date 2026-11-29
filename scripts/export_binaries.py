@@ -6,7 +6,6 @@ from pathlib import Path
 import re
 import shutil
 import struct
-import subprocess
 import sys
 import zipfile
 
@@ -390,22 +389,6 @@ def _copy_if_exists(src_path, dst_name):
     _update_manifest()
 
 
-def _compile_nextion_for_firmware(source, target, env):
-    """Separate default build target, also run on incremental 'pio run'.
-
-    Reuses the pinned isolated nxwright pipeline. A failed Nextion compile
-    must fail the overall PlatformIO invocation, not publish stale images.
-    The runner compiles first and only then publishes TFT + manifest.
-    """
-    runner = _project_dir() / "nextion" / "scripts" / "run_nextion.py"
-    print("[export_binaries] compiling Nextion HMI/TFT for combined build", flush=True)
-    subprocess.run(
-        [sys.executable, str(runner), "compile"],
-        cwd=str(_project_dir()),
-        check=True,
-    )
-
-
 def _export_nextion_release():
     """Export all model-specific 7.0.0 TFTs from the shared DEV release.
 
@@ -476,8 +459,7 @@ def _export_program_bin(source, target, env):
         _copy_if_exists(build_dir / "firmware.bin", f"flowios3-{fw_version}.bin")
         _write_release_package(fw_version)
         _assert_complete_release(fw_version)
-        # TFT is built by the independent default 'nextion' target. Keeping
-        # it separate also handles an incremental build with no ESP32 relink.
+        # TFT is built/exported only by the independent [env:nextion].
 
 
 def _export_spiffs_bin(source, target, env):
@@ -499,19 +481,5 @@ if env.subst("$PIOENV") == _WAVESHARE_ENV:
     release_filesystem = env.DataToBin("$BUILD_DIR/spiffs", "$PROJECT_DATA_DIR")
     env.AlwaysBuild(release_filesystem)
     env.Depends("$BUILD_DIR/${PROGNAME}.bin", release_filesystem)
-
-    # platformio.ini defaults to 'buildprog, nextion'. A separate target
-    # avoids skipping HMI changes when firmware.bin itself is up to date.
-    # An explicit dependency makes the HTTP-release manifest publish last.
-    env.AddCustomTarget(
-        name="nextion",
-        # Ensure firmware/SPIFFS export completes before the final
-        # Nextion manifest is published (also when SCons is parallel).
-        dependencies="$BUILD_DIR/${PROGNAME}.bin",
-        actions=_compile_nextion_for_firmware,
-        title="Nextion HMI + TFT + manifest",
-        description="Build the 3.5in Nextion and publish TFT + manifest into binary/",
-        always_build=True,
-    )
 
 env.AddPostAction("$BUILD_DIR/spiffs.bin", _export_spiffs_bin)
