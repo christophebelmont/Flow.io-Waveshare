@@ -195,8 +195,17 @@ def validate_relayout_and_approved_regions(
                            if key not in ("x", "y", "w", "h")}
             if attrs_before != attrs_after:
                 raise ValueError(f"{page}/{name}: event, font, visual or ID metadata changed")
-            original_rect = tuple(original[k] for k in ("x", "y", "w", "h"))
-            updated_rect = tuple(updated[k] for k in ("x", "y", "w", "h"))
+            geometry = ("x", "y", "w", "h")
+            # Variables and timers have no on-screen rectangle. Their full
+            # metadata must still be identical, but they must not be masked.
+            old_geom = tuple(k in original for k in geometry)
+            new_geom = tuple(k in updated for k in geometry)
+            if old_geom != new_geom or (any(old_geom) and not all(old_geom)):
+                raise ValueError(f"{page}/{name}: geometry keys changed unexpectedly")
+            if not any(old_geom):
+                continue
+            original_rect = tuple(original[k] for k in geometry)
+            updated_rect = tuple(updated[k] for k in geometry)
             if original_rect != updated_rect:
                 if name not in allowed_names:
                     raise ValueError(f"{page}/{name}: unexpected component move")
