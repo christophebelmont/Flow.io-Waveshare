@@ -17,7 +17,7 @@ MODEL = "NX8048P050_011"
 VERSION = "7.0.0"
 BASE = ROOT / "nextion" / "tests" / MODEL / VERSION
 OUTPUT = ROOT / ".pio" / "nextion-output" / "800x480" / VERSION
-SOURCE = ROOT / ".pio" / "nextion-shared-800x480-reference"
+SOURCE = ROOT / "nextion" / "tests" / MODEL / VERSION / "source"
 
 FILES = (
     "FlowIO_Nextion_NX8048P050_011-7.0.0.HMI",
@@ -44,11 +44,12 @@ def stage() -> None:
     for filename in FILES:
         if not (OUTPUT / filename).is_file():
             raise ValueError(f"missing compiled candidate {filename}")
-    source_dest = BASE / "source"
-    if source_dest.exists():
-        shutil.rmtree(source_dest)
-    source_dest.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(SOURCE, source_dest)
+    # The canonical V7 source is tracked; NEVER replace it with an extracted
+    # legacy 6.0 source (which carries the wrong vaVersion.txt).
+    if "7.0.0" not in (SOURCE / "app.toml").read_text(encoding="utf-8"):
+        raise ValueError("the editable source name does not carry version 7.0.0")
+    if 'txt = "7.0.0"' not in (SOURCE / "pages" / "globals.page.toml").read_text(encoding="utf-8"):
+        raise ValueError("the editable HMI still reports 6.0.0 in globals.vaVersion")
     candidate = BASE / "candidate"
     candidate.mkdir(parents=True, exist_ok=True)
     for filename in FILES:
