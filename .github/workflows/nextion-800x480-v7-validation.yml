@@ -125,9 +125,20 @@ jobs:
           # Generating the Wi-Fi picture in a fresh branch may create one
           # new (untracked) source asset. Existing tracked sources must remain
           # unchanged after deterministic regeneration.
-          git diff --exit-code
-          test -z "$(git status --porcelain --untracked-files=no)"
-          echo "No unrelated tracked source/HMI/firmware assets were modified."
+          # All three versioned UI pictures are regenerated deterministically.
+          # A new design revision may legitimately change these three files;
+          # the same CI job commits them alongside both TFTs after validation.
+          # Every other tracked asset must remain unchanged.
+          unexpected="$(git diff --name-only -- . \
+            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0015.png' \
+            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0016.png' \
+            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0017.png')"
+          if test -n "$unexpected"; then
+            echo "Unexpected changes in native Nextion sources:"
+            echo "$unexpected"
+            exit 1
+          fi
+          echo "Only the three approved generated UI assets may change."
       - name: Stage shared HMI and BOTH model-specific TFTs in dev release/7.0.0
         shell: bash
         run: |
