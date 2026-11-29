@@ -21,7 +21,7 @@ FOOTER = {
     "bValid": (712, 410, 70, 64),
 }
 PAGES = {
-    "pageCfgMenu": {"label_width": 464, "value_x": 484, "value_width": 220,
+    "pageCfgMenu": {"label_width": 424, "value_x": 444, "value_width": 260,
                     "footer": FOOTER},
     "pageAlarms": {"label_width": 564, "value_x": 584, "value_width": 120,
                    "footer": {**FOOTER, "bHelp": (626, 410, 70, 64)}},
