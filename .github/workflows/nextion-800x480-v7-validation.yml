@@ -139,7 +139,17 @@ jobs:
             ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0020.png' \
             ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0021.png' \
             ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0022.png' \
-            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0023.png')"
+            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0023.png' \
+            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0024.png' \
+            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0025.png' \
+            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0026.png' \
+            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0027.png' \
+            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0028.png' \
+            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0029.png' \
+            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0030.png' \
+            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0031.png' \
+            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0032.png' \
+            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0033.png')"
           if test -n "$unexpected"; then
             echo "Unexpected changes in native Nextion sources:"
             echo "$unexpected"
@@ -229,7 +239,17 @@ jobs:
             nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0020.png \
             nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0021.png \
             nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0022.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0023.png
+            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0023.png \
+            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0024.png \
+            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0025.png \
+            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0026.png \
+            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0027.png \
+            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0028.png \
+            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0029.png \
+            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0030.png \
+            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0031.png \
+            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0032.png \
+            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0033.png
           if git diff --cached --quiet; then
             echo "Both 800x480 TFTs/HMI and page PNGs already match the dev release."
           else
