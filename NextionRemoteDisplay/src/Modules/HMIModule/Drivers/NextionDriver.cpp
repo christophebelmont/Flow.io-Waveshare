@@ -4,6 +4,7 @@
  */
 
 #include "Modules/HMIModule/Drivers/NextionDriver.h"
+#include "Modules/HMIModule/Drivers/NextionDisplayIdentity.h"
 
 #include <stdarg.h>
 #include <new>
@@ -133,6 +134,9 @@ bool NextionDriver::begin()
     pageReady_ = false;
     versionDetected_ = false;
     communicationDetected_ = false;
+    identityDetected_ = false;
+    displayIdentity_ = HmiDisplayIdentity{};
+    homeStateKnown_ = false;
     displayVersion_[0] = '\0';
     lastRenderMs_ = 0;
     sleeping_ = false;
@@ -149,6 +153,7 @@ bool NextionDriver::begin()
     configVisibilityKnownMask_ = 0U;
 
     (void)refreshSleepState();
+    (void)detectDisplayIdentity();
     (void)detectDisplayVersion();
     return true;
 }
@@ -288,6 +293,9 @@ bool NextionDriver::uploadFirmware(size_t imageSize, HmiFirmwareReadCallback rea
     delete[] packet;
     versionDetected_ = false;
     displayVersion_[0] = '\0';
+    identityDetected_ = false;
+    displayIdentity_ = HmiDisplayIdentity{};
+    homeStateKnown_ = false;
     communicationDetected_ = false;
     pageReady_ = false;
     currentPageKnown_ = false;
@@ -434,9 +442,11 @@ bool NextionDriver::publishHomeGaugePercent(HmiHomeGaugeField field, uint16_t pe
 
 bool NextionDriver::publishHomeStateBits(uint32_t stateBits)
 {
-    if (!started_) return false;
-    if (sleeping_) return false;
-    return sendNum_(NextionObject::StateBits, stateBits);
+    if (!started_ || sleeping_) return false;
+    if (!sendNum_(NextionObject::StateBits, stateBits)) return false;
+    homeStateBits_ = stateBits;
+    homeStateKnown_ = true;
+    return true;
 }
 
 bool NextionDriver::publishHomeAlarmBits(uint32_t alarmBits)
@@ -444,6 +454,25 @@ bool NextionDriver::publishHomeAlarmBits(uint32_t alarmBits)
     if (!started_) return false;
     if (sleeping_) return false;
     return sendNum_(NextionObject::AlarmBits, alarmBits);
+}
+
+bool NextionDriver::isFullRowMenuLayout_() const
+{
+    // 7.0.0 5-inch/7-inch TFTs keep the 800x480 legacy widgets.
+    // Unknown model => conservative layout; do not write hotspot-only values.
+    return versionDetected_ && strcmp(displayVersion_, "7.0.0") == 0 &&
+           identityDetected_ &&
+           strncmp(displayIdentity_.compatibility, "NX4832K035", 10U) == 0;
+}
+
+bool NextionDriver::legacyAutoToggle_(HmiEvent& out) const
+{
+    // Version 6 auto toggles only Manual/Auto. A three-mode cycle would
+    // accidentally select Winter, changing filtration behavior.
+    if (!homeStateKnown_) return false;
+    out.command = HmiCommandId::HomeOperatingModeSet;
+    out.value = (homeStateBits_ & (1UL << HMI_HOME_STATE_AUTO_MODE)) != 0U ? 0U : 1U;
+    return true;
 }
 
 bool NextionDriver::isLegacyV2() const
@@ -613,6 +642,79 @@ bool NextionDriver::readText_(const char* expr, char* out, size_t outLen, uint16
     return readTextResponse_(out, outLen, timeoutMs);
 }
 
+bool NextionDriver::readConnectResponse_(char* out, size_t outLen, uint16_t timeoutMs)
+{
+    if (!out || outLen == 0U || !started_ || !cfg_.serial) return false;
+    out[0] = '\0';
+
+    size_t len = 0U;
+    uint8_t ffCount = 0U;
+    const uint32_t start = millis();
+    while ((uint32_t)(millis() - start) < (uint32_t)timeoutMs) {
+        while (cfg_.serial->available() > 0) {
+            const int rb = cfg_.serial->read();
+            if (rb < 0) break;
+            const uint8_t value = (uint8_t)rb;
+            if (value == NEXTION_FF) {
+                if (++ffCount >= 3U) {
+                    if (len > 0U) {
+                        out[len] = '\0';
+                        if (strncmp(out, "comok ", 6U) == 0) return true;
+                    }
+                    len = 0U;
+                    ffCount = 0U;
+                }
+                continue;
+            }
+            if (ffCount > 0U) {
+                len = 0U;
+                ffCount = 0U;
+            }
+            if (len + 1U >= outLen) {
+                len = 0U;
+                continue;
+            }
+            out[len++] = (char)value;
+        }
+        delay(1);
+    }
+    out[0] = '\0';
+    return false;
+}
+
+bool NextionDriver::detectDisplayIdentity(uint16_t timeoutMs, bool force)
+{
+    if (identityDetected_ && !force) return true;
+    if (!started_ || !cfg_.serial || sleeping_) return false;
+
+    while (cfg_.serial->available() > 0) {
+        (void)cfg_.serial->read();
+    }
+    customFrameActive_ = false;
+    customExpectedLen_ = 0U;
+    customLen_ = 0U;
+    pageResponseActive_ = false;
+    pageResponseLen_ = 0U;
+    touchResponseActive_ = false;
+    touchResponseLen_ = 0U;
+
+    if (!sendCmd_("")) return false;
+    delay(40);
+    if (!sendCmd_("connect")) return false;
+
+    char response[192]{};
+    const uint16_t effectiveTimeout = timeoutMs != 0U ? timeoutMs : cfg_.displayIdentityReadTimeoutMs;
+    HmiDisplayIdentity detected{};
+    if (!readConnectResponse_(response, sizeof(response), effectiveTimeout) ||
+        !parseNextionConnectResponse(response, detected)) {
+        return false;
+    }
+
+    displayIdentity_ = detected;
+    identityDetected_ = true;
+    return true;
+}
+
 bool NextionDriver::detectDisplayVersion(uint16_t timeoutMs, bool force)
 {
     if (versionDetected_ && !force) return true;
@@ -728,8 +830,7 @@ void NextionDriver::updateConfigPagination_(const ConfigMenuView& view)
     const bool canNext = view.pageIndex + 1U < view.pageCount;
     // 7.0.0 has captioned 3D buttons: keep each image visible and disable
     // only its touch region. Older 6.0.0 Nextion screens retain old behavior.
-    const bool threeDMenu = versionDetected_ &&
-                            strcmp(displayVersion_, "7.0.0") == 0;
+    const bool threeDMenu = isFullRowMenuLayout_();
     configVisibilityKnownMask_ &= ~((1UL << 3U) | (1UL << 4U));
     (void)setConfigVisibility_(3U, "bPrev", threeDMenu || canPrev);
     (void)sendCmdFmt_("tsw bPrev,%u", canPrev ? 1U : 0U);
@@ -747,8 +848,7 @@ bool NextionDriver::renderConfigMenu(const ConfigMenuView& view)
         return false;
     }
 
-    const bool threeDMenu = versionDetected_ &&
-                            strcmp(displayVersion_, "7.0.0") == 0;
+    const bool threeDMenu = isFullRowMenuLayout_();
     const bool fullRowMenu = threeDMenu;
     if (threeDMenu) (void)sendCmd_("vis tLoading,0");
     (void)sendText_("tPath", view.breadcrumb);
@@ -908,7 +1008,7 @@ bool NextionDriver::refreshConfigMenuValues(const ConfigMenuView& view)
             (void)setConfigVisibility_((uint8_t)(visibilityBit + 2U), rowButtonObj, showRowButton);
             (void)sendCmdFmt_("tsw %s,%u", rowButtonObj, showRowButton ? 1U : 0U);
             if (alarmLatchOk) {
-                if (strcmp(displayVersion_, "7.0.0") != 0) (void)sendCmdFmt_("%s.bco=%u", rowButtonObj, 64520U);
+                if (!threeDMenu) (void)sendCmdFmt_("%s.bco=%u", rowButtonObj, 64520U);
             }
         }
 
@@ -1073,8 +1173,16 @@ bool NextionDriver::parseCustomFrame_(const uint8_t* frame, uint8_t len, HmiEven
                     out.command = (payloadLen >= 2U) ? HmiCommandId::HomeFiltrationSet : HmiCommandId::HomeFiltrationToggle;
                     return true;
                 case HOME_ACTION_AUTO_MODE:
-                    out.command = (payloadLen >= 2U) ? HmiCommandId::HomeAutoModeSet : HmiCommandId::HomeAutoModeToggle;
-                    return true;
+                    if (payloadLen >= 2U) {
+                        // 6.0.0 used 0/1 (Manual/Auto); 7.0.0 may use 0/1/2.
+                        out.command = HmiCommandId::HomeOperatingModeSet;
+                        return true;
+                    }
+                    if (isFullRowMenuLayout_()) {
+                        out.command = HmiCommandId::HomeOperatingModeCycle;
+                        return true;
+                    }
+                    return legacyAutoToggle_(out);
                 case HOME_ACTION_SYNC:
                     out.command = HmiCommandId::HomeSyncRequest;
                     return true;
@@ -1097,16 +1205,31 @@ bool NextionDriver::parseCustomFrame_(const uint8_t* frame, uint8_t len, HmiEven
                     out.command = HmiCommandId::HomeFiltrationToggle;
                     return true;
                 case HOME_ACTION_AUTO_MODE_TOGGLE:
-                    out.command = HmiCommandId::HomeAutoModeToggle;
-                    return true;
+                    if (isFullRowMenuLayout_()) {
+                        out.command = HmiCommandId::HomeOperatingModeCycle;
+                        return true;
+                    }
+                    return legacyAutoToggle_(out);
                 case HOME_ACTION_ORP_AUTO_MODE_TOGGLE:
-                    out.command = HmiCommandId::HomeOrpAutoModeToggle;
-                    return true;
                 case HOME_ACTION_PH_AUTO_MODE_TOGGLE:
-                    out.command = HmiCommandId::HomePhAutoModeToggle;
-                    return true;
+                    // Retired independent ORP/pH auto controls have no safe
+                    // equivalent in the unified Manual/Auto/Winter pool mode.
+                    // Never forward the old wire IDs (6/7) as new commands.
+                    return false;
                 case HOME_ACTION_WINTER_MODE_TOGGLE:
-                    out.command = HmiCommandId::HomeWinterModeToggle;
+                    if (isFullRowMenuLayout_()) {
+                        out.command = HmiCommandId::HomeWinterModeSelect;
+                        return true;
+                    }
+                    // Older TFTs display Winter as a toggle. Switching out
+                    // of Winter returns to Manual, never changes to Auto.
+                    if (!homeStateKnown_) return false;
+                    if ((homeStateBits_ & (1UL << HMI_HOME_STATE_WINTER_MODE)) != 0U) {
+                        out.command = HmiCommandId::HomeOperatingModeSet;
+                        out.value = 0U;
+                    } else {
+                        out.command = HmiCommandId::HomeWinterModeSelect;
+                    }
                     return true;
                 case HOME_ACTION_LIGHTS_TOGGLE:
                     out.command = HmiCommandId::HomeLightsToggle;

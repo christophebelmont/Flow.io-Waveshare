@@ -21,6 +21,7 @@ struct NextionDriverConfig {
     uint32_t baud = 115200;
     uint32_t minRenderGapMs = 120;
     uint16_t displayVersionReadTimeoutMs = 180U;
+    uint16_t displayIdentityReadTimeoutMs = 300U;
     uint8_t homePageId = 0U;
     uint8_t configPageId = 10U;
     uint8_t alarmPageId = 11U;
@@ -58,6 +59,9 @@ public:
     bool hasResponded() const { return communicationDetected_; }
     bool isLegacyV2() const override;
     bool detectDisplayVersion(uint16_t timeoutMs = 0U, bool force = false);
+    bool detectDisplayIdentity(uint16_t timeoutMs = 0U, bool force = false);
+    bool hasDisplayIdentity() const { return identityDetected_; }
+    const HmiDisplayIdentity& displayIdentity() const { return displayIdentity_; }
     bool configureSleep(uint16_t noTouchSeconds, bool wakeOnTouch, bool wakeOnSerial);
     bool refreshSleepState(uint16_t timeoutMs = 0U);
     bool isSleeping() const { return sleeping_; }
@@ -86,6 +90,10 @@ private:
     bool pageReady_ = false;
     bool versionDetected_ = false;
     bool communicationDetected_ = false;
+    bool homeStateKnown_ = false;
+    uint32_t homeStateBits_ = 0U;
+    bool identityDetected_ = false;
+    HmiDisplayIdentity displayIdentity_{};
     char displayVersion_[HMI_DISPLAY_VERSION_TEXT_MAX]{};
     uint32_t lastRenderMs_ = 0;
     bool sleeping_ = false;
@@ -105,6 +113,8 @@ private:
     uint32_t configVisibilityMask_ = 0U;
     uint32_t configVisibilityKnownMask_ = 0U;
 
+    bool isFullRowMenuLayout_() const;
+    bool legacyAutoToggle_(HmiEvent& out) const;
     bool parseCustomFrame_(const uint8_t* frame, uint8_t len, HmiEvent& out);
     bool handlePageId_(uint8_t pageId, bool emitEvents, HmiEvent& out);
     bool isHomePageId_(uint8_t pageId) const;
@@ -126,6 +136,7 @@ private:
     bool readNumberResponse_(uint32_t& value, uint16_t timeoutMs);
     bool readText_(const char* expr, char* out, size_t outLen, uint16_t timeoutMs);
     bool readTextResponse_(char* out, size_t outLen, uint16_t timeoutMs);
+    bool readConnectResponse_(char* out, size_t outLen, uint16_t timeoutMs);
     bool waitUploadAck_(uint16_t timeoutMs);
     const char* homeTextObjectName_(HmiHomeTextField field) const;
     const char* homeGaugeObjectName_(HmiHomeGaugeField field) const;

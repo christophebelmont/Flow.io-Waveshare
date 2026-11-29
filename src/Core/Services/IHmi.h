@@ -6,24 +6,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
-
-static constexpr size_t HMI_DISPLAY_VERSION_TEXT_MAX = 9U; // "99.99.99" + NUL.
-static constexpr size_t HMI_DISPLAY_MODEL_TEXT_MAX = 40U;
-
-enum class HmiDisplayTouchType : uint8_t {
-    Unknown = 0,
-    None,
-    Resistive,
-    Capacitive
-};
-
-struct HmiDisplayIdentity {
-    char model[HMI_DISPLAY_MODEL_TEXT_MAX]{};
-    char compatibility[HMI_DISPLAY_MODEL_TEXT_MAX]{};
-    char applicationVersion[HMI_DISPLAY_VERSION_TEXT_MAX]{};
-    uint16_t deviceFirmwareVersion = 0U;
-    HmiDisplayTouchType touchType = HmiDisplayTouchType::Unknown;
-};
+#include "../../../shared/hmi/HmiDisplayIdentity.h"
 
 enum class HmiLedCondition : uint8_t {
     AlarmActive = 0,

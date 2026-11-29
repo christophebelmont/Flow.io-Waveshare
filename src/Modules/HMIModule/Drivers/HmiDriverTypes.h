@@ -9,6 +9,7 @@
 
 #include "Core/Services/IHmi.h"
 #include "Modules/HMIModule/ConfigMenuModel.h"
+#include "../../../../shared/hmi/HmiCommandIds.h"
 
 enum class HmiEventType : uint8_t {
     None = 0,
@@ -31,24 +32,6 @@ enum class HmiEventType : uint8_t {
     DisplayWake = 17
 };
 
-enum class HmiCommandId : uint8_t {
-    None = 0,
-    HomeFiltrationSet = 1,
-    HomeOperatingModeSet = 2,
-    HomeSyncRequest = 3,
-    HomeFiltrationToggle = 4,
-    HomeOperatingModeCycle = 5,
-    // Command ids 6 and 7 (independent ORP/pH auto) are retired.
-    HomeWinterModeSelect = 8,
-    HomeLightsToggle = 9,
-    HomeRobotToggle = 10,
-    HomeConfigOpen = 11,
-    HomePhPumpSet = 12,
-    HomeOrpPumpSet = 13,
-    HomePhPumpToggle = 14,
-    HomeOrpPumpToggle = 15,
-    DisplayWifiFactoryReset = 16,
-};
 
 struct HmiEvent {
     HmiEventType type = HmiEventType::None;

@@ -9,6 +9,7 @@
 
 #include "Core/Services/IHmi.h"
 #include "Modules/HMIModule/ConfigMenuModel.h"
+#include "../../../../../shared/hmi/HmiCommandIds.h"
 
 enum class HmiEventType : uint8_t {
     None = 0,
@@ -31,25 +32,6 @@ enum class HmiEventType : uint8_t {
     DisplayWake = 17
 };
 
-enum class HmiCommandId : uint8_t {
-    None = 0,
-    HomeFiltrationSet = 1,
-    HomeAutoModeSet = 2,
-    HomeSyncRequest = 3,
-    HomeFiltrationToggle = 4,
-    HomeAutoModeToggle = 5,
-    HomeOrpAutoModeToggle = 6,
-    HomePhAutoModeToggle = 7,
-    HomeWinterModeToggle = 8,
-    HomeLightsToggle = 9,
-    HomeRobotToggle = 10,
-    HomeConfigOpen = 11,
-    HomePhPumpSet = 12,
-    HomeOrpPumpSet = 13,
-    HomePhPumpToggle = 14,
-    HomeOrpPumpToggle = 15,
-    DisplayWifiFactoryReset = 16,
-};
 
 struct HmiEvent {
     HmiEventType type = HmiEventType::None;
@@ -72,7 +54,6 @@ struct NextionV2NeedlePublish {
     uint8_t psiNeedle = 0;
 };
 
-static constexpr size_t HMI_DISPLAY_VERSION_TEXT_MAX = 9U; // "99.99.99" + NUL.
 
 enum class HmiHomeTextField : uint8_t {
     WaterTemp = 0,

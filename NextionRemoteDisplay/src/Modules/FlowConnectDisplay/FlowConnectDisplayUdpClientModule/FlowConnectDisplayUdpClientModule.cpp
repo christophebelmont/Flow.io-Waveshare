@@ -250,6 +250,9 @@ void FlowConnectDisplayUdpClientModule::sendHello_(uint32_t nowMs, bool force)
 void FlowConnectDisplayUdpClientModule::probeNextionVersion_(uint32_t nowMs, bool force)
 {
     if (nextion_.isSleeping()) return;
+    if (!nextion_.hasDisplayIdentity()) {
+        (void)nextion_.detectDisplayIdentity();
+    }
     const bool hadVersion = nextion_.hasDisplayVersion();
     char previousVersion[HMI_DISPLAY_VERSION_TEXT_MAX]{};
     if (hadVersion) {
@@ -1322,13 +1325,11 @@ const char* FlowConnectDisplayUdpClientModule::commandName_(HmiCommandId command
     switch (command) {
         case HmiCommandId::None: return "None";
         case HmiCommandId::HomeFiltrationSet: return "HomeFiltrationSet";
-        case HmiCommandId::HomeAutoModeSet: return "HomeAutoModeSet";
+        case HmiCommandId::HomeOperatingModeSet: return "HomeOperatingModeSet";
         case HmiCommandId::HomeSyncRequest: return "HomeSyncRequest";
         case HmiCommandId::HomeFiltrationToggle: return "HomeFiltrationToggle";
-        case HmiCommandId::HomeAutoModeToggle: return "HomeAutoModeToggle";
-        case HmiCommandId::HomeOrpAutoModeToggle: return "HomeOrpAutoModeToggle";
-        case HmiCommandId::HomePhAutoModeToggle: return "HomePhAutoModeToggle";
-        case HmiCommandId::HomeWinterModeToggle: return "HomeWinterModeToggle";
+        case HmiCommandId::HomeOperatingModeCycle: return "HomeOperatingModeCycle";
+        case HmiCommandId::HomeWinterModeSelect: return "HomeWinterModeSelect";
         case HmiCommandId::HomeLightsToggle: return "HomeLightsToggle";
         case HmiCommandId::HomeRobotToggle: return "HomeRobotToggle";
         case HmiCommandId::HomeConfigOpen: return "HomeConfigOpen";

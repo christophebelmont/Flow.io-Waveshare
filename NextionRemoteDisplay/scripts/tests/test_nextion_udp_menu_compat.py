@@ -6,10 +6,15 @@ ROOT = Path(__file__).resolve().parents[2]
 def src(p): return (ROOT / p).read_text(encoding="utf-8")
 driver = src("src/Modules/HMIModule/Drivers/NextionDriver.cpp")
 client = src("src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp")
-protocol = src("src/Core/Hmi/HmiUdpProtocol.h")
+protocol = src("../shared/hmi/HmiUdpProtocol.h")
 models = src("src/Modules/HMIModule/ConfigMenuModel.h")
 config = src("../platformio.ini")
-assert 'strcmp(displayVersion_, "7.0.0") == 0' in driver
+assert 'strcmp(displayVersion_, "7.0.0") == 0' in driver\nassert "identityDetected_" in driver
+assert "parseNextionConnectResponse(response, detected)" in driver
+assert "detectDisplayIdentity()" in driver
+assert "NX4832K035" in driver
+assert "HmiCommandId::HomeOperatingModeCycle" in driver
+assert "HmiCommandId::HomeWinterModeSelect" in driver
 for condition in ("view.canHome", "view.canBack", "view.canValidate", "canPrev", "canNext"):
     assert f"threeDMenu || {condition}" in driver, condition
 for button in ("bHome", "bBack", "bValid", "bPrev", "bNext"):
@@ -37,7 +42,7 @@ assert "network/modbus-tcp/502" not in client
 # to paint a native bco on them. Keep the 6.0.0 legacy arrow code path.
 assert driver.count("row.valueVisible && (row.canEdit || row.canEnter)") == 2
 assert 'if (!threeDMenu) (void)sendCmdFmt_("%s.bco=%u", rowButtonObj, 64520U)' in driver
-assert 'if (strcmp(displayVersion_, "7.0.0") != 0) (void)sendCmdFmt_("%s.bco=%u", rowButtonObj, 64520U)' in driver
+assert 'if (!threeDMenu) (void)sendCmdFmt_("%s.bco=%u", rowButtonObj, 64520U)' in driver
 assert driver.count('"vaCfgEdit.val=%u"') == 2
 assert driver.count('const bool fullRowMenu =') == 2
 assert 'view.mode == ConfigMenuMode::Edit && row.valueVisible && row.editable' in driver

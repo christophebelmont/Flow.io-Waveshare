@@ -21,3 +21,32 @@ The default `pio run` behavior and `pio run -e nextion` are unchanged. `NextionR
 The remote ESP32 uses UART for its Nextion screen and UDP port 42110 for Flow.io communications. The imported firmware reports remote version 0.7.2 and still carries its historical Nextion version 6.0.0 setting; support for the latest Nextion HMI must be checked on real hardware. Do not remove the original repository until ESP32 build, Wi-Fi onboarding, UDP pairing, touch navigation and OTA have passed.
 
 Original remote repository history remains available at the URL above; this folder is a source snapshot, not a Git subtree preserving the commit ancestry.
+
+## Shared HMI code (both ESP32 targets)
+
+The following sources are now authoritative under `shared/hmi/`:
+
+- `HmiUdpProtocol.h/.cpp`: UDP v7 framing, CRC, command serialization.
+- `HmiCommandIds.h`: canonical numeric commands interpreted by Flow.io.
+- `HmiDisplayIdentity.h`, `NextionDisplayIdentity.h/.cpp`: canonical Nextion model detection, compatible TFT filename parsing and version comparison.
+
+The old file locations are *thin compile/include adapters*, not divergent copies. Each PlatformIO environment compiles the shared implementation using its own hardware/compiler flags. GPIO, UART configuration, Wi-Fi, OTA, partitions and memory management remain separate.
+
+### TFT 6.0.0 -> 7.0.0 behavior
+
+One ESP32 RemoteDisplay firmware supports both versions without an intervening ESP32 flash. `globals.vaVersion.txt` is read at boot and periodically, and the Nextion `connect` response is parsed for actual hardware identity. Only **7.0.0 on the NX4832K035 (3.5-inch)** uses full-row menu hotspots; 7.0.0 on 5/7-inch Nextion and 6.0.0 on all displays keep the legacy layout.
+
+For legacy 6.0.0 controls, Auto toggles explicitly select Manual or Auto using the last published status bits; they do not cycle unexpectedly into Winter. The old Winter toggle enters Winter, or returns to Manual if already in Winter. Until the first state bitmap arrives, these legacy mode toggles are ignored rather than making an unsafe assumption. Independent pH/ORP auto buttons (old event IDs 6/7) are retired in Flow.io and are deliberately *not* remapped to an unrelated action. Other existing controls and legacy menu layout are retained.
+
+The Nextion TFT upload remains a streamed UART transfer of 4096-byte blocks; firmware ESP32 OTA remains independent. **TFT hardware/filename preflight before UART transfer is not yet enforced**; use only the correct model-specific TFT and verify on real 3.5/5/7-inch screens before decommissioning the old repository.
+
+### Regression gates
+
+```bash
+python scripts/tests/test_shared_hmi_contract.py
+python NextionRemoteDisplay/scripts/tests/test_nextion_udp_menu_compat.py
+pio run -e NextionRemoteDisplay
+pio run -e Flowio-waveshare-esp32-s3 -t buildprog
+```
+
+GitHub Actions runs the contract checks and builds both targets. Physical touch/reboot/update testing still required.

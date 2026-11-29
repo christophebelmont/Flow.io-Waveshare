@@ -6,6 +6,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include "../../../../shared/hmi/HmiDisplayIdentity.h"
 
 enum class HmiLedCondition : uint8_t {
     AlarmActive = 0,
