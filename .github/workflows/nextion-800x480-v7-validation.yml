@@ -174,7 +174,7 @@ jobs:
             nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.HMI \
             nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.tft \
             nextion/releases/7.0.0/FlowIO_Nextion_NX8048P070_011-7.0.0.tft \
-            nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0-page*.png
+            nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0-*.png
           if git diff --cached --quiet; then
             echo "Both 800x480 TFTs/HMI and page PNGs already match the dev release."
           else
