@@ -169,7 +169,15 @@ def build(args: argparse.Namespace) -> None:
             if model == CANONICAL:
                 run(nxwright, "build", copy, stage / hmi_name(args.version))
             staged_tft = stage / tft_name(model, args.version)
-            command = [nxwright, "compile", copy, staged_tft]
+            # Original 6.0 uses dynamic gauge .pco2 assignments on P-series.
+            # The pinned nxwright gauge mapper has a narrow omission here:
+            # use its official P_ENTRIES through a scoped Python wrapper,
+            # preserving both runtime colours without editing Nextion code.
+            nxpython = nxwright.parent / ("python.exe" if os.name == "nt" else "python")
+            if not nxpython.is_file():
+                raise ValueError(f"nxwright Python missing: {nxpython}")
+            command = [nxpython, ROOT / "nextion/scripts/nxwright_p_gauge_compat.py",
+                       "compile", copy, staged_tft]
             if args.download:
                 command.append("--download")
             run(*command)
