@@ -41,11 +41,17 @@ jobs:
           .pio/nextion-nxwright-venv/bin/python -m pip install --upgrade pip
           .pio/nextion-nxwright-venv/bin/python -m pip install --no-cache-dir 'git+https://github.com/nixiewright/nxwright.git@e9443a409cc9deb866db7486854fa962d382accc'
           .pio/nextion-nxwright-venv/bin/nxwright --help
-      - name: Convert the original 6.0 shared HMI and compile both 7.0 TFT targets
+      - name: Rebuild the 7.0 shared HMI without any graphical edits
         shell: bash
         run: |
           set -euo pipefail
-          python nextion/scripts/build_nextion_800x480.py --migrate-6 --version 7.0.0 --build --download 2>&1 | tee .pio/nextion-output/800x480/7.0.0/build.log
+          nx=.pio/nextion-nxwright-venv/bin/nxwright
+          original=nextion/releases/6.0.0/FlowIO_Nextion_NX8048P050_011-6.0.0.HMI
+          stage=.pio/nextion-shared-800x480-reference
+          output=.pio/nextion-output/800x480/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.HMI
+          "$nx" extract "$original" "$stage"
+          "$nx" check "$stage"
+          "$nx" build "$stage" "$output"
       - name: Render every HMI page at 800x480 and compare legacy vs rebuilt graphics
         shell: bash
         run: |
@@ -55,6 +61,11 @@ jobs:
             --legacy-hmi nextion/releases/6.0.0/FlowIO_Nextion_NX8048P050_011-6.0.0.HMI \
             --rebuilt-hmi .pio/nextion-output/800x480/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.HMI \
             --output .pio/nextion-output/800x480/7.0.0/previews 2>&1 | tee .pio/nextion-output/800x480/7.0.0/preview.log
+      - name: Compile the 5in and 7in model-specific TFTs
+        shell: bash
+        run: |
+          set -euo pipefail
+          python nextion/scripts/build_nextion_800x480.py --migrate-6 --version 7.0.0 --build --download 2>&1 | tee .pio/nextion-output/800x480/7.0.0/build.log
       - name: Confirm no changes to 6.0 files, releases or manifest
         shell: bash
         run: |
