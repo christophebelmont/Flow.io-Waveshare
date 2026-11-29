@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Live outdoor thermometer plus cloud, centred beneath the pump, no 'Air Temperature' text."""
+"""Live outdoor/water temperatures and the integrated pool icon."""
 from pathlib import Path
 import tomllib
 ROOT=Path(__file__).resolve().parents[2]
@@ -27,24 +27,21 @@ assert len("99.9°C")<=water["txt_maxl"]
 assert water["x"]+water["w"]//2==240
 assert obj["tDate"]["x"]==230 and obj["tTime"]["x"]==336
 assert obj["tDate"]["y"]<=10 and obj["tTime"]["y"]<=10
-# No screenshot-only cloud: native air temperature is in header next to
-# the *actual* text, with no icon. User-supplied pool icon is committed
-# as a PNG and contains ladder + cyan waves, with a RED thermometer
-# drawn immediately beside its ladder by the Home atlas renderer.
+# No screenshot-only cloud: native air temperature stays in the header.
+# The water icon is ONE integrated drawing: turquoise rim and waves,
+# metallic ladder, and a red-mercury thermometer. Keep checking those
+# visible features; the rendered-pixel test separately checks the actual PNG.
 art=(ROOT/"nextion/scripts/render_nx_home.py").read_text(encoding="utf-8")
-asset=ROOT/"nextion/assets/flowio-water-temperature-asset.png"
-raw=asset.read_bytes()
-assert raw[:8]==b"\x89PNG\r\n\x1a\n"
-assert int.from_bytes(raw[16:20],"big")==68
-assert int.from_bytes(raw[20:24],"big")==58
 assert "text(d,'T° ext:'" not in art
 assert "Outdoor: white cloud" not in art
-assert "pool_icon_path=" in art and "flowio-water-temperature-asset.png" in art
-assert "pool_icon=Image.open(pool_icon_path).convert('RGBA')" in art
-assert "pool_icon=pool_icon.resize((32*S,26*S),Image.Resampling.LANCZOS)" in art
-assert "image.alpha_composite(pool_icon,(221*S,45*S))" in art
-assert "d.line(((259*S),(52*S),(259*S),(64*S))" in art
-assert "d.arc((250*S,64*S,266*S,72*S)" in art
+assert "d.rounded_rectangle((*pt(220,57),*pt(269,71))" in art, "pool outline missing"
+assert "for x in (232,243):" in art, "metallic ladder rails missing"
+assert "for y in (61.5,66):" in art, "two water ripples missing"
+assert "d.rounded_rectangle((*pt(255,47),*pt(262,65))" in art, "thermometer casing missing"
+assert "fill=(250,53,52,255)" in art, "red mercury missing"
+assert "d.ellipse((*pt(256,63),*pt(262,69))" in art, "red bulb missing"
+# All artwork stays above the live temperature value, beginning at y=73.
+assert "d.ellipse((*pt(254,61),*pt(264,71))" in art
 assert "d.text((240,89),'99.9°C',font=preview_font(26)" in art
 assert "d.text((256,69),'27.3°C'" not in art
 assert "text(d,'flow',42,20,18" in art  # approved balanced header brand
@@ -54,4 +51,4 @@ assert "tWaterTemp.txt=globals.vaWaterTemp.txt" in source
 assert "tAirTemp.txt=globals.vaAirTemp.txt" in source
 assert "ref tWaterTemp" in source and "ref tAirTemp" in source
 print("PASS: live pool and outside temperatures retain existing ESP32 globals")
-print("PASS: larger 32x26 water pictogram; three header values share bold 24px hour font")
+print("PASS: unified pool-temperature artwork; header retains native 24px values")
