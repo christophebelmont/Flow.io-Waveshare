@@ -84,7 +84,7 @@ def plan(version: str) -> str:
           for model, (device, _) in MODELS.items()),
         f"Local ignored output: {output_dir(version).relative_to(ROOT)}/",
         "No automatic publish to binary/, releases/, OTA manifest or 3.5-inch.",
-        "Provide --source or --legacy-hmi and --build to compile both variants.",
+        "Use --migrate-6 --build for an explicit, graphics-preserving 6.0 -> 7.0 conversion.",
     ))
 
 
@@ -110,6 +110,10 @@ def screen_of(source: Path) -> str:
 
 
 def build(args: argparse.Namespace) -> None:
+    if args.migrate_6 and (args.source is not None or args.legacy_hmi is not None):
+        raise ValueError("--migrate-6 cannot be combined with --source/--legacy-hmi")
+    if args.migrate_6 and args.version != "7.0.0":
+        raise ValueError("--migrate-6 is only supported for --version 7.0.0")
     if args.source is not None and args.legacy_hmi is not None:
         raise ValueError("provide --source OR --legacy-hmi, never both")
     if not args.version or not all(p.isdigit() for p in args.version.split(".")):
@@ -128,10 +132,13 @@ def build(args: argparse.Namespace) -> None:
     source = args.source or (
         ROOT / "nextion" / "tests" / CANONICAL / args.version / "source"
     )
-    if args.legacy_hmi:
-        source = args.legacy_hmi
+    if args.migrate_6:
+        source = ROOT / "nextion" / "releases" / "6.0.0" / hmi_name("6.0.0")
+    if args.legacy_hmi or args.migrate_6:
+        if args.legacy_hmi:
+            source = args.legacy_hmi
         # Disallow a legacy 6.0.0 HMI silently masquerading as a 7.0.0 release.
-        if f"-{args.version}.HMI" not in source.name:
+        if not args.migrate_6 and f"-{args.version}.HMI" not in source.name:
             raise ValueError("the --legacy-hmi filename must match --version")
     if not source.exists():
         raise ValueError(
@@ -143,7 +150,7 @@ def build(args: argparse.Namespace) -> None:
     with tempfile.TemporaryDirectory(prefix="nextion-800x480-", dir=scratch_parent) as tmp:
         stage = Path(tmp)
         original = stage / "shared"
-        if args.legacy_hmi:
+        if args.legacy_hmi or args.migrate_6:
             run(nxwright, "extract", source.resolve(), original)
         else:
             if not source.is_dir():
@@ -203,6 +210,8 @@ def main() -> None:
     parser.add_argument("--legacy-hmi", type=Path,
                         help="optional historical HMI: extract first, safely")
     parser.add_argument("--nxwright", type=Path, help="override pinned CLI path")
+    parser.add_argument("--migrate-6", action="store_true",
+                        help="explicitly extract archived shared 6.0 HMI and build 7.0 for both models, no graphical edits")
     parser.add_argument("--download", action="store_true",
                         help="allow fetching the compiler's Nextion firmware")
     parser.add_argument("--build", action="store_true",
