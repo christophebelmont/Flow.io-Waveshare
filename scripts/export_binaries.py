@@ -407,11 +407,10 @@ def _compile_nextion_for_firmware(source, target, env):
 
 
 def _export_nextion_7inch_test_candidate():
-    """Publish the explicitly tested 7-inch V7 candidate to local binary/.
+    """Stage only the model-specific 7-inch V7 TFT for local physical OTA tests.
 
-    The shared 5-inch/7-inch HMI is compiled for BOTH panels in CI, but the
-    5-inch TFT remains a candidate until Christophe can validate his screen.
-    The 7-inch owner can test OTA now; never modify tracked releases/.
+    Both 5-inch/7-inch TFTs are compiled and checked by CI, but the
+    5-inch model is still awaiting Christophe's physical validation.
     """
     filename = "FlowIO_Nextion_NX8048P070_011-7.0.0.tft"
     root = _project_dir()
@@ -420,10 +419,32 @@ def _export_nextion_7inch_test_candidate():
     app = base / "source" / "app.toml"
     variables = base / "source" / "pages" / "globals.page.toml"
     if not (candidate.is_file() and app.is_file() and variables.is_file()):
-        raise RuntimeError("Nextion 7-inch V7 test candidate or its source is missing")
+        raise RuntimeError("Nextion 7-inch V7 candidate or version source is missing")
     if 'name = "FlowIO_Nextion_NX8048P050_011-7.0.0"' not in app.read_text(encoding="utf-8"):
-        raise RuntimeError("Nextion 5/7 shared HMI still has a 6.0 project name")
-    if not re.search(r'(?m)^txt\s*=\s*"7\.0\.0"\s*
+        raise RuntimeError("Nextion shared HMI app name is not 7.0.0")
+    if 'txt = "7.0.0"' not in variables.read_text(encoding="utf-8"):
+        raise RuntimeError("Nextion shared HMI vaVersion is not 7.0.0")
+    with candidate.open("rb") as stream:
+        header = stream.read(0x32)
+    if len(header) < 0x32 or struct.unpack_from("<HH", header, 0x0c) != (800, 480):
+        raise RuntimeError("Nextion 7-inch candidate has wrong 800x480 dimensions")
+    if header[0x2e:0x32] != bytes.fromhex("a7ba27da"):
+        raise RuntimeError("Nextion 7-inch candidate has wrong embedded hardware ID")
+    if not 4096 <= candidate.stat().st_size <= 6 * 1024 * 1024:
+        raise RuntimeError("Nextion 7-inch candidate size is unsafe for OTA")
+    output = _binary_dir() / filename
+    temporary = output.with_name(output.name + ".nextion-tmp")
+    try:
+        shutil.copy2(candidate, temporary)
+        temporary.replace(output)
+    finally:
+        temporary.unlink(missing_ok=True)
+    if _sha256(output) != _sha256(candidate):
+        raise RuntimeError("Nextion 7-inch test candidate copy SHA-256 mismatch")
+    print("[export_binaries] staged 7-inch V7 candidate for local OTA testing")
+
+
+def _export_nextion_release():
     version = _resolve_define_version("TFT_FIRMW")
     release_dir = _project_dir() / "nextion" / "releases" / version
     if not release_dir.is_dir():
