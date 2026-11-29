@@ -4,19 +4,14 @@
 #define FIRMW "unknown"
 #endif
 
-#ifndef FLOW_BUILD_REF
-#define FLOW_BUILD_REF "dev"
-#endif
-
-#ifndef FLOW_FIRMWARE_VERSION_FULL
-#define FLOW_FIRMWARE_VERSION_FULL FIRMW "+" FLOW_BUILD_REF
-#endif
-
 namespace FirmwareVersion {
 
-static constexpr const char* Core = FIRMW;
-static constexpr const char* BuildRef = FLOW_BUILD_REF;
-static constexpr const char* Full = FLOW_FIRMWARE_VERSION_FULL;
+// The product version is stable and remains usable as a compile-time constant.
+inline constexpr const char* Core = FIRMW;
+
+// The timestamp changes every build, but lives in one .cpp translation unit
+// instead of being injected into every compiler invocation.
+extern const char* const BuildRef;
+extern const char* const Full;
 
 }  // namespace FirmwareVersion
-
