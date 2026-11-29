@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""Stage nxwright-validated 5+7-inch test releases beside the 3.5-inch 7.0.
+
+This is for the fork's DEV (test) branch. It does NOT certify physical screens,
+flash an ESP32, or publish anything to an external HTTP server. The canonical
+source remains under nextion/tests/NX8048P050_011/7.0.0/source/.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import struct
+import sys
+import tomllib
+
+ROOT = Path(__file__).resolve().parents[2]
+VERSION = "7.0.0"
+BASE_NAME = "FlowIO_Nextion_NX8048P050_011-7.0.0"
+SOURCE = ROOT / "nextion/tests/NX8048P050_011/7.0.0/source"
+BUILT = ROOT / ".pio/nextion-output/800x480/7.0.0"
+RELEASE = ROOT / "nextion/releases/7.0.0"
+MODELS = {
+    "NX8048P050_011": bytes.fromhex("883d9555"),
+    "NX8048P070_011": bytes.fromhex("a7ba27da"),
+}
+FILES = [
+    BASE_NAME + ".HMI",
+    "FlowIO_Nextion_NX8048P050_011-7.0.0.tft",
+    "FlowIO_Nextion_NX8048P070_011-7.0.0.tft",
+]
+
+
+def sha256(p: Path) -> str:
+    h = hashlib.sha256()
+    with p.open("rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def verify() -> dict:
+    app = tomllib.loads((SOURCE / "app.toml").read_text(encoding="utf-8"))
+    variables = (SOURCE / "pages/globals.page.toml").read_text(encoding="utf-8")
+    if app.get("name") != BASE_NAME or app.get("screen") != "NX8048P050":
+        raise RuntimeError("Not the shared, versioned 800x480 HMI source")
+    if 'txt = "7.0.0"' not in variables:
+        raise RuntimeError("Nextion globals.vaVersion.txt is not 7.0.0")
+
+    comp = json.loads((BUILT / "previews/comparison.json").read_text(encoding="utf-8"))
+    identity = json.loads((BUILT / "previews/source-code-identity.json").read_text(encoding="utf-8"))
+    if not comp.get("no_graphical_change_confirmed_in_simulation") or len(comp.get("pages", [])) != 9:
+        raise RuntimeError("Nine HMI page PNGs have not been compared successfully")
+    if not identity.get("code_byte_identical"):
+        raise RuntimeError("HMI Nextion event/program code differs from approved reference")
+
+    for name in FILES:
+        file = BUILT / name
+        if not file.is_file() or file.stat().st_size < 4096:
+            raise RuntimeError(f"Missing nxwright build output: {name}")
+    for model, device_id in MODELS.items():
+        name = f"FlowIO_Nextion_{model}-7.0.0.tft"
+        with (BUILT / name).open("rb") as f:
+            header = f.read(0x32)
+        if len(header) < 0x32 or struct.unpack_from("<HH", header, 0x0C) != (800, 480):
+            raise RuntimeError(f"Wrong resolution for {model}")
+        if header[0x2E:0x32] != device_id:
+            raise RuntimeError(f"Wrong native TFT hardware identifier for {model}")
+        if (BUILT / name).stat().st_size > 6 * 1024 * 1024:
+            raise RuntimeError(f"TFT exceeds PSRAM Nextion staging limit: {name}")
+    if sha256(BUILT / FILES[1]) == sha256(BUILT / FILES[2]):
+        raise RuntimeError("5-inch and 7-inch TFT unexpectedly have identical hashes")
+    return comp
+
+
+def main() -> None:
+    comp = verify()
+    RELEASE.mkdir(parents=True, exist_ok=True)
+    for name in FILES:
+        src = BUILT / name
+        dst = RELEASE / name
+        if not dst.is_file() or sha256(dst) != sha256(src):
+            shutil.copyfile(src, dst)
+        if sha256(dst) != sha256(src):
+            raise RuntimeError(f"Release copy verification failed: {name}")
+        print(f"[NEXTION-RELEASE-DEV] {name} sha256={sha256(dst)}", flush=True)
+
+    for page in comp["pages"]:
+        name = page["rebuilt"]
+        src = BUILT / "previews" / VERSION / name
+        if not src.is_file() or src.stat().st_size < 100:
+            raise RuntimeError(f"Missing genuine simulated page PNG: {name}")
+        suffix = name.removeprefix(VERSION + "-")
+        dst = RELEASE / (BASE_NAME + "-" + suffix)
+        if not dst.is_file() or sha256(dst) != sha256(src):
+            shutil.copyfile(src, dst)
+
+    # The approved 3.5-inch files stay under their existing model filenames.
+    for name in (
+        "FlowIO_Nextion_NX4832K035_011-7.0.0.HMI",
+        "FlowIO_Nextion_NX4832K035_011-7.0.0.tft",
+    ):
+        if not (RELEASE / name).is_file():
+            raise RuntimeError(f"Missing approved 3.5-inch release: {name}")
+
+    print("[NEXTION-RELEASE-DEV] One shared HMI, two native TFTs and nine page PNGs staged.", flush=True)
+    print("[NEXTION-RELEASE-DEV] Both panels need separate hardware validation.", flush=True)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, KeyError, RuntimeError) as error:
+        sys.exit(f"ERROR: {error}")
