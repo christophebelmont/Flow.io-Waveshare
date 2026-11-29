@@ -20,6 +20,10 @@ on:
       - 'nextion/scripts/refresh_nextion_manifest.py'
   workflow_dispatch:
 
+concurrency:
+  group: nextion-800x480-v7-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
