@@ -1,188 +1,211 @@
 #!/usr/bin/env python3
-"""Generate 3D switch-state graphics for the NX4832K035 pageHomeSwtch.
-
-All bitmaps are regenerated in the scratch source by run_nextion.py.
-The native button IDs and touch/serial events are deliberately untouched.
+"""Approved 480x320 Functions look: original ON/OFF picture IDs 24..41 and
+one centered Home, picture 63 for background; no UART/UDP protocol changes.
+All pictures are generated in the build scratch tree, never tracked binaries.
 """
 from pathlib import Path
-import argparse
-import math
-import tomllib
+import argparse, math, tomllib
 from PIL import Image, ImageDraw, ImageFont
 
-NAVY=(4,18,37)
 S=3
+W,H=480,320
+NAVY=(4,18,37)
+WHITE=(243,250,255)
+CYAN=(16,202,248)
+GREEN=(56,247,139)
 KINDS=("filtration","orp","ph","pump-ph","pump-chlore","winter","light","robot")
+CAPTIONS={"filtration":"Auto Filtration","orp":"Auto ORP","ph":"Auto pH",
+          "pump-ph":"Pompe pH","pump-chlore":"Pompe Chlore","winter":"Hivernage",
+          "light":"Éclairage","robot":"Robot"}
 
-def make_sprite(kind, on, w=70, h=75):
-    im=Image.new("RGB",(w*S,h*S),NAVY)
-    d=ImageDraw.Draw(im)
-    cx,cy=w/2,h/2
-    def coords(b): return tuple(round(v*S) for v in b)
-    def ellipse(b,fill,outline=None,width=1): d.ellipse(coords(b),fill=fill,outline=outline,width=max(1,int(width*S)))
-    def rect(b,fill,r=3,outline=None,width=1): d.rounded_rectangle(coords(b),radius=r*S,fill=fill,outline=outline,width=max(1,width*S))
-    def line(points,fill,width=1): d.line([(round(x*S),round(y*S)) for x,y in points],fill=fill,width=max(1,round(width*S)),joint="curve")
-    def poly(points,fill,outline=None):
-        d.polygon([(round(x*S),round(y*S)) for x,y in points],fill=fill)
-        if outline: line(points+[points[0]],outline)
-    r=29 if w==70 else 21
-    ellipse((cx-r+1,cy-r+3,cx+r+1,cy+r+3),(0,7,21))
-    ellipse((cx-r,cy-r,cx+r,cy+r),(3,47,82),outline=(32,201,245) if on else (76,146,190),width=2)
-    ellipse((cx-r+4,cy-r+4,cx+r-4,cy+r-4),(3,29,59),outline=(8,114,170))
-    ellipse((cx-r+7,cy-r+6,cx+r-7,cy+r-8),(11,69,117) if on else (26,54,86))
-    d.arc(coords((cx-r+6,cy-r+4,cx+r-6,cy+r-6)),194,348,fill=(146,240,255),width=2*S)
-    if on: ellipse((cx+r-9,cy-r+5,cx+r-4,cy-r+10),(65,247,143),outline=(215,255,234))
+def font(size,bold=True):
+    names=("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+           "C:/Windows/Fonts/arialbd.ttf" if bold else "C:/Windows/Fonts/arial.ttf",
+           "DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf")
+    for name in names:
+        try: return ImageFont.truetype(name,size*S)
+        except OSError: continue
+    raise RuntimeError("DejaVu Sans/Arial TTF needed for Functions assets")
+
+def sc(b): return tuple(round(v*S) for v in b)
+def line(d,coords,c,w=1):
+    d.line([(round(x*S),round(y*S)) for x,y in coords],fill=c,width=max(1,round(w*S)),joint="curve")
+def ellipse(d,b,fill,outline=None,w=1):
+    d.ellipse(sc(b),fill=fill,outline=outline,width=max(1,round(w*S)))
+def rr(d,b,r,fill,outline=None,w=1):
+    d.rounded_rectangle(sc(b),radius=round(r*S),fill=fill,outline=outline,width=max(1,round(w*S)))
+def txt(d,xy,label,size,color=WHITE,anchor="mm"):
+    d.text(sc(xy),label,font=font(size),fill=color,anchor=anchor,
+           stroke_width=round(.3*S),stroke_fill=(9,22,44))
+def gradient(w,h,top,bottom):
+    im=Image.new("RGB",(w*S,h*S));d=ImageDraw.Draw(im)
+    for y in range(h*S):
+        t=y/max(1,h*S-1);t=.5-.5*math.cos(math.pi*t)
+        c=tuple(round(a*(1-t)+b*t) for a,b in zip(top,bottom))
+        d.line((0,y,w*S,y),fill=c)
+    return im
+
+def bezel(d,cx,cy,r,on):
+    c=(88,242,161) if on else (51,176,232)
+    ellipse(d,(cx-r,cy-r+1,cx+r,cy+r+1),(0,9,24),(4,38,64),2)
+    ellipse(d,(cx-r,cy-r,cx+r,cy+r),(2,51,86),c,2)
+    ellipse(d,(cx-r+4,cy-r+4,cx+r-4,cy+r-4),(5,30,57),(85,176,215))
+    ellipse(d,(cx-r+7,cy-r+7,cx+r-7,cy+r-7),
+            (10,67,103) if on else (12,48,81))
+    d.arc(sc((cx-r+4,cy-r+4,cx+r-4,cy+r-4)),195,335,
+          fill=(197,248,255),width=2*S)
+
+def waves(d,cx,cy):
+    for y in (cy+4,cy+8):
+        line(d,[(cx-22,y),(cx-14,y-3),(cx-6,y),(cx+2,y-3),
+                (cx+10,y),(cx+18,y-3),(cx+22,y)],(12,194,249),2.2)
+
+def icon(d,kind,cx,cy,on):
     if kind=="filtration":
-        ellipse((cx-13,cy-14,cx+13,cy+12),(5,112,171),outline=(173,243,255),width=2)
-        line([(cx-10,cy-3),(cx-3,cy+5),(cx+13,cy-12)],(215,255,250),4)
+        rr(d,(cx-25,cy-7,cx-17,cy+10),3,(76,162,200),(194,243,250))
+        rr(d,(cx+17,cy-7,cx+25,cy+10),3,(76,162,200),(194,243,250))
+        rr(d,(cx-17,cy+13,cx+17,cy+18),2,(112,150,168),(231,247,255))
+        bezel(d,cx,cy,20,on)
+        for deg in (0,120,240):
+            a=math.radians(deg);ux,uy=math.cos(a),math.sin(a);px,py=-uy,ux
+            points=[(cx+ux*2+px*2,cy+uy*2+py*2),
+                    (cx+ux*13+px*5,cy+uy*13+py*5),
+                    (cx+ux*15-px*6,cy+uy*15-py*6),
+                    (cx+ux*4-px*2,cy+uy*4-py*2)]
+            d.polygon([sc(p) for p in points],fill=(25,192,248))
+        ellipse(d,(cx-4,cy-4,cx+4,cy+4),(241,246,249),(51,116,146))
     elif kind in ("orp","ph"):
-        poly([(cx-8,cy-15),(cx+8,cy-15),(cx+7,cy-5),(cx+7,cy+4),(cx+12,cy+13),(cx-12,cy+13),(cx-7,cy+4),(cx-7,cy-5)],(219,239,250),(255,255,255))
-        poly([(cx-8,cy+5),(cx+8,cy+5),(cx+11,cy+12),(cx-11,cy+12)],(255,154,47) if kind=="orp" else (12,191,243))
-        line([(cx-3,cy-12),(cx-3,cy+3)],(111,176,213),1)
+        rr(d,(cx-2,cy-14,cx+26,cy+11),4,(8,41,71),(143,220,241))
+        txt(d,(cx+12,cy-1),"ORP" if kind=="orp" else "pH",13)
+        line(d,[(cx-21,cy-15),(cx-7,cy+12)],(168,222,239),5)
+        line(d,[(cx-22,cy-15),(cx-8,cy+11)],(6,125,179),2)
+        ellipse(d,(cx-24,cy-19,cx-16,cy-12),(206,237,251),(76,140,175))
+        waves(d,cx,cy+11)
+        d.arc(sc((cx+8,cy-24,cx+35,cy+4)),210,495,
+              fill=GREEN if on else (76,201,133),width=3*S)
     elif kind in ("pump-ph","pump-chlore"):
-        ellipse((cx-15,cy-13,cx+15,cy+14),(182,208,223),outline=(245,250,255),width=2)
-        ellipse((cx-11,cy-9,cx+11,cy+10),(11,58,87))
-        ellipse((cx-6,cy-5,cx+6,cy+7),(246,91,117) if kind=="pump-ph" else (29,225,164),outline=(220,250,253),width=2)
-        rect((cx-16,cy-12,cx-7,cy-7),(137,180,211),2)
-        rect((cx+7,cy+8,cx+17,cy+12),(137,180,211),2)
+        accent=(240,199,44) if kind=="pump-ph" else (247,107,48)
+        rr(d,(cx-18,cy-22,cx+18,cy+18),5,(114,143,166),(227,240,249),2)
+        rr(d,(cx-12,cy-27,cx+12,cy-20),3,accent,(252,244,218))
+        ellipse(d,(cx-15,cy-17,cx+15,cy+13),(5,46,74),(221,230,240),2)
+        for deg in (0,120,240):
+            a=math.radians(deg);ex=cx+8*math.cos(a);ey=cy-2+8*math.sin(a)
+            ellipse(d,(ex-6,ey-6,ex+6,ey+6),accent,(255,239,193))
+        ellipse(d,(cx-3,cy-5,cx+3,cy+1),(43,64,76),(215,224,225))
+        for px in (-8,8):rr(d,(cx+px-2,cy+18,cx+px+2,cy+23),1,accent)
     elif kind=="winter":
-        for a in range(0,360,60):
-            th=math.radians(a)
-            ux,uy=math.cos(th),math.sin(th)
-            line([(cx-ux*15,cy-uy*15),(cx+ux*15,cy+uy*15)],(16,123,192),4)
-            line([(cx-ux*15,cy-uy*15),(cx+ux*15,cy+uy*15)],(225,252,255),2)
-            for sign in (-1,1):
-                x,y=cx+ux*sign*10,cy+uy*sign*10
-                ex,ey=cx+ux*sign*5,cy+uy*sign*5
-                px,py=-uy,ux
-                for k in (-1,1):line([(x+px*k*5,y+py*k*5),(ex,ey)],(180,237,255),1.6)
-        ellipse((cx-3,cy-3,cx+3,cy+3),(250,255,255))
+        for deg in range(0,180,60):
+            a=math.radians(deg);ux,uy=math.cos(a),math.sin(a);px,py=-uy,ux
+            line(d,[(cx-22*ux,cy-22*uy),(cx+22*ux,cy+22*uy)],(10,139,220),4)
+            line(d,[(cx-22*ux,cy-22*uy),(cx+22*ux,cy+22*uy)],(196,244,255),2.4)
+            for k in (-1,1):
+                ex,ey=cx+k*17*ux,cy+k*17*uy
+                for sign in (-1,1):
+                    line(d,[(ex,ey),(ex-k*6*ux+sign*5*px,
+                                    ey-k*6*uy+sign*5*py)],(183,239,255),1.6)
+        ellipse(d,(cx-3,cy-3,cx+3,cy+3),WHITE)
     elif kind=="light":
-        ellipse((cx-13,cy-16,cx+13,cy+9),(255,206,62),outline=(255,248,179),width=2)
-        ellipse((cx-7,cy-14,cx+4,cy-4),(255,249,186))
-        rect((cx-7,cy+7,cx+7,cy+13),(179,209,221),2)
-        rect((cx-5,cy+13,cx+5,cy+17),(214,230,242),2)
+        bezel(d,cx,cy,23,on)
+        ellipse(d,(cx-17,cy-17,cx+17,cy+17),(113,84,38),(249,230,144),2)
+        for deg in range(0,360,45):
+            a=math.radians(deg);x=cx+10*math.cos(a);y=cy+10*math.sin(a)
+            ellipse(d,(x-3.5,y-3.5,x+3.5,y+3.5),(255,237,126))
+        ellipse(d,(cx-5,cy-5,cx+5,cy+5),(255,247,190));waves(d,cx,cy+14)
     elif kind=="robot":
-        rect((cx-14,cy-10,cx+14,cy+12),(60,177,221),5,outline=(224,248,255),width=2)
-        rect((cx-10,cy-7,cx+10,cy+1),(14,69,126),3)
-        ellipse((cx-8,cy-4,cx-4,cy),(136,244,251))
-        ellipse((cx+4,cy-4,cx+8,cy),(136,244,251))
-        rect((cx-10,cy+7,cx+10,cy+11),(3,62,99),2)
-    elif kind=="home":
-        poly([(cx-16,cy-2),(cx,cy-17),(cx+16,cy-2),(cx+13,cy+1),(cx+13,cy+15),(cx-13,cy+15),(cx-13,cy+1)],(225,241,247),(120,223,250))
-        poly([(cx-18,cy-1),(cx,cy-19),(cx+18,cy-1),(cx+15,cy+2),(cx,cy-12),(cx-15,cy+2)],(29,172,244),(202,250,255))
-        rect((cx-4,cy+5,cx+5,cy+15),(7,85,139),1)
-    # Persistent ON/OFF artwork is rendered into the actual Nextion sprites.
-    if kind != "home":
-        if not on:
-            im=Image.blend(im,Image.new("RGB",im.size,NAVY),0.40)
-        d=ImageDraw.Draw(im)
-        badge=(cx-19,cy+17,cx+19,cy+32)
-        d.rounded_rectangle(coords(badge),radius=6*S,
-                            fill=(5,124,75) if on else (47,59,73),
-                            outline=(102,254,163) if on else (123,142,160),
-                            width=2*S)
-        try:
-            badge_font=ImageFont.truetype("DejaVuSans-Bold.ttf",10*S)
-        except OSError:
-            badge_font=ImageFont.load_default()
-        d.text((round(cx*S),round((cy+24.5)*S)),
-               "ON" if on else "OFF",font=badge_font,
-               fill=(244,255,247) if on else (224,231,237),anchor="mm")
-        if on:
-            d.arc(coords((cx-r+1,cy-r+1,cx+r-1,cy+r-1)),
-                  190,345,fill=(73,255,160),width=3*S)
+        rr(d,(cx-23,cy-9,cx+23,cy+16),10,(27,153,210),(196,248,255),2)
+        rr(d,(cx-16,cy-18,cx+14,cy+2),10,(10,97,163),(200,250,255))
+        for x in (cx-23,cx+15):
+            rr(d,(x,cy-2,x+8,cy+18),4,(39,61,83),(147,207,225))
+            for y in (cy+2,cy+8,cy+14):
+                line(d,[(x+2,y),(x+6,y)],(27,162,214),1.4)
+        waves(d,cx,cy+8)
+
+def make_sprite(kind,on,w=112,h=92):
+    im=gradient(w,h,(2,40,67),(3,21,45));d=ImageDraw.Draw(im)
+    trim=GREEN if on else CYAN
+    rr(d,(1,4,w-2,h-2),12,(0,8,24))
+    rr(d,(1,1,w-2,h-5),12,(6,74,63) if on else (3,54,93),trim,2)
+    rr(d,(4,4,w-5,h-8),10,(5,64,59) if on else (5,52,84),
+       (152,255,190) if on else (147,231,251))
+    rr(d,(7,8,w-8,h-12),8,(9,59,61) if on else (7,53,86))
+    line(d,[(13,7),(w-13,7)],(178,255,204) if on else (158,239,255),1.2)
+    line(d,[(14,h-14),(w-14,h-14)],(0,12,30),1.8)
+    icon(d,kind,w/2,36,on)
+    caption=CAPTIONS[kind];size=13
+    while size>10 and d.textbbox((0,0),caption,font=font(size))[2]>S*(w-11):
+        size-=1
+    txt(d,(w/2,76),caption,size)
+    ellipse(d,(w-15,11,w-9,17),GREEN if on else (89,111,125),
+            (242,252,255) if on else (121,157,179))
     return im.resize((w,h),Image.Resampling.LANCZOS)
 
-def main():
+def make_home(pressed=False,w=128,h=43):
+    im=gradient(w,h,(1,26,52),(0,11,28));d=ImageDraw.Draw(im)
+    rr(d,(3,5,w-2,h-1),10,(0,7,21))
+    rr(d,(1,2,w-3,h-4),9,(3,55,90) if pressed else (4,87,148),CYAN,2)
+    rr(d,(4,4,w-6,h-7),8,(5,73,125) if pressed else (7,113,174),(173,247,255))
+    rr(d,(6,15,w-8,h-8),6,(3,48,92) if pressed else (4,56,107))
+    cx=w/2
+    d.polygon([sc(p) for p in ((cx-10,15),(cx,5),(cx+10,15),(cx+7,17),
+                               (cx+7,26),(cx-7,26),(cx-7,17))],fill=WHITE)
+    rr(d,(cx-2,19,cx+2,26),1,(11,105,159))
+    txt(d,(cx,32),"Home",12)
+    return im.resize((w,h),Image.Resampling.LANCZOS)
+
+def make_background():
+    im=gradient(W,H,NAVY,(3,29,55));d=ImageDraw.Draw(im)
+    d.rectangle(sc((0,0,W,28)),fill=NAVY)
+    for y in (27,29):
+        line(d,[(0,y),(480,y)],(2,81,119) if y==27 else (8,170,219),.7)
+    for offset in (0,4):
+        line(d,[(10,16+offset),(18,11+offset),(26,16+offset),
+                (34,11+offset),(41,14+offset)],(28,219,251),2.2)
+    txt(d,(52,16),"flow.io",19,anchor="lm")
+    line(d,[(22,44),(157,44)],(20,191,244))
+    line(d,[(328,44),(458,44)],(20,191,244))
+    for x in (174,183):
+        for y in (34,43):rr(d,(x,y,x+7,y+7),1,(192,239,254))
+    txt(d,(256,44),"Fonctions",21)
+    line(d,[(0,262),(480,262)],(24,181,219))
+    return im.resize((W,H),Image.Resampling.LANCZOS)
+
+def render(source,preview=None):
+    dst=source/"pictures";dst.mkdir(parents=True,exist_ok=True)
+    for i,kind in enumerate(KINDS):
+        for state in range(2):
+            make_sprite(kind,bool(state)).save(dst/f"picture-{24+2*i+state:04d}.png",optimize=True)
+    make_home(False).save(dst/"picture-0040.png",optimize=True)
+    make_home(True).save(dst/"picture-0041.png",optimize=True)
+    make_background().save(dst/"picture-0063.png",optimize=True)
+    if preview is None:return
+    page=tomllib.loads((source/"pages/pageHomeSwtch.page.toml").read_text(encoding="utf-8"))
+    c={x["name"]:x for x in page["component"]}
+    im=Image.open(dst/"picture-0063.png").convert("RGB")
+    on={"btAuto","btAutoPH","btLight"}
+    for name in ("btAuto","btAutoORP","btAutoPH","btPHPump",
+                 "btWinter","btLight","btRobot","btCHLPump"):
+        obj=c[name];sprite=Image.open(dst/(obj["pic2" if name in on else "pic"]+".png")).convert("RGB")
+        assert sprite.size==(obj["w"],obj["h"]),(name,sprite.size)
+        im.paste(sprite,(obj["x"],obj["y"]))
+    home=c["pHomeIcon"];sprite=Image.open(dst/(home["pic"]+".png")).convert("RGB")
+    assert sprite.size==(home["w"],home["h"])
+    im.paste(sprite,(home["x"],home["y"]))
+    # Preview-only stand-ins for native live RTC and RSSI.
+    d=ImageDraw.Draw(im)
+    f=ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",14)
+    d.text((232,15),"29/11/26",font=f,fill=WHITE,anchor="mm")
+    d.text((349,15),"10:21",font=f,fill=WHITE,anchor="mm")
+    for i,(rgb,h) in enumerate(zip(((246,78,82),(255,155,49),(250,221,52),
+                                    (121,227,70),(32,217,115)),(6,9,12,15,18))):
+        d.rounded_rectangle((432+i*8,23-h,437+i*8,23),radius=1,
+                            fill=rgb if i<4 else (47,72,91))
+    preview.parent.mkdir(parents=True,exist_ok=True)
+    im.save(preview,optimize=True)
+    print("[NEXTION] Functions 480x320 built from exact HMI sprites:",preview)
+
+if __name__=="__main__":
     p=argparse.ArgumentParser()
     p.add_argument("--source",type=Path,required=True)
     p.add_argument("--preview",type=Path)
     args=p.parse_args()
-    dst=args.source/"pictures"
-    dst.mkdir(parents=True,exist_ok=True)
-    for i,kind in enumerate(KINDS):
-        for state in range(2):
-            make_sprite(kind,bool(state)).save(dst/f"picture-{24+2*i+state:04d}.png")
-    for state in range(2):
-        make_sprite("home",bool(state),56,52).save(dst/f"picture-{40+state:04d}.png")
-    # Produce a true-size preview from the EXACT picture files used by nxwright,
-    # never from a separate concept illustration. Sample states are illustrative.
-    if args.preview:
-        page=tomllib.loads((args.source/"pages/pageHomeSwtch.page.toml").read_text(encoding="utf-8"))
-        components={c["name"]:c for c in page["component"]}
-        canvas=Image.new("RGB",(480,320),NAVY)
-        enabled={"btAuto","btAutoPH","btLight"}
-        names=("btAuto","btAutoORP","btAutoPH","btPHPump",
-               "btWinter","btLight","btRobot","btCHLPump")
-        for name in names:
-            c=components[name]
-            which="pic2" if name in enabled else "pic"
-            sprite=Image.open(dst/(c[which]+".png")).convert("RGB")
-            assert sprite.size==(c["w"],c["h"]),(name,sprite.size)
-            canvas.paste(sprite,(c["x"],c["y"]))
-        home=components["pHomeIcon"]
-        sprite=Image.open(dst/(home["pic"]+".png")).convert("RGB")
-        assert sprite.size==(home["w"],home["h"])
-        canvas.paste(sprite,(home["x"],home["y"]))
-        # The PNG renderer is only a preview: actual fonts are embedded in
-        # Nextion. Do not select host-installed fonts here. Linux hosts without
-        # Liberation Sans fell back to DejaVu Sans Bold, whose 'p' descender in
-        # "Auto\\npH" was painted onto the Robot sprite on the row below.
-        # This made identical HMI sources pass CI and fail on another machine.
-        #
-        # Draw each caption into its own native Nextion component rectangle.
-        # Center the *ink* (not the font ascent), and reject text that cannot
-        # fit. This makes the PNG deterministic and prevents neighboring
-        # buttons from being repainted by a host-dependent fallback font.
-        def draw_caption(component, content, target_size=24):
-            width, height = component["w"], component["h"]
-            text_layer = Image.new("RGBA", (width, height), (0, 0, 0, 0))
-            text_draw = ImageDraw.Draw(text_layer)
-            for size in range(target_size, 13, -1):
-                preview_font = ImageFont.load_default(size=size)
-                box = text_draw.multiline_textbbox(
-                    (0, 0), content, font=preview_font, anchor="mm",
-                    align="center", spacing=0)
-                if box[2]-box[0] <= width-2 and box[3]-box[1] <= height-2:
-                    break
-            else:
-                raise RuntimeError(
-                    f"Nextion preview caption does not fit: {component['name']}"
-                )
-            x = (width-box[0]-box[2])/2
-            y = (height-box[1]-box[3])/2
-            ink = text_draw.multiline_textbbox(
-                (x, y), content, font=preview_font, anchor="mm",
-                align="center", spacing=0)
-            if not (0 <= ink[0] <= ink[2] <= width and
-                    0 <= ink[1] <= ink[3] <= height):
-                raise RuntimeError(
-                    f"Nextion preview caption exceeds its rectangle: "
-                    f"{component['name']} {ink}"
-                )
-            text_draw.multiline_text(
-                (x, y), content, font=preview_font, anchor="mm",
-                align="center", spacing=0, fill=(255, 255, 255, 255))
-            # Nextion text components have an opaque navy bco background.
-            # Clip both this background and glyphs to the component bounds.
-            canvas.paste(Image.new("RGB", (width, height), NAVY),
-                         (component["x"], component["y"]))
-            canvas.paste(text_layer, (component["x"], component["y"]),
-                         text_layer)
-
-        for i in range(8):
-            c = components[f"t{i}"]
-            label = (c["txt"].replace(chr(13)+chr(10), chr(10))
-                     .replace(chr(13), "").strip())
-            draw_caption(c, label)
-        # HOME caption is also a native Nextion text component.
-        caption = components["tHomeCaption"]
-        draw_caption(caption, caption["txt"])
-        args.preview.parent.mkdir(parents=True,exist_ok=True)
-        canvas.save(args.preview,optimize=True)
-        print("[NEXTION] Switch preview from actual generated sprite images:",args.preview)
-    print("[NEXTION] Generated 18 pageHomeSwtch bitmaps (including Home).")
-
-if __name__=="__main__":
-    main()
+    render(args.source,args.preview)

@@ -1,8 +1,24 @@
 on pageHomeSwtch.load:
   vis bUpdateBt,0
+  vis bClockUpdate,0
+  // The text/labels and Home artwork are now inside the 3D native sprites.
+  // Keep the historical component IDs for UART/UDP compatibility, hidden.
+  vis t0,0
+  vis t1,0
+  vis t2,0
+  vis t3,0
+  vis t4,0
+  vis t5,0
+  vis t6,0
+  vis t7,0
+  vis tHomeCaption,0
+  vis tErrMessage,0
+  vaPrevWifi.val=-1
 
 on pageHomeSwtch.loadend:
-  //Update Alarm and Settings icons
+  // Live native RTC and RSSI, never the demo date/time from the approval.
+  click bClockUpdate,1
+  // Update 8 ON/OFF icons immediately after page entry and wake.
   click bUpdateBt,1
 
 on pageHomeSwtch.unload:
@@ -36,47 +52,114 @@ on btRobot.down:
   printh 23 03 60 0F 01
 
 on bUpdateBt.down:
-  tErrMessage.txt=globals.vaErrMsg.txt
+  // Alarm scroll is intentionally hidden: footer contains Home only.
+  // RSSI = shared ESP32 bits 16..18, exactly as on pageHome.
+  sys2=globals.vaStates.val/65536
+  sys2%=8
+  if(sys2>4)
+  {
+    sys2=0
+  }
+  if(sys2!=vaPrevWifi.val)
+  {
+    vaPrevWifi.val=sys2
+    fill 427,0,53,26,132
+    // Five subdued bars. Draw the coloured live strength over them.
+    fill 432,19,5,5,10761
+    fill 440,16,5,8,10761
+    fill 448,13,5,11,10761
+    fill 456,10,5,14,10761
+    fill 464,7,5,17,10761
+    if(sys2>=1)
+    {
+      fill 432,19,5,5,63488
+    }
+    if(sys2>=2)
+    {
+      fill 440,16,5,8,64616
+    }
+    if(sys2>=3)
+    {
+      fill 448,13,5,11,65504
+    }
+    if(sys2>=4)
+    {
+      fill 456,10,5,14,47972
+      fill 464,7,5,17,2016
+    }
+  }
   // bit 1
   sys1=globals.vaStates.val
   sys1=sys1/2
   sys1=sys1%2
-  btPHPump.val=sys1
+  // Preserve 3D sprite pixels unless this state bit actually changes.
+  if(btPHPump.val!=sys1)
+  {
+    btPHPump.val=sys1
+  }
   // bit 2
   sys1=globals.vaStates.val
   sys1=sys1/4
   sys1=sys1%2
-  btCHLPump.val=sys1
+  // Preserve 3D sprite pixels unless this state bit actually changes.
+  if(btCHLPump.val!=sys1)
+  {
+    btCHLPump.val=sys1
+  }
   // bit 3
   sys1=globals.vaStates.val
   sys1=sys1/8
   sys1=sys1%2
-  btAuto.val=sys1
+  // Preserve 3D sprite pixels unless this state bit actually changes.
+  if(btAuto.val!=sys1)
+  {
+    btAuto.val=sys1
+  }
   // bit 4
   sys1=globals.vaStates.val
   sys1=sys1/16
   sys1=sys1%2
-  btAutoPH.val=sys1
+  // Preserve 3D sprite pixels unless this state bit actually changes.
+  if(btAutoPH.val!=sys1)
+  {
+    btAutoPH.val=sys1
+  }
   // bit 5
   sys1=globals.vaStates.val
   sys1=sys1/32
   sys1=sys1%2
-  btAutoORP.val=sys1
+  // Preserve 3D sprite pixels unless this state bit actually changes.
+  if(btAutoORP.val!=sys1)
+  {
+    btAutoORP.val=sys1
+  }
   // bit 6
   sys1=globals.vaStates.val
   sys1=sys1/64
   sys1=sys1%2
-  btWinter.val=sys1
+  // Preserve 3D sprite pixels unless this state bit actually changes.
+  if(btWinter.val!=sys1)
+  {
+    btWinter.val=sys1
+  }
   // bit 9
   sys1=globals.vaStates.val
   sys1=sys1/512
   sys1=sys1%2
-  btRobot.val=sys1
+  // Preserve 3D sprite pixels unless this state bit actually changes.
+  if(btRobot.val!=sys1)
+  {
+    btRobot.val=sys1
+  }
   // bit 10
   sys1=globals.vaStates.val
   sys1=sys1/1024
   sys1=sys1%2
-  btLight.val=sys1
+  // Preserve 3D sprite pixels unless this state bit actually changes.
+  if(btLight.val!=sys1)
+  {
+    btLight.val=sys1
+  }
   // bit 12
   sys1=globals.vaStates.val
   sys1=sys1/8192
@@ -85,6 +168,25 @@ on bUpdateBt.down:
 
 on tmUpdateBt.timer:
   click bUpdateBt,1
+
+on tmClock.timer:
+  click bClockUpdate,1
+
+on bClockUpdate.down:
+  vaClockTmp.txt=""
+  covx rtc3,vaClockTmp.txt,2,0
+  tTime.txt=vaClockTmp.txt
+  tTime.txt+=":"
+  covx rtc4,vaClockTmp.txt,2,0
+  tTime.txt+=vaClockTmp.txt
+  covx rtc2,tDate.txt,2,0
+  tDate.txt+="/"
+  covx rtc1,vaClockTmp.txt,2,0
+  tDate.txt+=vaClockTmp.txt
+  tDate.txt+="/"
+  sys0=rtc0%100
+  covx sys0,vaClockTmp.txt,2,0
+  tDate.txt+=vaClockTmp.txt
 
 on pHomeIcon.down:
   page pageHome

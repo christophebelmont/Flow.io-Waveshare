@@ -6,22 +6,24 @@ y = 0
 w = 480
 h = 320
 bco = "#041225"
+sta = 2
+pic = "picture-0063"
 
 [[component]]
 name = "bHome"
 type = "hotspot"
-x = 0
-y = 267
-w = 56
-h = 52
+x = 176
+y = 270
+w = 128
+h = 43
 
 [[component]]
 name = "btAuto"
 type = "dual-state-button"
-x = 35
-y = 30
-w = 70
-h = 75
+x = 12
+y = 61
+w = 112
+h = 92
 sta = 2
 style = 0
 font = "Home_Icons_37"
@@ -34,10 +36,10 @@ txt_maxl = 1
 [[component]]
 name = "btAutoORP"
 type = "dual-state-button"
-x = 148
-y = 30
-w = 70
-h = 75
+x = 128
+y = 61
+w = 112
+h = 92
 sta = 2
 style = 0
 font = "Home_Icons_37"
@@ -50,10 +52,10 @@ txt_maxl = 1
 [[component]]
 name = "btAutoPH"
 type = "dual-state-button"
-x = 261
-y = 30
-w = 70
-h = 75
+x = 244
+y = 61
+w = 112
+h = 92
 sta = 2
 style = 0
 font = "Home_Icons_37"
@@ -66,10 +68,10 @@ txt_maxl = 1
 [[component]]
 name = "btPHPump"
 type = "dual-state-button"
-x = 374
-y = 30
-w = 70
-h = 75
+x = 360
+y = 61
+w = 112
+h = 92
 sta = 2
 style = 0
 font = "Home_Icons_37"
@@ -82,10 +84,10 @@ txt_maxl = 1
 [[component]]
 name = "btCHLPump"
 type = "dual-state-button"
-x = 374
-y = 149
-w = 70
-h = 75
+x = 360
+y = 157
+w = 112
+h = 92
 sta = 2
 style = 0
 font = "Home_Icons_37"
@@ -98,10 +100,10 @@ txt_maxl = 1
 [[component]]
 name = "btWinter"
 type = "dual-state-button"
-x = 35
-y = 149
-w = 70
-h = 75
+x = 12
+y = 157
+w = 112
+h = 92
 sta = 2
 style = 0
 font = "Home_Icons_37"
@@ -114,10 +116,10 @@ txt_maxl = 1
 [[component]]
 name = "btLight"
 type = "dual-state-button"
-x = 148
-y = 149
-w = 70
-h = 75
+x = 128
+y = 157
+w = 112
+h = 92
 sta = 2
 style = 0
 font = "Home_Icons_37"
@@ -130,10 +132,10 @@ txt_maxl = 1
 [[component]]
 name = "btRobot"
 type = "dual-state-button"
-x = 261
-y = 149
-w = 70
-h = 75
+x = 244
+y = 157
+w = 112
+h = 92
 sta = 2
 style = 0
 font = "Home_Icons_37"
@@ -147,7 +149,7 @@ txt_maxl = 1
 name = "bUpdateBt"
 type = "button"
 x = 210
-y = 221
+y = 270
 w = 60
 h = 37
 
@@ -312,10 +314,10 @@ isbr = 1
 [[component]]
 name = "tHomeCaption"
 type = "text"
-x = 58
-y = 275
-w = 70
-h = 34
+x = 177
+y = 273
+w = 126
+h = 37
 font = "Segoe24_MenuItems"
 xcen = 1
 ycen = 1
@@ -327,8 +329,63 @@ txt_maxl = 8
 [[component]]
 name = "pHomeIcon"
 type = "picture"
-x = 0
-y = 267
-w = 56
-h = 52
+x = 176
+y = 270
+w = 128
+h = 43
 pic = "picture-0040"
+
+[[component]]
+name = "tDate"
+type = "text"
+x = 180
+y = 3
+w = 105
+h = 23
+font = "SegoeUI_16"
+bco = "#041225"
+pco = "#ffffff"
+xcen = 1
+ycen = 1
+txt = "__/__/__"
+txt_maxl = 12
+
+[[component]]
+name = "tTime"
+type = "text"
+x = 307
+y = 3
+w = 80
+h = 23
+font = "SegoeUI_16"
+bco = "#041225"
+pco = "#ffffff"
+xcen = 1
+ycen = 1
+txt = "__:__"
+txt_maxl = 7
+
+[[component]]
+name = "tmClock"
+type = "timer"
+tim = 60000
+
+[[component]]
+name = "bClockUpdate"
+type = "button"
+x = 180
+y = 1
+w = 20
+h = 20
+
+[[component]]
+name = "vaClockTmp"
+type = "variable"
+sta = 1
+txt = ""
+txt_maxl = 20
+
+[[component]]
+name = "vaPrevWifi"
+type = "variable"
+val = -1

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Guard the compact 3.5in picture table against accidental ID drift.
 
-Picture slots 0..61 stay in place to protect hardcoded xpic/LED/gauge
+Picture slots 0..63 stay in place to protect hardcoded xpic/LED/gauge
 indices. The retired pageSetTime was the only owner of the artwork in slot
 0005: that slot now contains a tiny neutral navy PNG, NOT the retired
 water-drop/waves icon. The numeric slot itself must not be deleted.
@@ -16,7 +16,7 @@ SRC = ROOT / "nextion/tests/NX4832K035_011/7.0.0/source"
 app = tomllib.loads((SRC / "app.toml").read_text(encoding="utf-8"))
 program = (SRC / "program.nx").read_text(encoding="utf-8")
 pictures = app["pictures"]
-expected = [f"picture-{i:04d}" for i in range(63)]
+expected = [f"picture-{i:04d}" for i in range(64)]
 assert pictures == expected, "Nextion picture order changed"
 found = sorted(p.stem for p in (SRC / "pictures").glob("picture-*.png"))
 assert found == expected[:24], "original 24 source pictures changed"
@@ -48,6 +48,8 @@ board = (SRC / "pages/pageKeyBoard.page.toml").read_text(encoding="utf-8")
 sw = (SRC / "pages/pageHomeSwtch.page.toml").read_text(encoding="utf-8")
 assert '"picture-0021"' in board
 assert '"picture-0024"' in sw and '"picture-0040"' in sw
+assert '"picture-0063"' in sw, "Functions background image must be registered"
+assert 'name = "pHomeIcon"' in sw
 assert 'name = "pHomeIcon"' in sw and 'type = "picture"' in sw, (
     "Home must have an independently visible picture component"
 )
