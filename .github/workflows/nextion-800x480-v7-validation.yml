@@ -5,6 +5,7 @@ on:
     branches:
       - dev
       - feature/nextion-800x480-v7-ci-20261129
+      - fix/nextion-800x480-v7-version-ota-20261129
     paths:
       - '.github/workflows/nextion-800x480-v7-validation.yml'
       - 'nextion/scripts/render_nextion_800x480_previews.py'
@@ -14,6 +15,9 @@ on:
       - 'nextion/scripts/build_nextion_800x480.py'
       - 'nextion/scripts/test_nextion_800x480_dual.py'
       - 'nextion/releases/6.0.0/**'
+      - 'src/Modules/HMIModule/Drivers/NextionDriver.cpp'
+      - 'scripts/export_binaries.py'
+      - 'nextion/scripts/refresh_nextion_manifest.py'
   workflow_dispatch:
 
 permissions:
@@ -37,6 +41,12 @@ jobs:
           mkdir -p .pio/nextion-output/800x480/7.0.0
           python -m py_compile nextion/scripts/build_nextion_800x480.py nextion/scripts/test_nextion_800x480_dual.py nextion/scripts/render_nextion_800x480_previews.py nextion/scripts/nxwright_p_gauge_compat.py nextion/scripts/stage_nextion_800x480_candidate.py
           python nextion/scripts/test_nextion_800x480_dual.py 2>&1 | tee .pio/nextion-output/800x480/7.0.0/preflight.log
+          python - <<'PY'
+          from pathlib import Path
+          code = Path("src/Modules/HMIModule/Drivers/NextionDriver.cpp").read_text(encoding="utf-8")
+          assert code.count('strncmp(displayIdentity_.compatibility, "NX4832K035", 10U) == 0') == 2, "3.5-only 7.0 menu needs two model guards"
+          print("PASS: HMI 7.0 compact menu gated to physical 3.5-inch model")
+          PY
       - name: Install pinned nxwright in isolated virtual environment
         shell: bash
         run: |
@@ -50,10 +60,10 @@ jobs:
         run: |
           set -euo pipefail
           nx=.pio/nextion-nxwright-venv/bin/nxwright
-          original=nextion/releases/6.0.0/FlowIO_Nextion_NX8048P050_011-6.0.0.HMI
-          stage=.pio/nextion-shared-800x480-reference
+          stage=nextion/tests/NX8048P050_011/7.0.0/source
           output=.pio/nextion-output/800x480/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.HMI
-          "$nx" extract "$original" "$stage"
+          grep -q '^name = "FlowIO_Nextion_NX8048P050_011-7.0.0"' "$stage/app.toml"
+          grep -q '^txt = "7.0.0"' "$stage/pages/globals.page.toml"
           "$nx" check "$stage"
           "$nx" build "$stage" "$output"
           echo "=== Gauge update event ==="
@@ -76,7 +86,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python nextion/scripts/build_nextion_800x480.py --migrate-6 --version 7.0.0 --build --download 2>&1 | tee .pio/nextion-output/800x480/7.0.0/build.log
+          python nextion/scripts/build_nextion_800x480.py --source nextion/tests/NX8048P050_011/7.0.0/source --version 7.0.0 --build --download 2>&1 | tee .pio/nextion-output/800x480/7.0.0/build.log
       - name: Confirm no changes to 6.0 files, releases or manifest
         shell: bash
         run: |
@@ -85,13 +95,13 @@ jobs:
           test -z "$(git status --porcelain --untracked-files=no)"
           echo "No tracked HMI, TFT or firmware release was modified."
       - name: Stage reviewed 7.0 files as NON-OTA GitHub test candidates
-        if: github.ref == 'refs/heads/feature/nextion-800x480-v7-ci-20261129'
+        if: github.ref == 'refs/heads/fix/nextion-800x480-v7-version-ota-20261129'
         shell: bash
         run: |
           set -euo pipefail
           python nextion/scripts/stage_nextion_800x480_candidate.py
       - name: Save versioned candidate HMI, two TFTs and editable shared source to feature branch
-        if: github.ref == 'refs/heads/feature/nextion-800x480-v7-ci-20261129'
+        if: github.ref == 'refs/heads/fix/nextion-800x480-v7-version-ota-20261129'
         shell: bash
         run: |
           set -euo pipefail
@@ -102,7 +112,7 @@ jobs:
             echo "Candidate files already up to date; no new commit."
           else
             git commit -m "nextion: retain 800x480 v7 shared HMI and model-specific TFT test candidates"
-            git push origin HEAD:refs/heads/feature/nextion-800x480-v7-ci-20261129
+            git push origin HEAD:refs/heads/fix/nextion-800x480-v7-version-ota-20261129
           fi
       - name: Upload HMI, two TFTs, all page PNGs and logs for human review
         if: always()
