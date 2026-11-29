@@ -10,10 +10,12 @@ on:
       - fix/nextion-800x480-remove-overlap-dummies-20261129
       - feature/nextion-800x480-reboot-button-20261129
       - feature/nextion-800x480-cfg-alarms-fullwidth-footer-20261129
+      - feature/nextion-800x480-icons-full-table-footer-20261129
     paths:
       - '.github/workflows/nextion-800x480-v7-validation.yml'
       - 'nextion/scripts/render_nextion_800x480_previews.py'
       - 'nextion/scripts/render_nextion_800x480_wifi.py'
+      - 'nextion/scripts/render_nextion_800x480_ui_assets.py'
       - 'nextion/scripts/test_nextion_800x480_no_dummy_overlap.py'
       - 'nextion/scripts/nxwright_p_gauge_compat.py'
       - 'nextion/scripts/stage_nextion_800x480_candidate.py'
@@ -51,7 +53,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p .pio/nextion-output/800x480/7.0.0
-          python -m py_compile nextion/scripts/test_nextion_800x480_no_dummy_overlap.py nextion/scripts/build_nextion_800x480.py nextion/scripts/test_nextion_800x480_dual.py nextion/scripts/render_nextion_800x480_previews.py nextion/scripts/nxwright_p_gauge_compat.py nextion/scripts/stage_nextion_800x480_candidate.py nextion/scripts/stage_nextion_800x480_release.py nextion/scripts/render_nextion_800x480_wifi.py
+          python -m py_compile nextion/scripts/test_nextion_800x480_no_dummy_overlap.py nextion/scripts/build_nextion_800x480.py nextion/scripts/test_nextion_800x480_dual.py nextion/scripts/render_nextion_800x480_previews.py nextion/scripts/nxwright_p_gauge_compat.py nextion/scripts/stage_nextion_800x480_candidate.py nextion/scripts/stage_nextion_800x480_release.py nextion/scripts/render_nextion_800x480_wifi.py nextion/scripts/render_nextion_800x480_ui_assets.py
           python -m py_compile scripts/export_binaries.py nextion/scripts/refresh_nextion_manifest.py
           python nextion/scripts/test_nextion_800x480_dual.py 2>&1 | tee .pio/nextion-output/800x480/7.0.0/preflight.log
           python nextion/scripts/test_nextion_800x480_no_dummy_overlap.py
@@ -77,7 +79,14 @@ jobs:
             --source nextion/tests/NX8048P050_011/7.0.0/source \
             --preview .pio/nextion-output/800x480/7.0.0/previews/wifi-rssi-5-levels.png
           .pio/nextion-nxwright-venv/bin/python scripts/tests/test_nextion_wifi_rssi.py
-      - name: Rebuild the 7.0 shared HMI preserving all non-WiFi graphics
+      - name: Create full-color Home icons and six-row extension atlases for BOTH targets
+        shell: bash
+        run: |
+          set -euo pipefail
+          .pio/nextion-nxwright-venv/bin/python nextion/scripts/render_nextion_800x480_ui_assets.py \
+            --source nextion/tests/NX8048P050_011/7.0.0/source \
+            --preview .pio/nextion-output/800x480/7.0.0/previews/ui-assets
+      - name: Rebuild the 7.0 shared HMI with scoped UI fixes
         shell: bash
         run: |
           set -euo pipefail
@@ -182,7 +191,7 @@ jobs:
           PY
           git diff --exit-code -- nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0.tft
       - name: Commit tested 800x480 HMI, two TFTs and page PNGs to dev test release
-        if: github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/feature/nextion-v7-3models-dev-release-20261129' || github.ref == 'refs/heads/feature/nextion-800x480-wifi-rssi-color-20261129' || github.ref == 'refs/heads/fix/nextion-800x480-remove-overlap-dummies-20261129' || github.ref == 'refs/heads/feature/nextion-800x480-cfg-alarms-fullwidth-footer-20261129' || github.ref == 'refs/heads/feature/nextion-800x480-reboot-button-20261129'
+        if: github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/feature/nextion-v7-3models-dev-release-20261129' || github.ref == 'refs/heads/feature/nextion-800x480-wifi-rssi-color-20261129' || github.ref == 'refs/heads/fix/nextion-800x480-remove-overlap-dummies-20261129' || github.ref == 'refs/heads/feature/nextion-800x480-cfg-alarms-fullwidth-footer-20261129' || github.ref == 'refs/heads/feature/nextion-800x480-reboot-button-20261129' || github.ref == 'refs/heads/feature/nextion-800x480-icons-full-table-footer-20261129'
         shell: bash
         run: |
           set -euo pipefail
@@ -193,7 +202,10 @@ jobs:
             nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.tft \
             nextion/releases/7.0.0/FlowIO_Nextion_NX8048P070_011-7.0.0.tft \
             nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0-*.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0014.png
+            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0014.png \
+            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0015.png \
+            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0016.png \
+            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0017.png
           if git diff --cached --quiet; then
             echo "Both 800x480 TFTs/HMI and page PNGs already match the dev release."
           else
