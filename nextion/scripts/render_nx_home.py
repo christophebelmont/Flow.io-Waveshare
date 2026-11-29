@@ -184,30 +184,52 @@ def make_background():
     # RTC date, time and air temperature remain live native widgets.
     # Exact approved cylindrical stainless/bronze casting, not the retired square one.
     draw_approved_cylindrical_pump(image)
-    # Use the user's exact white ladder + cyan waves as pool-temperature
-    # artwork. Add a tiny red mercury thermometer INSIDE the water, just to
-    # the right of the pool ladder. The last wave passes in front of its bulb.
-    pool_icon_path=Path(__file__).resolve().parents[2]/'nextion/assets/flowio-water-temperature-asset.png'
-    pool_icon=Image.open(pool_icon_path).convert('RGBA')
-    # Water ladder/waves enlarged by ~18%, retaining the *actual* approved
-    # drawing. It lives inside x221..266,y45..72, in the centre column
-    # between the native dials x0..190 and x290..480.  The 28px "99.9°C"
-    # live text beneath remains completely untouched at y73..104.
-    pool_icon=pool_icon.resize((32*S,26*S),Image.Resampling.LANCZOS)
-    image.alpha_composite(pool_icon,(221*S,45*S))
+    # Single self-contained pool-temperature icon. Draw directly at the
+    # 3x supersampling scale: no enlarged bitmap or separately overlaid
+    # thermometer that could appear disconnected at 480x320.
+    # Bounds: x220..270, y44..72; the live value starts at y73.
     d=ImageDraw.Draw(image)
-    # Keep the mercury thermometer adjacent to (not hidden by) the ladder.
-    d.rounded_rectangle((257*S,49*S,261*S,63*S),radius=2*S,
-                        fill=(239,250,255,255),
-                        outline=(158,220,250,255),width=S)
-    d.ellipse((256*S,61*S,263*S,69*S),fill=(234,247,255,255),
-              outline=(147,221,248,255),width=S)
-    d.line(((259*S),(52*S),(259*S),(64*S)),
-           fill=(246,58,66,255),width=S)
-    d.ellipse((258*S,65*S,261*S,68*S),fill=(248,57,64,255))
-    # The cyan wave still passes in front of the tiny red mercury bulb.
-    d.arc((250*S,64*S,266*S,72*S),195,348,
-          fill=(9,222,247,255),width=S)
+    def pt(x,y):
+        return (round(x*S),round(y*S))
+    def stroke(points, colour, width=1.0, joint="curve"):
+        d.line([pt(x,y) for x,y in points],fill=colour,
+               width=max(1,round(width*S)),joint=joint)
+    cyan=(0,225,242,255)
+    cyan_light=(80,247,255,255)
+    metal=(228,244,253,255)
+    steel=(147,188,216,255)
+    # Pool rim and dark-water panel with a thin, luminous turquoise outline.
+    d.rounded_rectangle((*pt(220,57),*pt(269,71)),radius=6*S,
+                        fill=(2,52,71,255),outline=cyan,width=2*S)
+    # Swimming-pool ladder: clean metallic rails, two visible rungs.
+    for x in (232,243):
+        stroke([(x,60),(x,49),(x+1,47),(x+3,47),(x+4,49)],
+               steel,3.0)
+        stroke([(x,60),(x,49),(x+1,47),(x+3,47),(x+4,49)],
+               metal,1.8)
+    stroke([(233,54),(244,54)],steel,2.1)
+    stroke([(233,58),(244,58)],metal,1.8)
+    # Two distinct water ripples, kept behind the red mercury bulb.
+    for y in (61.5,66):
+        stroke([(224,y),(228,y+1),(232,y-1),(236,y),
+                (240,y+1),(244,y-1),(248,y),(252,y+1)],
+               (0,128,165,255),3.0)
+        stroke([(224,y-0.8),(228,y+0.2),(232,y-1.8),(236,y-0.8),
+                (240,y+0.2),(244,y-1.8),(248,y-0.8),(252,y+0.2)],
+               cyan_light,1.6)
+    # Integrated glossy vertical thermometer, fully within the icon bounds.
+    d.rounded_rectangle((*pt(255,47),*pt(262,65)),radius=3*S,
+                        fill=metal,outline=steel,width=S)
+    d.rounded_rectangle((*pt(257,49),*pt(260,63)),radius=S,
+                        fill=(172,221,240,255))
+    d.rounded_rectangle((*pt(258,53),*pt(259,64)),radius=S,
+                        fill=(250,53,52,255))
+    d.ellipse((*pt(254,61),*pt(264,71)),
+              fill=metal,outline=steel,width=S)
+    d.ellipse((*pt(256,63),*pt(262,69)),
+              fill=(228,32,37,255))
+    d.ellipse((*pt(257,63.5),*pt(259,65.5)),
+              fill=(255,194,179,255))
     # One rounded delivery tube per pump is drawn in the background.
     # The SAME curve is clipped into gauge and pump xpic tiles, keeping
     # the y237/238 joint continuous after dynamic redraws.
