@@ -1,6 +1,9 @@
 """Generate the compressed captive portal assets embedded in the firmware."""
 
 from pathlib import Path
+from sys import path as _sys_path
+_sys_path.insert(0, str(Path(__file__).resolve().parents[2] / 'shared' / 'build'))
+from write_if_changed import generated_text_writer, write_text_if_changed
 import gzip
 
 try:
@@ -70,5 +73,5 @@ lines.extend(
 )
 
 output.parent.mkdir(parents=True, exist_ok=True)
-output.write_text("\n".join(lines), encoding="utf-8")
+write_text_if_changed(output, "\n".join(lines))
 print(f"[generate_portal_assets] embedded compressed captive portal assets in {output}")

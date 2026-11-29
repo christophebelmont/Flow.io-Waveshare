@@ -5,6 +5,9 @@ import os
 import re
 import fnmatch
 from pathlib import Path
+import sys
+sys.path.insert(0, str(Path.cwd() / 'shared' / 'build'))
+from write_if_changed import generated_text_writer, write_text_if_changed
 
 # PlatformIO provides the project directory via env
 env = None
@@ -110,7 +113,7 @@ def _has_runtime_public_marker(path: Path):
 
 def _write_generated(out_path: Path, rel_includes, entries):
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    with out_path.open("w", encoding="utf-8") as f:
+    with generated_text_writer(out_path) as f:
         f.write("#pragma once\n")
         f.write("/**\n")
         f.write(" * @file ModuleDataModel_Generated.h\n")
@@ -133,7 +136,7 @@ def _write_generated(out_path: Path, rel_includes, entries):
 
 def _write_runtime_generated(out_path: Path, rel_includes):
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    with out_path.open("w", encoding="utf-8") as f:
+    with generated_text_writer(out_path) as f:
         f.write("#pragma once\n")
         f.write("/**\n")
         f.write(" * @file ModuleRuntime_Generated.h\n")

@@ -525,7 +525,7 @@ env.AddPostAction("$BUILD_DIR/${PROGNAME}.bin", _export_program_bin)
 # has both images before the release ZIP export runs.
 if env.subst("$PIOENV") == _WAVESHARE_ENV:
     release_filesystem = env.DataToBin("$BUILD_DIR/spiffs", "$PROJECT_DATA_DIR")
-    env.AlwaysBuild(release_filesystem)
+    # Rebuild the filesystem only when the staged content actually changes.\n    # Also detect deletions, which file-level timestamp dependencies can miss.\n    content_hash = env.get("FLOW_SPIFFS_CONTENT_SHA256")\n    if not content_hash:\n        raise RuntimeError("SPIFFS staging signature missing")\n    env.Depends(release_filesystem, env.Value(content_hash))
     env.Depends("$BUILD_DIR/${PROGNAME}.bin", release_filesystem)
 
 env.AddPostAction("$BUILD_DIR/spiffs.bin", _export_spiffs_bin)
