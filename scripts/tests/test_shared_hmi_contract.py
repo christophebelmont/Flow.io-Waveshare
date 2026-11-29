@@ -16,6 +16,30 @@ assert '#include "../../../shared/hmi/HmiUdpProtocol.cpp"' in read("src/Core/Hmi
 assert '#include "../../../../shared/hmi/HmiUdpProtocol.cpp"' in read(
     "NextionRemoteDisplay/src/Core/Hmi/HmiUdpProtocol.cpp")
 
+# Every wire-facing HMI event/driver type has ONE authoritative header.
+# Target-specific includes resolve their own IHmi/ConfigMenuModel, while the
+# shared header contains common enums, state bits, events and driver ABI.
+assert '#include "../../../../shared/hmi/HmiDriverTypes.h"' in read(
+    "src/Modules/HMIModule/Drivers/HmiDriverTypes.h")
+assert '#include "../../../../../shared/hmi/HmiDriverTypes.h"' in read(
+    "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/HmiDriverTypes.h")
+shared_types = read("shared/hmi/HmiDriverTypes.h")
+assert '#include "HmiCommandIds.h"' in shared_types
+assert '"Core/Services/IHmi.h"' in shared_types
+assert '"Modules/HMIModule/ConfigMenuModel.h"' in shared_types
+assert "class IHmiDriver" in shared_types
+assert "enum class HmiEventType" in shared_types
+assert "HMI_HOME_STATE_WINTER_MODE = 6" in shared_types
+assert "HMI_HOME_ALARM_PSI = 5" in shared_types
+# Adapter headers must contain no local enum/struct/class definitions.
+for stub in (
+    "src/Modules/HMIModule/Drivers/HmiDriverTypes.h",
+    "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/HmiDriverTypes.h",
+):
+    body = read(stub)
+    assert "enum class " not in body and "class IHmiDriver" not in body
+    assert "struct HmiEvent" not in body
+
 protocol = read("shared/hmi/HmiUdpProtocol.h")
 assert "HMI_UDP_VERSION = 7;" in protocol
 assert "HMI_UDP_PORT = 42110;" in protocol

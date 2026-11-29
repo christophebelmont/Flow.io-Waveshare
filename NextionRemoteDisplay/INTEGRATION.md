@@ -100,3 +100,33 @@ python scripts/verify_release_manifests.py --scope remote
 
 All required artifacts must be present before publishing `binary/` and
 `NextionRemoteDisplay/binary/` to any OTA server.
+
+## Shared-code inventory: no duplicated HMI UDP implementation
+
+Only `shared/hmi/HmiUdpProtocol.cpp/.h` implements/declares the UDP packet
+format and CRC. The files with the same names under `src/Core/Hmi/` and
+`NextionRemoteDisplay/src/Core/Hmi/` are tiny **compile/include adapters**:
+PlatformIO automatically discovers C++ source files in each target's
+`src/` directory, while the canonical shared source lives outside both.
+The adapters are required by the current independent build environments;
+do not change their code or introduce separate protocol implementations.
+
+`shared/hmi/NextionDisplayIdentity.cpp/.h` follows exactly the same
+adapter pattern. `shared/hmi/HmiCommandIds.h` is the authoritative list of
+wire command numbers. `shared/hmi/HmiDriverTypes.h` now owns the common
+HMI events, state/alarm bits, driver interface and the shared wire-facing
+types; its two target-local headers only forward to it.
+
+`src/Modules/Network/HmiUdpServerModule/` runs the **controller-side
+server**. `NextionRemoteDisplay/src/Modules/FlowConnectDisplay/
+FlowConnectDisplayUdpClientModule/` runs the **display-side client**.
+These complementary modules are not duplicate sources.
+
+Some similarly named types remain intentionally target-specific. In
+particular, `Core/Services/IHmi.h` differs because the local S3 and
+remote ESP32 have different update/driver hooks; `ConfigMenuModel.h`
+differs in limits (64 vs 24 rows) and navigation, matching their
+respective firmware sources. Do not copy one over the other.
+
+The `scripts/tests/test_shared_hmi_contract.py` regression gate checks
+forwarding headers and critical UDP wire constants in CI.
