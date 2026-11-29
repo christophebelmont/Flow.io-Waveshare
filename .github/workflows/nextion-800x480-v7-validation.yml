@@ -11,6 +11,7 @@ on:
       - feature/nextion-800x480-reboot-button-20261129
       - feature/nextion-800x480-cfg-alarms-fullwidth-footer-20261129
       - feature/nextion-800x480-icons-full-table-footer-20261129
+      - fix/nextion-800x480-native-assets-20261129
     paths:
       - '.github/workflows/nextion-800x480-v7-validation.yml'
       - 'nextion/scripts/render_nextion_800x480_previews.py'
@@ -132,7 +133,13 @@ jobs:
           unexpected="$(git diff --name-only -- . \
             ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0015.png' \
             ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0016.png' \
-            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0017.png')"
+            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0017.png' \
+            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0018.png' \
+            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0019.png' \
+            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0020.png' \
+            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0021.png' \
+            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0022.png' \
+            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0023.png')"
           if test -n "$unexpected"; then
             echo "Unexpected changes in native Nextion sources:"
             echo "$unexpected"
@@ -202,7 +209,7 @@ jobs:
           PY
           git diff --exit-code -- nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0.tft
       - name: Commit tested 800x480 HMI, two TFTs and page PNGs to dev test release
-        if: github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/feature/nextion-v7-3models-dev-release-20261129' || github.ref == 'refs/heads/feature/nextion-800x480-wifi-rssi-color-20261129' || github.ref == 'refs/heads/fix/nextion-800x480-remove-overlap-dummies-20261129' || github.ref == 'refs/heads/feature/nextion-800x480-cfg-alarms-fullwidth-footer-20261129' || github.ref == 'refs/heads/feature/nextion-800x480-reboot-button-20261129' || github.ref == 'refs/heads/feature/nextion-800x480-icons-full-table-footer-20261129'
+        if: github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/feature/nextion-v7-3models-dev-release-20261129' || github.ref == 'refs/heads/feature/nextion-800x480-wifi-rssi-color-20261129' || github.ref == 'refs/heads/fix/nextion-800x480-remove-overlap-dummies-20261129' || github.ref == 'refs/heads/feature/nextion-800x480-cfg-alarms-fullwidth-footer-20261129' || github.ref == 'refs/heads/feature/nextion-800x480-reboot-button-20261129' || github.ref == 'refs/heads/feature/nextion-800x480-icons-full-table-footer-20261129' || github.ref == 'refs/heads/fix/nextion-800x480-native-assets-20261129'
         shell: bash
         run: |
           set -euo pipefail
@@ -216,7 +223,13 @@ jobs:
             nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0014.png \
             nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0015.png \
             nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0016.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0017.png
+            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0017.png \
+            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0018.png \
+            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0019.png \
+            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0020.png \
+            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0021.png \
+            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0022.png \
+            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0023.png
           if git diff --cached --quiet; then
             echo "Both 800x480 TFTs/HMI and page PNGs already match the dev release."
           else
