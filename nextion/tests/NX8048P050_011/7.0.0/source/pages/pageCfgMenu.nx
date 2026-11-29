@@ -354,6 +354,15 @@ on bNext.up:
 on bBack.up:
   printh 23 02 51 02
 
+on tmReboot.timer:
+  jReboot.val+=5
+  if(jReboot.val>=100)
+  {
+    tmReboot.en=0
+    jReboot.val=0
+    page pageReboot
+  }
+
 on bReboot.down:
   // Dedicated Reboot: 20 timer ticks x 100ms = 2 seconds.
   jReboot.val=0
@@ -365,12 +374,3 @@ on bReboot.up:
   tmReboot.en=0
   jReboot.val=0
   vis jReboot,0
-
-on tmReboot.timer:
-  jReboot.val+=5
-  if(jReboot.val>=100)
-  {
-    tmReboot.en=0
-    jReboot.val=0
-    page pageReboot
-  }
