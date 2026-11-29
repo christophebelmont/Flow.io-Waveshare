@@ -313,14 +313,19 @@ def validate_relayout_and_approved_regions(
             # Two old wallpaper-cropped button skins carried rounded borders
             # at obsolete Y. The ONLY approved visual-state change is to
             # point the six real icon buttons to newly rendered button skins.
-            if name in {"bHome","bBack","bPrev","bNext","bValid","bHelp"}:
+            footer_picture_ids = {
+                "bHome":(22,23), "bBack":(24,25), "bPrev":(26,27),
+                "bNext":(28,29), "bHelp":(30,31), "bValid":(32,33),
+            }
+            if name in footer_picture_ids:
+                normal, pressed = footer_picture_ids[name]
                 if (attrs_before.get("type") != "button"
                         or attrs_after.get("type") != "button"
                         or attrs_before.get("pic") not in {"picture-0002","picture-0003"}
                         or attrs_before.get("pic2") not in {"picture-0002","picture-0003"}
-                        or attrs_after.get("pic") != "picture-0022"
-                        or attrs_after.get("pic2") != "picture-0023"):
-                    raise ValueError(f"{page}/{name}: unexpected footer picture-state mapping")
+                        or attrs_after.get("pic") != f"picture-{normal:04}"
+                        or attrs_after.get("pic2") != f"picture-{pressed:04}"):
+                    raise ValueError(f"{page}/{name}: incorrect native 70x54 footer picture states")
                 for field in ("pic", "pic2"):
                     attrs_before.pop(field)
                     attrs_after.pop(field)
