@@ -53,8 +53,9 @@ def verify() -> dict:
     if not comp.get("no_unexpected_graphical_change") or len(comp.get("pages", [])) != 9:
         raise RuntimeError("Unexpected HMI graphical differences outside approved Wi-Fi slot")
     if (not identity.get("unrelated_code_byte_identical")
-            or not identity.get("home_wifi_rssi_change_verified")):
-        raise RuntimeError("Native Nextion code differs outside approved Home Wi-Fi RSSI update")
+            or not identity.get("home_wifi_rssi_change_verified")
+            or not identity.get("no_overlap_dummy_removal_verified")):
+        raise RuntimeError("Native Nextion code differs outside approved Wi-Fi and dummy-overlap repairs")
     wifi_atlas = SOURCE / "pictures/picture-0014.png"
     if not wifi_atlas.is_file():
         raise RuntimeError("Missing versioned 800x480 Home Wi-Fi RSSI sprite atlas")
