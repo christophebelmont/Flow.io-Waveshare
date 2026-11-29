@@ -150,7 +150,76 @@ def check_code_unchanged(legacy_source: Path, rebuilt_source: Path, output: Path
           flush=True)
 
 
-def compare(reference: dict[str, Path], rebuilt: dict[str, Path], output: Path) -> bool:
+def validate_relayout_and_approved_regions(
+    legacy: Path, rebuilt: Path
+) -> dict[str, list[tuple[int, int, int, int]]]:
+    """Strictly verify Config/Alarms layout is the ONLY new HMI source change.
+
+    The legacy HMI still has three dummy buttons per page. Other attributes,
+    component order (after filtering dummies), and every untouched coordinate
+    must remain identical. Pixel differences are then restricted to the UNION
+    of original/new rectangles of relocated components and the removed dummies.
+    """
+    regions = {}
+    core = {
+        "tBckGround", "tPath", "bHome", "bBack", "bValid",
+        "bPrev", "bNext", "t0", "nPage", "nPages",
+    }
+    for page in ("pageCfgMenu", "pageAlarms"):
+        before = tomllib.loads((legacy / "pages" / f"{page}.page.toml").read_text(
+            encoding="utf-8"))
+        after = tomllib.loads((rebuilt / "pages" / f"{page}.page.toml").read_text(
+            encoding="utf-8"))
+        if before["page"] != after["page"]:
+            raise ValueError(f"{page}: page metadata changed beyond approved layout")
+        old_components = before["component"]
+        new_components = after["component"]
+        old_all = {c["name"]: c for c in old_components}
+        removed = {"bDummy1", "bDummy2", "bDummy3"}
+        if not removed.issubset(old_all):
+            raise ValueError(f"{page}: historical dummy buttons not found")
+        old_filtered = [c for c in old_components if c["name"] not in removed]
+        if [c["name"] for c in old_filtered] != [c["name"] for c in new_components]:
+            raise ValueError(f"{page}: components added, removed or reordered unexpectedly")
+        allowed_names = core | {f"{prefix}{i}" for prefix in ("tL", "tV", "bR")
+                                for i in range(6)}
+        if page == "pageAlarms":
+            allowed_names.add("bHelp")
+        changes = set()
+        boxes = []
+        for original, updated in zip(old_filtered, new_components):
+            name = updated["name"]
+            attrs_before = {key: value for key, value in original.items()
+                            if key not in ("x", "y", "w", "h")}
+            attrs_after = {key: value for key, value in updated.items()
+                           if key not in ("x", "y", "w", "h")}
+            if attrs_before != attrs_after:
+                raise ValueError(f"{page}/{name}: event, font, visual or ID metadata changed")
+            original_rect = tuple(original[k] for k in ("x", "y", "w", "h"))
+            updated_rect = tuple(updated[k] for k in ("x", "y", "w", "h"))
+            if original_rect != updated_rect:
+                if name not in allowed_names:
+                    raise ValueError(f"{page}/{name}: unexpected component move")
+                changes.add(name)
+                for x, y, w, h in (original_rect, updated_rect):
+                    if min(w, h) <= 0 or x < 0 or y < 0 or x+w > 800 or y+h > 480:
+                        raise ValueError(f"{page}/{name}: out-of-bounds geometry")
+                    boxes.append((x, y, x + w, y + h))
+        if changes != allowed_names:
+            raise ValueError(
+                f"{page}: incomplete/surprising relayout: missing={allowed_names-changes} "
+                f"extra={changes-allowed_names}")
+        for name in removed:
+            c = old_all[name]
+            x, y, w, h = (c[k] for k in ("x", "y", "w", "h"))
+            boxes.append((x, y, x + w, y + h))
+        regions[page] = boxes
+        print(f"[LAYOUT] {page}: verified {len(changes)} moved components and "
+              f"3 removed dummies, all non-geometric properties intact", flush=True)
+    return regions
+
+
+def compare(reference: dict[str, Path], rebuilt: dict[str, Path], output: Path,\n            approved_regions: dict[str, list[tuple[int, int, int, int]]]) -> bool:
     if reference.keys() != rebuilt.keys():
         raise ValueError(f"page lists differ: 6.0={list(reference)} 7.0={list(rebuilt)}")
     records = []
@@ -168,25 +237,16 @@ def compare(reference: dict[str, Path], rebuilt: dict[str, Path], output: Path) 
                 430 <= bounds[0] and 6 <= bounds[1]
                 and bounds[2] <= 468 and bounds[3] <= 46
             )
-            # Removing six inert dummy buttons intentionally restores the
-            # original interactive Prev/Next/Back artwork. Allow differences
-            # ONLY within the exact former dummy rectangles, pixel by pixel;
-            # every pixel outside these zones must match the archived HMI.
-            removed_dummy_bounds = {
-                "pageCfgMenu": ((281, 401, 351, 476),
-                                (449, 401, 519, 476),
-                                (16, 241, 86, 316)),
-                "pageAlarms": ((281, 401, 351, 476),
-                               (449, 401, 519, 476),
-                               (18, 253, 88, 328)),
-            }
-            overlap_only = False
-            if page in removed_dummy_bounds and different:
+            # Config/Alarms legitimately reflow to full-width tables and
+            # grouped bottom controls. Masks are calculated from extracted
+            # old/new component bounds only AFTER source metadata auditing.
+            approved_layout = False
+            if page in approved_regions and different:
                 residual = diff.copy()
-                for rect in removed_dummy_bounds[page]:
+                for rect in approved_regions[page]:
                     residual.paste((0, 0, 0), rect)
-                overlap_only = residual.getbbox() is None
-            if different and not (wifi_only or overlap_only):
+                approved_layout = residual.getbbox() is None
+            if different and not (wifi_only or approved_layout):
                 unchanged = False
                 diff.save(output / f"diff-{page}.png")
             records.append({
@@ -195,11 +255,11 @@ def compare(reference: dict[str, Path], rebuilt: dict[str, Path], output: Path) 
                 "rebuilt": rebuilt[page].name,
                 "same_pixels": not different,
                 "wifi_slot_only_change": wifi_only,
-                "removed_dummy_rectangles_only": overlap_only,
+                "approved_table_footer_layout_only": approved_layout,
                 "difference_bounds": list(bounds) if bounds else None,
             })
             outcome = ("WIFI-ONLY" if wifi_only else
-                       "DUMMY-ONLY" if overlap_only else
+                       "LAYOUT-ONLY" if approved_layout else
                        "UNEXPECTED DIFF" if different else "IDENTICAL")
             print(f"[COMPARE] {page}: {outcome}", flush=True)
     result = {"source": "historical shared 6.0.0 HMI",
@@ -208,7 +268,7 @@ def compare(reference: dict[str, Path], rebuilt: dict[str, Path], output: Path) 
               "size": [800, 480],
               "no_graphical_change_confirmed_in_simulation": all(r["same_pixels"] for r in records),
               "no_unexpected_graphical_change": unchanged,
-              "approved_change": "Wi-Fi RSSI slot plus 3 obsolete dummy rectangles on each of pageCfgMenu/pageAlarms",
+              "approved_change": "Home Wi-Fi RSSI; Config/Alarms table and footer relayout; obsolete dummies removed",
               "pages": records}
     (output / "comparison.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
     (output / "comparison.md").write_text(
@@ -219,8 +279,8 @@ def compare(reference: dict[str, Path], rebuilt: dict[str, Path], output: Path) 
         + "".join(f"| {r['page']} | {'identical' if r['same_pixels'] else 'DIFFERENT'} |\n"
                   for r in records)
         + "\n"
-        + ("PASS: all pages unchanged except approved Wi-Fi + 6 dummy-button footprints.\n" if unchanged
-           else "FAIL: differences outside approved Wi-Fi/dummy regions require review.\n"),
+        + ("PASS: all pages unchanged except Wi-Fi and validated full-width table/footer layouts.\n" if unchanged
+           else "FAIL: differences outside approved Wi-Fi, table or footer regions require review.\n"),
         encoding="utf-8",
     )
     return unchanged
@@ -240,9 +300,10 @@ def main() -> None:
         extract(args.nxwright, args.legacy_hmi.resolve(), legacy)
         extract(args.nxwright, args.rebuilt_hmi.resolve(), rebuilt)
         check_code_unchanged(legacy, rebuilt, args.output)
+        approved_regions = validate_relayout_and_approved_regions(legacy, rebuilt)
         before = render_pages(legacy, args.output / "6.0.0", "6.0.0")
         after = render_pages(rebuilt, args.output / "7.0.0", "7.0.0")
-        if not compare(before, after, args.output):
+        if not compare(before, after, args.output, approved_regions):
             parser.exit(2, "ERROR: unexpected PNG differences; do not promote 7.0 to dev or OTA\n")
 
 
