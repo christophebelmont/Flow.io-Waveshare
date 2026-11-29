@@ -26,21 +26,20 @@ on pageCfgMenu.load:
   vis bR3,0
   vis bR4,0
   vis bR5,0
+  // Reboot is now a dedicated footer button, never a Home long-press.
+  tmReboot.en=0
+  jReboot.val=0
   vis jReboot,0
 
 on pageCfgMenu.unload:
+  tmReboot.en=0
   printh 23 02 51 06
 
 on tPath.up:
   printh 23 02 51 02
 
-on bHome.down:
-  tmReboot.en=1
-
 on bHome.up:
-  tmReboot.en=0
-  jReboot.val=0
-  vis jReboot,0
+  // A normal Home tap navigates immediately, never starting a reboot.
   printh 23 02 51 06
   page pageHome
 
@@ -355,15 +354,22 @@ on bNext.up:
 on bBack.up:
   printh 23 02 51 02
 
+on bReboot.down:
+  // Dedicated Reboot: 20 timer ticks x 100ms = 2 seconds.
+  jReboot.val=0
+  vis jReboot,1
+  tmReboot.en=1
+
+on bReboot.up:
+  // Releasing early cancels reboot; progress never persists.
+  tmReboot.en=0
+  jReboot.val=0
+  vis jReboot,0
+
 on tmReboot.timer:
-  jReboot.val+=1
-  if(jReboot.val==20)
+  jReboot.val+=5
+  if(jReboot.val>=100)
   {
-    vis jReboot,1
-  }
-  if(jReboot.val==100)
-  {
-    //printh 23 01 43  // Execture arbitrary commands
     tmReboot.en=0
     jReboot.val=0
     page pageReboot
