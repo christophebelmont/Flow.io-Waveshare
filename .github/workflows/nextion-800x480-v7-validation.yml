@@ -1,0 +1,72 @@
+name: Validate Nextion 5in+7in HMI 7.0 (build and native PNGs)
+
+on:
+  push:
+    branches:
+      - feature/nextion-800x480-v7-ci-20261129
+    paths:
+      - '.github/workflows/nextion-800x480-v7-validation.yml'
+      - 'nextion/scripts/render_nextion_800x480_previews.py'
+      - 'nextion/scripts/build_nextion_800x480.py'
+      - 'nextion/scripts/test_nextion_800x480_dual.py'
+      - 'nextion/releases/6.0.0/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout sources and original binary HMI
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify source tools and historical target identities
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .pio/nextion-output/800x480/7.0.0
+          python -m py_compile nextion/scripts/build_nextion_800x480.py nextion/scripts/test_nextion_800x480_dual.py nextion/scripts/render_nextion_800x480_previews.py
+          python nextion/scripts/test_nextion_800x480_dual.py 2>&1 | tee .pio/nextion-output/800x480/7.0.0/preflight.log
+      - name: Install pinned nxwright in isolated virtual environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m venv .pio/nextion-nxwright-venv
+          .pio/nextion-nxwright-venv/bin/python -m pip install --upgrade pip
+          .pio/nextion-nxwright-venv/bin/python -m pip install --no-cache-dir 'git+https://github.com/nixiewright/nxwright.git@e9443a409cc9deb866db7486854fa962d382accc'
+          .pio/nextion-nxwright-venv/bin/nxwright --help
+      - name: Convert the original 6.0 shared HMI and compile both 7.0 TFT targets
+        shell: bash
+        run: |
+          set -euo pipefail
+          python nextion/scripts/build_nextion_800x480.py --migrate-6 --version 7.0.0 --build --download 2>&1 | tee .pio/nextion-output/800x480/7.0.0/build.log
+      - name: Render every HMI page at 800x480 and compare legacy vs rebuilt graphics
+        shell: bash
+        run: |
+          set -euo pipefail
+          .pio/nextion-nxwright-venv/bin/python nextion/scripts/render_nextion_800x480_previews.py \
+            --nxwright .pio/nextion-nxwright-venv/bin/nxwright \
+            --legacy-hmi nextion/releases/6.0.0/FlowIO_Nextion_NX8048P050_011-6.0.0.HMI \
+            --rebuilt-hmi .pio/nextion-output/800x480/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.HMI \
+            --output .pio/nextion-output/800x480/7.0.0/previews 2>&1 | tee .pio/nextion-output/800x480/7.0.0/preview.log
+      - name: Confirm no changes to 6.0 files, releases or manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          git diff --exit-code
+          test -z "$(git status --porcelain --untracked-files=no)"
+          echo "No tracked HMI, TFT or firmware release was modified."
+      - name: Upload HMI, two TFTs, all page PNGs and logs for human review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nextion-800x480-HMI7-validation
+          path: .pio/nextion-output/800x480/7.0.0/
+          if-no-files-found: warn
+          retention-days: 14
