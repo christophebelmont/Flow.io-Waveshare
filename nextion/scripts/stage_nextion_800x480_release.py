@@ -58,10 +58,13 @@ def verify() -> dict:
     wifi_atlas = SOURCE / "pictures/picture-0014.png"
     if not wifi_atlas.is_file():
         raise RuntimeError("Missing versioned 800x480 Home Wi-Fi RSSI sprite atlas")
-    from PIL import Image
-    with Image.open(wifi_atlas) as image:
-        if image.size != (190, 40):
-            raise RuntimeError("The RSSI atlas must contain five 38x40 frames")
+    # The stage script must work with stock Python, without Pillow.
+    with wifi_atlas.open("rb") as stream:
+        png_header = stream.read(24)
+    if (png_header[:8] != bytes.fromhex("89504e470d0a1a0a")
+            or len(png_header) != 24
+            or struct.unpack_from(">II", png_header, 16) != (190, 40)):
+        raise RuntimeError("RSSI atlas must be a PNG with five 38x40 frames")
 
     for name in FILES:
         file = BUILT / name
