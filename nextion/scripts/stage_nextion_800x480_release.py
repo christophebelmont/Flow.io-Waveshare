@@ -56,7 +56,8 @@ def verify() -> dict:
             or not identity.get("home_wifi_rssi_change_verified")
             or not identity.get("no_overlap_dummy_removal_verified")
             or not identity.get("dedicated_reboot_event_verified")
-            or not identity.get("colored_home_temperature_icons_verified")):
+            or not identity.get("colored_home_temperature_icons_verified")
+            or not identity.get("native_persistent_temperature_pictures_verified")):
         raise RuntimeError("Native Nextion code differs outside approved Wi-Fi and dummy-overlap repairs")
     wifi_atlas = SOURCE / "pictures/picture-0014.png"
     if not wifi_atlas.is_file():
@@ -75,7 +76,13 @@ def verify() -> dict:
     png_requirements = {
         "picture-0015.png": (80, 40),       # two colored Home temperature icons
         "picture-0016.png": (336, 324),     # six Config browse-row extensions
-        "picture-0017.png": (196, 324),     # six Alarm browse-row extensions
+        "picture-0017.png": (196, 324),     # kept for historical compatibility
+        "picture-0018.png": (40, 40),       # native permanent water icon
+        "picture-0019.png": (40, 40),       # native permanent air icon
+        "picture-0020.png": (764, 337),    # six Config rows, permanent
+        "picture-0021.png": (764, 337),    # six Alarm rows, permanent
+        "picture-0022.png": (800, 480),    # complete rounded footer normal
+        "picture-0023.png": (800, 480),    # complete rounded footer pressed
     }
     for name, dimensions in png_requirements.items():
         path = SOURCE / "pictures" / name
@@ -136,6 +143,7 @@ def main() -> None:
         "colored-temperature-icons-source-composite.png",
         "config-full-width-browse-rows-source-composite.png",
         "alarms-full-width-browse-rows-source-composite.png",
+        "footer-native-all-borders-complete.png",
     ):
         src = user_previews / filename
         if not src.is_file():
