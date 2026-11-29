@@ -46,6 +46,15 @@
 - **Pagination strictement centrée** entre les deux flèches : `nPage x=344,w=38`, séparateur `t0 x=382,w=34`, `nPages x=416,w=38`, donc centre à `x=399`. Aucun chevauchement avec les vrais boutons ni avec la table ; aucun changement à la barre de redémarrage `jReboot` en bas.
 - Le test de structure `test_nextion_800x480_no_dummy_overlap.py` verrouille cette disposition, et la simulation nxwright vérifie les neuf pages ainsi que les changements de pixels restreints aux rectangles autorisés. Faire contrôler ensuite le toucher réel du 7″ ; Christophe vérifiera le 5″ plus tard.
 
+## Bouton Reboot dédié — pageCfgMenu du HMI commun 5″/7″
+
+- **Accueil (`bHome`) n'arme jamais le redémarrage** : un appui normal renvoie directement à `pageHome`. L'ancien appui long de 5 secondes sur `bHome` est supprimé.
+- **Bouton dédié `bReboot`** : en bas de `pageCfgMenu`, `x=550,y=410,w=140,h=64`, texte `REBOOT` et couleur d'avertissement. Il ne recouvre ni `bNext`, ni la pagination centrée, ni `bValid`. Sa présence ne requiert aucune modification de l'autre page `pageAlarms`.
+- **Protection contre les appuis involontaires** : maintenir le bouton pendant environ **2 secondes** (`tmReboot.tim=100` ms, 20 incréments de `jReboot.val+=5`). La barre `jReboot` est située **juste sous le bouton** (`x=550,y=475,w=140,h=5`) et représente la progression de l'appui. Relâcher avant le seuil annule et remet la barre à zéro. Un appui long validé ouvre la page `pageReboot` déjà existante.
+- **Confirmation conservée** : `pageReboot` affiche le compte à rebours de dix secondes et le bouton `Annuler`. Le protocole `printh 23 03 60 10 01` et les mécanismes de reboot existants sont inchangés.
+- **Source unique** : intégrer la même modification au HMI commun des deux tailles **dans la même PR** et compiler séparément les TFT du 5″ (`NX8048P050_011`) et du 7″ (`NX8048P070_011`). Ne pas toucher au 3,5″ déjà validé.
+- **Contrôles pré-commit** : tester l'absence de `on bHome.down`, les deux événements de `bReboot`, les positions du footer, la durée de maintien, la remise à zéro après relâchement, les vrais PNG `nxwright` et la compatibilité des deux TFT. Aucune commande UART/UDP nouvelle : pas de correctif nécessaire dans Flow.io-RemoteDisplay pour ce seul changement purement local au HMI.
+
 ## Validation matérielle différée : Nextion 5″ et 7″ (29/11/2026)
 
 - **Deux modèles conservés à chaque évolution du HMI commun 800 × 480** : un seul HMI éditable, mais deux TFT compilés distinctement (`NX8048P050_011` et `NX8048P070_011`). Aucun changement destiné au 7″ ne doit écarter, renommer ou omettre le 5″ du pipeline, et inversement.
