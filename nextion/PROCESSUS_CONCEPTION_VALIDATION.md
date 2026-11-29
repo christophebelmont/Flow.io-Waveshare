@@ -4,6 +4,14 @@
 
 **Règle bloquante : ne rien committer ni pousser sur `dev`, et ne pas annoncer « terminé », tant que le build des modifications et la comparaison des vrais PNG à la référence approuvée ne sont pas effectués avec succès.** Les tests pré-commit se font sur la copie de travail ou une branche de test, avant le commit, et non au moyen de commits successifs sur `dev`.
 
+## Outil de référence obligatoire : `nxwright`
+
+- **Utiliser exclusivement `nxwright`** pour extraire, vérifier, reconstruire, compiler et inspecter les projets **HMI/TFT des trois tailles** (3,5″, 5″ et 7″). Il s'agit de l'outil de compilation Nextion du projet ; ne pas le remplacer par une génération illustrative, un renommage de TFT, `Nextion2Text` ou un patchage binaire du HMI/TFT.
+- Installer et utiliser dans GitHub Actions **la révision épinglée** dans `nextion/scripts/run_nextion.py` (actuellement `e9443a409cc9deb866db7486854fa962d382accc`) ; conserver un environnement Python isolé, et tracer la version utilisée dans les logs.
+- Respecter la chaîne `nxwright extract` → `nxwright check` → `nxwright build` → réextraction et contrôle du HMI → `nxwright compile` → `nxwright tft-read`. Les fichiers construits doivent être validés **pour chaque identifiant exact de modèle** avant tout usage sur écran.
+- Pour les PNG, privilégier **la simulation headless native de `nxwright`** à la résolution de l'écran, en sauvegardant une capture par page et une comparaison avec la référence approuvée. Identifier clairement ces captures comme **simulations**, non comme photos du TFT physique ; la simulation ne remplace pas les essais tactiles et matériels.
+- Toute erreur, limitation de `nxwright` ou différence visuelle bloque la promotion vers `dev` et OTA ; joindre les logs et les artefacts du workflow de validation pour diagnostic.
+
 ## Compilation distante obligatoire lorsque l'environnement local est indisponible (GitHub Actions)
 
 - **Ne pas transférer la compilation sur le PC de l'utilisateur** : si l'assistant dispose d'un accès au dépôt GitHub mais ne peut pas récupérer le gros HMI binaire, installer le compilateur ou exécuter PlatformIO dans son propre environnement, utiliser **GitHub Actions dans le dépôt** comme environnement de compilation. L'accès GitHub seul ne constitue pas une preuve de compilation.
