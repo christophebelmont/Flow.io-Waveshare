@@ -9,13 +9,15 @@ on:
       - '.github/workflows/nextion-800x480-v7-validation.yml'
       - 'nextion/scripts/render_nextion_800x480_previews.py'
       - 'nextion/scripts/nxwright_p_gauge_compat.py'
+      - 'nextion/scripts/stage_nextion_800x480_candidate.py'
+      - 'nextion/tests/NX8048P050_011/7.0.0/**'
       - 'nextion/scripts/build_nextion_800x480.py'
       - 'nextion/scripts/test_nextion_800x480_dual.py'
       - 'nextion/releases/6.0.0/**'
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -33,7 +35,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p .pio/nextion-output/800x480/7.0.0
-          python -m py_compile nextion/scripts/build_nextion_800x480.py nextion/scripts/test_nextion_800x480_dual.py nextion/scripts/render_nextion_800x480_previews.py nextion/scripts/nxwright_p_gauge_compat.py
+          python -m py_compile nextion/scripts/build_nextion_800x480.py nextion/scripts/test_nextion_800x480_dual.py nextion/scripts/render_nextion_800x480_previews.py nextion/scripts/nxwright_p_gauge_compat.py nextion/scripts/stage_nextion_800x480_candidate.py
           python nextion/scripts/test_nextion_800x480_dual.py 2>&1 | tee .pio/nextion-output/800x480/7.0.0/preflight.log
       - name: Install pinned nxwright in isolated virtual environment
         shell: bash
@@ -82,6 +84,26 @@ jobs:
           git diff --exit-code
           test -z "$(git status --porcelain --untracked-files=no)"
           echo "No tracked HMI, TFT or firmware release was modified."
+      - name: Stage reviewed 7.0 files as NON-OTA GitHub test candidates
+        if: github.ref == 'refs/heads/feature/nextion-800x480-v7-ci-20261129'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python nextion/scripts/stage_nextion_800x480_candidate.py
+      - name: Save versioned candidate HMI, two TFTs and editable shared source to feature branch
+        if: github.ref == 'refs/heads/feature/nextion-800x480-v7-ci-20261129'
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "flowio-nextion-ci"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -f nextion/tests/NX8048P050_011/7.0.0/
+          if git diff --cached --quiet; then
+            echo "Candidate files already up to date; no new commit."
+          else
+            git commit -m "nextion: retain 800x480 v7 shared HMI and model-specific TFT test candidates"
+            git push origin HEAD:refs/heads/feature/nextion-800x480-v7-ci-20261129
+          fi
       - name: Upload HMI, two TFTs, all page PNGs and logs for human review
         if: always()
         uses: actions/upload-artifact@v4
