@@ -26,7 +26,7 @@ function trustedFlowioParent() {
   }
 }
 
-function relayRemoteOta(phase, sent, total) {
+function relayRemoteOta(phase, sent, total, error) {
   if (!flowioOtaEmbedded || window.parent === window ||
       !/^[a-f0-9]{32}$/.test(flowioRelayChannel)) return;
   let origin;
@@ -46,7 +46,8 @@ function relayRemoteOta(phase, sent, total) {
     auto_upload_v1: flowioOtaMode === "1",
     auto_pull_v1: flowioOtaMode === "1",
     sent: Number(sent) || 0,
-    total: Number(total) || 0
+    total: Number(total) || 0,
+    error: typeof error === "string" ? error.slice(0, 120) : ""
   }, origin.origin);
 }
 
@@ -595,7 +596,7 @@ async function pullManifestFirmware(data) {
   } catch (error) {
     statusNode.textContent = "Mise à jour interrompue : " + String(error && error.message || error);
     button.disabled = false;
-    relayRemoteOta("error");
+    relayRemoteOta("error", 0, 0, String(error && error.message || error));
   }
 }
 
