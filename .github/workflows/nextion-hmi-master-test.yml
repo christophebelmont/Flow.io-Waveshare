@@ -90,10 +90,21 @@ jobs:
           python - <<'PY'
           from pathlib import Path
           import hashlib
-          src=Path(".pio/nextion-hmi-edit/NX4832K035_011/source/pages/pageHome.nx")
-          src.write_text(src.read_text(encoding="utf-8") +
-                         "\n// CI: approved HMI-first editable source roundtrip\n",
-                         encoding="utf-8")
+          src=Path(".pio/nextion-hmi-edit/NX4832K035_011/source/pages/pageHome.page.toml")
+          original_text=src.read_text(encoding="utf-8")
+          marker='name = "tWaterTemp"'
+          assert original_text.count(marker)==1
+          start=original_text.index(marker)
+          section_end=original_text.find("[[component]]",start)
+          section_end=len(original_text) if section_end<0 else section_end
+          import re
+          segment=original_text[start:section_end]
+          m=re.search(r"(?m)^x = (\d+)$",segment)
+          assert m
+          new_x=int(m.group(1))+1
+          segment=segment[:m.start(1)]+str(new_x)+segment[m.end(1):]
+          src.write_text(original_text[:start]+segment+original_text[section_end:],encoding="utf-8")
+          Path(".pio/expected-small-x").write_text(str(new_x))
           original=Path("nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0.HMI")
           Path(".pio/hmi-before.sha").write_text(hashlib.sha256(original.read_bytes()).hexdigest())
           PY
@@ -106,8 +117,10 @@ jobs:
           assert hashlib.sha256(binary.read_bytes()).hexdigest()!=Path(".pio/hmi-before.sha").read_text()
           receipt=json.loads(Path(f"nextion/tests/{model}/7.0.0/editor-sync.json").read_text())
           assert receipt["hmi_sha256"]==hashlib.sha256(binary.read_bytes()).hexdigest()
-          assert "CI: approved HMI-first" in Path(
-              f"nextion/tests/{model}/7.0.0/source/pages/pageHome.nx").read_text()
+          import tomllib
+          page=tomllib.loads(Path(f"nextion/tests/{model}/7.0.0/source/pages/pageHome.page.toml").read_text())
+          water=next(x for x in page["component"] if x["name"]=="tWaterTemp")
+          assert water["x"]==int(Path(".pio/expected-small-x").read_text())
           PY
           pio run -e nextion 2>&1 | tee hmi-chatgpt-noop.log
           grep -q 'No changes: validated HMI/TFT manifest' hmi-chatgpt-noop.log
@@ -121,9 +134,21 @@ jobs:
           "$nx" extract "$official" .pio/editor-updated-hmi
           python - <<'PY'
           from pathlib import Path
-          src=Path(".pio/editor-updated-hmi/pages/pageHome.nx")
-          src.write_text(src.read_text(encoding="utf-8") +
-                         "\n// CI: imported Nextion Editor HMI change\n", encoding="utf-8")
+          src=Path(".pio/editor-updated-hmi/pages/pageHome.page.toml")
+          content=src.read_text(encoding="utf-8")
+          marker='name = "tIconWT"'
+          assert content.count(marker)==1
+          start=content.index(marker)
+          end=content.find("[[component]]",start)
+          end=len(content) if end<0 else end
+          import re
+          segment=content[start:end]
+          m=re.search(r"(?m)^x = (\d+)$",segment)
+          assert m
+          new_x=int(m.group(1))+1
+          segment=segment[:m.start(1)]+str(new_x)+segment[m.end(1):]
+          src.write_text(content[:start]+segment+content[end:],encoding="utf-8")
+          Path(".pio/expected-big-x").write_text(str(new_x))
           PY
           "$nx" check .pio/editor-updated-hmi
           "$nx" build .pio/editor-updated-hmi "$official"
@@ -136,8 +161,10 @@ jobs:
           hmi=Path(f"nextion/releases/7.0.0/FlowIO_Nextion_{model}-7.0.0.HMI")
           receipt=json.loads(Path(f"nextion/tests/{model}/7.0.0/editor-sync.json").read_text())
           assert receipt["hmi_sha256"]==hashlib.sha256(hmi.read_bytes()).hexdigest()
-          assert "CI: imported Nextion Editor" in Path(
-              f"nextion/tests/{model}/7.0.0/source/pages/pageHome.nx").read_text()
+          import tomllib
+          page=tomllib.loads(Path(f"nextion/tests/{model}/7.0.0/source/pages/pageHome.page.toml").read_text())
+          icon=next(x for x in page["component"] if x["name"]=="tIconWT")
+          assert icon["x"]==int(Path(".pio/expected-big-x").read_text())
           PY
           pio run -e nextion 2>&1 | tee hmi-editor-noop.log
           grep -q 'No changes: validated HMI/TFT manifest' hmi-editor-noop.log
