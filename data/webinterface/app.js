@@ -4468,7 +4468,11 @@
     }
 
     function normalizeFirmwareVersionForCompare(value) {
-      return String(value || '').trim().split('+')[0].replace(/^v/i, '');
+      // Early RemoteDisplay builds accidentally included C++ string-literal
+      // quotes inside the announced firmware version (e.g. ""0.7.2"+date).
+      // Strip only surrounding quote characters; preserve the real version.
+      return String(value || '').trim().split('+')[0]
+        .replace(/^["']+|["']+$/g, '').replace(/^v/i, '');
     }
 
     function compareFirmwareVersions(a, b) {
@@ -4636,7 +4640,11 @@
     function splitUpgradeVersionStamp(rawVersion, fallbackBuildDate) {
       const raw = String(rawVersion || '').trim();
       const plusIndex = raw.indexOf('+');
-      const main = (plusIndex >= 0 ? raw.slice(0, plusIndex) : raw).trim();
+      // Legacy RemoteDisplay 0.7.2 advertises a double-quoted C++ version
+      // instead of plain 0.7.2. Otherwise the guarded migration rejects it
+      // as an unknown peer before downloading the first firmware byte.
+      const main = (plusIndex >= 0 ? raw.slice(0, plusIndex) : raw)
+        .trim().replace(/^["']+|["']+$/g, '');
       const plusBuild = plusIndex >= 0 ? raw.slice(plusIndex + 1).trim() : '';
       return {
         version: main || '-',
@@ -5224,9 +5232,10 @@
             new URL(remoteDisplayOtaUrl(remoteNextionIp)).origin !== monitor.origin) {
           throw new Error('RemoteDisplay déconnecté ou manifeste modifié');
         }
-        // Never reflash an updated peer merely because its iframe was blocked.
+        // Never reflash a newer peer because its iframe was blocked.
+        // splitUpgradeVersionStamp already strips legacy double quotes.
         if (current && current !== '-' && current !== '0.7.2') {
-          throw new Error('Le canal OTA est bloqué, mais le RemoteDisplay n’est pas identifié comme 0.7.2');
+          throw new Error('Canal OTA indisponible : firmware distant non reconnu comme 0.7.2 (' + current + ')');
         }
         monitor.status.textContent =
           'Migration automatique 0.7.2 : téléchargement HTTP par Flow.io puis vérification SHA-256…';

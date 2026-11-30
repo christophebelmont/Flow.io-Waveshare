@@ -95,6 +95,26 @@ vm.runInContext(shaCode+'\nthis.hash=remoteOtaSha256Hex;',shaContext);
 assert.equal(shaContext.hash(new Uint8Array([0x61,0x62,0x63]).buffer),
   'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
 
+// The original 0.7.2 version string contains stray nested C++ quotes:
+// ""0.7.2"+20261130.140315. Test that actual legacy metadata can pass
+// the OTA safety gate; the previous simulation only used "-".
+const versionFunctions = portion(app,
+  '    function splitUpgradeVersionStamp(rawVersion, fallbackBuildDate) {',
+  '    function upgradeBuildStampValue(rawValue) {');
+const versionContext = vm.createContext({ Date, Number, String,
+  currentWebLocaleTag:()=> 'fr-FR' });
+vm.runInContext(versionFunctions +
+  '\nthis.splitUpgradeVersionStamp=splitUpgradeVersionStamp;', versionContext);
+const installedLegacyVersion = versionContext.splitUpgradeVersionStamp(
+  '""0.7.2"+20261130.140315', '').version;
+assert.equal(installedLegacyVersion,'0.7.2',
+  'the literal 0.7.2 version from the real device must normalize correctly');
+assert.equal(versionContext.splitUpgradeVersionStamp(
+  '"0.7.2"+20261130.140315', '').version,'0.7.2');
+assert.equal(versionContext.splitUpgradeVersionStamp(
+  '0.7.3+20261201.010203', '').version,'0.7.3');
+assert.equal(versionContext.splitUpgradeVersionStamp('', '').version,'-');
+
 // Simulate the automatic Flow.io-side 0.7.2 migration. Browser must NOT
 // read remote binary bytes, request CORS, or POST firmware to another origin.
 const automatic = portion(app,
@@ -119,7 +139,7 @@ const relayContext=vm.createContext({
   remoteDisplayOtaUrl:(ip)=>'http://' + ip + '/',
   verifiedRemoteFirmwareEntry:()=>release,
   upgradeManifestState:{manifest:{},manifestUrl:release.url},
-  currentUpgradeVersionForComponent:()=>({version:'-'}),
+  currentUpgradeVersionForComponent:()=>({version:installedLegacyVersion}),
   tr:(_k,fallback)=>fallback,
   URL,URLSearchParams,Number,String,Promise,
   setTimeout:(callback)=>{callback();return 1;},
