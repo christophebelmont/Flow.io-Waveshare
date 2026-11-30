@@ -69,3 +69,88 @@ jobs:
             hmi-first-force.log
             hmi-first-noop.log
             .pio/nextion-output/NX*/7.0.0/hmi-master-pages/*.png
+
+  hmi-edit-roundtrip:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install platformio
+      - name: Simulate ChatGPT editing a fresh HMI decomposition
+        shell: bash
+        run: |
+          set -o pipefail
+          model=NX4832K035_011
+          python nextion/scripts/hmi_reference.py prepare --model "$model"
+          python - <<'PY'
+          from pathlib import Path
+          import hashlib
+          src=Path(".pio/nextion-hmi-edit/NX4832K035_011/source/pages/pageHome.nx")
+          src.write_text(src.read_text(encoding="utf-8") +
+                         "\n// CI: approved HMI-first editable source roundtrip\n",
+                         encoding="utf-8")
+          original=Path("nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0.HMI")
+          Path(".pio/hmi-before.sha").write_text(hashlib.sha256(original.read_bytes()).hexdigest())
+          PY
+          python nextion/scripts/hmi_reference.py apply --model "$model" 2>&1 | tee hmi-chatgpt-apply.log
+          python - <<'PY'
+          from pathlib import Path
+          import hashlib, json
+          model="NX4832K035_011"
+          binary=Path(f"nextion/releases/7.0.0/FlowIO_Nextion_{model}-7.0.0.HMI")
+          assert hashlib.sha256(binary.read_bytes()).hexdigest()!=Path(".pio/hmi-before.sha").read_text()
+          receipt=json.loads(Path(f"nextion/tests/{model}/7.0.0/editor-sync.json").read_text())
+          assert receipt["hmi_sha256"]==hashlib.sha256(binary.read_bytes()).hexdigest()
+          assert "CI: approved HMI-first" in Path(
+              f"nextion/tests/{model}/7.0.0/source/pages/pageHome.nx").read_text()
+          PY
+          pio run -e nextion 2>&1 | tee hmi-chatgpt-noop.log
+          grep -q 'No changes: validated HMI/TFT manifest' hmi-chatgpt-noop.log
+      - name: Simulate an updated shared HMI saved by Nextion Editor
+        shell: bash
+        run: |
+          set -o pipefail
+          model=NX8048P050_011
+          nx=.pio/nextion-nxwright-venv/bin/nxwright
+          official=nextion/releases/7.0.0/FlowIO_Nextion_${model}-7.0.0.HMI
+          "$nx" extract "$official" .pio/editor-updated-hmi
+          python - <<'PY'
+          from pathlib import Path
+          src=Path(".pio/editor-updated-hmi/pages/pageHome.nx")
+          src.write_text(src.read_text(encoding="utf-8") +
+                         "\n// CI: imported Nextion Editor HMI change\n", encoding="utf-8")
+          PY
+          "$nx" check .pio/editor-updated-hmi
+          "$nx" build .pio/editor-updated-hmi "$official"
+          pio run -e nextion 2>&1 | tee hmi-editor-import.log
+          grep -q 'NX8048P050_011: hmi' hmi-editor-import.log
+          python - <<'PY'
+          from pathlib import Path
+          import hashlib, json
+          model="NX8048P050_011"
+          hmi=Path(f"nextion/releases/7.0.0/FlowIO_Nextion_{model}-7.0.0.HMI")
+          receipt=json.loads(Path(f"nextion/tests/{model}/7.0.0/editor-sync.json").read_text())
+          assert receipt["hmi_sha256"]==hashlib.sha256(hmi.read_bytes()).hexdigest()
+          assert "CI: imported Nextion Editor" in Path(
+              f"nextion/tests/{model}/7.0.0/source/pages/pageHome.nx").read_text()
+          PY
+          pio run -e nextion 2>&1 | tee hmi-editor-noop.log
+          grep -q 'No changes: validated HMI/TFT manifest' hmi-editor-noop.log
+      - name: Show expected changed HMI and derived nxwright trees
+        run: git status --short
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hmi-master-edit-integration
+          retention-days: 7
+          path: |
+            hmi-chatgpt-apply.log
+            hmi-chatgpt-noop.log
+            hmi-editor-import.log
+            hmi-editor-noop.log
+            .pio/nextion-output/NX*/7.0.0/hmi-master-pages/*.png
