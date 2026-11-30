@@ -18,11 +18,17 @@ runner = project_dir / "nextion" / "scripts" / "run_nextion.py"
 def _invoke(mode):
     def action(source, target, env):
         print(f"[NEXTION] mode={mode}; ESP32/SPIFFS build disabled")
-        subprocess.run(
+        result = subprocess.run(
             [sys.executable, str(runner), mode],
             cwd=str(project_dir),
-            check=True,
+            check=False,
         )
+        if result.returncode:
+            print(f"[NEXTION ÉCHEC] mode={mode}. Le message [NEXTION ÉCHEC] "
+                  "ci-dessus donne la cause et l'action à effectuer. "
+                  "Une validation locale peut avoir réussi sans que GitHub "
+                  "ait accepté le push.", flush=True)
+        return result.returncode
     return action
 
 

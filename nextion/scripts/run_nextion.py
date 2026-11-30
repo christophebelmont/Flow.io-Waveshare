@@ -1033,4 +1033,12 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as error:
+        # Keep normal PlatformIO output readable instead of displaying two
+        # nested Python/SCons tracebacks. NEXTION_DEBUG=1 keeps tracebacks.
+        print(f"\n[NEXTION ÉCHEC] {error}", file=sys.stderr, flush=True)
+        if os.environ.get("NEXTION_DEBUG") == "1":
+            raise
+        sys.exit(1)
