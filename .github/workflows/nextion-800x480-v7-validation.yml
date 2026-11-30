@@ -220,7 +220,7 @@ jobs:
           PY
           git diff --exit-code -- nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0.tft
       - name: Commit tested 800x480 HMI, two TFTs and page PNGs to dev test release
-        if: github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/feature/nextion-v7-3models-dev-release-20261129' || github.ref == 'refs/heads/feature/nextion-800x480-wifi-rssi-color-20261129' || github.ref == 'refs/heads/fix/nextion-800x480-remove-overlap-dummies-20261129' || github.ref == 'refs/heads/feature/nextion-800x480-cfg-alarms-fullwidth-footer-20261129' || github.ref == 'refs/heads/feature/nextion-800x480-reboot-button-20261129' || github.ref == 'refs/heads/feature/nextion-800x480-icons-full-table-footer-20261129' || github.ref == 'refs/heads/fix/nextion-800x480-native-assets-20261129'
+        if: github.ref == 'refs/heads/test/nextion-800x480-compact-config-20261130' || github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/feature/nextion-v7-3models-dev-release-20261129' || github.ref == 'refs/heads/feature/nextion-800x480-wifi-rssi-color-20261129' || github.ref == 'refs/heads/fix/nextion-800x480-remove-overlap-dummies-20261129' || github.ref == 'refs/heads/feature/nextion-800x480-cfg-alarms-fullwidth-footer-20261129' || github.ref == 'refs/heads/feature/nextion-800x480-reboot-button-20261129' || github.ref == 'refs/heads/feature/nextion-800x480-icons-full-table-footer-20261129' || github.ref == 'refs/heads/fix/nextion-800x480-native-assets-20261129'
         shell: bash
         run: |
           set -euo pipefail
