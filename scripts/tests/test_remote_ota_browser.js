@@ -19,7 +19,7 @@ function portion(text, first, last) {
 }
 function monitor() {
   return {
-    mode:'firmware', entry: {version:'0.7.3',url:'http://192.168.1.200/binary/FlowIO_RemoteDisplay_ESP32-0.7.3.bin'},
+    mode:'firmware', entry: {version:'1.0.1',url:'http://192.168.1.200/binary/FlowIO_RemoteDisplay_ESP32-1.0.1.bin'},
     frame: {contentWindow:{}}, origin:'http://192.168.1.180',
     channel:'a'.repeat(32), handshakeTimer:17,
     handshakeFailed:false, bridgeSupported:false, pullSupported:false,
@@ -106,7 +106,7 @@ assert.equal(deniedModernBridge.handshakeFailed,true,
   'a paired iframe refusal is handled before native pull');
 assert.equal(deniedModernBridge.fallbackReason,'flowio_parent_origin_not_paired');
 assert.equal(legacy.pop(),deniedModernBridge,
-  '0.7.3 can recover through Flow.io if no Flash transfer started');
+  '0.7.3 can recover through Flow.io to the latest firmware if no Flash transfer started');
 context.onStatus(eventFor(deniedModernBridge,'ready',
   {auto_pull_v1:true,auto_upload_v1:true}));
 assert.equal(starts.length,0,'late ready cannot launch concurrent OTA');
@@ -165,6 +165,8 @@ assert.equal(versionContext.splitUpgradeVersionStamp(
   '"0.7.2"+20261130.140315', '').version,'0.7.2');
 assert.equal(versionContext.splitUpgradeVersionStamp(
   '0.7.3+20261201.010203', '').version,'0.7.3');
+assert.equal(versionContext.splitUpgradeVersionStamp(
+  '1.0.1+20261201.010203', '').version,'1.0.1');
 assert.equal(versionContext.splitUpgradeVersionStamp('', '').version,'-');
 
 // Simulate the automatic Flow.io-side 0.7.2 migration. Browser must NOT
@@ -182,8 +184,8 @@ const states=[
   {ok:true,stage:'confirming',sent:4096,total:4096},
   {ok:true,stage:'done',sent:4096,total:4096}
 ];
-const release={url:relay.entry.url,version:'0.7.3',artifact:{
-  path:'FlowIO_RemoteDisplay_ESP32-0.7.3.bin',size:4096,sha256:'a'.repeat(64)
+const release={url:relay.entry.url,version:'1.0.1',artifact:{
+  path:'FlowIO_RemoteDisplay_ESP32-1.0.1.bin',size:4096,sha256:'a'.repeat(64)
 }};
 let installedFirmwareVersion=installedLegacyVersion;
 const relayContext=vm.createContext({
@@ -230,7 +232,7 @@ vm.runInContext(automatic+'\nthis.startLegacy=startLegacyRemoteFirmwareTransfer;
 
   // Native 0.7.3 can be refused by the embedded iframe BEFORE the pull starts
   // (e.g. Flow.io accessed by a hostname rather than its UDP-paired IP).
-  // The same version, newer build must still migrate by the verified S3 relay.
+  // The 0.7.3 -> 1.0.1 version upgrade remains compatible with the S3 relay.
   installedFirmwareVersion='0.7.3';
   const nativePeerRecovery=monitor();
   nativePeerRecovery.fallbackReason='flowio_parent_origin_not_paired';
@@ -240,14 +242,28 @@ vm.runInContext(automatic+'\nthis.startLegacy=startLegacyRemoteFirmwareTransfer;
     {ok:true,stage:'done',sent:4096,total:4096});
   await relayContext.startLegacy(nativePeerRecovery);
   assert.equal(calls[0].url,'/api/upgrade/remote-legacy/start',
-    '0.7.3 same-version build update uses the safe S3 relay');
+    '0.7.3 -> 1.0.1 uses the safe S3 relay');
   assert.equal(nativePeerRecovery.finished,true);
   assert.equal(nativePeerRecovery.meter.value,100);
   assert.match(nativePeerRecovery.status.textContent,/confirmé par UDP/);
-  console.log('PASS: 0.7.3 -> 0.7.3 new-build recovery before native Flash begins');
+  console.log('PASS: 0.7.3 -> 1.0.1 recovery before native Flash begins');
+
+  // Once upgraded, a fresh build of 1.0.1 must also be accepted.
+  installedFirmwareVersion='1.0.1';
+  const sameVersionPeer=monitor();
+  relayContext.remoteOtaMonitor=sameVersionPeer;
+  calls.length=0;
+  states.push({ok:true,stage:'uploading',sent:4096,total:4096},
+    {ok:true,stage:'done',sent:4096,total:4096});
+  await relayContext.startLegacy(sameVersionPeer);
+  assert.equal(calls[0].url,'/api/upgrade/remote-legacy/start',
+    '1.0.1 new-build updates can use the fallback without a downgrade');
+  assert.equal(sameVersionPeer.finished,true);
+  console.log('PASS: 1.0.1 -> 1.0.1 build-only update');
+
 
   // A higher installed semantic version must never be downgraded by fallback.
-  installedFirmwareVersion='0.7.4';
+  installedFirmwareVersion='1.0.2';
   const newerPeer=monitor();
   relayContext.remoteOtaMonitor=newerPeer;
   calls.length=0;
@@ -272,4 +288,4 @@ assert.match(remote,/relayRemoteOta\("error", 0, 0, reason\)/);
 assert.match(app,/flowio_parent_origin_not_paired|canal_http_refuse_avant_transfert/);
 assert.match(remoteHttp,/Update\.write\(portalFileBuf_, \(size_t\)bytesRead\)/);
 assert.match(remoteHttp,/handleFirmwarePull_\(/);
-console.log('PASS: native 0.7.3 pull unchanged; trust boundary and progress checks');
+console.log('PASS: native 0.7.3+ pull remains compatible with 1.0.1; trust boundary and progress checks');

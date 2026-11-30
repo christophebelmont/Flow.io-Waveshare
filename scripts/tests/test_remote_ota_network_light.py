@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""RemoteDisplay OTA contract gate for legacy 0.7.2 and native 0.7.3+.
+"""RemoteDisplay OTA contract gate for legacy 0.7.x and current 1.0.1.
 
 This test is host-side only; ESP32 builds and real hardware OTA are separate.
 """
@@ -89,10 +89,11 @@ def confirms_new_firmware(current: str, previous: str, target: str) -> bool:
         return False
     return current.startswith(target) and current[len(target):len(target) + 1] in ("", "+")
 
-assert not confirms_new_firmware("0.7.3+20261130.183846", "0.7.3+20261130.183846", "0.7.3")
-assert confirms_new_firmware("0.7.3+20261130.183908", "0.7.3+20261130.183846", "0.7.3")
-assert confirms_new_firmware("0.7.3+20261130.183846", "0.7.2+20261130.140315", "0.7.3")
-assert not confirms_new_firmware("0.7.4+20261201.100000", "0.7.3+20261130.183846", "0.7.3")
+assert not confirms_new_firmware("1.0.1+20261130.183846", "1.0.1+20261130.183846", "1.0.1")
+assert confirms_new_firmware("1.0.1+20261130.183908", "1.0.1+20261130.183846", "1.0.1")
+assert confirms_new_firmware("1.0.1+20261130.183846", "0.7.3+20261130.140315", "1.0.1")
+assert confirms_new_firmware("1.0.1+20261130.183846", "0.7.2+20261130.140315", "1.0.1")
+assert not confirms_new_firmware("1.0.2+20261201.100000", "1.0.1+20261130.183846", "1.0.1")
 assert 'handleNextionFirmwarePull_(client, contentLen)' in remote_http
 assert "client.remoteIP()" in remote_http
 assert "remote_tft_http_source_not_paired" in remote_http
@@ -162,5 +163,5 @@ for script in ("data/webinterface/app.js", "NextionRemoteDisplay/data/webinterfa
 subprocess.run([node, str(ROOT / "scripts/tests/test_remote_ota_browser.js")], check=True)
 subprocess.run([node, str(ROOT / "scripts/tests/test_remote_nextion_auto_pull.js")], check=True)
 
-print("PASS: no release-server changes, 0.7.2 migration and 0.7.3 direct pull")
+print("PASS: no release-server changes, legacy 0.7.x migration and 1.0.1 native pull")
 print("PASS: trust boundary, manifest hash verification, streaming OTA and reboot")

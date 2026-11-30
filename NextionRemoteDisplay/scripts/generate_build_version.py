@@ -10,7 +10,7 @@ Import("env")  # type: ignore[name-defined]
 
 def _strip_quotes(value: str) -> str:
     # platformio.ini uses a single-quoted string containing C++ double
-    # quotes: '"0.7.3"'. Remove BOTH layers before exporting FirmwareInfo
+    # quotes: '"1.0.1"'. Remove BOTH layers before exporting FirmwareInfo
     # to the UDP transport; embedded quotes are rejected by Flow.io.
     value = value.strip()
     while len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
