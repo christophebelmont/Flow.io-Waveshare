@@ -252,7 +252,9 @@ jobs:
             nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0030.png \
             nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0031.png \
             nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0032.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0033.png
+            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0033.png \
+            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0034.png \
+            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0035.png
           if git diff --cached --quiet; then
             echo "Both 800x480 TFTs/HMI and page PNGs already match the dev release."
           else
