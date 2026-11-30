@@ -92,7 +92,7 @@ uniquement après la validation complète.
 pio run -e nextion
 ```
 
-Les SHA du HMI et de son reçu de synchronisation sont vérifiés ainsi que
+Un reçu HMI-first de format 3 est exigé (les anciens reçus format 2
 les SHA des TFT dans le manifeste. Si tout est cohérent, aucune compilation,
 écriture du HMI ou modification du manifeste n'est réalisée.
 

@@ -61,7 +61,7 @@ class AutomaticSyncStateTests(unittest.TestCase):
         receipt = sync.receipt_path(self.root, self.model)
         receipt.write_text('{"import_format": 1, "hmi_sha256": "abc"}')
         self.assertEqual(sync.classify(self.root, self.model), "bootstrap")
-        receipt.write_text('{"import_format": 2, "hmi_sha256": "abc"}')
+        receipt.write_text('{"import_format": %d, "hmi_sha256": "abc"}' % sync.FORMAT)
         with self.assertRaises(RuntimeError):
             sync.classify(self.root, self.model)
 

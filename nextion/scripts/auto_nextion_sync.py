@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Persistent, cross-platform change tracking for Nextion HMI/nxwright pairs.
 
-One receipt per source family is versioned alongside the editable sources.
+One HMI-first validated receipt per family is versioned alongside derived nxwright sources.
 The receipt is updated only after both forms have passed the full build.
 The first migration must be explicitly reconciled; timestamps and Git
 commit order are never treated as evidence that graphics are equivalent.
@@ -15,7 +15,10 @@ from pathlib import Path
 
 VERSION = "7.0.0"
 MODELS = ("NX4832K035_011", "NX8048P050_011")
-FORMAT = 2
+# Format 3 proves that TFTs were built from the official HMI.
+# Former format-2 receipts were only bidirectional reconciliation proofs.
+# Force one HMI-driven migration before trusting the fast no-op path.
+FORMAT = 3
 SMALL_GENERATORS = (
     "font_compat.py", "render_nx_home.py", "render_nx_switches.py",
     "render_nx_config.py", "render_nx_alarms.py", "render_nx_reboot.py",
