@@ -77,7 +77,7 @@ for page, layout in PAGES.items():
             f"{page}/{btn_name}: incorrect 70x54 native footer texture"
         )
     if page == "pageCfgMenu":
-        assert "  vis tBckGround,0\\n" in event, "Config backdrop shows empty rows"
+        assert "  vis tBckGround,0\n" in event, "Config backdrop shows empty rows"
     # Bottom border must be complete and stay within the physical panel,
     # independent of the legacy full-screen image crops.
 
