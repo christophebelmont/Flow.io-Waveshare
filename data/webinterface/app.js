@@ -2510,6 +2510,10 @@
     let calibrationContext = null;
     let calibrationComputed = null;
     let upgradeManifestState = { manifest: null, manifestUrl: '', baseUrl: '', nextion: null };
+    // Shared by automatic page-entry checks and the manual "Vérifier" button.
+    // Avoid two simultaneous manifest downloads even on rapid navigation.
+    let upgradeCheckPromise = null;
+    let upgradePageVisitId = 0;
     let cfgTreeAliases = [];
     let cfgTreeVirtualBranches = [];
     let cfgTreeNodeTextNames = {};
@@ -5848,6 +5852,17 @@
     }
 
     async function checkFirmwareUpdates() {
+      if (upgradeCheckPromise) return upgradeCheckPromise;
+      const check = runFirmwareUpdatesCheck();
+      upgradeCheckPromise = check;
+      try {
+        return await check;
+      } finally {
+        if (upgradeCheckPromise === check) upgradeCheckPromise = null;
+      }
+    }
+
+    async function runFirmwareUpdatesCheck() {
       if (checkUpdatesBtn) {
         checkUpdatesBtn.disabled = true;
         checkUpdatesBtn.classList.add('is-pending');
@@ -5898,7 +5913,9 @@
 
     async function refreshUpgradeStatus() {
       try {
-        updateUpgradeView(await fetchOkJson('/api/fwupdate/status', { cache: 'no-store' }, 'échec lecture état'));
+        const status = await fetchOkJson('/api/fwupdate/status', { cache: 'no-store' }, 'échec lecture état');
+        updateUpgradeView(status);
+        return status;
       } catch (err) {
         const current = readUpgradeUiSession();
         const phase = String(current && current.phase ? current.phase : 'idle');
@@ -11810,13 +11827,75 @@
       ]);
     }
 
+    // Only check automatically when opening the Updates page, and only if
+    // an HTTP release host is actually configured. Never start a manifest
+    // check while a Flow.io, RemoteDisplay or Nextion OTA is in progress.
+    // All status reads below are local to the Waveshare ESP32-S3: there is
+    // no extra traffic to the remote ESP32 during its firmware/TFT transfer.
+    function upgradeAutoCheckIsIdle(status) {
+      if (!status || status.ok !== true || status.busy !== false ||
+          status.pending === true ||
+          !['idle', 'done', 'error'].includes(String(status.state || ''))) {
+        return false;
+      }
+      const session = readUpgradeUiSession();
+      if (session && (session.awaitingReconnect ||
+          !['idle', 'done', 'error'].includes(String(session.phase || 'idle')))) {
+        return false;
+      }
+      if (remoteOtaMonitor && !remoteOtaMonitor.finished) return false;
+      return !upgradeCheckPromise;
+    }
+
+    async function autoCheckFirmwareUpdatesOnPageOpen(status, visitId) {
+      const stillOnPage = () => visitId === upgradePageVisitId &&
+        !document.hidden && getActivePageId() === 'page-system';
+      if (!stillOnPage() || !upgradeAutoCheckIsIdle(status)) return;
+      try {
+        // The user can leave update_host empty to disable all automatic
+        // checks. update_path may legitimately be empty (server root).
+        const config = await fetchOkJson('/api/fwupdate/config',
+          { cache: 'no-store' }, 'configuration OTA indisponible');
+        const host = String(config && config.update_host || '').trim();
+        if (!config || config.ok !== true || !host ||
+            /^https?:\/\/$/i.test(host) || !stillOnPage()) return;
+
+        // Both workers have lightweight status snapshots on Flow.io itself.
+        // Do not probe/poll the RemoteDisplay across the network.
+        const workers = await Promise.all([
+          fetchOkJson('/api/upgrade/remote-legacy/status', { cache: 'no-store' },
+            'état OTA RemoteDisplay indisponible'),
+          fetchOkJson('/api/upgrade/remote-nextion/status', { cache: 'no-store' },
+            'état OTA Nextion distant indisponible')
+        ]);
+        if (!stillOnPage() || workers.some((worker) => {
+          const phase = String(worker && (worker.stage || worker.phase) || '');
+          return !worker || worker.ok !== true ||
+            !['idle', 'done', 'error'].includes(phase);
+        })) return;
+
+        // A firmware OTA may have started while config was being read.
+        // Confirm admission a final time before the existing POST /check.
+        const latest = await fetchOkJson('/api/fwupdate/status',
+          { cache: 'no-store' }, 'état OTA indisponible');
+        if (stillOnPage() && upgradeAutoCheckIsIdle(latest)) {
+          await checkFirmwareUpdates(); // exactly the same flow as manual click
+        }
+      } catch (_) {
+        // This is optional on-entry work: keep any existing catalog and
+        // the manual "Vérifier les mises à jour" action usable.
+      }
+    }
+
     async function onUpgradePageShown() {
+      const visitId = ++upgradePageVisitId;
       renderUpgradeJourney(readUpgradeUiSession() || { phase: 'idle', target: '', detail: tr('updates.none', 'Aucune opération en cours.') });
       renderUpgradeCatalog();
       resumeUpgradeReconnectFlow();
       await loadWebMeta().catch(() => {});
-      await refreshUpgradeStatus();
+      const status = await refreshUpgradeStatus();
       startUpgradeStatusPolling();
+      await autoCheckFirmwareUpdatesOnPageOpen(status, visitId);
     }
 
     function calibrationNormalizeSensorKey(rawKey) {
