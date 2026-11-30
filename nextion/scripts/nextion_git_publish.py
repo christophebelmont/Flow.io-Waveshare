@@ -193,10 +193,20 @@ def publish(root: Path, version: str = "7.0.0") -> str | None:
         print(f"[NEXTION GitHub] Commit créé sur {branch} : "
               f"{_git(root, 'rev-parse', '--short', 'HEAD')}.", flush=True)
     else:
-        # Retry an auto-commit left on disk by a previous failed push.
+        # Retry a local auto-commit if a previous push failed. A fully pushed
+        # cached build must remain a fast no-op without network traffic.
         subject = _git(root, "log", "-1", "--format=%s")
         if subject != AUTO_SUBJECT:
             print("[NEXTION GitHub] Aucun changement Nextion à publier.", flush=True)
+            return None
+        head_sha = _git(root, "rev-parse", "HEAD")
+        upstream = subprocess.run(
+            ["git", "-C", str(root), "rev-parse", "--verify",
+             f"refs/remotes/origin/{branch}"],
+            text=True, capture_output=True, check=False)
+        if upstream.returncode == 0 and upstream.stdout.strip() == head_sha:
+            print("[NEXTION GitHub] Version déjà publiée, aucun push nécessaire.",
+                  flush=True)
             return None
         print("[NEXTION GitHub] Nouvelle tentative de push du commit Nextion.",
               flush=True)
