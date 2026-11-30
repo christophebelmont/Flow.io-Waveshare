@@ -195,23 +195,29 @@ def publish(root: Path, version: str = "7.0.0") -> str | None:
         print(f"[NEXTION GitHub] Commit créé sur {branch} : "
               f"{_git(root, 'rev-parse', '--short', 'HEAD')}.", flush=True)
     else:
-        # Retry a local auto-commit if a previous push failed. A fully pushed
-        # cached build must remain a fast no-op without network traffic.
-        subject = _git(root, "log", "-1", "--format=%s")
-        if subject != AUTO_SUBJECT:
-            print("[NEXTION GitHub] Aucun changement Nextion à publier.", flush=True)
-            return None
+        # A previous push can have failed, or a developer may have committed
+        # the validated HMI manually before compiling. In either case, push
+        # pending commits ONLY when they contain Nextion artifact changes.
+        # Fully synchronized cache hits must remain fast and offline.
         head_sha = _git(root, "rev-parse", "HEAD")
         upstream = subprocess.run(
             ["git", "-C", str(root), "rev-parse", "--verify",
              f"refs/remotes/origin/{branch}"],
             text=True, capture_output=True, check=False)
-        if upstream.returncode == 0 and upstream.stdout.strip() == head_sha:
-            print("[NEXTION GitHub] Version déjà publiée, aucun push nécessaire.",
-                  flush=True)
-            return None
-        print("[NEXTION GitHub] Nouvelle tentative de push du commit Nextion.",
-              flush=True)
+        if upstream.returncode == 0:
+            remote_sha = upstream.stdout.strip()
+            if remote_sha == head_sha:
+                print("[NEXTION GitHub] Version déjà publiée, aucun push nécessaire.",
+                      flush=True)
+                return None
+            delta = _git(root, "diff", "--name-only", remote_sha,
+                         head_sha, "--", *paths)
+            if not delta:
+                print("[NEXTION GitHub] Aucun nouveau HMI/TFT à publier.",
+                      flush=True)
+                return None
+        print("[NEXTION GitHub] Commit(s) Nextion locaux non publiés détectés, "
+              "nouvelle tentative de push.", flush=True)
 
     commit = _git(root, "rev-parse", "--short", "HEAD")
     try:
