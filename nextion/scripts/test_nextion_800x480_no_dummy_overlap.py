@@ -11,20 +11,20 @@ import tomllib
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "nextion/tests/NX8048P050_011/7.0.0/source/pages"
 FOOTER = {
-    "bHome": (18, 393, 70, 54),
-    "bBack": (102, 393, 70, 54),
-    "bPrev": (266, 393, 70, 54),
-    "nPage": (344, 393, 38, 54),
-    "t0": (382, 393, 34, 54),
-    "nPages": (416, 393, 38, 54),
-    "bNext": (464, 393, 70, 54),
-    "bValid": (712, 393, 70, 54),
+    "bHome": (18, 393, 70, 75),
+    "bBack": (102, 393, 70, 75),
+    "bPrev": (266, 393, 70, 75),
+    "nPage": (344, 403, 38, 54),
+    "t0": (382, 403, 34, 54),
+    "nPages": (416, 403, 38, 54),
+    "bNext": (464, 393, 70, 75),
+    "bValid": (712, 393, 70, 75),
 }
 PAGES = {
-    "pageCfgMenu": {"label_width": 424, "value_x": 444, "value_width": 260,
-                    "footer": {**FOOTER, "bReboot": (550, 393, 140, 54)}},
-    "pageAlarms": {"label_width": 564, "value_x": 584, "value_width": 120,
-                   "footer": {**FOOTER, "bHelp": (626, 393, 70, 54)}},
+    "pageCfgMenu": {"label_width": 424, "value_x": 444, "value_width": 336,
+                    "footer": {**FOOTER, "bReboot": (626, 393, 70, 75)}},
+    "pageAlarms": {"label_width": 564, "value_x": 584, "value_width": 196,
+                   "footer": {**FOOTER}},
 }
 GEOMETRY = ("x", "y", "w", "h")
 
@@ -63,19 +63,24 @@ for page, layout in PAGES.items():
     assert backing["pic"] == (
         "picture-0020" if page == "pageCfgMenu" else "picture-0021"
     ), f"{page}: missing permanent full-width backing"
-    for btn_name in ("bHome","bBack","bPrev","bNext","bValid",
-                     *([ "bHelp" ] if page == "pageAlarms" else [])):
+    for btn_name in ("bHome","bBack","bPrev","bNext","bValid"):
         btn = get(components, btn_name)
         assert btn["type"] == "button" and btn["sta"] == 2
+        assert btn["txt"] == "", f"{page}/{btn_name}: non-empty legacy icon overlay"
         assets = {
             "bHome":(22,23), "bBack":(24,25), "bPrev":(26,27),
-            "bNext":(28,29), "bHelp":(30,31), "bValid":(32,33),
+            "bNext":(28,29), "bValid":(32,33),
         }
         normal, pressed = assets[btn_name]
         assert btn["pic"] == f"picture-{normal:04}"
         assert btn["pic2"] == f"picture-{pressed:04}", (
             f"{page}/{btn_name}: incorrect 70x54 native footer texture"
         )
+    if page in ("pageCfgMenu", "pageAlarms"):
+        assert "  vis tBckGround,0\n" in event, f"{page}: backdrop shows empty rows"
+    if page == "pageAlarms":
+        for row in range(6):
+            assert f"  vis tV{row},0\n" in event, "Alarm blank value visible at page load"
     # Bottom border must be complete and stay within the physical panel,
     # independent of the legacy full-screen image crops.
 
@@ -91,7 +96,11 @@ for page, layout in PAGES.items():
                 f"{page}: unexpected layout for {name}: {box(components[name])}")
         for j, (name, bounds) in enumerate(cells):
             for other, other_box in cells[j + 1:]:
-                assert not intersects(bounds, other_box), (
+                # The Config browse hotspot intentionally overlays the final
+                # 76px of its value cell; no other overlap is permitted.
+                right_action_hotspot = (page in ("pageCfgMenu", "pageAlarms")
+                                        and name == f"tV{i}" and other == f"bR{i}")
+                assert not intersects(bounds, other_box) or right_action_hotspot, (
                     f"{page}: {name} overlaps {other}")
         assert y + 54 <= 385, f"{page}: table collides with footer"
 
@@ -100,7 +109,7 @@ for page, layout in PAGES.items():
         comp = get(components, name)
         assert box(comp) == expected, (
             f"{page}: {name} should be in bottom bar: {box(comp)}")
-        assert expected[1] >= 393 and expected[1] + expected[3] <= 447
+        assert expected[1] >= 393 and expected[1] + expected[3] <= 468
     for i, (name, bounds) in enumerate(footer.items()):
         for other, other_box in list(footer.items())[i+1:]:
             assert not intersects(bounds, other_box), (
@@ -116,10 +125,10 @@ for page, layout in PAGES.items():
         assert f"on {name}." in event, f"{page}: {name} touch event deleted"
     if page == "pageCfgMenu":
         reboot = get(components, "bReboot")
-        assert reboot["type"] == "button" and reboot["txt"] == "REBOOT"
-        assert reboot["sta"] == 1 and reboot["style"] == 1 and reboot["borderw"] == 1,\
-            "Reboot must be a visibly boxed color button"
-        assert reboot.get("font") == "Montserra_24_medium"
+        assert reboot["type"] == "button" and reboot["txt"] == ""
+        assert reboot["sta"] == 2, "Reboot must be a native image button"
+        assert reboot["pic"] == "picture-0034" and reboot["pic2"] == "picture-0035"
+        assert reboot.get("font") == "Home_Icons_40"
         assert "on bHome.down:" not in event, "Home long-press must not reboot"
         assert "on bReboot.down:" in event and "on bReboot.up:" in event
         down = event.split("on bReboot.down:\n", 1)[1].split("\non ", 1)[0]
@@ -132,7 +141,7 @@ for page, layout in PAGES.items():
         assert "page pageReboot" in timer
         assert get(components, "tmReboot")["tim"] == 100
         assert get(components, "tmReboot")["en"] == 0
-        assert box(get(components, "jReboot")) == (550, 449, 140, 5)
+        assert box(get(components, "jReboot")) == (626, 470, 70, 5)
         home = event.split("on bHome.up:\n", 1)[1].split("\non ", 1)[0]
         assert "page pageHome" in home and "tmReboot.en=1" not in home
         assert "on pageCfgMenu.unload:\n  tmReboot.en=0" in event
@@ -142,7 +151,8 @@ for page, layout in PAGES.items():
         assert "printh 23 03 60 10 01" in confirm
         assert "on bCancel.down:\n  page pageHome" in confirm
     if page == "pageAlarms":
-        assert "on bHelp.up:" in event
+        assert "bHelp" not in components and "on bHelp." not in event, (
+            "pageAlarms: obsolete Help button or touch event still present")
     for button, frame in (
         ("bPrev", "printh 23 02 51 05"),
         ("bNext", "printh 23 02 51 04"),

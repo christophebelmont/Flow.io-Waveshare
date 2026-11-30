@@ -1,4 +1,7 @@
 on pageCfgMenu.load:
+  // Only runtime-populated ConfigStore rows are visible.
+  // The legacy picture bakes six empty rows into the background.
+  vis tBckGround,0
   if(globals.vaKbdCtxRef.val>0)
   {
     printh 23 06 50 0A

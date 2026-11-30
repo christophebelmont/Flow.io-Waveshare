@@ -1,6 +1,9 @@
 """One descriptor source for DataStore identity, formula references and UI configuration."""
 import json
 from pathlib import Path
+from sys import path as _sys_path
+_sys_path.insert(0, str(Path(__file__).resolve().parents[1] / 'shared' / 'build'))
+from write_if_changed import generated_text_writer, write_text_if_changed
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIME_BASE = 32768
 
@@ -40,7 +43,7 @@ def write_header():
     for name, value in [('Base', equipment['base']), ('Stride', equipment['stride']),
                         ('LegacyStride', equipment['legacy_stride']), ('Slots', equipment['slots'])]:
         symbols.append(f'inline constexpr uint16_t EquipmentValue{name} = {value};')
-    (ROOT/'src/Core/Generated/EquipmentMetric_Generated.h').write_text('\n'.join(symbols)+'\n', encoding='utf-8')
+    write_text_if_changed(ROOT/'src/Core/Generated/EquipmentMetric_Generated.h', '\n'.join(symbols)+'\n')
     out = ['#pragma once', '// Generated from Core/Values/catalog.json; no runtime value storage.',
            '#include "Core/Values/Value.h"', '#include <string.h>',
            'enum class DataValueKind : uint8_t { Analog, Counter, Derived, Tank, Uptime, Digital, Equipment, EquipmentBinary };',
@@ -55,7 +58,7 @@ def write_header():
         'inline ValueId dataValueReference(const char* text, size_t length) { for (const auto& d : kDataValues) if (strlen(d.reference) == length && memcmp(d.reference, text, length) == 0) return d.id; return VALUE_INVALID; }']
     out += ['inline bool dataValueIsEquipment(const DataValueDescriptor& d) { return d.kind == DataValueKind::Equipment || d.kind == DataValueKind::EquipmentBinary; }',
         'inline bool dataValueIsBinary(const DataValueDescriptor& d) { return d.kind == DataValueKind::Digital || d.kind == DataValueKind::EquipmentBinary; }']
-    (ROOT/'src/Core/Generated/DataValueCatalog_Generated.h').write_text('\n'.join(out)+'\n', encoding='utf-8')
+    write_text_if_changed(ROOT/'src/Core/Generated/DataValueCatalog_Generated.h', '\n'.join(out)+'\n')
 
 def runtime_entries():
     return [dict(id=RUNTIME_BASE+v['id'], runtimeId=RUNTIME_BASE+v['id'], dataValueId=v['id'], module='datastore', moduleId=0,

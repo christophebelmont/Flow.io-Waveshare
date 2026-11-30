@@ -6,6 +6,7 @@ import re
 import subprocess
 import json
 import sys
+import hashlib
 
 scripts_dir = str(Path.cwd() / "scripts")
 if scripts_dir not in sys.path:
@@ -18,8 +19,34 @@ Import("env")
 
 def _gzip_file(src: Path, dst: Path):
     dst.parent.mkdir(parents=True, exist_ok=True)
-    with src.open("rb") as in_file, gzip.GzipFile(filename="", mode="wb", fileobj=dst.open("wb"), mtime=0) as out_file:
-        shutil.copyfileobj(in_file, out_file)
+    payload = gzip.compress(src.read_bytes(), mtime=0)
+    _write_bytes_if_changed(dst, payload)
+
+
+def _write_bytes_if_changed(path: Path, payload: bytes):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if not path.is_file() or path.read_bytes() != payload:
+        path.write_bytes(payload)
+
+
+def _copy_if_changed(source: Path, destination: Path):
+    # Preserve the output timestamp when the source bytes are unchanged.
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    if destination.is_file() and destination.read_bytes() == source.read_bytes():
+        return
+    shutil.copy2(source, destination)
+
+
+def _staged_digest(directory: Path):
+    digest = hashlib.sha256()
+    for path in sorted(p for p in directory.rglob("*") if p.is_file()):
+        rel = path.relative_to(directory).as_posix().encode("utf-8")
+        digest.update(len(rel).to_bytes(4, "big"))
+        digest.update(rel)
+        payload = path.read_bytes()
+        digest.update(len(payload).to_bytes(8, "big"))
+        digest.update(hashlib.sha256(payload).digest())
+    return digest.hexdigest()
 
 
 project_dir = Path(env.subst("$PROJECT_DIR"))
@@ -96,9 +123,8 @@ if src_dir.exists():
             transient.unlink()
             print(f"[prepare_spiffs_data] removed transient {transient}")
 
-    if staging_dir.exists():
-        shutil.rmtree(staging_dir)
     staging_dir.mkdir(parents=True, exist_ok=True)
+    desired = set()
 
     compressed_sources = {
         Path("webinterface/index.html"): Path("webinterface/index.html.gz"),
@@ -131,13 +157,14 @@ if src_dir.exists():
         if rel in compressed_sources or rel in generated_outputs:
             continue
         dst = staging_dir / rel
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(path, dst)
+        _copy_if_changed(path, dst)
+        desired.add(rel)
 
     for src_rel, dst_rel in compressed_sources.items():
         src = src_dir / src_rel
         if src.exists():
             _gzip_file(src, staging_dir / dst_rel)
+            desired.add(dst_rel)
 
     try:
         release_version = str(env.GetProjectOption("custom_version") or "0.0.0")
@@ -150,17 +177,28 @@ if src_dir.exists():
         "version": release_version,
         "hardware": "WaveshareESP32S3",
     }
-    (staging_dir / "release.json").write_text(
-        json.dumps(release_descriptor, separators=(",", ":")) + "\n",
-        encoding="utf-8",
+    _write_bytes_if_changed(
+        staging_dir / "release.json",
+        (json.dumps(release_descriptor, separators=(",", ":")) + "\n").encode("utf-8"),
     )
+    desired.add(Path("release.json"))
 
     # A/B OTA migration marker: only images produced by the new paired
     # release exporter contain this file. A legacy filesystem (without the
     # marker) is eligible for an explicit two-click migration, never auto-OTA.
-    (staging_dir / "ota-paired-v1.marker").write_text(
-        "flowio-paired-ota-v1\n", encoding="utf-8"
-    )
+    _write_bytes_if_changed(staging_dir / "ota-paired-v1.marker", b"flowio-paired-ota-v1\n")
+    desired.add(Path("ota-paired-v1.marker"))
+
+    # Remove obsolete generated assets; deletions must also invalidate SPIFFS.
+    for old in sorted(staging_dir.rglob("*"), reverse=True):
+        if old.is_file() and old.relative_to(staging_dir) not in desired:
+            old.unlink()
+        elif old.is_dir() and not any(old.iterdir()):
+            old.rmdir()
+
+    # This signature represents the exact resulting filesystem image input.
+    # The exporter uses it as a SCons dependency to detect edits and removals.
+    env["FLOW_SPIFFS_CONTENT_SHA256"] = _staged_digest(staging_dir)
 
     env.Replace(PROJECT_DATA_DIR=str(staging_dir), PROJECTDATA_DIR=str(staging_dir))
     print(f"[prepare_spiffs_data] staging {src_dir} -> {staging_dir}")
