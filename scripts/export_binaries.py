@@ -365,6 +365,44 @@ def _update_manifest():
             entry["display_compatibility"] = spec["display_compatibility"]
         artifacts.setdefault(spec["category"], []).append(entry)
 
+    # Only the firmware selected by RemoteDisplay's own verified release
+    # manifest may appear in the shared OTA catalogue. Older .bin files may
+    # remain in binary/ for archival/migration but must not be published as
+    # additional candidates (verify_main_manifest requires exactly one).
+    remote_entries = artifacts.get("remote-display", [])
+    remote_descriptor = _project_dir() / "NextionRemoteDisplay" / "binary" / "manifest.json"
+    if remote_descriptor.is_file():
+        descriptor = json.loads(remote_descriptor.read_text(encoding="utf-8"))
+        fw = descriptor.get("firmware", {})
+        version = descriptor.get("version")
+        expected_name = f"FlowIO_RemoteDisplay_ESP32-{version}.bin"
+        if (descriptor.get("schema") != "flowio.remote-display.firmware.v1"
+                or not isinstance(version, str)
+                or re.fullmatch(r"[0-9]+\\.[0-9]+\\.[0-9]+", version) is None
+                or not isinstance(fw, dict)
+                or fw.get("file") != expected_name
+                or not isinstance(fw.get("size"), int)
+                or not isinstance(fw.get("sha256"), str)):
+            raise RuntimeError("[export_binaries] invalid active RemoteDisplay manifest")
+        current = [entry for entry in remote_entries
+                   if (entry["path"] == expected_name
+                       and entry["version"] == version
+                       and entry["size"] == fw["size"]
+                       and entry["sha256"] == fw["sha256"])]
+        if len(current) != 1:
+            raise RuntimeError(
+                "[export_binaries] active RemoteDisplay firmware missing or SHA/size mismatch: "
+                + expected_name + "; catalogue files: "
+                + ", ".join(entry["path"] for entry in remote_entries))
+        if len(remote_entries) != 1:
+            print(f"[export_binaries] selected active RemoteDisplay {version}; "
+                  f"ignored {len(remote_entries) - 1} archived firmware version(s)")
+        artifacts["remote-display"] = current
+    elif len(remote_entries) > 1:
+        raise RuntimeError(
+            "[export_binaries] multiple RemoteDisplay binaries without an active "
+            "RemoteDisplay/binary/manifest.json: cannot select OTA image safely")
+
     seen_nextion = set()
     for entry in artifacts.get("nextion", []):
         key = (entry["display_compatibility"], entry["version"])
