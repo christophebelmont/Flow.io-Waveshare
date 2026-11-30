@@ -1,0 +1,170 @@
+#!/usr/bin/env python3
+"""Real local Git push/commit regression tests; no GitHub credentials needed.
+
+These tests create a throwaway bare Git repository. The production guard
+accepts only the configured Flow.io fork and is patched for the local remote.
+"""
+from pathlib import Path
+import hashlib
+import json
+import subprocess
+import tempfile
+import unittest
+from unittest import mock
+
+import auto_nextion_sync as tracking
+import nextion_git_publish as pub
+
+
+def git(root: Path, *args: str) -> str:
+    result = subprocess.run(
+        ["git", "-C", str(root), *args],
+        check=True, text=True, capture_output=True)
+    return result.stdout.strip()
+
+
+class GitHubPublicationTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.base = Path(self.temp.name)
+        self.root = self.base / "Flow.io-Waveshare"
+        self.root.mkdir()
+        self.remote = self.base / "origin.git"
+        subprocess.run(["git", "init", "--bare", str(self.remote)], check=True,
+                       capture_output=True)
+        git(self.root, "init")
+        git(self.root, "checkout", "-b", "dev")
+        git(self.root, "config", "user.name", "HMI CI")
+        git(self.root, "config", "user.email", "hmi-ci@example.invalid")
+
+        scripts = self.root / "nextion/scripts"
+        scripts.mkdir(parents=True)
+        for name in set(tracking.SMALL_GENERATORS + tracking.LARGE_GENERATORS):
+            (scripts / name).write_text("# renderer source\n", encoding="utf-8")
+        for model in pub.HMI_MODELS:
+            source = tracking.source_path(self.root, model)
+            source.mkdir(parents=True)
+            (source / "app.toml").write_text('name = "Flowio"\n', encoding="utf-8")
+            hmi = tracking.hmi_path(self.root, model)
+            hmi.parent.mkdir(parents=True, exist_ok=True)
+            hmi.write_bytes(b"VALIDATED-HMI" * 1000)
+            tracking.write(self.root, model)
+        self._write_tfts(b"VALIDATED-TFT" * 1200)
+        unrelated = self.root / "src"
+        unrelated.mkdir()
+        (unrelated / "firmware.cpp").write_text("// original firmware\n", encoding="utf-8")
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-m", "initial baseline")
+        git(self.root, "remote", "add", "origin", str(self.remote))
+        git(self.root, "push", "-u", "origin", "dev")
+        self.patches = [
+            mock.patch.object(pub, "_is_ci", return_value=False),
+            mock.patch.object(pub, "_github_origin", return_value=True),
+        ]
+        for p in self.patches:
+            p.start()
+
+    def tearDown(self):
+        for p in reversed(self.patches):
+            p.stop()
+        self.temp.cleanup()
+
+    def _write_tfts(self, data: bytes) -> None:
+        entries = []
+        for model in pub.MODELS:
+            name = f"FlowIO_Nextion_{model}-7.0.0.tft"
+            for rel in (f"nextion/releases/7.0.0/{name}", f"binary/{name}"):
+                path = self.root / rel
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(data + model.encode("ascii"))
+            full = self.root / "binary" / name
+            entries.append({
+                "version": "7.0.0", "display_compatibility": model,
+                "path": name, "size": full.stat().st_size,
+                "sha256": hashlib.sha256(full.read_bytes()).hexdigest(),
+            })
+        (self.root / "binary/manifest.json").write_text(
+            json.dumps({"artifacts": {"nextion": entries}}), encoding="utf-8")
+
+    def _change_checked_files(self) -> None:
+        model = pub.HMI_MODELS[0]
+        hmi = tracking.hmi_path(self.root, model)
+        hmi.write_bytes(hmi.read_bytes() + b"EDITOR_CHANGE")
+        source = tracking.source_path(self.root, model) / "pages"
+        source.mkdir(exist_ok=True)
+        (source / "pageHome.nx").write_text("on pageHome.load:\n", encoding="utf-8")
+        tracking.write(self.root, model)
+        self._write_tfts(b"NEW-NATIVE-TFT" * 1000)
+
+    def test_only_checked_nextion_files_are_pushed(self):
+        self._change_checked_files()
+        firmware = self.root / "src/firmware.cpp"
+        firmware.write_text("// staged but unrelated\n", encoding="utf-8")
+        git(self.root, "add", "src/firmware.cpp")
+        published = pub.publish(self.root)
+        self.assertTrue(published)
+        files = git(self.root, "show", "--format=", "--name-only", "HEAD").splitlines()
+        self.assertTrue(any(x.endswith(".HMI") for x in files))
+        self.assertTrue(any(x.endswith(".tft") for x in files))
+        self.assertTrue(any(x.endswith("pageHome.nx") for x in files))
+        self.assertTrue(any(x.endswith("editor-sync.json") for x in files))
+        self.assertNotIn("src/firmware.cpp", files)
+        self.assertEqual(git(self.root, "rev-parse", "origin/dev"),
+                         git(self.root, "rev-parse", "HEAD"))
+        self.assertEqual(git(self.root, "diff", "--cached", "--name-only"),
+                         "src/firmware.cpp")
+
+    def test_noop_does_not_create_commit_or_contact_remote(self):
+        self._change_checked_files()
+        pub.publish(self.root)
+        head = git(self.root, "rev-parse", "HEAD")
+        with mock.patch.object(pub, "_git", wraps=pub._git) as call:
+            self.assertIsNone(pub.publish(self.root))
+            self.assertFalse(any(args[1][0] == "push" for args in call.call_args_list))
+        self.assertEqual(git(self.root, "rev-parse", "HEAD"), head)
+
+    def test_failed_push_keeps_local_commit_and_can_retry(self):
+        self._change_checked_files()
+        git(self.root, "remote", "set-url", "origin", str(self.base / "not-found.git"))
+        with self.assertRaisesRegex(pub.PublicationError, "commit local"):
+            pub.publish(self.root)
+        local_head = git(self.root, "rev-parse", "HEAD")
+        self.assertEqual(git(self.root, "log", "-1", "--format=%s"), pub.AUTO_SUBJECT)
+        git(self.root, "remote", "set-url", "origin", str(self.remote))
+        result = pub.publish(self.root)
+        self.assertEqual(result, local_head[:7])
+        self.assertEqual(git(self.root, "rev-parse", "origin/dev"), local_head)
+
+    def test_verify_blocks_corrupted_tft_without_git_mutation(self):
+        self._change_checked_files()
+        path = self.root / "binary/FlowIO_Nextion_NX8048P070_011-7.0.0.tft"
+        path.write_bytes(path.read_bytes() + b"invalid")
+        head = git(self.root, "rev-parse", "HEAD")
+        with self.assertRaisesRegex(pub.PublicationError, "SHA-256"):
+            pub.publish(self.root)
+        self.assertEqual(git(self.root, "rev-parse", "HEAD"), head)
+
+    def test_wrong_origin_rejected_without_commit(self):
+        self._change_checked_files()
+        with mock.patch.object(pub, "_github_origin", return_value=False):
+            with self.assertRaisesRegex(pub.PublicationError, "origin"):
+                pub.publish(self.root)
+        self.assertEqual(git(self.root, "log", "-1", "--format=%s"),
+                         "initial baseline")
+
+    def test_expected_github_origins_and_failure_messages(self):
+        self.assertTrue(pub._github_origin("git@github.com:stephdust/Flow.io-Waveshare.git"))
+        self.assertTrue(pub._github_origin(
+            "https://github.com/stephdust/Flow.io-Waveshare"))
+        self.assertTrue(pub._github_origin(
+            "ssh://git@github.com/stephdust/Flow.io-Waveshare.git"))
+        self.assertFalse(pub._github_origin(
+            "https://github.com/christophebelmont/Flow.io-Waveshare.git"))
+        self.assertIn("réseau", pub._failure_hint("Could not resolve host github.com"))
+        self.assertIn("Authentification", pub._failure_hint("Authentication failed"))
+        self.assertIn("branche GitHub", pub._failure_hint("non-fast-forward"))
+        self.assertNotIn("secret", pub._redact("https://secret@github.com/owner/repo"))
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
