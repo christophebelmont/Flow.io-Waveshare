@@ -5232,13 +5232,19 @@
             new URL(remoteDisplayOtaUrl(remoteNextionIp)).origin !== monitor.origin) {
           throw new Error('RemoteDisplay déconnecté ou manifeste modifié');
         }
-        // Never reflash a newer peer because its iframe was blocked.
-        // splitUpgradeVersionStamp already strips legacy double quotes.
-        if (current && current !== '-' && current !== '0.7.2') {
-          throw new Error('Canal OTA indisponible : firmware distant non reconnu comme 0.7.2 (' + current + ')');
+        // Keep the validated 0.7.2 migration and recover installed 0.7.3
+        // peers only BEFORE the native iframe starts a firmware upload.
+        // Protect against downgrades; the S3 additionally verifies SHA-256
+        // and checks the authenticated UDP peer before any HTTP firmware POST.
+        if (current && current !== '-' &&
+            (!/^\d+\.\d+\.\d+$/.test(current) ||
+             compareFirmwareVersions(current, '0.7.2') < 0 ||
+             compareFirmwareVersions(String(release.version), current) < 0)) {
+          throw new Error('Relais OTA refusé : firmware distant non reconnu ou destination plus ancienne (' + current + ')');
         }
         monitor.status.textContent =
-          'Migration automatique 0.7.2 : téléchargement HTTP par Flow.io puis vérification SHA-256…';
+          'Relais OTA par Flow.io : téléchargement HTTP puis vérification SHA-256' +
+          (monitor.fallbackReason ? ' (canal natif : ' + String(monitor.fallbackReason).slice(0, 100) + ')' : '') + '…';
         const params = new URLSearchParams({
           filename: String(release.artifact.path),
           size: String(release.artifact.size),
@@ -5360,9 +5366,9 @@
       }
     }
 
-    // Do not wait indefinitely if the browser blocks the paired iframe.
-    // 0.7.2 migration requires a verified local .bin and an authenticated
-    // pre-existing upload bridge; this does not add CORS to the release host.
+    // Do not wait indefinitely if an embedded firmware iframe is blocked.
+    // A validated S3 relay can recover BEFORE the remote Flash transfer
+    // starts; never auto-retry a partial or failed native transfer.
     function handleRemoteOtaHandshakeTimeout(monitor) {
       if (!monitor || monitor.mode !== 'firmware' ||
           remoteOtaMonitor !== monitor || monitor.downloadStarted ||
@@ -5377,8 +5383,8 @@
         return;
       }
       monitor.handshakeFailed = true;
-      // Original 0.7.2 cannot send "ready". The Flow.io S3 is the
-      // migration relay, so no browser-local .bin and no CORS are needed.
+      // The S3 uses the UDP-authenticated peer IP and validates the OTA hash.
+      monitor.fallbackReason = 'delai_de_connexion_canal_natif';
       void startLegacyRemoteFirmwareTransfer(monitor);
     }
 
@@ -5402,6 +5408,17 @@
         if (phase === 'ready' && monitor.downloadStarted) return;
         if (phase === 'error' && !monitor.downloadStarted) {
           monitor.handshakeFailed = true;
+          // The remote denied the embedded HTTP bridge before any native
+          // pull request, so no Flash write started. Fall back only if the
+          // authenticated UDP peer is still the exact same RemoteDisplay.
+          // An error AFTER the native pull begins must NEVER auto-retry.
+          if (monitor.mode === 'firmware' && remoteDisplayReady() &&
+              new URL(remoteDisplayOtaUrl(remoteNextionIp)).origin === monitor.origin) {
+            monitor.fallbackReason = typeof data.error === 'string' && data.error
+              ? data.error.slice(0, 100) : 'canal_http_refuse_avant_transfert';
+            void startLegacyRemoteFirmwareTransfer(monitor);
+            return;
+          }
         }
       }
       if (phase === 'upload') {
@@ -5598,7 +5615,8 @@
       remoteOtaMonitor = {
         panel, frame, origin: url.origin, channel, meter, percent, status, close,
         mode, entry: remoteFw, downloadStarted: false, bridgeSupported: false,
-        handshakeTimer: null, handshakeFailed: false, finished: false
+        handshakeTimer: null, handshakeFailed: false, finished: false,
+        fallbackReason: ''
       };
       close.addEventListener('click', () => {
         if (close.disabled) return;

@@ -65,6 +65,12 @@ assert '"remote_nextion_ip"' in (
 assert "frame.setAttribute('loading', 'eager')" in controller
 assert "handleRemoteOtaHandshakeTimeout(pendingMonitor)" in controller
 assert "startLegacyRemoteFirmwareTransfer(monitor)" in controller
+assert "monitor.fallbackReason" in controller
+assert "canal_http_refuse_avant_transfert" in controller
+assert "compareFirmwareVersions(String(release.version), current) < 0" in controller
+assert 'relayRemoteOta("error", 0, 0, reason)' in remote
+assert "flowio_parent_origin_not_paired" in remote
+assert "remote_metadata_unavailable" in remote
 assert "command: 'upload-file'" not in controller
 assert "phase === 'ready' && monitor.downloadStarted" in controller
 assert "waitForRemoteOtaReboot" in remote

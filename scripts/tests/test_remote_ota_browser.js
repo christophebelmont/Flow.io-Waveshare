@@ -65,7 +65,31 @@ context.onStatus({...eventFor(outsider,'ready',{auto_pull_v1:true}),
 context.onStatus({...eventFor(outsider,'ready',{auto_pull_v1:true}),
   data:{...eventFor(outsider,'ready').data,channel:'b'.repeat(32)}});
 context.onStatus({...eventFor(outsider,'ready',{auto_pull_v1:true}),source:{}});
+context.onStatus({...eventFor(outsider,'error',{error:'flowio_parent_origin_not_paired'}),
+  origin:'http://192.168.1.103'});
 assert.equal(outsider.downloadStarted,false,'cross-origin and cross-channel rejected');
+assert.equal(legacy.length,0,'untrusted error events cannot start a relay');
+
+const deniedModernBridge=monitor();
+context.remoteOtaMonitor=deniedModernBridge;
+context.onStatus(eventFor(deniedModernBridge,'error',
+  {error:'flowio_parent_origin_not_paired'}));
+assert.equal(deniedModernBridge.handshakeFailed,true,
+  'a paired iframe refusal is handled before native pull');
+assert.equal(deniedModernBridge.fallbackReason,'flowio_parent_origin_not_paired');
+assert.equal(legacy.pop(),deniedModernBridge,
+  '0.7.3 can recover through Flow.io if no Flash transfer started');
+context.onStatus(eventFor(deniedModernBridge,'ready',
+  {auto_pull_v1:true,auto_upload_v1:true}));
+assert.equal(starts.length,0,'late ready cannot launch concurrent OTA');
+
+const nativeFailed=monitor();
+nativeFailed.downloadStarted=true;
+context.remoteOtaMonitor=nativeFailed;
+context.onStatus(eventFor(nativeFailed,'error',{error:'firmware_flash_write_failed'}));
+assert.equal(legacy.length,0,'never start a second Flash upload after native pull began');
+assert.equal(nativeFailed.finished,true,'native failure is surfaced, not retried');
+assert.match(nativeFailed.status.textContent,/firmware_flash_write_failed/);
 
 const original072=monitor();
 context.remoteOtaMonitor=original072;
@@ -129,9 +153,10 @@ const states=[
   {ok:true,stage:'confirming',sent:4096,total:4096},
   {ok:true,stage:'done',sent:4096,total:4096}
 ];
-const release={url:relay.entry.url,artifact:{
+const release={url:relay.entry.url,version:'0.7.3',artifact:{
   path:'FlowIO_RemoteDisplay_ESP32-0.7.3.bin',size:4096,sha256:'a'.repeat(64)
 }};
+let installedFirmwareVersion=installedLegacyVersion;
 const relayContext=vm.createContext({
   remoteOtaMonitor:relay,
   remoteNextionIp:'192.168.1.180',
@@ -139,7 +164,12 @@ const relayContext=vm.createContext({
   remoteDisplayOtaUrl:(ip)=>'http://' + ip + '/',
   verifiedRemoteFirmwareEntry:()=>release,
   upgradeManifestState:{manifest:{},manifestUrl:release.url},
-  currentUpgradeVersionForComponent:()=>({version:installedLegacyVersion}),
+  currentUpgradeVersionForComponent:()=>({version:installedFirmwareVersion}),
+  compareFirmwareVersions:(a,b)=>{
+    const x=String(a).split('.').map(Number), y=String(b).split('.').map(Number);
+    for(let i=0;i<3;i++){if(x[i]!==y[i]) return x[i]>y[i]?1:-1}
+    return 0;
+  },
   tr:(_k,fallback)=>fallback,
   URL,URLSearchParams,Number,String,Promise,
   setTimeout:(callback)=>{callback();return 1;},
@@ -166,7 +196,36 @@ vm.runInContext(automatic+'\nthis.startLegacy=startLegacyRemoteFirmwareTransfer;
   assert.equal(relay.meter.value,100,'100% only after confirmed firmware');
   assert.equal(relay.finished,true);
   assert.match(relay.status.textContent,/confirmé par UDP/);
+  assert.equal(legacy.length,0,'only selected bridge timeouts/errors start S3 relay');
   console.log('PASS: original 0.7.2 automated through Flow.io without release server changes');
+
+  // Native 0.7.3 can be refused by the embedded iframe BEFORE the pull starts
+  // (e.g. Flow.io accessed by a hostname rather than its UDP-paired IP).
+  // The same version, newer build must still migrate by the verified S3 relay.
+  installedFirmwareVersion='0.7.3';
+  const nativePeerRecovery=monitor();
+  nativePeerRecovery.fallbackReason='flowio_parent_origin_not_paired';
+  relayContext.remoteOtaMonitor=nativePeerRecovery;
+  calls.length=0;
+  states.push({ok:true,stage:'uploading',sent:4096,total:4096},
+    {ok:true,stage:'done',sent:4096,total:4096});
+  await relayContext.startLegacy(nativePeerRecovery);
+  assert.equal(calls[0].url,'/api/upgrade/remote-legacy/start',
+    '0.7.3 same-version build update uses the safe S3 relay');
+  assert.equal(nativePeerRecovery.finished,true);
+  assert.equal(nativePeerRecovery.meter.value,100);
+  assert.match(nativePeerRecovery.status.textContent,/confirmé par UDP/);
+  console.log('PASS: 0.7.3 -> 0.7.3 new-build recovery before native Flash begins');
+
+  // A higher installed semantic version must never be downgraded by fallback.
+  installedFirmwareVersion='0.7.4';
+  const newerPeer=monitor();
+  relayContext.remoteOtaMonitor=newerPeer;
+  calls.length=0;
+  await relayContext.startLegacy(newerPeer);
+  assert.equal(calls.length,0,'no S3 request for a downgrade');
+  assert.match(newerPeer.status.textContent,/Relais OTA refusé/);
+  console.log('PASS: no automatic downgrade, no duplicate Flash after native error');
 })().catch(err=>{console.error(err);process.exitCode=1;});
 
 assert.match(app,/if \(!monitor\.pullSupported\)\s*\{[\s\S]*?void startLegacyRemoteFirmwareTransfer\(monitor\)/);
@@ -177,6 +236,8 @@ assert.doesNotMatch(app,/function installLegacyRemoteFirmware/);
 assert.match(remote,/data\.command !== "pull-url"/);
 assert.match(remote,/auto_pull_v1: flowioOtaMode === "1"/);
 assert.match(remote,/trustedFlowioParent\(\)/);
+assert.match(remote,/relayRemoteOta\("error", 0, 0, reason\)/);
+assert.match(app,/flowio_parent_origin_not_paired|canal_http_refuse_avant_transfert/);
 assert.match(remoteHttp,/Update\.write\(portalFileBuf_, \(size_t\)bytesRead\)/);
 assert.match(remoteHttp,/handleFirmwarePull_\(/);
 console.log('PASS: native 0.7.3 pull unchanged; trust boundary and progress checks');

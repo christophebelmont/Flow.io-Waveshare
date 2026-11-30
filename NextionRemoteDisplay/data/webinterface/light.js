@@ -378,11 +378,13 @@ async function refreshWifiScan(trigger) {
 }
 
 async function loadAll() {
+  let metadataLoaded = false;
   try {
     const meta = await json("/api/web/meta");
     applyBrand(meta);
     applyCapabilities(meta);
     $("subtitle").textContent = "Configuration Initiale - " + (meta.firmware_version || "flow.io");
+    metadataLoaded = true;
   } catch (err) {
     status("Meta indisponible");
   }
@@ -392,8 +394,15 @@ async function loadAll() {
       ? "Mise à jour du Nextion relié au RemoteDisplay"
       : "Mise à jour du firmware distant");
     if (flowioOtaMode === "1" && !trustedFlowioParent()) {
-      status("Connexion Flow.io non autorisée : IP UDP non appairée.");
-      relayRemoteOta("error");
+      // The old implementation sent an empty error, making Flow.io show
+      // "mise à jour refusée" at 0% without explaining whether metadata or
+      // the authenticated UDP parent origin failed. Never grant access
+      // without a matched paired IP; only improve the diagnostics.
+      const reason = metadataLoaded
+        ? "flowio_parent_origin_not_paired"
+        : "remote_metadata_unavailable";
+      status("Canal OTA refusé : " + reason);
+      relayRemoteOta("error", 0, 0, reason);
       return;
     }
     relayRemoteOta("ready");
