@@ -90,6 +90,8 @@
     let nextionDisplayDetected = false;
     let nextionDisplayRemote = false;
     let remoteNextionConnected = false;
+    let remoteNextionEnabled = false;
+    let remoteNextionIp = '';
     let nextionDisplayModel = '';
     let nextionDisplayCompatibility = '';
     let localUptimeMs = 0;
@@ -1067,6 +1069,9 @@
         nextionDisplayDetected = nextionDisplayPresent || nextionDisplayRemote
           || data.nextion_display_version_detected === true;
         remoteNextionConnected = data.remote_nextion_connected === true;
+        remoteNextionEnabled = data.remote_nextion_enabled === true;
+        remoteNextionIp = remoteNextionEnabled && remoteNextionConnected
+          ? String(data.remote_nextion_ip || '').trim() : '';
         nextionDisplayModel = String(data.nextion_display_model || '').trim();
         nextionDisplayCompatibility = String(data.nextion_display_compatibility || '').trim();
         localUptimeMs = Number(data.upms) || 0;
@@ -2733,6 +2738,13 @@
         subtitle: 'Unknown',
         icon: 'display_settings',
         tone: 'orange'
+      },
+      {
+        key: 'remote-display',
+        title: 'RemoteDisplay',
+        subtitle: 'ESP32 distant',
+        icon: 'devices',
+        tone: 'green'
       }
     ];
 
@@ -4759,11 +4771,44 @@
       return splitUpgradeVersionStamp(firmware && firmware !== '-' ? firmware : '-', '');
     }
 
+    // The remote ESP32 has its OWN HTTP server. Do not send its binary to
+    // Flow.io's /fwupdate/* endpoints or attempt a cross-origin XHR upload.
+    // The remote portal performs the OTA via same-origin POST on its own IP.
+    function remoteDisplayOtaUrl(ip) {
+      const raw = String(ip || '').trim();
+      if (!/^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$/.test(raw)) return '';
+      const parts = raw.split('.').map((part) => Number(part));
+      if (parts.some((n, i) => !Number.isInteger(n) || n > 255 || String(n) !== raw.split('.')[i])
+          || parts[0] === 0 || parts[0] === 127 || parts[0] >= 224) return '';
+      return 'http://' + parts.join('.') + '/';
+    }
+
     function buildUpgradeComponentRows() {
       const manifest = upgradeManifestState && upgradeManifestState.manifest;
       const manifestUrl = upgradeManifestState && upgradeManifestState.manifestUrl;
       const hasManifest = !!(manifest && typeof manifest === 'object');
-      return upgradeComponentDefs.map((def) => {
+      return upgradeComponentDefs
+        .filter((def) => def.key !== 'remote-display' || remoteNextionEnabled)
+        .map((def) => {
+        if (def.key === 'remote-display') {
+          const portalUrl = remoteNextionConnected ? remoteDisplayOtaUrl(remoteNextionIp) : '';
+          const ipLabel = portalUrl ? remoteNextionIp : '-';
+          return Object.assign({}, def, {
+            subtitle: tr('updates.remote.subtitle', 'ESP32 distant · IP {ip}')
+              .replace('{ip}', ipLabel),
+            current: { version: '-', build: '-' },
+            available: { version: '-', build: '-' },
+            updateAvailable: false,
+            statusKnown: true,
+            statusMessage: portalUrl
+              ? tr('updates.remote.ready', 'Interface OTA sur {ip}').replace('{ip}', ipLabel)
+              : tr('updates.remote.offline', 'En attente de connexion du RemoteDisplay'),
+            unavailable: !portalUrl,
+            actionDisabled: !portalUrl,
+            remotePortalUrl: portalUrl,
+            entry: null
+          });
+        }
         const current = currentUpgradeVersionForComponent(def.key);
         const latest = latestUpgradeEntryForComponent(def.key, manifest, manifestUrl);
         // A responsive HMI or a readable application version is NOT proof
@@ -4859,7 +4904,9 @@
     function createUpgradeStatusBadge(row) {
       if (!row || !row.statusKnown) return null;
       const badge = document.createElement('span');
-      badge.className = 'update-status-badge ' + (row.statusMessage
+      badge.className = 'update-status-badge ' + (row.key === 'remote-display'
+        ? (row.remotePortalUrl ? 'is-available' : 'is-unavailable')
+        : row.statusMessage
         ? 'is-unavailable'
         : (row.unavailable
         ? 'is-unavailable'
@@ -4871,6 +4918,31 @@
     function createUpgradeActionControl(row) {
       const control = document.createElement('div');
       control.className = 'update-action-control';
+      // All firmware bytes go directly from the browser into the remote ESP32.
+      // An embedded same-origin remote portal relays display-only progress via
+      // postMessage, without adding network polling during the OTA upload.
+      if (row && row.key === 'remote-display') {
+        const ready = !!row.remotePortalUrl;
+        const action = document.createElement('button');
+        action.type = 'button';
+        action.className = 'update-action-btn';
+        action.disabled = !ready;
+        const icon = document.createElement('span');
+        icon.className = 'ui-msr';
+        icon.setAttribute('aria-hidden', 'true');
+        icon.textContent = 'system_update_alt';
+        const label = document.createElement('span');
+        label.textContent = tr('updates.remote.open', 'Ouvrir OTA RemoteDisplay');
+        action.appendChild(icon);
+        action.appendChild(label);
+        action.title = ready
+          ? tr('updates.remote.openHint', 'Ouvrir le serveur de mise à jour de l’ESP32 sur {ip}')
+              .replace('{ip}', remoteNextionIp)
+          : tr('updates.remote.offline', 'En attente de connexion du RemoteDisplay');
+        if (ready) bindClickAction(action, () => openRemoteDisplayOtaMonitor(row.remotePortalUrl));
+        control.appendChild(action);
+        return control;
+      }
       let selectedEntry = row && row.entry;
 
       if (row && row.recoveryRequired && row.recoveryEntries.length > 0) {
@@ -4977,6 +5049,140 @@
         upgradeTableBody.appendChild(trEl);
       });
     }
+
+    // Remote OTA monitor is entirely browser-side. It does NOT make a cross-IP
+    // fetch or forward firmware through the Waveshare. The iframe serves the
+    // remote's native uploader and posts its real upload byte counter locally.
+    let remoteOtaMonitor = null;
+
+    function remoteOtaNonce() {
+      const bytes = new Uint8Array(16);
+      window.crypto.getRandomValues(bytes);
+      return Array.from(bytes, (part) => part.toString(16).padStart(2, '0')).join('');
+    }
+
+    function onRemoteOtaProgressMessage(event) {
+      const monitor = remoteOtaMonitor;
+      if (!monitor || !monitor.frame || event.source !== monitor.frame.contentWindow
+          || event.origin !== monitor.origin) return;
+      const data = event.data;
+      if (!data || data.protocol !== 'flowio-remote-ota-v1'
+          || data.channel !== monitor.channel) return;
+      const phase = String(data.phase || '');
+      if (!['ready', 'upload', 'accepted', 'reconnect', 'complete', 'unverified', 'error'].includes(phase)) return;
+      if (phase === 'upload') {
+        const sent = Number(data.sent);
+        const total = Number(data.total);
+        if (!Number.isFinite(sent) || !Number.isFinite(total)
+            || sent < 0 || total <= 0 || sent > total) return;
+        const percent = Math.floor(sent * 100 / total);
+        monitor.meter.value = Math.max(monitor.meter.value, percent);
+        monitor.percent.textContent = monitor.meter.value + '%';
+        monitor.status.textContent = tr('updates.remote.uploading',
+          'Transfert réel : {sent} / {total} octets')
+          .replace('{sent}', sent.toLocaleString())
+          .replace('{total}', total.toLocaleString());
+      } else {
+        const labels = {
+          ready: tr('updates.remote.selectBin', 'Sélectionnez le firmware .bin du RemoteDisplay.'),
+          accepted: tr('updates.remote.accepted', 'Firmware accepté par le RemoteDisplay. Redémarrage en cours.'),
+          reconnect: tr('updates.remote.reconnect', 'Attente du nouveau démarrage de l’ESP32 distant.'),
+          complete: tr('updates.remote.complete', 'Redémarrage du RemoteDisplay confirmé.'),
+          unverified: tr('updates.remote.unverified',
+            'Le firmware a été accepté, mais le nouveau démarrage n’a pas pu être confirmé.'),
+          error: tr('updates.remote.failed', 'Mise à jour distante interrompue ou refusée.')
+        };
+        monitor.status.textContent = labels[phase];
+        if (phase === 'accepted' || phase === 'reconnect') {
+          monitor.meter.value = Math.max(monitor.meter.value, 100);
+          monitor.percent.textContent = tr('updates.remote.sent', '100 % transféré');
+        }
+        if (phase === 'complete' || phase === 'unverified' || phase === 'error') {
+          monitor.close.disabled = false;
+        }
+      }
+      if (phase === 'upload' || phase === 'accepted' || phase === 'reconnect') {
+        monitor.close.disabled = true; // never close the active uploader accidentally
+      }
+    }
+
+    function openRemoteDisplayOtaMonitor(remoteUrl) {
+      const url = new URL(remoteUrl, window.location.href);
+      if (url.protocol !== 'http:' || url.username || url.password
+          || !remoteDisplayOtaUrl(url.hostname)
+          || url.origin === window.location.origin) return;
+      if (remoteOtaMonitor && remoteOtaMonitor.frame.isConnected) {
+        remoteOtaMonitor.frame.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        return;
+      }
+      if (!upgradeTableBody) return;
+      const table = upgradeTableBody.closest('table');
+      if (!table || !table.parentElement) return;
+      const panel = document.createElement('section');
+      panel.className = 'remote-ota-monitor';
+      const header = document.createElement('div');
+      header.className = 'remote-ota-monitor-head';
+      const heading = document.createElement('strong');
+      heading.textContent = tr('updates.remote.heading', 'Mise à jour du RemoteDisplay · {ip}')
+        .replace('{ip}', url.hostname);
+      const close = document.createElement('button');
+      close.type = 'button';
+      close.className = 'btn-tonal';
+      close.textContent = tr('updates.dismiss', 'Fermer');
+      header.appendChild(heading);
+      header.appendChild(close);
+      const status = document.createElement('p');
+      status.setAttribute('role', 'status');
+      status.textContent = tr('updates.remote.selectBin', 'Sélectionnez le firmware .bin du RemoteDisplay.');
+      const progressWrap = document.createElement('div');
+      progressWrap.className = 'remote-ota-meter';
+      const meter = document.createElement('progress');
+      meter.max = 100;
+      meter.value = 0;
+      const percent = document.createElement('span');
+      percent.textContent = '0%';
+      progressWrap.appendChild(meter);
+      progressWrap.appendChild(percent);
+      const note = document.createElement('p');
+      note.className = 'remote-ota-note';
+      note.textContent = tr('updates.remote.note',
+        'Pourcentage des octets transmis, pas de l’écriture Flash. Aucun sondage réseau pendant le transfert.');
+      const frame = document.createElement('iframe');
+      frame.className = 'remote-ota-iframe';
+      frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-modals');
+      frame.setAttribute('referrerpolicy', 'no-referrer');
+      frame.title = tr('updates.remote.portalTitle', 'Interface firmware du RemoteDisplay');
+      const fallback = document.createElement('a');
+      fallback.href = url.href;
+      fallback.target = '_blank';
+      fallback.rel = 'noopener noreferrer';
+      fallback.textContent = tr('updates.remote.openSeparate', 'Ouvrir l’interface distante dans un nouvel onglet');
+      panel.appendChild(header);
+      panel.appendChild(status);
+      panel.appendChild(progressWrap);
+      panel.appendChild(note);
+      panel.appendChild(frame);
+      panel.appendChild(fallback);
+      table.insertAdjacentElement('afterend', panel);
+      const channel = remoteOtaNonce();
+      remoteOtaMonitor = { panel, frame, origin: url.origin, channel, meter, percent, status, close };
+      close.addEventListener('click', () => {
+        if (close.disabled) return;
+        frame.src = 'about:blank';
+        panel.remove();
+        if (remoteOtaMonitor && remoteOtaMonitor.panel === panel) remoteOtaMonitor = null;
+      });
+      const target = new URL(url.href);
+      target.searchParams.set('flowio_ota_embed', '1');
+      target.hash = new URLSearchParams({
+        parent_origin: window.location.origin,
+        channel
+      }).toString();
+      frame.src = target.href;
+      frame.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+
+    window.addEventListener('message', onRemoteOtaProgressMessage);
 
     function renderUpgradeCatalog(options) {
       const rows = buildUpgradeComponentRows();

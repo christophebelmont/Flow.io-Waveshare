@@ -2789,6 +2789,16 @@ bool HMIModule::getRemoteDisplayStatus_(bool* enabled, bool* connected, uint8_t*
     return true;
 }
 
+bool HMIModule::getRemoteDisplayIp_(char* out, size_t outLen) const
+{
+    if (!out || outLen == 0U) return false;
+    out[0] = '\0';
+    // Never use the Waveshare's own IP as the remote ESP32 update destination.
+    if (!cfgData_.remoteUdpEnabled || driver_ != static_cast<const IHmiDriver*>(&remoteUdp_)
+        || !remoteUdpServer_) return false;
+    return remoteUdpServer_->copyAuthenticatedRemoteIp(out, outLen);
+}
+
 void HMIModule::updateNextionMotionWake_(uint32_t nowMs)
 {
     if (!driverReady_ || driver_ != static_cast<IHmiDriver*>(&nextion_)) return;

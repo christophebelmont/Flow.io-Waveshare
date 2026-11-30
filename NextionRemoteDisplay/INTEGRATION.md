@@ -165,3 +165,45 @@ The HMI protocol, model identification, 6.0.0/7.0.0 branches, UDP v7
 wire ABI, OTA paths and manifests have **not** changed in this proposal.
 Validation: `python scripts/tests/test_shared_core_contract.py`, followed
 by both firmware compiles, v6/v7 HMI regression checks and OTA verification.
+
+
+## OTA RemoteDisplay accessible from the Flow.io Updates page
+
+When `hmi/nextion_udp/enabled` is active, Flow.io shows a dedicated
+**RemoteDisplay** update row. It obtains the remote unit's current IPv4 address
+from an accepted, live HMI UDP `Hello`, not from the controller's local IP.
+A disconnected remote stays visible but the update button remains disabled.
+
+The button opens the embedded **remote ESP32's own Web updater**.
+The browser uploads a `.bin` directly to
+`http://<remote-ip>/api/system/firmware`; firmware bytes are never
+proxied through the Waveshare, its `/fwupdate/` endpoint, or UDP.
+
+**Traffic-independent monitoring design:** during the upload, the remote page
+sends the browser's real `XMLHttpRequest.upload` byte counters to the parent
+Flow.io page using origin- and channel-checked `window.postMessage`. This is
+in-browser communication and generates **no additional Ethernet/Wi-Fi polling
+or UDP packets**. The displayed percentage is the fraction of **bytes sent**,
+not a fabricated Flash-write percentage. Congestion may slow the real upload,
+but it cannot make the progress monitor fabricate advancement.
+
+Only **after** the RemoteDisplay HTTP server has acknowledged `Update.end`
+with HTTP 202 does the embedded portal request a small
+`/api/web/meta` response every five seconds to look for a **changed
+`boot_id`**. A new boot ID confirms a restart; an old firmware version with
+no `boot_id` yields a clear "not verified" result rather than a false
+success. Requests have a short timeout and are capped, and are not made while
+Flashing/uploading. Congestion tolerance is 30 seconds idle / 10 minutes
+total, with a matching browser timeout.
+
+Security and fallback: the embedded frame runs at the remote IP (separate
+origin), the bridge accepts only the expected frame source, remote origin and
+random per-session channel, and the frame uses sandbox restrictions.
+There is an alternative `noopener` link to the remote interface if framing
+is blocked. Flow.io's local and Nextion OTA sessions remain independent.
+Do not replace the real byte counters with timers or progress guesses.
+
+Validation: `python scripts/tests/test_remote_ota_network_light.py`,
+the browser VM test `scripts/tests/test_remote_ota_browser.js`,
+then `pio run -e all` and the real remote OTA/UDP reconnection check.
+

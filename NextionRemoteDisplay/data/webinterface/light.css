@@ -14,6 +14,15 @@
   --btnText: #FFFFFF;
 }
 * { box-sizing: border-box; }
+/* Embedded from Flow.io's OTA screen: show only the RemoteDisplay firmware
+   uploader. The browser still posts the binary directly to this ESP32. */
+body.flowio-ota-embed{background:transparent;min-height:0;}
+body.flowio-ota-embed .topbar,
+body.flowio-ota-embed #status,
+body.flowio-ota-embed main>.box:not(#firmwareBox){display:none!important;}
+body.flowio-ota-embed main{padding:0;max-width:none;}
+body.flowio-ota-embed #firmwareBox:not(.hidden){margin:0;box-shadow:none;border:0;padding:12px;}
+
 body {
   margin: 0;
   min-height: 100vh;

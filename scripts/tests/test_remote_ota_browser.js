@@ -1,0 +1,104 @@
+/* Browser-free functional tests for cross-IP OTA telemetry (no network). */
+'use strict';
+const fs = require('node:fs');
+const vm = require('node:vm');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+
+const root = path.resolve(__dirname, '../..');
+const app = fs.readFileSync(path.join(root, 'data/webinterface/app.js'), 'utf8');
+const remote = fs.readFileSync(path.join(root, 'NextionRemoteDisplay/data/webinterface/light.js'), 'utf8');
+
+function portion(text, first, last) {
+  const start = text.indexOf(first);
+  if (start < 0) throw new Error('Missing start: ' + first);
+  const end = text.indexOf(last, start);
+  if (end < 0) throw new Error('Missing end: ' + last);
+  return text.slice(start, end);
+}
+const ipv4Code = portion(app, '    function remoteDisplayOtaUrl(ip) {',
+  '    function buildUpgradeComponentRows() {');
+const ipCtx = vm.createContext({ URL });
+vm.runInContext(ipv4Code + '\nthis.makeUrl=remoteDisplayOtaUrl;', ipCtx);
+assert.equal(ipCtx.makeUrl('192.168.1.25'), 'http://192.168.1.25/');
+for (const ip of ['127.0.0.1', '0.0.0.0', '256.0.0.2',
+                  '192.168.1.007', 'https://192.168.1.5', 'not-an-ip']) {
+  assert.equal(ipCtx.makeUrl(ip), '', 'Rejected non-peer IP: ' + ip);
+}
+
+const iframeWindow = {};
+const monitor = {
+  frame: { contentWindow: iframeWindow },
+  origin: 'http://192.168.1.25',
+  channel: 'a'.repeat(32),
+  meter: { value: 0 },
+  percent: { textContent: '' },
+  status: { textContent: '' },
+  close: { disabled: false }
+};
+const hostCtx = vm.createContext({
+  remoteOtaMonitor: monitor,
+  tr: (key, fallback) => fallback,
+  Number, String
+});
+const handler = portion(app, '    function onRemoteOtaProgressMessage(event) {',
+  '    function openRemoteDisplayOtaMonitor(remoteUrl) {');
+vm.runInContext(handler + '\nthis.onStatus=onRemoteOtaProgressMessage;', hostCtx);
+const event = {
+  source: iframeWindow,
+  origin: monitor.origin,
+  data: {
+    protocol: 'flowio-remote-ota-v1',
+    channel: monitor.channel,
+    phase: 'upload',
+    sent: 17,
+    total: 100
+  }
+};
+hostCtx.onStatus(event);
+assert.equal(monitor.meter.value, 17);
+assert.equal(monitor.percent.textContent, '17%');
+assert.equal(monitor.close.disabled, true);
+hostCtx.onStatus({...event, origin: 'http://192.168.1.26',
+                  data: {...event.data, sent: 80}});
+assert.equal(monitor.meter.value, 17, 'reject wrong IP origin');
+hostCtx.onStatus({...event, data: {...event.data, channel: 'x'.repeat(32), sent: 80}});
+assert.equal(monitor.meter.value, 17, 'reject wrong channel');
+hostCtx.onStatus({...event, source: {}});
+assert.equal(monitor.meter.value, 17, 'reject wrong iframe window');
+hostCtx.onStatus({...event, data: {...event.data, sent: 100, total: 1000}});
+assert.equal(monitor.meter.value, 17, 'progress must remain monotonic');
+hostCtx.onStatus({...event, data: {...event.data, phase: 'accepted'}});
+assert.equal(monitor.meter.value, 100, 'HTTP 202 confirms all bytes received');
+assert.equal(monitor.close.disabled, true);
+hostCtx.onStatus({...event, data: {...event.data, phase: 'complete'}});
+assert.equal(monitor.close.disabled, false);
+
+const bridge = portion(remote, 'const $ = (id) => document.getElementById(id);',
+  'const ui = {');
+const sent = [];
+const remoteWindow = {
+  location: {
+    search: '?flowio_ota_embed=1',
+    hash: '#parent_origin=http%3A%2F%2F192.168.1.10&channel=' + monitor.channel
+  },
+  parent: { postMessage: (data, origin) => sent.push({ data, origin }) }
+};
+const bridgeCtx = vm.createContext({
+  window: remoteWindow,
+  document: { body: { classList: { add: (name) => {
+    assert.equal(name, 'flowio-ota-embed');
+  } } } },
+  URL, URLSearchParams, Uint8Array, Number, String, Promise,
+  setTimeout, clearTimeout
+});
+vm.runInContext(bridge + '\nthis.sendOta=relayRemoteOta;', bridgeCtx);
+bridgeCtx.sendOta('upload', 41, 90);
+assert.equal(sent.length, 1);
+assert.equal(sent[0].origin, 'http://192.168.1.10');
+assert.equal(sent[0].data.protocol, 'flowio-remote-ota-v1');
+assert.equal(sent[0].data.sent, 41);
+assert.equal(sent[0].data.total, 90);
+
+console.log('PASS: real-byte progress, peer-IP validation, origin/channel/source checks');
+console.log('PASS: embedded remote-to-parent telemetry without an HTTP request');

@@ -1,5 +1,73 @@
 const $ = (id) => document.getElementById(id);
 
+// Optional embedded OTA view launched inside the Flow.io Updates page. All
+// firmware bytes still POST directly to THIS ESP32 via same-origin HTTP.
+// Progress reaches the parent browser via postMessage, not Wi-Fi/UDP polling.
+const flowioOtaEmbedded = new URLSearchParams(window.location.search).get("flowio_ota_embed") === "1";
+const flowioRelayArgs = new URLSearchParams(window.location.hash.slice(1));
+const flowioRelayChannel = flowioOtaEmbedded ? String(flowioRelayArgs.get("channel") || "") : "";
+const flowioRelayOrigin = flowioOtaEmbedded ? String(flowioRelayArgs.get("parent_origin") || "") : "";
+let remoteBootId = null;
+
+function relayRemoteOta(phase, sent, total) {
+  if (!flowioOtaEmbedded || window.parent === window ||
+      !/^[a-f0-9]{32}$/.test(flowioRelayChannel)) return;
+  let origin;
+  try {
+    origin = new URL(flowioRelayOrigin);
+  } catch (err) {
+    return;
+  }
+  if (!["http:", "https:"].includes(origin.protocol) || origin.origin !== flowioRelayOrigin) return;
+  window.parent.postMessage({
+    protocol: "flowio-remote-ota-v1",
+    channel: flowioRelayChannel,
+    phase,
+    sent: Number(sent) || 0,
+    total: Number(total) || 0
+  }, origin.origin);
+}
+
+function remoteOtaSleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// Do not probe OTA status while firmware is being received/written. Once the
+// remote has accepted the firmware, do one tiny metadata read every 5 seconds.
+// Only a NEW boot_id positively confirms a reboot; delay and congestion do
+// not cause synthetic percentages or false "success".
+async function waitForRemoteOtaReboot(previousBootId, statusNode, button) {
+  relayRemoteOta("reconnect");
+  for (let attempt = 0; attempt < 30; attempt++) {
+    await remoteOtaSleep(attempt === 0 ? 3500 : 5000);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 3500);
+    try {
+      const response = await fetch("/api/web/meta", { cache: "no-store", signal: controller.signal });
+      if (!response.ok) continue;
+      const meta = await response.json();
+      const bootId = Number(meta.boot_id);
+      if (previousBootId !== null && Number.isSafeInteger(bootId) && bootId > 0
+          && bootId !== previousBootId) {
+        remoteBootId = bootId;
+        statusNode.textContent = "Redémarrage du RemoteDisplay confirmé.";
+        relayRemoteOta("complete");
+        button.disabled = false;
+        return;
+      }
+    } catch (err) {
+      // Expected while the remote ESP32 is restarting. No false failure.
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+  statusNode.textContent = "Firmware accepté ; nouveau démarrage non confirmé. Vérifiez le RemoteDisplay.";
+  relayRemoteOta("unverified");
+  button.disabled = false;
+}
+
+if (flowioOtaEmbedded) document.body.classList.add("flowio-ota-embed");
+
 const ui = {
   product: "flow.io",
   rebootAfterWifi: false,
@@ -50,6 +118,9 @@ function applyBrand(meta) {
 function applyCapabilities(meta) {
   ui.product = String((meta && meta.product_name) || ui.product);
   ui.rebootAfterWifi = !!(meta && meta.reboot_after_wifi_save);
+  const reportedBootId = Number(meta && meta.boot_id);
+  remoteBootId = Number.isSafeInteger(reportedBootId) && reportedBootId > 0
+    ? reportedBootId : null;
   const profile = String((meta && (meta.profile || meta.profile_name)) || "").toLowerCase();
   ui.isDisplay = ui.product === "Flow Connect Display" ||
     profile.indexOf("flowconnectdisplay") >= 0 ||
@@ -57,7 +128,7 @@ function applyCapabilities(meta) {
   $("firmwareBox").classList.toggle("hidden", !ui.isDisplay);
   $("nextionFirmwareBox").classList.toggle("hidden", !ui.isDisplay);
   $("webSerialBox").classList.toggle("hidden", !ui.isDisplay);
-  if (ui.isDisplay && !webSerial.started) {
+  if (ui.isDisplay && !webSerial.started && !flowioOtaEmbedded) {
     webSerial.started = true;
     pollWebSerial();
   }
@@ -289,6 +360,12 @@ async function loadAll() {
     status("Meta indisponible");
   }
 
+  if (flowioOtaEmbedded) {
+    status("Mise à jour du firmware distant");
+    relayRemoteOta("ready");
+    return; // No Wi-Fi credentials fetch, scan, or WebSerial in OTA embed mode.
+  }
+
   try {
     const wifi = await json("/api/wifi/config");
     $("wifiEnabled").checked = !!wifi.enabled;
@@ -341,17 +418,26 @@ function uploadFirmwareFile(options) {
   const button = $(options.buttonId);
   const progress = $(options.progressId);
   const request = new XMLHttpRequest();
+  const reportToFlowio = flowioOtaEmbedded && options.extension === ".bin";
+  const bootIdBeforeUpdate = remoteBootId;
+  let lastReportedPercent = -1;
   button.disabled = true;
   progress.value = 0;
   statusNode.textContent = "Envoi du firmware...";
   request.open("POST", options.endpoint);
   request.setRequestHeader("Content-Type", "application/octet-stream");
   if (options.extension === ".tft") request.setRequestHeader("X-Flowio-TFT-Name", file.name);
-  request.timeout = 180000;
+  request.timeout = 650000; // match the firmware receiver’s congestion-tolerant limit
   request.upload.onprogress = (event) => {
     if (!event.lengthComputable) return;
-    progress.value = Math.round((event.loaded / event.total) * 100);
-    statusNode.textContent = "Envoi du firmware : " + progress.value + "%";
+    progress.value = Math.floor((event.loaded / event.total) * 100);
+    statusNode.textContent = "Octets envoyés : " + event.loaded + " / " + event.total
+      + " (" + progress.value + "%)";
+    // Browser-local telemetry only, capped to at most 101 updates per upload.
+    if (reportToFlowio && progress.value > lastReportedPercent) {
+      lastReportedPercent = progress.value;
+      relayRemoteOta("upload", event.loaded, event.total);
+    }
   };
   request.onload = () => {
     let result = null;
@@ -359,20 +445,30 @@ function uploadFirmwareFile(options) {
     if (request.status === 202 && result && result.ok) {
       progress.value = 100;
       statusNode.textContent = options.successText;
+      if (reportToFlowio) {
+        relayRemoteOta("accepted");
+        // The server already completed Update.end(false) before HTTP 202.
+        // Confirm restart using a changed remote boot ID, independently of
+        // Wi-Fi congestion; never infer Flash success from 100% upload alone.
+        void waitForRemoteOtaReboot(bootIdBeforeUpdate, statusNode, button);
+      }
       return;
     }
     statusNode.textContent = result && result.error
       ? "Mise à jour refusée : " + result.error
       : (options.failureText || "Mise à jour refusée ou invalide (HTTP " + request.status + ").");
     button.disabled = false;
+    if (reportToFlowio) relayRemoteOta("error");
   };
   request.onerror = () => {
     statusNode.textContent = "Connexion interrompue. Vérifiez l’état de l’équipement avant de réessayer.";
     button.disabled = false;
+    if (reportToFlowio) relayRemoteOta("error");
   };
   request.ontimeout = () => {
     statusNode.textContent = "Délai d’envoi dépassé. Vérifiez l’état de l’équipement avant de réessayer.";
     button.disabled = false;
+    if (reportToFlowio) relayRemoteOta("error");
   };
   request.send(file);
 }

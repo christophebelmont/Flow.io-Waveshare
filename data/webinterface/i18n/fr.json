@@ -293,6 +293,11 @@
     "updates.table.available": "Version disponible",
     "updates.table.status": "Statut",
     "updates.table.action": "Action",
+    "updates.remote.subtitle": "ESP32 distant · IP {ip}",
+    "updates.remote.ready": "Interface OTA sur {ip}",
+    "updates.remote.offline": "RemoteDisplay déconnecté : attente de son adresse IP",
+    "updates.remote.open": "Ouvrir OTA RemoteDisplay",
+    "updates.remote.openHint": "Ouvrir la mise à jour du RemoteDisplay sur {ip} (autre adresse IP)",
     "updates.infoTitle": "Informations",
     "updates.infoLine1": "Les versions disponibles sont récupérées depuis le serveur de mises à jour.",
     "updates.infoLine2": "Assurez-vous d’avoir une connexion stable avant de lancer une mise à jour.",
@@ -796,6 +801,18 @@
     "cfg.counter.value.saveFailed": "Échec de l’enregistrement. Vérifiez la valeur avant de réessayer.",
     "cfg.counter.value.loadFailed": "Compteur indisponible. Rechargez la page après son activation.",
     "pool.card.ph.title": "Correction pH",
-    "pool.card.ph.note": "Choisir Désactivée, pH− ou pH+. La régulation fonctionne uniquement en Auto."
+    "pool.card.ph.note": "Choisir Désactivée, pH− ou pH+. La régulation fonctionne uniquement en Auto.",
+    "updates.remote.uploading": "Transfert réel : {sent} / {total} octets",
+    "updates.remote.selectBin": "Sélectionnez le firmware .bin du RemoteDisplay.",
+    "updates.remote.accepted": "Firmware accepté par le RemoteDisplay. Redémarrage en cours.",
+    "updates.remote.reconnect": "Attente du nouveau démarrage de l’ESP32 distant.",
+    "updates.remote.complete": "Redémarrage du RemoteDisplay confirmé.",
+    "updates.remote.unverified": "Firmware accepté, mais nouveau démarrage non confirmé. Vérifiez le RemoteDisplay.",
+    "updates.remote.failed": "Mise à jour distante interrompue ou refusée.",
+    "updates.remote.sent": "100 % transféré",
+    "updates.remote.heading": "Mise à jour du RemoteDisplay · {ip}",
+    "updates.remote.note": "Progression des octets transmis, pas de l’écriture Flash. Aucun sondage réseau pendant le transfert.",
+    "updates.remote.portalTitle": "Interface firmware du RemoteDisplay",
+    "updates.remote.openSeparate": "Ouvrir l’interface distante dans un nouvel onglet"
   }
 }

@@ -293,6 +293,11 @@
     "updates.table.available": "Available version",
     "updates.table.status": "Status",
     "updates.table.action": "Action",
+    "updates.remote.subtitle": "Remote ESP32 · IP {ip}",
+    "updates.remote.ready": "OTA interface at {ip}",
+    "updates.remote.offline": "RemoteDisplay disconnected: waiting for its IP address",
+    "updates.remote.open": "Open RemoteDisplay OTA",
+    "updates.remote.openHint": "Open RemoteDisplay updater at {ip} (separate IP address)",
     "updates.infoTitle": "Information",
     "updates.infoLine1": "Available versions are retrieved from the update server.",
     "updates.infoLine2": "Make sure the connection is stable before starting an update.",
@@ -796,6 +801,18 @@
     "cfg.counter.value.saveFailed": "Could not save the value. Check the count before trying again.",
     "cfg.counter.value.loadFailed": "Counter unavailable. Reload the page after enabling it.",
     "pool.card.ph.title": "pH correction",
-    "pool.card.ph.note": "Choose Disabled, pH− or pH+. Regulation runs only in Auto."
+    "pool.card.ph.note": "Choose Disabled, pH− or pH+. Regulation runs only in Auto.",
+    "updates.remote.uploading": "Actual transfer: {sent} / {total} bytes",
+    "updates.remote.selectBin": "Select the RemoteDisplay .bin firmware.",
+    "updates.remote.accepted": "RemoteDisplay accepted the firmware. Restarting.",
+    "updates.remote.reconnect": "Waiting for the remote ESP32 to boot again.",
+    "updates.remote.complete": "RemoteDisplay reboot confirmed.",
+    "updates.remote.unverified": "Firmware accepted, but a new boot could not be confirmed. Check RemoteDisplay.",
+    "updates.remote.failed": "Remote firmware update interrupted or rejected.",
+    "updates.remote.sent": "100% transferred",
+    "updates.remote.heading": "RemoteDisplay firmware update · {ip}",
+    "updates.remote.note": "Percentage of bytes sent, not bytes flashed. No network polling during upload.",
+    "updates.remote.portalTitle": "RemoteDisplay firmware interface",
+    "updates.remote.openSeparate": "Open the remote interface in a separate tab"
   }
 }

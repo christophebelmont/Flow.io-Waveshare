@@ -30,6 +30,8 @@ public:
     void tick(uint32_t nowMs);
 
     bool isDisplayOnline() const { return displayOnline_; }
+    // IP from an accepted RemoteDisplay Hello, not a local Waveshare address.
+    bool copyAuthenticatedRemoteIp(char* out, size_t outLen) const;
     bool isDisplaySleeping() const { return displaySleeping_; }
     bool hasDisplayVersion() const { return displayVersionDetected_; }
     const char* displayVersion() const { return displayVersion_; }
@@ -97,6 +99,7 @@ private:
     SpiRamPtr<PacketBuffers> buffers_;
 
     IPAddress remoteIp_{};
+    IPAddress authenticatedRemoteIp_{};
     uint16_t remotePort_ = HMI_UDP_PORT;
     bool started_ = false;
     bool displayOnline_ = false;

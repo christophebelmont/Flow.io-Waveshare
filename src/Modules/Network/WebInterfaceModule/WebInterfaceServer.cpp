@@ -6215,7 +6215,7 @@ void WebInterfaceModule::startServer_()
     });
     server_.on("/api/web/meta", HTTP_GET, [this](AsyncWebServerRequest* request) {
         HttpLatencyScope latency(request, "/api/web/meta");
-        StaticJsonDocument<1536> doc;
+        StaticJsonDocument<1664> doc;
         NetworkAccessMode mode = NetworkAccessMode::None;
         if (!netAccessSvc_ && services_) {
             netAccessSvc_ = services_->get<NetworkAccessService>(ServiceId::NetworkAccess);
@@ -6279,6 +6279,14 @@ void WebInterfaceModule::startServer_()
         doc["remote_nextion_status_available"] = remoteNextionStatusAvailable;
         doc["remote_nextion_enabled"] = remoteNextionStatusAvailable && remoteNextionEnabled;
         doc["remote_nextion_connected"] = remoteNextionStatusAvailable && remoteNextionConnected;
+        // Publish the IP learned from the authenticated UDP Hello, only while
+        // the RemoteDisplay is enabled and connected. This is NOT WiFi.localIP().
+        char remoteDisplayIp[16]{};
+        if (remoteNextionStatusAvailable && remoteNextionEnabled && remoteNextionConnected &&
+            hmiSvc_ && hmiSvc_->getRemoteDisplayIp &&
+            hmiSvc_->getRemoteDisplayIp(hmiSvc_->ctx, remoteDisplayIp, sizeof(remoteDisplayIp))) {
+            doc["remote_nextion_ip"] = remoteDisplayIp;
+        }
         if (remoteNextionStatusAvailable) {
             char remoteNextionProtocolText[24] = {0};
             snprintf(remoteNextionProtocolText, sizeof(remoteNextionProtocolText), "UDP v%u", (unsigned)remoteNextionProtocol);
