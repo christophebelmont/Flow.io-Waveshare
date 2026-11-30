@@ -67,7 +67,7 @@ function buildContext(remoteEnabled, connected, identityKnown, withArtifact=true
     nextionRecoveryEntries: () => [{compatibility:'NX8048P050_011', recovery:true}],
     compareFirmwareVersions: (a, b) => a.localeCompare(b),
     tr: (_, fallback) => fallback,
-    Object, String, Number, Map
+    URL, Object, String, Number, Map
   };
   vm.runInNewContext(rows + '\nthis.getRows=buildUpgradeComponentRows;', context);
   return context.getRows();
