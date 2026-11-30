@@ -6,6 +6,8 @@ Git provenance guard (not a proof of byte-for-byte equivalence). Read-only.
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -26,24 +28,11 @@ def latest(root: Path, path: str) -> str:
     return git(root, "log", "-1", "--format=%H", "HEAD", "--", path)
 
 
-def _trusted_generated_hmi(root: Path, hmi: str, revision: str) -> bool:
-    """Identify a machine-published matching HMI+TFT pair, not Editor changes."""
-    subject = git(root, "log", "-1", "--format=%s", revision)
-    author = git(root, "log", "-1", "--format=%ae", revision)
-    if author != "41898282+github-actions[bot]@users.noreply.github.com":
-        return False
-    if not subject.endswith("[skip ci]") or not subject.startswith((
-        "build(nextion): publish", "test(nextion): compile"
-    )):
-        return False
-    files = set(git(root, "show", "--format=", "--name-only", revision).splitlines())
-    tft = hmi[:-4] + ".tft"
-    return hmi in files and tft in files
-
-
-def ensure(root: Path) -> None:
+def ensure(root: Path, models: tuple[str, ...] = MODELS) -> None:
+    if not models or any(model not in MODELS for model in models):
+        raise ValueError("select at least one canonical Nextion source model")
     git(root, "rev-parse", "--show-toplevel")
-    for model in MODELS:
+    for model in models:
         source = f"nextion/tests/{model}/{VERSION}/source"
         hmi = f"nextion/releases/{VERSION}/FlowIO_Nextion_{model}-{VERSION}.HMI"
         if not (root / source / "app.toml").is_file():
@@ -53,6 +42,15 @@ def ensure(root: Path) -> None:
         tracked = git(root, "ls-files", "--", hmi)
         if hmi not in tracked.splitlines():
             raise RuntimeError(f"HMI is not tracked by Git: {hmi}")
+        receipt = (root / source).parent / "editor-sync.json"
+        try:
+            record = json.loads(receipt.read_text(encoding="utf-8"))
+            acknowledged = record.get("hmi_sha256") == hashlib.sha256((root / hmi).read_bytes()).hexdigest()
+        except (OSError, ValueError, AttributeError):
+            acknowledged = False
+        if acknowledged:
+            print(f"[NEXTION sync] {model}: explicitly reconciled HMI (SHA-256 matches)")
+            continue
         dirty = git(root, "status", "--porcelain", "--untracked-files=no", "--", hmi)
         if dirty:
             raise RuntimeError(f"Editor HMI has uncommitted changes: {hmi}. "
@@ -65,15 +63,12 @@ def ensure(root: Path) -> None:
                                 source_rev, hmi_rev], stdout=subprocess.PIPE,
                                stderr=subprocess.PIPE)
             if p.returncode == 0:
-                if _trusted_generated_hmi(root, hmi, hmi_rev):
-                    print(f"[NEXTION sync] verified CI-generated HMI/TFT release: {hmi}")
-                    continue
                 raise RuntimeError(
                     f"Editor HMI is newer than its nxwright sources: {hmi}\n"
                     f"  HMI revision: {hmi_rev[:12]}\n"
                     f"  Sources revision: {source_rev[:12]}\n"
                     "Extract this HMI into a temporary directory with pinned nxwright, "
-                    "review the diff and reconcile before rebuilding. No auto-overwrite.")
+                    "review the diff and reconcile before rebuilding. Use pio run -e nextion -t sync. No auto-overwrite.")
             if p.returncode != 1:
                 raise RuntimeError(f"Cannot compare Git provenance for {model}")
         print(f"[NEXTION sync] {model}: no newer tracked Editor HMI (provenance OK)")
@@ -83,9 +78,11 @@ def ensure(root: Path) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[2])
+    parser.add_argument("--model", choices=MODELS, action="append",
+                        help="canonical source to check; default: all exported models")
     args = parser.parse_args()
     try:
-        ensure(args.root.resolve())
+        ensure(args.root.resolve(), tuple(args.model) if args.model else MODELS)
     except (OSError, RuntimeError) as exc:
         print(f"[NEXTION sync] BLOCKED: {exc}", file=sys.stderr)
         return 2
