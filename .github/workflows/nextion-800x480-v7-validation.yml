@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - dev
-      - test/nextion-800x480-transparent-footer-20261130
       - feature/nextion-800x480-v7-ci-20261129
       - feature/nextion-v7-3models-dev-release-20261129
       - feature/nextion-800x480-wifi-rssi-color-20261129
@@ -150,9 +149,7 @@ jobs:
             ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0030.png' \
             ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0031.png' \
             ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0032.png' \
-            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0033.png' \
-            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0034.png' \
-            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0035.png')"
+            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0033.png')"
           if test -n "$unexpected"; then
             echo "Unexpected changes in native Nextion sources:"
             echo "$unexpected"
@@ -222,7 +219,7 @@ jobs:
           PY
           git diff --exit-code -- nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0.tft
       - name: Commit tested 800x480 HMI, two TFTs and page PNGs to dev test release
-        if: github.ref == 'refs/heads/test/nextion-800x480-transparent-footer-20261130' || github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/feature/nextion-v7-3models-dev-release-20261129' || github.ref == 'refs/heads/feature/nextion-800x480-wifi-rssi-color-20261129' || github.ref == 'refs/heads/fix/nextion-800x480-remove-overlap-dummies-20261129' || github.ref == 'refs/heads/feature/nextion-800x480-cfg-alarms-fullwidth-footer-20261129' || github.ref == 'refs/heads/feature/nextion-800x480-reboot-button-20261129' || github.ref == 'refs/heads/feature/nextion-800x480-icons-full-table-footer-20261129' || github.ref == 'refs/heads/fix/nextion-800x480-native-assets-20261129'
+        if: github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/feature/nextion-v7-3models-dev-release-20261129' || github.ref == 'refs/heads/feature/nextion-800x480-wifi-rssi-color-20261129' || github.ref == 'refs/heads/fix/nextion-800x480-remove-overlap-dummies-20261129' || github.ref == 'refs/heads/feature/nextion-800x480-cfg-alarms-fullwidth-footer-20261129' || github.ref == 'refs/heads/feature/nextion-800x480-reboot-button-20261129' || github.ref == 'refs/heads/feature/nextion-800x480-icons-full-table-footer-20261129' || github.ref == 'refs/heads/fix/nextion-800x480-native-assets-20261129'
         shell: bash
         run: |
           set -euo pipefail
@@ -252,9 +249,7 @@ jobs:
             nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0030.png \
             nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0031.png \
             nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0032.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0033.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0034.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0035.png
+            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0033.png
           if git diff --cached --quiet; then
             echo "Both 800x480 TFTs/HMI and page PNGs already match the dev release."
           else
