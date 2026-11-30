@@ -172,7 +172,7 @@ jobs:
           Path(".pio/expected-big-x").write_text(str(new_x))
           PY
           "$nx" check .pio/editor-updated-hmi
-          "$nx" build .pio/editor-updated-hmi "$official"
+          "$nx" build .pio/editor-updated-hmi "$official" --overwrite
           pio run -e nextion 2>&1 | tee hmi-editor-import.log
           grep -q 'NX8048P050_011: hmi' hmi-editor-import.log
           python - <<'PY'
