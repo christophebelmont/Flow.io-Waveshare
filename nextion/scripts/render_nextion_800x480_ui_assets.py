@@ -220,15 +220,21 @@ def footer_skin(wallpaper: Image.Image, x: int, name: str,
         d.line(xy([(36,29),(36,32)]),fill=color,width=2*scale)
         d.ellipse((35*scale,34*scale,37*scale,36*scale),fill=color)
     elif name == "bReboot":
-        # Restart circular arrow + power glyph, not a second 'Back' symbol.
-        d.arc((22*scale,13*scale,48*scale,41*scale),
-              54, 335, fill=color, width=3*scale)
-        d.polygon(xy([(48,13),(50,25),(39,20)]), fill=color)
-        d.arc((29*scale,22*scale,41*scale,35*scale),
-              0, 155, fill=color, width=2*scale)
-        d.arc((29*scale,22*scale,41*scale,35*scale),
-              205, 360, fill=color, width=2*scale)
-        d.line(xy([(35,18),(35,28)]), fill=color, width=3*scale)
+        # Approved power-only symbol: no restart arrow and no text.
+        # Build a smooth open ring with rounded ends; leave a clean gap
+        # at the top for the isolated vertical power stroke.
+        center_x, center_y, radius = 35, 29, 15
+        angles = range(315, 586, 3)  # from upper right, via bottom, to upper left
+        ring = [(center_x + radius*math.cos(math.radians(deg)),
+                 center_y + radius*math.sin(math.radians(deg)))
+                for deg in angles]
+        d.line(xy(ring), fill=color, width=4*scale, joint="curve")
+        for px, py in (ring[0], ring[-1]):
+            d.ellipse(((px-2)*scale, (py-2)*scale,
+                       (px+2)*scale, (py+2)*scale), fill=color)
+        d.line(xy([(35,11),(35,29)]), fill=color, width=4*scale)
+        d.ellipse((33*scale, 9*scale, 37*scale, 13*scale), fill=color)
+        d.ellipse((33*scale, 27*scale, 37*scale, 31*scale), fill=color)
     else:
         raise ValueError(f"Unknown footer icon: {name}")
 
