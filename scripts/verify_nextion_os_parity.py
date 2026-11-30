@@ -94,8 +94,12 @@ def collect(root: Path, os_name: str, destination: Path) -> None:
             if im.size != expected:
                 raise RuntimeError(f"{name}: screenshot {im.size} != {expected}")
             rgb = im.convert("RGB")
-            if len(set(rgb.getextrema())) == 1 and rgb.getbbox() is None:
-                raise RuntimeError(f"{name}: blank screenshot")
+            # Legacy globals/Splash and the obsolete pageHelp may legitimately
+            # render black. Every active Home, Config, Alarms, Reboot, switch
+            # and keyboard page must still contain visible, nonzero pixels.
+            empty_allowed = {"800/globals", "800/Splash", "800/pageHelp"}
+            if rgb.getbbox() is None and name not in empty_allowed:
+                raise RuntimeError(f"{name}: blank active-page screenshot")
             dst = dest / "previews" / f"{name}.png"
             dst.parent.mkdir(parents=True, exist_ok=True)
             rgb.save(dst)
