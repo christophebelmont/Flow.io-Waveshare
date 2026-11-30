@@ -455,15 +455,17 @@ def _export_nextion_release():
         dst = _binary_dir() / src.name
         # Writing to a temp file prevents a manifest from pointing to a
         # partially copied TFT. A copy failure is a build failure.
-        temp = dst.with_name(dst.name + ".nextion-tmp")
-        try:
-            shutil.copy2(src, temp)
-            temp.replace(dst)
-        finally:
-            temp.unlink(missing_ok=True)
-        if _sha256(dst) != _sha256(src):
+        source_hash = _sha256(src)
+        if not dst.is_file() or _sha256(dst) != source_hash:
+            temp = dst.with_name(dst.name + ".nextion-tmp")
+            try:
+                shutil.copy2(src, temp)
+                temp.replace(dst)
+            finally:
+                temp.unlink(missing_ok=True)
+        if _sha256(dst) != source_hash:
             raise RuntimeError(f"Nextion TFT SHA mismatch: {src.name}")
-        print(f"[export_binaries] copied {src.name} -> {dst.relative_to(_project_dir())}")
+        print(f"[export_binaries] verified {src.name} -> {dst.relative_to(_project_dir())}")
     _update_manifest()
 
 
@@ -476,8 +478,9 @@ def _export_program_bin(source, target, env):
         _copy_if_exists(build_dir / "firmware.bin", f"flowios3-{fw_version}.bin")
         _write_release_package(fw_version)
         _assert_complete_release(fw_version)
-        # TFT is built by the independent default 'nextion' target. Keeping
-        # it separate also handles an incremental build with no ESP32 relink.
+        # A standalone firmware build still needs a complete, verified
+        # three-model Nextion manifest; never rebuild Nextion as a side effect.
+        _export_nextion_release()
 
 
 def _export_spiffs_bin(source, target, env):
