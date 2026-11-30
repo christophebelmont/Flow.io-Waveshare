@@ -5288,7 +5288,8 @@
           } else if (phase === 'uploading') {
             percent = 50 + Math.floor(frac * 45);
             monitor.status.textContent =
-              'Envoi direct de Flow.io vers RemoteDisplay 0.7.2 : ' + sent + ' / ' + total + ' octets';
+              'Envoi direct de Flow.io vers RemoteDisplay (' + remoteNextionIp +
+              ') : ' + sent + ' / ' + total + ' octets';
           } else if (phase === 'confirming') {
             percent = 97;
             monitor.status.textContent =
@@ -5297,7 +5298,8 @@
             monitor.meter.value = 100;
             monitor.percent.textContent = '100%';
             monitor.status.textContent =
-              'RemoteDisplay 0.7.3 confirmé par UDP. Migration terminée.';
+              'RemoteDisplay ' + String(monitor.entry.version) +
+              ' confirmé par UDP. Mise à jour terminée.';
             monitor.close.disabled = false;
             monitor.finished = true;
             return;

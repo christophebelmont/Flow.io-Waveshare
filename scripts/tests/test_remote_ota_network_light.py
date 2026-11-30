@@ -80,6 +80,8 @@ assert '"remote_nextion_ip"' in (
 assert "frame.setAttribute('loading', 'eager')" in controller
 assert "handleRemoteOtaHandshakeTimeout(pendingMonitor)" in controller
 assert "startLegacyRemoteFirmwareTransfer(monitor)" in controller
+assert "Envoi direct de Flow.io vers RemoteDisplay 0.7.2" not in controller
+assert "'RemoteDisplay ' + String(monitor.entry.version)" in controller
 assert "monitor.fallbackReason" in controller
 assert "canal_http_refuse_avant_transfert" in controller
 assert "compareFirmwareVersions(String(release.version), current) < 0" in controller
