@@ -1,4 +1,4 @@
-/* No-hardware regression of manifest-controlled Nextion OTA over RemoteDisplay. */
+/* Flow.io -> UDP-paired RemoteDisplay TFT OTA; no browser cross-IP traffic. */
 'use strict';
 const fs = require('node:fs');
 const vm = require('node:vm');
@@ -6,152 +6,100 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const root = path.resolve(__dirname, '../..');
 const app = fs.readFileSync(path.join(root, 'data/webinterface/app.js'), 'utf8');
-const remote = fs.readFileSync(path.join(root, 'NextionRemoteDisplay/data/webinterface/light.js'), 'utf8');
-const cpp = fs.readFileSync(path.join(root,
-  'NextionRemoteDisplay/src/Modules/Network/WifiProvisioningModule/WifiProvisioningModule.cpp'), 'utf8');
-
-function portion(text, first, last) {
-  const a = text.indexOf(first);
-  const b = text.indexOf(last, a);
-  assert.ok(a >= 0 && b > a, 'source contains: ' + first + ' -> ' + last);
-  return text.slice(a, b);
+const remote = fs.readFileSync(path.join(root, 'NextionRemoteDisplay/src/Modules/Network/WifiProvisioningModule/WifiProvisioningModule.cpp'), 'utf8');
+const route = fs.readFileSync(path.join(root, 'src/Modules/Network/WebInterfaceModule/WebInterfaceServer.cpp'), 'utf8');
+const worker = fs.readFileSync(path.join(root, 'src/Modules/Network/WebInterfaceModule/RemoteNextionOta.cpp'), 'utf8');
+const name='FlowIO_Nextion_NX8048P070_011-7.0.0.tft';
+const release={version:'7.0.0',url:'http://192.168.1.200/binary/'+name,
+  artifact:{path:name,size:2272812,sha256:'a'.repeat(64),
+    display_compatibility:'NX8048P070_011'}};
+function monitor() {
+  return {mode:'nextion', entry:release, downloadStarted:false, finished:false,
+    close:{disabled:false},status:{textContent:''},meter:{value:0},
+    percent:{textContent:'0%'}};
 }
-
-const name = 'FlowIO_Nextion_NX8048P070_011-7.0.0.tft';
-const ip = '192.168.1.180';
-const server = 'http://192.168.1.200';
-const release = {
-  url: server + '/binary/' + name,
-  version: '7.0.0',
-  artifact: {
-    path: name, size: 838860,
-    display_compatibility: 'NX8048P070_011',
-    sha256: 'b'.repeat(64)
+const start=app.indexOf('    async function startRemoteNextionFirmwareTransfer(monitor) {');
+const end=app.indexOf('    // Do not wait indefinitely if an embedded firmware iframe is blocked.',start);
+assert.ok(start>0 && end>start);
+const code=app.slice(start,end);
+let physicalModel='NX8048P070_011';
+let responseQueue=[
+  {phase:'connecting',sent:0,total:release.artifact.size},
+  {phase:'verifying',sent:500000,total:release.artifact.size},
+  {phase:'verified',sent:release.artifact.size,total:release.artifact.size},
+  {phase:'uploading',sent:2048000,total:release.artifact.size},
+  {phase:'done',sent:release.artifact.size,total:release.artifact.size}
+];
+const calls=[];
+const first=monitor();
+const context=vm.createContext({
+  remoteOtaMonitor:first, remoteNextionIp:'192.168.1.180',
+  nextionDisplayCompatibility:physicalModel,
+  remoteDisplayReady:()=>true,
+  latestUpgradeEntryForComponent:()=>release,
+  upgradeManifestState:{manifest:{},manifestUrl:'http://192.168.1.200/binary/manifest.json'},
+  URLSearchParams,Number,String,Promise,
+  setTimeout:(f)=>{f();return 1},
+  fetch:async (url,options)=>{
+    calls.push({url,options});
+    if (url === '/api/upgrade/remote-nextion/start') {
+      return {ok:true,status:202,json:async()=>({ok:true,state:'queued'})};
+    }
+    if (url === '/api/upgrade/remote-nextion/status') {
+      return {ok:true,status:200,json:async()=>({ok:true,...responseQueue.shift()})};
+    }
+    throw new Error('Forbidden cross-IP request: '+url);
   }
-};
-const messages = [];
-const monitor = {
-  mode: 'nextion', entry: release, origin: 'http://' + ip,
-  channel: 'a'.repeat(32), frame: {
-    contentWindow: {postMessage: (value, origin) => messages.push({value,origin})}
-  },
-  downloadStarted: false,
-  status: {textContent: ''},
-  close: {disabled: false}
-};
-let model = 'NX8048P070_011';
-const flowContext = vm.createContext({
-  remoteOtaMonitor: monitor,
-  remoteNextionIp: ip,
-  remoteDisplayReady: () => true,
-  remoteDisplayOtaUrl: (ip) => 'http://' + ip + '/',
-  latestUpgradeEntryForComponent: () => release,
-  upgradeManifestState: {manifest: {}, manifestUrl: server + '/binary/manifest.json'},
-  nextionDisplayCompatibility: model,
-  window: {location:{href:'http://192.168.1.112/'}},
-  URL,Number,String
 });
-vm.runInContext(portion(app,
-  '    function startRemoteNextionFirmwarePull(monitor) {',
-  '    function handleRemoteNextionHandshakeTimeout(monitor) {') +
-  '\nthis.startTft=startRemoteNextionFirmwarePull;', flowContext);
-flowContext.startTft(monitor);
-assert.equal(messages.length,1, 'exactly one manifest-selected command');
-assert.equal(messages[0].origin,monitor.origin,'target origin must be exact');
-assert.equal(messages[0].value.mode,'nextion');
-assert.equal(messages[0].value.command,'pull-tft');
-assert.equal(messages[0].value.filename,name);
-assert.equal(messages[0].value.url,release.url);
-assert.equal(messages[0].value.sha256,release.artifact.sha256);
-assert.equal(messages[0].value.size,release.artifact.size);
-assert.equal(messages[0].value.compatibility,model);
-assert.equal(monitor.downloadStarted,true);
-console.log('PASS: Flow.io selects the physical 7-inch Nextion TFT without a local file');
-
-// The physical display model must match the manifest selection before ANY
-// HTTP/Flash side effects.
-model='NX8048P050_011';
-const mismatched = {
-  ...monitor, close:{disabled:false}, status:{textContent:''}, downloadStarted:false
-};
-flowContext.remoteOtaMonitor=mismatched;
-flowContext.nextionDisplayCompatibility=model;
-flowContext.startTft(mismatched);
-assert.equal(messages.length,1,'model mismatch never sends a pull command');
-assert.match(mismatched.status.textContent,/incompatible|modifié/);
-console.log('PASS: different 5-inch/7-inch model is refused before UART');
-
-const remoteCode = portion(remote,
-  'async function pullManifestNextionFirmware(data) {',
-  '// Only a paired Flow.io iframe may issue the manifest-selected OTA command.');
-const nodes = {
-  nextionFirmwareUpload: {disabled: false},
-  nextionFirmwareProgress: {value: 0},
-  nextionFirmwareStatus: {textContent: ''}
-};
-function readerFrom(lines) {
-  let index = 0;
-  const encoder = new TextEncoder();
-  return { getReader: () => ({ read: async () => index < lines.length
-    ? {done:false,value:encoder.encode(lines[index++])}
-    : {done:true} })};
-}
-const reports = [];
-const requests = [];
-let response = {
-  ok: true, body: readerFrom([
-    '{"phase":"verify","sent":400000,"total":838860}\n',
-    '{"phase":"verified","sent":838860,"total":838860}\n',
-    '{"phase":"upload","sent":409600,"total":838860}\n',
-    '{"phase":"upload","sent":835584,"total":838860}\n',
-    '{"phase":"accepted","sent":838860,"total":838860}\n'
-  ])
-};
-const remoteContext = vm.createContext({
-  $: id => nodes[id],
-  relayRemoteOta: (...args) => reports.push(args),
-  fetch: async (url,options) => {requests.push({url,options});return response;},
-  URL, Number, String, JSON, TextDecoder, Promise, Uint8Array
-});
-vm.runInContext(remoteCode +
-  '\nthis.pullTft=pullManifestNextionFirmware;', remoteContext);
-const command = messages[0].value;
+vm.runInContext(code+'\nthis.start=startRemoteNextionFirmwareTransfer;',context);
 (async()=>{
-  await remoteContext.pullTft(command);
-  assert.equal(requests.length,1,'TFT uses one same-origin metadata POST');
-  assert.equal(requests[0].url,'/api/system/nextion-firmware/pull');
-  assert.equal(requests[0].options.method,'POST');
-  assert.deepEqual(JSON.parse(requests[0].options.body), {
-    url: release.url, filename: name, size: release.artifact.size,
-    sha256: release.artifact.sha256
-  });
-  assert.equal(nodes.nextionFirmwareProgress.value,100);
-  assert.equal(nodes.nextionFirmwareUpload.disabled,false);
-  assert.deepEqual(reports.map(x=>x[0]),
-    ['verify','verified','upload','upload','accepted','complete']);
-  assert.match(nodes.nextionFirmwareStatus.textContent,/acquitté/);
-  console.log('PASS: streamed SHA-256 preverification and UART ACK progress, no polling');
+  await context.start(first);
+  assert.equal(first.finished,true);
+  assert.equal(first.meter.value,100);
+  assert.match(first.status.textContent,/acquitté/);
+  assert.equal(calls.length,6,'one command to S3, five lightweight S3 status reads');
+  assert.equal(calls[0].url,'/api/upgrade/remote-nextion/start');
+  assert.equal(calls[0].options.body.get('filename'),name);
+  assert.equal(calls[0].options.body.get('size'),String(release.artifact.size));
+  assert.equal(calls[0].options.body.get('sha256'),release.artifact.sha256);
+  assert.equal(first.close.disabled,false);
+  console.log('PASS: 7-inch Nextion TFT update from arbitrary Flow.io browser origin');
 
-  // Refused model before HTTP: no network request and no accidental UART write.
-  requests.length=0;reports.length=0;
-  await remoteContext.pullTft({...command,compatibility:'NX8048P050_011'});
-  assert.equal(requests.length,0);
-  assert.equal(reports[0][0],'error');
+  const wrong=monitor();
+  context.remoteOtaMonitor=wrong;
+  context.nextionDisplayCompatibility='NX8048P050_011';
+  calls.length=0;
+  await context.start(wrong);
+  assert.equal(calls.length,0,'wrong 5-inch/7-inch model must never send POST');
+  assert.match(wrong.status.textContent,/modifié/);
+  assert.equal(wrong.finished,true);
+  console.log('PASS: no model mismatch, no flash of the wrong display');
 
-  // The RemoteDisplay must never report success after an HTTP 409 model error.
-  response={ok:false,status:409,json:async()=>({error:'tft_model_mismatch'})};
-  requests.length=0;reports.length=0;
-  await remoteContext.pullTft(command);
-  assert.equal(requests.length,1);
-  assert.equal(reports.some(x=>x[0]==='accepted'),false);
-  assert.equal(reports[0][0],'error');
-  assert.match(String(reports[0][3]),/tft_model_mismatch/);
+  context.nextionDisplayCompatibility='NX8048P070_011';
+  const failure=monitor();
+  context.remoteOtaMonitor=failure;
+  calls.length=0;
+  responseQueue=[{phase:'error',error:'tft_preverify_sha256_mismatch',sent:0,total:release.artifact.size}];
+  await context.start(failure);
+  assert.equal(failure.finished,true);
+  assert.match(failure.status.textContent,/tft_preverify_sha256_mismatch/);
+  assert.equal(failure.meter.value,0);
+  console.log('PASS: SHA-256 failure never reports UART success');
 
-  // The handler verifies SHA-256 and model BEFORE issuing whmi-wri.
-  const preverify = cpp.indexOf('strcmp(digestText, expectedSha)');
-  const uart = cpp.indexOf('hmiSvc_->uploadNextionFirmware(', preverify);
-  assert.ok(preverify>=0 && uart>preverify, 'preverify precedes the UART command');
-  assert.match(cpp,/report\("accepted", imageSize\)/);
-  assert.doesNotMatch(app,/Télécharger le TFT compatible :/);
-  console.log('PASS: incorrect model / corrupt file rejection and no manual Flow.io file chooser');
+  // Critical trust boundary: the RemoteDisplay endpoint accepts ONLY the
+  // source IP authenticated via UDP, not an arbitrary LAN browser.
+  assert.match(remote,/client\.remoteIP\(\)/);
+  assert.match(remote,/getPairedFlowioIp/);
+  assert.match(remote,/remote_tft_http_source_not_paired/);
+  assert.ok(remote.indexOf('remote_tft_http_source_not_paired') <
+    remote.indexOf('tft_preverify_sha256_mismatch'),
+    'paired-IP check occurs before TFT download/Flash');
+  assert.match(route,/server_\.on\("\/api\/upgrade\/remote-nextion\/start", HTTP_POST/);
+  assert.match(worker,/http\.POST\(/);
+  assert.match(worker,/remote_nextion_model_changed/);
+  assert.match(worker,/remote_tft_result_unconfirmed/);
+  assert.match(worker,/publish\("done", job\.size, job\.size\)/);
+  assert.match(app,/if \(mode === 'nextion'\) \{\s*\/\/ No iframe/);
+  assert.doesNotMatch(app,/startRemoteNextionFirmwarePull\(monitor\)/);
+  console.log('PASS: S3 TCP source authentication and no browser-origin bypass');
 })().catch(err=>{console.error(err);process.exitCode=1;});

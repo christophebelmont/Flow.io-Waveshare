@@ -1581,6 +1581,20 @@ void WifiProvisioningModule::handleFirmwareUpload_(WiFiClient& client, size_t co
 // Verify the second pass as well; do not claim success if the file changed.
 void WifiProvisioningModule::handleNextionFirmwarePull_(WiFiClient& client, size_t contentLength)
 {
+    // This privileged, destructive UART endpoint is not a browser API.
+    // The TCP source must be the SAME ESP32-S3 authenticated by the UDP
+    // pairing. An arbitrary LAN browser cannot initiate a TFT Flash.
+    char pairedFlowioIp[16]{};
+    const IPAddress sourceIp = client.remoteIP();
+    IPAddress pairedIp;
+    if (!hmiSvc_ || !hmiSvc_->getPairedFlowioIp ||
+        !hmiSvc_->getPairedFlowioIp(hmiSvc_->ctx, pairedFlowioIp,
+                                   sizeof(pairedFlowioIp)) ||
+        !pairedIp.fromString(pairedFlowioIp) || sourceIp != pairedIp) {
+        sendJson_(client, "403 Forbidden",
+                  "{\"ok\":false,\"error\":\"remote_tft_http_source_not_paired\"}");
+        return;
+    }
     static constexpr size_t MinTftSize = 256U;
     static constexpr size_t MaxTftSize = 8U * 1024U * 1024U;
     if (contentLength < 32U || contentLength >= sizeof(portalBody_) ||

@@ -9,6 +9,7 @@
 #include "WebMemoryDiagnostics.h"
 #include "WebModbusRoutes.h"
 #include "LegacyRemoteOta.h"
+#include "RemoteNextionOta.h"
 #include "RuntimeActionArguments.h"
 
 #include "Board/BoardSpec.h"
@@ -6529,6 +6530,7 @@ void WebInterfaceModule::startServer_()
             return;
         }
         if (!fwUpdateSvc_ || !fwUpdateSvc_->configJson ||
+            remoteNextionOtaBusy() ||
             (fwUpdateSvc_->isBusy && fwUpdateSvc_->isBusy(fwUpdateSvc_->ctx))) {
             request->send(409, "application/json",
                           "{\"ok\":false,\"error\":\"flowio_ota_busy_or_unavailable\"}");
@@ -6619,6 +6621,124 @@ void WebInterfaceModule::startServer_()
         if (!legacyRemoteOtaStatus(status, sizeof(status))) {
             request->send(500, "application/json",
                           "{\"ok\":false,\"error\":\"migration_status_unavailable\"}");
+            return;
+        }
+        request->send(200, "application/json", status);
+    });
+
+    // Nextion is physically attached to RemoteDisplay, not the Waveshare.
+    // Avoid the browser-origin/UDP-origin mismatch entirely: Flow.io's
+    // worker connects from the actual UDP-paired S3 IP to the RemoteDisplay
+    // and watches ONE streaming HTTP response. The RemoteDisplay performs
+    // preverified TFT pull + acknowledged UART writes; no CORS, local .tft
+    // file selection, or modifications to the HTTP release server.
+    server_.on("/api/upgrade/remote-nextion/start", HTTP_POST, [this](AsyncWebServerRequest* request) {
+        HttpLatencyScope latency(request, "/api/upgrade/remote-nextion/start");
+        if (!hmiSvc_ && services_) hmiSvc_ = services_->get<HmiService>(ServiceId::Hmi);
+        if (!fwUpdateSvc_ && services_) {
+            fwUpdateSvc_ = services_->get<FirmwareUpdateService>(ServiceId::FirmwareUpdate);
+        }
+        bool enabled = false, connected = false;
+        char peerIp[16]{};
+        HmiDisplayIdentity physical{};
+        if (!hmiSvc_ || !hmiSvc_->getRemoteDisplayStatus ||
+            !hmiSvc_->getRemoteDisplayStatus(hmiSvc_->ctx, &enabled, &connected, nullptr) ||
+            !enabled || !connected || !hmiSvc_->getRemoteDisplayIp ||
+            !hmiSvc_->getRemoteDisplayIp(hmiSvc_->ctx, peerIp, sizeof(peerIp)) ||
+            !hmiSvc_->getActiveDisplayIdentity ||
+            !hmiSvc_->getActiveDisplayIdentity(hmiSvc_->ctx, &physical) ||
+            !physical.compatibility[0]) {
+            request->send(503, "application/json",
+                          "{\"ok\":false,\"error\":\"remote_nextion_udp_identity_unavailable\"}");
+            return;
+        }
+        if (!fwUpdateSvc_ || !fwUpdateSvc_->configJson || legacyRemoteOtaBusy() ||
+            (fwUpdateSvc_->isBusy && fwUpdateSvc_->isBusy(fwUpdateSvc_->ctx))) {
+            request->send(409, "application/json",
+                          "{\"ok\":false,\"error\":\"remote_or_flowio_ota_busy\"}");
+            return;
+        }
+        char filename[96]{}, sha[65]{}, sizeText[16]{};
+        if (!copyRequestParamValue_(request, "filename", true, filename, sizeof(filename)) ||
+            !copyRequestParamValue_(request, "sha256", true, sha, sizeof(sha)) ||
+            !copyRequestParamValue_(request, "size", true, sizeText, sizeof(sizeText))) {
+            request->send(400, "application/json",
+                          "{\"ok\":false,\"error\":\"invalid_remote_nextion_tft_metadata\"}");
+            return;
+        }
+        char* sizeEnd = nullptr;
+        const unsigned long size = strtoul(sizeText, &sizeEnd, 10);
+        if (!sizeText[0] || !sizeEnd || *sizeEnd != '\0' ||
+            size < 256UL || size > 8UL * 1024UL * 1024UL) {
+            request->send(400, "application/json",
+                          "{\"ok\":false,\"error\":\"invalid_remote_nextion_tft_size\"}");
+            return;
+        }
+        char config[256]{};
+        if (!fwUpdateSvc_->configJson(fwUpdateSvc_->ctx, config, sizeof(config))) {
+            request->send(503, "application/json",
+                          "{\"ok\":false,\"error\":\"release_host_unavailable\"}");
+            return;
+        }
+        StaticJsonDocument<256> cfg;
+        if (deserializeJson(cfg, config)) {
+            request->send(503, "application/json",
+                          "{\"ok\":false,\"error\":\"release_config_invalid\"}");
+            return;
+        }
+        String host = String(cfg["update_host"] | "");
+        String path = String(cfg["update_path"] | "/binary");
+        host.trim();
+        path.trim();
+        if (!host.startsWith("http://")) host = "http://" + host;
+        while (host.endsWith("/")) host.remove(host.length() - 1);
+        while (path.endsWith("/") && path.length() > 1U) path.remove(path.length() - 1);
+        if (!path.startsWith("/")) path = "/" + path;
+
+        const String authority = host.startsWith("http://") ? host.substring(7) : "";
+        const int colon = authority.indexOf(':');
+        const String hostIpText = colon < 0 ? authority : authority.substring(0, colon);
+        IPAddress releaseIp;
+        const bool privateLan =
+            releaseIp.fromString(hostIpText) &&
+            (releaseIp[0] == 10U ||
+             (releaseIp[0] == 172U && releaseIp[1] >= 16U && releaseIp[1] <= 31U) ||
+             (releaseIp[0] == 192U && releaseIp[1] == 168U));
+        bool portValid = true;
+        if (colon >= 0) {
+            const String portText = authority.substring(colon + 1);
+            const long port = portText.toInt();
+            portValid = !portText.isEmpty() && port >= 1 && port <= 65535;
+            for (size_t i = 0U; i < portText.length(); ++i)
+                if (portText[i] < '0' || portText[i] > '9') portValid = false;
+        }
+        if (!privateLan || !portValid || path != "/binary") {
+            request->send(400, "application/json",
+                          "{\"ok\":false,\"error\":\"release_host_not_private_lan\"}");
+            return;
+        }
+        const String source = host + path + "/" + filename;
+        if (source.length() >= 256U) {
+            request->send(400, "application/json",
+                          "{\"ok\":false,\"error\":\"release_url_too_long\"}");
+            return;
+        }
+        char error[96]{};
+        if (!remoteNextionOtaStart(source.c_str(), filename, peerIp, (size_t)size,
+                                   sha, hmiSvc_, error, sizeof(error))) {
+            char response[160]{};
+            snprintf(response, sizeof(response), "{\"ok\":false,\"error\":\"%s\"}", error);
+            request->send(409, "application/json", response);
+            return;
+        }
+        request->send(202, "application/json", "{\"ok\":true,\"state\":\"queued\"}");
+    });
+
+    server_.on("/api/upgrade/remote-nextion/status", HTTP_GET, [](AsyncWebServerRequest* request) {
+        char status[224]{};
+        if (!remoteNextionOtaStatus(status, sizeof(status))) {
+            request->send(500, "application/json",
+                          "{\"ok\":false,\"error\":\"remote_nextion_status_unavailable\"}");
             return;
         }
         request->send(200, "application/json", status);

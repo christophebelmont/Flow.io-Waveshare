@@ -94,12 +94,25 @@ assert confirms_new_firmware("0.7.3+20261130.183908", "0.7.3+20261130.183846", "
 assert confirms_new_firmware("0.7.3+20261130.183846", "0.7.2+20261130.140315", "0.7.3")
 assert not confirms_new_firmware("0.7.4+20261201.100000", "0.7.3+20261130.183846", "0.7.3")
 assert 'handleNextionFirmwarePull_(client, contentLen)' in remote_http
+assert "client.remoteIP()" in remote_http
+assert "remote_tft_http_source_not_paired" in remote_http
+assert 'server_.on("/api/upgrade/remote-nextion/start", HTTP_POST' in server
+assert 'server_.on("/api/upgrade/remote-nextion/status", HTTP_GET' in server
+tft_worker = (ROOT / "src/Modules/Network/WebInterfaceModule/RemoteNextionOta.cpp").read_text(encoding="utf-8")
+assert "HTTPClient http;" in tft_worker
+assert '"/api/system/nextion-firmware/pull"' in tft_worker
+assert "getActiveDisplayIdentity" in tft_worker
+assert "remote_nextion_model_changed" in tft_worker
+assert "remote_tft_result_unconfirmed" in tft_worker
+assert '"done"' in tft_worker
 assert "tft_preverify_sha256_mismatch" in remote_http
 assert "tft_second_pass_integrity_failed_after_uart" in remote_http
 assert 'isNextionDisplayCompatible(physical, requestedModel)' in remote_http
 assert 'report("accepted", imageSize)' in remote_http
-assert "command: 'pull-tft'" in controller
-assert "auto_nextion_pull_v1" in controller
+assert "/api/upgrade/remote-nextion/start" in controller
+assert "/api/upgrade/remote-nextion/status" in controller
+assert "startRemoteNextionFirmwareTransfer(monitor)" in controller
+assert "command: 'pull-tft'" not in controller
 assert "auto_nextion_pull_v1: flowioOtaMode === \"nextion\"" in remote
 assert "data.command === \"pull-tft\"" in remote
 assert 'endpoint: "/api/system/firmware"' in remote

@@ -342,6 +342,13 @@ bool legacyRemoteOtaStart(const char* url, const char* filename, const char* pee
     return true;
 }
 
+bool legacyRemoteOtaBusy() {
+    portENTER_CRITICAL(&gMux);
+    const bool busy = gBusy;
+    portEXIT_CRITICAL(&gMux);
+    return busy;
+}
+
 bool legacyRemoteOtaStatus(char* out, size_t outLen) {
     if (!out || outLen < 180U) return false;
     Status s{};

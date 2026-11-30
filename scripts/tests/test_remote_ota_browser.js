@@ -63,8 +63,8 @@ const modernTft=monitor();
 modernTft.mode='nextion';
 context.remoteOtaMonitor=modernTft;
 context.onStatus(eventFor(modernTft,'ready',{auto_nextion_pull_v1:true}));
-assert.equal(tftStarts.pop(),modernTft,
-  'Nextion on RemoteDisplay starts manifest-selected automatic TFT pull');
+assert.equal(tftStarts.length,0,
+  'Nextion OTA must not depend on a cross-origin browser iframe');
 assert.equal(starts.length,0,'never use ESP32 firmware uploader for a TFT');
 context.onStatus(eventFor(modernTft,'verify',{sent:500,total:1000}));
 assert.equal(modernTft.meter.value,15,'first 30% reserved for SHA-256 verification');

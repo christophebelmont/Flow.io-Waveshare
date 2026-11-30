@@ -66,7 +66,8 @@ class RemotePullContract(unittest.TestCase):
                 self.assertIn(needle, self.cpp)
         self.assertIn('void handleNextionFirmwarePull_', self.header)
         self.assertIn('data.command === "pull-tft"', self.frame)
-        self.assertIn('command: \'pull-tft\'', self.flow)
+        self.assertIn('/api/upgrade/remote-nextion/start', self.flow)
+        self.assertIn('startRemoteNextionFirmwareTransfer(monitor)', self.flow)
         self.assertIn('auto_nextion_pull_v1: flowioOtaMode === "nextion"', self.frame)
         self.assertNotIn('fetch(release.url', self.flow)
 

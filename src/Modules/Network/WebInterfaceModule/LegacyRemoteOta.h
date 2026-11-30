@@ -7,3 +7,4 @@ bool legacyRemoteOtaStart(const char* url, const char* filename, const char* pee
                           size_t size, const char* sha, const HmiService* hmi,
                           char* error, size_t errorLen);
 bool legacyRemoteOtaStatus(char* out, size_t outLen);
+bool legacyRemoteOtaBusy();
