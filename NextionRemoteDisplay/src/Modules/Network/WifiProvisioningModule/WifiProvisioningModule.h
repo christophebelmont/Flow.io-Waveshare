@@ -208,7 +208,7 @@ private:
     char portalReqLine_[384] = {0};
     char portalPath_[384] = {0};
     char portalMethod_[8] = {0};
-    char portalBody_[384] = {0};
+    char portalBody_[768] = {0};
     char portalNextionFilename_[96] = {0};
     char portalSsid_[33] = {0};
     char portalPass_[65] = {0};
@@ -268,6 +268,7 @@ private:
     void sendJson_(WiFiClient& client, const char* status, const char* body);
     void sendPlain_(WiFiClient& client, const char* status, const char* body);
     bool sendEmbeddedAsset_(WiFiClient& client, const char* path);
+    void handleFirmwarePull_(WiFiClient& client, size_t contentLength);
     void handleFirmwareUpload_(WiFiClient& client, size_t contentLength);
     void handleNextionFirmwareUpload_(WiFiClient& client, size_t contentLength);
     void sendPortalFallbackPage_(WiFiClient& client, const char* message, bool success);
