@@ -11,7 +11,17 @@ permissions:
 
 jobs:
   state-machine:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            python: '3.13'
+          - os: windows-latest
+            python: '3.14'
+          - os: macos-latest
+            python: '3.13'
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -19,7 +29,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.13'
+          python-version: ${{ matrix.python }}
       - run: python nextion/scripts/test_nextion_auto_sync.py
       - run: python nextion/scripts/test_nextion_auto_coordinator.py
       - run: python -m compileall -q nextion/scripts/auto_nextion_sync.py nextion/scripts/run_nextion.py
@@ -46,21 +56,36 @@ jobs:
           test -s .pio/nextion-output/FlowIO_Nextion_NX4832K035_011-7.0.0.tft
           test -s .pio/nextion-output/800x480/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.tft
           test -s .pio/nextion-output/800x480/7.0.0/FlowIO_Nextion_NX8048P070_011-7.0.0.tft
-      - name: Exercise automatic bootstrap safely (diagnostics only)
+      - name: Validate automatic initial import with full Git history
         shell: bash
         run: |
-          set +e
-          pio run -e nextion > nextion-auto-bootstrap.log 2>&1
-          code=$?
-          set -e
-          echo "Auto bootstrap exit code: $code"
-          tail -70 nextion-auto-bootstrap.log
-          if [ "$code" -eq 0 ]; then
-            echo "Bootstrap successfully validated."
-          else
-            grep -q 'Import blocked; originals untouched' nextion-auto-bootstrap.log
-            echo "Historical Editor-vs-renderer conflicts correctly blocked."
-          fi
+          pio run -e nextion > nextion-auto-bootstrap.log 2>&1 || {
+            tail -90 nextion-auto-bootstrap.log
+            exit 1
+          }
+          grep -q 'NX4832K035_011: validated pair recorded' nextion-auto-bootstrap.log
+          grep -q 'NX8048P050_011: validated pair recorded' nextion-auto-bootstrap.log
+          tail -18 nextion-auto-bootstrap.log
+      - name: Verify the second run is a no-op for HMI and receipts
+        shell: bash
+        run: |
+          sha256sum nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0.HMI \
+                    nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.HMI \
+                    nextion/tests/NX4832K035_011/7.0.0/editor-sync.json \
+                    nextion/tests/NX8048P050_011/7.0.0/editor-sync.json > /tmp/nextion-pair-before.txt
+          pio run -e nextion > nextion-auto-noop.log 2>&1 || {
+            tail -90 nextion-auto-noop.log
+            exit 1
+          }
+          grep -q 'NX4832K035_011: clean' nextion-auto-noop.log
+          grep -q 'NX8048P050_011: clean' nextion-auto-noop.log
+          sha256sum nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0.HMI \
+                    nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.HMI \
+                    nextion/tests/NX4832K035_011/7.0.0/editor-sync.json \
+                    nextion/tests/NX8048P050_011/7.0.0/editor-sync.json > /tmp/nextion-pair-after.txt
+          diff -u /tmp/nextion-pair-before.txt /tmp/nextion-pair-after.txt
+          git status --short
+          git diff --stat | tee nextion-sync-diff-stat.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -70,5 +95,8 @@ jobs:
           path: |
             nextion-full-build.log
             nextion-auto-bootstrap.log
+            nextion-auto-noop.log
+            nextion-sync-diff-stat.txt
+            nextion/tests/*/7.0.0/editor-sync.json
             .pio/nextion-output/**/*.png
             .pio/nextion-sync/import-*/NX4832K035_011/renderer-diffs/**/*.png
