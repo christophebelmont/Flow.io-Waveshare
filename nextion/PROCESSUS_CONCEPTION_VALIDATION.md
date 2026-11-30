@@ -19,6 +19,12 @@ Avant **toute** modification Nextion par ChatGPT, un script ou un contributeur :
 
 **Règle de priorité :** le dernier travail utilisateur validé et commité doit être conservé ; le pipeline reste basé sur les sources textuelles **une fois leur synchronisation prouvée**. Un HMI plus récent n'autorise pas à éliminer des modifications textuelles indépendantes. Ne jamais annoncer une synchronisation réussie sans comparaison et vérification réelles.
 
+### Contrôle préalable dans les commandes de compilation
+
+Les commandes `pio run -e nextion` (compilation 3,5″ et export des trois TFT), `pio run -e nextion -t manifest` (réexport) et `python nextion/scripts/build_nextion_800x480.py --build` (deux TFT 5″/7″) exécutent `nextion/scripts/check_editor_sync.py` **avant toute écriture ou réutilisation de cache**. Ce garde-fou lit l'historique Git du HMI canonique 3,5″ et du HMI commun 5″/7″, détecte les HMI suivis mais modifiés localement ou commités après leurs sources nxwright et **arrête** l'opération avec les chemins et révisions à réconcilier. Il ne modifie aucun fichier et ne choisit jamais automatiquement un côté.
+
+Ce contrôle Git est une **détection de provenance**, pas une preuve d'équivalence binaire ou sémantique du HMI et des sources : les modifications divergentes dans le même commit, les historiques Git incomplets et les différences introduites par des outils nécessitent toujours l'extraction temporaire `nxwright`, l'examen manuel du diff et les contrôles visuels décrits ci-dessus. Il ne remplace ni la compilation des deux TFT 800 × 480, ni les vérifications PNG, ni les essais physiques.
+
 ## Outil de référence obligatoire : `nxwright`
 
 - **Utiliser exclusivement `nxwright`** pour extraire, vérifier, reconstruire, compiler et inspecter les projets **HMI/TFT des trois tailles** (3,5″, 5″ et 7″). Il s'agit de l'outil de compilation Nextion du projet ; ne pas le remplacer par une génération illustrative, un renommage de TFT, `Nextion2Text` ou un patchage binaire du HMI/TFT.
