@@ -1,16 +1,11 @@
 #!/usr/bin/env python3
-"""Single PlatformIO Nextion pipeline: nxwright HMI/TFT or quick TFT manifest.
+"""Nextion native PlatformIO runner for Flow.io + RemoteDisplay.
 
-Use from the repository root:
-  pio run -e nextion                 # ignored .pio/ output; refresh binary/ manifest
-  pio run -e nextion -t sync         # import, validate, build and publish locally
-  pio run -e nextion -t force        # explicitly rebuild all three models
-  pio run -e nextion -t manifest     # no compile: just TFT copy + manifest
-
-Explicit compilation builds both HMI families (480x320 and 800x480),
-exports all three model-specific TFTs and validates binary/manifest.json.
-Sync additionally imports Editor changes and publishes validated releases.
-Only sync changes tracked sources/releases; no mode flashes hardware.
+Official Editor HMI is the single source of truth. Default builds extract
+the HMI with pinned nxwright, verify and simulate each page, compile the three
+native TFTs, then publish verified Nextion artifacts to the current branch
+of stephdust/Flow.io-Waveshare. No local server or ESP32 build is needed.
+The separate 'manifest' target only refreshes existing TFT release exports.
 """
 from __future__ import annotations
 
@@ -590,31 +585,60 @@ def force_nextion() -> None:
     compile_all(force=True)
 
 
+
+def _binary_manifest_current() -> bool:
+    """A validated unchanged release needs no new manifest timestamp.
+
+    Do not copy host-dependent recompilations (Windows Arial/Linux DejaVu)
+    into a release when neither the HMI nor its nxwright sources changed.
+    """
+    binary = ROOT / "binary"
+    manifest = binary / "manifest.json"
+    try:
+        payload = json.loads(manifest.read_text(encoding="utf-8"))
+        entries = [item for item in payload["artifacts"]["nextion"]
+                   if item.get("version") == VERSION]
+        models = ("NX4832K035_011", "NX8048P050_011", "NX8048P070_011")
+        if len(entries) != len(models):
+            return False
+        for model in models:
+            matched = [item for item in entries
+                       if item.get("display_compatibility") == model]
+            if len(matched) != 1:
+                return False
+            item = matched[0]
+            filename = f"FlowIO_Nextion_{model}-{VERSION}.tft"
+            path = binary / filename
+            if (item.get("path") != filename or not path.is_file()
+                    or path.stat().st_size < 4096
+                    or item.get("size") != path.stat().st_size
+                    or item.get("sha256") != _sha(path)):
+                return False
+        return True
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return False
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=("compile", "manifest", "sync", "force"))
     args = parser.parse_args()
-    # Check committed/working-tree Editor HMI provenance before export.
-    # Never overwrite an Editor change using older nxwright sources.
-    if args.mode == "sync":
-        sync_editor()
+    if args.mode in ("compile", "sync", "force"):
+        import hmi_reference
+        hmi_reference.compile_from_hmi(force=args.mode == "force")
         return
-    if args.mode == "force":
-        print("[NEXTION] Explicit force: rebuild all three models; tracked HMI untouched.", flush=True)
-        cleanup_legacy_previews()
-        force_nextion()
-        return
-    execute(sys.executable, str(ROOT / "nextion/scripts/check_editor_sync.py"))
-    # Also clean old preview copies in manifest-only mode: no legacy PNG
-    # should remain in binary/ after either PlatformIO Nextion target.
+    # Manifest-only is intentionally a separate, fast, non-compiling operation.
     cleanup_legacy_previews()
-    if args.mode == "compile":
-        compile_all()
-    else:
-        (ROOT / ".pio").mkdir(exist_ok=True)
-        with tempfile.TemporaryDirectory(prefix="nextion-manifest-", dir=ROOT / ".pio") as folder:
-            export_local(Path(folder), require_local=False)
+    (ROOT / ".pio").mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="nextion-manifest-", dir=ROOT / ".pio") as folder:
+        export_local(Path(folder), require_local=False)
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as error:
+        print(f"\\n[NEXTION ÉCHEC] {error}", file=sys.stderr, flush=True)
+        if os.environ.get("NEXTION_DEBUG") == "1":
+            raise
+        sys.exit(1)

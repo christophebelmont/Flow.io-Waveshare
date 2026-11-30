@@ -1,3 +1,15 @@
+## Synchronisation HMI maître (Nextion 7.0.0)
+
+**La référence officielle est le fichier HMI.** Après modification dans Nextion Editor, exécuter `pio run -e nextion` : extraction nxwright, comparaison sans perte, simulations des pages, compilation de trois TFT distincts, synchronisation des sources dérivées et publication GitHub automatique sur la branche courante de `stephdust/Flow.io-Waveshare`. Le HMI 800×480 est commun aux écrans 5 et 7 pouces, mais les TFT portent des identifiants matériels différents.
+
+Pour une modification assistée par ChatGPT, utiliser `python nextion/scripts/hmi_reference.py prepare --model NX4832K035_011` (ou `NX8048P050_011` pour 5/7 pouces), modifier uniquement la décomposition dans `.pio/nextion-hmi-edit/`, puis `python nextion/scripts/hmi_reference.py apply --model ...`.
+
+La commande `pio run -e all` conserve sa logique d'agrégation de deux firmwares ESP32 et **réutilise les TFT existants via `-t manifest`**, sans recompiler les Nextion ni pousser GitHub. Seules les commandes standard `pio run -e nextion`, `-t sync`, `-t force` et `hmi_reference.py apply` exécutent la compilation HMI-first et la publication automatique.
+
+Les erreurs de nxwright, de TFT, de manifeste et de push GitHub produisent un message explicite. Aucun serveur local ni push forcé. Consulter [la documentation détaillée](HMI_REFERENCE.md).
+
+---
+
 # Ressources Nextion flow.io
 
 **Procédure obligatoire pour toute modification d'écran :** [processus de conception, simulation, contrôle des PNG et validation pré-commit](PROCESSUS_CONCEPTION_VALIDATION.md). Compiler **avant commit** avec `pio run -e nextion` pour le 3,5″ ou le pipeline `nxwright` 800 × 480 pour le HMI commun 5″/7″, ouvrir les véritables PNG simulés et les comparer côte à côte à la référence validée. Un simple `PASS` CI ne remplace pas l'inspection visuelle ni la validation sur les écrans réels.

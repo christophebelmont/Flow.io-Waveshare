@@ -1,8 +1,8 @@
 """PlatformIO entry point for the Nextion 7.0.0 three-model dev test release.
 
 Registered only by [env:nextion]. Neither target builds ESP32/SPIFFS.
-The default target explicitly builds both HMI families.
-'manifest' copies only verified tracked releases, with no nxwright or cache.
+The default target extracts the authoritative HMI, validates and compiles both families.
+'manifest' copies only verified releases, without nxwright or Git push.
 """
 Import("env")
 
@@ -17,11 +17,16 @@ runner = project_dir / "nextion" / "scripts" / "run_nextion.py"
 def _invoke(mode):
     def action(source, target, env):
         print(f"[NEXTION] mode={mode}; ESP32/SPIFFS build disabled")
-        subprocess.run(
+        result = subprocess.run(
             [sys.executable, str(runner), mode],
             cwd=str(project_dir),
-            check=True,
+            check=False,
         )
+        if result.returncode:
+            print(f"[NEXTION ÉCHEC] mode={mode}. Le message [NEXTION ÉCHEC] "
+                  "ci-dessus explique la cause. Compilation locale et "
+                  "publication GitHub sont distinguées.", flush=True)
+        return result.returncode
     return action
 
 
@@ -30,7 +35,7 @@ env.AddCustomTarget(
     dependencies=None,
     actions=_invoke("compile"),
     title="Nextion HMI + TFT",
-    description="Explicitly build both HMI families and all three TFTs; no cache",
+    description="HMI maître -> nxwright -> 3 TFT validés -> commit et push GitHub automatique",
 )
 env.AddCustomTarget(
     name="manifest",
@@ -45,7 +50,7 @@ env.AddCustomTarget(
     dependencies=None,
     actions=_invoke("sync"),
     title="Nextion sync",
-    description="Import Editor changes, validate and publish all three model releases locally",
+    description="Extraire HMI officiel et publier automatiquement les TFT vérifiés sur GitHub",
 )
 
 env.AddCustomTarget(
@@ -53,5 +58,5 @@ env.AddCustomTarget(
     dependencies=None,
     actions=_invoke("force"),
     title="Nextion force",
-    description="Rebuild all three models from nxwright sources; bypass Editor provenance; tracked files unchanged",
+    description="Forcer la reconstruction des trois TFT depuis les HMI officiels",
 )
