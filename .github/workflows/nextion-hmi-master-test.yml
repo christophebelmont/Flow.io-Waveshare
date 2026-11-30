@@ -1,0 +1,31 @@
+name: Test HMI authoritative Nextion pipeline
+
+on:
+  push:
+    branches:
+      - feature/nextion-hmi-single-source-20261130
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  hmi-roundtrip:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Extract original HMI, rebuild and compile 3.5, 5 and 7 inch
+        run: python nextion/scripts/test_hmi_master_roundtrip.py 2>&1 | tee hmi-master-roundtrip.log
+        shell: bash
+      - name: Check that the input HMI and nxwright sources were never edited
+        run: git diff --exit-code -- nextion/tests nextion/releases
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hmi-master-roundtrip
+          retention-days: 7
+          path: hmi-master-roundtrip.log
