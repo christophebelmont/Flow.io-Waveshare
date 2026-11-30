@@ -168,7 +168,7 @@ void transfer(const Job& job) {
     }
     http.addHeader("Content-Type", "application/json");
     publish("connecting", 0U, job.size);
-    const int httpCode = http.POST((const uint8_t*)body.c_str(), body.length());
+    const int httpCode = http.POST(body);
     if (httpCode != HTTP_CODE_OK) {
         char reason[80]{};
         snprintf(reason, sizeof(reason), "remote_http_%d", httpCode);
