@@ -360,20 +360,20 @@ def sync_editor() -> None:
             shutil.copy2(receipt, work / "original-receipt.json")
         source_rev = guard.latest(ROOT, source.relative_to(ROOT).as_posix())
         receipt_rev = guard.latest(ROOT, receipt.relative_to(ROOT).as_posix())
-        base_rev = source_rev
-        if receipt_rev:
-            p = subprocess.run(["git", "merge-base", "--is-ancestor",
-                                source_rev, receipt_rev], cwd=ROOT)
-            if p.returncode == 0:
-                base_rev = receipt_rev
-            elif p.returncode != 1:
-                raise RuntimeError("Cannot establish HMI baseline")
+        base_rev = receipt_rev or source_rev
+        # A committed receipt identifies the last imported HMI even if
+        # independent source edits were committed afterwards.
         if not base_rev:
             raise RuntimeError(f"No source baseline for {model}")
         baseline_hmi = work / "baseline.HMI"
         with baseline_hmi.open("wb") as stream:
             subprocess.run(["git", "show", f"{base_rev}:{hmi.relative_to(ROOT).as_posix()}"],
                            cwd=ROOT, stdout=stream, check=True)
+        if receipt_rev:
+            previous = json.loads(guard.git(ROOT, "show",
+                f"{receipt_rev}:{receipt.relative_to(ROOT).as_posix()}"))
+            if previous.get("hmi_sha256") != _sha(baseline_hmi):
+                raise RuntimeError(f"Committed receipt does not match baseline HMI: {model}")
         baseline = work / "baseline"
         extracted = work / "extracted"
         for binary, destination in ((baseline_hmi, baseline), (backup, extracted)):
@@ -407,7 +407,8 @@ def sync_editor() -> None:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(extracted / name, target)
             print(f"[NEXTION sync] {model}: import {name}", flush=True)
-        execute(str(nx), "check", str(candidate))
+        if not conflicts:
+            execute(str(nx), "check", str(candidate))
         plans.append((source, hmi, receipt, work, candidate, local, _sha(backup)))
     if conflicts:
         raise RuntimeError("Import blocked; originals untouched. Review " + str(session)
@@ -415,6 +416,9 @@ def sync_editor() -> None:
     for source, hmi, receipt, work, candidate, local, digest in plans:
         if inventory(source) != local or _sha(hmi) != digest:
             raise RuntimeError(f"Concurrent edit during import: {source}")
+    if os.getenv("FLOW_NEXTION_SYNC_PREVIEW") == "1":
+        print("[NEXTION sync] Preview only; sources and receipts untouched.")
+        return
     applied = []
     try:
         for source, hmi, receipt, work, candidate, local, digest in plans:
