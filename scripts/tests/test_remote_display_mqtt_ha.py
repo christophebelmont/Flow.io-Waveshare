@@ -19,6 +19,7 @@ topics = (
     "rt/remotedisplay/ip",
     "rt/remotedisplay/connected",
     "rt/remotedisplay/firmware_version",
+    "rt/remotedisplay/nextion_version",
 )
 for topic in topics:
     assert f'"{topic}"' in life, f"missing runtime MQTT publisher: {topic}"
@@ -30,20 +31,28 @@ assert 'kRemotePollMs, 1, true,' in life, "runtime values must be retained"
 assert "getRemoteDisplayStatus" in producers
 assert "getRemoteDisplayIp" in producers
 assert "getRemoteDisplayFirmwareVersion" in producers
+assert "getDisplayVersion" in producers, "Nextion TFT version must come from the HMI service"
+assert "if (active && hmiSvc_->getDisplayVersion)" in producers, "never publish local or stale remote TFT version while offline"
 assert 'value = active ? ip : "-"' in producers
 assert 'value = active ? "True" : "False"' in producers
 assert 'value = active && version[0] ? version : "-"' in producers
+assert 'value = active && nextionVersion[0] ? nextionVersion : "-"' in producers, "unknown/offline TFT version must be unavailable"
+assert "RemoteField::NextionVersion" in producers
+assert "buildRemoteDisplayNextionVersion_" in producers
 assert "strcmp(value, previous) == 0" in producers, "do not republish unchanged values"
 assert "onStatusPublishedStatic_" in life
 assert "onStatusPublished_" in producers
 assert "remotePublishedIp_[0] = '\\0';" in life, "reconnect must refresh retained state"
 assert "remotePendingIp_" in mqtt_header
+assert "remotePublishedNextionVersion_" in mqtt_header
+assert "remotePendingNextionVersion_" in mqtt_header
+assert "remotePublishedNextionVersion_[0] = '\\0';" in life, "broker reconnect must re-publish retained nextion version"
 assert "maxPublishers" in board and "kWaveshareESP32S3MqttCapacity{8192, 8, 12," in board
 
 for name in ("remotedisplay_ip", "remotedisplay_firmware_version",
-             "remotedisplay_connected"):
+             "remotedisplay_nextion_version", "remotedisplay_connected"):
     assert f'"{name}"' in ha
-assert "value not in ['-', '', 'unavailable']" in ha, "IP and version must go unavailable"
+assert "value not in ['-', '', 'unavailable']" in ha, "IP and both versions must go unavailable"
 assert '"connectivity", "diagnostic"' in ha
 
 # The OTA feature must remain visible and safe, as requested by the user.
@@ -56,4 +65,4 @@ assert "openRemoteDisplayOtaMonitor(row.remotePortalUrl" in ui
 assert "openRemoteDisplayOtaMonitor(row.remoteNextionPortal" in ui
 assert "offline ESP32 release must not be shown" in web_test
 
-print("PASS: MQTT retained runtime topics, HA discovery, and Nextion/RemoteDisplay OTA visible")
+print("PASS: MQTT retained runtime topics (including remote TFT version), HA discovery, and OTA visible")

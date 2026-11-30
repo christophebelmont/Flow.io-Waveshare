@@ -327,9 +327,11 @@ private:
     char remotePublishedIp_[20]{};
     char remotePublishedConnected_[8]{};
     char remotePublishedFirmware_[48]{};
+    char remotePublishedNextionVersion_[32]{};
     char remotePendingIp_[20]{};
     char remotePendingConnected_[8]{};
     char remotePendingFirmware_[48]{};
+    char remotePendingNextionVersion_[32]{};
 
     RuntimePublisher runtimePublishers_[Limits::Mqtt::Capacity::MaxPublishers]{};
     uint8_t runtimePublisherCount_ = 0;
@@ -451,11 +453,12 @@ private:
     MqttBuildResult buildAck_(uint16_t messageId, MqttBuildContext& buildCtx);
     void onAckPublished_(uint16_t messageId);
     void onAckDropped_(uint16_t messageId);
-    enum class RemoteField : uint8_t { Ip, Connected, Firmware };
+    enum class RemoteField : uint8_t { Ip, Connected, Firmware, NextionVersion };
     bool buildRemoteDisplayValue_(RemoteField field, char* out, size_t outLen);
     static bool buildRemoteDisplayIp_(MQTTModule* self, char* out, size_t len);
     static bool buildRemoteDisplayConnected_(MQTTModule* self, char* out, size_t len);
     static bool buildRemoteDisplayFirmware_(MQTTModule* self, char* out, size_t len);
+    static bool buildRemoteDisplayNextionVersion_(MQTTModule* self, char* out, size_t len);
     MqttBuildResult buildStatus_(uint16_t messageId, MqttBuildContext& buildCtx);
     MqttBuildResult buildAlarm_(uint16_t messageId, MqttBuildContext& buildCtx);
 

@@ -1339,7 +1339,7 @@ void HAModule::init(ConfigStore& cfg, ServiceRegistry& services)
 
     // Register discovery even if no remote is currently connected. Sensors
     // are unavailable when their runtime value is '-', and the binary status
-    // becomes False. All three live under the existing Flow.io device.
+    // becomes False. All four live under the existing Flow.io device.
     static constexpr const char* kPeerAvailability =
         "{{ 'online' if value not in ['-', '', 'unavailable'] else 'offline' }}";
     const HASensorEntry remoteIp = {
@@ -1352,12 +1352,18 @@ void HAModule::init(ConfigStore& cfg, ServiceRegistry& services)
         "rt/remotedisplay/firmware_version", "{{ value }}", "diagnostic",
         "mdi:chip", nullptr, false, kPeerAvailability, true
     };
+    const HASensorEntry remoteNextionVersion = {
+        "hmi", "remotedisplay_nextion_version", "Version Nextion distant",
+        "rt/remotedisplay/nextion_version", "{{ value }}", "diagnostic",
+        "mdi:monitor", nullptr, false, kPeerAvailability, true
+    };
     const HABinarySensorEntry remoteConnected = {
         "hmi", "remotedisplay_connected", "RemoteDisplay connecté",
         "rt/remotedisplay/connected", "{{ value }}",
         "connectivity", "diagnostic", "mdi:lan-connect"
     };
     if (!addSensorEntry(remoteIp) || !addSensorEntry(remoteFirmware) ||
+        !addSensorEntry(remoteNextionVersion) ||
         !addBinarySensorEntry(remoteConnected)) {
         LOGW("RemoteDisplay Home Assistant discovery registration incomplete");
     }

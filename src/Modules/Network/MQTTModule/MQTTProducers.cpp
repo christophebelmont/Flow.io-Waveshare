@@ -31,6 +31,14 @@ bool MQTTModule::buildRemoteDisplayValue_(RemoteField field, char* out, size_t o
         (void)hmiSvc_->getRemoteDisplayFirmwareVersion(
             hmiSvc_->ctx, version, sizeof(version));
     }
+    // This is the TFT application version (e.g. 7.0.0), not the
+    // RemoteDisplay ESP32 firmware (e.g. 1.0.1). Reuse the selected HMI
+    // service's already received UDP metadata; no extra UART/HTTP polling.
+    char nextionVersion[32]{};
+    if (active && hmiSvc_->getDisplayVersion) {
+        (void)hmiSvc_->getDisplayVersion(
+            hmiSvc_->ctx, nextionVersion, sizeof(nextionVersion));
+    }
     const char* value = "-";
     char* previous = nullptr;
     char* pending = nullptr;
@@ -54,6 +62,12 @@ bool MQTTModule::buildRemoteDisplayValue_(RemoteField field, char* out, size_t o
             previous = remotePublishedFirmware_;
             pending = remotePendingFirmware_;
             pendingCap = sizeof(remotePendingFirmware_);
+            break;
+        case RemoteField::NextionVersion:
+            value = active && nextionVersion[0] ? nextionVersion : "-";
+            previous = remotePublishedNextionVersion_;
+            pending = remotePendingNextionVersion_;
+            pendingCap = sizeof(remotePendingNextionVersion_);
             break;
     }
     if (!previous || strcmp(value, previous) == 0) return false;
@@ -85,6 +99,9 @@ void MQTTModule::onStatusPublished_(uint16_t messageId)
         snprintf(remotePublishedConnected_, sizeof(remotePublishedConnected_), "%s", remotePendingConnected_);
     } else if (strcmp(topic, "rt/remotedisplay/firmware_version") == 0) {
         snprintf(remotePublishedFirmware_, sizeof(remotePublishedFirmware_), "%s", remotePendingFirmware_);
+    } else if (strcmp(topic, "rt/remotedisplay/nextion_version") == 0) {
+        snprintf(remotePublishedNextionVersion_, sizeof(remotePublishedNextionVersion_),
+                 "%s", remotePendingNextionVersion_);
     }
 }
 
@@ -101,6 +118,11 @@ bool MQTTModule::buildRemoteDisplayConnected_(MQTTModule* self, char* out, size_
 bool MQTTModule::buildRemoteDisplayFirmware_(MQTTModule* self, char* out, size_t len)
 {
     return self && self->buildRemoteDisplayValue_(RemoteField::Firmware, out, len);
+}
+
+bool MQTTModule::buildRemoteDisplayNextionVersion_(MQTTModule* self, char* out, size_t len)
+{
+    return self && self->buildRemoteDisplayValue_(RemoteField::NextionVersion, out, len);
 }
 
 bool MQTTModule::registerRuntimeProvider(const IRuntimeSnapshotProvider* provider)
