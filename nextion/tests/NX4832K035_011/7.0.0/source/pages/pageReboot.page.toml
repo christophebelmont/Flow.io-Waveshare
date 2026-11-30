@@ -6,8 +6,8 @@ y = 0
 w = 480
 h = 320
 sta = 2
+bco = "#001021"
 pic = "picture-0059"
-bco = "#041225"
 
 [[component]]
 name = "t0"
@@ -17,13 +17,10 @@ y = 98
 w = 261
 h = 76
 sta = 0
-picc = "picture-0059"
-style = 0
 font = "SegoeUI_59_Keypad"
-bco = "#071c30"
+bco = "#001c31"
+picc = "picture-0059"
 pco = "#ffffff"
-xcen = 1
-ycen = 1
 txt = "10"
 txt_maxl = 16
 
@@ -55,11 +52,10 @@ sta = 2
 style = 0
 font = "SegoeB_28"
 pic = "picture-0060"
-bco = "#041225"
+bco = "#001021"
 pic2 = "picture-0061"
-bco2 = "#041225"
+bco2 = "#001021"
 pco = "#ffffff"
-pco2 = "#ffffff"
 txt = ""
 
 [[component]]
@@ -70,11 +66,9 @@ y = 175
 w = 260
 h = 24
 sta = 0
-picc = "picture-0059"
 font = "Segoe24_MenuItems"
-bco = "#071c30"
-pco = "#a0def6"
-xcen = 1
-ycen = 1
+bco = "#001c31"
+picc = "picture-0059"
+pco = "#a5dff7"
 txt = "Initialisation"
 txt_maxl = 30

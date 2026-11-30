@@ -136,8 +136,8 @@ on bUpdateBt.down:
     }
     sys1=sys0*38
     // Restore the wallpaper so falling RSSI clears previously white arcs.
-    xpic 430,6,38,40,430,6,0
-    xpic 430,6,38,40,sys1,0,14
+    xpic 430,6,38,40,430,6,@pic(picture-0000)
+    xpic 430,6,38,40,sys1,0,@pic(picture-0014)
     // bit 9
     sys1=globals.vaStates.val
     sys1=sys1/512

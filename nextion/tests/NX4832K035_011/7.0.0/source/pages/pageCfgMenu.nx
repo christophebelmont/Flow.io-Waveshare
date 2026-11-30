@@ -448,17 +448,6 @@ on bNext.up:
 on bBack.up:
   printh 23 02 51 02
 
-on bReboot.down:
-  // 40 ticks x 50 ms = 2 seconds.
-  vaRebtCounter.val=0
-  tmReboot.en=1
-
-on bReboot.up:
-  // Releasing early cancels restart and redraws the visible button.
-  tmReboot.en=0
-  vaRebtCounter.val=0
-  ref bReboot
-
 on tmReboot.timer:
   vaRebtCounter.val+=1
   if(vaRebtCounter.val<40)
@@ -471,3 +460,14 @@ on tmReboot.timer:
     vaRebtCounter.val=0
     page pageReboot
   }
+
+on bReboot.down:
+  // 40 ticks x 50 ms = 2 seconds.
+  vaRebtCounter.val=0
+  tmReboot.en=1
+
+on bReboot.up:
+  // Releasing early cancels restart and redraws the visible button.
+  tmReboot.en=0
+  vaRebtCounter.val=0
+  ref bReboot
