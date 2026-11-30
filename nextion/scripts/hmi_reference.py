@@ -197,6 +197,22 @@ def _candidate(nx: Path, work: Path, model: str, *, editable: Path | None,
                      promote_hmi=promote)
 
 
+def _protect_uncommitted_sources(model: str) -> None:
+    """Never overwrite a developer's uncommitted nxwright tree at migration."""
+    source = tracking.source_path(ROOT, model)
+    relative = source.relative_to(ROOT).as_posix()
+    status = subprocess.run(
+        ["git", "status", "--porcelain", "--untracked-files=normal", "--", relative],
+        cwd=ROOT, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if status.returncode == 0 and status.stdout.strip():
+        raise RuntimeError(
+            f"{model}: existing nxwright source has uncommitted changes. "
+            f"Preserve them before HMI-first migration: {relative}\\n"
+            f"{status.stdout}. No file has been overwritten.")
+    # ZIP distributions without Git can still be processed; in that case the
+    # tracked tree is always snapshotted for transactional rollback.
+
+
 def _guard_sources(states: dict[str, str]) -> None:
     for model, state in states.items():
         if state in ("source", "both"):
@@ -269,11 +285,21 @@ def compile_from_hmi(*, force: bool = False,
     # the explicit HMI-first preparation/apply workflow.
     if editable_model is None:
         _guard_sources(states)
+        for model, state in states.items():
+            if state == "bootstrap":
+                _protect_uncommitted_sources(model)
     else:
         if editable_model not in MODEL_SET:
             raise ValueError(f"Invalid model: {editable_model}")
         if states[editable_model] in ("hmi", "both"):
             raise RuntimeError("HMI changed since the edit workspace was prepared")
+        # A ChatGPT edit workspace is intentional, but never silently overwrite
+        # unrelated changes made to the versioned source directory.
+        if states[editable_model] == "source":
+            _protect_uncommitted_sources(editable_model)
+        for model in MODEL_SET:
+            if model != editable_model:
+                _guard_sources({model: states[model]})
 
     if editable_model is None and _unchanged(states, force):
         print("[NEXTION HMI] No changes: validated HMI/TFT manifest, no compile needed.",
