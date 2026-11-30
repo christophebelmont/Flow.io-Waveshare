@@ -299,13 +299,13 @@ def validate_relayout_and_approved_regions(
                 raise ValueError("pageCfgMenu: expected exactly one dedicated Reboot")
             reboot = reboot[0]
             if (reboot.get("type") != "button"
-                    or reboot.get("txt") != "REBOOT"
-                    or reboot.get("font") != "Montserra_24_medium"
-                    or reboot.get("sta", 1) != 1
-                    or reboot.get("style") != 1
-                    or reboot.get("borderw") != 1
+                    or reboot.get("txt") != ""
+                    or reboot.get("font") != "Home_Icons_40"
+                    or reboot.get("sta") != 2
+                    or reboot.get("pic") != "picture-0034"
+                    or reboot.get("pic2") != "picture-0035"
                     or tuple(reboot.get(k) for k in ("x", "y", "w", "h"))
-                        != (550, 393, 140, 54)):
+                        != (626, 393, 70, 54)):
                 raise ValueError(f"pageCfgMenu: unexpected Reboot identity/bounds: {reboot!r}")
             new_filtered = [c for c in new_components if c["name"] != "bReboot"]
         else:
@@ -342,9 +342,13 @@ def validate_relayout_and_approved_regions(
                         or attrs_after.get("pic") != f"picture-{normal:04}"
                         or attrs_after.get("pic2") != f"picture-{pressed:04}"):
                     raise ValueError(f"{page}/{name}: incorrect native 70x54 footer picture states")
-                for field in ("pic", "pic2"):
-                    attrs_before.pop(field)
-                    attrs_after.pop(field)
+                # Icons are now in the RGB button artwork, so the text
+                # glyph overlay must be empty (without changing touch events).
+                if attrs_after.get("txt") != "":
+                    raise ValueError(f"{page}/{name}: footer glyph overlay not removed")
+                for field in ("pic", "pic2", "txt"):
+                    attrs_before.pop(field, None)
+                    attrs_after.pop(field, None)
             # Replace an obsolete translucent text backing with one native
             # picture covering all six rows. No runtime xpic required.
             if name == "tBckGround":
@@ -394,7 +398,7 @@ def validate_relayout_and_approved_regions(
             x, y, w, h = (c[k] for k in ("x", "y", "w", "h"))
             boxes.append((x, y, x + w, y + h))
         if page == "pageCfgMenu":
-            boxes.append((550, 393, 690, 447))  # dedicated Reboot button
+            boxes.append((626, 393, 696, 447))  # icon-only Reboot button
         regions[page] = boxes
         print(f"[LAYOUT] {page}: verified {len(changes)} moved components and "
               f"3 removed dummies; only Config Reboot timer may change", flush=True)
