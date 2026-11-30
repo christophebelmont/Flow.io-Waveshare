@@ -7,7 +7,7 @@ Import("env")
 
 root = Path(env.subst("$PROJECT_DIR"))
 destination = root / "NextionRemoteDisplay" / "binary"
-raw_version = str(env.GetProjectOption("custom_version", "0.7.2"))
+raw_version = str(env.GetProjectOption("custom_version", "0.7.3"))
 version = raw_version.strip("\\'\\\"")
 if not version or not all(c.isalnum() or c in ".-_" for c in version):
     raise RuntimeError("Invalid RemoteDisplay version")
