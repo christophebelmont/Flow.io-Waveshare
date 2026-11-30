@@ -20,7 +20,7 @@ const checkWrapper = portion(
 );
 const autoCheck = portion(
   '    function upgradeAutoCheckIsIdle(status) {',
-  '    function calibrationNormalizeSensorKey(sensorKey) {'
+  '    function calibrationNormalizeSensorKey(rawKey) {'
 );
 const normal = () => ({ok:true,state:'idle',busy:false,pending:false});
 let fwStatus = normal();
