@@ -92,8 +92,10 @@ uniquement après la validation complète.
 pio run -e nextion
 ```
 
-Un reçu HMI-first de format 3 est exigé (les anciens reçus format 2
-les SHA des TFT dans le manifeste. Si tout est cohérent, aucune compilation,
+Un reçu HMI-first de format 3 est exigé : les anciens reçus format 2
+ne prouvent pas que les TFT provenaient du HMI et imposent une migration
+initiale. Les SHA des HMI et des TFT dans le manifeste sont ensuite vérifiés.
+Si tout est cohérent, aucune compilation,
 écriture du HMI ou modification du manifeste n'est réalisée.
 
 ## Cas 4 — Une source nxwright a été modifiée en dehors du HMI
