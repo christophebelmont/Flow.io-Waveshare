@@ -6,6 +6,8 @@ Git provenance guard (not a proof of byte-for-byte equivalence). Read-only.
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -40,6 +42,15 @@ def ensure(root: Path, models: tuple[str, ...] = MODELS) -> None:
         tracked = git(root, "ls-files", "--", hmi)
         if hmi not in tracked.splitlines():
             raise RuntimeError(f"HMI is not tracked by Git: {hmi}")
+        receipt = (root / source).parent / "editor-sync.json"
+        try:
+            record = json.loads(receipt.read_text(encoding="utf-8"))
+            acknowledged = record.get("hmi_sha256") == hashlib.sha256((root / hmi).read_bytes()).hexdigest()
+        except (OSError, ValueError, AttributeError):
+            acknowledged = False
+        if acknowledged:
+            print(f"[NEXTION sync] {model}: explicitly reconciled HMI (SHA-256 matches)")
+            continue
         dirty = git(root, "status", "--porcelain", "--untracked-files=no", "--", hmi)
         if dirty:
             raise RuntimeError(f"Editor HMI has uncommitted changes: {hmi}. "
@@ -57,7 +68,7 @@ def ensure(root: Path, models: tuple[str, ...] = MODELS) -> None:
                     f"  HMI revision: {hmi_rev[:12]}\n"
                     f"  Sources revision: {source_rev[:12]}\n"
                     "Extract this HMI into a temporary directory with pinned nxwright, "
-                    "review the diff and reconcile before rebuilding. No auto-overwrite.")
+                    "review the diff and reconcile before rebuilding. Use pio run -e nextion -t sync. No auto-overwrite.")
             if p.returncode != 1:
                 raise RuntimeError(f"Cannot compare Git provenance for {model}")
         print(f"[NEXTION sync] {model}: no newer tracked Editor HMI (provenance OK)")

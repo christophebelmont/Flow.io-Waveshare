@@ -3,13 +3,15 @@
 
 Use from the repository root:
   pio run -e nextion                 # ignored .pio/ output; refresh binary/ manifest
+  pio run -e nextion -t sync         # import Editor changes into nxwright sources
+  pio run -e nextion -t force        # bypass provenance and rebuild from sources
   pio run -e nextion -t manifest     # no compile: just TFT copy + manifest
 
 Compiles NX4832K035_011 480x320 and exports all three model-specific V7 TFTs
 into binary/manifest.json on the DEV TEST branch. The 5/7-inch shared HMI and
 both TFTs are compiled independently by nxwright GitHub Actions and versioned
 under nextion/releases/7.0.0/, not rebuilt by this 3.5-inch command.
-Does NOT change tracked releases or sources, build ESP32/SPIFFS, or flash hardware.
+Only sync changes tracked sources; no mode builds ESP32/SPIFFS or flashes hardware.
 """
 from __future__ import annotations
 
@@ -327,17 +329,145 @@ def compile_nextion() -> None:
     refresh_manifest(OUTPUT / TFT_NAME)
     _record_verified_build(fingerprint)
 
+
+def sync_editor() -> None:
+    """Import Editor deltas with a three-way merge; fail closed on conflicts."""
+    import check_editor_sync as guard
+    import tomllib
+    nx = nxwright_path()
+    folder = ROOT / ".pio" / "nextion-sync"
+    folder.mkdir(parents=True, exist_ok=True)
+    session = Path(tempfile.mkdtemp(prefix="import-", dir=folder))
+    print(f"[NEXTION sync] Backups and review files: {session}", flush=True)
+
+    def inventory(root):
+        return {p.relative_to(root).as_posix(): _sha(p)
+                for p in root.rglob("*") if p.is_file()}
+
+    plans = []
+    conflicts = []
+    for model in guard.MODELS:
+        source = ROOT / "nextion" / "tests" / model / VERSION / "source"
+        hmi = RELEASE / f"FlowIO_Nextion_{model}-{VERSION}.HMI"
+        receipt = source.parent / "editor-sync.json"
+        work = session / model
+        work.mkdir()
+        backup = work / hmi.name
+        shutil.copy2(hmi, backup)
+        original = work / "original-source"
+        shutil.copytree(source, original)
+        if receipt.exists():
+            shutil.copy2(receipt, work / "original-receipt.json")
+        source_rev = guard.latest(ROOT, source.relative_to(ROOT).as_posix())
+        receipt_rev = guard.latest(ROOT, receipt.relative_to(ROOT).as_posix())
+        base_rev = receipt_rev or source_rev
+        # A committed receipt identifies the last imported HMI even if
+        # independent source edits were committed afterwards.
+        if not base_rev:
+            raise RuntimeError(f"No source baseline for {model}")
+        baseline_hmi = work / "baseline.HMI"
+        with baseline_hmi.open("wb") as stream:
+            subprocess.run(["git", "show", f"{base_rev}:{hmi.relative_to(ROOT).as_posix()}"],
+                           cwd=ROOT, stdout=stream, check=True)
+        if receipt_rev:
+            previous = json.loads(guard.git(ROOT, "show",
+                f"{receipt_rev}:{receipt.relative_to(ROOT).as_posix()}"))
+            if previous.get("hmi_sha256") != _sha(baseline_hmi):
+                raise RuntimeError(f"Committed receipt does not match baseline HMI: {model}")
+        baseline = work / "baseline"
+        extracted = work / "extracted"
+        for binary, destination in ((baseline_hmi, baseline), (backup, extracted)):
+            execute(str(nx), "extract", str(binary), str(destination))
+            execute(str(nx), "check", str(destination))
+        old_app = tomllib.loads((original / "app.toml").read_text(encoding="utf-8"))
+        new_app = tomllib.loads((extracted / "app.toml").read_text(encoding="utf-8"))
+        if any(old_app.get(k) != new_app.get(k) for k in ("screen", "rotation", "encoding")):
+            conflicts.append(f"{model}: screen/rotation/encoding changed")
+        before, after, local = map(inventory, (baseline, extracted, original))
+        candidate = work / "candidate"
+        shutil.copytree(original, candidate)
+        generated = {"pictures/picture-0003.png"} | {
+            f"pictures/picture-{i:04d}.png" for i in range(24, 64)}
+        for name in sorted(before.keys() | after.keys()):
+            old, new, current = before.get(name), after.get(name), local.get(name)
+            if old == new:
+                continue
+            if model == MODEL and name in generated:
+                conflicts.append(f"{model}: generated picture {name}; update renderer first")
+                continue
+            if current == new:
+                continue
+            if current != old:
+                conflicts.append(f"{model}: concurrent source/HMI change in {name}")
+                continue
+            target = candidate / name
+            if new is None:
+                target.unlink()
+            else:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(extracted / name, target)
+            print(f"[NEXTION sync] {model}: import {name}", flush=True)
+        if not conflicts:
+            execute(str(nx), "check", str(candidate))
+        plans.append((source, hmi, receipt, work, candidate, local, _sha(backup)))
+    if conflicts:
+        raise RuntimeError("Import blocked; originals untouched. Review " + str(session)
+                           + "\n" + "\n".join(conflicts))
+    for source, hmi, receipt, work, candidate, local, digest in plans:
+        if inventory(source) != local or _sha(hmi) != digest:
+            raise RuntimeError(f"Concurrent edit during import: {source}")
+    if os.getenv("FLOW_NEXTION_SYNC_PREVIEW") == "1":
+        print("[NEXTION sync] Preview only; sources and receipts untouched.")
+        return
+    applied = []
+    try:
+        for source, hmi, receipt, work, candidate, local, digest in plans:
+            applied.append((source, receipt, work))
+            desired = inventory(candidate)
+            for name in sorted(local.keys() | desired.keys()):
+                if local.get(name) == desired.get(name):
+                    continue
+                target = source / name
+                if name not in desired:
+                    target.unlink()
+                else:
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(candidate / name, target)
+            record = {"hmi_sha256": digest, "nxwright_commit": NXWRIGHT_COMMIT,
+                      "import_format": 1}
+            receipt.write_text(json.dumps(record, sort_keys=True) + "\n", encoding="utf-8")
+    except BaseException:
+        for source, receipt, work in reversed(applied):
+            shutil.rmtree(source)
+            shutil.copytree(work / "original-source", source)
+            old_receipt = work / "original-receipt.json"
+            if old_receipt.exists():
+                shutil.copy2(old_receipt, receipt)
+            else:
+                receipt.unlink(missing_ok=True)
+        raise
+    print("[NEXTION sync] Imported successfully. Review git diff, compile, then commit HMI, sources and receipts.")
+    print(f"[NEXTION sync] Backups retained: {session}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("compile", "manifest"))
+    parser.add_argument("mode", choices=("compile", "manifest", "sync", "force"))
     args = parser.parse_args()
     # Check committed/working-tree Editor HMI provenance BEFORE cache or manifest.
     # Never overwrite an Editor change using older nxwright sources.
-    execute(sys.executable, str(ROOT / "nextion/scripts/check_editor_sync.py"))
+    if args.mode == "sync":
+        sync_editor()
+        return
+    if args.mode == "force":
+        print("[NEXTION] Explicit force: bypassing provenance guard; tracked HMI untouched.", flush=True)
+        os.environ["FLOW_NEXTION_FORCE_BUILD"] = "1"
+    else:
+        execute(sys.executable, str(ROOT / "nextion/scripts/check_editor_sync.py"))
     # Also clean old preview copies in manifest-only mode: no legacy PNG
     # should remain in binary/ after either PlatformIO Nextion target.
     cleanup_legacy_previews()
-    if args.mode == "compile":
+    if args.mode in ("compile", "force"):
         compile_nextion()
     else:
         refresh_manifest()
