@@ -158,7 +158,7 @@ void transfer(const Job& job) {
     HTTPClient http;
     http.setReuse(false);
     http.setConnectTimeout(7000);
-    http.setTimeout(120000);
+    http.setTimeout(60000); // HTTPClient takes uint16_t milliseconds
     http.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);
     const String endpoint = String("http://") + remoteIp.toString() +
         "/api/system/nextion-firmware/pull";
