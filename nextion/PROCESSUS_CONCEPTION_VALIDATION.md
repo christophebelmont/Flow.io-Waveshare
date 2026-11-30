@@ -4,6 +4,21 @@
 
 **Règle bloquante : ne rien committer ni pousser sur `dev`, et ne pas annoncer « terminé », tant que le build des modifications et la comparaison des vrais PNG à la référence approuvée ne sont pas effectués avec succès.** Les tests pré-commit se font sur la copie de travail ou une branche de test, avant le commit, et non au moyen de commits successifs sur `dev`.
 
+## Synchronisation obligatoire entre Nextion Editor et les sources nxwright
+
+**Nextion Editor reste autorisé pour concevoir et modifier visuellement les HMI.** Les sources textuelles `nxwright` restent la référence reproductible versionnée du pipeline, mais **un HMI enregistré puis commité par l'utilisateur dans Nextion Editor ne doit jamais être ignoré au profit de sources textuelles plus anciennes**. Le dernier état validé et commité des modifications utilisateur doit être préservé indépendamment de l'outil employé.
+
+Avant **toute** modification Nextion par ChatGPT, un script ou un contributeur :
+
+1. Vérifier la branche et le SHA courant ; examiner le dernier HMI commité **et** les sources `nextion/tests/<MODELE>/<VERSION>/source/`, leur historique Git et leurs éventuelles différences. Ne pas déduire la provenance d'une simple date de fichier, ni considérer automatiquement que les deux représentations sont synchronisées.
+2. Si le HMI a été modifié dans Nextion Editor depuis la dernière synchronisation, partir de **ce HMI exact** : effectuer `nxwright extract` (version épinglée) dans un **répertoire temporaire**, jamais directement sur la source canonique. Sauvegarder les sources existantes et comparer l'extraction aux fichiers `.nx`, `.toml`, images et polices suivis par Git.
+3. Contrôler particulièrement les pages, les identifiants et l'ordre des composants, les propriétés visibles/tactiles, les événements `.down/.up`, commandes `printh`, timers, variables, images et polices. Réconcilier puis reporter **toutes les modifications validées de l'Editor** dans la source textuelle avant d'appliquer les nouvelles demandes. Une réextraction peut normaliser des détails : inspecter les différences, ne jamais recopier aveuglément tout le répertoire.
+4. Si les sources textuelles ont également reçu des changements indépendants, ou si l'origine des différences est incertaine, **ne choisir aucun côté automatiquement** : conserver les deux versions, produire un diff lisible, résoudre explicitement les conflits et bloquer toute réécriture destructrice ou publication en attendant.
+5. Pour le HMI commun 800 × 480, réconcilier dans l'unique source `nextion/tests/NX8048P050_011/7.0.0/source/` puis reconstruire **les deux TFT 5″/7″** avec leurs identifiants internes distincts. Aucune duplication de la source ni renommage de TFT n'est accepté.
+6. Après synchronisation : `nxwright check/build/compile/tft-read`, réextraction du HMI construit, simulations et inspection visuelle des PNG de toutes les pages touchées face à la référence approuvée, tests de géométrie/tactile, Pillow, compatibilité UART/UDP et tests matériels lorsque disponibles. Les règles pré-commit de ce document restent applicables sans exception.
+
+**Règle de priorité :** le dernier travail utilisateur validé et commité doit être conservé ; le pipeline reste basé sur les sources textuelles **une fois leur synchronisation prouvée**. Un HMI plus récent n'autorise pas à éliminer des modifications textuelles indépendantes. Ne jamais annoncer une synchronisation réussie sans comparaison et vérification réelles.
+
 ## Outil de référence obligatoire : `nxwright`
 
 - **Utiliser exclusivement `nxwright`** pour extraire, vérifier, reconstruire, compiler et inspecter les projets **HMI/TFT des trois tailles** (3,5″, 5″ et 7″). Il s'agit de l'outil de compilation Nextion du projet ; ne pas le remplacer par une génération illustrative, un renommage de TFT, `Nextion2Text` ou un patchage binaire du HMI/TFT.
