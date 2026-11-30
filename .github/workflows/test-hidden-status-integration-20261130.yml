@@ -27,7 +27,7 @@ jobs:
           set -euo pipefail
           grep -q '^default_envs = Flowio-waveshare-esp32-s3' platformio.ini
           grep -q 'FLOW_NEXTION_FORCE_BUILD' nextion/scripts/run_nextion.py
-          grep -q 'picture-0035' nextion/scripts/render_nextion_800x480_ui_assets.py
+          grep -q '"bReboot":(34,35)' nextion/scripts/render_nextion_800x480_ui_assets.py
   firmware:
     runs-on: ubuntu-latest
     timeout-minutes: 40
