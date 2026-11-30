@@ -2,7 +2,7 @@ name: Nextion Windows, Linux and macOS font portability
 
 on:
   push:
-    branches: [dev, test/upstream-hidden-macos-20261130]
+    branches: [dev]
     paths:
       - 'nextion/scripts/**'
       - '.github/workflows/nextion-font-cross-platform.yml'
