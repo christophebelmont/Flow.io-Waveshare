@@ -124,6 +124,24 @@ class GitHubPublicationTests(unittest.TestCase):
             self.assertFalse(any(item.args[1] == "push" for item in call.call_args_list))
         self.assertEqual(git(self.root, "rev-parse", "HEAD"), head)
 
+    def test_precommitted_nextion_update_publishes_on_cache_hit(self):
+        self._change_checked_files()
+        git(self.root, "add", "-A", "--", *pub._artifact_paths("7.0.0"))
+        git(self.root, "commit", "-m", "manual approved HMI update")
+        expected_head = git(self.root, "rev-parse", "HEAD")
+        pub.publish(self.root)
+        self.assertEqual(git(self.root, "rev-parse", "HEAD"), expected_head)
+        self.assertEqual(git(self.root, "rev-parse", "origin/dev"), expected_head)
+
+    def test_unrelated_local_commit_is_not_pushed_by_cached_nextion(self):
+        file = self.root / "src/firmware.cpp"
+        file.write_text("// unrelated firmware change\n", encoding="utf-8")
+        git(self.root, "add", "src/firmware.cpp")
+        git(self.root, "commit", "-m", "firmware work in progress")
+        remote_head = git(self.root, "rev-parse", "origin/dev")
+        self.assertIsNone(pub.publish(self.root))
+        self.assertEqual(git(self.root, "rev-parse", "origin/dev"), remote_head)
+
     def test_failed_push_keeps_local_commit_and_can_retry(self):
         self._change_checked_files()
         git(self.root, "remote", "set-url", "origin", str(self.base / "not-found.git"))
