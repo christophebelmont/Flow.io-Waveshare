@@ -54,7 +54,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: nextion-os-${{ matrix.os }}
-          path: .pio/nextion-os-parity/${{ matrix.os }}/
+          path: .pio/nextion-os-parity/
           if-no-files-found: error
           retention-days: 7
 
@@ -74,6 +74,7 @@ jobs:
         with:
           pattern: nextion-os-*
           path: .pio/nextion-os-parity
+          merge-multiple: true
       - name: Compare embedded TFT identities, HMI/TFT sizes and actual PNGs
         run: python scripts/verify_nextion_os_parity.py compare --input .pio/nextion-os-parity --os ubuntu-latest windows-latest macos-latest
       - name: Preserve visual differences and validation report
