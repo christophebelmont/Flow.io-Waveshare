@@ -497,7 +497,11 @@ env.AddPostAction("$BUILD_DIR/${PROGNAME}.bin", _export_program_bin)
 # has both images before the release ZIP export runs.
 if env.subst("$PIOENV") == _WAVESHARE_ENV:
     release_filesystem = env.DataToBin("$BUILD_DIR/spiffs", "$PROJECT_DATA_DIR")
-    env.AlwaysBuild(release_filesystem)
+    # Rebuild SPIFFS when its staged bytes change, including deletions.
+    content_hash = env.get("FLOW_SPIFFS_CONTENT_SHA256")
+    if not content_hash:
+        raise RuntimeError("SPIFFS staging signature missing")
+    env.Depends(release_filesystem, env.Value(content_hash))
     env.Depends("$BUILD_DIR/${PROGNAME}.bin", release_filesystem)
 
     # platformio.ini defaults to 'buildprog, nextion'. A separate target
