@@ -171,11 +171,13 @@ def publish(root: Path, version: str = "7.0.0") -> str | None:
         raise PublicationError(
             f"Publication impossible : dépôt Git inattendu ({current_root}). "
             "Ouvrir la racine du dépôt Flow.io-Waveshare.")
-    branch = _git(root, "symbolic-ref", "--quiet", "--short", "HEAD")
-    if not branch:
+    try:
+        branch = _git(root, "symbolic-ref", "--quiet", "--short", "HEAD")
+    except PublicationError as error:
         raise PublicationError(
-            "Publication impossible : HEAD détachée. Se placer sur la branche "
-            "dev ou une branche de travail avant compilation.")
+            "Publication impossible : HEAD détachée (aucune branche locale "
+            "active). Se placer sur dev ou une branche de travail avant "
+            "de relancer pio run -e nextion.") from error
     origin = _git(root, "remote", "get-url", "origin")
     if not _github_origin(origin):
         raise PublicationError(
