@@ -40,9 +40,9 @@ def sha256(p: Path) -> str:
     return h.hexdigest()
 
 
-def verify() -> dict:
-    app = tomllib.loads((SOURCE / "app.toml").read_text(encoding="utf-8"))
-    variables = (SOURCE / "pages/globals.page.toml").read_text(encoding="utf-8")
+def verify(source: Path = SOURCE) -> dict:
+    app = tomllib.loads((source / "app.toml").read_text(encoding="utf-8"))
+    variables = (source / "pages/globals.page.toml").read_text(encoding="utf-8")
     if app.get("name") != BASE_NAME or app.get("screen") != "NX8048P050":
         raise RuntimeError("Not the shared, versioned 800x480 HMI source")
     if 'txt = "7.0.0"' not in variables:
@@ -59,7 +59,7 @@ def verify() -> dict:
             or not identity.get("colored_home_temperature_icons_verified")
             or not identity.get("native_persistent_temperature_pictures_verified")):
         raise RuntimeError("Native Nextion code differs outside approved Wi-Fi and dummy-overlap repairs")
-    wifi_atlas = SOURCE / "pictures/picture-0014.png"
+    wifi_atlas = source / "pictures/picture-0014.png"
     if not wifi_atlas.is_file():
         raise RuntimeError("Missing versioned 800x480 Home Wi-Fi RSSI sprite atlas")
     # The stage script must work with stock Python, without Pillow.
@@ -86,7 +86,7 @@ def verify() -> dict:
         **{f"picture-{i:04}.png": (70,75) for i in range(22,36)}
     }
     for name, dimensions in png_requirements.items():
-        path = SOURCE / "pictures" / name
+        path = source / "pictures" / name
         with path.open("rb") as stream:
             header = stream.read(24)
         if (len(header) != 24 or

@@ -1,9 +1,9 @@
 """PlatformIO entry point for the Nextion 7.0.0 three-model dev test release.
 
 Registered only by [env:nextion]. Neither target builds ESP32/SPIFFS.
-The default target compiles NX4832K035 (3.5-inch); the manifest helper also
-copies the separately nxwright-compiled 5-inch/7-inch TFT release assets to
-binary/ and lists all three in binary/manifest.json. 'manifest' only copies.
+The default target compiles both HMI families with independent caches and
+exports all three model-specific TFTs. 'manifest' only exports verified
+local outputs or tracked releases.
 """
 Import("env")
 
@@ -31,7 +31,7 @@ env.AddCustomTarget(
     dependencies=None,
     actions=_invoke("compile"),
     title="Nextion HMI + TFT",
-    description="Compile 3.5in HMI/TFT; export 3.5in+5in+7in TFTs into binary/manifest.json",
+    description="Build both HMI families with cache; export all three TFTs and manifest",
 )
 env.AddCustomTarget(
     name="manifest",
@@ -54,5 +54,5 @@ env.AddCustomTarget(
     dependencies=None,
     actions=_invoke("force"),
     title="Nextion force",
-    description="Explicitly rebuild 3.5in from nxwright sources, bypassing provenance only",
+    description="Rebuild all three models from nxwright sources without provenance or cache; tracked files unchanged",
 )

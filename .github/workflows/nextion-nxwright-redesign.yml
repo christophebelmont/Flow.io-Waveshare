@@ -116,7 +116,7 @@ jobs:
           for model in ('NX8048P050_011', 'NX8048P070_011'):
             artifact = by_model[model]
             file = Path('binary') / artifact['path']
-            release_file = Path('nextion/releases/7.0.0') / artifact['path']
+            release_file = compiled / '800x480/7.0.0' / artifact['path']
             assert artifact['version'] == '7.0.0' and file.is_file()
             assert release_file.is_file() and release_file.read_bytes() == file.read_bytes()
             assert artifact['size'] == file.stat().st_size

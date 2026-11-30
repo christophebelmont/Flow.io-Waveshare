@@ -8,10 +8,12 @@ synchronisation se font localement, sans flasher l'ESP32 ni le Nextion.
 
 | Commande | Fonction |
 |---|---|
-| `pio run -e nextion` | Compiler le 3,5″ avec les contrôles habituels et le cache ; sorties ignorées sous `.pio/nextion-output/`, export des trois TFT et du manifest vers `binary/`. |
+| `pio run -e nextion` | Compiler les deux familles HMI avec caches indépendants ; sorties ignorées sous `.pio/nextion-output/`, export des trois TFT et du manifest vers `binary/`. |
 | `pio run -e nextion -t sync` | Importer les HMI Editor, compiler les trois modèles, vérifier et publier les releases locales, les PNG et le manifest. |
-| `pio run -e nextion -t force` | Reconstruire le 3,5″ depuis les sources, sans contrôle de provenance ni cache ; ne modifie pas les releases suivies par Git. |
-| `pio run -e nextion -t manifest` | Exporter les TFT existants et actualiser le manifest, sans compiler. |
+| `pio run -e nextion -t force` | Reconstruire les trois modèles depuis les sources, sans contrôle de provenance ni cache ; exporter les trois TFT fraîchement compilés dans `binary/` ; ne modifie pas les releases suivies par Git. |
+| `pio run -e nextion -t manifest` | Exporter les compilations locales validées et correspondant aux sources actuelles, ou les releases versionnées si le cache est absent/invalide ; sans compiler. |
+
+Les sorties de `force` (deux HMI, trois TFT) se trouvent dans `.pio/nextion-output/` et `.pio/nextion-output/800x480/7.0.0/`. La commande `manifest` vérifie les empreintes des entrées et sorties de chaque famille, puis conserve les TFT locaux valides. Un cache absent, périmé ou corrompu entraîne un repli explicite vers la release versionnée de cette famille. Les deux TFT 800x480 sont toujours sélectionnés ensemble. Utiliser `sync` pour publier durablement.
 
 ## Travailler avec Nextion Editor
 
@@ -59,7 +61,7 @@ des releases et des fichiers exportés permet également leur restauration.
 | Script | Rôle |
 |---|---|
 | `pio_nextion_targets.py` | Cibles PlatformIO |
-| `run_nextion.py` | Compilation 3,5″, importation et publication locale |
+| `run_nextion.py` | Orchestration des deux familles, caches, importation et publication locale |
 | `check_editor_sync.py` | Contrôle de provenance HMI et reçus SHA-256 |
 | `build_nextion_800x480.py` | Compilation native des deux TFT 800x480 |
 | `stage_nextion_800x480_release.py` | Validation et promotion des releases 5″/7″ |
