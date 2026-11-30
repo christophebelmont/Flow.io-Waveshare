@@ -158,6 +158,20 @@ void FlowConnectDisplayUdpClientModule::tick(uint32_t nowMs)
         if (versionProbeSafe && !nextion_.hasDisplayVersion()) {
             probeNextionVersion_(nowMs);
         }
+        // The TFT version and physical model are independent UART probes.
+        // If a model query fails at boot but the version succeeds, retry the
+        // identity on a slow timer and report it as soon as it is known;
+        // otherwise the OTA selector could show "Unknown" until a 60s Hello.
+        if (versionProbeSafe && !nextion_.hasDisplayIdentity() &&
+            (lastIdentityProbeMs_ == 0U ||
+             (uint32_t)(nowMs - lastIdentityProbeMs_) >= IdentityProbeRetryMs)) {
+            lastIdentityProbeMs_ = nowMs;
+            if (nextion_.detectDisplayIdentity()) {
+                const bool sent = sendDisplayIdentity_();
+                LOGI("FCD Nextion physical model detected and reported sent=%u",
+                     sent ? 1U : 0U);
+            }
+        }
         if (versionProbeSafe && (uint32_t)(nowMs - lastHelloMs_) >= VersionRecheckPeriodMs) {
             sendHello_(nowMs, true);
         }
@@ -378,7 +392,11 @@ void FlowConnectDisplayUdpClientModule::handlePacket_(const HmiUdpHeader& header
          (unsigned)header.ack,
          (unsigned)header.flags,
          (unsigned)header.len);
-    if ((header.flags & HMI_UDP_FLAG_ACK_REQUIRED) != 0U) {
+    // For HomeStateBits ACK means the value reached the Nextion UART,
+    // not merely that the UDP datagram arrived. Its ACK is sent below,
+    // after application, so a failed serial write can be retried.
+    if ((header.flags & HMI_UDP_FLAG_ACK_REQUIRED) != 0U &&
+        msgType != HmiUdpMsgType::HomeStateBits) {
         const bool ackSent = sendAck_(header.seq);
         LOGI("FCD -> flow.io ACK for %s seq=%u sent=%u",
              msgTypeName_(msgType),
@@ -482,14 +500,29 @@ void FlowConnectDisplayUdpClientModule::handlePacket_(const HmiUdpHeader& header
             break;
         }
         case HmiUdpMsgType::HomeStateBits: {
-            if (configPageActive_ || nextion_.isConfigPage()) {
-                LOGD("FCD ignore HomeStateBits while Config page is active");
-                break;
-            }
             if (header.len != sizeof(HmiUdpStateBitsPayload) || !payload) return;
             const auto* p = reinterpret_cast<const HmiUdpStateBitsPayload*>(payload);
-            LOGD("FCD apply HomeStateBits stateBits=0x%08lX", (unsigned long)p->stateBits);
-            (void)nextion_.publishHomeStateBits(p->stateBits);
+            if (configPageActive_ || nextion_.isConfigPage()) {
+                // Home is deliberately not painted while the Config page is
+                // active. ACK this intentional suppression, then rely on the
+                // existing FullRefresh requested whenever Home is re-entered.
+                LOGD("FCD defer HomeStateBits until returning Home");
+                if ((header.flags & HMI_UDP_FLAG_ACK_REQUIRED) != 0U)
+                    (void)sendAck_(header.seq);
+                break;
+            }
+            const bool applied = nextion_.publishHomeStateBits(p->stateBits);
+            if (!applied) {
+                // Keep the reliable sender's packet pending. A retry will
+                // restore the running motor once the UART is responsive.
+                LOGW("FCD HomeStateBits UART apply failed, requesting UDP retry bits=0x%08lX",
+                     (unsigned long)p->stateBits);
+                break;
+            }
+            LOGD("FCD apply HomeStateBits stateBits=0x%08lX",
+                 (unsigned long)p->stateBits);
+            if ((header.flags & HMI_UDP_FLAG_ACK_REQUIRED) != 0U)
+                (void)sendAck_(header.seq);
             break;
         }
         case HmiUdpMsgType::HomeAlarmBits: {

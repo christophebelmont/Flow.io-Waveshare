@@ -115,6 +115,35 @@ older Core packages from overriding the `pio` entry point in a shared penv.
   to the physically detected model and cannot be substituted with an ESP32
   firmware image.
 
+### Nextion identity and filtration animation over UDP
+
+- Physical Nextion model detection happens on the RemoteDisplay UART and is
+  sent to the paired Flow.io via the existing `DisplayIdentity` UDP v7 packet.
+  If model detection fails at boot, the remote retries every 5 seconds
+  (when the display is awake and configuration rendering is idle), reporting
+  the first confirmed model immediately. The 3.5/5/7-inch compatibility
+  whitelist and the model-specific TFT selection are unchanged.
+- `HomeStateBits` is already sent in the reliable UDP queue. The receiver
+  now ACKs only **after** a successful Nextion UART write. A temporary UART
+  failure leaves the existing UDP retry pending rather than acknowledging
+  a filtration state that the physical screen never received. Config pages
+  still intentionally defer Home drawing and request a full Home refresh on
+  return; sleeping displays resume from the wake full refresh.
+- The 3.5-inch Home page explicitly restarts its 50-ms animation timer after
+  page reload/wake. The shared 5/7-inch Home event re-arms its own 50-ms
+  propeller timer when the enabled state differs from physical filtration bit
+  0, even if the remaining Home state has not changed. It does **not** reset
+  an already-running timer every 200-ms UI refresh.
+- All animation remains local to Nextion; no new periodic UDP traffic is
+  generated. In particular `HMI_HOME_STATE_FILTER_PUMP_ON` (bit 0) remains
+  authoritative and OFF means stationary.
+- Preflight on a local clone:
+  `python3 scripts/tests/test_remote_filtration_animation.py` and
+  `python3 nextion/scripts/test_nextion_animation.py`. Compile both ESP32
+  targets and the Nextion TFTs with `pio run -e all` before hardware testing.
+  Test running/stopped transitions, wake, Home -> Config -> Home, disconnect
+  and UDP reconnect, plus the 3.5/5/7-inch model report.
+
 ### MQTT runtime / Home Assistant diagnostics
 
 The confirmed RemoteDisplay peer is reported using the existing MQTT

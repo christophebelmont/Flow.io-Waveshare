@@ -25,6 +25,7 @@ assert "xpic 219,136,42,42,sys0,510,HomeGaugepic" in tick
 assert "xpic 205,122,70,70,sys0,510,HomeGaugepic" in tick
 assert "sys1!=vaPrvPSINid.val" in tick
 assert "xpic 219,136,42,42,350,510,HomeGaugepic" in evt("pageHome.loadend")
+assert "tmAnim.en=1" in evt("pageHome.loadend"), "3.5-inch timer must restart after wake"
 assert (o["m1"]["x"],o["m1"]["y"],o["m1"]["w"],o["m1"]["h"])==(205,122,70,70)
 assert "printh 23 03 60 09 01" in evt("m1.down")
 assert "on m2.down:" not in s and "m2" not in o

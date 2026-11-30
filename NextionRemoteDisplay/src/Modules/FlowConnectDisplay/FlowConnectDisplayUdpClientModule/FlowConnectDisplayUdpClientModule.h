@@ -51,6 +51,7 @@ private:
     static constexpr uint32_t HomeRefreshThrottleMs = 10000U;
     static constexpr uint32_t PageProbePeriodMs = 5000U;
     static constexpr uint32_t VersionProbeRetryMs = 2000U;
+    static constexpr uint32_t IdentityProbeRetryMs = 5000U;
     static constexpr uint32_t VersionRecheckPeriodMs = 60000U;
     static constexpr uint32_t ConfigRenderDelayMs = 120U;
     static constexpr uint32_t ConfigValuesDelayMs = 80U;
@@ -105,6 +106,7 @@ private:
     uint32_t lastHomeRefreshRequestMs_ = 0;
     uint32_t lastPageProbeMs_ = 0;
     uint32_t lastVersionProbeMs_ = 0;
+    uint32_t lastIdentityProbeMs_ = 0;
     uint32_t discoveryStartedMs_ = 0;
     uint32_t nextionProbeStartedMs_ = 0;
     uint32_t nextionLastProbeMs_ = 0;

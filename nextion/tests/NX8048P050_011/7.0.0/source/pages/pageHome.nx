@@ -74,6 +74,16 @@ on btFill.down:
   //}
 
 on bUpdateBt.down:
+  // Re-arm the 50-ms propeller after Home load/wake/reconnect even if the
+  // global state has not changed since the previous Home repaint.
+  // Assign only on a real difference: repeatedly enabling the timer every
+  // 200 ms could restart the animation.
+  sys1=globals.vaStates.val
+  sys1=sys1%2
+  if(tmPropeller.en!=sys1)
+  {
+    tmPropeller.en=sys1
+  }
   //Update Alarm puce
   if(globals.vaAlarms.val!=0)
   {
@@ -93,7 +103,7 @@ on bUpdateBt.down:
     sys1=sys1/1
     sys1=sys1%2
     btPump.val=sys1
-    tmPropeller.en=sys1
+    // Timer is synchronized independently above, including after wake.
     // bit 1
     sys1=globals.vaStates.val
     sys1=sys1/2
