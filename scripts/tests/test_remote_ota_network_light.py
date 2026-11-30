@@ -13,7 +13,10 @@ remote = (ROOT / "NextionRemoteDisplay/data/webinterface/light.js").read_text(en
 controller_hmi = (ROOT / "src/Modules/Network/HmiUdpServerModule/HmiUdpServerModule.cpp").read_text(encoding="utf-8")
 remote_http = (ROOT / "NextionRemoteDisplay/src/Modules/Network/WifiProvisioningModule/WifiProvisioningModule.cpp").read_text(encoding="utf-8")
 
-assert ".filter((def) => def.key !== 'remote-display' || remoteDisplayReady())" in controller
+assert ".filter((def) => def.key !== 'remote-display' || remoteNextionEnabled)" in controller
+assert "const latest = portalUrl ? verifiedRemoteFirmwareEntry(manifest, manifestUrl) : null;" in controller
+assert "const current = portalUrl" in controller
+assert "key: 'remote-display'" in controller
 assert "remoteNextionEnabled && remoteNextionConnected" in controller
 assert "verifiedRemoteFirmwareEntry(manifest, manifestUrl)" in controller
 assert "frame.style.display = 'none'" in controller

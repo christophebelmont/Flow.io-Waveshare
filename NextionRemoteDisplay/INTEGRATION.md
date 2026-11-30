@@ -75,9 +75,12 @@ older Core packages from overriding the `pio` entry point in a shared penv.
 
 ## Manifest-driven RemoteDisplay firmware OTA in Flow.io
 
-- The RemoteDisplay firmware line is **not rendered** when UDP RemoteDisplay is
-  disabled, disconnected or has no authenticated IPv4 address. A firmware file
-  present in a release manifest does not override this visibility rule.
+- The Flow.io OTA page keeps both **Nextion** and **RemoteDisplay ESP32**
+  update components. The RemoteDisplay component is shown whenever its UDP
+  transport is enabled; when the ESP32 is disconnected or its source IP is
+  not authenticated, both firmware-version fields stay blank and the action
+  is disabled, even if a firmware file exists in the manifest. The Nextion
+  entry stays visible; its remote update is disabled when the display is offline.
 - The standalone RemoteDisplay package still has its own
   `NextionRemoteDisplay/binary/manifest.json`, with SHA-256, size and classic
   ESP32 target `esp32doit-devkit-v1`. Its schema is not merged with Flow.io's
@@ -111,6 +114,24 @@ older Core packages from overriding the `pio` entry point in a shared penv.
 - The Nextion `.tft` remains distinct: firmware selection is still bound
   to the physically detected model and cannot be substituted with an ESP32
   firmware image.
+
+### MQTT runtime / Home Assistant diagnostics
+
+The confirmed RemoteDisplay peer is reported using the existing MQTT
+`<baseTopic>/<deviceId>/rt` hierarchy. No extra HTTP or UDP probe is needed:
+
+- `rt/remotedisplay/connected`: retained `True` / `False`.
+- `rt/remotedisplay/ip`: retained confirmed IPv4 address or `-`.
+- `rt/remotedisplay/firmware_version`: retained ESP32 firmware version or `-`.
+
+The MQTT task checks in-memory status every 3 s, publishes only changes,
+and republishes a snapshot on reconnect. When the paired peer disconnects,
+stale IP/version values are overwritten with `-` and the connection with
+`False`. Home Assistant publishes diagnostic IP and firmware sensors with
+unavailable state for `-`, and a connectivity binary sensor. The HA
+entities are defined even if the remote is not online at boot, so the
+one-shot discovery remains stable. Normal OTA update buttons stay available
+once the respective device and target are verified.
 
 ## Independent OTA manifests (mandatory verification)
 

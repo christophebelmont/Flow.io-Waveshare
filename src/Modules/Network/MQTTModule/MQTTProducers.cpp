@@ -6,7 +6,102 @@
 #include "MQTTModule.h"
 
 #include "Core/BufferUsageTracker.h"
+#include "Core/Services/IHmi.h"
+#include <stdio.h>
 #include <string.h>
+
+bool MQTTModule::buildRemoteDisplayValue_(RemoteField field, char* out, size_t outLen)
+{
+    if (!out || outLen == 0U) return false;
+
+    bool enabled = false;
+    bool connected = false;
+    uint8_t protocol = 0U;
+    bool active = hmiSvc_ && hmiSvc_->getRemoteDisplayStatus &&
+        hmiSvc_->getRemoteDisplayStatus(hmiSvc_->ctx, &enabled, &connected, &protocol)
+        && enabled && connected;
+    char ip[20]{};
+    if (active) {
+        active = hmiSvc_->getRemoteDisplayIp &&
+            hmiSvc_->getRemoteDisplayIp(hmiSvc_->ctx, ip, sizeof(ip));
+    }
+
+    char version[48]{};
+    if (active && hmiSvc_->getRemoteDisplayFirmwareVersion) {
+        (void)hmiSvc_->getRemoteDisplayFirmwareVersion(
+            hmiSvc_->ctx, version, sizeof(version));
+    }
+    const char* value = "-";
+    char* previous = nullptr;
+    char* pending = nullptr;
+    size_t pendingCap = 0U;
+    switch (field) {
+        case RemoteField::Ip:
+            value = active ? ip : "-";
+            previous = remotePublishedIp_;
+            pending = remotePendingIp_;
+            pendingCap = sizeof(remotePendingIp_);
+            break;
+        case RemoteField::Connected:
+            // HA binary sensor expects True/False in existing discovery code.
+            value = active ? "True" : "False";
+            previous = remotePublishedConnected_;
+            pending = remotePendingConnected_;
+            pendingCap = sizeof(remotePendingConnected_);
+            break;
+        case RemoteField::Firmware:
+            value = active && version[0] ? version : "-";
+            previous = remotePublishedFirmware_;
+            pending = remotePendingFirmware_;
+            pendingCap = sizeof(remotePendingFirmware_);
+            break;
+    }
+    if (!previous || strcmp(value, previous) == 0) return false;
+    const int written = snprintf(out, outLen, "%s", value);
+    if (written <= 0 || (size_t)written >= outLen) return false;
+    // Only advance the last-published value after MQTT acknowledges the
+    // message. Failed/retried jobs must not suppress a necessary update.
+    if (!pending || (size_t)written >= pendingCap) return false;
+    snprintf(pending, pendingCap, "%s", value);
+    return true;
+}
+
+void MQTTModule::onStatusPublishedStatic_(void* ctx, uint16_t messageId)
+{
+    MQTTModule* self = static_cast<MQTTModule*>(ctx);
+    if (self) self->onStatusPublished_(messageId);
+}
+
+void MQTTModule::onStatusPublished_(uint16_t messageId)
+{
+    if (messageId < StatusMsgRuntimeBase) return;
+    const uint16_t idx = messageId - StatusMsgRuntimeBase;
+    if (idx >= runtimePublisherCount_) return;
+    const char* topic = runtimePublishers_[idx].topic;
+    if (!topic) return;
+    if (strcmp(topic, "rt/remotedisplay/ip") == 0) {
+        snprintf(remotePublishedIp_, sizeof(remotePublishedIp_), "%s", remotePendingIp_);
+    } else if (strcmp(topic, "rt/remotedisplay/connected") == 0) {
+        snprintf(remotePublishedConnected_, sizeof(remotePublishedConnected_), "%s", remotePendingConnected_);
+    } else if (strcmp(topic, "rt/remotedisplay/firmware_version") == 0) {
+        snprintf(remotePublishedFirmware_, sizeof(remotePublishedFirmware_), "%s", remotePendingFirmware_);
+    }
+}
+
+bool MQTTModule::buildRemoteDisplayIp_(MQTTModule* self, char* out, size_t len)
+{
+    return self && self->buildRemoteDisplayValue_(RemoteField::Ip, out, len);
+}
+
+bool MQTTModule::buildRemoteDisplayConnected_(MQTTModule* self, char* out, size_t len)
+{
+    return self && self->buildRemoteDisplayValue_(RemoteField::Connected, out, len);
+}
+
+bool MQTTModule::buildRemoteDisplayFirmware_(MQTTModule* self, char* out, size_t len)
+{
+    return self && self->buildRemoteDisplayValue_(RemoteField::Firmware, out, len);
+}
 
 bool MQTTModule::registerRuntimeProvider(const IRuntimeSnapshotProvider* provider)
 {

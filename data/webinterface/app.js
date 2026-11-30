@@ -4833,12 +4833,18 @@
       const manifestUrl = upgradeManifestState && upgradeManifestState.manifestUrl;
       const hasManifest = !!(manifest && typeof manifest === 'object');
       return upgradeComponentDefs
-        .filter((def) => def.key !== 'remote-display' || remoteDisplayReady())
+        .filter((def) => def.key !== 'remote-display' || remoteNextionEnabled)
         .map((def) => {
         if (def.key === 'remote-display') {
-          const portalUrl = remoteDisplayOtaUrl(remoteNextionIp);
-          const latest = verifiedRemoteFirmwareEntry(manifest, manifestUrl);
-          const current = currentUpgradeVersionForComponent('remote-display');
+          // Show the OTA component whenever the remote transport is enabled.
+          // Firmware details and the update action only appear for an
+          // authenticated, connected RemoteDisplay, never merely because
+          // the release manifest contains a matching ESP32 artifact.
+          const portalUrl = remoteDisplayReady() ? remoteDisplayOtaUrl(remoteNextionIp) : '';
+          const latest = portalUrl ? verifiedRemoteFirmwareEntry(manifest, manifestUrl) : null;
+          const current = portalUrl
+            ? currentUpgradeVersionForComponent('remote-display')
+            : { version: '-', build: '-' };
           const available = latest
             ? splitUpgradeVersionStamp(latest.version, latest.buildDate)
             : { version: '-', build: '-' };
@@ -4846,14 +4852,16 @@
             compareFirmwareVersions(available.version, current.version) > 0;
           return Object.assign({}, def, {
             subtitle: tr('updates.remote.subtitle', 'ESP32 distant · IP {ip}')
-              .replace('{ip}', remoteNextionIp),
+              .replace('{ip}', portalUrl ? remoteNextionIp : '-'),
             current: current,
             available: available,
             updateAvailable: updateAvailable,
             statusKnown: true,
-            statusMessage: latest
-              ? tr('updates.remote.ready', 'Connecté · {protocol}').replace('{protocol}', remoteNextionProtocol || 'UDP')
-              : tr('updates.remote.noManifest', 'Firmware distant absent du manifeste vérifié'),
+            statusMessage: !portalUrl
+              ? tr('updates.remote.offline', 'En attente de connexion du RemoteDisplay')
+              : latest
+                ? tr('updates.remote.ready', 'Connecté · {protocol}').replace('{protocol}', remoteNextionProtocol || 'UDP')
+                : tr('updates.remote.noManifest', 'Firmware distant absent du manifeste vérifié'),
             unavailable: !latest,
             actionDisabled: !latest,
             remotePortalUrl: portalUrl,

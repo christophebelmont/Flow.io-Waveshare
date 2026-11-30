@@ -9,6 +9,7 @@
 #include "Core/EventBus/EventPayloads.h"
 #include "Core/MqttTopics.h"
 #include "Core/Runtime.h"
+#include "Core/Services/IHmi.h"
 #include "Modules/Network/MQTTModule/MQTTRuntime.h"
 
 #include <Arduino.h>
@@ -116,6 +117,16 @@ void MQTTModule::formatTopicSvc_(const char* suffix, char* out, size_t outLen) c
 
 void MQTTModule::setState_(MQTTState s)
 {
+    if (s == MQTTState::Connected && state_ != MQTTState::Connected) {
+        // Broker may have restarted or lost retained state. Publish a fresh
+        // snapshot once, without periodic duplicates afterwards.
+        remotePublishedIp_[0] = '\0';
+        remotePublishedConnected_[0] = '\0';
+        remotePublishedFirmware_[0] = '\0';
+        remotePendingIp_[0] = '\0';
+        remotePendingConnected_[0] = '\0';
+        remotePendingFirmware_[0] = '\0';
+    }
     state_ = s;
     stateTs_ = millis();
     if (dataStore_) {
@@ -474,6 +485,7 @@ void MQTTModule::init(ConfigStore& cfg, ServiceRegistry& services)
     statusProducerDesc_.producerId = ProducerIdStatus;
     statusProducerDesc_.ctx = this;
     statusProducerDesc_.buildMessage = MQTTModule::buildStatusStatic_;
+    statusProducerDesc_.onMessagePublished = MQTTModule::onStatusPublishedStatic_;
 
     runtimeProducerDesc_ = MqttPublishProducer{};
     runtimeProducerDesc_.producerId = ProducerIdRuntime;
@@ -548,6 +560,18 @@ void MQTTModule::onConfigLoaded(ConfigStore&, ServiceRegistry& services)
 void MQTTModule::onStart(ConfigStore&, ServiceRegistry& services)
 {
     systemHealth_ = services.get<SystemHealthService>(ServiceId::SystemHealth);
+    hmiSvc_ = services.get<HmiService>(ServiceId::Hmi);
+    // Poll in-memory pairing state every 3 s, publish only on change.
+    // MQTT topic builder always prefixes the configured base and device ID.
+    constexpr uint32_t kRemotePollMs = 3000U;
+    if (!addRuntimePublisher("rt/remotedisplay/ip", kRemotePollMs, 1, true,
+                             &MQTTModule::buildRemoteDisplayIp_, true, true) ||
+        !addRuntimePublisher("rt/remotedisplay/connected", kRemotePollMs, 1, true,
+                             &MQTTModule::buildRemoteDisplayConnected_, true, true) ||
+        !addRuntimePublisher("rt/remotedisplay/firmware_version", kRemotePollMs, 1, true,
+                             &MQTTModule::buildRemoteDisplayFirmware_, true, true)) {
+        LOGW("RemoteDisplay MQTT runtime publisher registration incomplete");
+    }
     if (!txStorage_) return;
     (void)allocateScratchBuffers_();
     (void)allocateRxQueue_();

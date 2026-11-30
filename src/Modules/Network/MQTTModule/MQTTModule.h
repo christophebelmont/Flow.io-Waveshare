@@ -24,6 +24,8 @@
 #include <mqtt_client.h>
 #include "MqttDiagnostics.h"
 
+struct HmiService;
+
 /** @brief MQTT configuration values. */
 struct MQTTConfig {
     bool enabled = false;
@@ -319,6 +321,16 @@ private:
     uint8_t ackWriteCursor_ = 0;
     uint16_t ackNextMessageId_ = 1;
 
+    // The remote peer is read from the paired HMI service. Runtime MQTT
+    // values are only published when they change and republished on connect.
+    const HmiService* hmiSvc_ = nullptr;
+    char remotePublishedIp_[20]{};
+    char remotePublishedConnected_[8]{};
+    char remotePublishedFirmware_[48]{};
+    char remotePendingIp_[20]{};
+    char remotePendingConnected_[8]{};
+    char remotePendingFirmware_[48]{};
+
     RuntimePublisher runtimePublishers_[Limits::Mqtt::Capacity::MaxPublishers]{};
     uint8_t runtimePublisherCount_ = 0;
     MqttConfigRouteProducer* cfgProducer_ = nullptr;
@@ -433,10 +445,17 @@ private:
     static void onAckPublishedStatic_(void* ctx, uint16_t messageId);
     static void onAckDroppedStatic_(void* ctx, uint16_t messageId);
     static MqttBuildResult buildStatusStatic_(void* ctx, uint16_t messageId, MqttBuildContext& buildCtx);
+    static void onStatusPublishedStatic_(void* ctx, uint16_t messageId);
+    void onStatusPublished_(uint16_t messageId);
     static MqttBuildResult buildAlarmStatic_(void* ctx, uint16_t messageId, MqttBuildContext& buildCtx);
     MqttBuildResult buildAck_(uint16_t messageId, MqttBuildContext& buildCtx);
     void onAckPublished_(uint16_t messageId);
     void onAckDropped_(uint16_t messageId);
+    enum class RemoteField : uint8_t { Ip, Connected, Firmware };
+    bool buildRemoteDisplayValue_(RemoteField field, char* out, size_t outLen);
+    static bool buildRemoteDisplayIp_(MQTTModule* self, char* out, size_t len);
+    static bool buildRemoteDisplayConnected_(MQTTModule* self, char* out, size_t len);
+    static bool buildRemoteDisplayFirmware_(MQTTModule* self, char* out, size_t len);
     MqttBuildResult buildStatus_(uint16_t messageId, MqttBuildContext& buildCtx);
     MqttBuildResult buildAlarm_(uint16_t messageId, MqttBuildContext& buildCtx);
 

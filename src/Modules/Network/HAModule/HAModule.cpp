@@ -1337,6 +1337,31 @@ void HAModule::init(ConfigStore& cfg, ServiceRegistry& services)
         LOGE("service registration failed: %s", toString(ServiceId::Ha));
     }
 
+    // Register discovery even if no remote is currently connected. Sensors
+    // are unavailable when their runtime value is '-', and the binary status
+    // becomes False. All three live under the existing Flow.io device.
+    static constexpr const char* kPeerAvailability =
+        "{{ 'online' if value not in ['-', '', 'unavailable'] else 'offline' }}";
+    const HASensorEntry remoteIp = {
+        "hmi", "remotedisplay_ip", "RemoteDisplay IP",
+        "rt/remotedisplay/ip", "{{ value }}", "diagnostic",
+        "mdi:ip-network", nullptr, false, kPeerAvailability, true
+    };
+    const HASensorEntry remoteFirmware = {
+        "hmi", "remotedisplay_firmware_version", "RemoteDisplay Firmware",
+        "rt/remotedisplay/firmware_version", "{{ value }}", "diagnostic",
+        "mdi:chip", nullptr, false, kPeerAvailability, true
+    };
+    const HABinarySensorEntry remoteConnected = {
+        "hmi", "remotedisplay_connected", "RemoteDisplay connecté",
+        "rt/remotedisplay/connected", "{{ value }}",
+        "connectivity", "diagnostic", "mdi:lan-connect"
+    };
+    if (!addSensorEntry(remoteIp) || !addSensorEntry(remoteFirmware) ||
+        !addBinarySensorEntry(remoteConnected)) {
+        LOGW("RemoteDisplay Home Assistant discovery registration incomplete");
+    }
+
     producer_.producerId = ProducerId;
     producer_.ctx = this;
     producer_.buildMessage = HAModule::producerBuildStatic_;
