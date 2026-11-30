@@ -45,6 +45,8 @@ def main() -> None:
                         help="Nextion version (default: 7.0.0)")
     parser.add_argument("--tft-source", type=Path,
                         help="Compiled local 3.5-inch TFT overriding its tracked release")
+    parser.add_argument("--large-tft-dir", type=Path,
+                        help="Freshly compiled model-specific 5/7-inch TFT pair")
     args = parser.parse_args()
     if args.version != "7.0.0":
         parser.error("this helper is restricted to Nextion 7.0.0")
@@ -67,6 +69,14 @@ def main() -> None:
         "NX8048P050_011": f"FlowIO_Nextion_NX8048P050_011-{args.version}.tft",
         "NX8048P070_011": f"FlowIO_Nextion_NX8048P070_011-{args.version}.tft",
     }
+    sources = {model: (source if model == "NX4832K035_011" else release_dir / name)
+               for model, name in expected.items()}
+    if args.large_tft_dir is not None:
+        from build_nextion_800x480 import validate_tft
+        for model in ("NX8048P050_011", "NX8048P070_011"):
+            candidate = args.large_tft_dir / expected[model]
+            validate_tft(candidate, model)
+            sources[model] = candidate
     missing = [name for name in expected.values() if not (release_dir / name).is_file()]
     if missing:
         parser.error("the DEV release lacks HMI/TFT for one or more screens: "
@@ -81,18 +91,24 @@ def main() -> None:
     )
     # Copies 3.5, 5 and 7 (enforcing model ID and SHA-256), then builds manifest.
     exporter_functions["_export_nextion_release"]()
-    destination = binary_dir / small
-    if source.resolve() != (release_dir / small).resolve():
-        # Use freshly compiled 3.5 image while retaining published 5/7 TFTs.
-        temporary = destination.with_name(destination.name + ".nextion-tmp")
-        try:
-            shutil.copy2(source, temporary)
-            os.replace(temporary, destination)
-        finally:
-            temporary.unlink(missing_ok=True)
-        exporter_functions["_update_manifest"]()
-    if _sha256(destination) != _sha256(source):
-        raise RuntimeError("3.5-inch Nextion TFT SHA mismatch")
+    # Export all verified local TFTs as a unit, then rebuild the manifest.
+    # The tracked releases remain unchanged in both modes.
+    changed = False
+    for model, name in expected.items():
+        chosen = sources[model]
+        destination = binary_dir / name
+        if not destination.is_file() or _sha256(destination) != _sha256(chosen):
+            temporary = destination.with_name(name + '.nextion-tmp')
+            try:
+                shutil.copy2(chosen, temporary)
+                os.replace(temporary, destination)
+            finally:
+                temporary.unlink(missing_ok=True)
+            changed = True
+        if _sha256(destination) != _sha256(chosen):
+            raise RuntimeError(f'Nextion copy verification failed for {model}')
+    if changed:
+        exporter_functions['_update_manifest']()
 
     payload = json.loads((binary_dir / "manifest.json").read_text(encoding="utf-8"))
     all_entries = payload.get("artifacts", {}).get("nextion", [])
@@ -105,7 +121,7 @@ def main() -> None:
         model = entry["display_compatibility"]
         name = expected[model]
         file = binary_dir / name
-        original = source if model == "NX4832K035_011" else release_dir / name
+        original = sources[model]
         if not file.is_file() or entry.get("path") != name:
             raise RuntimeError(f"Nextion model {model}: missing expected TFT file")
         if (entry.get("size") != file.stat().st_size
