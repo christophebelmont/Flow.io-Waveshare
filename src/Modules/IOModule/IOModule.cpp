@@ -852,17 +852,22 @@ const char* IOModule::endpointLabel(IoId id) const
 
 bool IOModule::waterTempPublicationAllowed_(IoId ioId) const
 {
-    if (!serviceRegistry_) return true;
+    return publicationStatus_(ioId).allowed();
+}
+
+IoPublicationStatus IOModule::publicationStatus_(IoId ioId) const
+{
+    if (!serviceRegistry_) return {};
     const auto* svc = serviceRegistry_->get<PoolConfigurationService>(ServiceId::PoolConfiguration);
-    if (!svc || !svc->getWaterTempPublicationPolicy) return true;
+    if (!svc || !svc->getWaterTempPublicationPolicy) return {};
     PoolWaterTemperaturePublicationPolicy policy{};
     if (!svc->getWaterTempPublicationPolicy(svc->ctx, &policy) ||
-        !policy.circulationOnly || policy.ioId != ioId) return true;
-    if (poolWaterTemperatureCanPublish(policy.circulationOnly, policy.filtrationOn, false)) return true;
+        !policy.circulationOnly || policy.ioId != ioId) return {};
+    if (poolWaterTemperatureCanPublish(policy.circulationOnly, policy.filtrationOn, false)) return {};
     // Use a fresh converted flow rate, not the accumulated pulse count.
     // Both pulse-counter mode (1) and rate-only mode (2) can be configured
     // as flow meters; their ConvertedRate quality validates the reading.
-    if (!dataStore_) return false;
+    if (!dataStore_) return {IoPublicationReason::WaitingForCirculation};
     for (uint8_t i = 0; i < MAX_DIGITAL_INPUTS; ++i) {
         const uint8_t mode = digitalInCfg_[i].mode;
         if ((mode != IO_DIGITAL_INPUT_COUNTER &&
@@ -873,9 +878,9 @@ bool IOModule::waterTempPublicationAllowed_(IoId ioId) const
                            flow.quality == ValueQuality::Valid;
         const uint64_t nowMs = uint64_t(esp_timer_get_time()) / 1000ULL;
         if (poolFreshPositiveFlow(true, valid, flow.value.d, flow.timestampMs, nowMs))
-            return true;
+            return {};
     }
-    return false;
+    return {IoPublicationReason::WaitingForCirculation};
 }
 
 void IOModule::refreshWaterTempPublicationGate_(uint32_t nowMs)
@@ -1151,6 +1156,11 @@ bool IOModule::buildEndpointSnapshot_(IOEndpoint* ep, char* out, size_t len, uin
         }
     }
     const bool publicationAllowed = waterTempPublicationAllowed_(ep->numericId);
+    IoRuntimeStatus runtime{};
+    if (ioRuntimeStatus_(ep->numericId, &runtime) == IO_OK) {
+        doc["state"] = ioRuntimeStateName(runtime.state);
+        doc["reason"] = ioRuntimeReasonName(runtime.reason);
+    }
     doc["available"] = value.valid && publicationAllowed;
     // No value field at all while stopped: never publish a substitute 0 or null.
     if (publicationAllowed) {
@@ -2152,6 +2162,17 @@ IoStatus IOModule::ioMeta_(IoId id, IoEndpointMeta* outMeta) const
 
 IoStatus IOModule::ioRuntimeStatus_(IoId id, IoRuntimeStatus* outStatus) const
 {
+    const IoStatus result = ioAcquisitionRuntimeStatus_(id, outStatus);
+    if (result != IO_OK || id < IO_ID_AI_BASE || id >= IO_ID_AI_MAX) return result;
+    const auto& slot = analogSlots_[id - IO_ID_AI_BASE];
+    IOEndpointValue sample{};
+    const bool valid = slot.endpoint && slot.endpoint->read(sample) && sample.valid;
+    *outStatus = ioPublishedSensorStatus(*outStatus, publicationStatus_(id), valid);
+    return IO_OK;
+}
+
+IoStatus IOModule::ioAcquisitionRuntimeStatus_(IoId id, IoRuntimeStatus* outStatus) const
+{
     if (id >= IO_ID_AO_BASE && id < IO_ID_AO_BASE + MaxAnalogOutputs) {
         if (!outStatus) return IO_ERR_INVALID_ARG;
         if (!analogOutputs_[id - IO_ID_AO_BASE].write) return IO_ERR_UNKNOWN_ID;
@@ -2460,7 +2481,7 @@ IoStatus IOModule::ioReadAnalogRaw_(IoId id, float* outValue, uint32_t* outTsMs,
     if (id < IO_ID_AI_BASE || id >= IO_ID_AI_MAX) return IO_ERR_UNKNOWN_ID;
 
     IoRuntimeStatus runtime{};
-    const IoStatus runtimeResult = ioRuntimeStatus_(id, &runtime);
+    const IoStatus runtimeResult = ioAcquisitionRuntimeStatus_(id, &runtime);
     if (runtimeResult != IO_OK) return runtimeResult;
     if (runtime.state == IO_RUNTIME_MANUALLY_DISABLED) return IO_ERR_DISABLED;
     if (runtime.state == IO_RUNTIME_ERROR) return IO_ERR_HW;
@@ -2511,7 +2532,7 @@ IoStatus IOModule::ioSensorStatus_(IoId id, IoSensorStatus* outStatus) const
     }
 
     IoRuntimeStatus runtime{};
-    const IoStatus runtimeResult = ioRuntimeStatus_(id, &runtime);
+    const IoStatus runtimeResult = ioAcquisitionRuntimeStatus_(id, &runtime);
     if (runtimeResult == IO_OK && runtime.state == IO_RUNTIME_MANUALLY_DISABLED) {
         outStatus->enabled = 0U;
         outStatus->invalidReasons = IO_SENSOR_INVALID_DISABLED | IO_SENSOR_INVALID_DRIVER_DISABLED;

@@ -112,6 +112,19 @@ bool DomainStatusServiceProvider::slotStatus_(DomainSlotId domainSlot, DomainSlo
     if (ioSvc_->runtimeStatus) {
         IoRuntimeStatus runtime{};
         if (ioSvc_->runtimeStatus(ioSvc_->ctx, outStatus->ioId, &runtime) == IO_OK) {
+            if (runtime.state == IO_RUNTIME_HIDDEN) {
+                outStatus->state = DomainSlotRuntimeState::Hidden;
+                switch (runtime.reason) {
+                    case IO_RUNTIME_REASON_WAITING_FOR_CIRCULATION:
+                        outStatus->reason = DomainSlotStatusReason::WaitingForCirculation;
+                        break;
+                    case IO_RUNTIME_REASON_PROGRAM_PAUSED:
+                        outStatus->reason = DomainSlotStatusReason::ProgramPaused;
+                        break;
+                    default: break;
+                }
+                return true;
+            }
             if (runtime.state == IO_RUNTIME_MANUALLY_DISABLED) {
                 outStatus->state = DomainSlotRuntimeState::ManuallyDisabled;
                 outStatus->reason =
@@ -203,6 +216,7 @@ bool DomainStatusServiceProvider::summary_(DomainStatusSummary* outSummary) cons
         if (status.state == DomainSlotRuntimeState::Active) ++outSummary->active;
         else if (status.state == DomainSlotRuntimeState::ManuallyDisabled) ++outSummary->manuallyDisabled;
         else if (status.state == DomainSlotRuntimeState::Error) ++outSummary->error;
+        else if (status.state == DomainSlotRuntimeState::Hidden) ++outSummary->hidden;
         else ++outSummary->sleeping;
     }
     return true;
