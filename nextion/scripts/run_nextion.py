@@ -3,7 +3,7 @@
 
 Use from the repository root:
   pio run -e nextion                 # ignored .pio/ output; refresh binary/ manifest
-  pio run -e nextion -t sync         # import Editor changes into nxwright sources
+  pio run -e nextion -t sync         # import, validate, build and publish locally
   pio run -e nextion -t force        # bypass provenance and rebuild from sources
   pio run -e nextion -t manifest     # no compile: just TFT copy + manifest
 
@@ -11,7 +11,8 @@ Compiles NX4832K035_011 480x320 and exports all three model-specific V7 TFTs
 into binary/manifest.json on the DEV TEST branch. The 5/7-inch shared HMI and
 both TFTs are compiled independently by nxwright GitHub Actions and versioned
 under nextion/releases/7.0.0/, not rebuilt by this 3.5-inch command.
-Only sync changes tracked sources; no mode builds ESP32/SPIFFS or flashes hardware.
+Sync also builds the shared 5/7-inch project and publishes validated releases.
+Only sync changes tracked sources/releases; no mode flashes hardware.
 """
 from __future__ import annotations
 
@@ -214,12 +215,13 @@ def _record_verified_build(fingerprint: str) -> None:
     os.replace(temporary, CACHE_RECORD)
 
 
-def compile_nextion() -> None:
+def compile_nextion(*, refresh: bool = True, force: bool = False) -> None:
     check_source()
     fingerprint = _input_fingerprint()
-    if _reuse_verified_build(fingerprint):
+    if not force and _reuse_verified_build(fingerprint):
         print('[NEXTION] cache hit: verified HMI/TFT/previews unchanged', flush=True)
-        refresh_manifest(OUTPUT / TFT_NAME)
+        if refresh:
+            refresh_manifest(OUTPUT / TFT_NAME)
         return
     print('[NEXTION] cache miss: performing complete checked build', flush=True)
     # Fast host-side checks protect legacy IDs, Home wake redraw,
@@ -326,8 +328,79 @@ def compile_nextion() -> None:
               flush=True)
         print("[NEXTION] HMI/TFT built in ignored .pio/nextion-output; "
               "tracked release files and source PNGs untouched.", flush=True)
-    refresh_manifest(OUTPUT / TFT_NAME)
+    if refresh:
+        refresh_manifest(OUTPUT / TFT_NAME)
     _record_verified_build(fingerprint)
+
+
+def build_sync_800x480(nx: Path, source: Path, session: Path) -> None:
+    """Reuse the established dual-model compiler and release validation."""
+    import build_nextion_800x480 as dual
+    python = VENV / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    scripts = ROOT / "nextion/scripts"
+    built = dual.output_dir(VERSION)
+    previews = built / "previews"
+    # Never promote stale simulator output from an earlier build.
+    if previews.exists():
+        shutil.rmtree(previews)
+    previews.mkdir(parents=True)
+    execute(str(python), str(scripts / "render_nextion_800x480_wifi.py"),
+            "--source", str(source), "--preview", str(previews / "wifi-rssi-5-levels.png"))
+    execute(str(python), str(scripts / "render_nextion_800x480_ui_assets.py"),
+            "--source", str(source), "--preview", str(previews / "ui-assets"))
+    execute(str(python), str(scripts / "test_nextion_800x480_no_dummy_overlap.py"))
+    execute(str(python), str(ROOT / "scripts/tests/test_nextion_wifi_rssi.py"))
+    execute(str(python), str(scripts / "test_nextion_800x480_wifi.py"),
+            "--source", str(source))
+    execute(sys.executable, str(scripts / "build_nextion_800x480.py"),
+            "--source", str(source), "--nxwright", str(nx),
+            "--version", VERSION, "--build", "--download")
+    hmi = built / dual.hmi_name(VERSION)
+    readback = session / "800x480-readback"
+    execute(str(nx), "extract", str(hmi), str(readback))
+    execute(str(nx), "check", str(readback))
+    execute(str(python), str(scripts / "test_nextion_800x480_wifi.py"),
+            "--source", str(readback), "--output", str(previews / "wifi-monochrome"))
+    execute(str(python), str(scripts / "render_nextion_800x480_previews.py"),
+            "--nxwright", str(nx), "--legacy-hmi",
+            str(ROOT / "nextion/releases/6.0.0" / dual.hmi_name("6.0.0")),
+            "--rebuilt-hmi", str(hmi), "--output", str(previews))
+    # Read-only verification; publication happens only after both builds pass.
+    import stage_nextion_800x480_release as stage
+    stage.verify()
+
+
+def snapshot_publication(session: Path) -> dict[Path, Path | None]:
+    """Back up release/manifest destinations before any publication."""
+    folder = session / "publication-backup"
+    folder.mkdir()
+    binary = ROOT / "binary"
+    paths = set(RELEASE.glob("*"))
+    paths.update(binary.glob("*.tft"))
+    paths.add(binary / "manifest.json")
+    # Include expected output names even if missing, so rollback removes them.
+    paths.update(RELEASE / p.name for p in _output_paths()
+                 if p.name != "picture-0003.png")
+    for model in (MODEL, "NX8048P050_011", "NX8048P070_011"):
+        paths.add(binary / f"FlowIO_Nextion_{model}-{VERSION}.tft")
+    snapshot = {}
+    for i, path in enumerate(sorted(paths)):
+        if path.is_file():
+            backup = folder / str(i)
+            shutil.copy2(path, backup)
+            snapshot[path] = backup
+        elif not path.exists():
+            snapshot[path] = None
+    return snapshot
+
+
+def restore_publication(snapshot: dict[Path, Path | None]) -> None:
+    for path, backup in snapshot.items():
+        if backup is None:
+            path.unlink(missing_ok=True)
+        else:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(backup, path)
 
 
 def sync_editor() -> None:
@@ -386,13 +459,14 @@ def sync_editor() -> None:
         before, after, local = map(inventory, (baseline, extracted, original))
         candidate = work / "candidate"
         shutil.copytree(original, candidate)
-        generated = {"pictures/picture-0003.png"} | {
+        generated = ({"pictures/picture-0003.png"} | {
             f"pictures/picture-{i:04d}.png" for i in range(24, 64)}
+            if model == MODEL else {f"pictures/picture-{i:04d}.png" for i in range(14, 36)})
         for name in sorted(before.keys() | after.keys()):
             old, new, current = before.get(name), after.get(name), local.get(name)
             if old == new:
                 continue
-            if model == MODEL and name in generated:
+            if name in generated:
                 conflicts.append(f"{model}: generated picture {name}; update renderer first")
                 continue
             if current == new:
@@ -419,6 +493,8 @@ def sync_editor() -> None:
     if os.getenv("FLOW_NEXTION_SYNC_PREVIEW") == "1":
         print("[NEXTION sync] Preview only; sources and receipts untouched.")
         return
+    publication = snapshot_publication(session)
+    publishing = False
     applied = []
     try:
         for source, hmi, receipt, work, candidate, local, digest in plans:
@@ -436,7 +512,30 @@ def sync_editor() -> None:
             record = {"hmi_sha256": digest, "nxwright_commit": NXWRIGHT_COMMIT,
                       "import_format": 1}
             receipt.write_text(json.dumps(record, sort_keys=True) + "\n", encoding="utf-8")
+        # Rebuild all three TFTs from the reconciled sources, without exporting
+        # any manifest before both pipelines have completed their checks.
+        compile_nextion(refresh=False, force=True)
+        large_source = ROOT / "nextion/tests/NX8048P050_011" / VERSION / "source"
+        build_sync_800x480(nx, large_source, session)
+        for source, hmi, receipt, work, candidate, local, digest in plans:
+            if _sha(hmi) != digest:
+                raise RuntimeError(f"Editor HMI changed during build: {hmi}")
+        publishing = True
+        for path in _output_paths():
+            if path.name != "picture-0003.png":
+                publish_file(path, RELEASE / path.name)
+        import stage_nextion_800x480_release as stage
+        stage.main()
+        # Receipts must describe the final rebuilt HMI, not the Editor input.
+        for source, hmi, receipt, work, candidate, local, digest in plans:
+            record = {"hmi_sha256": _sha(hmi), "nxwright_commit": NXWRIGHT_COMMIT,
+                      "import_format": 1}
+            receipt.write_text(json.dumps(record, sort_keys=True) + "\n", encoding="utf-8")
+        refresh_manifest(RELEASE / TFT_NAME)
     except BaseException:
+        if publishing:
+            restore_publication(publication)
+        CACHE_RECORD.unlink(missing_ok=True)
         for source, receipt, work in reversed(applied):
             shutil.rmtree(source)
             shutil.copytree(work / "original-source", source)
@@ -446,7 +545,7 @@ def sync_editor() -> None:
             else:
                 receipt.unlink(missing_ok=True)
         raise
-    print("[NEXTION sync] Imported successfully. Review git diff, compile, then commit HMI, sources and receipts.")
+    print("[NEXTION sync] Imported, rebuilt and published locally. Review git diff and commit releases, sources and receipts.")
     print(f"[NEXTION sync] Backups retained: {session}")
 
 
