@@ -764,7 +764,16 @@ def sync_editor() -> None:
                 shutil.copy2(extracted / name, target)
             print(f"[NEXTION sync] {model}: import {name}", flush=True)
         if not conflicts:
-            execute(str(nx), "check", str(candidate))
+            # The canonical 3.5-inch sources intentionally omit generated
+            # pictures 24..63: the real build renders them into its scratch
+            # copy. Checking the raw candidate would incorrectly report
+            # missing assets even for an already reconciled HMI.
+            checked = candidate
+            if model == MODEL:
+                validation = work / "candidate-validation"
+                validation.mkdir()
+                checked = _render_sync_generated_pictures(candidate, validation, python)
+            execute(str(nx), "check", str(checked))
         plans.append((source, hmi, receipt, work, candidate, local, _sha(backup)))
     if conflicts:
         raise RuntimeError("Import blocked; originals untouched. Review " + str(session)
