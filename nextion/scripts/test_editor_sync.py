@@ -4,6 +4,10 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
+
+import run_nextion
+import build_nextion_800x480 as dual
 
 from check_editor_sync import MODELS, ensure
 
@@ -52,6 +56,52 @@ class EditorSyncTest(unittest.TestCase):
                 ensure(root, (MODELS[1],))
             with self.assertRaises(ValueError):
                 ensure(root, ())
+
+
+class ForceAllModelsTest(unittest.TestCase):
+    def test_force_uses_isolated_sources_and_exports_fresh_tfts(self):
+        with tempfile.TemporaryDirectory(prefix="nextion-force-test-") as folder:
+            root = Path(folder)
+            (root / ".pio").mkdir()
+            source = root / "nextion/tests/NX8048P050_011/7.0.0/source"
+            source.mkdir(parents=True)
+            original = source / "app.toml"
+            original.write_text("original", encoding="utf-8")
+            output = root / ".pio/nextion-output"
+            large = output / "800x480/7.0.0"
+            nx = root / "nxwright"
+            events = []
+
+            def compile_small(*, refresh, force):
+                self.assertFalse(refresh)
+                self.assertTrue(force)
+                events.append("small")
+
+            def compile_large(exe, scratch, session, *, force):
+                self.assertEqual(exe, nx)
+                self.assertTrue(force)
+                self.assertNotEqual(scratch, source)
+                self.assertEqual(scratch.parent, session)
+                (scratch / "app.toml").write_text("rendered", encoding="utf-8")
+                events.append("large")
+
+            def export(small, large_dir):
+                self.assertEqual(small, output / run_nextion.TFT_NAME)
+                self.assertEqual(large_dir, large)
+                events.append("export")
+
+            with patch.object(run_nextion, "ROOT", root), \
+                 patch.object(run_nextion, "OUTPUT", output), \
+                 patch.object(dual, "ROOT", root), \
+                 patch.object(run_nextion, "nxwright_path", return_value=nx), \
+                 patch.object(run_nextion, "compile_nextion", side_effect=compile_small), \
+                 patch.object(run_nextion, "build_sync_800x480", side_effect=compile_large), \
+                 patch.object(run_nextion, "snapshot_publication", return_value={}) as backup, \
+                 patch.object(run_nextion, "refresh_manifest", side_effect=export):
+                run_nextion.force_nextion()
+                self.assertFalse(backup.call_args.kwargs["include_releases"])
+            self.assertEqual(events, ["small", "large", "export"])
+            self.assertEqual(original.read_text(encoding="utf-8"), "original")
 
 
 if __name__ == "__main__":
