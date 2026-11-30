@@ -31,7 +31,7 @@ pic = "picture-0022"
 pic2 = "picture-0023"
 pco = "#c6c3c6"
 pco2 = "#0092d6"
-txt = "N"
+txt = ""
 
 [[component]]
 name = "tL0"
@@ -304,7 +304,7 @@ pic2 = "picture-0027"
 bco2 = "#c6c3c6"
 pco = "#c6c3c6"
 pco2 = "#0092d6"
-txt = "S"
+txt = ""
 txt_maxl = 1
 
 [[component]]
@@ -325,7 +325,7 @@ pic2 = "picture-0029"
 bco2 = "#c6c3c6"
 pco = "#c6c3c6"
 pco2 = "#0092d6"
-txt = "P"
+txt = ""
 txt_maxl = 1
 
 [[component]]
@@ -488,7 +488,7 @@ pic = "picture-0024"
 pic2 = "picture-0025"
 pco = "#c6c3c6"
 pco2 = "#0092d6"
-txt = "T"
+txt = ""
 txt_maxl = 1
 
 [[component]]
@@ -505,7 +505,7 @@ pic = "picture-0032"
 pic2 = "picture-0033"
 pco = "#c6c3c6"
 pco2 = "#0092d6"
-txt = "O"
+txt = ""
 txt_maxl = 1
 
 [[component]]
@@ -522,4 +522,4 @@ pic = "picture-0030"
 pic2 = "picture-0031"
 pco = "#c6c3c6"
 pco2 = "#0092d6"
-txt = "o"
+txt = ""
