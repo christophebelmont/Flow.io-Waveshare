@@ -186,7 +186,13 @@ def publish(root: Path, version: str = "7.0.0") -> str | None:
             "un autre dépôt, notamment celui de Christophe.")
 
     paths = _artifact_paths(version)
-    _git(root, "add", "-A", "--", *paths)
+    # RemoteDisplay integration ignores binary/ by design because it contains
+    # large ESP32 firmware artifacts. Force-add ONLY the three checked Nextion
+    # TFT paths and binary/manifest.json; never force-add an entire directory.
+    binary_paths = [item for item in paths if item.startswith("binary/")]
+    source_paths = [item for item in paths if not item.startswith("binary/")]
+    _git(root, "add", "-A", "--", *source_paths)
+    _git(root, "add", "-f", "-A", "--", *binary_paths)
     changed = _git(root, "diff", "--cached", "--name-only", "--", *paths)
     if changed:
         # --only excludes any unrelated changes that a developer staged

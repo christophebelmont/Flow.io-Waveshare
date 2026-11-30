@@ -29,6 +29,8 @@ class GitHubPublicationTests(unittest.TestCase):
         self.base = Path(self.temp.name)
         self.root = self.base / "Flow.io-Waveshare"
         self.root.mkdir()
+        # Real RemoteDisplay branch ignores all binary outputs by default.
+        (self.root / ".gitignore").write_text("binary/\n.pio/\n", encoding="utf-8")
         self.remote = self.base / "origin.git"
         subprocess.run(["git", "init", "--bare", str(self.remote)], check=True,
                        capture_output=True)
@@ -110,6 +112,9 @@ class GitHubPublicationTests(unittest.TestCase):
         self.assertTrue(any(x.endswith("pageHome.nx") for x in files))
         self.assertTrue(any(x.endswith("editor-sync.json") for x in files))
         self.assertNotIn("src/firmware.cpp", files)
+        self.assertIn("binary/manifest.json", files)
+        for model in pub.MODELS:
+            self.assertIn(f"binary/FlowIO_Nextion_{model}-7.0.0.tft", files)
         self.assertEqual(git(self.root, "rev-parse", "origin/dev"),
                          git(self.root, "rev-parse", "HEAD"))
         self.assertEqual(git(self.root, "diff", "--cached", "--name-only"),
@@ -126,7 +131,9 @@ class GitHubPublicationTests(unittest.TestCase):
 
     def test_precommitted_nextion_update_publishes_on_cache_hit(self):
         self._change_checked_files()
-        git(self.root, "add", "-A", "--", *pub._artifact_paths("7.0.0"))
+        paths = pub._artifact_paths("7.0.0")
+        git(self.root, "add", "-A", "--", *[x for x in paths if not x.startswith("binary/")])
+        git(self.root, "add", "-f", "-A", "--", *[x for x in paths if x.startswith("binary/")])
         git(self.root, "commit", "-m", "manual approved HMI update")
         expected_head = git(self.root, "rev-parse", "HEAD")
         pub.publish(self.root)
@@ -134,6 +141,9 @@ class GitHubPublicationTests(unittest.TestCase):
         self.assertEqual(git(self.root, "rev-parse", "origin/dev"), expected_head)
 
     def test_unrelated_local_commit_is_not_pushed_by_cached_nextion(self):
+        # The real branch ignores binary/. First publish the validated TFTs,
+        # so a later cached build truly has NO unpublished Nextion artifacts.
+        pub.publish(self.root)
         file = self.root / "src/firmware.cpp"
         file.write_text("// unrelated firmware change\n", encoding="utf-8")
         git(self.root, "add", "src/firmware.cpp")

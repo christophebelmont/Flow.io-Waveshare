@@ -1,71 +1,71 @@
-# Outils Nextion maintenus
+# Chaîne officielle Nextion 7.0.0 — HMI maître
 
-La chaîne Nextion 7.0.0 utilise nxwright épinglé, installé dans un environnement
-Python séparé sous `.pio/nextion-nxwright-venv/`. La compilation et la
-synchronisation se font localement, sans flasher l'ESP32 ni le Nextion.
+La **référence unique** est le fichier HMI officiel dans `nextion/releases/7.0.0/`.
+Nxwright (version épinglée, environnement Python isolé dans `.pio/`) sert
+à extraire les HMI, vérifier un aller-retour sans perte et compiler les TFT.
+Il existe **deux projets HMI** pour **trois écrans** :
 
-## Commandes (depuis la racine)
+- `NX4832K035_011` : 3,5 pouces, 480 × 320.
+- `NX8048P050_011` : HMI commun aux 5 et 7 pouces, 800 × 480.
+  Les TFT des modèles `NX8048P050_011` et `NX8048P070_011` sont
+  compilés séparément ; leurs identifiants matériels ne sont pas interchangeables.
+
+## Utilisation
 
 | Commande | Fonction |
 |---|---|
-| `pio run -e nextion` | Compiler les deux familles HMI avec caches indépendants ; sorties ignorées sous `.pio/nextion-output/`, export des trois TFT et du manifest vers `binary/`. |
-| `pio run -e nextion -t sync` | Importer les HMI Editor, compiler les trois modèles, vérifier et publier les releases locales, les PNG et le manifest. |
-| `pio run -e nextion -t force` | Reconstruire les trois modèles depuis les sources, sans contrôle de provenance ni cache ; exporter les trois TFT fraîchement compilés dans `binary/` ; ne modifie pas les releases suivies par Git. |
-| `pio run -e nextion -t manifest` | Exporter les compilations locales validées et correspondant aux sources actuelles, ou les releases versionnées si le cache est absent/invalide ; sans compiler. |
+| `pio run -e nextion` | Détecter les changements HMI, extraire, contrôler nxwright, simuler les pages, compiler les trois TFT, vérifier le manifeste puis publier les artefacts validés sur la branche courante. |
+| `pio run -e nextion -t sync` | Même pipeline HMI maître, pour intégrer les modifications de Nextion Editor. |
+| `pio run -e nextion -t force` | Forcer le contrôle, les simulations et la recompilation depuis les deux HMI officiels, même en présence d'un cache valide. |
+| `pio run -e nextion -t manifest` | Exporter les TFT déjà disponibles et vérifier le manifeste sans reconstruire les HMI et sans publication GitHub automatique. |
 
-Les sorties de `force` (deux HMI, trois TFT) se trouvent dans `.pio/nextion-output/` et `.pio/nextion-output/800x480/7.0.0/`. La commande `manifest` vérifie les empreintes des entrées et sorties de chaque famille, puis conserve les TFT locaux valides. Un cache absent, périmé ou corrompu entraîne un repli explicite vers la release versionnée de cette famille. Les deux TFT 800x480 sont toujours sélectionnés ensemble. Utiliser `sync` pour publier durablement.
+### Modification depuis Nextion Editor
 
-## Travailler avec Nextion Editor
+Modifier et enregistrer le HMI officiel du modèle concerné, fermer Nextion
+Editor puis lancer `pio run -e nextion`. **Aucun `prepare` manuel n'est
+nécessaire.** Le programme extrait le HMI modifié et synchronise la source
+nxwright dérivée uniquement après réussite des validations.
 
-1. Modifier et enregistrer le HMI dans `nextion/releases/7.0.0/`, puis fermer
-   Nextion Editor avant la synchronisation.
-2. Exécuter `pio run -e nextion -t sync`.
-3. Examiner `git status` et `git diff`, puis tester les TFT sur les écrans réels.
-4. Commiter ensemble les HMI, les sources nxwright, les TFT, les PNG et les
-   fichiers `editor-sync.json` modifiés. Le push reste manuel.
+### Modification des sources par ChatGPT / développeur
 
-La synchronisation sauvegarde les deux HMI et leurs sources dans
-`.pio/nextion-sync/`. Elle compare le HMI de référence Git, le HMI modifié et
-les sources locales ; elle refuse les conflits et les modifications des images
-contrôlées par les générateurs Python. Ces dernières doivent être réalisées
-dans les scripts de rendu correspondants. En l'absence de reçu précédent, le
-point de référence initial est déduit de l'historique Git : vérifier le diff.
+1. Extraire une copie éditable du HMI : `python nextion/scripts/hmi_reference.py prepare --model NX8048P050_011`.
+2. Modifier uniquement la copie dans `.pio/nextion-hmi-edit/NX8048P050_011/source/`.
+3. Reconstruire et contrôler le nouveau HMI, puis les TFT :
+   `python nextion/scripts/hmi_reference.py apply --model NX8048P050_011`.
 
-Le mode simulation ne modifie ni les sources ni les releases :
+Remplacer `NX8048P050_011` par `NX4832K035_011` pour le 3,5 pouces.
 
-```bash
-FLOW_NEXTION_SYNC_PREVIEW=1 pio run -e nextion -t sync
-```
+## Validation et sécurité
 
-Sous PowerShell :
+Le pipeline refuse les conflits entre un HMI modifié et des sources nxwright
+modifiées indépendamment. Il exige l'équivalence des pages, événements,
+polices et images après extraction/reconstruction. Les captures natives de
+toutes les pages sont conservées sous `.pio/nextion-output/<MODELE>/7.0.0/hmi-master-pages/`.
+Les deux TFT 800 × 480 sont contrôlés par leur identifiant matériel,
+leur taille et leurs empreintes SHA-256.
 
-```powershell
-$env:FLOW_NEXTION_SYNC_PREVIEW="1"
-pio run -e nextion -t sync
-Remove-Item Env:FLOW_NEXTION_SYNC_PREVIEW
-```
+Après validation locale, le commit/push automatique ne prend en charge que
+les HMI, les sources nxwright dérivées, les reçus de synchronisation,
+les trois TFT et le manifeste Nextion. Il sait ajouter **explicitement**
+les TFT validés même si `binary/` est exclu par `.gitignore` ;
+aucun autre firmware n'est ajouté par cette exception. Aucun push forcé.
+Un échec de publication est signalé distinctement d'un échec de compilation
+et peut être retenté sans perdre les artefacts locaux.
 
-Le 5″ et le 7″ partagent le HMI NX8048P050, mais nécessitent deux TFT avec des
-identifiants matériels différents. La synchronisation réutilise le compilateur
-800x480 et les tests existants, y compris les comparaisons strictes avec les
-régions et événements approuvés. Un changement volontaire au-delà de ces
-contrats exige d'adapter et de valider les tests avant publication.
+Les jobs GitHub Actions ne poussent pas vers le dépôt.
+La validation logicielle ne dispense pas de tester les écrans physiques.
 
-Les releases ne sont promues qu'après les deux chaînes de compilation et de
-validation. En cas d'erreur, les sources et les fichiers de synchronisation
-sont restaurés ; si l'erreur se produit pendant la publication, une sauvegarde
-des releases et des fichiers exportés permet également leur restauration.
+Voir [HMI_REFERENCE.md](../HMI_REFERENCE.md) et
+[PROCESSUS_CONCEPTION_VALIDATION.md](../PROCESSUS_CONCEPTION_VALIDATION.md).
 
-## Fichiers utiles
+## Modules maintenus
 
 | Script | Rôle |
 |---|---|
-| `pio_nextion_targets.py` | Cibles PlatformIO |
-| `run_nextion.py` | Orchestration des deux familles, caches, importation et publication locale |
-| `check_editor_sync.py` | Contrôle de provenance HMI et reçus SHA-256 |
-| `build_nextion_800x480.py` | Compilation native des deux TFT 800x480 |
-| `stage_nextion_800x480_release.py` | Validation et promotion des releases 5″/7″ |
-| `refresh_nextion_manifest.py` | Export des trois TFT et vérification du manifest |
-
-La validation logicielle ne dispense pas de tester chaque modèle sur le
-matériel réel. Aucun commit ni push GitHub n'est exécuté par `sync`.
+| `hmi_reference.py` | HMI maître, nxwright, validation sans perte, compilation des TFT et orchestration |
+| `hmi_reference_preview.py` | Simulation réelle des pages et comparaison |
+| `auto_nextion_sync.py` | Reçus et détection HMI/sources dérivées |
+| `nextion_git_publish.py` | Vérification des artefacts, commit/push GitHub sécurisé |
+| `run_nextion.py` | Point d'entrée PlatformIO Nextion |
+| `build_nextion_800x480.py` | Compilation des TFT spécifiques 5 et 7 pouces |
+| `refresh_nextion_manifest.py` | Export et contrôle des trois TFT et du manifeste |

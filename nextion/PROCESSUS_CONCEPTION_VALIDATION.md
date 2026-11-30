@@ -39,10 +39,13 @@ existantes au lieu de choisir silencieusement un côté.
 mais leurs TFT sont compilés et validés indépendamment, avec leurs
 identifiants matériels natifs. Le 3,5″ conserve son HMI spécifique.
 
-Aucune commande ne pousse ou ne commite automatiquement sur GitHub.
-Une modification est intégrée à `dev` seulement après les simulations,
-la vérification des vrais PNG, les contrôles de code/événements et les
-compilations requises.
+Après réussite de la validation locale (extraction des HMI officiels, contrôle
+sans perte avec nxwright, simulations, compilation des trois TFT et vérification
+du manifeste), la commande `pio run -e nextion` effectue automatiquement
+le commit/push des seuls artefacts Nextion autorisés vers la branche courante.
+En cas d'erreur de validation, aucune publication n'est effectuée. Une erreur
+de réseau GitHub laisse le commit validé localement pour une prochaine tentative.
+Les jobs GitHub Actions en lecture seule n'exécutent pas cette publication.
 
 ## Wi-Fi monochrome commun 5″/7″ (30/11/2026)
 
