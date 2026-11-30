@@ -3,6 +3,8 @@
 
 Use from the repository root:
   pio run -e nextion                 # ignored .pio/ output; refresh binary/ manifest
+  pio run -e nextion -t sync         # extract HMI candidates for review
+  pio run -e nextion -t force        # bypass provenance and rebuild from sources
   pio run -e nextion -t manifest     # no compile: just TFT copy + manifest
 
 Compiles NX4832K035_011 480x320 and exports all three model-specific V7 TFTs
@@ -327,17 +329,74 @@ def compile_nextion() -> None:
     refresh_manifest(OUTPUT / TFT_NAME)
     _record_verified_build(fingerprint)
 
+
+def sync_editor() -> None:
+    """Extract both canonical HMIs for review; never replace editable sources."""
+    import check_editor_sync as guard
+    nx = nxwright_path()
+    folder = ROOT / ".pio" / "nextion-sync"
+    folder.mkdir(parents=True, exist_ok=True)
+    session = Path(tempfile.mkdtemp(prefix="review-", dir=folder))
+    receipts = []
+    for model in guard.MODELS:
+        source = ROOT / "nextion" / "tests" / model / VERSION / "source"
+        hmi = RELEASE / f"FlowIO_Nextion_{model}-{VERSION}.HMI"
+        work = session / model
+        work.mkdir()
+        backup = work / hmi.name
+        shutil.copy2(hmi, backup)
+        shutil.copytree(source, work / "original-source")
+        extracted = work / "extracted"
+        execute(str(nx), "extract", str(backup), str(extracted))
+        execute(str(nx), "check", str(extracted))
+        if _sha(hmi) != _sha(backup):
+            raise RuntimeError(f"HMI changed during extraction: {hmi}")
+        # A file-level inventory avoids dumping binary font/image diffs.
+        before = {p.relative_to(source).as_posix(): _sha(p)
+                  for p in source.rglob("*") if p.is_file()}
+        after = {p.relative_to(extracted).as_posix(): _sha(p)
+                 for p in extracted.rglob("*") if p.is_file()}
+        print(f"[NEXTION sync] {model}: {work}", flush=True)
+        for name in sorted(before.keys() | after.keys()):
+            if before.get(name) != after.get(name):
+                state = "added" if name not in before else "removed" if name not in after else "changed"
+                print(f"  {state}: {name}")
+        print("Review extracted vs original-source; merge intentional Editor edits into the tracked source.")
+        print("Do not blindly replace generated graphics or renderer-controlled files.")
+        if os.getenv("FLOW_NEXTION_SYNC_ACCEPT") == "1":
+            # Explicit acknowledgement, not a proof of semantic equivalence.
+            # The user has reviewed and reconciled sources before this invocation.
+            receipt = source.parent / "editor-sync.json"
+            record = {"hmi_sha256": _sha(backup), "nxwright_commit": NXWRIGHT_COMMIT}
+            receipts.append((receipt, record, hmi))
+    for receipt, record, hmi in receipts:
+        if _sha(hmi) != record["hmi_sha256"]:
+            raise RuntimeError(f"HMI changed during review: {hmi}")
+    for receipt, record, hmi in receipts:
+        receipt.write_text(json.dumps(record, sort_keys=True) + "\n", encoding="utf-8")
+        print(f"[NEXTION sync] acknowledged: {receipt}; review and commit with HMI/source changes.")
+    print(f"[NEXTION sync] backups and extracted candidates: {session}")
+    print("After manual reconciliation, rerun with FLOW_NEXTION_SYNC_ACCEPT=1 to acknowledge the HMI.")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("compile", "manifest"))
+    parser.add_argument("mode", choices=("compile", "manifest", "sync", "force"))
     args = parser.parse_args()
     # Check committed/working-tree Editor HMI provenance BEFORE cache or manifest.
     # Never overwrite an Editor change using older nxwright sources.
-    execute(sys.executable, str(ROOT / "nextion/scripts/check_editor_sync.py"))
+    if args.mode == "sync":
+        sync_editor()
+        return
+    if args.mode == "force":
+        print("[NEXTION] Explicit force: bypassing provenance guard; tracked HMI untouched.", flush=True)
+        os.environ["FLOW_NEXTION_FORCE_BUILD"] = "1"
+    else:
+        execute(sys.executable, str(ROOT / "nextion/scripts/check_editor_sync.py"))
     # Also clean old preview copies in manifest-only mode: no legacy PNG
     # should remain in binary/ after either PlatformIO Nextion target.
     cleanup_legacy_previews()
-    if args.mode == "compile":
+    if args.mode in ("compile", "force"):
         compile_nextion()
     else:
         refresh_manifest()
