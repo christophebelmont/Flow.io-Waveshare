@@ -548,7 +548,8 @@ def sync_editor() -> None:
                       "import_format": 1}
             receipt.write_text(json.dumps(record, sort_keys=True) + "\n", encoding="utf-8")
         refresh_manifest(RELEASE / TFT_NAME)
-        _record_verified_build(_input_fingerprint())
+        # Keep the fingerprint captured by the actual build. If the promoted
+        # source atlas changes it, the next compile must miss the cache.
     except BaseException:
         if publishing:
             restore_publication(publication)
