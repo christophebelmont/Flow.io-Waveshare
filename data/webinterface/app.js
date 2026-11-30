@@ -5382,7 +5382,7 @@
         ? tr('updates.nextion.remoteNote',
           'Progression du transfert HTTP vers l’ESP32 distant. L’écriture UART commence ensuite et est confirmée par sa réponse HTTP, sans trafic de suivi supplémentaire.')
         : tr('updates.remote.note',
-          'Pourcentage des octets transmis, pas de l’écriture Flash. Aucun sondage réseau pendant le transfert.');
+          'Progression réelle des octets téléchargés et écrits dans la partition OTA. Aucun sondage pendant le transfert.');
       const frame = document.createElement('iframe');
       frame.className = 'remote-ota-iframe';
       frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-modals');
