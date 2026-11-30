@@ -44,6 +44,7 @@ function relayRemoteOta(phase, sent, total) {
     // Older RemoteDisplay portals do not advertise this capability.
     // Flow.io can then use its one-time, no-CORS legacy migration route.
     auto_upload_v1: flowioOtaMode === "1",
+    auto_pull_v1: flowioOtaMode === "1",
     sent: Number(sent) || 0,
     total: Number(total) || 0
   }, origin.origin);
@@ -511,9 +512,94 @@ function uploadFirmwareFile(options) {
   request.send(file);
 }
 
-// The only automatic OTA command accepted from the parent is a complete,
-// manifest-hashed ESP32 firmware that the parent browser preselected.
-// The remote device still POSTs it to its OWN HTTP endpoint, never to Flow.io.
+// Embedded Flow.io control: the ESP32 itself requests the firmware from the
+// existing update host. No cross-origin browser download and no full firmware
+// buffer in either ESP32's RAM. One HTTP response streams genuine Flash progress.
+async function pullManifestFirmware(data) {
+  const button = $("firmwareUpload");
+  const progress = $("firmwareProgress");
+  const statusNode = $("firmwareStatus");
+  const bootId = remoteBootId;
+  button.disabled = true;
+  progress.value = 0;
+  try {
+    const source = new URL(String(data.url || ""));
+    if (source.protocol !== "http:" || source.username || source.password ||
+        source.search || source.hash ||
+        !/^\d{1,3}(?:\.\d{1,3}){3}$/.test(source.hostname) ||
+        source.pathname !== "/binary/" + data.filename ||
+        !/^FlowIO_RemoteDisplay_ESP32-\d+\.\d+\.\d+\.bin$/.test(String(data.filename || "")) ||
+        !Number.isSafeInteger(data.size) || data.size < 4096 || data.size > 0x180000 ||
+        !/^[0-9a-f]{64}$/.test(String(data.sha256 || ""))) {
+      throw new Error("Métadonnées du firmware distant invalides");
+    }
+    statusNode.textContent = "Le RemoteDisplay télécharge et écrit le firmware en flux…";
+    const response = await fetch("/api/system/firmware/pull", {
+      method: "POST",
+      cache: "no-store",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        url: source.href, filename: data.filename, size: data.size, sha256: data.sha256
+      })
+    });
+    if (!response.ok) {
+      const problem = await response.json().catch(() => null);
+      throw new Error(problem && problem.error || "HTTP " + response.status);
+    }
+    if (!response.body || !response.body.getReader) {
+      throw new Error("Navigateur incompatible avec la progression HTTP en flux");
+    }
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let pending = "";
+    let accepted = false;
+    const consume = (line) => {
+      if (!line.trim()) return;
+      const item = JSON.parse(line);
+      if (item.phase === "error") throw new Error(String(item.error || "Erreur OTA"));
+      if (item.phase === "upload") {
+        const sent = Number(item.sent), total = Number(item.total);
+        if (!Number.isSafeInteger(sent) || total !== data.size || sent < 0 ||
+            sent > total) throw new Error("Progression OTA incorrecte");
+        progress.value = Math.max(progress.value, Math.floor(100 * sent / total));
+        statusNode.textContent = "Lecture et écriture Flash : " + sent + " / " + total +
+          " octets (" + progress.value + "%)";
+        relayRemoteOta("upload", sent, total);
+      }
+      if (item.phase === "accepted") {
+        if (Number(item.sent) !== data.size || Number(item.total) !== data.size) {
+          throw new Error("Taille finale OTA incorrecte");
+        }
+        accepted = true;
+      }
+    };
+    for (;;) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      pending += decoder.decode(chunk.value, { stream: true });
+      if (pending.length > 4096) throw new Error("Réponse OTA trop volumineuse");
+      let newline;
+      while ((newline = pending.indexOf("\n")) >= 0) {
+        const line = pending.slice(0, newline);
+        pending = pending.slice(newline + 1);
+        consume(line);
+      }
+    }
+    pending += decoder.decode();
+    if (pending.trim()) consume(pending);
+    if (!accepted) throw new Error("Le RemoteDisplay n'a pas confirmé la validation du firmware");
+    progress.value = 100;
+    statusNode.textContent = "Firmware SHA-256 validé ; redémarrage du RemoteDisplay…";
+    relayRemoteOta("accepted");
+    void waitForRemoteOtaReboot(bootId, statusNode, button);
+  } catch (error) {
+    statusNode.textContent = "Mise à jour interrompue : " + String(error && error.message || error);
+    button.disabled = false;
+    relayRemoteOta("error");
+  }
+}
+
+// Only a paired Flow.io iframe may issue the manifest-selected OTA command.
 window.addEventListener("message", (event) => {
   if (!flowioOtaEmbedded || flowioOtaMode !== "1" ||
       remoteAutoUploadStarted || !trustedFlowioParent() ||
@@ -521,22 +607,9 @@ window.addEventListener("message", (event) => {
   const data = event.data;
   if (!data || data.protocol !== "flowio-remote-ota-v1" ||
       data.channel !== flowioRelayChannel || data.mode !== "firmware" ||
-      data.command !== "upload-file" || !(data.bytes instanceof ArrayBuffer) ||
-      !/^FlowIO_RemoteDisplay_ESP32-\d+\.\d+\.\d+\.bin$/.test(String(data.filename || "")) ||
-      data.bytes.byteLength < 4096 || data.bytes.byteLength > 4194304) return;
+      data.command !== "pull-url") return;
   remoteAutoUploadStarted = true;
-  const file = new File([data.bytes], data.filename, { type: "application/octet-stream" });
-  uploadFirmwareFile({
-    file,
-    skipConfirm: true, // Flow.io already requested explicit user confirmation.
-    fileId: "firmwareFile",
-    buttonId: "firmwareUpload",
-    progressId: "firmwareProgress",
-    statusId: "firmwareStatus",
-    extension: ".bin",
-    endpoint: "/api/system/firmware",
-    successText: "Firmware reçu et vérifié. Redémarrage de l’ESP..."
-  });
+  void pullManifestFirmware(data);
 });
 
 function uploadEspFirmware() {
