@@ -28,4 +28,6 @@ jobs:
         with:
           name: hmi-master-roundtrip
           retention-days: 7
-          path: hmi-master-roundtrip.log
+          path: |
+            hmi-master-roundtrip.log
+            .pio/nextion-hmi-master-*/NX*/previews/*.png

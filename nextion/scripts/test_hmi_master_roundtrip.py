@@ -60,15 +60,12 @@ def main() -> None:
             execute(nx, "build", source, rebuilt)
             execute(nx, "extract", rebuilt, roundtrip_source)
             execute(nx, "check", roundtrip_source)
-            source_entries = inventory(source)
-            roundtrip_entries = inventory(roundtrip_source)
-            missing = set(source_entries) ^ set(roundtrip_entries)
-            differing = {x for x in set(source_entries) & set(roundtrip_entries)
-                         if source_entries[x] != roundtrip_entries[x]}
-            if missing or differing:
-                print("[HMI-MASTER-TEST] ROUNDTRIP CHANGES", model,
-                      sorted(missing), sorted(differing), flush=True)
-            print("[HMI-MASTER-TEST] ROUNDTRIP", model, "files", len(source_entries),
+            nxpython = build.VENV / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
+            preview_script = ROOT / "nextion/scripts/hmi_reference_preview.py"
+            execute(nxpython, preview_script, "compare", source, roundtrip_source)
+            execute(nxpython, preview_script, "preview", source, folder / model / "previews",
+                    "--model", model)
+            print("[HMI-MASTER-TEST] ROUNDTRIP", model,
                   "hmi_size", rebuilt.stat().st_size)
             if model == MODELS[0]:
                 tft = folder / model / f"FlowIO_Nextion_{model}-{VERSION}.tft"
