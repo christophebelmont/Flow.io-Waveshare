@@ -301,7 +301,9 @@ def build(source: Path, preview: Path | None) -> None:
         for page in ("config", "alarms"):
             footer_preview = wallpaper.copy()
             for name, x in FOOTER_BUTTON_X.items():
-                if name == ("bHelp" if page == "config" else "bReboot"):
+                # Help has no action on Alerts; keep numbered image resources
+                # to avoid shifting the native picture IDs used elsewhere.
+                if name == "bHelp" or (page == "alarms" and name == "bReboot"):
                     continue
                 first = FOOTER_PICTURE_IDS[name][0]
                 footer_preview.paste(files[f"picture-{first:04}.png"],(x,393))

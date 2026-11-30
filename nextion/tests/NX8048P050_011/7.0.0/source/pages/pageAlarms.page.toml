@@ -508,18 +508,3 @@ pco2 = "#0092d6"
 txt = ""
 txt_maxl = 1
 
-[[component]]
-name = "bHelp"
-type = "button"
-x = 626
-y = 393
-w = 70
-h = 75
-sta = 2
-style = 0
-font = "Home_Icons_40"
-pic = "picture-0030"
-pic2 = "picture-0031"
-pco = "#c6c3c6"
-pco2 = "#0092d6"
-txt = ""

@@ -160,6 +160,12 @@ def check_code_unchanged(legacy_source: Path, rebuilt_source: Path, output: Path
             if expected.count("on pageAlarms.load:\n") != 1:
                 raise ValueError("Unrecognized historical Alarms page load")
             expected = expected.replace("on pageAlarms.load:\n", init, 1)
+            # The redundant Help hotspot only returned Home; the existing
+            # bHome button provides that navigation on the Alarm page.
+            obsolete_help = "\non bHelp.up:\n  page pageHome\n"
+            if expected.count(obsolete_help) != 1:
+                raise ValueError("Historical Alarm Help event is missing or changed")
+            expected = expected.replace(obsolete_help, "", 1)
         actual = after[page].decode("utf-8")
         if expected != actual:
             diff = "".join(list(difflib.unified_diff(
@@ -253,12 +259,13 @@ def check_code_unchanged(legacy_source: Path, rebuilt_source: Path, output: Path
         "native_persistent_temperature_pictures_verified": True,
         "no_overlap_dummy_removal_verified": True,
         "dedicated_reboot_event_verified": True,
+        "obsolete_alarm_help_removed_verified": True,
         "different_files": differing,
-        "scope": "Native persistent Home water/air, Wi-Fi; native 5/7 menu backgrounds and footer skins; Reboot",
+        "scope": "Native persistent Home water/air, Wi-Fi; native 5/7 menu backgrounds and footer skins; Reboot; Alarm Help removal",
     }
     (output / "source-code-identity.json").write_text(
         json.dumps(report, indent=2), encoding="utf-8")
-    print(f"[SOURCE] PASS: {len(keys)} .nx files; approved Home Wi-Fi, 6 dummy removals and dedicated Reboot only",
+    print(f"[SOURCE] PASS: {len(keys)} .nx files; approved Home Wi-Fi, 6 dummy removals, Alarm Help removal and dedicated Reboot",
           flush=True)
 
 
@@ -290,9 +297,14 @@ def validate_relayout_and_approved_regions(
         removed = {"bDummy1", "bDummy2", "bDummy3"}
         if not removed.issubset(old_all):
             raise ValueError(f"{page}: historical dummy buttons not found")
-        old_filtered = [c for c in old_components if c["name"] not in removed]
-        # Config alone gets ONE new, explicit Reboot button. No other pages
-        # may change their component sets or order.
+        # Explicitly drop the redundant Help button only on the Alarm page.
+        removed_footer = {"bHelp"} if page == "pageAlarms" else set()
+        if not removed_footer.issubset(old_all):
+            raise ValueError("pageAlarms: historical Help button is missing")
+        old_filtered = [c for c in old_components
+                        if c["name"] not in (removed | removed_footer)]
+        # Config gets one dedicated Reboot button; Alarms loses only Help.
+        # Every other native component must retain its identity/order.
         if page == "pageCfgMenu":
             reboot = [c for c in new_components if c["name"] == "bReboot"]
             if len(reboot) != 1:
@@ -314,9 +326,7 @@ def validate_relayout_and_approved_regions(
             raise ValueError(f"{page}: components added, removed or reordered unexpectedly")
         allowed_names = core | {f"{prefix}{i}" for prefix in ("tL", "tV", "bR")
                                 for i in range(6)}
-        if page == "pageAlarms":
-            allowed_names.add("bHelp")
-        else:
+        if page == "pageCfgMenu":
             allowed_names.add("jReboot")
         changes = set()
         boxes = []
@@ -331,7 +341,7 @@ def validate_relayout_and_approved_regions(
             # point the six real icon buttons to newly rendered button skins.
             footer_picture_ids = {
                 "bHome":(22,23), "bBack":(24,25), "bPrev":(26,27),
-                "bNext":(28,29), "bHelp":(30,31), "bValid":(32,33),
+                "bNext":(28,29), "bValid":(32,33),
             }
             if name in footer_picture_ids:
                 normal, pressed = footer_picture_ids[name]
@@ -393,15 +403,16 @@ def validate_relayout_and_approved_regions(
             raise ValueError(
                 f"{page}: incomplete/surprising relayout: missing={allowed_names-changes} "
                 f"extra={changes-allowed_names}")
-        for name in removed:
+        for name in removed | removed_footer:
             c = old_all[name]
             x, y, w, h = (c[k] for k in ("x", "y", "w", "h"))
             boxes.append((x, y, x + w, y + h))
         if page == "pageCfgMenu":
             boxes.append((626, 393, 696, 468))  # icon-only Reboot button
         regions[page] = boxes
-        print(f"[LAYOUT] {page}: verified {len(changes)} moved components and "
-              f"3 removed dummies; only Config Reboot timer may change", flush=True)
+        print(f"[LAYOUT] {page}: verified {len(changes)} moved components, "
+              f"3 removed dummies and {len(removed_footer)} removed Help; "
+              "only Config Reboot timer may change", flush=True)
     return regions
 
 

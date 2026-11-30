@@ -24,7 +24,7 @@ PAGES = {
     "pageCfgMenu": {"label_width": 424, "value_x": 444, "value_width": 336,
                     "footer": {**FOOTER, "bReboot": (626, 393, 70, 75)}},
     "pageAlarms": {"label_width": 564, "value_x": 584, "value_width": 196,
-                   "footer": {**FOOTER, "bHelp": (626, 393, 70, 75)}},
+                   "footer": {**FOOTER}},
 }
 GEOMETRY = ("x", "y", "w", "h")
 
@@ -63,14 +63,13 @@ for page, layout in PAGES.items():
     assert backing["pic"] == (
         "picture-0020" if page == "pageCfgMenu" else "picture-0021"
     ), f"{page}: missing permanent full-width backing"
-    for btn_name in ("bHome","bBack","bPrev","bNext","bValid",
-                     *([ "bHelp" ] if page == "pageAlarms" else [])):
+    for btn_name in ("bHome","bBack","bPrev","bNext","bValid"):
         btn = get(components, btn_name)
         assert btn["type"] == "button" and btn["sta"] == 2
         assert btn["txt"] == "", f"{page}/{btn_name}: non-empty legacy icon overlay"
         assets = {
             "bHome":(22,23), "bBack":(24,25), "bPrev":(26,27),
-            "bNext":(28,29), "bHelp":(30,31), "bValid":(32,33),
+            "bNext":(28,29), "bValid":(32,33),
         }
         normal, pressed = assets[btn_name]
         assert btn["pic"] == f"picture-{normal:04}"
@@ -152,7 +151,8 @@ for page, layout in PAGES.items():
         assert "printh 23 03 60 10 01" in confirm
         assert "on bCancel.down:\n  page pageHome" in confirm
     if page == "pageAlarms":
-        assert "on bHelp.up:" in event
+        assert "bHelp" not in components and "on bHelp." not in event, (
+            "pageAlarms: obsolete Help button or touch event still present")
     for button, frame in (
         ("bPrev", "printh 23 02 51 05"),
         ("bNext", "printh 23 02 51 04"),

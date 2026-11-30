@@ -67,6 +67,3 @@ on bBack.up:
 
 on bValid.down:
   printh 23 02 51 03
-
-on bHelp.up:
-  page pageHome
