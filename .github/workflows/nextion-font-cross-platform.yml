@@ -11,6 +11,7 @@ on:
       - 'nextion/tests/**'
       - 'nextion/releases/**'
       - 'scripts/verify_nextion_os_parity.py'
+      - 'scripts/tests/test_nextion_os_parity.py'
       - '.github/workflows/nextion-font-cross-platform.yml'
   pull_request:
     paths:
@@ -43,6 +44,8 @@ jobs:
         run: python nextion/scripts/test_nextion_font_portability.py
       - name: Validate Pillow 13 compatibility
         run: python nextion/scripts/test_nextion_pillow_compat.py
+      - name: Regression of cross-OS HMI/TFT and PNG comparison
+        run: python scripts/tests/test_nextion_os_parity.py
       - name: Compile nxwright HMI/TFT for all three models and compare real previews
         run: pio run -e nextion
       - name: Inspect produced HMI/TFT and collect nxwright PNG previews
