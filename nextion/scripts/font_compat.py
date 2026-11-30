@@ -2,7 +2,7 @@
 """Resolve a readable TrueType font for Nextion preview/sprite renderers.
 
 Prefer DejaVu Sans on Linux, preserving the existing screenshot appearance.
-On Windows use the installed Arial TTF files. Do not bundle/distribute fonts.
+On Windows and macOS use installed Arial TTF files. Do not bundle/distribute fonts.
 """
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ def _font_candidates(bold: bool) -> tuple[str, ...]:
     dejavu = "DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf"
     liberation = "LiberationSans-Bold.ttf" if bold else "LiberationSans-Regular.ttf"
     arial = "arialbd.ttf" if bold else "arial.ttf"
+    mac_arial = "Arial Bold.ttf" if bold else "Arial.ttf"
     windows = Path(os.environ.get("WINDIR") or os.environ.get("SystemRoot") or "C:/Windows")
     return (
         f"/usr/share/fonts/truetype/dejavu/{dejavu}",
@@ -24,6 +25,8 @@ def _font_candidates(bold: bool) -> tuple[str, ...]:
         str(windows / "Fonts" / arial),
         f"C:/Windows/Fonts/{arial}",
         arial,
+        f"/System/Library/Fonts/Supplemental/{mac_arial}",
+        f"/Library/Fonts/{mac_arial}",
     )
 
 
@@ -39,5 +42,5 @@ def load_font(size: int, *, bold: bool = False) -> ImageFont.FreeTypeFont:
     weight = "bold" if bold else "regular"
     raise RuntimeError(
         f"No usable {weight} TrueType font for Nextion graphics. "
-        "Install DejaVu Sans or use the system Windows Arial fonts."
+        "Install DejaVu Sans or use the system Windows/macOS Arial fonts."
     )

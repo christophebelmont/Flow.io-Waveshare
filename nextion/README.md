@@ -174,18 +174,23 @@ Ce changement nécessite une mise à jour **firmware ESP32 + TFT Nextion**.
 Les captures du design ne sont pas un test matériel ; valider sur le vrai
 écran la sortie de veille, l'animation et la barre Wi-Fi.
 
-## Windows / Linux : polices des rendus Nextion
+## Windows / Linux / macOS : polices des rendus Nextion
 
-Les rendus HMI/TFT `pageHomeSwtch`, `pageCfgMenu` et `pageReboot`
+Les rendus HMI/TFT `pageHome` (doseuses incluses), `pageHomeSwtch`,
+`pageCfgMenu` et `pageReboot`
 ne doivent jamais imposer un chemin Linux `/usr/share/fonts/...`.
 Le helper `nextion/scripts/font_compat.py` recherche d'abord DejaVu Sans
 sous Linux puis la police Arial installée nativement sous Windows
-(`%WINDIR%\\Fonts\\arial.ttf` et `arialbd.ttf`).
+(`%WINDIR%\\Fonts\\arial.ttf` et `arialbd.ttf`) et sous macOS
+(`Arial.ttf` et `Arial Bold.ttf` dans `/System/Library/Fonts/Supplemental/`
+ou `/Library/Fonts/`). Tous ces générateurs utilisent ce même chargeur.
 
 Les polices servent à dessiner les sprites et les aperçus PNG au moment de
 la compilation : elles ne modifient **ni** les noms des objets HMI,
 **ni** le protocole UDP, **ni** la compatibilité des pilotes RemoteDisplay
-avec les HMI Nextion **6.0.0 et 7.0.0**. Les rendus sous Windows peuvent
+avec les HMI Nextion **6.0.0 et 7.0.0**. Aucun changement RemoteDisplay
+n'est nécessaire pour cette résolution des polices sur macOS.
+Les rendus sous Windows et macOS peuvent
 présenter de petites différences typographiques par rapport à DejaVu.
 
 Pour vérifier les polices et la compilation Nextion :
@@ -195,6 +200,7 @@ python nextion/scripts/test_nextion_font_portability.py
 pio run -e nextion
 ```
 
-La CI exécute ce test sous Linux et Windows (Python 3.14), puis lance
+La CI exécute ce test sous Linux, Windows et macOS (Python 3.14 pour
+Windows et macOS), puis lance
 également la compilation HMI/TFT complète sur le runner Windows.
 Aucune police n'est ajoutée au dépôt.

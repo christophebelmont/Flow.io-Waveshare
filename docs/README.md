@@ -8,7 +8,39 @@ Le dépôt contient une seule cible matérielle et un seul environnement Platfor
 
 ## Démarrage rapide
 
-Prérequis : [PlatformIO Core](https://docs.platformio.org/en/latest/core/installation/index.html).
+Prérequis : [PlatformIO Core](https://docs.platformio.org/en/latest/core/installation/index.html)
+**6.2.0 ou supérieur**. La plateforme pioarduino `55.03.313` épinglée dans
+`platformio.ini` exige un Core `>=6.2.0-0`.
+
+Vérifier et mettre à jour le Core utilisé par les commandes ci-dessous :
+
+```sh
+~/.platformio/penv/bin/python -m pip install --upgrade 'platformio>=6.2,<7'
+~/.platformio/penv/bin/pio --version
+```
+
+Si `pip show platformio` indique déjà 6.2.0 mais que `pio --version` affiche
+encore 6.1.19, vérifier les distributions installées :
+
+```sh
+~/.platformio/penv/bin/python -m pip show platformio pioarduino-core pioarduino
+```
+
+Ces distributions fournissent le même module Python `platformio` ; elles ne
+doivent pas cohabiter dans le même environnement. Pour réparer une installation
+où l'ancien `pioarduino-core` a écrasé PlatformIO, retirer les deux distributions,
+puis réinstaller un seul Core :
+
+```sh
+~/.platformio/penv/bin/python -m pip uninstall -y pioarduino-core platformio
+~/.platformio/penv/bin/python -m pip install 'platformio==6.2.0'
+~/.platformio/penv/bin/pio --version
+~/.platformio/penv/bin/python -m pip check
+```
+
+La commande `pio --version` doit alors afficher `PlatformIO Core, version 6.2.0`.
+Dans VS Code, utiliser une seule extension PlatformIO/pioarduino active pour ce
+projet et vérifier que son terminal utilise le même Core.
 
 Compiler le firmware :
 

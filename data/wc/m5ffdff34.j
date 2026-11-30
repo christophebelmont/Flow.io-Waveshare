@@ -1,0 +1,1 @@
+{"ok":true,"module":"hmi/tft","docs":{"hmi/tft":{},"hmi/tft/alarms":{"label_t":"cfgmods.hmi.tft.alarms.label","label":"Alarmes","label_i18n":"cfgmods.hmi.tft.alarms.label"},"hmi/tft/sensors":{"label_t":"cfgmods.hmi.tft.sensors.label","label":"Sondes","label_i18n":"cfgmods.hmi.tft.sensors.label"}},"meta":{}}

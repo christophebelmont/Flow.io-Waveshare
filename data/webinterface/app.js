@@ -6501,11 +6501,13 @@
       ioSummaryPoller.start();
     }
 
-    function ioSummaryStateLabel(state) {
+    function ioSummaryStateLabel(state, reason) {
       const key = String(state || '').trim().toLowerCase();
       if (key === 'active') return tr('io.state.active', 'Actif');
       if (key === 'sleeping') return tr('io.state.sleeping', 'Veille');
       if (key === 'manually_disabled') return tr('io.state.manuallyDisabled', 'Désactivé manuellement');
+      if (key === 'hidden') return reason === 'program_paused'
+        ? tr('io.state.paused', 'En pause') : tr('io.state.hidden', 'Masquée');
       if (key === 'error') return tr('io.state.error', 'Erreur');
       return key || '-';
     }
@@ -6514,6 +6516,7 @@
       const key = String(state || '').trim().toLowerCase();
       if (key === 'active') return 'is-active';
       if (key === 'manually_disabled') return 'is-disabled';
+      if (key === 'hidden') return 'is-hidden';
       if (key === 'error') return 'is-error';
       return 'is-sleeping';
     }
@@ -6622,15 +6625,27 @@
       ioSummaryCards.appendChild(card);
     }
 
-    function createIoStateBadge(state) {
+    function ioSummaryReasonLabel(reason) {
+      switch (reason) {
+        case 'waiting_for_circulation': return tr('io.reason.waitingForCirculation', 'En attente de circulation');
+        case 'program_paused': return tr('io.reason.programPaused', 'Publication suspendue par le programme');
+        default: return ioSummaryText(reason, '');
+      }
+    }
+
+    function createIoStateBadge(state, reason) {
       const badge = document.createElement('span');
       badge.className = 'io-state-badge ' + ioSummaryStateClass(state);
-      badge.textContent = ioSummaryStateLabel(state);
+      badge.textContent = ioSummaryStateLabel(state, reason);
+      if (reason) {
+        badge.title = ioSummaryReasonLabel(reason);
+        if (state === 'hidden') badge.textContent += ' — ' + badge.title;
+      }
       return badge;
     }
 
     function createIoDeviceStateBadge(row) {
-      const badge = createIoStateBadge(row.state);
+      const badge = createIoStateBadge(row.state, row.reason);
       const device = row.pool_device;
       if (!device || !device.enabled || (device.block_code !== 0 && device.block_code !== 2)) return badge;
       switch (device.interlock_state) {
@@ -6843,6 +6858,12 @@
           ioSummaryNumber(summary.io_slots_manually_disabled) ? 'manually_disabled' : 'active'
         );
         appendIoSummaryCard(
+          tr('io.cards.hidden', 'Mesures masquées'),
+          ioSummaryNumber(summary.io_slots_hidden),
+          tr('io.cards.hidden.summary', 'publication suspendue par le programme'),
+          'hidden'
+        );
+        appendIoSummaryCard(
           tr('io.cards.errors', 'Slots en erreur'),
           ioSummaryNumber(summary.error_slots),
           errors.length ? errors.map((slot) => ioSummaryText(slot.label, slot.io_slot)).slice(0, 3).join(', ') : tr('io.cards.errors.none', 'aucune erreur active'),
@@ -6858,6 +6879,7 @@
             { key: 'driver', label: tr('io.col.driver', 'Driver') },
             { key: 'active_slots', label: tr('io.col.active', 'Actifs') },
             { key: 'manually_disabled_slots', label: tr('io.col.manuallyDisabled', 'Désactivés') },
+            { key: 'hidden_slots', label: tr('io.col.hidden', 'Masquées') },
             { key: 'error_slots', label: tr('io.col.errors', 'Erreurs') }
           ],
           drivers
@@ -6870,7 +6892,7 @@
             { key: 'direction', label: tr('io.col.direction', 'Sens'), render: (row) => createIoDirectionBadge(row.direction) },
             { key: 'driver', label: tr('io.col.driver', 'Driver') },
             { key: 'channel', label: tr('io.col.channel', 'Canal interne') },
-            { key: 'state', label: tr('io.col.state', 'Etat'), render: (row) => createIoStateBadge(row.state) },
+            { key: 'state', label: tr('io.col.state', 'Etat'), render: (row) => createIoStateBadge(row.state, row.reason) },
             { key: 'last_value', label: tr('io.col.lastValue', 'Dernière valeur') },
             { key: 'io_id', label: tr('io.col.ioId', 'IoId'), render: (row) => ioSummaryIoIdLabel(row) }
           ],

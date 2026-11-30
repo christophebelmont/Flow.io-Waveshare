@@ -18,7 +18,8 @@ import argparse
 import hashlib
 import math
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageFont, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
+from font_compat import load_font
 from render_nx_dosers import (DOSER_ATLAS_Y, DOSER_ATLAS_H, DOSER_FRAMES,
     DOSER_W, DOSER_H, DOSER_X_LEFT, DOSER_X_RIGHT, DOSER_Y,
     doser_frame, atlas_x, draw_hose, hose_curve, hose_pulse, hose_tile_path)
@@ -27,25 +28,16 @@ S=3
 NAVY=(4,18,37)
 WHITE=(245,251,255)
 AQUA=(5,211,247)
-FONTS=('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
-       '/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf',
-       'C:/Windows/Fonts/arialbd.ttf','DejaVuSans-Bold.ttf')
 
 
 def font(n):
-    for candidate in FONTS:
-        try: return ImageFont.truetype(candidate,n*S)
-        except OSError: pass
-    raise RuntimeError('No vector font available for Nextion rendering')
+    return load_font(n*S, bold=True)
 
 
 def preview_font(n):
     # Preview is rendered at 480x320, not at the supersampled 3x scale.
     # Use the same portable font choices as the production atlas renderer.
-    for candidate in FONTS:
-        try: return ImageFont.truetype(candidate,n)
-        except OSError: pass
-    raise RuntimeError('No vector font available for Nextion preview')
+    return load_font(n, bold=True)
 
 
 def text(d,value,x,y,n,color=WHITE,anchor='mm'):
