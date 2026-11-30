@@ -19,6 +19,7 @@ jobs:
         with:
           python-version: '3.13'
       - run: python nextion/scripts/test_nextion_auto_sync.py
+      - run: python nextion/scripts/test_nextion_auto_coordinator.py
       - run: python -m compileall -q nextion/scripts/auto_nextion_sync.py nextion/scripts/run_nextion.py
       - name: Show unchanged repo after read-only tests
         run: git status --short
