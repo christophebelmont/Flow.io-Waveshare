@@ -1,9 +1,9 @@
 """PlatformIO entry point for the Nextion 7.0.0 three-model dev test release.
 
 Registered only by [env:nextion]. Neither target builds ESP32/SPIFFS.
-The default target compiles both HMI families with independent caches and
-exports all three model-specific TFTs. 'manifest' only exports verified
-local outputs or tracked releases.
+The default target auto-syncs Nextion Editor HMI and nxwright sources, then
+compiles both families with independent caches and exports all three native
+TFTs. 'manifest' only exports verified outputs or tracked releases.
 """
 Import("env")
 
@@ -31,7 +31,7 @@ env.AddCustomTarget(
     dependencies=None,
     actions=_invoke("compile"),
     title="Nextion HMI + TFT",
-    description="Build both HMI families with cache; export all three TFTs and manifest",
+    description="Automatically sync Editor HMI and nxwright, verify both families and export three TFTs",
 )
 env.AddCustomTarget(
     name="manifest",
@@ -46,7 +46,7 @@ env.AddCustomTarget(
     dependencies=None,
     actions=_invoke("sync"),
     title="Nextion sync",
-    description="Import Editor changes, validate and publish all three model releases locally",
+    description="Automatic bidirectional HMI/nxwright reconciliation and validated build",
 )
 
 env.AddCustomTarget(

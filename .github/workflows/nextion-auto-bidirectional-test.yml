@@ -4,10 +4,11 @@ on:
   push:
     branches:
       - feature/nextion-automatic-bidirectional-sync-20261130
+      - dev
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   state-machine:
@@ -56,15 +57,20 @@ jobs:
           test -s .pio/nextion-output/FlowIO_Nextion_NX4832K035_011-7.0.0.tft
           test -s .pio/nextion-output/800x480/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.tft
           test -s .pio/nextion-output/800x480/7.0.0/FlowIO_Nextion_NX8048P070_011-7.0.0.tft
-      - name: Validate automatic initial import with full Git history
+      - name: Validate verified HMI/nxwright pair from fresh full-history checkout
         shell: bash
         run: |
+          # Explicit force build refreshes local binaries. Restore the exact
+          # committed artifacts to check a fresh user's clean no-op case.
+          git restore -- binary
           pio run -e nextion > nextion-auto-bootstrap.log 2>&1 || {
             tail -90 nextion-auto-bootstrap.log
             exit 1
           }
-          grep -q 'NX4832K035_011: validated pair recorded' nextion-auto-bootstrap.log
-          grep -q 'NX8048P050_011: validated pair recorded' nextion-auto-bootstrap.log
+          grep -q 'NX4832K035_011: clean' nextion-auto-bootstrap.log
+          grep -q 'NX8048P050_011: clean' nextion-auto-bootstrap.log
+          grep -q 'Up to date: verified build cache and OTA manifest' nextion-auto-bootstrap.log
+          git diff --exit-code -- nextion/tests nextion/releases binary
           tail -18 nextion-auto-bootstrap.log
       - name: Verify the second run is a no-op for HMI and receipts
         shell: bash
@@ -84,28 +90,9 @@ jobs:
                     nextion/tests/NX4832K035_011/7.0.0/editor-sync.json \
                     nextion/tests/NX8048P050_011/7.0.0/editor-sync.json > /tmp/nextion-pair-after.txt
           diff -u /tmp/nextion-pair-before.txt /tmp/nextion-pair-after.txt
+          git diff --exit-code -- nextion/tests nextion/releases binary
           git status --short
           git diff --stat | tee nextion-sync-diff-stat.txt
-      - name: Save validated paired sources on the TEST branch once
-        if: ${{ contains(github.event.head_commit.message, '[seed-pair]') && success() }}
-        shell: bash
-        run: |
-          git config user.name "Nextion validation"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add -A nextion/tests/NX4832K035_011/7.0.0 \
-                    nextion/tests/NX8048P050_011/7.0.0 \
-                    nextion/releases/7.0.0 \
-                    binary/FlowIO_Nextion_NX4832K035_011-7.0.0.tft \
-                    binary/FlowIO_Nextion_NX8048P050_011-7.0.0.tft \
-                    binary/FlowIO_Nextion_NX8048P070_011-7.0.0.tft \
-                    binary/manifest.json
-          git diff --cached --stat
-          test -f nextion/tests/NX4832K035_011/7.0.0/editor-sync.json
-          test -f nextion/tests/NX8048P050_011/7.0.0/editor-sync.json
-          if ! git diff --cached --quiet; then
-            git commit -m "build(nextion): save verified HMI/nxwright synchronization baseline"
-            git push origin HEAD:feature/nextion-automatic-bidirectional-sync-20261130
-          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:

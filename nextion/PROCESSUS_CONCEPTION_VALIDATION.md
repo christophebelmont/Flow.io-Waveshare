@@ -19,17 +19,49 @@ Avant **toute** modification Nextion par ChatGPT, un script ou un contributeur :
 
 **Règle de priorité :** le dernier travail utilisateur validé et commité doit être conservé ; le pipeline reste basé sur les sources textuelles **une fois leur synchronisation prouvée**. Un HMI plus récent n'autorise pas à éliminer des modifications textuelles indépendantes. Ne jamais annoncer une synchronisation réussie sans comparaison et vérification réelles.
 
-### Contrôle préalable dans les commandes de compilation
+### Synchronisation automatique via PlatformIO
 
-Les commandes `pio run -e nextion` (compilation 3,5″ et export des trois TFT), `pio run -e nextion -t manifest` (réexport) et `python nextion/scripts/build_nextion_800x480.py --build` (deux TFT 5″/7″) exécutent `nextion/scripts/check_editor_sync.py` **avant toute écriture ou réutilisation de cache**. Ce garde-fou lit l'historique Git des HMI canoniques utilisés par la commande, détecte les HMI suivis mais modifiés localement ou commités après leurs sources nxwright et **arrête** l'opération avec les chemins et révisions à réconcilier. Il ne modifie aucun fichier et ne choisit jamais automatiquement un côté.
+La commande **`pio run -e nextion`** est l'entrée unique pour synchroniser
+les fichiers HMI édités avec Nextion Editor et les sources éditables nxwright,
+puis compiler les trois modèles et valider les aperçus. `-t sync` passe par le
+même moteur. Aucun serveur local, démon, surveillance de fichiers, ni
+installation d'un service supplémentaire n'est nécessaire. `pio run` sans
+`-e nextion` continue de compiler uniquement Flow.io ESP32/SPIFFS.
 
-Ce contrôle Git est une **détection de provenance**, pas une preuve d'équivalence binaire ou sémantique du HMI et des sources : les modifications divergentes dans le même commit, les historiques Git incomplets et les différences introduites par des outils nécessitent toujours l'extraction temporaire `nxwright`, l'examen manuel du diff et les contrôles visuels décrits ci-dessus. Il ne remplace ni la compilation des deux TFT 800 × 480, ni les vérifications PNG, ni les essais physiques.
+Chaque famille possède un fichier versionné
+`nextion/tests/<MODELE>/7.0.0/editor-sync.json` (format 2). Il enregistre les
+SHA-256 du **couple HMI et sources nxwright (renderers inclus)** après une
+synchronisation dont l'extraction, les contrôles, la simulation et les
+compilations ont réussi :
 
-La portée du contrôle correspond aux artefacts utilisés : les commandes PlatformIO
-qui exportent les trois TFT contrôlent les deux HMI canoniques. Le pipeline
-800 × 480, qui ne construit ni n'exporte le 3,5″, sélectionne le HMI commun
-avec `--model NX8048P050_011`. Le contrôle de ce HMI reste obligatoire ; cette
-sélection ne valide pas la synchronisation du 3,5″ ni son export.
+- **Aucun changement :** réutiliser les caches vérifiés. Un manifeste OTA
+  déjà cohérent n'est ni réécrit ni réhorodaté.
+- **HMI modifié seul :** extraire le vrai HMI avec nxwright, comparer les
+  éléments aux sources, appliquer les changements non conflictuels, puis
+  reconstruire et valider. Les modifications d'images générées par Python
+  doivent correspondre à un rendu validé, sinon l'opération est bloquée.
+- **Source nxwright ou renderer modifié seul :** exécuter les renderers,
+  reconstruire et valider les HMI/TFT, puis mettre à jour le HMI de release et
+  son reçu de synchronisation.
+- **Modifications des deux côtés :** fusionner uniquement les modifications
+  compatibles et démontrées équivalentes ; conserver les originaux et produire
+  un diagnostic en cas de conflit réel.
+
+Le suivi se fonde sur les empreintes des contenus et **non sur les dates de
+commit Git**, sauf pour retrouver une référence historique lors de la
+migration initiale depuis les anciens reçus (format 1). Cette première
+migration requiert l'historique Git complet ; elle ne permet pas de choisir
+silencieusement entre un HMI et un générateur de sprites divergents.
+
+Le HMI 3,5″ possède une source propre ; le HMI 800×480
+`NX8048P050_011` reste la **source unique** des TFT 5″ et 7″, compilés avec
+leurs identifiants de matériel distincts. Aucune commande automatique ne
+commite ni ne pousse le dépôt GitHub. Les artefacts sont promus seulement
+après les validations prévues dans ce document.
+
+Les outils de publication séparés (`-t manifest`, construction autonome
+`build_nextion_800x480.py`) gardent leurs propres contrôles de provenance ;
+ils ne remplacent pas la synchronisation automatique de `pio run -e nextion`.
 
 ## Wi-Fi monochrome commun 5″/7″ (30/11/2026)
 
