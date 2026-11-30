@@ -150,7 +150,9 @@ jobs:
             ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0030.png' \
             ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0031.png' \
             ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0032.png' \
-            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0033.png')"
+            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0033.png' \
+            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0034.png' \
+            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0035.png')"
           if test -n "$unexpected"; then
             echo "Unexpected changes in native Nextion sources:"
             echo "$unexpected"
