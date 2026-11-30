@@ -54,6 +54,8 @@ private:
     static constexpr uint32_t PageProbePeriodMs = 5000U;
     static constexpr uint32_t VersionProbeRetryMs = 2000U;
     static constexpr uint32_t IdentityProbeRetryMs = 5000U;
+    // One small metadata datagram every 2.5 s only until Flow.io ACKs it.
+    static constexpr uint32_t IdentityAckRetryMs = 2500U;
     // Infrequent, idle-only UART verification catches a physically replaced panel.
     static constexpr uint32_t IdentityRecheckPeriodMs = 300000U;
     static constexpr uint32_t VersionRecheckPeriodMs = 60000U;
@@ -107,6 +109,9 @@ private:
     uint16_t txSeq_ = 1;
     uint16_t lastAck_ = 0;
     uint16_t lastRxSeq_ = 0;
+    // Independent of the reliable user-action channel: identity metadata
+    // must not steal a pending touch command's ACK or retry slot.
+    uint16_t identityPendingSeq_ = 0;
 
     uint32_t lastHelloMs_ = 0;
     uint32_t lastPingMs_ = 0;
@@ -117,6 +122,7 @@ private:
     uint32_t lastVersionProbeMs_ = 0;
     uint32_t lastIdentityProbeMs_ = 0;
     uint32_t lastIdentityVerifiedMs_ = 0;
+    uint32_t lastIdentityReportMs_ = 0;
     uint32_t discoveryStartedMs_ = 0;
     uint32_t nextionProbeStartedMs_ = 0;
     uint32_t nextionLastProbeMs_ = 0;
@@ -152,6 +158,7 @@ private:
 
     void sendHello_(uint32_t nowMs, bool force = false);
     bool sendDisplayIdentity_();
+    void serviceIdentityReport_(uint32_t nowMs);
     void loadCachedDisplayIdentity_();
     void rememberDetectedDisplayIdentity_();
     void probeNextionPresence_(uint32_t nowMs);

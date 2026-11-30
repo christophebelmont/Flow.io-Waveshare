@@ -30,8 +30,26 @@ class IdentityCacheContract(unittest.TestCase):
 
     def test_sleep_or_reconnection_can_report_last_known_model(self):
         self.assertIn('cachedDisplayIdentityKnown_ ? &cachedDisplayIdentity_ : nullptr', self.client)
-        self.assertIn('if (sendDisplayIdentity_()) identityReportPending_ = false;', self.client)
+        self.assertIn('cachedDisplayIdentityKnown_ ? &cachedDisplayIdentity_ : nullptr', self.client)
         self.assertIn('if (linked_ && force) (void)sendDisplayIdentity_();', self.client)
+        self.assertIn('HMI_UDP_FLAG_ACK_REQUIRED', self.client)
+        self.assertIn('header.ack == identityPendingSeq_', self.client)
+        self.assertIn('identityReportPending_ = false;', self.client)
+        self.assertIn('IdentityAckRetryMs = 2500U', self.header)
+        self.assertIn('serviceIdentityReport_(nowMs);', self.client)
+        self.assertIn('sendHello_(nowMs, true);', self.client)
+
+    def test_repeated_hello_while_asleep_and_no_uart_queries(self):
+        sleeping = self.client[self.client.index('if (nextionSleeping) {'):
+                               self.client.index('const bool versionProbeSafe =')]
+        self.assertIn('serviceIdentityReport_(nowMs);', sleeping)
+        self.assertIn('sendHello_(nowMs, true);', sleeping)
+        self.assertIn('sendPing_(nowMs, SleepPingPeriodMs);', sleeping)
+        self.assertNotIn('detectDisplayIdentity(', sleeping)
+        retry = self.client[self.client.index('void FlowConnectDisplayUdpClientModule::serviceIdentityReport_'):
+                            self.client.index('// NVS holds a *hint*')]
+        self.assertIn('identityPendingSeq_ != 0U', retry)
+        self.assertIn('IdentityAckRetryMs', retry)
 
     def test_wake_forces_fresh_uart_identity_when_idle(self):
         self.assertIn('if (event.type == HmiEventType::DisplayWake)', self.client)

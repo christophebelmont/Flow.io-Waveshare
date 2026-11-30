@@ -32,5 +32,9 @@ assert 'if (started_ && linked_ && wifiConnected_()) sendPing_(millis());' in re
 assert 'sendPing_(nowMs, SleepPingPeriodMs)' in remote
 assert 'sendHello_(nowMs, true)' in remote
 assert 'if (nextionSleeping)' in remote
+assert 'serviceIdentityReport_(nowMs);' in remote
+assert 'IdentityAckRetryMs = 2500U' in remote_h
+assert 'header.ack == identityPendingSeq_' in remote
+assert 'HMI_UDP_FLAG_ACK_REQUIRED' in remote
 print("PASS: synchronized 0.5 s discovery / 1 s heartbeat / 4 s lease")
 print("PASS: Nextion sleep, Wi-Fi rebind and TFT OTA heartbeat safeguards")

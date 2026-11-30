@@ -167,6 +167,14 @@ void FlowConnectDisplayUdpClientModule::tick(uint32_t nowMs)
         if (nextionSleeping) {
             pollNextion_();
             serviceEventTx_();
+            // The Nextion UART is asleep, but the paired ESP32 is online:
+            // retry cached identity metadata until Flow.io ACKs it.
+            serviceIdentityReport_(nowMs);
+            // Flow.io may have rebooted while the UDP heartbeat continued.
+            // Reauthenticate and reannounce metadata periodically in sleep.
+            if ((uint32_t)(nowMs - lastHelloMs_) >= VersionRecheckPeriodMs) {
+                sendHello_(nowMs, true);
+            }
             sendPing_(nowMs, SleepPingPeriodMs);
             if ((uint32_t)(nowMs - lastSeenMs_) > SleepLinkTimeoutMs) {
                 handleLinkLost_();
@@ -196,6 +204,8 @@ void FlowConnectDisplayUdpClientModule::tick(uint32_t nowMs)
                 rememberDetectedDisplayIdentity_();
                 identityRefreshPending_ = false;
                 identityReportPending_ = true;
+                identityPendingSeq_ = 0U;
+                lastIdentityReportMs_ = 0U;
                 LOGI("FCD Nextion physical identity confirmed model=%s",
                      nextion_.displayIdentity().model);
             } else if (forceIdentityCheck) {
@@ -204,9 +214,7 @@ void FlowConnectDisplayUdpClientModule::tick(uint32_t nowMs)
                 LOGW("FCD Nextion identity refresh failed; OTA requires live UART validation");
             }
         }
-        if (identityReportPending_ && sendDisplayIdentity_()) {
-            identityReportPending_ = false;
-        }
+        serviceIdentityReport_(nowMs);
         if (versionProbeSafe && (uint32_t)(nowMs - lastHelloMs_) >= VersionRecheckPeriodMs) {
             sendHello_(nowMs, true);
         }
@@ -250,6 +258,8 @@ bool FlowConnectDisplayUdpClientModule::getNextionDisplayIdentity_(HmiDisplayIde
         *out = nextion_.displayIdentity();
         identityRefreshPending_ = false;
         identityReportPending_ = true;
+        identityPendingSeq_ = 0U;
+        lastIdentityReportMs_ = 0U;
     } else {
         identityRefreshPending_ = true;
         lastIdentityProbeMs_ = 0U;
@@ -357,7 +367,23 @@ bool FlowConnectDisplayUdpClientModule::sendDisplayIdentity_()
     strncpy(payload.compatibility, identity->compatibility, sizeof(payload.compatibility) - 1U);
     payload.deviceFirmwareVersion = identity->deviceFirmwareVersion;
     payload.touchType = static_cast<uint8_t>(identity->touchType);
-    return sendPacket_(HmiUdpMsgType::DisplayIdentity, &payload, sizeof(payload));
+    // The local send succeeding does not mean Flow.io received the model.
+    // Request an ACK and keep retrying while online, including in sleep.
+    const uint16_t seq = txSeq_;
+    if (!sendPacket_(HmiUdpMsgType::DisplayIdentity, &payload, sizeof(payload),
+                     HMI_UDP_FLAG_ACK_REQUIRED)) return false;
+    identityReportPending_ = true;
+    identityPendingSeq_ = seq;
+    lastIdentityReportMs_ = millis();
+    return true;
+}
+
+void FlowConnectDisplayUdpClientModule::serviceIdentityReport_(uint32_t nowMs)
+{
+    if (!linked_ || !identityReportPending_) return;
+    if (identityPendingSeq_ != 0U &&
+        (uint32_t)(nowMs - lastIdentityReportMs_) < IdentityAckRetryMs) return;
+    (void)sendDisplayIdentity_();
 }
 
 // NVS holds a *hint* for the user interface, not OTA authorization. Persist
@@ -410,6 +436,8 @@ void FlowConnectDisplayUdpClientModule::rememberDetectedDisplayIdentity_()
         LOGW("FCD Nextion NVS identity cache unavailable");
     }
     identityReportPending_ = true;
+    identityPendingSeq_ = 0U;
+    lastIdentityReportMs_ = 0U;
     LOGI("FCD physical Nextion model=%s compatibility=%s (cache refreshed)",
          physical.model, physical.compatibility);
 }
@@ -509,6 +537,12 @@ void FlowConnectDisplayUdpClientModule::handlePacket_(const HmiUdpHeader& header
     }
     if ((header.flags & HMI_UDP_FLAG_IS_ACK) != 0U || msgType == HmiUdpMsgType::Ack) {
         lastAck_ = header.ack;
+        if (identityReportPending_ && identityPendingSeq_ != 0U &&
+            header.ack == identityPendingSeq_) {
+            identityReportPending_ = false;
+            identityPendingSeq_ = 0U;
+            LOGD("FCD Nextion identity acknowledged by Flow.io");
+        }
         LOGI("flow.io -> FCD ACK seq=%u ack=%u pending=%s seq=%u match=%u",
              (unsigned)header.seq,
              (unsigned)header.ack,
@@ -552,7 +586,10 @@ void FlowConnectDisplayUdpClientModule::handlePacket_(const HmiUdpHeader& header
                     LOGI("FCD linked to flow.io proto=%u fw=%u", (unsigned)welcome->protoVersion, (unsigned)welcome->flowFw);
                     // A newly accepted link gets its Nextion hardware identity
                     // immediately, without growing or changing the v7 Hello.
-                    if (sendDisplayIdentity_()) identityReportPending_ = false;
+                    identityReportPending_ = true;
+                    identityPendingSeq_ = 0U;
+                    lastIdentityReportMs_ = 0U;
+                    (void)sendDisplayIdentity_();
                     if (!nextionSleeping) {
                         requestFullRefresh_("welcome");
                     }
@@ -1395,6 +1432,9 @@ void FlowConnectDisplayUdpClientModule::handleLinkLost_()
     discoveryStartedMs_ = millis();
     discoveryWarningLogged_ = false;
     lastFirmwareInfoMs_ = 0U;
+    identityReportPending_ = true;
+    identityPendingSeq_ = 0U;
+    lastIdentityReportMs_ = 0U;
     // Retain the unacknowledged event and queued Nextion actions. Discovery
     // resumes automatically; the same sequence is retried after Welcome so
     // Flow.io can deduplicate it if it had accepted the event before its ACK
