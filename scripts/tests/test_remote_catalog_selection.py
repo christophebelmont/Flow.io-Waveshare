@@ -1,0 +1,135 @@
+#!/usr/bin/env python3
+"""Regression: stale RemoteDisplay .bin files must not break shared OTA export.
+
+Uses the REAL scripts/export_binaries.py generator and a temporary directory.
+No ESP32, SPIFFS, TFT source, release host or firmware build is modified.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+import runpy
+import sys
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+
+class _FakeEnv(dict):
+    def __init__(self, root: Path) -> None:
+        super().__init__()
+        self.root = root
+
+    def subst(self, variable: str) -> str:
+        return {"$PROJECT_DIR": str(self.root),
+                "$PIOENV": "remote-catalog-test"}.get(variable, variable)
+
+    def get(self, name, default=None):
+        return super().get(name, default)
+
+    def AddPostAction(self, *args, **kwargs):
+        return None
+
+
+class RemoteCatalogSelectionTest(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(prefix="remote-catalog-test-")
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.binary = self.root / "binary"
+        self.binary.mkdir()
+        self.remote = self.root / "NextionRemoteDisplay" / "binary"
+        self.remote.mkdir(parents=True)
+        self.generator = runpy.run_path(
+            str(ROOT / "scripts/export_binaries.py"),
+            init_globals={"Import": lambda _name: None, "env": _FakeEnv(self.root)}
+        )["_update_manifest"]
+
+    def add_firmware(self, version: str) -> dict:
+        name = f"FlowIO_RemoteDisplay_ESP32-{version}.bin"
+        path = self.binary / name
+        payload = (f"ESP32-OTA-{version}".encode() * 400)[:4500]
+        path.write_bytes(payload)
+        return {
+            "file": name,
+            "size": len(payload),
+            "sha256": hashlib.sha256(payload).hexdigest(),
+        }
+
+    def select(self, version: str, firmware: dict) -> None:
+        manifest = {
+            "schema": "flowio.remote-display.firmware.v1",
+            "product": "Flow.io RemoteDisplay",
+            "target": "esp32doit-devkit-v1",
+            "version": version,
+            "firmware": firmware,
+        }
+        (self.remote / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+    def entries(self) -> list:
+        return json.loads((self.binary / "manifest.json").read_text(
+            encoding="utf-8"))["artifacts"]["remote-display"]
+
+    def test_two_versions_select_current_without_deleting_old(self):
+        older = self.add_firmware("0.7.2")
+        current = self.add_firmware("0.7.3")
+        self.select("0.7.3", current)
+        self.generator()
+        entries = self.entries()
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(entries[0]["version"], "0.7.3")
+        self.assertEqual(entries[0]["path"], current["file"])
+        self.assertEqual(entries[0]["sha256"], current["sha256"])
+        self.assertTrue((self.binary / older["file"]).is_file())
+
+    def test_current_older_version_also_selected(self):
+        older = self.add_firmware("0.7.2")
+        self.add_firmware("0.7.3")
+        self.select("0.7.2", older)
+        self.generator()
+        self.assertEqual(self.entries()[0]["version"], "0.7.2")
+
+    def test_size_and_sha_mismatch_fail_closed(self):
+        self.add_firmware("0.7.2")
+        current = self.add_firmware("0.7.3")
+        for value in (dict(current, size=current["size"] + 1),
+                      dict(current, sha256="0" * 64)):
+            with self.subTest(value=value):
+                self.select("0.7.3", value)
+                with self.assertRaisesRegex(RuntimeError, "SHA/size mismatch"):
+                    self.generator()
+
+    def test_missing_current_firmware_rejected(self):
+        current = self.add_firmware("0.7.3")
+        self.select("0.7.3", current)
+        (self.binary / current["file"]).unlink()
+        with self.assertRaisesRegex(RuntimeError, "missing or SHA/size mismatch"):
+            self.generator()
+
+    def test_multiple_candidates_without_descriptor_fail_closed(self):
+        self.add_firmware("0.7.2")
+        self.add_firmware("0.7.3")
+        with self.assertRaisesRegex(RuntimeError, "multiple RemoteDisplay binaries"):
+            self.generator()
+
+    def test_single_candidate_without_descriptor_remains_compatible(self):
+        current = self.add_firmware("0.7.3")
+        self.generator()
+        self.assertEqual(self.entries()[0]["path"], current["file"])
+
+    def test_invalid_descriptor_rejected(self):
+        current = self.add_firmware("0.7.3")
+        self.select("0.7.3", current)
+        path = self.remote / "manifest.json"
+        bad = json.loads(path.read_text(encoding="utf-8"))
+        bad["version"] = "0.7.3?x"
+        path.write_text(json.dumps(bad), encoding="utf-8")
+        with self.assertRaisesRegex(RuntimeError, "invalid active RemoteDisplay manifest"):
+            self.generator()
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
