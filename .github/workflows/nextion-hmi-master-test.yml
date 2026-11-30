@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/nextion-hmi-single-source-20261130
+      - feature/nextion-auto-github-publish-20261130
       - dev
   workflow_dispatch:
 
@@ -15,6 +16,30 @@ permissions:
   contents: read
 
 jobs:
+
+  github-publication-matrix:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            python: '3.13'
+          - os: windows-latest
+            python: '3.14'
+          - os: macos-latest
+            python: '3.13'
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Validate GitHub publication and failure diagnostics
+        run: python nextion/scripts/test_nextion_git_publish.py
+      - name: Check CLI Python syntax
+        run: python -m compileall -q nextion/scripts/hmi_reference.py nextion/scripts/run_nextion.py nextion/scripts/nextion_git_publish.py
+
   hmi-policy-matrix:
     runs-on: ${{ matrix.os }}
     strategy:
