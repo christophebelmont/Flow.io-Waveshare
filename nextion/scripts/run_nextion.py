@@ -111,6 +111,7 @@ def nxwright_path() -> Path:
     venv.EnvBuilder(with_pip=True).create(VENV)
     py = VENV / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     execute(str(py), "-m", "pip", "install", "--no-cache-dir",
+            "-r", str(ROOT / "nextion/scripts/requirements-render.txt"),
             f"git+https://github.com/nixiewright/nxwright.git@{NXWRIGHT_COMMIT}")
     if not exe.is_file():
         raise RuntimeError("nxwright installation completed but CLI is missing")
