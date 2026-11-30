@@ -269,6 +269,7 @@ private:
     void sendPlain_(WiFiClient& client, const char* status, const char* body);
     bool sendEmbeddedAsset_(WiFiClient& client, const char* path);
     void handleFirmwarePull_(WiFiClient& client, size_t contentLength);
+    void handleNextionFirmwarePull_(WiFiClient& client, size_t contentLength);
     void handleFirmwareUpload_(WiFiClient& client, size_t contentLength);
     void handleNextionFirmwareUpload_(WiFiClient& client, size_t contentLength);
     void sendPortalFallbackPage_(WiFiClient& client, const char* message, bool success);

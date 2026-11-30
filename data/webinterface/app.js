@@ -5368,6 +5368,72 @@
       }
     }
 
+    // The TFT selection comes from the same signed/validated release catalog
+    // and UART identity as the ordinary local-Nextion update. For a remote
+    // Nextion, send ONLY this bounded metadata to the paired RemoteDisplay.
+    // It directly fetches the image via HTTP and programs its own UART.
+    function startRemoteNextionFirmwarePull(monitor) {
+      if (!monitor || remoteOtaMonitor !== monitor || monitor.mode !== 'nextion' ||
+          monitor.downloadStarted || !monitor.frame.contentWindow) return;
+      try {
+        const release = latestUpgradeEntryForComponent('nextion',
+          upgradeManifestState.manifest, upgradeManifestState.manifestUrl);
+        const tft = monitor.entry;
+        const artifact = tft && tft.artifact;
+        if (!release || !tft || release.url !== tft.url ||
+            !artifact || release.artifact.path !== artifact.path ||
+            !remoteDisplayReady() ||
+            new URL(remoteDisplayOtaUrl(remoteNextionIp)).origin !== monitor.origin ||
+            !nextionDisplayCompatibility ||
+            String(artifact.display_compatibility || '') !== nextionDisplayCompatibility) {
+          throw new Error('Modèle Nextion, RemoteDisplay ou manifeste modifié');
+        }
+        const name = String(artifact.path || '');
+        const size = Number(artifact.size);
+        const sha256 = String(artifact.sha256 || '').trim().toLowerCase();
+        const source = new URL(tft.url, window.location.href);
+        const manifest = new URL(upgradeManifestState.manifestUrl, window.location.href);
+        if (!/^FlowIO_Nextion_NX[A-Za-z0-9_-]+-\d+\.\d+\.\d+\.tft$/.test(name) ||
+            !name.startsWith('FlowIO_Nextion_' + nextionDisplayCompatibility + '-') ||
+            source.protocol !== 'http:' || source.origin !== manifest.origin ||
+            !/^\d{1,3}(?:\.\d{1,3}){3}$/.test(source.hostname) ||
+            source.pathname !== '/binary/' + name ||
+            source.search || source.hash || source.username || source.password ||
+            !Number.isSafeInteger(size) || size < 256 ||
+            size > 8 * 1024 * 1024 || !/^[0-9a-f]{64}$/.test(sha256)) {
+          throw new Error('Fichier TFT incompatible avec le manifeste vérifié');
+        }
+        monitor.downloadStarted = true;
+        monitor.close.disabled = true;
+        monitor.status.textContent =
+          'Vérification SHA-256 du TFT ' + nextionDisplayCompatibility +
+          ' par RemoteDisplay, puis transfert UART…';
+        monitor.frame.contentWindow.postMessage({
+          protocol: 'flowio-remote-ota-v1',
+          channel: monitor.channel, mode: 'nextion', command: 'pull-tft',
+          filename: name, url: source.href, size, sha256,
+          compatibility: nextionDisplayCompatibility
+        }, monitor.origin);
+      } catch (error) {
+        if (remoteOtaMonitor !== monitor) return;
+        monitor.status.textContent = 'TFT distant indisponible : ' +
+          String(error && error.message || error);
+        monitor.close.disabled = false;
+        monitor.finished = true;
+      }
+    }
+
+    function handleRemoteNextionHandshakeTimeout(monitor) {
+      if (!monitor || remoteOtaMonitor !== monitor || monitor.mode !== 'nextion' ||
+          monitor.downloadStarted || monitor.finished) return;
+      monitor.handshakeTimer = null;
+      monitor.handshakeFailed = true;
+      monitor.status.textContent =
+        'RemoteDisplay : canal Nextion automatique indisponible. Mettez à jour le firmware RemoteDisplay depuis Flow.io avant de réessayer.';
+      monitor.close.disabled = false;
+      monitor.finished = true;
+    }
+
     // Do not wait indefinitely if an embedded firmware iframe is blocked.
     // A validated S3 relay can recover BEFORE the remote Flash transfer
     // starts; never auto-retry a partial or failed native transfer.
@@ -5399,7 +5465,7 @@
           || data.channel !== monitor.channel
           || (data.mode && data.mode !== monitor.mode)) return;
       const phase = String(data.phase || '');
-      if (!['ready', 'upload', 'accepted', 'reconnect', 'complete', 'unverified', 'error'].includes(phase)) return;
+      if (!['ready', 'verify', 'verified', 'upload', 'accepted', 'reconnect', 'complete', 'unverified', 'error'].includes(phase)) return;
       if (phase === 'ready' || phase === 'error') {
         if (monitor.handshakeTimer !== null) {
           clearTimeout(monitor.handshakeTimer);
@@ -5423,23 +5489,30 @@
           }
         }
       }
-      if (phase === 'upload') {
+      if (phase === 'verify' || phase === 'upload') {
         const sent = Number(data.sent);
         const total = Number(data.total);
         if (!Number.isFinite(sent) || !Number.isFinite(total)
             || sent < 0 || total <= 0 || sent > total) return;
-        const percent = Math.floor(sent * 100 / total);
+        if (phase === 'verify' && monitor.mode !== 'nextion') return;
+        const percent = monitor.mode === 'nextion'
+          ? (phase === 'verify' ? Math.floor(30 * sent / total)
+              : 30 + Math.floor(65 * sent / total))
+          : Math.floor(sent * 100 / total);
         monitor.meter.value = Math.max(monitor.meter.value, percent);
         monitor.percent.textContent = monitor.meter.value + '%';
-        monitor.status.textContent = (monitor.mode === 'nextion'
-          ? tr('updates.nextion.remoteSending', 'TFT envoyé vers le RemoteDisplay : {sent} / {total} octets')
-          : tr('updates.remote.uploading', 'Transfert réel : {sent} / {total} octets'))
+        monitor.status.textContent = (phase === 'verify'
+          ? 'Vérification SHA-256 du TFT : {sent} / {total} octets'
+          : monitor.mode === 'nextion'
+            ? 'Transfert UART Nextion acquitté : {sent} / {total} octets'
+            : tr('updates.remote.uploading', 'Transfert réel : {sent} / {total} octets'))
           .replace('{sent}', sent.toLocaleString())
           .replace('{total}', total.toLocaleString());
-        if (monitor.mode === 'nextion' && percent === 100) {
-          monitor.status.textContent = tr('updates.nextion.remoteFlashing',
-            'TFT transféré. Programmation UART du Nextion en cours : ne débranchez pas l’écran.');
-        }
+      } else if (phase === 'verified' && monitor.mode === 'nextion') {
+        monitor.meter.value = Math.max(monitor.meter.value, 30);
+        monitor.percent.textContent = monitor.meter.value + '%';
+        monitor.status.textContent =
+          'SHA-256 vérifié. Programmation UART du Nextion en cours ; ne coupez pas l’alimentation.';
       } else {
         const labels = {
           ready: tr('updates.remote.manifestReady', 'Firmware du manifeste sélectionné : téléchargement automatique en préparation…'),
@@ -5464,7 +5537,7 @@
             'Mise à jour TFT refusée ou interrompue ; vérifiez le modèle et la connexion.')
         };
         monitor.status.textContent = (monitor.mode === 'nextion' ? nextionLabels : labels)[phase];
-        if (phase === 'error' && monitor.mode === 'firmware' &&
+        if (phase === 'error' &&
             typeof data.error === 'string' && data.error.length) {
           monitor.status.textContent += ' · ' + data.error.slice(0, 120);
         }
@@ -5477,8 +5550,20 @@
           monitor.finished = true;
         }
       }
-      if (phase === 'upload' || phase === 'accepted' || phase === 'reconnect') {
-        monitor.close.disabled = true; // never close the active uploader accidentally
+      if (phase === 'verify' || phase === 'verified' || phase === 'upload' ||
+          phase === 'accepted' || phase === 'reconnect') {
+        monitor.close.disabled = true; // never close an active OTA accidentally
+      }
+      if (phase === 'ready' && monitor.mode === 'nextion' &&
+          monitor.entry && !monitor.downloadStarted && !monitor.handshakeFailed) {
+        if (data.auto_nextion_pull_v1 !== true) {
+          monitor.status.textContent =
+            'RemoteDisplay doit être mis à jour pour télécharger automatiquement le TFT depuis le manifeste.';
+          monitor.close.disabled = false;
+          monitor.finished = true;
+        } else {
+          startRemoteNextionFirmwarePull(monitor);
+        }
       }
       if (phase === 'ready' && monitor.mode === 'firmware' &&
           monitor.entry && !monitor.downloadStarted && !monitor.handshakeFailed) {
@@ -5541,8 +5626,7 @@
       const status = document.createElement('p');
       status.setAttribute('role', 'status');
       status.textContent = mode === 'nextion'
-        ? tr('updates.nextion.remoteChooseFile',
-          'Téléchargez le TFT compatible ci-dessous, puis sélectionnez-le dans le formulaire distant.')
+        ? 'Firmware TFT ' + String(tft.version) + ' sélectionné depuis le manifeste. Vérification du modèle et du SHA-256…'
         : tr('updates.remote.manifestSelection', 'Firmware {version} sélectionné automatiquement depuis le manifeste.')
           .replace('{version}', remoteFw.version);
       const progressWrap = document.createElement('div');
@@ -5557,8 +5641,7 @@
       const note = document.createElement('p');
       note.className = 'remote-ota-note';
       note.textContent = mode === 'nextion'
-        ? tr('updates.nextion.remoteNote',
-          'Progression du transfert HTTP vers l’ESP32 distant. L’écriture UART commence ensuite et est confirmée par sa réponse HTTP, sans trafic de suivi supplémentaire.')
+        ? 'Le RemoteDisplay vérifie d’abord le TFT par SHA-256, puis l’envoie par UART avec acquittement des blocs. Aucun fichier local ni sondage réseau pendant le transfert.'
         : tr('updates.remote.note',
           'Progression réelle des octets téléchargés et écrits dans la partition OTA. Aucun sondage pendant le transfert.');
       const frame = document.createElement('iframe');
@@ -5568,7 +5651,7 @@
       frame.title = mode === 'nextion'
         ? tr('updates.nextion.remotePortalTitle', 'Mise à jour du Nextion derrière RemoteDisplay')
         : tr('updates.remote.portalTitle', 'Canal OTA du RemoteDisplay');
-      if (mode === 'firmware') {
+      if (mode === 'firmware' || mode === 'nextion') {
         // A display:none iframe may be deferred by browsers. Keep the remote
         // upload bridge instantiated and eager, but invisible to the user.
         // Never expose the RemoteDisplay configuration portal in Flow.io.
@@ -5584,39 +5667,19 @@
         frame.setAttribute('aria-hidden', 'true');
         frame.setAttribute('tabindex', '-1');
       }
-      const fallback = document.createElement('a');
-      fallback.href = url.href;
-      fallback.target = '_blank';
-      fallback.rel = 'noopener noreferrer';
-      fallback.textContent = tr('updates.remote.openSeparate', 'Ouvrir l’interface distante dans un nouvel onglet');
       panel.appendChild(header);
       panel.appendChild(status);
       panel.appendChild(progressWrap);
       panel.appendChild(note);
-      if (mode === 'nextion') {
-        // Only the TFT whose compatibility matches the actual UART display
-        // is offered. The remote ESP32 checks the physical model once again
-        // BEFORE transmitting the firmware over UART.
-        const selection = document.createElement('p');
-        selection.className = 'remote-ota-recommended';
-        const recommendation = document.createElement('a');
-        const tftUrl = new URL(tft.url, window.location.href);
-        if (!['http:', 'https:'].includes(tftUrl.protocol)) return;
-        recommendation.href = tftUrl.href;
-        recommendation.target = '_blank';
-        recommendation.rel = 'noopener noreferrer';
-        recommendation.textContent = tr('updates.nextion.remoteRecommended', 'Télécharger le TFT compatible : {file}')
-          .replace('{file}', String(tft.artifact.path));
-        selection.appendChild(recommendation);
-        panel.appendChild(selection);
-      }
+      // The selected TFT is downloaded directly by the RemoteDisplay.
+      // Do not expose a manual file chooser or its configuration portal in Flow.io.
       panel.appendChild(frame);
-      if (mode === 'nextion') panel.appendChild(fallback);
       table.insertAdjacentElement('afterend', panel);
       const channel = remoteOtaNonce();
       remoteOtaMonitor = {
         panel, frame, origin: url.origin, channel, meter, percent, status, close,
-        mode, entry: remoteFw, downloadStarted: false, bridgeSupported: false,
+        mode, entry: mode === 'nextion' ? tft : remoteFw,
+        downloadStarted: false, bridgeSupported: false,
         handshakeTimer: null, handshakeFailed: false, finished: false,
         fallbackReason: ''
       };
@@ -5638,20 +5701,21 @@
         channel
       }).toString();
       frame.src = target.href;
-      if (mode === 'firmware') {
-        // Show an actionable phase immediately, rather than a 0% bar with no
-        // explanation while waiting for an optional handshake.
-        remoteOtaMonitor.status.textContent = tr('updates.remote.waitingForBridge',
-          'Connexion au canal OTA distant…');
+      if (mode === 'firmware' || mode === 'nextion') {
+        // Keep this iframe running while invisible and never wait forever
+        // for its paired-origin capability announcement.
+        remoteOtaMonitor.status.textContent = mode === 'nextion'
+          ? 'Connexion au canal OTA Nextion distant…'
+          : tr('updates.remote.waitingForBridge', 'Connexion au canal OTA distant…');
         const pendingMonitor = remoteOtaMonitor;
         pendingMonitor.handshakeTimer = setTimeout(
-          () => handleRemoteOtaHandshakeTimeout(pendingMonitor),
+          () => (mode === 'nextion'
+            ? handleRemoteNextionHandshakeTimeout(pendingMonitor)
+            : handleRemoteOtaHandshakeTimeout(pendingMonitor)),
           12000
         );
       }
-      (mode === 'firmware' ? panel : frame).scrollIntoView({
-        block: 'center', behavior: 'smooth'
-      });
+      panel.scrollIntoView({ block: 'center', behavior: 'smooth' });
     }
 
     window.addEventListener('message', onRemoteOtaProgressMessage);

@@ -44,10 +44,31 @@ class RemotePullContract(unittest.TestCase):
             with self.subTest(needle=needle):
                 self.assertIn(needle, self.cpp)
         self.assertIn('trustedFlowioParent()', self.frame)
-        self.assertIn('data.command !== "pull-url"', self.frame)
+        self.assertIn('data.command === "pull-url"', self.frame)
         self.assertIn("command: 'pull-url'", self.flow)
         self.assertIn('data.auto_pull_v1 === true', self.flow)
         self.assertNotIn('const response = await fetch(release.url', self.flow)
+
+    def test_nextion_tft_direct_http_and_uart_preverification(self):
+        for needle in ('handleNextionFirmwarePull_(client, contentLen)',
+                       'parseNextionArtifactFilename(filename',
+                       'getLocalDisplayIdentity(hmiSvc_->ctx, &physical)',
+                       'isNextionDisplayCompatible(physical, requestedModel)',
+                       'tft_release_host_not_private_lan',
+                       'invalid_tft_pull_path', 'HTTPC_DISABLE_FOLLOW_REDIRECTS',
+                       'mbedtls_sha256_update(&verify', 'strcmp(digestText, expectedSha)',
+                       'report("verified", imageSize)',
+                       'hmiSvc_->uploadNextionFirmware(',
+                       'mbedtls_sha256_update(transfer->sha',
+                       'tft_second_pass_integrity_failed_after_uart',
+                       'report("accepted", imageSize)'):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, self.cpp)
+        self.assertIn('void handleNextionFirmwarePull_', self.header)
+        self.assertIn('data.command === "pull-tft"', self.frame)
+        self.assertIn('command: \'pull-tft\'', self.flow)
+        self.assertIn('auto_nextion_pull_v1: flowioOtaMode === "nextion"', self.frame)
+        self.assertNotIn('fetch(release.url', self.flow)
 
     def test_incremental_write_success_simulation(self):
         firmware = bytes((n * 41 + 13) & 255 for n in range(71113))

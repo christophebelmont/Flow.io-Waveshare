@@ -1094,6 +1094,12 @@ void WifiProvisioningModule::handleLightPortalClient_()
             client.stop();
             return;
         }
+        if (strcmp(portalPath_, "/api/system/nextion-firmware/pull") == 0) {
+            handleNextionFirmwarePull_(client, contentLen);
+            client.clear();
+            client.stop();
+            return;
+        }
         if (strcmp(portalPath_, "/api/system/nextion-firmware") == 0) {
             handleNextionFirmwareUpload_(client, contentLen);
             client.clear();
@@ -1564,6 +1570,317 @@ void WifiProvisioningModule::handleFirmwareUpload_(WiFiClient& client, size_t co
          (unsigned long)received);
     sendJson_(client, "202 Accepted", "{\"ok\":true,\"reboot_scheduled\":true}");
     schedulePortalReboot_(1500U);
+}
+
+// Flow.io remote-display Nextion OTA: fetch the manifest-selected TFT on the
+// RemoteDisplay itself; never require a browser-local .tft or CORS on the
+// unchanged release HTTP server. The remote ESP32 has no PSRAM large enough
+// for a 7-inch TFT. Perform a FIRST streaming SHA-256 verification before
+// issuing any Nextion "whmi-wri" UART command, then reopen the same canonical
+// URL and stream 4096-byte UART-acknowledged packets via the existing driver.
+// Verify the second pass as well; do not claim success if the file changed.
+void WifiProvisioningModule::handleNextionFirmwarePull_(WiFiClient& client, size_t contentLength)
+{
+    static constexpr size_t MinTftSize = 256U;
+    static constexpr size_t MaxTftSize = 8U * 1024U * 1024U;
+    if (contentLength < 32U || contentLength >= sizeof(portalBody_) ||
+        !readRequestBody_(client, contentLength, portalBody_, sizeof(portalBody_))) {
+        sendJson_(client, "400 Bad Request", "{\"ok\":false,\"error\":\"invalid_tft_pull_request\"}");
+        return;
+    }
+    StaticJsonDocument<768> request;
+    if (deserializeJson(request, portalBody_)) {
+        sendJson_(client, "400 Bad Request", "{\"ok\":false,\"error\":\"invalid_tft_pull_json\"}");
+        return;
+    }
+    const char* url = request["url"] | "";
+    const char* filename = request["filename"] | "";
+    const char* expectedSha = request["sha256"] | "";
+    const size_t imageSize = request["size"].as<size_t>();
+    if (!request["size"].is<uint32_t>() || imageSize < MinTftSize ||
+        imageSize > MaxTftSize || strlen(url) >= 256U ||
+        strlen(filename) >= 96U || strlen(expectedSha) != 64U) {
+        sendJson_(client, "400 Bad Request", "{\"ok\":false,\"error\":\"invalid_tft_pull_metadata\"}");
+        return;
+    }
+    for (size_t i = 0U; i < 64U; ++i) {
+        const char ch = expectedSha[i];
+        if (!((ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f'))) {
+            sendJson_(client, "400 Bad Request", "{\"ok\":false,\"error\":\"invalid_tft_pull_sha256\"}");
+            return;
+        }
+    }
+    // Never use a manifest filename to override the actual UART display
+    // identity. A 5-inch/7-inch TFT can share image content but NOT the model
+    // identifier baked into its TFT header.
+    char requestedModel[HMI_DISPLAY_MODEL_TEXT_MAX]{};
+    char requestedVersion[HMI_DISPLAY_VERSION_TEXT_MAX]{};
+    HmiDisplayIdentity physical{};
+    if (!parseNextionArtifactFilename(filename, requestedModel,
+                                      sizeof(requestedModel),
+                                      requestedVersion,
+                                      sizeof(requestedVersion))) {
+        sendJson_(client, "400 Bad Request", "{\"ok\":false,\"error\":\"canonical_tft_filename_required\"}");
+        return;
+    }
+    if (!hmiSvc_ || !hmiSvc_->uploadNextionFirmware ||
+        !hmiSvc_->getLocalDisplayIdentity ||
+        !hmiSvc_->getLocalDisplayIdentity(hmiSvc_->ctx, &physical)) {
+        sendJson_(client, "503 Service Unavailable", "{\"ok\":false,\"error\":\"nextion_model_not_detected\"}");
+        return;
+    }
+    if (!isNextionDisplayCompatible(physical, requestedModel)) {
+        sendJson_(client, "409 Conflict", "{\"ok\":false,\"error\":\"tft_model_mismatch\"}");
+        return;
+    }
+
+    // Restrict HTTP fetches to /binary/ on a private IPv4 LAN server. Explicit
+    // port is permitted; DNS, redirects, credentials and query are forbidden.
+    if (strncmp(url, "http://", 7U) != 0 ||
+        strpbrk(url, "@?#%\\") != nullptr) {
+        sendJson_(client, "400 Bad Request", "{\"ok\":false,\"error\":\"invalid_tft_pull_url\"}");
+        return;
+    }
+    const char* authority = url + 7U;
+    const char* path = strchr(authority, '/');
+    if (!path || path == authority || (size_t)(path - authority) >= 64U) {
+        sendJson_(client, "400 Bad Request", "{\"ok\":false,\"error\":\"invalid_tft_pull_host\"}");
+        return;
+    }
+    char authorityText[64]{};
+    memcpy(authorityText, authority, (size_t)(path - authority));
+    char* portText = strchr(authorityText, ':');
+    if (portText) {
+        *portText++ = '\0';
+        if (!*portText) {
+            sendJson_(client, "400 Bad Request", "{\"ok\":false,\"error\":\"invalid_tft_pull_port\"}");
+            return;
+        }
+        unsigned long port = 0U;
+        for (const char* q = portText; *q; ++q) {
+            if (*q < '0' || *q > '9') { port = 0U; break; }
+            port = port * 10U + (unsigned)(*q - '0');
+            if (port > 65535U) break;
+        }
+        if (port == 0U || port > 65535U) {
+            sendJson_(client, "400 Bad Request", "{\"ok\":false,\"error\":\"invalid_tft_pull_port\"}");
+            return;
+        }
+    }
+    IPAddress releaseHost;
+    if (!releaseHost.fromString(authorityText) ||
+        !(releaseHost[0] == 10U ||
+          (releaseHost[0] == 172U && releaseHost[1] >= 16U && releaseHost[1] <= 31U) ||
+          (releaseHost[0] == 192U && releaseHost[1] == 168U))) {
+        sendJson_(client, "400 Bad Request", "{\"ok\":false,\"error\":\"tft_release_host_not_private_lan\"}");
+        return;
+    }
+    char expectedPath[136]{};
+    const int pathLen = snprintf(expectedPath, sizeof(expectedPath), "/binary/%s", filename);
+    if (pathLen <= 0 || (size_t)pathLen >= sizeof(expectedPath) ||
+        strcmp(path, expectedPath) != 0) {
+        sendJson_(client, "400 Bad Request", "{\"ok\":false,\"error\":\"invalid_tft_pull_path\"}");
+        return;
+    }
+
+    WiFiClient sourceClient;
+    HTTPClient http;
+    http.setReuse(false);
+    http.setConnectTimeout(7000);
+    http.setTimeout(30000);
+    http.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);
+    auto openImage = [&]() -> bool {
+        if (!http.begin(sourceClient, String(url))) return false;
+        const int status = http.GET();
+        if (status != HTTP_CODE_OK || http.getSize() != (int)imageSize) {
+            LOGW("Remote Nextion HTTP TFT mismatch status=%d length=%d expected=%lu",
+                 status, http.getSize(), (unsigned long)imageSize);
+            http.end();
+            return false;
+        }
+        return true;
+    };
+    if (!openImage()) {
+        sendJson_(client, "502 Bad Gateway", "{\"ok\":false,\"error\":\"tft_release_http_or_size_mismatch\"}");
+        return;
+    }
+
+    // NDJSON response lets the parent page show truthful progress without
+    // making ANY independent status/network requests during TFT programming.
+    client.print(F("HTTP/1.1 200 OK\r\nContent-Type: application/x-ndjson\r\n"
+                   "Cache-Control: no-store\r\nConnection: close\r\n"
+                   "X-Content-Type-Options: nosniff\r\n\r\n"));
+    auto report = [&](const char* phase, size_t confirmed) {
+        if (client.connected()) {
+            client.printf("{\"phase\":\"%s\",\"sent\":%lu,\"total\":%lu}\n",
+                          phase, (unsigned long)confirmed, (unsigned long)imageSize);
+        }
+    };
+    auto failStream = [&](const char* reason) {
+        LOGE("Remote Nextion TFT pull failed reason=%s model=%s", reason, requestedModel);
+        if (client.connected()) {
+            client.printf("{\"phase\":\"error\",\"error\":\"%s\"}\n", reason);
+        }
+    };
+
+    // FIRST pass: stream and hash before entering the irreversible UART OTA.
+    mbedtls_sha256_context verify;
+    mbedtls_sha256_init(&verify);
+    const bool hashStarted = mbedtls_sha256_starts(&verify, 0) == 0;
+    if (!hashStarted) {
+        mbedtls_sha256_free(&verify);
+        http.end();
+        failStream("tft_sha256_init_failed");
+        return;
+    }
+    WiFiClient* source = http.getStreamPtr();
+    size_t verified = 0U;
+    unsigned lastPercent = 0U;
+    const uint32_t started = millis();
+    uint32_t lastData = started;
+    const char* failure = nullptr;
+    while (verified < imageSize) {
+        if (!client.connected() ||
+            (uint32_t)(millis() - started) > 600000U ||
+            (uint32_t)(millis() - lastData) > 30000U) {
+            failure = "tft_preverify_timeout_or_browser_disconnected";
+            break;
+        }
+        const int available = source ? source->available() : 0;
+        if (available <= 0) {
+            if (!source || !source->connected()) {
+                failure = "tft_preverify_source_disconnected";
+                break;
+            }
+            vTaskDelay(pdMS_TO_TICKS(1));
+            continue;
+        }
+        const size_t size = min((size_t)available, min((size_t)sizeof(portalFileBuf_), imageSize - verified));
+        const int n = source->read(portalFileBuf_, size);
+        if (n <= 0) { vTaskDelay(pdMS_TO_TICKS(1)); continue; }
+        if (mbedtls_sha256_update(&verify, portalFileBuf_, (size_t)n) != 0) {
+            failure = "tft_preverify_sha256_failed";
+            break;
+        }
+        verified += (size_t)n;
+        lastData = millis();
+        const unsigned percent = (unsigned)((verified * 100U) / imageSize);
+        if (percent >= lastPercent + 5U || verified == imageSize) {
+            lastPercent = percent;
+            report("verify", verified);
+        }
+        vTaskDelay(pdMS_TO_TICKS(1));
+    }
+    unsigned char digest[32]{};
+    if (!failure && mbedtls_sha256_finish(&verify, digest) != 0) {
+        failure = "tft_preverify_sha256_failed";
+    }
+    mbedtls_sha256_free(&verify);
+    http.end();
+    if (failure) { failStream(failure); return; }
+    char digestText[65]{};
+    constexpr char hex[] = "0123456789abcdef";
+    for (size_t i = 0U; i < sizeof(digest); ++i) {
+        digestText[i * 2U] = hex[digest[i] >> 4U];
+        digestText[i * 2U + 1U] = hex[digest[i] & 15U];
+    }
+    if (strcmp(digestText, expectedSha) != 0) {
+        failStream("tft_preverify_sha256_mismatch");
+        return;
+    }
+    report("verified", imageSize);
+    if (!client.connected()) return;
+    if (!openImage()) {
+        failStream("tft_second_download_unavailable");
+        return;
+    }
+
+    // SECOND pass: HmiFirmwareReadCallback is invoked once per UART packet
+    // after the previous packet's 0x05 ACK. Report ACKED previous bytes just
+    // before reading the next packet, never bytes merely accepted over Wi-Fi.
+    struct TftStreamContext {
+        WiFiClient* source;
+        WiFiClient* reportClient;
+        mbedtls_sha256_context* sha;
+        size_t imageSize;
+        size_t received = 0U;
+        size_t lastReported = 0U;
+        const char* failure = nullptr;
+    };
+    mbedtls_sha256_context transmittedHash;
+    mbedtls_sha256_init(&transmittedHash);
+    if (mbedtls_sha256_starts(&transmittedHash, 0) != 0) {
+        mbedtls_sha256_free(&transmittedHash);
+        http.end();
+        failStream("tft_uart_sha256_init_failed");
+        return;
+    }
+    TftStreamContext stream{http.getStreamPtr(), &client, &transmittedHash, imageSize};
+    const HmiFirmwareReadCallback readTft = [](void* ctx, uint8_t* out,
+                                               size_t len, uint32_t timeoutMs) -> bool {
+        auto* transfer = static_cast<TftStreamContext*>(ctx);
+        if (!transfer || !out || len == 0U || !transfer->source ||
+            !transfer->reportClient || !transfer->reportClient->connected()) return false;
+        const size_t acked = transfer->received;  // previous packet ACKed
+        if (acked > transfer->lastReported &&
+            ((acked * 100U) / transfer->imageSize >=
+             (transfer->lastReported * 100U) / transfer->imageSize + 5U)) {
+            transfer->lastReported = acked;
+            transfer->reportClient->printf(
+                "{\"phase\":\"upload\",\"sent\":%lu,\"total\":%lu}\n",
+                (unsigned long)acked, (unsigned long)transfer->imageSize);
+        }
+        const uint32_t startedAt = millis();
+        size_t filled = 0U;
+        const uint32_t maxIdle = timeoutMs > 30000U ? timeoutMs : 30000U;
+        while (filled < len) {
+            if (!transfer->reportClient->connected() ||
+                (uint32_t)(millis() - startedAt) >= maxIdle) {
+                transfer->failure = "tft_uart_network_timeout";
+                return false;
+            }
+            const int available = transfer->source->available();
+            if (available <= 0) {
+                if (!transfer->source->connected()) {
+                    transfer->failure = "tft_uart_source_disconnected";
+                    return false;
+                }
+                vTaskDelay(pdMS_TO_TICKS(1));
+                continue;
+            }
+            const size_t count = min((size_t)available, len - filled);
+            const int n = transfer->source->read(out + filled, count);
+            if (n <= 0) { vTaskDelay(pdMS_TO_TICKS(1)); continue; }
+            if (mbedtls_sha256_update(transfer->sha, out + filled, (size_t)n) != 0) {
+                transfer->failure = "tft_uart_sha256_failed";
+                return false;
+            }
+            filled += (size_t)n;
+        }
+        transfer->received += filled;
+        return true;
+    };
+    const bool uartOk = hmiSvc_->uploadNextionFirmware(
+        hmiSvc_->ctx, imageSize, readTft, &stream);
+    unsigned char secondDigest[32]{};
+    const bool secondHashOk =
+        mbedtls_sha256_finish(&transmittedHash, secondDigest) == 0;
+    mbedtls_sha256_free(&transmittedHash);
+    http.end();
+    if (!uartOk) {
+        failStream(stream.failure ? stream.failure : "tft_uart_upload_or_ack_failed");
+        return;
+    }
+    if (stream.received != imageSize || !secondHashOk ||
+        memcmp(secondDigest, digest, sizeof(digest)) != 0) {
+        // The TFT stream was already written; be explicit that the final
+        // checksum failed rather than claiming the screen is updated.
+        failStream("tft_second_pass_integrity_failed_after_uart");
+        return;
+    }
+    report("accepted", imageSize);
+    LOGI("Remote Nextion TFT upload completed model=%s size=%lu",
+         requestedModel, (unsigned long)imageSize);
 }
 
 void WifiProvisioningModule::handleNextionFirmwareUpload_(WiFiClient& client, size_t contentLength)

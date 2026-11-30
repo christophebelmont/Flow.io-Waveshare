@@ -59,6 +59,15 @@ assert not confirms_new_firmware("0.7.3+20261130.183846", "0.7.3+20261130.183846
 assert confirms_new_firmware("0.7.3+20261130.183908", "0.7.3+20261130.183846", "0.7.3")
 assert confirms_new_firmware("0.7.3+20261130.183846", "0.7.2+20261130.140315", "0.7.3")
 assert not confirms_new_firmware("0.7.4+20261201.100000", "0.7.3+20261130.183846", "0.7.3")
+assert 'handleNextionFirmwarePull_(client, contentLen)' in remote_http
+assert "tft_preverify_sha256_mismatch" in remote_http
+assert "tft_second_pass_integrity_failed_after_uart" in remote_http
+assert 'isNextionDisplayCompatible(physical, requestedModel)' in remote_http
+assert 'report("accepted", imageSize)' in remote_http
+assert "command: 'pull-tft'" in controller
+assert "auto_nextion_pull_v1" in controller
+assert "auto_nextion_pull_v1: flowioOtaMode === \"nextion\"" in remote
+assert "data.command === \"pull-tft\"" in remote
 assert 'endpoint: "/api/system/firmware"' in remote
 assert "Update.write(portalFileBuf_, (size_t)bytesRead)" in remote_http
 
@@ -104,6 +113,7 @@ assert node, "Node.js is required for OTA UI syntax/behavior simulations"
 for script in ("data/webinterface/app.js", "NextionRemoteDisplay/data/webinterface/light.js"):
     subprocess.run([node, "--check", str(ROOT / script)], check=True)
 subprocess.run([node, str(ROOT / "scripts/tests/test_remote_ota_browser.js")], check=True)
+subprocess.run([node, str(ROOT / "scripts/tests/test_remote_nextion_auto_pull.js")], check=True)
 
 print("PASS: no release-server changes, 0.7.2 migration and 0.7.3 direct pull")
 print("PASS: trust boundary, manifest hash verification, streaming OTA and reboot")

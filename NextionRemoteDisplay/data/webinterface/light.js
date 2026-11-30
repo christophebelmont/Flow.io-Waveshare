@@ -45,6 +45,7 @@ function relayRemoteOta(phase, sent, total, error) {
     // Flow.io can then use its one-time, no-CORS legacy migration route.
     auto_upload_v1: flowioOtaMode === "1",
     auto_pull_v1: flowioOtaMode === "1",
+    auto_nextion_pull_v1: flowioOtaMode === "nextion",
     sent: Number(sent) || 0,
     total: Number(total) || 0,
     error: typeof error === "string" ? error.slice(0, 120) : ""
@@ -393,7 +394,8 @@ async function loadAll() {
     status(flowioOtaMode === "nextion"
       ? "Mise à jour du Nextion relié au RemoteDisplay"
       : "Mise à jour du firmware distant");
-    if (flowioOtaMode === "1" && !trustedFlowioParent()) {
+    if ((flowioOtaMode === "1" || flowioOtaMode === "nextion") &&
+        !trustedFlowioParent()) {
       // The old implementation sent an empty error, making Flow.io show
       // "mise à jour refusée" at 0% without explaining whether metadata or
       // the authenticated UDP parent origin failed. Never grant access
@@ -609,17 +611,126 @@ async function pullManifestFirmware(data) {
   }
 }
 
+// Manifest-selected Nextion update. The RemoteDisplay performs a first
+// streaming SHA-256 pass BEFORE programming the physical UART display. A
+// second GET feeds the existing whmi-wri/4096-byte ACK protocol. There is no
+// browser-local file, CORS requirement, or poll during the transfer.
+async function pullManifestNextionFirmware(data) {
+  const button = $("nextionFirmwareUpload");
+  const progress = $("nextionFirmwareProgress");
+  const statusNode = $("nextionFirmwareStatus");
+  button.disabled = true;
+  progress.value = 0;
+  try {
+    const source = new URL(String(data.url || ""));
+    if (source.protocol !== "http:" || source.username || source.password ||
+        source.search || source.hash ||
+        !/^\d{1,3}(?:\.\d{1,3}){3}$/.test(source.hostname) ||
+        source.pathname !== "/binary/" + data.filename ||
+        !/^FlowIO_Nextion_NX[A-Za-z0-9_-]+-\d+\.\d+\.\d+\.tft$/.test(String(data.filename || "")) ||
+        !Number.isSafeInteger(data.size) || data.size < 256 ||
+        data.size > 8 * 1024 * 1024 ||
+        !/^[0-9a-f]{64}$/.test(String(data.sha256 || ""))) {
+      throw new Error("Métadonnées du TFT distant invalides");
+    }
+    const model = String(data.compatibility || "").trim();
+    if (!model || !data.filename.startsWith("FlowIO_Nextion_" + model + "-")) {
+      throw new Error("Modèle Nextion et TFT du manifeste incompatibles");
+    }
+    statusNode.textContent = "Téléchargement et pré-vérification SHA-256 du TFT…";
+    const response = await fetch("/api/system/nextion-firmware/pull", {
+      method: "POST",
+      cache: "no-store",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        url: source.href, filename: data.filename, size: data.size,
+        sha256: data.sha256
+      })
+    });
+    if (!response.ok) {
+      const problem = await response.json().catch(() => null);
+      throw new Error(problem && problem.error || "HTTP " + response.status);
+    }
+    if (!response.body || !response.body.getReader) {
+      throw new Error("Navigateur incompatible avec la progression TFT en flux");
+    }
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let pending = "";
+    let accepted = false;
+    const consume = (line) => {
+      if (!line.trim()) return;
+      const item = JSON.parse(line);
+      if (item.phase === "error") throw new Error(String(item.error || "Erreur transfert TFT"));
+      if (item.phase === "verify" || item.phase === "upload") {
+        const sent = Number(item.sent), total = Number(item.total);
+        if (!Number.isSafeInteger(sent) || total !== data.size || sent < 0 ||
+            sent > total) throw new Error("Progression TFT incorrecte");
+        const percent = item.phase === "verify"
+          ? Math.floor(30 * sent / total)
+          : 30 + Math.floor(65 * sent / total);
+        progress.value = Math.max(progress.value, percent);
+        statusNode.textContent = item.phase === "verify"
+          ? "Vérification du TFT : " + sent + " / " + total + " octets"
+          : "UART Nextion acquitté : " + sent + " / " + total + " octets";
+        relayRemoteOta(item.phase, sent, total);
+      } else if (item.phase === "verified") {
+        progress.value = Math.max(progress.value, 30);
+        statusNode.textContent = "SHA-256 vérifié ; programmation UART Nextion…";
+        relayRemoteOta("verified", data.size, data.size);
+      } else if (item.phase === "accepted") {
+        if (Number(item.sent) !== data.size || Number(item.total) !== data.size) {
+          throw new Error("Acquittement final du TFT incorrect");
+        }
+        accepted = true;
+      }
+    };
+    for (;;) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      pending += decoder.decode(chunk.value, { stream: true });
+      if (pending.length > 4096) throw new Error("Réponse TFT trop volumineuse");
+      let newline;
+      while ((newline = pending.indexOf("\n")) >= 0) {
+        const line = pending.slice(0, newline);
+        pending = pending.slice(newline + 1);
+        consume(line);
+      }
+    }
+    pending += decoder.decode();
+    if (pending.trim()) consume(pending);
+    if (!accepted) throw new Error("Nextion n'a pas confirmé la programmation UART");
+    progress.value = 100;
+    statusNode.textContent = "TFT écrit et acquitté par le Nextion ; vérifiez son redémarrage.";
+    // The Nextion, not the RemoteDisplay ESP32, reboots; no boot_id poll.
+    relayRemoteOta("accepted");
+    relayRemoteOta("complete");
+    button.disabled = false;
+  } catch (error) {
+    statusNode.textContent = "Mise à jour TFT interrompue : " +
+      String(error && error.message || error);
+    button.disabled = false;
+    relayRemoteOta("error", 0, 0, String(error && error.message || error));
+  }
+}
+
 // Only a paired Flow.io iframe may issue the manifest-selected OTA command.
 window.addEventListener("message", (event) => {
-  if (!flowioOtaEmbedded || flowioOtaMode !== "1" ||
-      remoteAutoUploadStarted || !trustedFlowioParent() ||
-      event.source !== window.parent || event.origin !== flowioRelayOrigin) return;
+  if (!flowioOtaEmbedded || remoteAutoUploadStarted ||
+      !trustedFlowioParent() || event.source !== window.parent ||
+      event.origin !== flowioRelayOrigin) return;
   const data = event.data;
   if (!data || data.protocol !== "flowio-remote-ota-v1" ||
-      data.channel !== flowioRelayChannel || data.mode !== "firmware" ||
-      data.command !== "pull-url") return;
-  remoteAutoUploadStarted = true;
-  void pullManifestFirmware(data);
+      data.channel !== flowioRelayChannel) return;
+  if (flowioOtaMode === "1" &&
+      data.mode === "firmware" && data.command === "pull-url") {
+    remoteAutoUploadStarted = true;
+    void pullManifestFirmware(data);
+  } else if (flowioOtaMode === "nextion" &&
+      data.mode === "nextion" && data.command === "pull-tft") {
+    remoteAutoUploadStarted = true;
+    void pullManifestNextionFirmware(data);
+  }
 });
 
 function uploadEspFirmware() {

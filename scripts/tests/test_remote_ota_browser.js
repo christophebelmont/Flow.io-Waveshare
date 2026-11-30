@@ -31,13 +31,13 @@ function monitor() {
 const eventFor = (m, phase, extra) => ({
   source:m.frame.contentWindow,origin:m.origin,
   data:{protocol:'flowio-remote-ota-v1',channel:m.channel,
-    mode:'firmware',phase,...extra}
+    mode:m.mode,phase,...extra}
 });
 
 const handlers = portion(app,
   '    function handleRemoteOtaHandshakeTimeout(monitor) {',
   '    function openRemoteDisplayOtaMonitor(remoteUrl, options) {');
-let starts = [], legacy = [];
+let starts = [], legacy = [], tftStarts = [];
 const context = vm.createContext({
   remoteOtaMonitor:null,remoteNextionIp:'192.168.1.180',
   remoteDisplayReady:()=>true,
@@ -45,6 +45,7 @@ const context = vm.createContext({
   tr:(_k,fallback)=>fallback,
   startRemoteFirmwareUpload:(m)=>starts.push(m),
   startLegacyRemoteFirmwareTransfer:(m)=>legacy.push(m),
+  startRemoteNextionFirmwarePull:(m)=>tftStarts.push(m),
   clearTimeout:()=>{},
   URL,Number,String
 });
@@ -57,6 +58,32 @@ context.remoteOtaMonitor=modern;
 context.onStatus(eventFor(modern,'ready',{auto_pull_v1:true,auto_upload_v1:true}));
 assert.equal(modern.pullSupported,true);
 assert.equal(starts.pop(),modern);
+
+const modernTft=monitor();
+modernTft.mode='nextion';
+context.remoteOtaMonitor=modernTft;
+context.onStatus(eventFor(modernTft,'ready',{auto_nextion_pull_v1:true}));
+assert.equal(tftStarts.pop(),modernTft,
+  'Nextion on RemoteDisplay starts manifest-selected automatic TFT pull');
+assert.equal(starts.length,0,'never use ESP32 firmware uploader for a TFT');
+context.onStatus(eventFor(modernTft,'verify',{sent:500,total:1000}));
+assert.equal(modernTft.meter.value,15,'first 30% reserved for SHA-256 verification');
+context.onStatus(eventFor(modernTft,'verified',{}));
+assert.equal(modernTft.meter.value,30);
+context.onStatus(eventFor(modernTft,'upload',{sent:500,total:1000}));
+assert.equal(modernTft.meter.value,62,'UART ACK progress follows verified download');
+context.onStatus(eventFor(modernTft,'accepted',{}));
+context.onStatus(eventFor(modernTft,'complete',{}));
+assert.equal(modernTft.finished,true);
+assert.equal(modernTft.meter.value,100);
+
+const obsoleteTft=monitor();
+obsoleteTft.mode='nextion';
+context.remoteOtaMonitor=obsoleteTft;
+context.onStatus(eventFor(obsoleteTft,'ready',{auto_nextion_pull_v1:false}));
+assert.equal(obsoleteTft.finished,true,'old remote must not ask for a local file');
+assert.match(obsoleteTft.status.textContent,/mis à jour/);
+assert.equal(tftStarts.length,0);
 
 const outsider=monitor();
 context.remoteOtaMonitor=outsider;
