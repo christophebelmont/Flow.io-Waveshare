@@ -14,6 +14,8 @@ Does NOT change tracked releases or sources, build ESP32/SPIFFS, or flash hardwa
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 import os
 from pathlib import Path
 import re
@@ -134,8 +136,90 @@ def refresh_manifest(tft_source: Path | None = None) -> None:
     print("[NEXTION] Done: ignored binary/TFT and binary/manifest.json updated.", flush=True)
 
 
+# Cache only successful, verified outputs; a missing/edited artifact is a miss.
+# Set FLOW_NEXTION_FORCE_BUILD=1 for release validation or diagnostics.
+CACHE_RECORD = OUTPUT / "nxwright-build-cache.json"
+
+
+def _input_fingerprint() -> str:
+    digest = hashlib.sha256()
+    roots = (
+        SOURCE,
+        ROOT / "nextion" / "scripts",
+        ROOT / "nextion" / "assets",
+        ROOT / "scripts" / "tests" / "test_nextion_wifi_rssi.py",
+        ROOT / "data" / "webinterface" / "logo-flowio.png",
+        ROOT / "platformio.ini",
+    )
+    digest.update(NXWRIGHT_COMMIT.encode("ascii"))
+    digest.update(sys.platform.encode("utf-8"))
+    for entry in roots:
+        if entry.is_dir():
+            paths = sorted(p for p in entry.rglob("*") if p.is_file() and
+                           "__pycache__" not in p.parts and p.suffix != ".pyc")
+        elif entry.is_file():
+            paths = [entry]
+        else:
+            paths = []
+        for path in paths:
+            digest.update(path.relative_to(ROOT).as_posix().encode("utf-8"))
+            digest.update(hashlib.sha256(path.read_bytes()).digest())
+    return digest.hexdigest()
+
+
+def _output_paths() -> list[Path]:
+    return [
+        OUTPUT / HMI_NAME, OUTPUT / TFT_NAME, OUTPUT / "picture-0003.png",
+        PREVIEW_OUTPUT,
+        *[PREVIEW_OUTPUT.parent / name for name in (
+            SWITCH_PREVIEW_NAME, SWITCH_ALL_ON_PREVIEW_NAME,
+            CONFIG_PREVIEW_NAME, ALARMS_PREVIEW_NAME, REBOOT_PREVIEW_NAME
+        )],
+    ]
+
+
+def _sha(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _reuse_verified_build(fingerprint: str) -> bool:
+    if os.getenv("FLOW_NEXTION_FORCE_BUILD", "").lower() in ("1", "yes", "true", "on"):
+        return False
+    try:
+        record = json.loads(CACHE_RECORD.read_text(encoding="utf-8"))
+        if record.get("inputs") != fingerprint:
+            return False
+        for path in _output_paths():
+            if not path.is_file() or path.stat().st_size < 4096:
+                return False
+            if record["outputs"].get(path.relative_to(OUTPUT).as_posix()) != _sha(path):
+                return False
+        return True
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
+def _record_verified_build(fingerprint: str) -> None:
+    record = {
+        "inputs": fingerprint,
+        "outputs": {
+            path.relative_to(OUTPUT).as_posix(): _sha(path) for path in _output_paths()
+        },
+    }
+    CACHE_RECORD.parent.mkdir(parents=True, exist_ok=True)
+    temporary = CACHE_RECORD.with_suffix(".tmp")
+    temporary.write_text(json.dumps(record, sort_keys=True) + "\n", encoding="utf-8")
+    os.replace(temporary, CACHE_RECORD)
+
+
 def compile_nextion() -> None:
     check_source()
+    fingerprint = _input_fingerprint()
+    if _reuse_verified_build(fingerprint):
+        print('[NEXTION] cache hit: verified HMI/TFT/previews unchanged', flush=True)
+        refresh_manifest(OUTPUT / TFT_NAME)
+        return
+    print('[NEXTION] cache miss: performing complete checked build', flush=True)
     # Fast host-side checks protect legacy IDs, Home wake redraw,
     # packed turbine atlas and live outdoor-temperature layout.
     for test_name in (
@@ -241,6 +325,7 @@ def compile_nextion() -> None:
         print("[NEXTION] HMI/TFT built in ignored .pio/nextion-output; "
               "tracked release files and source PNGs untouched.", flush=True)
     refresh_manifest(OUTPUT / TFT_NAME)
+    _record_verified_build(fingerprint)
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
