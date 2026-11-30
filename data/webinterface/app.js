@@ -5269,63 +5269,47 @@
       monitor.finished = true;
     }
 
-    async function startRemoteFirmwareUpload(monitor) {
+    function startRemoteFirmwareUpload(monitor) {
       try {
         const release = verifiedRemoteFirmwareEntry(
           upgradeManifestState.manifest, upgradeManifestState.manifestUrl);
         if (!release || release.url !== monitor.entry.url ||
             !remoteDisplayReady() ||
-            new URL(remoteDisplayOtaUrl(remoteNextionIp)).origin !== monitor.origin) {
-          throw new Error('RemoteDisplay déconnecté ou manifeste modifié');
-        }
-        monitor.status.textContent = tr('updates.remote.downloading',
-          'Téléchargement du firmware depuis le serveur de mises à jour…');
-        // Browser -> update server; neither ESP32 receives the image until
-        // integrity has been checked against the manifest.
-        const abort = new AbortController();
-        const timer = setTimeout(() => abort.abort(), 120000);
-        let firmware;
-        try {
-          const response = await fetch(release.url, {
-            method: 'GET', cache: 'no-store', credentials: 'omit',
-            mode: 'cors', signal: abort.signal
-          });
-          if (!response.ok) throw new Error('HTTP ' + response.status);
-          firmware = await response.arrayBuffer();
-        } finally {
-          clearTimeout(timer);
-        }
-        if (firmware.byteLength !== Number(release.artifact.size)) {
-          throw new Error('Taille du firmware différente du manifeste');
-        }
-        monitor.status.textContent = tr('updates.remote.hash',
-          'Vérification SHA-256 du firmware distant…');
-        const digest = await remoteOtaFirmwareDigest(firmware);
-        if (digest !== String(release.artifact.sha256).trim().toLowerCase()) {
-          throw new Error('SHA-256 du firmware différent du manifeste');
-        }
-        if (!remoteOtaMonitor || remoteOtaMonitor !== monitor ||
-            !remoteDisplayReady() ||
             new URL(remoteDisplayOtaUrl(remoteNextionIp)).origin !== monitor.origin ||
             !monitor.frame.contentWindow) {
-          throw new Error('Connexion RemoteDisplay perdue');
+          throw new Error('RemoteDisplay déconnecté ou manifeste modifié');
         }
-        monitor.status.textContent = tr('updates.remote.sending',
-          'Firmware vérifié. Transfert direct vers le RemoteDisplay…');
-        if (monitor.bridgeSupported) {
-          monitor.frame.contentWindow.postMessage({
-            protocol: 'flowio-remote-ota-v1',
-            channel: monitor.channel, mode: 'firmware', command: 'upload-file',
-            filename: String(release.artifact.path), bytes: firmware
-          }, monitor.origin, [firmware]);
-        } else {
-          // Old portal supports raw HTTP upload but cannot receive postMessage.
-          await migrateLegacyRemoteFirmware(monitor, release, firmware);
+        // Older firmware has no /api/system/firmware/pull handler. Do not retry
+        // a CORS-rejected browser download or claim a stalled 0% is active.
+        if (!monitor.pullSupported) {
+          throw new Error(
+            'Firmware RemoteDisplay trop ancien pour le téléchargement direct. ' +
+            'Installer une fois la version compatible par USB ou depuis son portail local.');
         }
+        const image = new URL(release.url, window.location.href);
+        if (image.protocol !== 'http:' ||
+            !/^\d{1,3}(?:\.\d{1,3}){3}$/.test(image.hostname) ||
+            image.search || image.hash || image.username || image.password ||
+            image.pathname !== '/binary/' + release.artifact.path ||
+            Number(release.artifact.size) > 0x180000) {
+          throw new Error('URL du firmware invalide pour le téléchargement HTTP direct sur le LAN');
+        }
+        monitor.status.textContent = tr('updates.remote.directPull',
+          'Téléchargement HTTP direct sur RemoteDisplay, puis écriture Flash par blocs de 256 octets…');
+        // Only a short manifest-validated control message travels through the
+        // parent iframe. The firmware never passes through Flow.io or browser.
+        monitor.frame.contentWindow.postMessage({
+          protocol: 'flowio-remote-ota-v1',
+          channel: monitor.channel, mode: 'firmware', command: 'pull-url',
+          filename: String(release.artifact.path),
+          url: image.href,
+          size: Number(release.artifact.size),
+          sha256: String(release.artifact.sha256).toLowerCase()
+        }, monitor.origin);
       } catch (error) {
         if (remoteOtaMonitor !== monitor) return;
         monitor.status.textContent = tr('updates.remote.downloadFailed',
-          'Téléchargement automatique impossible : {reason}. Vérifiez la disponibilité du fichier et les autorisations CORS du serveur.')
+          'Mise à jour RemoteDisplay indisponible : {reason}')
           .replace('{reason}', String(error && error.message || error));
         monitor.close.disabled = false;
         monitor.finished = true;
@@ -5350,12 +5334,11 @@
         monitor.finished = true;
         return;
       }
-      monitor.status.textContent = tr('updates.remote.legacyDetected',
-        'Pas de réponse du canal OTA automatique : vérification du firmware pour migration compatible…');
-      monitor.downloadStarted = true;
-      monitor.bridgeSupported = false;
-      monitor.close.disabled = true;
-      void startRemoteFirmwareUpload(monitor);
+      monitor.status.textContent = tr('updates.remote.bridgeUnavailable',
+        'Canal OTA distant indisponible : vérifier RemoteDisplay et installer le firmware compatible par USB ou via son portail local.');
+      monitor.handshakeFailed = true;
+      monitor.close.disabled = false;
+      monitor.finished = true;
     }
 
     function onRemoteOtaProgressMessage(event) {
@@ -5435,7 +5418,7 @@
       }
       if (phase === 'ready' && monitor.mode === 'firmware' &&
           monitor.entry && !monitor.downloadStarted && !monitor.handshakeFailed) {
-        monitor.bridgeSupported = data.auto_upload_v1 === true;
+        monitor.pullSupported = data.auto_pull_v1 === true;
         monitor.downloadStarted = true;
         monitor.close.disabled = true;
         void startRemoteFirmwareUpload(monitor);
