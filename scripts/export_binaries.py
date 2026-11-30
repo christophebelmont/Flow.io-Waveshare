@@ -378,7 +378,7 @@ def _update_manifest():
         expected_name = f"FlowIO_RemoteDisplay_ESP32-{version}.bin"
         if (descriptor.get("schema") != "flowio.remote-display.firmware.v1"
                 or not isinstance(version, str)
-                or re.fullmatch(r"[0-9]+\\.[0-9]+\\.[0-9]+", version) is None
+                or re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version) is None
                 or not isinstance(fw, dict)
                 or fw.get("file") != expected_name
                 or not isinstance(fw.get("size"), int)
