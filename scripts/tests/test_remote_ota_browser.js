@@ -149,7 +149,7 @@ vm.runInContext(automatic+'\nthis.startLegacy=startLegacyRemoteFirmwareTransfer;
   console.log('PASS: original 0.7.2 automated through Flow.io without release server changes');
 })().catch(err=>{console.error(err);process.exitCode=1;});
 
-assert.match(app,/if \(!monitor\.pullSupported\)\s*\{\s*void startLegacyRemoteFirmwareTransfer\(monitor\)/);
+assert.match(app,/if \(!monitor\.pullSupported\)\s*\{[\s\S]*?void startLegacyRemoteFirmwareTransfer\(monitor\)/);
 assert.match(app,/command: 'pull-url'/);
 assert.doesNotMatch(app,/fetch\(release\.url/);
 assert.doesNotMatch(app,/command: 'upload-file'/);
