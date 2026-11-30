@@ -301,6 +301,14 @@ def _classify_artifact(software, ext, filename):
             "kind": "esp32-firmware",
             "route": "/fwupdate/waveshare",
         }
+    # This firmware runs on a separate classic ESP32, never on Waveshare.
+    if norm == "flowio_remotedisplay_esp32" and ext == "bin":
+        return {
+            "category": "remote-display",
+            "target": "remote-display",
+            "kind": "esp32-firmware",
+            "route": "/api/system/firmware",
+        }
 
     return None
 

@@ -18,7 +18,7 @@ function between(source, a, b) {
   assert.notEqual(end, -1, b);
   return source.slice(start, end);
 }
-const rows = between(app, '    function buildUpgradeComponentRows() {',
+const rows = between(app, '    function remoteDisplayReady() {',
   '    function appendUpgradeVersionCell(parent, versionInfo) {');
 const compatibleEntry = {
   target: 'nextion',
@@ -31,11 +31,16 @@ const compatibleEntry = {
     display_compatibility: 'NX8048P070_011'
   }
 };
-function buildContext(remoteEnabled, connected, identityKnown, withArtifact=true) {
+function buildContext(remoteEnabled, connected, identityKnown, withArtifact=true, ip='192.168.1.25') {
+  const remoteFirmware = {
+    version: '0.7.3', target: 'remote-display', kind: 'esp32-firmware',
+    route: '/api/system/firmware', path: 'FlowIO_RemoteDisplay_ESP32-0.7.3.bin',
+    size: 800000, sha256: 'a'.repeat(64)
+  };
   const context = {
     upgradeManifestState: {
-      manifest: {artifacts: {}},
-      manifestUrl: 'http://example.test/release.json',
+      manifest: {artifacts: {'remote-display': [remoteFirmware]}},
+      manifestUrl: 'http://updates.example.test/binary/manifest.json',
       nextion: identityKnown
         ? {display_detected: true, compatibility: 'NX8048P070_011'} : {display_detected: false}
     },
@@ -45,13 +50,19 @@ function buildContext(remoteEnabled, connected, identityKnown, withArtifact=true
     ],
     remoteNextionEnabled: remoteEnabled,
     remoteNextionConnected: connected,
-    remoteNextionIp: connected ? '192.168.1.25' : '',
+    remoteNextionIp: connected ? ip : '',
     remoteNextionFirmwareVersion: connected ? '0.7.2' : '',
     remoteNextionProtocol: connected ? 'UDP v7' : '',
     nextionDisplayCompatibility: identityKnown ? 'NX8048P070_011' : '',
     nextionDisplayDetected: identityKnown,
     currentUpgradeVersionForComponent: key => ({version: key === 'remote-display' ? '0.7.2' : '6.0.0', build: ''}),
-    latestUpgradeEntryForComponent: key => key === 'nextion' && withArtifact ? compatibleEntry : null,
+    latestUpgradeEntryForComponent: key => key === 'nextion' && withArtifact ? compatibleEntry
+      : key === 'remote-display' ? {
+          version: '0.7.3', buildDate: '', artifact: remoteFirmware,
+          url: 'http://updates.example.test/binary/FlowIO_RemoteDisplay_ESP32-0.7.3.bin'
+        } : null,
+    splitUpgradeVersionStamp: version => ({version, build:'-'}),
+    window: {location: {href: 'http://192.168.1.10/'}},
     remoteDisplayOtaUrl: ip => ip ? 'http://' + ip + '/' : '',
     nextionRecoveryEntries: () => [{compatibility:'NX8048P050_011', recovery:true}],
     compareFirmwareVersions: (a, b) => a.localeCompare(b),
@@ -69,9 +80,14 @@ assert.equal(list[0].actionDisabled,false);
 assert.equal(list[0].recoveryRequired,false);
 assert.equal(list[0].entry.artifact.display_compatibility,'NX8048P070_011');
 assert.equal(list[1].current.version,'0.7.2','RemoteDisplay ESP32 firmware is not the Nextion version');
+assert.equal(list[1].available.version,'0.7.3');
+assert.equal(list[1].updateAvailable,true);
 assert.match(list[1].statusMessage,/UDP v7/,'paired remote displays the verified UDP connection');
 list=buildContext(true,false,true);
+assert.equal(list.length,1,'RemoteDisplay ESP32 firmware hidden while offline despite manifest');
 assert.equal(list[0].actionDisabled,true,'offline remote cannot flash local UART');
+list=buildContext(true,true,true,true,'');
+assert.equal(list.length,1,'RemoteDisplay lacking authenticated IP must stay hidden');
 list=buildContext(true,true,false);
 assert.equal(list[0].actionDisabled,true,'unidentified remote cannot be manually overridden');
 assert.equal(list[0].recoveryEntries.length,0);
@@ -93,6 +109,8 @@ assert.match(remote,/options\.extension === "\.tft"/);
 assert.match(remote,/relayRemoteOta\("complete"\)/);
 assert.match(remote,/endpoint: "\/api\/system\/nextion-firmware"/);
 assert.match(udp,/DisplayIdentity = 6/);
+assert.match(app,/function verifiedRemoteFirmwareEntry\(/);
+assert.match(app,/\.filter\(\(def\) => def\.key !== 'remote-display' \|\| remoteDisplayReady\(\)\)/);
 assert.match(udp,/FirmwareInfo = 7/);
 assert.match(app,/splitUpgradeVersionStamp\(remoteNextionFirmwareVersion \|\| '-'/);
 assert.match(udp,/HmiUdpDisplayIdentityPayload/);

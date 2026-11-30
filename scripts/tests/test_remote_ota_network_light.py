@@ -13,7 +13,22 @@ remote = (ROOT / "NextionRemoteDisplay/data/webinterface/light.js").read_text(en
 controller_hmi = (ROOT / "src/Modules/Network/HmiUdpServerModule/HmiUdpServerModule.cpp").read_text(encoding="utf-8")
 remote_http = (ROOT / "NextionRemoteDisplay/src/Modules/Network/WifiProvisioningModule/WifiProvisioningModule.cpp").read_text(encoding="utf-8")
 
-assert ".filter((def) => def.key !== 'remote-display' || remoteNextionEnabled)" in controller
+assert ".filter((def) => def.key !== 'remote-display' || remoteDisplayReady())" in controller
+assert "remoteNextionEnabled && remoteNextionConnected" in controller
+assert "verifiedRemoteFirmwareEntry(manifest, manifestUrl)" in controller
+assert "frame.style.display = 'none'" in controller
+assert "if (mode === 'nextion') panel.appendChild(fallback)" in controller
+assert "monitor.frame.contentWindow.postMessage({" in controller
+assert "remoteOtaFirmwareDigest(firmware)" in controller
+assert "digest !== String(release.artifact.sha256)" in controller
+assert 'data.command !== "upload-file"' in remote
+assert "trustedFlowioParent()" in remote
+assert 'paired_flowio_ip' in remote_http
+assert "remoteAutoUploadStarted" in remote
+assert "auto_upload_v1: flowioOtaMode" in remote
+assert "mode: 'no-cors'" in controller
+assert "migrateLegacyRemoteFirmware(monitor, release, firmware)" in controller
+assert "reported && compareFirmwareVersions(reported, expected) === 0" in controller
 assert "remoteNextionIp = remoteNextionEnabled && remoteNextionConnected" in controller
 assert "remoteDisplayOtaUrl(remoteNextionIp)" in controller
 assert "window.addEventListener('message', onRemoteOtaProgressMessage)" in controller
@@ -47,7 +62,9 @@ assert '"remote_nextion_ip"' in (ROOT / "src/Modules/Network/WebInterfaceModule/
 
 for language in ("fr", "en"):
     data = json.loads((ROOT / f"data/webinterface/i18n/{language}.json").read_text(encoding="utf-8"))
-    for name in ("open", "uploading", "accepted", "reconnect", "complete", "unverified", "note"):
+    for name in ("open", "uploading", "accepted", "reconnect", "complete", "unverified",
+                 "note", "update", "noManifest", "downloading", "hash", "sending", "downloadFailed",
+                 "legacyTransfer", "legacyReboot", "legacyConfirmed", "legacyUnverified"):
         assert data["translations"][f"updates.remote.{name}"], (language, name)
 
 node = shutil.which("node")

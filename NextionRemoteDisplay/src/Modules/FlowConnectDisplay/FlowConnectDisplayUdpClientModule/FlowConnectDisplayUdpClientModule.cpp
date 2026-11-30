@@ -38,6 +38,8 @@ void FlowConnectDisplayUdpClientModule::init(ConfigStore& cfgStore, ServiceRegis
         ServiceBinding::bind<&FlowConnectDisplayUdpClientModule::getNextionDisplayIdentity_>;
     hmiService_.uploadNextionFirmware =
         ServiceBinding::bind<&FlowConnectDisplayUdpClientModule::uploadNextionFirmware_>;
+    hmiService_.getPairedFlowioIp =
+        ServiceBinding::bind<&FlowConnectDisplayUdpClientModule::getPairedFlowioIp_>;
     if (!nextionMutex_ || !services.add(ServiceId::Hmi, &hmiService_)) {
         LOGE("FCD Nextion update service initialization failed");
     }
@@ -169,6 +171,17 @@ void FlowConnectDisplayUdpClientModule::tick(uint32_t nowMs)
     }
 }
 
+
+bool FlowConnectDisplayUdpClientModule::getPairedFlowioIp_(char* out, size_t outLen) const
+{
+    if (!out || outLen == 0U) return false;
+    out[0] = '\0';
+    if (!started_ || !linked_ || !wifiConnected_() || flowIp_[0] == 0U) return false;
+    const int n = snprintf(out, outLen, "%u.%u.%u.%u",
+        (unsigned)flowIp_[0], (unsigned)flowIp_[1],
+        (unsigned)flowIp_[2], (unsigned)flowIp_[3]);
+    return n > 0 && (size_t)n < outLen;
+}
 
 bool FlowConnectDisplayUdpClientModule::getNextionDisplayIdentity_(HmiDisplayIdentity* out)
 {
@@ -337,9 +350,14 @@ void FlowConnectDisplayUdpClientModule::readUdp_(uint32_t nowMs)
             const HmiUdpHeader* header = nullptr;
             const uint8_t* payload = nullptr;
             if (len > 0 && hmiUdpValidatePacket(rxBuf_, (size_t)len, header, payload)) {
-                flowIp_ = udp_.remoteIP();
-                flowPort_ = udp_.remotePort();
-                handlePacket_(*header, payload, nowMs);
+                const IPAddress source = udp_.remoteIP();
+                // Once paired, ignore valid-CRC packets from foreign hosts.
+                // Otherwise they could alter the IP trusted by embedded OTA.
+                if (!linked_ || source == flowIp_) {
+                    flowIp_ = source;
+                    flowPort_ = udp_.remotePort();
+                    handlePacket_(*header, payload, nowMs);
+                }
             }
         } else {
             while (udp_.available() > 0) (void)udp_.read();

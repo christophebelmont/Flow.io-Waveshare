@@ -97,8 +97,29 @@ bridgeCtx.sendOta('upload', 41, 90);
 assert.equal(sent.length, 1);
 assert.equal(sent[0].origin, 'http://192.168.1.10');
 assert.equal(sent[0].data.protocol, 'flowio-remote-ota-v1');
+assert.equal(sent[0].data.auto_upload_v1, true, 'new remote firmware announces automatic upload capability');
 assert.equal(sent[0].data.sent, 41);
 assert.equal(sent[0].data.total, 90);
+
+// SHA-256 must work even when Flow.io is loaded over local HTTP, where the
+// browser deliberately does not expose crypto.subtle.
+const shaSource = portion(app, '    function remoteOtaSha256Hex(buffer) {',
+  '    async function remoteOtaFirmwareDigest(buffer) {');
+const shaContext = vm.createContext({});
+vm.runInContext(shaSource + '\nthis.hash=remoteOtaSha256Hex;', shaContext);
+assert.equal(shaContext.hash(new Uint8Array([0x61,0x62,0x63]).buffer),
+  'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+assert.equal(shaContext.hash(new Uint8Array().buffer),
+  'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855');
+vm.runInContext("pairedFlowioIp = '192.168.1.10'; this.trusted = trustedFlowioParent;", bridgeCtx);
+assert.equal(bridgeCtx.trusted(), true, 'paired Flow.io origin accepted');
+vm.runInContext("pairedFlowioIp = '192.168.1.11';", bridgeCtx);
+assert.equal(bridgeCtx.trusted(), false, 'unpaired web parent cannot flash remote ESP32');
+assert.match(app,/frame\.style\.display = 'none'/);
+assert.match(app,/if \(mode === 'nextion'\) panel\.appendChild\(fallback\)/);
+assert.match(app,/remoteDisplayReady\(\)/);
+assert.match(remote,/data\.command !== "upload-file"/);
+assert.match(remote,/event\.origin !== flowioRelayOrigin/);
 
 console.log('PASS: real-byte progress, peer-IP validation, origin/channel/source checks');
 console.log('PASS: embedded remote-to-parent telemetry without an HTTP request');

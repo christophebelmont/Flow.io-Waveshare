@@ -9,6 +9,22 @@ const flowioRelayArgs = new URLSearchParams(window.location.hash.slice(1));
 const flowioRelayChannel = flowioOtaEmbedded ? String(flowioRelayArgs.get("channel") || "") : "";
 const flowioRelayOrigin = flowioOtaEmbedded ? String(flowioRelayArgs.get("parent_origin") || "") : "";
 let remoteBootId = null;
+let pairedFlowioIp = '';
+let remoteAutoUploadStarted = false;
+
+// Only the Flow.io address authenticated by the RemoteDisplay UDP link may
+// trigger firmware upload via the cross-IP iframe bridge.
+function trustedFlowioParent() {
+  if (!pairedFlowioIp || !/^\d{1,3}(?:\.\d{1,3}){3}$/.test(pairedFlowioIp)) return false;
+  try {
+    const origin = new URL(flowioRelayOrigin);
+    return origin.protocol === 'http:' && origin.hostname === pairedFlowioIp &&
+      !origin.username && !origin.password && !origin.port &&
+      origin.origin === flowioRelayOrigin;
+  } catch (_) {
+    return false;
+  }
+}
 
 function relayRemoteOta(phase, sent, total) {
   if (!flowioOtaEmbedded || window.parent === window ||
@@ -25,6 +41,9 @@ function relayRemoteOta(phase, sent, total) {
     channel: flowioRelayChannel,
     mode: flowioOtaMode === "nextion" ? "nextion" : "firmware",
     phase,
+    // Older RemoteDisplay portals do not advertise this capability.
+    // Flow.io can then use its one-time, no-CORS legacy migration route.
+    auto_upload_v1: flowioOtaMode === "1",
     sent: Number(sent) || 0,
     total: Number(total) || 0
   }, origin.origin);
@@ -126,6 +145,7 @@ function applyCapabilities(meta) {
   const reportedBootId = Number(meta && meta.boot_id);
   remoteBootId = Number.isSafeInteger(reportedBootId) && reportedBootId > 0
     ? reportedBootId : null;
+  pairedFlowioIp = String((meta && meta.paired_flowio_ip) || '').trim();
   const profile = String((meta && (meta.profile || meta.profile_name)) || "").toLowerCase();
   ui.isDisplay = ui.product === "Flow Connect Display" ||
     profile.indexOf("flowconnectdisplay") >= 0 ||
@@ -369,6 +389,11 @@ async function loadAll() {
     status(flowioOtaMode === "nextion"
       ? "Mise à jour du Nextion relié au RemoteDisplay"
       : "Mise à jour du firmware distant");
+    if (flowioOtaMode === "1" && !trustedFlowioParent()) {
+      status("Connexion Flow.io non autorisée : IP UDP non appairée.");
+      relayRemoteOta("error");
+      return;
+    }
     relayRemoteOta("ready");
     return; // No Wi-Fi credentials fetch, scan, or WebSerial in OTA embed mode.
   }
@@ -405,7 +430,7 @@ async function saveWifi() {
 }
 
 function uploadFirmwareFile(options) {
-  const file = $(options.fileId).files[0];
+  const file = options.file || $(options.fileId).files[0];
   const statusNode = $(options.statusId);
   if (!file) {
     statusNode.textContent = "Sélectionnez un fichier " + options.extension + ".";
@@ -420,7 +445,7 @@ function uploadFirmwareFile(options) {
     statusNode.textContent = "Nom de TFT non standard. Utilisez FlowIO_Nextion_<MODELE>-<VERSION>.tft.";
     return;
   }
-  if (!window.confirm(options.confirmText)) return;
+  if (!options.skipConfirm && !window.confirm(options.confirmText)) return;
 
   const button = $(options.buttonId);
   const progress = $(options.progressId);
@@ -485,6 +510,34 @@ function uploadFirmwareFile(options) {
   };
   request.send(file);
 }
+
+// The only automatic OTA command accepted from the parent is a complete,
+// manifest-hashed ESP32 firmware that the parent browser preselected.
+// The remote device still POSTs it to its OWN HTTP endpoint, never to Flow.io.
+window.addEventListener("message", (event) => {
+  if (!flowioOtaEmbedded || flowioOtaMode !== "1" ||
+      remoteAutoUploadStarted || !trustedFlowioParent() ||
+      event.source !== window.parent || event.origin !== flowioRelayOrigin) return;
+  const data = event.data;
+  if (!data || data.protocol !== "flowio-remote-ota-v1" ||
+      data.channel !== flowioRelayChannel || data.mode !== "firmware" ||
+      data.command !== "upload-file" || !(data.bytes instanceof ArrayBuffer) ||
+      !/^FlowIO_RemoteDisplay_ESP32-\d+\.\d+\.\d+\.bin$/.test(String(data.filename || "")) ||
+      data.bytes.byteLength < 4096 || data.bytes.byteLength > 4194304) return;
+  remoteAutoUploadStarted = true;
+  const file = new File([data.bytes], data.filename, { type: "application/octet-stream" });
+  uploadFirmwareFile({
+    file,
+    skipConfirm: true, // Flow.io already requested explicit user confirmation.
+    fileId: "firmwareFile",
+    buttonId: "firmwareUpload",
+    progressId: "firmwareProgress",
+    statusId: "firmwareStatus",
+    extension: ".bin",
+    endpoint: "/api/system/firmware",
+    successText: "Firmware reçu et vérifié. Redémarrage de l’ESP..."
+  });
+});
 
 function uploadEspFirmware() {
   uploadFirmwareFile({

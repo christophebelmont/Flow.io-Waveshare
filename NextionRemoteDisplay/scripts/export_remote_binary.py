@@ -40,6 +40,35 @@ def export(target, source, env):
     from verify_release_manifests import verify_remote_manifest, verify_main_manifest
     verify_remote_manifest(root)
 
+    # After an integrated build, publish the classic ESP32 artifact beside the
+    # main OTA catalogue. The standalone RemoteDisplay manifest and its schema
+    # remain independent. A RemoteDisplay-only checkout has no main release.
+    main_bin = root / "binary"
+    if (main_bin / "release.json").is_file() and (main_bin / "manifest.json").is_file():
+        import runpy
+        catalog_bin = main_bin / name
+        staged = catalog_bin.with_name(name + ".tmp")
+        shutil.copyfile(final, staged)
+        staged.replace(catalog_bin)
+
+        class _CatalogEnv(dict):
+            def subst(self, key):
+                return {"$PROJECT_DIR": str(root), "$PIOENV": "remote-catalog-export"}.get(key, key)
+            def get(self, key, fallback=None):
+                return fallback
+            def AddPostAction(self, *args, **kwargs):
+                pass
+
+        exports = runpy.run_path(
+            str(root / "scripts" / "export_binaries.py"),
+            init_globals={"Import": lambda _name: None, "env": _CatalogEnv()},
+        )
+        exports["_update_manifest"]()
+        catalog = json.loads((main_bin / "manifest.json").read_text(encoding="utf-8"))
+        entries = catalog.get("artifacts", {}).get("remote-display", [])
+        if len(entries) != 1 or entries[0].get("sha256") != digest or entries[0].get("size") != final.stat().st_size:
+            raise RuntimeError("RemoteDisplay firmware missing from shared OTA catalogue")
+
     # Bare 'pio run' executes S3 -> Nextion -> RemoteDisplay. Enforce that
     # all OTA entries survive the complete three-target build. A standalone
     # RemoteDisplay build remains independent on a fresh checkout.

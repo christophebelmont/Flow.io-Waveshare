@@ -73,6 +73,45 @@ The CI pins the **single** `pioarduino==6.2.0` Core distribution, not a simultan
 installation of `platformio`, `pioarduino` and `pioarduino-core`. This prevents
 older Core packages from overriding the `pio` entry point in a shared penv.
 
+## Manifest-driven RemoteDisplay firmware OTA in Flow.io
+
+- The RemoteDisplay firmware line is **not rendered** when UDP RemoteDisplay is
+  disabled, disconnected or has no authenticated IPv4 address. A firmware file
+  present in a release manifest does not override this visibility rule.
+- The standalone RemoteDisplay package still has its own
+  `NextionRemoteDisplay/binary/manifest.json`, with SHA-256, size and classic
+  ESP32 target `esp32doit-devkit-v1`. Its schema is not merged with Flow.io's
+  A/B firmware + SPIFFS release.
+- Run `pio run -e all` for the integrated release. Once the remote ESP32 is
+  built, its exporter also copies the versioned RemoteDisplay `.bin` to the
+  root `binary/` catalogue and adds `artifacts["remote-display"]` to the
+  **root `binary/manifest.json`** (independent of `release.json`).
+  Publish the resulting root `binary/` files together to the update host.
+- A connected RemoteDisplay displays its ESP32 firmware version via a small
+  optional UDP v7 message, separately from the TFT version and physical model.
+  The OTA page selects the release automatically from the checked root
+  manifest, validates target, filename, size, source host and SHA-256, and
+  transfers bytes directly **browser → RemoteDisplay HTTP**.
+- The RemoteDisplay Web portal remains available for direct maintenance but
+  is not displayed inside the normal Flow.io firmware update flow. A hidden
+  same-origin iframe is used solely as an HTTP upload bridge, authorized by
+  the paired Flow.io source IP exposed by the remote device.
+- An existing RemoteDisplay running the older Web portal cannot yet receive
+  the automatic postMessage command. For this one-time migration, Flow.io
+  sends the already SHA-verified binary directly with a simple no-CORS HTTP
+  POST to the legacy upload endpoint. The old firmware cannot report upload
+  percentages; Flow.io shows indeterminate transfer progress and waits for
+  the **new** firmware version to be announced via authenticated UDP after
+  reboot. An opaque browser response is never mistaken for success.
+- The update HTTP server must allow browser cross-origin reads of the binary
+  from the Flow.io page (CORS `Access-Control-Allow-Origin` for the Flow.io
+  origin, or `*` for public release artifacts). Without CORS the automatic
+  download fails safely before transmitting firmware; the OTA page shows
+  a precise error rather than asking to choose an arbitrary file.
+- The Nextion `.tft` remains distinct: firmware selection is still bound
+  to the physically detected model and cannot be substituted with an ESP32
+  firmware image.
+
 ## Independent OTA manifests (mandatory verification)
 
 The main OTA UI requires `binary/manifest.json` with **Flow.io ESP32-S3

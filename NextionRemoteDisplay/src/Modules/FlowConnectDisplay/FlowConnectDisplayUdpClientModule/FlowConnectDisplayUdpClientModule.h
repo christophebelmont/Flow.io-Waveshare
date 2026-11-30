@@ -177,6 +177,7 @@ private:
     void handleLinkLost_();
     bool wifiConnected_() const;
     bool getNextionDisplayIdentity_(HmiDisplayIdentity* out);
+    bool getPairedFlowioIp_(char* out, size_t outLen) const;
     bool uploadNextionFirmware_(size_t imageSize, HmiFirmwareReadCallback read, void* readCtx);
     static void copyText_(char* out, size_t outLen, const char* in);
     static void nextionDebugCallback_(void* ctx, const char* kind, const uint8_t* data, uint8_t len);

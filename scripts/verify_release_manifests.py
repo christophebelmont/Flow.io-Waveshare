@@ -104,6 +104,22 @@ def verify_main_manifest(root: Path) -> None:
                f"wrong Nextion OTA fields for {filename}")
         _verify_file(binary, entry, filename)
 
+    # A fully integrated release may expose RemoteDisplay as an *additional*
+    # OTA target. It must never be treated as an S3 image or paired SPIFFS.
+    remote_catalog = manifest.get("artifacts", {}).get("remote-display", [])
+    if remote_catalog:
+        _check(isinstance(remote_catalog, list) and len(remote_catalog) == 1,
+               "expected exactly one RemoteDisplay release entry")
+        remote = remote_catalog[0]
+        name = str(remote.get("path", ""))
+        _check(name.startswith("FlowIO_RemoteDisplay_ESP32-") and name.endswith(".bin"),
+               "unexpected RemoteDisplay firmware filename")
+        _check(remote.get("target") == "remote-display"
+               and remote.get("kind") == "esp32-firmware"
+               and remote.get("route") == "/api/system/firmware",
+               "RemoteDisplay firmware must target the distant ESP32")
+        _verify_file(binary, remote, name)
+
     # Paired OTA has its own manifest. Keep that schema unchanged.
     release = _json(binary / "release.json")
     _check(release.get("version") == version and release.get("hardware") == "WaveshareESP32S3",

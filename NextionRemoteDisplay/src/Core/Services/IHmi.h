@@ -87,4 +87,6 @@ struct HmiService {
                                   size_t imageSize,
                                   HmiFirmwareReadCallback read,
                                   void* readCtx);
+    // IP of the Flow.io peer from the accepted UDP session (never unpaired).
+    bool (*getPairedFlowioIp)(void* ctx, char* out, size_t outLen);
 };
