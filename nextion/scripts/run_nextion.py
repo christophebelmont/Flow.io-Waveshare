@@ -3,7 +3,7 @@
 
 Use from the repository root:
   pio run -e nextion                 # ignored .pio/ output; refresh binary/ manifest
-  pio run -e nextion -t sync         # extract HMI candidates for review
+  pio run -e nextion -t sync         # import Editor changes into nxwright sources
   pio run -e nextion -t force        # bypass provenance and rebuild from sources
   pio run -e nextion -t manifest     # no compile: just TFT copy + manifest
 
@@ -11,7 +11,7 @@ Compiles NX4832K035_011 480x320 and exports all three model-specific V7 TFTs
 into binary/manifest.json on the DEV TEST branch. The 5/7-inch shared HMI and
 both TFTs are compiled independently by nxwright GitHub Actions and versioned
 under nextion/releases/7.0.0/, not rebuilt by this 3.5-inch command.
-Does NOT change tracked releases or sources, build ESP32/SPIFFS, or flash hardware.
+Only sync changes tracked sources; no mode builds ESP32/SPIFFS or flashes hardware.
 """
 from __future__ import annotations
 
@@ -331,52 +331,119 @@ def compile_nextion() -> None:
 
 
 def sync_editor() -> None:
-    """Extract both canonical HMIs for review; never replace editable sources."""
+    """Import Editor deltas with a three-way merge; fail closed on conflicts."""
     import check_editor_sync as guard
+    import tomllib
     nx = nxwright_path()
     folder = ROOT / ".pio" / "nextion-sync"
     folder.mkdir(parents=True, exist_ok=True)
-    session = Path(tempfile.mkdtemp(prefix="review-", dir=folder))
-    receipts = []
+    session = Path(tempfile.mkdtemp(prefix="import-", dir=folder))
+    print(f"[NEXTION sync] Backups and review files: {session}", flush=True)
+
+    def inventory(root):
+        return {p.relative_to(root).as_posix(): _sha(p)
+                for p in root.rglob("*") if p.is_file()}
+
+    plans = []
+    conflicts = []
     for model in guard.MODELS:
         source = ROOT / "nextion" / "tests" / model / VERSION / "source"
         hmi = RELEASE / f"FlowIO_Nextion_{model}-{VERSION}.HMI"
+        receipt = source.parent / "editor-sync.json"
         work = session / model
         work.mkdir()
         backup = work / hmi.name
         shutil.copy2(hmi, backup)
-        shutil.copytree(source, work / "original-source")
+        original = work / "original-source"
+        shutil.copytree(source, original)
+        if receipt.exists():
+            shutil.copy2(receipt, work / "original-receipt.json")
+        source_rev = guard.latest(ROOT, source.relative_to(ROOT).as_posix())
+        receipt_rev = guard.latest(ROOT, receipt.relative_to(ROOT).as_posix())
+        base_rev = source_rev
+        if receipt_rev:
+            p = subprocess.run(["git", "merge-base", "--is-ancestor",
+                                source_rev, receipt_rev], cwd=ROOT)
+            if p.returncode == 0:
+                base_rev = receipt_rev
+            elif p.returncode != 1:
+                raise RuntimeError("Cannot establish HMI baseline")
+        if not base_rev:
+            raise RuntimeError(f"No source baseline for {model}")
+        baseline_hmi = work / "baseline.HMI"
+        with baseline_hmi.open("wb") as stream:
+            subprocess.run(["git", "show", f"{base_rev}:{hmi.relative_to(ROOT).as_posix()}"],
+                           cwd=ROOT, stdout=stream, check=True)
+        baseline = work / "baseline"
         extracted = work / "extracted"
-        execute(str(nx), "extract", str(backup), str(extracted))
-        execute(str(nx), "check", str(extracted))
-        if _sha(hmi) != _sha(backup):
-            raise RuntimeError(f"HMI changed during extraction: {hmi}")
-        # A file-level inventory avoids dumping binary font/image diffs.
-        before = {p.relative_to(source).as_posix(): _sha(p)
-                  for p in source.rglob("*") if p.is_file()}
-        after = {p.relative_to(extracted).as_posix(): _sha(p)
-                 for p in extracted.rglob("*") if p.is_file()}
-        print(f"[NEXTION sync] {model}: {work}", flush=True)
+        for binary, destination in ((baseline_hmi, baseline), (backup, extracted)):
+            execute(str(nx), "extract", str(binary), str(destination))
+            execute(str(nx), "check", str(destination))
+        old_app = tomllib.loads((original / "app.toml").read_text(encoding="utf-8"))
+        new_app = tomllib.loads((extracted / "app.toml").read_text(encoding="utf-8"))
+        if any(old_app.get(k) != new_app.get(k) for k in ("screen", "rotation", "encoding")):
+            conflicts.append(f"{model}: screen/rotation/encoding changed")
+        before, after, local = map(inventory, (baseline, extracted, original))
+        candidate = work / "candidate"
+        shutil.copytree(original, candidate)
+        generated = {"pictures/picture-0003.png"} | {
+            f"pictures/picture-{i:04d}.png" for i in range(24, 64)}
         for name in sorted(before.keys() | after.keys()):
-            if before.get(name) != after.get(name):
-                state = "added" if name not in before else "removed" if name not in after else "changed"
-                print(f"  {state}: {name}")
-        print("Review extracted vs original-source; merge intentional Editor edits into the tracked source.")
-        print("Do not blindly replace generated graphics or renderer-controlled files.")
-        if os.getenv("FLOW_NEXTION_SYNC_ACCEPT") == "1":
-            # Explicit acknowledgement, not a proof of semantic equivalence.
-            # The user has reviewed and reconciled sources before this invocation.
-            receipt = source.parent / "editor-sync.json"
-            record = {"hmi_sha256": _sha(backup), "nxwright_commit": NXWRIGHT_COMMIT}
-            receipts.append((receipt, record, hmi))
-    for receipt, record, hmi in receipts:
-        if _sha(hmi) != record["hmi_sha256"]:
-            raise RuntimeError(f"HMI changed during review: {hmi}")
-    for receipt, record, hmi in receipts:
-        receipt.write_text(json.dumps(record, sort_keys=True) + "\n", encoding="utf-8")
-        print(f"[NEXTION sync] acknowledged: {receipt}; review and commit with HMI/source changes.")
-    print(f"[NEXTION sync] backups and extracted candidates: {session}")
-    print("After manual reconciliation, rerun with FLOW_NEXTION_SYNC_ACCEPT=1 to acknowledge the HMI.")
+            old, new, current = before.get(name), after.get(name), local.get(name)
+            if old == new:
+                continue
+            if model == MODEL and name in generated:
+                conflicts.append(f"{model}: generated picture {name}; update renderer first")
+                continue
+            if current == new:
+                continue
+            if current != old:
+                conflicts.append(f"{model}: concurrent source/HMI change in {name}")
+                continue
+            target = candidate / name
+            if new is None:
+                target.unlink()
+            else:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(extracted / name, target)
+            print(f"[NEXTION sync] {model}: import {name}", flush=True)
+        execute(str(nx), "check", str(candidate))
+        plans.append((source, hmi, receipt, work, candidate, local, _sha(backup)))
+    if conflicts:
+        raise RuntimeError("Import blocked; originals untouched. Review " + str(session)
+                           + "\n" + "\n".join(conflicts))
+    for source, hmi, receipt, work, candidate, local, digest in plans:
+        if inventory(source) != local or _sha(hmi) != digest:
+            raise RuntimeError(f"Concurrent edit during import: {source}")
+    applied = []
+    try:
+        for source, hmi, receipt, work, candidate, local, digest in plans:
+            applied.append((source, receipt, work))
+            desired = inventory(candidate)
+            for name in sorted(local.keys() | desired.keys()):
+                if local.get(name) == desired.get(name):
+                    continue
+                target = source / name
+                if name not in desired:
+                    target.unlink()
+                else:
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(candidate / name, target)
+            record = {"hmi_sha256": digest, "nxwright_commit": NXWRIGHT_COMMIT,
+                      "import_format": 1}
+            receipt.write_text(json.dumps(record, sort_keys=True) + "\n", encoding="utf-8")
+    except BaseException:
+        for source, receipt, work in reversed(applied):
+            shutil.rmtree(source)
+            shutil.copytree(work / "original-source", source)
+            old_receipt = work / "original-receipt.json"
+            if old_receipt.exists():
+                shutil.copy2(old_receipt, receipt)
+            else:
+                receipt.unlink(missing_ok=True)
+        raise
+    print("[NEXTION sync] Imported successfully. Review git diff, compile, then commit HMI, sources and receipts.")
+    print(f"[NEXTION sync] Backups retained: {session}")
 
 
 def main() -> None:
