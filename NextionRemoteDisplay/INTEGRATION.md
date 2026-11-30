@@ -391,12 +391,23 @@ validation, RemoteDisplay schedules a reboot; only a changed boot ID can
 confirm a reboot. The OTA of the connected Nextion uses its separate model-
 checked mechanism and is unaffected.
 
-**Bootstrap:** RemoteDisplay 0.7.2 does not support this new native pull
-endpoint. Install a 0.7.3-or-newer build **once** via USB or the existing local
-RemoteDisplay firmware upload form. Thereafter the direct OTA button in
-Flow.io can upgrade it without CORS or any additional HTTP server.
-If the firmware is too old, Flow.io explains the bootstrap requirement
-rather than hanging indefinitely at 0%.
+**0.7.2 migration with the existing release server unchanged:** The 0.7.2
+RemoteDisplay already accepts firmware bytes at `POST /api/system/firmware`
+and its paired iframe advertises `auto_upload_v1`. Its firmware cannot pull
+an HTTP URL itself. Flow.io instead offers the exact manifest-matched `.bin`
+as a normal browser download link (which does **not** require CORS). The user
+selects the downloaded file inside Flow.io; the **PC browser**, not either
+ESP32, checks its canonical filename, byte length and SHA-256 against the
+manifest. Flow.io then transfers the checked bytes to the existing 0.7.2
+iframe bridge (`upload-file`). The RemoteDisplay receives the HTTP POST in
+bounded 256-byte pieces and writes its inactive OTA partition. Real upload
+byte progress and post-reboot confirmation remain visible in Flow.io.
+No changes to the release host, no extra Web server, no S3 proxy and no USB
+cable are required. The only manual steps are downloading and selecting the
+firmware once. If the iframe bridge is unavailable, the UI refuses the
+automatic action and retains the local RemoteDisplay portal as an emergency
+recovery method. From 0.7.3 onward, the remote performs an automatic HTTP
+download with the new `pull-url` command.
 
 Tests:
 - `python3 NextionRemoteDisplay/scripts/tests/test_remote_pull_contract.py`
