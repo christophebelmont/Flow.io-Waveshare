@@ -5404,6 +5404,10 @@
             'Mise à jour TFT refusée ou interrompue ; vérifiez le modèle et la connexion.')
         };
         monitor.status.textContent = (monitor.mode === 'nextion' ? nextionLabels : labels)[phase];
+        if (phase === 'error' && monitor.mode === 'firmware' &&
+            typeof data.error === 'string' && data.error.length) {
+          monitor.status.textContent += ' · ' + data.error.slice(0, 120);
+        }
         if (phase === 'accepted' || phase === 'reconnect') {
           monitor.meter.value = Math.max(monitor.meter.value, 100);
           monitor.percent.textContent = tr('updates.remote.sent', '100 % transféré');
