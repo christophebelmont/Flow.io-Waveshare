@@ -881,6 +881,15 @@ def auto_nextion() -> None:
     # Legacy repositories require one successful reviewed import before the
     # pair can be trusted. Never forge a baseline from incompatible HMI/PNG.
     if any(mode in ("bootstrap", "hmi", "both") for mode in decisions.values()):
+        if "bootstrap" in decisions.values():
+            # A shallow checkout makes git log incorrectly report HEAD as the
+            # revision of every source/HMI file. Never infer a baseline from it.
+            import check_editor_sync as guard
+            if guard.git(ROOT, "rev-parse", "--is-shallow-repository") == "true":
+                raise RuntimeError(
+                    "Nextion first synchronization requires full Git history. "
+                    "Use a normal git clone or fetch the missing history "
+                    "(git fetch --unshallow) before running again.")
         print("[NEXTION auto] Importing Editor changes; conflicts stay protected.",
               flush=True)
         sync_editor()
