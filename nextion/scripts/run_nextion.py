@@ -12,7 +12,8 @@ caches and exports all three model-specific TFTs into binary/manifest.json.
 The HMI is the sole official source; nxwright source trees are derived from it.
 Normal builds never regenerate or replace native artwork from Python renderers.
 ChatGPT edits a staged HMI extraction and explicitly rebuilds a new official HMI.
-No mode flashes hardware or pushes Git commits.
+No mode flashes hardware. Successful local builds automatically commit and push
+only verified Nextion files to the current branch of the configured GitHub fork.
 """
 from __future__ import annotations
 

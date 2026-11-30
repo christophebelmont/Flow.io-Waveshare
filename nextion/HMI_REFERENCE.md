@@ -86,6 +86,38 @@ pages → promotion du nouveau HMI puis synchronisation des sources et du manife
 Le dossier de travail est conservé si une erreur survient. Il est supprimé
 uniquement après la validation complète.
 
+## Publication automatique sur GitHub
+
+**Chaque compilation locale réussie exécute la publication GitHub automatiquement.**
+Le HMI reste la référence : nxwright le décompose, contrôle les pages/images,
+compile les trois TFT, puis **après réussite uniquement** le système :
+
+1. Vérifie les empreintes des deux HMI, des sources dérivées et des trois TFT
+   contre le manifeste OTA et les reçus de synchronisation format 3.
+2. Prépare **seulement** les deux HMI, les deux dossiers de sources nxwright,
+   leurs reçus, les trois TFT versionnés, leurs copies binary/ et le manifeste.
+3. Crée un commit Git Nextion automatique et le pousse sur
+   **origin/<branche courante>** du dépôt stephdust/Flow.io-Waveshare.
+
+Le push n'utilise **jamais --force**, n'ajoute pas les modifications d'autres
+parties du dépôt et ne fonctionne pas lorsque origin vise le dépôt de Christophe.
+Le dépôt local doit avoir Git, un compte authentifié avec droits d'écriture
+et une branche active (par exemple dev). Sur les runners GitHub Actions,
+l'étape de push est volontairement désactivée : les jobs de test sont
+toujours en lecture seule et ne créent pas de boucle de commits.
+
+**Si l'envoi échoue :** le message [NEXTION ÉCHEC] indique si la cause est
+l'authentification, le réseau, un conflit avec la branche distante,
+une identité Git absente, un TFT invalide ou une erreur nxwright.
+Les fichiers HMI/TFT validés et le commit local sont préservés.
+Le retour PlatformIO est alors un échec de **publication**, même si
+la compilation locale est passée. Après avoir corrigé la cause, exécuter
+à nouveau pio run -e nextion : le système retente le push du commit local.
+
+Lorsque les fichiers n'ont pas changé et que le dernier commit Nextion
+est déjà en ligne, aucun commit ni accès réseau supplémentaire n'est effectué.
+En cas de besoin d'un diagnostic Python complet, utiliser NEXTION_DEBUG=1.
+
 ## Cas 3 — Aucun changement
 
 ```bash
@@ -115,8 +147,8 @@ La source d'origine n'est pas écrasée silencieusement.
   `.pio/nextion-output/<MODELE>/7.0.0/hmi-master-pages/`.
 - Vérification native des identifiants TFT 5″ et 7″ et des SHA-256 du manifeste.
 - Sauvegarde/restauration des fichiers suivis en cas d'échec de publication.
-- Aucune mise à jour OTA ni push GitHub automatique : contrôler les PNG,
-  les différences Git et tester sur les écrans physiques avant promotion.
+- Aucune mise à jour OTA directe : le commit/push GitHub intervient après validation ;
+  tester les TFT sur les écrans physiques avant déploiement OTA.
 
 **Commandes avancées :** `pio run -e nextion -t sync` utilise le même
 processus HMI-first ; `-t force` recalcule les TFT depuis les HMI de référence

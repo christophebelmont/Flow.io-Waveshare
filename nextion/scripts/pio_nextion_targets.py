@@ -37,7 +37,7 @@ env.AddCustomTarget(
     dependencies=None,
     actions=_invoke("compile"),
     title="Nextion HMI + TFT",
-    description="Treat official HMI as source of truth; extract, check, compile and export 3 native TFTs",
+    description="Compile 3 TFTs from official HMI, then auto-commit and push validated Nextion files to GitHub",
 )
 env.AddCustomTarget(
     name="manifest",
