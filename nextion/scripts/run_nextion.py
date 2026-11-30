@@ -2,15 +2,16 @@
 """Single PlatformIO Nextion pipeline: nxwright HMI/TFT or quick TFT manifest.
 
 Use from the repository root:
-  pio run -e nextion                 # auto sync both ways, build and validate
-  pio run -e nextion -t sync         # same automatic sync/build pipeline
+  pio run -e nextion                 # extract the official HMI, validate/build 3 TFTs
+  pio run -e nextion -t sync         # same HMI-authoritative pipeline
   pio run -e nextion -t force        # rebuild all three models, bypass provenance/cache
   pio run -e nextion -t manifest     # no compile: just TFT copy + manifest
 
 Builds two HMI source families (480x320 and 800x480) with independent verified
 caches and exports all three model-specific TFTs into binary/manifest.json.
-An explicitly verified receipt records the last paired HMI/source state.
-The automatic path never selects one side of an unverified graphic conflict.
+The HMI is the sole official source; nxwright source trees are derived from it.
+Normal builds never regenerate or replace native artwork from Python renderers.
+ChatGPT edits a staged HMI extraction and explicitly rebuilds a new official HMI.
 No mode flashes hardware or pushes Git commits.
 """
 from __future__ import annotations
@@ -1016,14 +1017,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=("compile", "manifest", "sync", "force"))
     args = parser.parse_args()
-    # One automatic, no-server path for normal PlatformIO builds and sync.
-    if args.mode in ("sync", "compile"):
-        auto_nextion()
-        return
-    if args.mode == "force":
-        print("[NEXTION] Explicit force: rebuild all three models; tracked HMI untouched.", flush=True)
-        cleanup_legacy_previews()
-        force_nextion()
+    # Official Editor HMI is the sole source of truth. No renderer may
+    # overwrite an extracted native picture during normal compilation.
+    if args.mode in ("sync", "compile", "force"):
+        import hmi_reference
+        hmi_reference.compile_from_hmi(force=args.mode == "force")
         return
     execute(sys.executable, str(ROOT / "nextion/scripts/check_editor_sync.py"))
     # Also clean old preview copies in manifest-only mode: no legacy PNG
