@@ -46,7 +46,7 @@ env.AddCustomTarget(
     dependencies=None,
     actions=_invoke("sync"),
     title="Nextion sync",
-    description="Import Editor HMI deltas into canonical sources with backups and conflict checks",
+    description="Import Editor changes, validate and publish all three model releases locally",
 )
 
 env.AddCustomTarget(
