@@ -290,6 +290,16 @@ def compile_from_hmi(*, force: bool = False,
                 nx, folder, model, editable=source,
                 must_sync=states[model] in ("hmi", "bootstrap"))
         _commit_success(candidates, folder)
+        # Keep the actual HMI-derived, per-page simulated PNGs for developers.
+        # These are ignored build artifacts, not replacement source artwork.
+        for model in MODEL_SET:
+            previews = folder / model / "previews"
+            destination = ROOT / ".pio/nextion-output" / model / VERSION / "hmi-master-pages"
+            if destination.exists():
+                shutil.rmtree(destination)
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copytree(previews, destination)
+            print(f"[NEXTION HMI] {model}: native previews at {destination}", flush=True)
     print("[NEXTION HMI] PASS: native HMI source -> verified nxwright -> "
           "three TFTs and manifest. No Git operation.", flush=True)
 
