@@ -21,7 +21,7 @@ FOOTER = {
     "bValid": (712, 393, 70, 54),
 }
 PAGES = {
-    "pageCfgMenu": {"label_width": 424, "value_x": 444, "value_width": 260,
+    "pageCfgMenu": {"label_width": 424, "value_x": 444, "value_width": 336,
                     "footer": {**FOOTER, "bReboot": (550, 393, 140, 54)}},
     "pageAlarms": {"label_width": 564, "value_x": 584, "value_width": 120,
                    "footer": {**FOOTER, "bHelp": (626, 393, 70, 54)}},
@@ -76,6 +76,8 @@ for page, layout in PAGES.items():
         assert btn["pic2"] == f"picture-{pressed:04}", (
             f"{page}/{btn_name}: incorrect 70x54 native footer texture"
         )
+    if page == "pageCfgMenu":
+        assert "  vis tBckGround,0\\n" in event, "Config backdrop shows empty rows"
     # Bottom border must be complete and stay within the physical panel,
     # independent of the legacy full-screen image crops.
 
@@ -91,7 +93,11 @@ for page, layout in PAGES.items():
                 f"{page}: unexpected layout for {name}: {box(components[name])}")
         for j, (name, bounds) in enumerate(cells):
             for other, other_box in cells[j + 1:]:
-                assert not intersects(bounds, other_box), (
+                # The Config browse hotspot intentionally overlays the final
+                # 76px of its value cell; no other overlap is permitted.
+                config_hotspot = (page == "pageCfgMenu" and name == f"tV{i}"
+                                  and other == f"bR{i}")
+                assert not intersects(bounds, other_box) or config_hotspot, (
                     f"{page}: {name} overlaps {other}")
         assert y + 54 <= 385, f"{page}: table collides with footer"
 

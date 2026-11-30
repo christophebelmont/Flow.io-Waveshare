@@ -101,6 +101,12 @@ def check_code_unchanged(legacy_source: Path, rebuilt_source: Path, output: Path
                 expected = expected.replace(pattern, replacement, 1)
 
             precise_replace(
+                "on pageCfgMenu.load:\n",
+                "on pageCfgMenu.load:\n"
+                "  // Only runtime-populated ConfigStore rows are visible.\n"
+                "  // The legacy picture bakes six empty rows into the background.\n"
+                "  vis tBckGround,0\n")
+            precise_replace(
                 "  vis bR5,0\n  vis jReboot,0",
                 "  vis bR5,0\n"
                 "  // Reboot is now a dedicated footer button, never a Home long-press.\n"

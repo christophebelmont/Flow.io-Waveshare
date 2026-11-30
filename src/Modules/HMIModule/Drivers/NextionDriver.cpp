@@ -726,11 +726,19 @@ bool NextionDriver::renderConfigMenu(const ConfigMenuView& view)
     // The full-row 7.0 menu is a 3.5-inch HMI layout feature, not a
     // generic version feature. The 5/7-inch shared HMI is also 7.0.0
     // but deliberately keeps its legacy 800x480 menu components/events.
+    // Shared 800x480 5/7-inch HMI: two-column rows, not 3.5-inch hotspots.
+    const bool wideConfigRows = versionDetected_ &&
+                                strcmp(displayVersion_, "7.0.0") == 0 &&
+                                identityDetected_ &&
+                                (strncmp(displayIdentity_.compatibility, "NX8048P050", 10U) == 0 ||
+                                 strncmp(displayIdentity_.compatibility, "NX8048P070", 10U) == 0);
     const bool fullRowMenu = versionDetected_ &&
                              strcmp(displayVersion_, "7.0.0") == 0 &&
                              identityDetected_ &&
                              strncmp(displayIdentity_.compatibility, "NX4832K035", 10U) == 0;
     (void)sendCmd_("vis tLoading,0");
+    if (wideConfigRows && !isAlarmPage())
+        (void)sendCmd_("vis tBckGround,0");
     (void)sendText_("tPath", view.breadcrumb);
     if (fullRowMenu)
         (void)sendCmdFmt_("vaCfgEdit.val=%u",
@@ -766,7 +774,7 @@ bool NextionDriver::renderConfigMenu(const ConfigMenuView& view)
                                 row.visible &&
                                 row.valueVisible &&
                                 row.widget == ConfigMenuWidget::Switch;
-        bool showValue = row.visible && row.valueVisible;
+        bool showValue = row.visible && (row.valueVisible || (wideConfigRows && !isAlarmPage()));
         bool showRowButton = row.visible &&
                              view.mode == ConfigMenuMode::Browse &&
                              row.valueVisible && (row.canEdit || row.canEnter);
@@ -815,7 +823,15 @@ bool NextionDriver::renderConfigMenu(const ConfigMenuView& view)
         char paddedLabel[64]{};
         snprintf(paddedLabel, sizeof(paddedLabel), " %s", row.label);
         (void)sendText_(leftObj, paddedLabel);
-        if (!row.valueVisible) continue;
+        if (!row.valueVisible) {
+            // Browsing folders still fill a complete row, without a value.
+            if (wideConfigRows && !isAlarmPage()) {
+                (void)sendCmdFmt_("tsw %s,0", rightObj);
+                (void)sendCmdFmt_("%s.val=0", rightObj);
+                (void)sendText_(rightObj, "");
+            }
+            continue;
+        }
 
         if (showSwitch) {
             const bool on = (strcmp(row.value, "ON") == 0);
@@ -845,6 +861,12 @@ bool NextionDriver::refreshConfigMenuValues(const ConfigMenuView& view)
     // The full-row 7.0 menu is a 3.5-inch HMI layout feature, not a
     // generic version feature. The 5/7-inch shared HMI is also 7.0.0
     // but deliberately keeps its legacy 800x480 menu components/events.
+    // Shared 800x480 5/7-inch HMI: two-column rows, not 3.5-inch hotspots.
+    const bool wideConfigRows = versionDetected_ &&
+                                strcmp(displayVersion_, "7.0.0") == 0 &&
+                                identityDetected_ &&
+                                (strncmp(displayIdentity_.compatibility, "NX8048P050", 10U) == 0 ||
+                                 strncmp(displayIdentity_.compatibility, "NX8048P070", 10U) == 0);
     const bool fullRowMenu = versionDetected_ &&
                              strcmp(displayVersion_, "7.0.0") == 0 &&
                              identityDetected_ &&
@@ -860,7 +882,7 @@ bool NextionDriver::refreshConfigMenuValues(const ConfigMenuView& view)
         const bool alarmRow = isAlarmRowKey_(row.key);
         const bool alarmCritical = alarmRow && row.visible && strcmp(row.value, "f") == 0;
         const bool alarmLatchOk = alarmRow && row.visible && strcmp(row.value, "o") == 0;
-        bool showValue = row.visible && row.valueVisible;
+        bool showValue = row.visible && (row.valueVisible || (wideConfigRows && !isAlarmPage()));
         bool showRowButton = row.visible &&
                              view.mode == ConfigMenuMode::Browse &&
                              row.valueVisible && (row.canEdit || row.canEnter);
@@ -906,6 +928,15 @@ bool NextionDriver::refreshConfigMenuValues(const ConfigMenuView& view)
             snprintf(rightObjHidden, sizeof(rightObjHidden), "tV%u", (unsigned)i);
             (void)sendCmdFmt_("vis %s,0", rightObjHidden);
             (void)sendCmdFmt_("tsw %s,0", rightObjHidden);
+            continue;
+        }
+        if (!row.valueVisible) {
+            char emptyRight[8]{};
+            snprintf(emptyRight, sizeof(emptyRight), "tV%u", (unsigned)i);
+            (void)sendCmdFmt_("vis %s,1", emptyRight);
+            (void)sendCmdFmt_("tsw %s,0", emptyRight);
+            (void)sendCmdFmt_("%s.val=0", emptyRight);
+            (void)sendText_(emptyRight, "");
             continue;
         }
 
