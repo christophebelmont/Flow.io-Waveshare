@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+"""Regression contracts: cached Nextion metadata is never OTA authorization.
+
+These checks are runnable on a host without hardware. Physical UART/OTA tests
+still have to be performed on the ESP32 and its attached Nextion.
+"""
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[3]
+CLIENT = ROOT / "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule"
+PORTAL = ROOT / "NextionRemoteDisplay/src/Modules/Network/WifiProvisioningModule/WifiProvisioningModule.cpp"
+
+
+class IdentityCacheContract(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.client = (CLIENT / "FlowConnectDisplayUdpClientModule.cpp").read_text(encoding="utf-8")
+        cls.header = (CLIENT / "FlowConnectDisplayUdpClientModule.h").read_text(encoding="utf-8")
+        cls.portal = PORTAL.read_text(encoding="utf-8")
+
+    def test_initial_cache_only_from_real_uart_identity(self):
+        self.assertIn('if (nextion_.hasDisplayIdentity()) rememberDetectedDisplayIdentity_();', self.client)
+        self.assertIn('store.putString("model", physical.model)', self.client)
+        self.assertIn('const HmiDisplayIdentity& physical = nextion_.displayIdentity();', self.client)
+        self.assertIn('parseNextionDisplayModel(model, parsed)', self.client)
+        for model in ("NX4832K035_011", "NX8048P050_011", "NX8048P070_011"):
+            self.assertIn(model, self.client)
+        self.assertIn('strcmp(cachedDisplayIdentity_.model, physical.model) != 0', self.client)
+
+    def test_sleep_or_reconnection_can_report_last_known_model(self):
+        self.assertIn('cachedDisplayIdentityKnown_ ? &cachedDisplayIdentity_ : nullptr', self.client)
+        self.assertIn('if (sendDisplayIdentity_()) identityReportPending_ = false;', self.client)
+        self.assertIn('if (linked_ && force) (void)sendDisplayIdentity_();', self.client)
+
+    def test_wake_forces_fresh_uart_identity_when_idle(self):
+        self.assertIn('if (event.type == HmiEventType::DisplayWake)', self.client)
+        self.assertIn('identityRefreshPending_ = true;', self.client)
+        self.assertIn('nextion_.detectDisplayIdentity(0U, forceIdentityCheck)', self.client)
+        self.assertIn('IdentityRecheckPeriodMs = 300000U', self.header)
+        self.assertIn('identityReportPending_ = true;', self.client)
+
+    def test_http_nextion_ota_always_uses_live_uart_identity(self):
+        start = self.client.index("bool FlowConnectDisplayUdpClientModule::getNextionDisplayIdentity_")
+        end = self.client.index("bool FlowConnectDisplayUdpClientModule::uploadNextionFirmware_", start)
+        preflight = self.client[start:end]
+        self.assertIn('nextion_.detectDisplayIdentity(700U, true)', preflight)
+        self.assertIn('return verified;', preflight)
+        self.assertIn('if (nextion_.isSleeping())', preflight)
+        self.assertNotIn('return cachedDisplayIdentityKnown_', preflight)
+        self.assertIn('getLocalDisplayIdentity(hmiSvc_->ctx, &physical)', self.portal)
+        self.assertIn('isNextionDisplayCompatible(physical, requestedModel)', self.portal)
+        self.assertIn('getLocalDisplayIdentity(hmiSvc_->ctx, &connectedDisplay)', self.portal)
+        self.assertIn('isNextionDisplayCompatible(connectedDisplay, targetModel)', self.portal)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

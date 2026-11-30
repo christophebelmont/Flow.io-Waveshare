@@ -7,6 +7,8 @@
 #include "Core/FirmwareVersion.h"
 
 #include <WiFi.h>
+#include <Preferences.h>
+#include "Modules/HMIModule/Drivers/NextionDisplayIdentity.h"
 #include <esp_system.h>
 #include <esp_wifi.h>
 
@@ -53,6 +55,7 @@ void FlowConnectDisplayUdpClientModule::loop()
 
 bool FlowConnectDisplayUdpClientModule::begin()
 {
+    if (!cachedDisplayIdentityLoaded_) loadCachedDisplayIdentity_();
     if (!nextion_.begin()) return false;
     if (!nextionReadyLogged_) {
         LOGI("FCD Nextion UART ready rx=%d tx=%d baud=%lu",
@@ -61,6 +64,8 @@ bool FlowConnectDisplayUdpClientModule::begin()
              (unsigned long)Board::SerialMap::hmiBaud());
         nextionReadyLogged_ = true;
         nextionProbeStartedMs_ = millis();
+        // Keep the first successful UART identification across sleep and reboot.
+        if (nextion_.hasDisplayIdentity()) rememberDetectedDisplayIdentity_();
     }
     if (nextion_.hasResponded() && !nextionDetectedLogged_) {
         LOGI("FCD Nextion detected on UART (sleeping=%u)", nextion_.isSleeping() ? 1U : 0U);
@@ -175,19 +180,32 @@ void FlowConnectDisplayUdpClientModule::tick(uint32_t nowMs)
         if (versionProbeSafe && !nextion_.hasDisplayVersion()) {
             probeNextionVersion_(nowMs);
         }
-        // The TFT version and physical model are independent UART probes.
-        // If a model query fails at boot but the version succeeds, retry the
-        // identity on a slow timer and report it as soon as it is known;
-        // otherwise the OTA selector could show "Unknown" until a 60s Hello.
-        if (versionProbeSafe && !nextion_.hasDisplayIdentity() &&
+        // Preserve the last known identity in sleep, but revalidate over
+        // UART after wake and occasionally while awake/idle. A cached identity
+        // is never sufficient for an OTA preflight.
+        const bool periodicIdentityCheck =
+            nextion_.hasDisplayIdentity() && lastIdentityVerifiedMs_ != 0U &&
+            (uint32_t)(nowMs - lastIdentityVerifiedMs_) >= IdentityRecheckPeriodMs;
+        const bool forceIdentityCheck = identityRefreshPending_ || periodicIdentityCheck;
+        if (versionProbeSafe &&
+            (!nextion_.hasDisplayIdentity() || forceIdentityCheck) &&
             (lastIdentityProbeMs_ == 0U ||
              (uint32_t)(nowMs - lastIdentityProbeMs_) >= IdentityProbeRetryMs)) {
             lastIdentityProbeMs_ = nowMs;
-            if (nextion_.detectDisplayIdentity()) {
-                const bool sent = sendDisplayIdentity_();
-                LOGI("FCD Nextion physical model detected and reported sent=%u",
-                     sent ? 1U : 0U);
+            if (nextion_.detectDisplayIdentity(0U, forceIdentityCheck)) {
+                rememberDetectedDisplayIdentity_();
+                identityRefreshPending_ = false;
+                identityReportPending_ = true;
+                LOGI("FCD Nextion physical identity confirmed model=%s",
+                     nextion_.displayIdentity().model);
+            } else if (forceIdentityCheck) {
+                // Keep the cached label for display; do not treat it as a
+                // verified physical model for an OTA request.
+                LOGW("FCD Nextion identity refresh failed; OTA requires live UART validation");
             }
+        }
+        if (identityReportPending_ && sendDisplayIdentity_()) {
+            identityReportPending_ = false;
         }
         if (versionProbeSafe && (uint32_t)(nowMs - lastHelloMs_) >= VersionRecheckPeriodMs) {
             sendHello_(nowMs, true);
@@ -218,17 +236,27 @@ bool FlowConnectDisplayUdpClientModule::getNextionDisplayIdentity_(HmiDisplayIde
 {
     if (!out || !nextionMutex_ ||
         xSemaphoreTake(nextionMutex_, pdMS_TO_TICKS(700)) != pdTRUE) return false;
-    if (!nextion_.hasDisplayIdentity() && nextion_.isSleeping()) {
-        // TFT upgrade requests must still work when the screen has slept.
-        if (nextion_.wakeFromSleep()) delay(100U);
+    // NEVER authorize an OTA from an NVS/RAM identity cache, even when it
+    // agrees with the manifest. Wake the panel only for this explicit OTA
+    // operation and read its physical model anew over UART.
+    bool ready = true;
+    if (nextion_.isSleeping()) {
+        ready = nextion_.wakeFromSleep();
+        if (ready) delay(100U);
     }
-    if (!nextion_.hasDisplayIdentity()) {
-        (void)nextion_.detectDisplayIdentity();
+    const bool verified = ready && nextion_.detectDisplayIdentity(700U, true);
+    if (verified) {
+        rememberDetectedDisplayIdentity_();
+        *out = nextion_.displayIdentity();
+        identityRefreshPending_ = false;
+        identityReportPending_ = true;
+    } else {
+        identityRefreshPending_ = true;
+        lastIdentityProbeMs_ = 0U;
+        LOGW("FCD Nextion OTA denied: fresh physical UART identity unavailable");
     }
-    const bool known = nextion_.hasDisplayIdentity();
-    if (known) *out = nextion_.displayIdentity();
     xSemaphoreGive(nextionMutex_);
-    return known;
+    return verified;
 }
 
 bool FlowConnectDisplayUdpClientModule::uploadNextionFirmware_(size_t imageSize,
@@ -316,15 +344,74 @@ void FlowConnectDisplayUdpClientModule::sendHello_(uint32_t nowMs, bool force)
 
 bool FlowConnectDisplayUdpClientModule::sendDisplayIdentity_()
 {
-    if (!linked_ || !nextion_.hasDisplayIdentity()) return false;
-    const HmiDisplayIdentity& identity = nextion_.displayIdentity();
-    if (!identity.model[0] || !identity.compatibility[0]) return false;
+    if (!linked_) return false;
+    // The local UART probe is authoritative if available. Otherwise the
+    // last-known identity keeps the OTA selector populated during sleep.
+    // The HTTP OTA service ALWAYS forces a separate live UART check.
+    const HmiDisplayIdentity* identity = nextion_.hasDisplayIdentity()
+        ? &nextion_.displayIdentity()
+        : (cachedDisplayIdentityKnown_ ? &cachedDisplayIdentity_ : nullptr);
+    if (!identity || !identity->model[0] || !identity->compatibility[0]) return false;
     HmiUdpDisplayIdentityPayload payload{};
-    strncpy(payload.model, identity.model, sizeof(payload.model) - 1U);
-    strncpy(payload.compatibility, identity.compatibility, sizeof(payload.compatibility) - 1U);
-    payload.deviceFirmwareVersion = identity.deviceFirmwareVersion;
-    payload.touchType = static_cast<uint8_t>(identity.touchType);
+    strncpy(payload.model, identity->model, sizeof(payload.model) - 1U);
+    strncpy(payload.compatibility, identity->compatibility, sizeof(payload.compatibility) - 1U);
+    payload.deviceFirmwareVersion = identity->deviceFirmwareVersion;
+    payload.touchType = static_cast<uint8_t>(identity->touchType);
     return sendPacket_(HmiUdpMsgType::DisplayIdentity, &payload, sizeof(payload));
+}
+
+// NVS holds a *hint* for the user interface, not OTA authorization. Persist
+// only an identity obtained through a successful physical UART query.
+void FlowConnectDisplayUdpClientModule::loadCachedDisplayIdentity_()
+{
+    cachedDisplayIdentityLoaded_ = true;
+    Preferences store;
+    if (!store.begin("fcd-nextion", true)) return;
+    char model[HMI_DISPLAY_MODEL_TEXT_MAX]{};
+    const size_t size = store.getString("model", model, sizeof(model));
+    store.end();
+    HmiDisplayIdentity parsed{};
+    if (size == 0U || size >= sizeof(model) ||
+        !parseNextionDisplayModel(model, parsed)) return;
+    const bool supported =
+        strcmp(parsed.compatibility, "NX4832K035_011") == 0 ||
+        strcmp(parsed.compatibility, "NX8048P050_011") == 0 ||
+        strcmp(parsed.compatibility, "NX8048P070_011") == 0;
+    if (!supported) return;
+    cachedDisplayIdentity_ = parsed;
+    cachedDisplayIdentityKnown_ = true;
+    LOGI("FCD restored cached Nextion model=%s (OTA still requires UART confirmation)",
+         parsed.model);
+}
+
+void FlowConnectDisplayUdpClientModule::rememberDetectedDisplayIdentity_()
+{
+    if (!nextion_.hasDisplayIdentity()) return;
+    const HmiDisplayIdentity& physical = nextion_.displayIdentity();
+    const bool supported =
+        strcmp(physical.compatibility, "NX4832K035_011") == 0 ||
+        strcmp(physical.compatibility, "NX8048P050_011") == 0 ||
+        strcmp(physical.compatibility, "NX8048P070_011") == 0;
+    if (!supported) return;
+    const bool changed = !cachedDisplayIdentityKnown_ ||
+        strcmp(cachedDisplayIdentity_.model, physical.model) != 0;
+    cachedDisplayIdentity_ = physical;
+    cachedDisplayIdentityKnown_ = true;
+    lastIdentityVerifiedMs_ = millis();
+    if (!changed) return;
+    Preferences store;
+    if (store.begin("fcd-nextion", false)) {
+        const size_t written = store.putString("model", physical.model);
+        if (written != strlen(physical.model)) {
+            LOGW("FCD Nextion NVS identity cache write failed");
+        }
+        store.end();
+    } else {
+        LOGW("FCD Nextion NVS identity cache unavailable");
+    }
+    identityReportPending_ = true;
+    LOGI("FCD physical Nextion model=%s compatibility=%s (cache refreshed)",
+         physical.model, physical.compatibility);
 }
 
 void FlowConnectDisplayUdpClientModule::probeNextionVersion_(uint32_t nowMs, bool force)
@@ -340,8 +427,8 @@ void FlowConnectDisplayUdpClientModule::probeNextionVersion_(uint32_t nowMs, boo
     if (!force && (uint32_t)(nowMs - lastVersionProbeMs_) < period) return;
     lastVersionProbeMs_ = nowMs;
     // Never flush the Nextion UART on every 1-second UDP Hello.
-    if (!nextion_.hasDisplayIdentity()) {
-        (void)nextion_.detectDisplayIdentity();
+    if (!nextion_.hasDisplayIdentity() && nextion_.detectDisplayIdentity()) {
+        rememberDetectedDisplayIdentity_();
     }
 
     if (nextion_.detectDisplayVersion(0U, force || hadVersion)) {
@@ -465,7 +552,7 @@ void FlowConnectDisplayUdpClientModule::handlePacket_(const HmiUdpHeader& header
                     LOGI("FCD linked to flow.io proto=%u fw=%u", (unsigned)welcome->protoVersion, (unsigned)welcome->flowFw);
                     // A newly accepted link gets its Nextion hardware identity
                     // immediately, without growing or changing the v7 Hello.
-                    (void)sendDisplayIdentity_();
+                    if (sendDisplayIdentity_()) identityReportPending_ = false;
                     if (!nextionSleeping) {
                         requestFullRefresh_("welcome");
                     }
@@ -761,6 +848,10 @@ void FlowConnectDisplayUdpClientModule::pollNextion_()
             continue;
         }
         if (event.type == HmiEventType::DisplayWake) {
+            // A sleeping display may have been physically replaced. Do not
+            // promote the cached model to a fresh identity without an UART probe.
+            identityRefreshPending_ = true;
+            lastIdentityProbeMs_ = 0U;
             lastHomeRefreshRequestMs_ = 0;
             setFlowConnectionVisible_(linked_, "nextion-wake", true);
             if (linked_) {

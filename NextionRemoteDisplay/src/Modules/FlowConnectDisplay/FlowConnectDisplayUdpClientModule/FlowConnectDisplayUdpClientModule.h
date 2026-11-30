@@ -54,6 +54,8 @@ private:
     static constexpr uint32_t PageProbePeriodMs = 5000U;
     static constexpr uint32_t VersionProbeRetryMs = 2000U;
     static constexpr uint32_t IdentityProbeRetryMs = 5000U;
+    // Infrequent, idle-only UART verification catches a physically replaced panel.
+    static constexpr uint32_t IdentityRecheckPeriodMs = 300000U;
     static constexpr uint32_t VersionRecheckPeriodMs = 60000U;
     static constexpr uint32_t ConfigRenderDelayMs = 120U;
     static constexpr uint32_t ConfigValuesDelayMs = 80U;
@@ -84,6 +86,11 @@ private:
     IPAddress flowIp_{};
     uint16_t flowPort_ = HMI_UDP_PORT;
     bool started_ = false;
+    bool cachedDisplayIdentityLoaded_ = false;
+    bool cachedDisplayIdentityKnown_ = false;
+    bool identityRefreshPending_ = false;
+    bool identityReportPending_ = false;
+    HmiDisplayIdentity cachedDisplayIdentity_{};
     bool nextionReadyLogged_ = false;
     bool nextionDetectedLogged_ = false;
     bool nextionProbeTimeoutLogged_ = false;
@@ -109,6 +116,7 @@ private:
     uint32_t lastPageProbeMs_ = 0;
     uint32_t lastVersionProbeMs_ = 0;
     uint32_t lastIdentityProbeMs_ = 0;
+    uint32_t lastIdentityVerifiedMs_ = 0;
     uint32_t discoveryStartedMs_ = 0;
     uint32_t nextionProbeStartedMs_ = 0;
     uint32_t nextionLastProbeMs_ = 0;
@@ -144,6 +152,8 @@ private:
 
     void sendHello_(uint32_t nowMs, bool force = false);
     bool sendDisplayIdentity_();
+    void loadCachedDisplayIdentity_();
+    void rememberDetectedDisplayIdentity_();
     void probeNextionPresence_(uint32_t nowMs);
     void probeNextionVersion_(uint32_t nowMs, bool force = false);
     void sendPing_(uint32_t nowMs, uint32_t periodMs = PingPeriodMs);
