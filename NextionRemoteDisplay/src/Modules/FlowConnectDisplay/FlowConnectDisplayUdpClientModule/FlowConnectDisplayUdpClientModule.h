@@ -7,6 +7,7 @@
 #include <WiFiUdp.h>
 
 #include "Core/Hmi/HmiUdpProtocol.h"
+#include "Core/Hmi/HmiUdpTiming.h"
 #include "Core/Module.h"
 #include "Core/NvsKeys.h"
 #include "Core/ServiceBinding.h"
@@ -35,15 +36,16 @@ public:
     void tick(uint32_t nowMs);
 
 private:
-    static constexpr uint32_t HelloPeriodMs = 1000U;
-    static constexpr uint32_t SleepHelloPeriodMs = 30000U;
-    static constexpr uint32_t PingPeriodMs = 2000U;
+    // Sleep applies only to Nextion UART/display traffic, never to the ESP32 link.
+    static constexpr uint32_t HelloPeriodMs = HmiUdpTiming::HelloPeriodMs;
+    static constexpr uint32_t SleepHelloPeriodMs = HmiUdpTiming::HelloPeriodMs;
+    static constexpr uint32_t PingPeriodMs = HmiUdpTiming::PingPeriodMs;
     // Small metadata datagram on pairing and every minute. No HTTP probing.
     static constexpr uint32_t FirmwareInfoPeriodMs = 60000U;
-    static constexpr uint32_t SleepPingPeriodMs = 30000U;
-    // Three missed 2 s heartbeats detect a dead link while allowing packet loss.
-    static constexpr uint32_t LinkTimeoutMs = 6000U;
-    static constexpr uint32_t SleepLinkTimeoutMs = 120000U;
+    static constexpr uint32_t SleepPingPeriodMs = HmiUdpTiming::PingPeriodMs;
+    // Four missed 1 s heartbeats; same lease on both ESP32s.
+    static constexpr uint32_t LinkTimeoutMs = HmiUdpTiming::LinkTimeoutMs;
+    static constexpr uint32_t SleepLinkTimeoutMs = HmiUdpTiming::LinkTimeoutMs;
     static constexpr uint32_t AckRetryMs = 150U;
     // Keep the same reliable packet pending until ACK or link loss. A finite
     // retry budget silently discarded user actions during transient outages.

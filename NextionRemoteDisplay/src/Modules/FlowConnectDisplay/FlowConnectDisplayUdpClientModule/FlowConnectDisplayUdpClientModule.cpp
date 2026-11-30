@@ -81,13 +81,22 @@ bool FlowConnectDisplayUdpClientModule::begin()
     }
     started_ = true;
     discoveryStartedMs_ = millis();
+    // Send discovery on the first tick, including after Wi-Fi reconnect.
+    lastHelloMs_ = discoveryStartedMs_ - HelloPeriodMs;
+    discoveryWarningLogged_ = false;
     LOGI("FCD UDP listening port=%u; broadcasting Hello", (unsigned)HMI_UDP_PORT);
     return true;
 }
 
 void FlowConnectDisplayUdpClientModule::tick(uint32_t nowMs)
 {
-    if (!nextionMutex_ || xSemaphoreTake(nextionMutex_, portMAX_DELAY) != pdTRUE) return;
+    if (!nextionMutex_) return;
+    // A Nextion TFT OTA holds the UART mutex for the full upload. Keep UDP
+    // Ping/Pong alive without accessing the UART or processing UI packets.
+    if (xSemaphoreTake(nextionMutex_, pdMS_TO_TICKS(20)) != pdTRUE) {
+        if (started_ && linked_ && wifiConnected_()) sendPing_(millis());
+        return;
+    }
     struct MutexRelease {
         SemaphoreHandle_t mutex;
         ~MutexRelease() { xSemaphoreGive(mutex); }
@@ -101,8 +110,16 @@ void FlowConnectDisplayUdpClientModule::tick(uint32_t nowMs)
     probeNextionPresence_(nowMs);
 
     if (!wifiConnected_()) {
-        linked_ = false;
-        if (!nextion_.isSleeping()) {
+        // The socket can stay bound to the old interface after Wi-Fi loss.
+        // Recreate it as soon as the network comes back.
+        if (started_) {
+            udp_.stop();
+            started_ = false;
+            LOGW("FCD UDP socket stopped because Wi-Fi is offline");
+        }
+        if (linked_) {
+            handleLinkLost_();
+        } else if (!nextion_.isSleeping()) {
             setFlowConnectionVisible_(false, "wifi-offline");
         }
         return;
@@ -1282,6 +1299,10 @@ void FlowConnectDisplayUdpClientModule::setFlowConnectionVisible_(bool visible, 
 void FlowConnectDisplayUdpClientModule::handleLinkLost_()
 {
     linked_ = false;
+    // Do not wait for the previous discovery timer, especially in sleep.
+    lastHelloMs_ = millis() - HelloPeriodMs;
+    discoveryStartedMs_ = millis();
+    discoveryWarningLogged_ = false;
     lastFirmwareInfoMs_ = 0U;
     // Retain the unacknowledged event and queued Nextion actions. Discovery
     // resumes automatically; the same sequence is retried after Welcome so

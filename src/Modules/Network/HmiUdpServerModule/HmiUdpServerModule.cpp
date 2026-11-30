@@ -47,6 +47,8 @@ bool HmiUdpServerModule::begin()
             started_ = false;
             LOGW("HMI UDP socket stopped because network is offline");
         }
+        // Do not retain a stale authenticated IP / OTA endpoint across network loss.
+        if (displayOnline_) markDisplayOffline_("network-offline", true);
         return false;
     }
     if (started_) return true;

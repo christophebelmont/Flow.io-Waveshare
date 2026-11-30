@@ -8,6 +8,7 @@
 #include "Core/SpiRamObject.h"
 
 #include "Core/Hmi/HmiUdpProtocol.h"
+#include "Core/Hmi/HmiUdpTiming.h"
 #include "Core/Module.h"
 #include "Core/NvsKeys.h"
 #include "Core/Services/Services.h"
@@ -63,11 +64,9 @@ private:
     static constexpr uint8_t HMI_UDP_OUT_QUEUE_SIZE = 12;
     static constexpr uint8_t HMI_UDP_OUT_PAYLOAD_MAX = 64;
     static constexpr size_t HMI_UDP_LARGE_PAYLOAD_MAX = HMI_UDP_MAX_PACKET - sizeof(HmiUdpHeader);
-    // Three missed 2 s heartbeats, matching Flow Connect Display's 6 s lease.
-    static constexpr uint32_t OfflineTimeoutMs = 6000U;
-    // Flow Connect Display may suspend heartbeats while its Nextion is asleep.
-    // Keep the remote ESP session visible through the existing sleep grace.
-    static constexpr uint32_t SleepOfflineTimeoutMs = 120000U;
+    // Nextion sleep does not suspend the ESP32 UDP heartbeat.
+    static constexpr uint32_t OfflineTimeoutMs = HmiUdpTiming::LinkTimeoutMs;
+    static constexpr uint32_t SleepOfflineTimeoutMs = HmiUdpTiming::LinkTimeoutMs;
     static constexpr uint32_t ReliableRetryMs = 150U;
     // Retry for the lifetime of the current session. UDP has no delivery
     // guarantee; a finite retry budget can permanently lose a UI snapshot.
