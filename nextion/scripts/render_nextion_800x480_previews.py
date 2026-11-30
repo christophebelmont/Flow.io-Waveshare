@@ -248,7 +248,15 @@ def check_code_unchanged(legacy_source: Path, rebuilt_source: Path, output: Path
     normalized = new.replace(icon_events, "").replace(new_load, old_load)
     normalized = normalized.replace(new_wifi, old_wifi)
     if normalized != old:
-        raise ValueError("Home code differs beyond the approved Wi-Fi RSSI change")
+        # Diagnostic only: do not weaken source-code or HMI event validation.
+        details = "".join(difflib.unified_diff(
+            old.splitlines(keepends=True),
+            normalized.splitlines(keepends=True),
+            fromfile="approved historical 6.0 Home",
+            tofile="current 7.0 Home with Wi-Fi-only rules normalized",
+        ))
+        raise ValueError("Home code differs beyond the approved Wi-Fi RSSI change\n"
+                         + details[:12000])
 
     report = {
         "checked_files": len(keys),
