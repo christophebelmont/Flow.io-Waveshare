@@ -5285,6 +5285,11 @@
           } else if (phase === 'verifying') {
             percent = 47;
             monitor.status.textContent = 'Vérification SHA-256 du firmware en PSRAM…';
+          } else if (phase === 'waiting_peer') {
+            percent = 47;
+            monitor.status.textContent =
+              'Firmware SHA-256 vérifié. Réauthentification UDP du RemoteDisplay (' +
+              remoteNextionIp + ') avant transfert HTTP…';
           } else if (phase === 'uploading') {
             percent = 50 + Math.floor(frac * 45);
             monitor.status.textContent =
@@ -5312,8 +5317,13 @@
         throw new Error('Délai de confirmation dépassé ; vérifier la version du RemoteDisplay');
       } catch (error) {
         if (remoteOtaMonitor !== monitor) return;
-        monitor.status.textContent = 'Migration interrompue : ' +
-          String(error && error.message || error);
+        const reason = String(error && error.message || error);
+        monitor.status.textContent = 'Mise à jour interrompue : ' +
+          (reason === 'udp_peer_reconnect_timeout'
+            ? 'liaison UDP non rétablie avec le RemoteDisplay initial après 15 s'
+            : reason === 'udp_peer_changed'
+              ? 'l’adresse IP du RemoteDisplay authentifié a changé ; transfert annulé'
+              : reason);
         monitor.close.disabled = false;
         monitor.finished = true;
       }

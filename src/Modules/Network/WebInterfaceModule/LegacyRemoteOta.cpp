@@ -83,15 +83,56 @@ bool parseSha(const char* hex, uint8_t sha[32]) {
     return true;
 }
 
-bool samePeer(const Job& job) {
+// The UDP lease is deliberately short (4 s) to reconnect a sleeping
+// Nextion quickly. A long release HTTP GET can briefly make the peer appear
+// offline even when it reconnects to the SAME authenticated IP. Distinguish
+// a missing lease from an actually different authenticated peer.
+enum class PeerState : uint8_t { Reconnecting, SameIp, DifferentIp };
+
+PeerState peerState(const Job& job) {
     if (!job.hmi || !job.hmi->getRemoteDisplayStatus ||
-        !job.hmi->getRemoteDisplayIp) return false;
+        !job.hmi->getRemoteDisplayIp) return PeerState::Reconnecting;
     bool enabled = false, connected = false;
     if (!job.hmi->getRemoteDisplayStatus(job.hmi->ctx, &enabled, &connected, nullptr) ||
-        !enabled || !connected) return false;
+        !enabled || !connected) return PeerState::Reconnecting;
     char ip[16]{};
-    return job.hmi->getRemoteDisplayIp(job.hmi->ctx, ip, sizeof(ip)) &&
-           strcmp(ip, job.peerIp) == 0;
+    if (!job.hmi->getRemoteDisplayIp(job.hmi->ctx, ip, sizeof(ip)))
+        return PeerState::Reconnecting;
+    return strcmp(ip, job.peerIp) == 0
+        ? PeerState::SameIp : PeerState::DifferentIp;
+}
+
+bool samePeer(const Job& job) {
+    return peerState(job) == PeerState::SameIp;
+}
+
+// Called ONLY in the OTA worker, once the full image has passed SHA-256
+// verification and BEFORE any byte is written to the remote ESP32. Never
+// change the destination IP, and never retry a partial Flash write.
+bool waitForOriginalPeer(const Job& job, const char*& failure) {
+    constexpr uint32_t ReauthWaitMs = 15000U;
+    constexpr uint32_t ReauthCheckMs = 250U;
+    PeerState stateNow = peerState(job);
+    if (stateNow == PeerState::SameIp) return true;
+    if (stateNow == PeerState::DifferentIp) {
+        failure = "udp_peer_changed";
+        return false;
+    }
+    state("waiting_peer", job.size, job.size);
+    const uint32_t startedAt = millis();
+    while ((uint32_t)(millis() - startedAt) < ReauthWaitMs) {
+        vTaskDelay(pdMS_TO_TICKS(ReauthCheckMs));
+        stateNow = peerState(job);
+        if (stateNow == PeerState::SameIp) {
+            return true;
+        }
+        if (stateNow == PeerState::DifferentIp) {
+            failure = "udp_peer_changed";
+            return false;
+        }
+    }
+    failure = "udp_peer_reconnect_timeout";
+    return false;
 }
 
 bool firmwareConfirmed(const Job& job) {
@@ -183,7 +224,7 @@ void perform(const Job& job) {
             failure = "release_sha256_mismatch";
             break;
         }
-        if (!samePeer(job)) { failure = "udp_peer_changed"; break; }
+        if (!waitForOriginalPeer(job, failure)) break;
         IPAddress target;
         if (!target.fromString(job.peerIp)) { failure = "remote_ip_invalid"; break; }
         WiFiClient remote;

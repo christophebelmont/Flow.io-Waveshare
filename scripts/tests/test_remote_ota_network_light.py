@@ -48,6 +48,40 @@ assert "strcmp(current, job.previousFirmwareVersion) == 0" in legacy
 assert "hmi->getRemoteDisplayFirmwareVersion(" in legacy
 assert "xTaskCreatePinnedToCore" in legacy
 
+# A 4-second UDP lease may momentarily expire during a long release GET.
+# A bounded worker-only wait accepts ONLY a reauthenticated SAME IP before
+# starting remote HTTP Flash; a distinct authenticated IP fails immediately.
+assert "enum class PeerState : uint8_t" in legacy
+assert "bool waitForOriginalPeer(const Job& job, const char*& failure)" in legacy
+assert "constexpr uint32_t ReauthWaitMs = 15000U;" in legacy
+assert "constexpr uint32_t ReauthCheckMs = 250U;" in legacy
+assert 'state("waiting_peer", job.size, job.size)' in legacy
+assert 'failure = "udp_peer_changed"' in legacy
+assert 'failure = "udp_peer_reconnect_timeout"' in legacy
+assert "if (!waitForOriginalPeer(job, failure)) break;" in legacy
+assert legacy.index("if (!waitForOriginalPeer(job, failure)) break;") < legacy.index("remote.connect(target, 80, 7000)")
+assert "phase === 'waiting_peer'" in controller
+assert "Réauthentification UDP du RemoteDisplay" in controller
+
+# Bounded pre-flash peer state machine: matching IP always succeeds,
+# a genuinely different authenticated IP always fails, and only a missing
+# UDP lease may recover within the grace window.
+def peer_wait(states):
+    for elapsed_ms, state in states:
+        if state == "different":
+            return "udp_peer_changed"
+        if state == "same":
+            return "ready"
+        if elapsed_ms >= 15000:
+            return "udp_peer_reconnect_timeout"
+    return "udp_peer_reconnect_timeout"
+
+assert peer_wait([(0, "missing"), (500, "missing"), (1500, "same")]) == "ready"
+assert peer_wait([(0, "same")]) == "ready"
+assert peer_wait([(0, "missing"), (500, "different"), (1500, "same")]) == "udp_peer_changed"
+assert peer_wait([(0, "missing"), (15000, "missing")]) == "udp_peer_reconnect_timeout"
+
+
 # Same semantic version != new firmware. In particular, before the remote
 # reconnects, its old authenticated FirmwareInfo must not mark OTA as done.
 def confirms_new_firmware(current: str, previous: str, target: str) -> bool:

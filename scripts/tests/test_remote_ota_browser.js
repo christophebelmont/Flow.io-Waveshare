@@ -176,6 +176,7 @@ const calls=[];
 const states=[
   {ok:true,stage:'downloading',sent:512,total:4096},
   {ok:true,stage:'verifying',sent:4096,total:4096},
+  {ok:true,stage:'waiting_peer',sent:4096,total:4096},
   {ok:true,stage:'uploading',sent:2048,total:4096},
   {ok:true,stage:'confirming',sent:4096,total:4096},
   {ok:true,stage:'done',sent:4096,total:4096}
@@ -219,7 +220,7 @@ vm.runInContext(automatic+'\nthis.startLegacy=startLegacyRemoteFirmwareTransfer;
   assert.equal(calls[0].options.body.get('filename'),release.artifact.path);
   assert.equal(calls[0].options.body.get('sha256'),release.artifact.sha256);
   assert.equal(calls[0].options.body.get('size'),String(release.artifact.size));
-  assert.equal(calls.length,6,'one start, five same-origin state reads');
+  assert.equal(calls.length,7,'one start, six same-origin state reads including peer reauthentication');
   assert.equal(relay.meter.value,100,'100% only after confirmed firmware');
   assert.equal(relay.finished,true);
   assert.match(relay.status.textContent,/confirmé par UDP/);
@@ -257,6 +258,8 @@ vm.runInContext(automatic+'\nthis.startLegacy=startLegacyRemoteFirmwareTransfer;
 
 assert.match(app,/if \(!monitor\.pullSupported\)\s*\{[\s\S]*?void startLegacyRemoteFirmwareTransfer\(monitor\)/);
 assert.match(app,/command: 'pull-url'/);
+assert.match(app,/phase === 'waiting_peer'/);
+assert.match(app,/udp_peer_reconnect_timeout/);
 assert.doesNotMatch(app,/fetch\(release\.url/);
 assert.doesNotMatch(app,/command: 'upload-file'/);
 assert.doesNotMatch(app,/function installLegacyRemoteFirmware/);
