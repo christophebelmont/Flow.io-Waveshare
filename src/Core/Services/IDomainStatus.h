@@ -14,7 +14,8 @@ enum class DomainSlotRuntimeState : uint8_t {
     Sleeping = 0,
     Active,
     ManuallyDisabled,
-    Error
+    Error,
+    Hidden
 };
 
 enum class DomainSlotStatusReason : uint8_t {
@@ -31,7 +32,9 @@ enum class DomainSlotStatusReason : uint8_t {
     NoValidValue,
     PoolDeviceBlocked,
     ReadFailed,
-    BindingResolutionFailed
+    BindingResolutionFailed,
+    WaitingForCirculation,
+    ProgramPaused
 };
 
 struct DomainSlotStatus {
@@ -59,6 +62,7 @@ struct DomainStatusSummary {
     uint16_t manuallyDisabled = 0U;
     uint16_t sleeping = 0U;
     uint16_t error = 0U;
+    uint16_t hidden = 0U;
 };
 
 struct DomainStatusService {
@@ -76,6 +80,7 @@ constexpr const char* domainSlotRuntimeStateName(DomainSlotRuntimeState state)
         case DomainSlotRuntimeState::Active: return "active";
         case DomainSlotRuntimeState::ManuallyDisabled: return "manually_disabled";
         case DomainSlotRuntimeState::Error: return "error";
+        case DomainSlotRuntimeState::Hidden: return "hidden";
     }
     return "sleeping";
 }
@@ -97,6 +102,8 @@ constexpr const char* domainSlotStatusReasonName(DomainSlotStatusReason reason)
         case DomainSlotStatusReason::PoolDeviceBlocked: return "pool_device_blocked";
         case DomainSlotStatusReason::BindingResolutionFailed: return "binding_resolution_failed";
         case DomainSlotStatusReason::ReadFailed: return "read_failed";
+        case DomainSlotStatusReason::WaitingForCirculation: return "waiting_for_circulation";
+        case DomainSlotStatusReason::ProgramPaused: return "program_paused";
     }
     return "unknown";
 }

@@ -131,7 +131,7 @@ L'écran tactile [Nextion](https://nextion.tech/) peut être installé dans le l
 
 ### Compilation des trois projets avec PlatformIO
 
-Depuis la racine du dépôt, `pio run` exécute **successivement** les trois environnements indépendants :
+Depuis la racine du dépôt, `pio run` compile uniquement le firmware Waveshare et son SPIFFS. Les trois environnements restent accessibles séparément :
 `Flowio-waveshare-esp32-s3` (firmware + SPIFFS),
 `nextion` (HMI/TFT) et `NextionRemoteDisplay` (ESP32 classique).
 
@@ -216,7 +216,7 @@ Pour la construction matérielle, l'installation, la compilation, la cartographi
 The remote Nextion companion is now developed in this repository under
 [`NextionRemoteDisplay/`](NextionRemoteDisplay/INTEGRATION.md). Build its
 independent ESP32 DevKit V1 image with `pio run -e NextionRemoteDisplay`.
-The ESP32-S3 Flow.io and native `nextion` environments stay separate; bare `pio run` selects all three.
+The ESP32-S3 Flow.io and native `nextion` environments stay separate; bare `pio run` selects only Waveshare.
 Shared HMI UDP framing, command IDs and model detection live in `shared/hmi/`;
 this is a single code source compiled for both chips. The ESP32 firmware and
 its SHA-256 manifest are exported only into `NextionRemoteDisplay/binary/`.

@@ -114,6 +114,7 @@ public:
     const char* derivedValueName(uint8_t slot) const;
     const char* endpointLabel(IoId id) const;
     bool waterTempPublicationAllowed_(IoId ioId) const;
+    IoPublicationStatus publicationStatus_(IoId ioId) const;
     void refreshWaterTempPublicationGate_(uint32_t nowMs);
     bool buildInputSnapshot(char* out, size_t len, uint32_t& maxTsOut) const;
     bool buildOutputSnapshot(char* out, size_t len, uint32_t& maxTsOut) const;
@@ -182,6 +183,7 @@ private:
     IoStatus ioIdAt_(uint8_t index, IoId* outId) const;
     IoStatus ioMeta_(IoId id, IoEndpointMeta* outMeta) const;
     IoStatus ioRuntimeStatus_(IoId id, IoRuntimeStatus* outStatus) const;
+    IoStatus ioAcquisitionRuntimeStatus_(IoId id, IoRuntimeStatus* outStatus) const;
     IoStatus ioBindingPortStatus_(PhysicalPortId portId, IoRuntimeStatus* outStatus) const;
     IoStatus ioReadValue_(IoId id, IoValue* outValue) const;
     IoStatus ioReadDigital_(IoId id, uint8_t* outOn, uint32_t* outTsMs, IoSeq* outSeq) const;

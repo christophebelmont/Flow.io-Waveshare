@@ -331,6 +331,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=("compile", "manifest"))
     args = parser.parse_args()
+    # Check committed/working-tree Editor HMI provenance BEFORE cache or manifest.
+    # Never overwrite an Editor change using older nxwright sources.
+    execute(sys.executable, str(ROOT / "nextion/scripts/check_editor_sync.py"))
     # Also clean old preview copies in manifest-only mode: no legacy PNG
     # should remain in binary/ after either PlatformIO Nextion target.
     cleanup_legacy_previews()

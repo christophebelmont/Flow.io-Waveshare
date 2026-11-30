@@ -443,15 +443,17 @@ def _export_nextion_release():
         dst = _binary_dir() / src.name
         # Writing to a temp file prevents a manifest from pointing to a
         # partially copied TFT. A copy failure is a build failure.
-        temp = dst.with_name(dst.name + ".nextion-tmp")
-        try:
-            shutil.copy2(src, temp)
-            temp.replace(dst)
-        finally:
-            temp.unlink(missing_ok=True)
-        if _sha256(dst) != _sha256(src):
+        source_hash = _sha256(src)
+        if not dst.is_file() or _sha256(dst) != source_hash:
+            temp = dst.with_name(dst.name + ".nextion-tmp")
+            try:
+                shutil.copy2(src, temp)
+                temp.replace(dst)
+            finally:
+                temp.unlink(missing_ok=True)
+        if _sha256(dst) != source_hash:
             raise RuntimeError(f"Nextion TFT SHA mismatch: {src.name}")
-        print(f"[export_binaries] copied {src.name} -> {dst.relative_to(_project_dir())}")
+        print(f"[export_binaries] verified {src.name} -> {dst.relative_to(_project_dir())}")
     _update_manifest()
 
 
@@ -501,11 +503,9 @@ def _export_program_bin(source, target, env):
         _copy_if_exists(build_dir / "firmware.bin", f"flowios3-{fw_version}.bin")
         _write_release_package(fw_version)
         _assert_complete_release(fw_version)
-        # No HMI/TFT compilation here. Reuse checked-in TFTs only if missing.
-        # This keeps the OTA manifest usable after 'pio run -e Flowio...' alone.
-        _ensure_missing_nextion_tfts()
-        _update_manifest()
-        # The independent [env:nextion] may publish a newer locally compiled TFT.
+        # A standalone firmware build still needs a complete, verified
+        # three-model Nextion manifest; never rebuild Nextion as a side effect.
+        _export_nextion_release()
 
 
 def _export_spiffs_bin(source, target, env):
@@ -525,7 +525,11 @@ env.AddPostAction("$BUILD_DIR/${PROGNAME}.bin", _export_program_bin)
 # has both images before the release ZIP export runs.
 if env.subst("$PIOENV") == _WAVESHARE_ENV:
     release_filesystem = env.DataToBin("$BUILD_DIR/spiffs", "$PROJECT_DATA_DIR")
-    # Rebuild the filesystem only when the staged content actually changes.\n    # Also detect deletions, which file-level timestamp dependencies can miss.\n    content_hash = env.get("FLOW_SPIFFS_CONTENT_SHA256")\n    if not content_hash:\n        raise RuntimeError("SPIFFS staging signature missing")\n    env.Depends(release_filesystem, env.Value(content_hash))
+    # Rebuild SPIFFS when its staged bytes change, including deletions.
+    content_hash = env.get("FLOW_SPIFFS_CONTENT_SHA256")
+    if not content_hash:
+        raise RuntimeError("SPIFFS staging signature missing")
+    env.Depends(release_filesystem, env.Value(content_hash))
     env.Depends("$BUILD_DIR/${PROGNAME}.bin", release_filesystem)
 
 env.AddPostAction("$BUILD_DIR/spiffs.bin", _export_spiffs_bin)

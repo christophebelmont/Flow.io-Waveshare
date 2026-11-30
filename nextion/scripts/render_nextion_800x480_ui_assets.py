@@ -152,40 +152,109 @@ def native_table_background(wallpaper: Image.Image, left_edge: int,
     return base
 
 
-def footer_skin(wallpaper: Image.Image, x: int,
+
+def footer_skin(wallpaper: Image.Image, x: int, name: str,
                 pressed: bool = False) -> Image.Image:
-    """One precisely 70x54 native button picture, with a complete border.
+    """Precompose a glass-like square button over its *real* wallpaper crop.
 
-    The Nextion image-button (sta=2) draws the source bitmap from its own
-    (0,0), NOT from the full-screen coordinate of the component. A full-screen
-    button picture therefore showed only a black square on the real device.
-    Each button gets its own normal/pressed picture, cropped from the ACTUAL
-    pool wallpaper at the exact component coordinate, then decorated with a
-    full anti-aliased rounded border. No U-shaped clipped historical border.
+    Nextion RGB picture buttons do not blend PNG alpha. To achieve a visibly
+    transparent center we precompose the artwork with the exact underlying
+    pixel positions, rather than drawing a solid dark rectangle.
+    Every symbol is vector-drawn with Pillow: no host-dependent font glyphs.
     """
-    base = wallpaper.crop((x, 393, x + 70, 447)).convert("RGB")
+    w, h = 70, 75
     scale = 4
-    image = base.resize((70 * scale, 54 * scale), Image.Resampling.BICUBIC)
-    overlay = Image.new("RGBA", image.size, (0, 0, 0, 0))
-    draw = ImageDraw.Draw(overlay, "RGBA")
-    frame = (3*scale,2*scale, (70-4)*scale,(54-3)*scale)
-    fill = (14, 111, 178, 225) if pressed else (5, 48, 101, 225)
-    border = (184, 255, 255, 255) if pressed else (221, 246, 255, 255)
-    draw.rounded_rectangle(frame, radius=12*scale, fill=fill,
-                           outline=border, width=2*scale)
-    draw.arc((8*scale,6*scale,62*scale,47*scale), 198, 332,
-             fill=(237,255,255,80), width=scale)
-    return Image.alpha_composite(image.convert("RGBA"), overlay).convert(
-        "RGB").resize((70,54), Image.Resampling.LANCZOS)
+    image = wallpaper.crop((x, 393, x+w, 393+h)).convert("RGB")
+    image = image.resize((w*scale, h*scale), Image.Resampling.BICUBIC).convert("RGBA")
+    frame = (3*scale, 2*scale, (w-4)*scale, (h-3)*scale)
 
+    # Glow only outside the frame; no opaque background in the button center.
+    glow = Image.new("RGBA", image.size, (0, 0, 0, 0))
+    gd = ImageDraw.Draw(glow)
+    gd.rounded_rectangle(frame, radius=9*scale,
+                         outline=(20, 244, 255, 225 if pressed else 100),
+                         width=5*scale)
+    glow = glow.filter(ImageFilter.GaussianBlur(2.2*scale))
+    image = Image.alpha_composite(image, glow)
+
+    glass = Image.new("RGBA", image.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(glass)
+    d.rounded_rectangle(frame, radius=9*scale,
+                        fill=(0, 115, 185, 35 if pressed else 5),
+                        outline=(93, 231, 255, 255 if pressed else 230),
+                        width=3*scale)
+    d.rounded_rectangle((5*scale, 4*scale, (w-6)*scale, (h-5)*scale),
+                        radius=7*scale, outline=(238, 255, 255, 230),
+                        width=scale)
+    # No decorative top-left glass arc: preserve only the full button borders.
+    image = Image.alpha_composite(image, glass)
+
+    # Icon-only, centered and bold enough to read on 800x480 physical panels.
+    glyph = Image.new("RGBA", (w*scale, 54*scale), (0, 0, 0, 0))
+    d = ImageDraw.Draw(glyph)
+    xy = lambda points: [(int(px*scale), int(py*scale)) for px, py in points]
+    color = (245, 255, 255, 255) if pressed else (217, 248, 255, 255)
+    stroke = 3*scale
+    if name == "bHome":
+        d.line(xy([(20,26),(35,13),(50,26)]), fill=color, width=stroke, joint="curve")
+        d.line(xy([(24,25),(24,40),(46,40),(46,25)]), fill=color, width=stroke, joint="curve")
+        d.line(xy([(32,40),(32,30),(38,30),(38,40)]), fill=color, width=2*scale)
+    elif name == "bBack":
+        d.line(xy([(40,16),(28,27),(40,38)]), fill=color, width=stroke, joint="curve")
+        d.line(xy([(28,27),(50,27)]), fill=color, width=stroke, joint="curve")
+    elif name in ("bPrev", "bNext"):
+        for dx in (-5, 6):
+            if name == "bPrev":
+                points=[(39+dx,16),(29+dx,27),(39+dx,38)]
+            else:
+                points=[(31+dx,16),(41+dx,27),(31+dx,38)]
+            d.line(xy(points), fill=color, width=stroke, joint="curve")
+    elif name == "bValid":
+        d.line(xy([(21,27),(31,37),(50,17)]), fill=color, width=4*scale, joint="curve")
+    elif name == "bHelp":
+        d.ellipse((25*scale,16*scale,45*scale,38*scale),
+                  outline=color, width=2*scale)
+        d.arc((31*scale,20*scale,40*scale,29*scale),
+              198, 355, fill=color, width=2*scale)
+        d.line(xy([(36,29),(36,32)]),fill=color,width=2*scale)
+        d.ellipse((35*scale,34*scale,37*scale,36*scale),fill=color)
+    elif name == "bReboot":
+        # Approved power-only symbol: no restart arrow and no text.
+        # Build a smooth open ring with rounded ends; leave a clean gap
+        # at the top for the isolated vertical power stroke.
+        center_x, center_y, radius = 35, 29, 15
+        angles = range(315, 586, 3)  # from upper right, via bottom, to upper left
+        ring = [(center_x + radius*math.cos(math.radians(deg)),
+                 center_y + radius*math.sin(math.radians(deg)))
+                for deg in angles]
+        d.line(xy(ring), fill=color, width=4*scale, joint="curve")
+        for px, py in (ring[0], ring[-1]):
+            d.ellipse(((px-2)*scale, (py-2)*scale,
+                       (px+2)*scale, (py+2)*scale), fill=color)
+        d.line(xy([(35,11),(35,29)]), fill=color, width=4*scale)
+        d.ellipse((33*scale, 9*scale, 37*scale, 13*scale), fill=color)
+        d.ellipse((33*scale, 27*scale, 37*scale, 31*scale), fill=color)
+    else:
+        raise ValueError(f"Unknown footer icon: {name}")
+
+    # Center the original icons inside the 70x75 glass frame.
+    glyph_centered = Image.new("RGBA", image.size, (0, 0, 0, 0))
+    glyph_centered.alpha_composite(glyph, (0, 10*scale))
+    glyph = glyph_centered
+    halo = glyph.filter(ImageFilter.GaussianBlur(1.0*scale))
+    halo.putalpha(halo.getchannel("A").point(lambda v: v//3))
+    image = Image.alpha_composite(image, halo)
+    image = Image.alpha_composite(image, glyph)
+    return image.convert("RGB").resize((w,h), Image.Resampling.LANCZOS)
 
 FOOTER_BUTTON_X = {
     "bHome":18, "bBack":102, "bPrev":266, "bNext":464,
-    "bHelp":626, "bValid":712,
+    "bHelp":626, "bValid":712, "bReboot":626,
 }
 FOOTER_PICTURE_IDS = {
     "bHome":(22,23), "bBack":(24,25), "bPrev":(26,27),
     "bNext":(28,29), "bHelp":(30,31), "bValid":(32,33),
+    "bReboot":(34,35),
 }
 
 
@@ -211,8 +280,8 @@ def build(source: Path, preview: Path | None) -> None:
     }
     for name, x in FOOTER_BUTTON_X.items():
         normal, pressed = FOOTER_PICTURE_IDS[name]
-        files[f"picture-{normal:04}.png"] = footer_skin(wallpaper, x, False)
-        files[f"picture-{pressed:04}.png"] = footer_skin(wallpaper, x, True)
+        files[f"picture-{normal:04}.png"] = footer_skin(wallpaper, x, name, False)
+        files[f"picture-{pressed:04}.png"] = footer_skin(wallpaper, x, name, True)
     for name,picture in files.items():
         path=pictures/name
         picture.save(path,format="PNG",optimize=True)
@@ -229,10 +298,16 @@ def build(source: Path, preview: Path | None) -> None:
             background=files["picture-0020.png" if model=="config" else "picture-0021.png"]
             full.paste(background,(18,47))
             full.save(preview/f"{model}-full-width-browse-rows-source-composite.png")
-        footer_preview = wallpaper.copy()
-        for name, x in FOOTER_BUTTON_X.items():
-            first = FOOTER_PICTURE_IDS[name][0]
-            footer_preview.paste(files[f"picture-{first:04}.png"],(x,393))
+        for page in ("config", "alarms"):
+            footer_preview = wallpaper.copy()
+            for name, x in FOOTER_BUTTON_X.items():
+                # Help has no action on Alerts; keep numbered image resources
+                # to avoid shifting the native picture IDs used elsewhere.
+                if name == "bHelp" or (page == "alarms" and name == "bReboot"):
+                    continue
+                first = FOOTER_PICTURE_IDS[name][0]
+                footer_preview.paste(files[f"picture-{first:04}.png"],(x,393))
+            footer_preview.save(preview/f"footer-transparent-{page}.png")
         footer_preview.save(preview/"footer-native-all-borders-complete.png")
 
 

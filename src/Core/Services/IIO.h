@@ -121,7 +121,8 @@ enum IoRuntimeState : uint8_t {
     IO_RUNTIME_SLEEPING = 0,
     IO_RUNTIME_ACTIVE = 1,
     IO_RUNTIME_MANUALLY_DISABLED = 2,
-    IO_RUNTIME_ERROR = 3
+    IO_RUNTIME_ERROR = 3,
+    IO_RUNTIME_HIDDEN = 4
 };
 
 /** Cause associated with IoRuntimeStatus::state. */
@@ -134,7 +135,22 @@ enum IoRuntimeReason : uint8_t {
     IO_RUNTIME_REASON_HARDWARE_NOT_DETECTED = 5,
     IO_RUNTIME_REASON_DRIVER_INIT_FAILED = 6,
     IO_RUNTIME_REASON_READ_FAILED = 7,
-    IO_RUNTIME_REASON_BINDING_RESOLUTION_FAILED = 8
+    IO_RUNTIME_REASON_BINDING_RESOLUTION_FAILED = 8,
+    IO_RUNTIME_REASON_WAITING_FOR_CIRCULATION = 9,
+    IO_RUNTIME_REASON_PROGRAM_PAUSED = 10
+};
+
+/** Publication policy is independent of acquisition and hardware health.
+ *  ProgramPaused suspends publication; it does not stop the driver. */
+enum class IoPublicationReason : uint8_t {
+    None = 0,
+    WaitingForCirculation,
+    ProgramPaused
+};
+
+struct IoPublicationStatus {
+    IoPublicationReason reason = IoPublicationReason::None;
+    constexpr bool allowed() const { return reason == IoPublicationReason::None; }
 };
 
 /** Runtime status kept independently from endpoint hardware availability. */
@@ -146,6 +162,33 @@ struct IoRuntimeStatus {
     uint8_t reserved = 0U;
 };
 
+/** Compose a public sensor status without changing its acquisition status.
+ *  A real read failure takes precedence over voluntary publication suspension. */
+constexpr IoRuntimeStatus ioPublishedSensorStatus(IoRuntimeStatus acquisition,
+                                                   IoPublicationStatus publication,
+                                                   bool sampleValid)
+{
+    if (acquisition.state != IO_RUNTIME_ACTIVE) return acquisition;
+    if (!sampleValid) {
+        acquisition.state = IO_RUNTIME_ERROR;
+        acquisition.reason = IO_RUNTIME_REASON_READ_FAILED;
+        return acquisition;
+    }
+    if (!publication.allowed()) {
+        acquisition.state = IO_RUNTIME_HIDDEN;
+        switch (publication.reason) {
+            case IoPublicationReason::WaitingForCirculation:
+                acquisition.reason = IO_RUNTIME_REASON_WAITING_FOR_CIRCULATION;
+                break;
+            case IoPublicationReason::ProgramPaused:
+                acquisition.reason = IO_RUNTIME_REASON_PROGRAM_PAUSED;
+                break;
+            case IoPublicationReason::None: break;
+        }
+    }
+    return acquisition;
+}
+
 constexpr const char* ioRuntimeStateName(uint8_t state)
 {
     switch (state) {
@@ -153,6 +196,7 @@ constexpr const char* ioRuntimeStateName(uint8_t state)
         case IO_RUNTIME_ACTIVE: return "active";
         case IO_RUNTIME_MANUALLY_DISABLED: return "manually_disabled";
         case IO_RUNTIME_ERROR: return "error";
+        case IO_RUNTIME_HIDDEN: return "hidden";
         default: return "sleeping";
     }
 }
@@ -169,6 +213,8 @@ constexpr const char* ioRuntimeReasonName(uint8_t reason)
         case IO_RUNTIME_REASON_DRIVER_INIT_FAILED: return "driver_init_failed";
         case IO_RUNTIME_REASON_BINDING_RESOLUTION_FAILED: return "binding_resolution_failed";
         case IO_RUNTIME_REASON_READ_FAILED: return "read_failed";
+        case IO_RUNTIME_REASON_WAITING_FOR_CIRCULATION: return "waiting_for_circulation";
+        case IO_RUNTIME_REASON_PROGRAM_PAUSED: return "program_paused";
         default: return "unknown";
     }
 }

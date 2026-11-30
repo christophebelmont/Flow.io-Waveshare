@@ -14,7 +14,7 @@ parser.read(ROOT / "platformio.ini", encoding="utf-8")
 
 expected = ["Flowio-waveshare-esp32-s3", "nextion", "NextionRemoteDisplay"]
 actual = parser.get("platformio", "default_envs").replace(",", " ").split()
-assert actual == expected, f"pio run must build S3, Nextion, RemoteDisplay once each: {actual}"
+assert actual == expected[:1], f"Bare pio run must build only Waveshare firmware: {actual}"
 for name in expected:
     assert parser.has_section(f"env:{name}"), f"missing {name}"
 
@@ -38,9 +38,9 @@ assert "name=\"manifest\"" in nextion_targets, "native env missing manifest-only
 assert "env.DataToBin" in exporter, "paired firmware+SPIFFS export was removed"
 assert "_assert_complete_release" in exporter, "paired OTA verification was removed"
 assert "post:NextionRemoteDisplay/scripts/export_remote_binary.py" in remote.get("extra_scripts")
-assert "_ensure_missing_nextion_tfts()" in exporter, "Flow.io-only build must retain prebuilt TFT entries"
+assert "_export_nextion_release()" in exporter, "Flow.io-only build must export the verified three-model TFT release"
 assert "verify_main_manifest(root)" in (ROOT / "nextion/scripts/refresh_nextion_manifest.py").read_text(encoding="utf-8")
 assert "verify_remote_manifest(root)" in (ROOT / "NextionRemoteDisplay/scripts/export_remote_binary.py").read_text(encoding="utf-8")
-print("PASS: default pio run selects 3 unique environments, in order")
+print("PASS: bare pio run selects Waveshare, three independent environments remain available")
 print("PASS: S3 only firmware+SPIFFS, Nextion only TFT/manifest, RemoteDisplay only ESP32")
 print("PASS: S3/ESP32 shared toolchain and paired OTA/isolated remote export preserved")

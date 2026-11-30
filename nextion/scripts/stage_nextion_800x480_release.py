@@ -83,7 +83,7 @@ def verify() -> dict:
         "picture-0021.png": (764, 337),    # six Alarm rows, permanent
         # Six normal/pressed cropped button pictures: each has its own
         # exact wallpaper background at its footer x/y, avoiding dark squares.
-        **{f"picture-{i:04}.png": (70,54) for i in range(22,34)}
+        **{f"picture-{i:04}.png": (70,75) for i in range(22,36)}
     }
     for name, dimensions in png_requirements.items():
         path = SOURCE / "pictures" / name

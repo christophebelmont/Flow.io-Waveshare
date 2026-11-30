@@ -3210,10 +3210,11 @@ void waveshareFormatIoValue_(const IoEndpointMeta& meta, const IoValue& value, c
 
 struct WaveshareIoSummaryState {
     DomainSlotId domainSlot = DOMAIN_SLOT_INVALID;
-    const char* state = "sleeping";
-    const char* error = "";
+    DomainSlotRuntimeState state = DomainSlotRuntimeState::Sleeping;
+    const char* reason = "";
     bool active = false;
     bool manuallyDisabled = false;
+    bool hidden = false;
     bool errorState = false;
     IoEndpointMeta meta{};
     IoValue value{};
@@ -3234,14 +3235,15 @@ WaveshareIoSummaryState waveshareIoSummaryStateForSlot_(const DomainStatusServic
     DomainSlotStatus shared{};
     if (!domainStatusSvc || !domainStatusSvc->slotStatus ||
         !domainStatusSvc->slotStatus(domainStatusSvc->ctx, domainSlot, &shared)) {
-        out.error = "not_configured";
+        out.reason = "not_configured";
         return out;
     }
 
-    out.state = domainSlotRuntimeStateName(shared.state);
+    out.state = shared.state;
     out.active = shared.active != 0U;
     out.manuallyDisabled = shared.state == DomainSlotRuntimeState::ManuallyDisabled;
     out.errorState = shared.error != 0U;
+    out.hidden = shared.state == DomainSlotRuntimeState::Hidden;
     out.meta = shared.meta;
     out.value = shared.value;
     out.hasMeta = shared.hasMeta != 0U;
@@ -3251,7 +3253,7 @@ WaveshareIoSummaryState waveshareIoSummaryStateForSlot_(const DomainStatusServic
     out.poolMeta = shared.poolMeta;
     out.poolActualOn = shared.poolActualOn;
     out.poolActualTsMs = shared.poolActualTsMs;
-    out.error = (shared.reason == DomainSlotStatusReason::PoolDeviceBlocked)
+    out.reason = (shared.reason == DomainSlotStatusReason::PoolDeviceBlocked)
         ? wavesharePoolDeviceBlockReasonLabel_(shared.poolMeta.blockReason)
         : domainSlotStatusReasonName(shared.reason);
     return out;
@@ -3272,8 +3274,8 @@ struct WaveshareBindingPortState {
     IoId ioId = IO_ID_INVALID;
     uint32_t tsMs = 0U;
     char valueText[32] = {0};
-    const char* state = "sleeping";
-    const char* reason = "";
+    uint8_t state = IO_RUNTIME_SLEEPING;
+    uint8_t reason = IO_RUNTIME_REASON_NONE;
     bool bound = false;
     bool valueOk = false;
 };
@@ -3289,8 +3291,8 @@ void waveshareCollectBindingPortStates_(const IOServiceV2* ioSvc,
         for (size_t portIndex = 0U; portIndex < stateCount; ++portIndex) {
             IoRuntimeStatus runtime{};
             if (ioSvc->bindingPortStatus(ioSvc->ctx, kBindingPorts[portIndex].portId, &runtime) != IO_OK) continue;
-            states[portIndex].state = ioRuntimeStateName(runtime.state);
-            states[portIndex].reason = ioRuntimeReasonName(runtime.reason);
+            states[portIndex].state = runtime.state;
+            states[portIndex].reason = runtime.reason;
         }
     }
 
@@ -3313,20 +3315,20 @@ void waveshareCollectBindingPortStates_(const IOServiceV2* ioSvc,
 
         IoRuntimeStatus runtime{};
         if (ioSvc->runtimeStatus && ioSvc->runtimeStatus(ioSvc->ctx, ioId, &runtime) == IO_OK) {
-            state.state = ioRuntimeStateName(runtime.state);
-            state.reason = ioRuntimeReasonName(runtime.reason);
+            state.state = runtime.state;
+            state.reason = runtime.reason;
             if (runtime.state != IO_RUNTIME_ACTIVE) continue;
         }
 
         IoValue value{};
         if (!ioSvc->readValue || ioSvc->readValue(ioSvc->ctx, ioId, &value) != IO_OK || !value.valid) {
-            state.state = "error";
-            state.reason = "read_failed";
+            state.state = IO_RUNTIME_ERROR;
+            state.reason = IO_RUNTIME_REASON_READ_FAILED;
             continue;
         }
         state.valueOk = true;
-        state.state = "active";
-        state.reason = "";
+        state.state = IO_RUNTIME_ACTIVE;
+        state.reason = IO_RUNTIME_REASON_NONE;
         state.tsMs = value.tsMs;
         waveshareFormatIoValue_(meta, value, state.valueText, sizeof(state.valueText));
     }
@@ -3371,13 +3373,16 @@ struct WaveshareIoResponseSnapshot {
     uint16_t bindingActive = 0U;
     uint16_t bindingManuallyDisabled = 0U;
     uint16_t bindingError = 0U;
+    uint16_t bindingHidden = 0U;
     uint16_t ioActive = 0U;
     uint16_t ioManuallyDisabled = 0U;
     uint16_t ioError = 0U;
+    uint16_t ioHidden = 0U;
     DomainStatusSummary domainSummary{};
     uint8_t driverActive[11] = {0};
     uint8_t driverManuallyDisabled[11] = {0};
     uint8_t driverError[11] = {0};
+    uint8_t driverHidden[11] = {0};
 };
 
 void waveshareCollectIoResponseSnapshot_(const IOServiceV2* ioSvc,
@@ -3388,9 +3393,10 @@ void waveshareCollectIoResponseSnapshot_(const IOServiceV2* ioSvc,
                                        snapshot.bindingStates,
                                        WaveshareIoResponseSnapshot::kBindingPortCount);
     for (const WaveshareBindingPortState& state : snapshot.bindingStates) {
-        if (strcmp(state.state, "active") == 0) ++snapshot.bindingActive;
-        else if (strcmp(state.state, "manually_disabled") == 0) ++snapshot.bindingManuallyDisabled;
-        else if (strcmp(state.state, "error") == 0) ++snapshot.bindingError;
+        if (state.state == IO_RUNTIME_ACTIVE) ++snapshot.bindingActive;
+        else if (state.state == IO_RUNTIME_MANUALLY_DISABLED) ++snapshot.bindingManuallyDisabled;
+        else if (state.state == IO_RUNTIME_ERROR) ++snapshot.bindingError;
+        else if (state.state == IO_RUNTIME_HIDDEN) ++snapshot.bindingHidden;
     }
 
     snapshot.domainSummary.total = (uint16_t)WaveshareIoResponseSnapshot::kDomainSlotCount;
@@ -3401,6 +3407,7 @@ void waveshareCollectIoResponseSnapshot_(const IOServiceV2* ioSvc,
         if (state.active) ++snapshot.domainSummary.active;
         else if (state.manuallyDisabled) ++snapshot.domainSummary.manuallyDisabled;
         else if (state.errorState) ++snapshot.domainSummary.error;
+        else if (state.hidden) ++snapshot.domainSummary.hidden;
         else ++snapshot.domainSummary.sleeping;
     }
 
@@ -3420,6 +3427,12 @@ void waveshareCollectIoResponseSnapshot_(const IOServiceV2* ioSvc,
             ++snapshot.ioManuallyDisabled;
             if (state->hasMeta && state->meta.backend < 11U) {
                 ++snapshot.driverManuallyDisabled[state->meta.backend];
+            }
+        }
+        if (state->hidden) {
+            ++snapshot.ioHidden;
+            if (state->hasMeta && state->meta.backend < 11U) {
+                ++snapshot.driverHidden[state->meta.backend];
             }
         }
         if (state->errorState) {
@@ -3508,13 +3521,15 @@ void wavesharePrintIoSlotRuntimeJson_(Print& response,
     response.print((unsigned)ioIdFromSlot(binding.ioSlot));
     if (state.hasMeta) wavesharePrintBindingResolutionJson_(response, state.meta);
     response.print(",\"state\":");
-    printJsonEscaped_(response, state.state);
+    printJsonEscaped_(response, domainSlotRuntimeStateName(state.state));
     response.print(",\"last_value\":");
     printJsonEscaped_(response, valueText[0] != '\0' ? valueText : "-");
     response.print(",\"ts_ms\":");
     response.print(state.hasValue ? (unsigned long)state.value.tsMs : 0UL);
+    response.print(",\"reason\":");
+    printJsonEscaped_(response, state.reason);
     response.print(",\"error\":");
-    printJsonEscaped_(response, state.error);
+    printJsonEscaped_(response, state.errorState ? state.reason : "");
     response.print(",\"pool_device\":");
     wavesharePrintPoolDeviceJson_(response, state);
     response.print("}");
@@ -3609,6 +3624,8 @@ void buildWaveshareIoRuntimeResponse_(Print& response,
     response.print((unsigned)snapshot.bindingActive);
     response.print(",\"binding_ports_manually_disabled\":");
     response.print((unsigned)snapshot.bindingManuallyDisabled);
+    response.print(",\"binding_ports_hidden\":");
+    response.print((unsigned)snapshot.bindingHidden);
     response.print(",\"binding_ports_error\":");
     response.print((unsigned)snapshot.bindingError);
     response.print(",\"io_slots_total\":");
@@ -3617,6 +3634,8 @@ void buildWaveshareIoRuntimeResponse_(Print& response,
     response.print((unsigned)snapshot.ioActive);
     response.print(",\"io_slots_manually_disabled\":");
     response.print((unsigned)snapshot.ioManuallyDisabled);
+    response.print(",\"io_slots_hidden\":");
+    response.print((unsigned)snapshot.ioHidden);
     response.print(",\"io_slots_error\":");
     response.print((unsigned)snapshot.ioError);
     response.print(",\"domain_slots_total\":");
@@ -3625,6 +3644,8 @@ void buildWaveshareIoRuntimeResponse_(Print& response,
     response.print((unsigned)snapshot.domainSummary.active);
     response.print(",\"domain_slots_manually_disabled\":");
     response.print((unsigned)snapshot.domainSummary.manuallyDisabled);
+    response.print(",\"domain_slots_hidden\":");
+    response.print((unsigned)snapshot.domainSummary.hidden);
     response.print(",\"domain_slots_error\":");
     response.print((unsigned)snapshot.domainSummary.error);
     response.print(",\"error_slots\":");
@@ -3634,7 +3655,8 @@ void buildWaveshareIoRuntimeResponse_(Print& response,
     for (uint8_t backend = 0U; backend < 11U; ++backend) {
         if (snapshot.driverActive[backend] == 0U &&
             snapshot.driverManuallyDisabled[backend] == 0U &&
-            snapshot.driverError[backend] == 0U) continue;
+            snapshot.driverError[backend] == 0U &&
+            snapshot.driverHidden[backend] == 0U) continue;
         if (!first) response.print(',');
         response.print("{\"driver\":");
         printJsonEscaped_(response, waveshareIoBackendLabel_(backend));
@@ -3642,6 +3664,8 @@ void buildWaveshareIoRuntimeResponse_(Print& response,
         response.print((unsigned)snapshot.driverActive[backend]);
         response.print(",\"manually_disabled_slots\":");
         response.print((unsigned)snapshot.driverManuallyDisabled[backend]);
+        response.print(",\"hidden_slots\":");
+        response.print((unsigned)snapshot.driverHidden[backend]);
         response.print(",\"error_slots\":");
         response.print((unsigned)snapshot.driverError[backend]);
         response.print("}");
@@ -3661,9 +3685,9 @@ void buildWaveshareIoRuntimeResponse_(Print& response,
         response.print(",\"io_id_label\":");
         printJsonEscaped_(response, state.bound ? "" : "Non affecte");
         response.print(",\"state\":");
-        printJsonEscaped_(response, state.state);
+        printJsonEscaped_(response, ioRuntimeStateName(state.state));
         response.print(",\"reason\":");
-        printJsonEscaped_(response, state.reason);
+        printJsonEscaped_(response, ioRuntimeReasonName(state.reason));
         response.print(",\"last_value\":");
         printJsonEscaped_(response, state.valueOk ? state.valueText : "-");
         response.print(",\"ts_ms\":");
@@ -3696,7 +3720,9 @@ void buildWaveshareIoRuntimeResponse_(Print& response,
         response.print("{\"domain_slot_id\":");
         response.print((unsigned)preset.id);
         response.print(",\"state\":");
-        printJsonEscaped_(response, state.state);
+        printJsonEscaped_(response, domainSlotRuntimeStateName(state.state));
+        response.print(",\"reason\":");
+        printJsonEscaped_(response, state.reason);
         response.print(",\"last_value\":");
         printJsonEscaped_(response, valueText[0] != '\0' ? valueText : "-");
         response.print(",\"pool_device\":");
@@ -3721,7 +3747,7 @@ void buildWaveshareIoRuntimeResponse_(Print& response,
         response.print(",\"io_slot\":");
         printJsonEscaped_(response, ioSlot == IO_SLOT_INVALID ? "" : waveshareIoSlotKindLabel_(ioSlotKind(ioSlot)));
         response.print(",\"error\":");
-        printJsonEscaped_(response, state.error);
+        printJsonEscaped_(response, state.errorState ? state.reason : "");
         response.print("}");
         first = false;
     }
