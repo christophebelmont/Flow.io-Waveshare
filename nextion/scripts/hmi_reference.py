@@ -15,7 +15,7 @@ For work performed by ChatGPT or other scripted editors:
   # Change ONLY the extracted work tree under .pio/nextion-hmi-edit/<model>/source
   python nextion/scripts/hmi_reference.py apply --model NX4832K035_011
 
-No background service and no automatic Git commit or push.
+No background service. Successful local builds commit/push checked Nextion artifacts.
 """
 from __future__ import annotations
 
@@ -60,7 +60,29 @@ class Candidate:
 def run(*arguments: object) -> None:
     argv = [str(x) for x in arguments]
     print("[NEXTION HMI] " + " ".join(argv), flush=True)
-    subprocess.run(argv, cwd=ROOT, check=True)
+    try:
+        subprocess.run(argv, cwd=ROOT, check=True)
+    except FileNotFoundError as error:
+        raise RuntimeError(
+            f"ÉTAPE EXTERNE : outil introuvable ({argv[0]}). "
+            "Vérifier l'environnement nxwright/PlatformIO puis relancer.") from error
+    except subprocess.CalledProcessError as error:
+        exe = Path(argv[0]).name.lower()
+        command = argv[1] if len(argv) > 1 else ""
+        if "nxwright" in exe:
+            guidance = ("HMI/extraction/compilation nxwright en erreur : "
+                        "vérifier le HMI, ses pages, images et événements.")
+        elif "python" in exe and "preview" in " ".join(argv):
+            guidance = ("La reconstruction ou une simulation graphique du HMI "
+                        "ne correspond pas à sa décomposition.")
+        elif "python" in exe and "build_nextion_800x480" in " ".join(argv):
+            guidance = ("Échec des TFT 5 pouces/7 pouces : consulter la vérification "
+                        "du modèle et du device ID ci-dessus.")
+        else:
+            guidance = "Consulter le diagnostic de l'outil juste au-dessus."
+        raise RuntimeError(
+            f"ÉTAPE EXTERNE ÉCHOUÉE ({command or exe}, code {error.returncode}). "
+            + guidance + " Aucun push GitHub n'a été exécuté.") from error
 
 
 def python_in_venv() -> Path:
@@ -271,6 +293,12 @@ def _commit_success(candidates: dict[str, Candidate], folder: Path) -> None:
         raise
 
 
+def _publish_github() -> None:
+    import nextion_git_publish
+    print("[NEXTION GitHub] Vérification et publication de la version validée...", flush=True)
+    nextion_git_publish.publish(ROOT, VERSION)
+
+
 def compile_from_hmi(*, force: bool = False,
                      editable_model: str | None = None,
                      editable_source: Path | None = None) -> None:
@@ -304,6 +332,8 @@ def compile_from_hmi(*, force: bool = False,
     if editable_model is None and _unchanged(states, force):
         print("[NEXTION HMI] No changes: validated HMI/TFT manifest, no compile needed.",
               flush=True)
+        # Re-attempt a GitHub commit left local by an earlier network/auth error.
+        _publish_github()
         return
     nx = legacy.nxwright_path()
     (ROOT / ".pio").mkdir(exist_ok=True)
@@ -326,8 +356,9 @@ def compile_from_hmi(*, force: bool = False,
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copytree(previews, destination)
             print(f"[NEXTION HMI] {model}: native previews at {destination}", flush=True)
-    print("[NEXTION HMI] PASS: native HMI source -> verified nxwright -> "
-          "three TFTs and manifest. No Git operation.", flush=True)
+    print("[NEXTION HMI] VALIDATION LOCALE RÉUSSIE : HMI, nxwright, trois TFTs "
+          "et manifeste OTA cohérents.", flush=True)
+    _publish_github()
 
 
 def prepare(model: str) -> None:
@@ -391,4 +422,10 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as error:
+        print(f"\n[NEXTION ÉCHEC] {error}", file=sys.stderr, flush=True)
+        if os.environ.get("NEXTION_DEBUG") == "1":
+            raise
+        sys.exit(1)
