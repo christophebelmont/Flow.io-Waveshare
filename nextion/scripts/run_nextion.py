@@ -375,7 +375,21 @@ def snapshot_publication(session: Path) -> dict[Path, Path | None]:
     folder = session / "publication-backup"
     folder.mkdir()
     binary = ROOT / "binary"
+    # Include every destination, including currently missing large-panel files.
+    import stage_nextion_800x480_release as stage
     paths = set(RELEASE.glob("*"))
+    paths.update(RELEASE / name for name in stage.FILES)
+    large_prefix = stage.BASE_NAME + "-"
+    for page in ("Splash", "globals", "pageAlarms", "pageCfgMenu", "pageHelp",
+                 "pageHome", "pageKeyBoard", "pageKeyPad", "pageReboot"):
+        paths.add(RELEASE / (large_prefix + page + ".png"))
+    for suffix in ("wifi-rssi-5-levels.png",
+                   "colored-temperature-icons-source-composite.png",
+                   "config-full-width-browse-rows-source-composite.png",
+                   "alarms-full-width-browse-rows-source-composite.png",
+                   "footer-native-all-borders-complete.png"):
+        paths.add(RELEASE / (large_prefix + suffix))
+    paths.add(SOURCE.parent / PREVIEW_NAME)
     paths.update(binary.glob("*.tft"))
     paths.add(binary / "manifest.json")
     # Include expected output names even if missing, so rollback removes them.
@@ -524,6 +538,8 @@ def sync_editor() -> None:
         for path in _output_paths():
             if path.name != "picture-0003.png":
                 publish_file(path, RELEASE / path.name)
+        publish_file(OUTPUT / "picture-0003.png", SOURCE / "pictures/picture-0003.png")
+        publish_file(PREVIEW_OUTPUT, SOURCE.parent / PREVIEW_NAME)
         import stage_nextion_800x480_release as stage
         stage.main()
         # Receipts must describe the final rebuilt HMI, not the Editor input.
@@ -532,6 +548,7 @@ def sync_editor() -> None:
                       "import_format": 1}
             receipt.write_text(json.dumps(record, sort_keys=True) + "\n", encoding="utf-8")
         refresh_manifest(RELEASE / TFT_NAME)
+        _record_verified_build(_input_fingerprint())
     except BaseException:
         if publishing:
             restore_publication(publication)
