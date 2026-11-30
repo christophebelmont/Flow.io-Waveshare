@@ -10,8 +10,10 @@ synchronisation se font localement, sans flasher l'ESP32 ni le Nextion.
 |---|---|
 | `pio run -e nextion` | Compiler le 3,5″ avec les contrôles habituels et le cache ; sorties ignorées sous `.pio/nextion-output/`, export des trois TFT et du manifest vers `binary/`. |
 | `pio run -e nextion -t sync` | Importer les HMI Editor, compiler les trois modèles, vérifier et publier les releases locales, les PNG et le manifest. |
-| `pio run -e nextion -t force` | Reconstruire le 3,5″ depuis les sources, sans contrôle de provenance ni cache ; ne modifie pas les releases suivies par Git. |
+| `pio run -e nextion -t force` | Reconstruire les trois modèles depuis les sources, sans contrôle de provenance ni cache ; exporter les trois TFT fraîchement compilés dans `binary/` ; ne modifie pas les releases suivies par Git. |
 | `pio run -e nextion -t manifest` | Exporter les TFT existants et actualiser le manifest, sans compiler. |
+
+Les sorties de `force` (deux HMI, trois TFT) se trouvent dans `.pio/nextion-output/` et `.pio/nextion-output/800x480/7.0.0/`. Un `manifest` ultérieur sans compilation réutilise les releases 5″/7″ versionnées ; utiliser `sync` pour les publier durablement.
 
 ## Travailler avec Nextion Editor
 

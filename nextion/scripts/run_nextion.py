@@ -4,7 +4,7 @@
 Use from the repository root:
   pio run -e nextion                 # ignored .pio/ output; refresh binary/ manifest
   pio run -e nextion -t sync         # import, validate, build and publish locally
-  pio run -e nextion -t force        # bypass provenance and rebuild from sources
+  pio run -e nextion -t force        # rebuild all three models, bypass provenance/cache
   pio run -e nextion -t manifest     # no compile: just TFT copy + manifest
 
 Compiles NX4832K035_011 480x320 and exports all three model-specific V7 TFTs
@@ -132,9 +132,12 @@ def publish_file(staged: Path, destination: Path) -> None:
             temporary.unlink()
 
 
-def refresh_manifest(tft_source: Path | None = None) -> None:
+def refresh_manifest(tft_source: Path | None = None,
+                     large_tft_dir: Path | None = None) -> None:
     helper = ROOT / "nextion" / "scripts" / "refresh_nextion_manifest.py"
     arguments = ["--tft-source", str(tft_source)] if tft_source else []
+    if large_tft_dir is not None:
+        arguments += ["--large-tft-dir", str(large_tft_dir)]
     execute(sys.executable, str(helper), *arguments)
     print("[NEXTION] Done: ignored binary/TFT and binary/manifest.json updated.", flush=True)
 
@@ -333,7 +336,8 @@ def compile_nextion(*, refresh: bool = True, force: bool = False) -> None:
     _record_verified_build(fingerprint)
 
 
-def build_sync_800x480(nx: Path, source: Path, session: Path) -> None:
+def build_sync_800x480(nx: Path, source: Path, session: Path,
+                      *, force: bool = False) -> None:
     """Reuse the established dual-model compiler and release validation."""
     import build_nextion_800x480 as dual
     python = VENV / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
@@ -354,7 +358,8 @@ def build_sync_800x480(nx: Path, source: Path, session: Path) -> None:
             "--source", str(source))
     execute(sys.executable, str(scripts / "build_nextion_800x480.py"),
             "--source", str(source), "--nxwright", str(nx),
-            "--version", VERSION, "--build", "--download")
+            "--version", VERSION, "--build", "--download",
+            *(["--ignore-editor-sync"] if force else []))
     hmi = built / dual.hmi_name(VERSION)
     readback = session / "800x480-readback"
     execute(str(nx), "extract", str(hmi), str(readback))
@@ -367,10 +372,11 @@ def build_sync_800x480(nx: Path, source: Path, session: Path) -> None:
             "--rebuilt-hmi", str(hmi), "--output", str(previews))
     # Read-only verification; publication happens only after both builds pass.
     import stage_nextion_800x480_release as stage
-    stage.verify()
+    stage.verify(source=source)
 
 
-def snapshot_publication(session: Path) -> dict[Path, Path | None]:
+def snapshot_publication(session: Path, *,
+                         include_releases: bool = True) -> dict[Path, Path | None]:
     """Back up release/manifest destinations before any publication."""
     folder = session / "publication-backup"
     folder.mkdir()
@@ -397,6 +403,8 @@ def snapshot_publication(session: Path) -> dict[Path, Path | None]:
                  if p.name != "picture-0003.png")
     for model in (MODEL, "NX8048P050_011", "NX8048P070_011"):
         paths.add(binary / f"FlowIO_Nextion_{model}-{VERSION}.tft")
+    if not include_releases:
+        paths = {path for path in paths if path.parent == binary}
     snapshot = {}
     for i, path in enumerate(sorted(paths)):
         if path.is_file():
@@ -567,6 +575,28 @@ def sync_editor() -> None:
     print(f"[NEXTION sync] Backups retained: {session}")
 
 
+def force_nextion() -> None:
+    """Rebuild all three models without importing or modifying tracked files."""
+    import build_nextion_800x480 as dual
+    nx = nxwright_path()
+    with tempfile.TemporaryDirectory(prefix="nextion-force-", dir=ROOT / ".pio") as folder:
+        session = Path(folder)
+        # Large-panel renderers write their assets into the supplied tree.
+        # Work only on a copy: unlike sync, force must not change Git sources.
+        source = session / "shared-source"
+        shutil.copytree(ROOT / "nextion/tests/NX8048P050_011" / VERSION / "source", source)
+        compile_nextion(refresh=False, force=True)
+        build_sync_800x480(nx, source, session, force=True)
+        # Export the actual three freshly compiled images only after validation.
+        snapshot = snapshot_publication(session, include_releases=False)
+        try:
+            refresh_manifest(OUTPUT / TFT_NAME, dual.output_dir(VERSION))
+        except BaseException:
+            restore_publication(snapshot)
+            raise
+    print("[NEXTION force] All three TFTs and both HMIs rebuilt; tracked files untouched.")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=("compile", "manifest", "sync", "force"))
@@ -577,14 +607,15 @@ def main() -> None:
         sync_editor()
         return
     if args.mode == "force":
-        print("[NEXTION] Explicit force: bypassing provenance guard; tracked HMI untouched.", flush=True)
-        os.environ["FLOW_NEXTION_FORCE_BUILD"] = "1"
-    else:
-        execute(sys.executable, str(ROOT / "nextion/scripts/check_editor_sync.py"))
+        print("[NEXTION] Explicit force: rebuild all three models; tracked HMI untouched.", flush=True)
+        cleanup_legacy_previews()
+        force_nextion()
+        return
+    execute(sys.executable, str(ROOT / "nextion/scripts/check_editor_sync.py"))
     # Also clean old preview copies in manifest-only mode: no legacy PNG
     # should remain in binary/ after either PlatformIO Nextion target.
     cleanup_legacy_previews()
-    if args.mode in ("compile", "force"):
+    if args.mode == "compile":
         compile_nextion()
     else:
         refresh_manifest()

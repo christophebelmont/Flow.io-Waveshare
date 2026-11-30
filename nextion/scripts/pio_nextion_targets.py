@@ -54,5 +54,5 @@ env.AddCustomTarget(
     dependencies=None,
     actions=_invoke("force"),
     title="Nextion force",
-    description="Explicitly rebuild 3.5in from nxwright sources, bypassing provenance only",
+    description="Rebuild all three models from nxwright sources without provenance or cache; tracked files unchanged",
 )
