@@ -1,5 +1,6 @@
 #include "Modules/Network/HmiUdpServerModule/HmiUdpServerModule.h"
 #include "Core/Hmi/HmiUdpConfigTitle.h"
+#include "Modules/HMIModule/Drivers/NextionDisplayIdentity.h"
 
 #include <string.h>
 #include <stdio.h>
@@ -472,6 +473,15 @@ bool HmiUdpServerModule::copyAuthenticatedRemoteIp(char* out, size_t outLen) con
     return n > 0 && (size_t)n < outLen;
 }
 
+bool HmiUdpServerModule::copyRemoteDisplayIdentity(HmiDisplayIdentity* out) const
+{
+    if (!out || !displayOnline_ || !started_ || !wifiConnected_()
+        || !remoteDisplayIdentityDetected_ || authenticatedRemoteIp_[0] == 0U
+        || remoteIp_ != authenticatedRemoteIp_) return false;
+    *out = remoteDisplayIdentity_;
+    return true;
+}
+
 void HmiUdpServerModule::markDisplayOffline_(const char* reason, bool clearPending)
 {
     const bool wasOnline = displayOnline_;
@@ -480,6 +490,8 @@ void HmiUdpServerModule::markDisplayOffline_(const char* reason, bool clearPendi
     displayVersionDetected_ = false;
     displayVersion_[0] = '\0';
     authenticatedRemoteIp_ = IPAddress();
+    remoteDisplayIdentity_ = HmiDisplayIdentity{};
+    remoteDisplayIdentityDetected_ = false;
     clearReliableQueue_(clearPending);
     if (wasOnline) {
         LOGI("HMI UDP display offline reason=%s", reason && reason[0] ? reason : "unknown");
@@ -610,6 +622,30 @@ void HmiUdpServerModule::handlePacket_(const HmiUdpHeader& header, const uint8_t
     }
 
     switch (type) {
+        case HmiUdpMsgType::DisplayIdentity: {
+            if (header.len != sizeof(HmiUdpDisplayIdentityPayload) || !payload
+                || !displayOnline_ || authenticatedRemoteIp_[0] == 0U
+                || udp_.remoteIP() != authenticatedRemoteIp_) return;
+            const auto* report = reinterpret_cast<const HmiUdpDisplayIdentityPayload*>(payload);
+            // Never trust unterminated or unknown model names when selecting a TFT.
+            if (!memchr(report->model, '\0', sizeof(report->model)) ||
+                !memchr(report->compatibility, '\0', sizeof(report->compatibility))) return;
+            HmiDisplayIdentity identity{};
+            if (!parseNextionDisplayModel(report->model, identity)
+                || strcmp(identity.compatibility, report->compatibility) != 0) return;
+            const bool supported =
+                strcmp(identity.compatibility, "NX4832K035_011") == 0 ||
+                strcmp(identity.compatibility, "NX8048P050_011") == 0 ||
+                strcmp(identity.compatibility, "NX8048P070_011") == 0;
+            if (!supported) return;
+            identity.deviceFirmwareVersion = report->deviceFirmwareVersion;
+            if (report->touchType <= static_cast<uint8_t>(HmiDisplayTouchType::Capacitive))
+                identity.touchType = static_cast<HmiDisplayTouchType>(report->touchType);
+            remoteDisplayIdentity_ = identity;
+            remoteDisplayIdentityDetected_ = true;
+            LOGI("HMI UDP remote Nextion identity=%s compatibility=%s", identity.model, identity.compatibility);
+            return;
+        }
         case HmiUdpMsgType::Hello: {
             if (header.len != sizeof(HmiUdpHelloPayload)) return;
             const auto* hello = reinterpret_cast<const HmiUdpHelloPayload*>(payload);
@@ -635,6 +671,11 @@ void HmiUdpServerModule::handlePacket_(const HmiUdpHeader& header, const uint8_t
                 displayVersionDetected_ = false;
                 displayVersion_[0] = '\0';
                 return;
+            }
+            // A different accepted remote requires a new physical identity.
+            if (authenticatedRemoteIp_ != sourceIp) {
+                remoteDisplayIdentity_ = HmiDisplayIdentity{};
+                remoteDisplayIdentityDetected_ = false;
             }
             // Only the accepted Hello establishes the peer's OTA HTTP address.
             // An arbitrary UDP packet must never redirect browser upgrades.
@@ -811,6 +852,7 @@ bool HmiUdpServerModule::isValidInboundMessage_(const HmiUdpHeader& header) cons
     const HmiUdpMsgType type = (HmiUdpMsgType)header.type;
     switch (type) {
         case HmiUdpMsgType::Hello: return header.len == sizeof(HmiUdpHelloPayload);
+        case HmiUdpMsgType::DisplayIdentity: return header.len == sizeof(HmiUdpDisplayIdentityPayload);
         case HmiUdpMsgType::Ping:
         case HmiUdpMsgType::Pong:
         case HmiUdpMsgType::Ack:

@@ -3,7 +3,8 @@ const $ = (id) => document.getElementById(id);
 // Optional embedded OTA view launched inside the Flow.io Updates page. All
 // firmware bytes still POST directly to THIS ESP32 via same-origin HTTP.
 // Progress reaches the parent browser via postMessage, not Wi-Fi/UDP polling.
-const flowioOtaEmbedded = new URLSearchParams(window.location.search).get("flowio_ota_embed") === "1";
+const flowioOtaMode = new URLSearchParams(window.location.search).get("flowio_ota_embed");
+const flowioOtaEmbedded = flowioOtaMode === "1" || flowioOtaMode === "nextion";
 const flowioRelayArgs = new URLSearchParams(window.location.hash.slice(1));
 const flowioRelayChannel = flowioOtaEmbedded ? String(flowioRelayArgs.get("channel") || "") : "";
 const flowioRelayOrigin = flowioOtaEmbedded ? String(flowioRelayArgs.get("parent_origin") || "") : "";
@@ -22,6 +23,7 @@ function relayRemoteOta(phase, sent, total) {
   window.parent.postMessage({
     protocol: "flowio-remote-ota-v1",
     channel: flowioRelayChannel,
+    mode: flowioOtaMode === "nextion" ? "nextion" : "firmware",
     phase,
     sent: Number(sent) || 0,
     total: Number(total) || 0
@@ -66,7 +68,10 @@ async function waitForRemoteOtaReboot(previousBootId, statusNode, button) {
   button.disabled = false;
 }
 
-if (flowioOtaEmbedded) document.body.classList.add("flowio-ota-embed");
+if (flowioOtaEmbedded) {
+  document.body.classList.add("flowio-ota-embed");
+  if (flowioOtaMode === "nextion") document.body.classList.add("flowio-ota-nextion");
+}
 
 const ui = {
   product: "flow.io",
@@ -361,7 +366,9 @@ async function loadAll() {
   }
 
   if (flowioOtaEmbedded) {
-    status("Mise à jour du firmware distant");
+    status(flowioOtaMode === "nextion"
+      ? "Mise à jour du Nextion relié au RemoteDisplay"
+      : "Mise à jour du firmware distant");
     relayRemoteOta("ready");
     return; // No Wi-Fi credentials fetch, scan, or WebSerial in OTA embed mode.
   }
@@ -418,7 +425,8 @@ function uploadFirmwareFile(options) {
   const button = $(options.buttonId);
   const progress = $(options.progressId);
   const request = new XMLHttpRequest();
-  const reportToFlowio = flowioOtaEmbedded && options.extension === ".bin";
+  const reportToFlowio = flowioOtaEmbedded &&
+    (flowioOtaMode === "nextion" ? options.extension === ".tft" : options.extension === ".bin");
   const bootIdBeforeUpdate = remoteBootId;
   let lastReportedPercent = -1;
   button.disabled = true;
@@ -447,10 +455,15 @@ function uploadFirmwareFile(options) {
       statusNode.textContent = options.successText;
       if (reportToFlowio) {
         relayRemoteOta("accepted");
-        // The server already completed Update.end(false) before HTTP 202.
-        // Confirm restart using a changed remote boot ID, independently of
-        // Wi-Fi congestion; never infer Flash success from 100% upload alone.
-        void waitForRemoteOtaReboot(bootIdBeforeUpdate, statusNode, button);
+        if (options.extension === ".tft") {
+          // HTTP 202 comes only AFTER the RemoteDisplay's UART write succeeds.
+          // It does not reboot the remote ESP32. Do not poll its boot_id.
+          relayRemoteOta("complete");
+          button.disabled = false;
+        } else {
+          // The remote ESP32 already completed Update.end(false).
+          void waitForRemoteOtaReboot(bootIdBeforeUpdate, statusNode, button);
+        }
       }
       return;
     }

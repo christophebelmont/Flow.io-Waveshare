@@ -1,0 +1,98 @@
+/* No-hardware regression: one Nextion, chosen by its detected UART model. */
+'use strict';
+const fs = require('node:fs');
+const vm = require('node:vm');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const root = path.resolve(__dirname, '../..');
+const app = fs.readFileSync(path.join(root, 'data/webinterface/app.js'), 'utf8');
+const remote = fs.readFileSync(path.join(root, 'NextionRemoteDisplay/data/webinterface/light.js'), 'utf8');
+const firmware = fs.readFileSync(path.join(root, 'src/Modules/Network/FirmwareUpdateModule/FirmwareUpdateModule.cpp'), 'utf8');
+const ui = fs.readFileSync(path.join(root, 'src/Modules/Network/WebInterfaceModule/WebInterfaceServer.cpp'), 'utf8');
+const udp = fs.readFileSync(path.join(root, 'shared/hmi/HmiWireTypes.h'), 'utf8');
+
+function between(source, a, b) {
+  const start = source.indexOf(a);
+  assert.notEqual(start, -1, a);
+  const end = source.indexOf(b, start);
+  assert.notEqual(end, -1, b);
+  return source.slice(start, end);
+}
+const rows = between(app, '    function buildUpgradeComponentRows() {',
+  '    function appendUpgradeVersionCell(parent, versionInfo) {');
+const compatibleEntry = {
+  target: 'nextion',
+  endpoint: '/fwupdate/nextion',
+  url: 'http://example.test/FlowIO_Nextion_NX8048P070_011-7.0.0.tft',
+  version: '7.0.0',
+  buildDate: '',
+  artifact: {
+    path: 'FlowIO_Nextion_NX8048P070_011-7.0.0.tft',
+    display_compatibility: 'NX8048P070_011'
+  }
+};
+function buildContext(remoteEnabled, connected, identityKnown, withArtifact=true) {
+  const context = {
+    upgradeManifestState: {
+      manifest: {artifacts: {}},
+      manifestUrl: 'http://example.test/release.json',
+      nextion: identityKnown
+        ? {display_detected: true, compatibility: 'NX8048P070_011'} : {display_detected: false}
+    },
+    upgradeComponentDefs: [
+      {key: 'nextion', subtitle: 'Unknown', title: 'Nextion'},
+      {key: 'remote-display', subtitle: 'RemoteDisplay', title: 'RemoteDisplay'}
+    ],
+    remoteNextionEnabled: remoteEnabled,
+    remoteNextionConnected: connected,
+    remoteNextionIp: connected ? '192.168.1.25' : '',
+    nextionDisplayCompatibility: identityKnown ? 'NX8048P070_011' : '',
+    nextionDisplayDetected: identityKnown,
+    currentUpgradeVersionForComponent: () => ({version: '6.0.0', build: ''}),
+    latestUpgradeEntryForComponent: key => key === 'nextion' && withArtifact ? compatibleEntry : null,
+    remoteDisplayOtaUrl: ip => ip ? 'http://' + ip + '/' : '',
+    nextionRecoveryEntries: () => [{compatibility:'NX8048P050_011', recovery:true}],
+    compareFirmwareVersions: (a, b) => a.localeCompare(b),
+    tr: (_, fallback) => fallback,
+    Object, String, Number, Map
+  };
+  vm.runInNewContext(rows + '\nthis.getRows=buildUpgradeComponentRows;', context);
+  return context.getRows();
+}
+let list = buildContext(true,true,true);
+assert.equal(list.length,2);
+assert.equal(list[0].remoteNextion,true);
+assert.equal(list[0].remoteNextionPortal,'http://192.168.1.25/');
+assert.equal(list[0].actionDisabled,false);
+assert.equal(list[0].recoveryRequired,false);
+assert.equal(list[0].entry.artifact.display_compatibility,'NX8048P070_011');
+list=buildContext(true,false,true);
+assert.equal(list[0].actionDisabled,true,'offline remote cannot flash local UART');
+list=buildContext(true,true,false);
+assert.equal(list[0].actionDisabled,true,'unidentified remote cannot be manually overridden');
+assert.equal(list[0].recoveryEntries.length,0);
+list=buildContext(true,true,true,false);
+assert.equal(list[0].actionDisabled,true,'missing matching TFT must fail closed');
+list=buildContext(false,false,false);
+assert.equal(list.length,1,'RemoteDisplay ESP32 OTA row is hidden in local mode');
+assert.equal(list[0].remoteNextion,false);
+assert.equal(list[0].recoveryRequired,true,'local recovery still permitted');
+
+assert.match(app,/row\.remoteNextion\)\s*\{/);
+assert.match(app,/openRemoteDisplayOtaMonitor\(row\.remoteNextionPortal/);
+assert.match(app,/mode: 'nextion', entry: selectedEntry/);
+assert.match(app,/tft\.artifact\.display_compatibility !== nextionDisplayCompatibility/);
+assert.match(app,/target\.searchParams\.set\('flowio_ota_embed', mode === 'nextion' \? 'nextion' : '1'\)/);
+assert.match(app,/updates\.nextion\.remoteRecommended/);
+assert.match(remote,/flowioOtaMode === "nextion"/);
+assert.match(remote,/options\.extension === "\.tft"/);
+assert.match(remote,/relayRemoteOta\("complete"\)/);
+assert.match(remote,/endpoint: "\/api\/system\/nextion-firmware"/);
+assert.match(udp,/DisplayIdentity = 6/);
+assert.match(udp,/HmiUdpDisplayIdentityPayload/);
+assert.match(firmware,/getActiveDisplayIdentity/);
+assert.match(firmware,/remote Nextion OTA must use RemoteDisplay HTTP endpoint/);
+assert.match(ui,/getActiveDisplayIdentity/);
+assert.match(ui,/RemoteNextionDirectOnly/);
+console.log('PASS: one Nextion, selected real model, local or remote OTA routing');
+console.log('PASS: remote offline/unknown/unmatched model cannot flash the local UART');

@@ -1221,6 +1221,15 @@ bool FirmwareUpdateModule::startUpdate_(FirmwareUpdateTarget target,
     UpdateJob job{};
     job.target = target;
     if (target == FirmwareUpdateTarget::Nextion) {
+        // The local Waveshare UART must NEVER be used in remote UDP mode.
+        // Remote Nextion uploads are performed on the RemoteDisplay's own IP.
+        if (!hmiSvc_ && services_) hmiSvc_ = services_->get<HmiService>(ServiceId::Hmi);
+        bool remoteEnabled = false;
+        if (hmiSvc_ && hmiSvc_->getRemoteDisplayStatus &&
+            hmiSvc_->getRemoteDisplayStatus(hmiSvc_->ctx, &remoteEnabled, nullptr, nullptr) &&
+            remoteEnabled) {
+            return writeSimpleError_(errOut, errOutLen, "remote Nextion OTA must use RemoteDisplay HTTP endpoint");
+        }
         NextionArtifactSelection selection{};
         portENTER_CRITICAL(&lock_);
         selection = manifestMetadata_->selection;
@@ -1249,8 +1258,8 @@ bool FirmwareUpdateModule::startUpdate_(FirmwareUpdateTarget target,
         }
         HmiDisplayIdentity identity{};
         const bool displayDetected =
-            hmiSvc_ && hmiSvc_->getLocalDisplayIdentity &&
-            hmiSvc_->getLocalDisplayIdentity(hmiSvc_->ctx, &identity);
+            hmiSvc_ && hmiSvc_->getActiveDisplayIdentity &&
+            hmiSvc_->getActiveDisplayIdentity(hmiSvc_->ctx, &identity);
         if (displayDetected && !isNextionDisplayCompatible(identity, selection.compatibility)) {
             writeSimpleError_(errOut, errOutLen, "selected nextion artifact is incompatible with detected display");
             return false;
@@ -4009,8 +4018,8 @@ bool FirmwareUpdateModule::runManifestCheck_(const ManifestCheckJob& job,
     }
     HmiDisplayIdentity identity{};
     const bool displayDetected =
-        hmiSvc_ && hmiSvc_->getLocalDisplayIdentity &&
-        hmiSvc_->getLocalDisplayIdentity(hmiSvc_->ctx, &identity);
+        hmiSvc_ && hmiSvc_->getActiveDisplayIdentity &&
+        hmiSvc_->getActiveDisplayIdentity(hmiSvc_->ctx, &identity);
     if (displayDetected) {
         snprintf(selection.displayModel, sizeof(selection.displayModel), "%s", identity.model);
         snprintf(selection.compatibility, sizeof(selection.compatibility), "%s", identity.compatibility);

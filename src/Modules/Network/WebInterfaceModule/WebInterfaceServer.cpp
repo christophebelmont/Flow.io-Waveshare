@@ -6255,15 +6255,16 @@ void WebInterfaceModule::startServer_()
         const bool nextionVersionCompatible =
             nextionVersionDetected && strcmp(nextionDisplayVersion, TFT_FIRMW) == 0;
         const bool nextionDisplayDetected =
-            hmiSvc_ && hmiSvc_->getLocalDisplayIdentity &&
-            hmiSvc_->getLocalDisplayIdentity(hmiSvc_->ctx, &nextionIdentity);
+            hmiSvc_ && hmiSvc_->getActiveDisplayIdentity &&
+            hmiSvc_->getActiveDisplayIdentity(hmiSvc_->ctx, &nextionIdentity);
         bool remoteNextionConnected = false;
         bool remoteNextionEnabled = false;
         uint8_t remoteNextionProtocol = 0U;
         const bool remoteNextionStatusAvailable = hmiSvc_ && hmiSvc_->getRemoteDisplayStatus &&
             hmiSvc_->getRemoteDisplayStatus(hmiSvc_->ctx, &remoteNextionEnabled, &remoteNextionConnected, &remoteNextionProtocol);
-        doc["nextion_display_detected"] = nextionDisplayDetected || remoteNextionConnected;
-        doc["nextion_display_remote"] = remoteNextionConnected;
+        // A live UDP link is not proof of a physical Nextion model.
+        doc["nextion_display_detected"] = nextionDisplayDetected;
+        doc["nextion_display_remote"] = remoteNextionEnabled;
         if (nextionDisplayDetected) {
             doc["nextion_display_model"] = nextionIdentity.model;
             doc["nextion_display_compatibility"] = nextionIdentity.compatibility;
@@ -9006,9 +9007,9 @@ void WebInterfaceModule::handleUpdateRequest_(AsyncWebServerRequest* request, Fi
         bool remoteConnected = false;
         uint8_t remoteProtocol = 0U;
         if (hmiSvc_->getRemoteDisplayStatus(hmiSvc_->ctx, &remoteEnabled, &remoteConnected, &remoteProtocol) &&
-            remoteEnabled && remoteConnected) {
+            remoteEnabled) {
             request->send(409, "application/json",
-                          "{\"ok\":false,\"err\":{\"code\":\"RemoteDisplayUpdateUnsupported\",\"where\":\"fwupdate.nextion\"}}");
+                          "{\"ok\":false,\"err\":{\"code\":\"RemoteNextionDirectOnly\",\"where\":\"fwupdate.nextion\"}}");
             return;
         }
     }

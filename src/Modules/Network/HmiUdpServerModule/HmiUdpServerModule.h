@@ -32,6 +32,7 @@ public:
     bool isDisplayOnline() const { return displayOnline_; }
     // IP from an accepted RemoteDisplay Hello, not a local Waveshare address.
     bool copyAuthenticatedRemoteIp(char* out, size_t outLen) const;
+    bool copyRemoteDisplayIdentity(HmiDisplayIdentity* out) const;
     bool isDisplaySleeping() const { return displaySleeping_; }
     bool hasDisplayVersion() const { return displayVersionDetected_; }
     const char* displayVersion() const { return displayVersion_; }
@@ -108,6 +109,8 @@ private:
     bool displayVersionChangedPending_ = false;
     bool displayVersionDetected_ = false;
     char displayVersion_[HMI_DISPLAY_VERSION_TEXT_MAX]{};
+    HmiDisplayIdentity remoteDisplayIdentity_{};
+    bool remoteDisplayIdentityDetected_ = false;
     uint16_t txSeq_ = 1;
     uint16_t lastRxSeq_ = 0;
     bool hasLastRxSeq_ = false;

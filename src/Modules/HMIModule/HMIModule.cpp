@@ -2789,6 +2789,19 @@ bool HMIModule::getRemoteDisplayStatus_(bool* enabled, bool* connected, uint8_t*
     return true;
 }
 
+bool HMIModule::getActiveDisplayIdentity_(HmiDisplayIdentity* out) const
+{
+    if (!out) return false;
+    *out = HmiDisplayIdentity{};
+    // Never detect the inactive Waveshare UART when remote HMI is selected.
+    if (cfgData_.remoteUdpEnabled) {
+        return driver_ == static_cast<const IHmiDriver*>(&remoteUdp_) &&
+               remoteUdpServer_ && remoteUdpServer_->copyRemoteDisplayIdentity(out);
+    }
+    return driver_ == static_cast<const IHmiDriver*>(&nextion_) &&
+           getLocalDisplayIdentity_(out);
+}
+
 bool HMIModule::getRemoteDisplayIp_(char* out, size_t outLen) const
 {
     if (!out || outLen == 0U) return false;

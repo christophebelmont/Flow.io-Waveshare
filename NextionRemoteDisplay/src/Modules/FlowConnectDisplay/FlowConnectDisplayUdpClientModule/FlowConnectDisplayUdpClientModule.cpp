@@ -265,6 +265,21 @@ void FlowConnectDisplayUdpClientModule::sendHello_(uint32_t nowMs, bool force)
     if (!udp_.beginPacket(targetIp, targetPort)) return;
     udp_.write(txBuf_, packetLen);
     udp_.endPacket();
+    // Only one extra small datagram at the existing 60-second forced Hello.
+    if (linked_ && force) (void)sendDisplayIdentity_();
+}
+
+bool FlowConnectDisplayUdpClientModule::sendDisplayIdentity_()
+{
+    if (!linked_ || !nextion_.hasDisplayIdentity()) return false;
+    const HmiDisplayIdentity& identity = nextion_.displayIdentity();
+    if (!identity.model[0] || !identity.compatibility[0]) return false;
+    HmiUdpDisplayIdentityPayload payload{};
+    strncpy(payload.model, identity.model, sizeof(payload.model) - 1U);
+    strncpy(payload.compatibility, identity.compatibility, sizeof(payload.compatibility) - 1U);
+    payload.deviceFirmwareVersion = identity.deviceFirmwareVersion;
+    payload.touchType = static_cast<uint8_t>(identity.touchType);
+    return sendPacket_(HmiUdpMsgType::DisplayIdentity, &payload, sizeof(payload));
 }
 
 void FlowConnectDisplayUdpClientModule::probeNextionVersion_(uint32_t nowMs, bool force)
@@ -382,6 +397,9 @@ void FlowConnectDisplayUdpClientModule::handlePacket_(const HmiUdpHeader& header
                 }
                 if (!wasLinked) {
                     LOGI("FCD linked to flow.io proto=%u fw=%u", (unsigned)welcome->protoVersion, (unsigned)welcome->flowFw);
+                    // A newly accepted link gets its Nextion hardware identity
+                    // immediately, without growing or changing the v7 Hello.
+                    (void)sendDisplayIdentity_();
                     if (!nextionSleeping) {
                         requestFullRefresh_("welcome");
                     }
@@ -1292,6 +1310,7 @@ const char* FlowConnectDisplayUdpClientModule::msgTypeName_(HmiUdpMsgType type)
 {
     switch (type) {
         case HmiUdpMsgType::Hello: return "Hello";
+        case HmiUdpMsgType::DisplayIdentity: return "DisplayIdentity";
         case HmiUdpMsgType::Welcome: return "Welcome";
         case HmiUdpMsgType::Ping: return "Ping";
         case HmiUdpMsgType::Pong: return "Pong";

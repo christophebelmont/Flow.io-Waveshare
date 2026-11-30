@@ -136,6 +136,7 @@ private:
     uint8_t eventTail_ = 0;
 
     void sendHello_(uint32_t nowMs, bool force = false);
+    bool sendDisplayIdentity_();
     void probeNextionPresence_(uint32_t nowMs);
     void probeNextionVersion_(uint32_t nowMs, bool force = false);
     void sendPing_(uint32_t nowMs, uint32_t periodMs = PingPeriodMs);

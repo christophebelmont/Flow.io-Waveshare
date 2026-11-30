@@ -80,5 +80,7 @@ struct HmiService {
     bool (*isDisplaySleeping)(void* ctx);
     bool (*getRemoteDisplayStatus)(void* ctx, bool* enabled, bool* connected, uint8_t* protocolVersion);
     bool (*getRemoteDisplayIp)(void* ctx, char* out, size_t outLen);
+    // Identity of the ONE selected display: local UART OR connected RemoteDisplay.
+    bool (*getActiveDisplayIdentity)(void* ctx, HmiDisplayIdentity* out);
     void* ctx;
 };

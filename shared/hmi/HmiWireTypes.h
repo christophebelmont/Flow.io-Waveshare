@@ -24,6 +24,8 @@ enum class HmiUdpMsgType : uint8_t {
     Ping = 3,
     Pong = 4,
     Ack = 5,
+    // Optional single identity report from RemoteDisplay (legacy peers ignore).
+    DisplayIdentity = 6,
 
     HomeText = 10,
     HomeGauge = 11,
@@ -70,6 +72,15 @@ struct HmiUdpHelloPayload {
 
 static constexpr uint8_t HMI_UDP_HELLO_FLAG_NEXTION_VERSION_VALID = 0x01;
 static constexpr uint8_t HMI_UDP_HELLO_FLAG_NEXTION_SLEEPING = 0x02;
+
+// Sent after an accepted Hello, and only on periodic identity refresh. This
+// does NOT change the legacy fixed-size Hello or v7 handshake.
+struct HmiUdpDisplayIdentityPayload {
+    char model[HMI_DISPLAY_MODEL_TEXT_MAX];
+    char compatibility[HMI_DISPLAY_MODEL_TEXT_MAX];
+    uint16_t deviceFirmwareVersion;
+    uint8_t touchType;
+};
 
 struct HmiUdpWelcomePayload {
     uint16_t flowFw;
@@ -175,6 +186,7 @@ static constexpr uint8_t HMI_UDP_CONFIG_VIEW_IS_HOME = 0x08;
 
 
 static_assert(sizeof(HmiUdpHeader) == 13, "UDP header layout changed");
+static_assert(sizeof(HmiUdpDisplayIdentityPayload) == 83, "Nextion identity wire layout changed");
 static_assert(sizeof(HmiUdpConfigRowPayload) == 52, "UDP row layout changed");
 static_assert(sizeof(HmiUdpConfigViewSnapshotPayload) == 345, "UDP menu snapshot changed");
 static_assert(sizeof(HmiUdpHeader) + sizeof(HmiUdpConfigViewSnapshotPayload) <= HMI_UDP_MAX_PACKET,

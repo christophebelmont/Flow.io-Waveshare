@@ -207,3 +207,58 @@ Validation: `python scripts/tests/test_remote_ota_network_light.py`,
 the browser VM test `scripts/tests/test_remote_ota_browser.js`,
 then `pio run -e all` and the real remote OTA/UDP reconnection check.
 
+
+
+## One logical Nextion — model-safe TFT upgrade from Flow.io
+
+The Nextion is **either** attached to the Waveshare UART **or** attached
+to the RemoteDisplay ESP32 UART. There is only one active Nextion; do not
+display separate "local TFT" and "remote TFT" choices.
+
+In local UART mode Flow.io detects the Nextion hardware model directly and
+the existing `/fwupdate/nextion` operation stages the SHA-256-verified TFT
+before writing it over the Waveshare UART.
+
+In RemoteDisplay mode, the RemoteDisplay reads the **real hardware identity**
+from its Nextion UART using the shared `NextionDisplayIdentity` parser.
+It reports model, canonical compatibility, touch type, and firmware revision
+in an optional `DisplayIdentity` UDP packet (type 6, 83-byte payload)
+following an accepted v7 Hello. The old Hello structure and protocol version
+remain unchanged for compatibility with existing Nextion 6.0/7.0 displays.
+Only one small extra packet is sent on a link welcome or the existing
+60-second forced identity refresh; it does not add a per-second network poll.
+
+Flow.io accepts the identity only from the accepted RemoteDisplay peer.
+The active-HMI service exposes **only** the UART model of the selected
+transport. Manifest checking selects the highest-version TFT with an
+**exact** match to `display_compatibility`:
+
+| Physical Nextion | Canonical compatibility | TFT |
+|---|---|---|
+| 3.5″ | `NX4832K035_011` | `FlowIO_Nextion_NX4832K035_011-7.0.0.tft` |
+| 5″ | `NX8048P050_011` | `FlowIO_Nextion_NX8048P050_011-7.0.0.tft` |
+| 7″ | `NX8048P070_011` | `FlowIO_Nextion_NX8048P070_011-7.0.0.tft` |
+
+If the RemoteDisplay is offline or the physical model is unknown, the
+Nextion update action is **disabled**, rather than permitting manual model
+override or falling back to the inactive local Waveshare UART.
+
+When remote is connected and identified, the same Nextion update button
+opens the RemoteDisplay's **own-IP** TFT uploader inside the Flow.io Updates
+page. It offers a link to the exact manifest-matched TFT file so it can be
+downloaded and selected in the remote uploader. The remote ESP32 checks the
+physical Nextion UART model **again** against the canonical filename before
+transmitting bytes over UART. Flow.io's local `/fwupdate/nextion` is refused
+in remote mode, including if called outside the Web UI.
+
+Progress is based on real browser-to-remote HTTP upload bytes and delivered
+to Flow.io through local `postMessage` without Wi-Fi polling. HTTP 202 after
+TFT upload means the RemoteDisplay's UART write completed; it does **not**
+indicate a reboot of the RemoteDisplay ESP32, and its `boot_id` must not be
+polled for a Nextion-only update. The screen's visual reboot still requires
+hardware confirmation.
+
+Regression tests:
+`node scripts/tests/test_nextion_active_transport_browser.js` and
+`python scripts/tests/test_remote_ota_network_light.py`; verify both
+ESP32 builds with `pio run -e all` before hardware testing.

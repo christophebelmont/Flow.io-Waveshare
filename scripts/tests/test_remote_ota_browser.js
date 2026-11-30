@@ -42,7 +42,7 @@ const hostCtx = vm.createContext({
   Number, String
 });
 const handler = portion(app, '    function onRemoteOtaProgressMessage(event) {',
-  '    function openRemoteDisplayOtaMonitor(remoteUrl) {');
+  '    function openRemoteDisplayOtaMonitor(remoteUrl, options) {');
 vm.runInContext(handler + '\nthis.onStatus=onRemoteOtaProgressMessage;', hostCtx);
 const event = {
   source: iframeWindow,

@@ -22,6 +22,10 @@ body.flowio-ota-embed #status,
 body.flowio-ota-embed main>.box:not(#firmwareBox){display:none!important;}
 body.flowio-ota-embed main{padding:0;max-width:none;}
 body.flowio-ota-embed #firmwareBox:not(.hidden){margin:0;box-shadow:none;border:0;padding:12px;}
+/* In Nextion mode, show only the TFT uploader, not the ESP32 .bin uploader. */
+body.flowio-ota-nextion main>.box#firmwareBox{display:none!important;}
+body.flowio-ota-nextion main>.box#nextionFirmwareBox:not(.hidden){display:block!important;margin:0;box-shadow:none;border:0;padding:12px;}
+
 
 body {
   margin: 0;

@@ -294,6 +294,7 @@ private:
     bool isDisplaySleeping_() const;
     bool getRemoteDisplayStatus_(bool* enabled, bool* connected, uint8_t* protocolVersion) const;
     bool getRemoteDisplayIp_(char* out, size_t outLen) const;
+    bool getActiveDisplayIdentity_(HmiDisplayIdentity* out) const;
     void updateNextionMotionWake_(uint32_t nowMs);
     void refreshNetworkExpectations_();
     void applyWs2812AutoWifiProfile_();
@@ -329,6 +330,7 @@ private:
         ServiceBinding::bind<&HMIModule::isDisplaySleeping_>,
         ServiceBinding::bind<&HMIModule::getRemoteDisplayStatus_>,
         ServiceBinding::bind<&HMIModule::getRemoteDisplayIp_>,
+        ServiceBinding::bind<&HMIModule::getActiveDisplayIdentity_>,
         this
     };
 };
