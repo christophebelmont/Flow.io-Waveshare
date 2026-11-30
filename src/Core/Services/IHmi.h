@@ -82,5 +82,6 @@ struct HmiService {
     bool (*getRemoteDisplayIp)(void* ctx, char* out, size_t outLen);
     // Identity of the ONE selected display: local UART OR connected RemoteDisplay.
     bool (*getActiveDisplayIdentity)(void* ctx, HmiDisplayIdentity* out);
+    bool (*getRemoteDisplayFirmwareVersion)(void* ctx, char* out, size_t outLen);
     void* ctx;
 };

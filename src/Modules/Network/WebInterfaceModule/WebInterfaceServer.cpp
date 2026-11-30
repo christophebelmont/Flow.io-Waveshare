@@ -6288,6 +6288,15 @@ void WebInterfaceModule::startServer_()
             hmiSvc_->getRemoteDisplayIp(hmiSvc_->ctx, remoteDisplayIp, sizeof(remoteDisplayIp))) {
             doc["remote_nextion_ip"] = remoteDisplayIp;
         }
+        // Metadata comes from the authenticated UDP session; no additional
+        // HTTP traffic to the remote ESP32 while OTA operations run.
+        char remoteDisplayFirmware[40]{};
+        if (remoteNextionStatusAvailable && remoteNextionEnabled && remoteNextionConnected &&
+            hmiSvc_ && hmiSvc_->getRemoteDisplayFirmwareVersion &&
+            hmiSvc_->getRemoteDisplayFirmwareVersion(hmiSvc_->ctx, remoteDisplayFirmware,
+                                                      sizeof(remoteDisplayFirmware))) {
+            doc["remote_nextion_firmware_version"] = remoteDisplayFirmware;
+        }
         if (remoteNextionStatusAvailable) {
             char remoteNextionProtocolText[24] = {0};
             snprintf(remoteNextionProtocolText, sizeof(remoteNextionProtocolText), "UDP v%u", (unsigned)remoteNextionProtocol);

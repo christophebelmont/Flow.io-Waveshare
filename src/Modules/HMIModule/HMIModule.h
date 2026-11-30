@@ -294,6 +294,7 @@ private:
     bool isDisplaySleeping_() const;
     bool getRemoteDisplayStatus_(bool* enabled, bool* connected, uint8_t* protocolVersion) const;
     bool getRemoteDisplayIp_(char* out, size_t outLen) const;
+    bool getRemoteDisplayFirmwareVersion_(char* out, size_t outLen) const;
     bool getActiveDisplayIdentity_(HmiDisplayIdentity* out) const;
     void updateNextionMotionWake_(uint32_t nowMs);
     void refreshNetworkExpectations_();
@@ -331,6 +332,7 @@ private:
         ServiceBinding::bind<&HMIModule::getRemoteDisplayStatus_>,
         ServiceBinding::bind<&HMIModule::getRemoteDisplayIp_>,
         ServiceBinding::bind<&HMIModule::getActiveDisplayIdentity_>,
+        ServiceBinding::bind<&HMIModule::getRemoteDisplayFirmwareVersion_>,
         this
     };
 };

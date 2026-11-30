@@ -482,6 +482,17 @@ bool HmiUdpServerModule::copyRemoteDisplayIdentity(HmiDisplayIdentity* out) cons
     return true;
 }
 
+bool HmiUdpServerModule::copyRemoteFirmwareVersion(char* out, size_t outLen) const
+{
+    if (!out || outLen == 0U) return false;
+    out[0] = '\0';
+    char authenticatedIp[16]{};
+    if (!remoteFirmwareDetected_ ||
+        !copyAuthenticatedRemoteIp(authenticatedIp, sizeof(authenticatedIp))) return false;
+    const int n = snprintf(out, outLen, "%s", remoteFirmwareVersion_);
+    return n > 0 && (size_t)n < outLen;
+}
+
 void HmiUdpServerModule::markDisplayOffline_(const char* reason, bool clearPending)
 {
     const bool wasOnline = displayOnline_;
@@ -490,6 +501,8 @@ void HmiUdpServerModule::markDisplayOffline_(const char* reason, bool clearPendi
     displayVersionDetected_ = false;
     displayVersion_[0] = '\0';
     authenticatedRemoteIp_ = IPAddress();
+    remoteFirmwareDetected_ = false;
+    remoteFirmwareVersion_[0] = '\0';
     remoteDisplayIdentity_ = HmiDisplayIdentity{};
     remoteDisplayIdentityDetected_ = false;
     clearReliableQueue_(clearPending);
@@ -622,6 +635,24 @@ void HmiUdpServerModule::handlePacket_(const HmiUdpHeader& header, const uint8_t
     }
 
     switch (type) {
+        case HmiUdpMsgType::FirmwareInfo: {
+            // Metadata only; a sender cannot establish or redirect the OTA peer.
+            if (!sessionWasOnline || authenticatedRemoteIp_[0] == 0U ||
+                udp_.remoteIP() != authenticatedRemoteIp_ ||
+                header.len != sizeof(HmiUdpFirmwareInfoPayload) || !payload) return;
+            const auto* info = reinterpret_cast<const HmiUdpFirmwareInfoPayload*>(payload);
+            if (!memchr(info->version, '\0', sizeof(info->version)) || !info->version[0]) return;
+            // Keep the advertised version safe and bounded for display in JSON.
+            for (size_t i = 0U; i < sizeof(info->version) && info->version[i]; ++i) {
+                const char c = info->version[i];
+                if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') ||
+                      (c >= 'A' && c <= 'Z') || c == '.' || c == '-' ||
+                      c == '+' || c == '_')) return;
+            }
+            copyText_(remoteFirmwareVersion_, sizeof(remoteFirmwareVersion_), info->version);
+            remoteFirmwareDetected_ = true;
+            return;
+        }
         case HmiUdpMsgType::DisplayIdentity: {
             if (header.len != sizeof(HmiUdpDisplayIdentityPayload) || !payload
                 || !displayOnline_ || authenticatedRemoteIp_[0] == 0U
@@ -665,6 +696,8 @@ void HmiUdpServerModule::handlePacket_(const HmiUdpHeader& header, const uint8_t
                  (unsigned)welcome.accepted);
             if (welcome.accepted == 0U) {
                 authenticatedRemoteIp_ = IPAddress();
+                remoteFirmwareDetected_ = false;
+                remoteFirmwareVersion_[0] = '\0';
                 (void)sendPacket_(HmiUdpMsgType::Welcome, &welcome, sizeof(welcome));
                 displayOnline_ = false;
                 displaySleeping_ = false;
@@ -674,6 +707,8 @@ void HmiUdpServerModule::handlePacket_(const HmiUdpHeader& header, const uint8_t
             }
             // A different accepted remote requires a new physical identity.
             if (authenticatedRemoteIp_ != sourceIp) {
+                remoteFirmwareDetected_ = false;
+                remoteFirmwareVersion_[0] = '\0';
                 remoteDisplayIdentity_ = HmiDisplayIdentity{};
                 remoteDisplayIdentityDetected_ = false;
             }
@@ -693,6 +728,8 @@ void HmiUdpServerModule::handlePacket_(const HmiUdpHeader& header, const uint8_t
                 ((!wasOnline && !hasLastEventSeq_) || inboundSequenceRestarted);
             const bool freshDisplaySession = !wasOnline || newDisplayProcess;
             if (freshDisplaySession) {
+                remoteFirmwareDetected_ = false;
+                remoteFirmwareVersion_[0] = '\0';
                 // Discard display-bound data from the old link. The full refresh
                 // below rebuilds the screen from authoritative Flow.io state.
                 clearReliableQueue_(true);
@@ -853,6 +890,7 @@ bool HmiUdpServerModule::isValidInboundMessage_(const HmiUdpHeader& header) cons
     switch (type) {
         case HmiUdpMsgType::Hello: return header.len == sizeof(HmiUdpHelloPayload);
         case HmiUdpMsgType::DisplayIdentity: return header.len == sizeof(HmiUdpDisplayIdentityPayload);
+        case HmiUdpMsgType::FirmwareInfo: return header.len == sizeof(HmiUdpFirmwareInfoPayload);
         case HmiUdpMsgType::Ping:
         case HmiUdpMsgType::Pong:
         case HmiUdpMsgType::Ack:

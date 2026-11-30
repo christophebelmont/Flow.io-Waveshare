@@ -2812,6 +2812,15 @@ bool HMIModule::getRemoteDisplayIp_(char* out, size_t outLen) const
     return remoteUdpServer_->copyAuthenticatedRemoteIp(out, outLen);
 }
 
+bool HMIModule::getRemoteDisplayFirmwareVersion_(char* out, size_t outLen) const
+{
+    if (!out || outLen == 0U) return false;
+    out[0] = '\0';
+    if (!cfgData_.remoteUdpEnabled || driver_ != static_cast<const IHmiDriver*>(&remoteUdp_)
+        || !remoteUdpServer_) return false;
+    return remoteUdpServer_->copyRemoteFirmwareVersion(out, outLen);
+}
+
 void HMIModule::updateNextionMotionWake_(uint32_t nowMs)
 {
     if (!driverReady_ || driver_ != static_cast<IHmiDriver*>(&nextion_)) return;

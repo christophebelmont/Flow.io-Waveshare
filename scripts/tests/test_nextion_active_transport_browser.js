@@ -46,9 +46,11 @@ function buildContext(remoteEnabled, connected, identityKnown, withArtifact=true
     remoteNextionEnabled: remoteEnabled,
     remoteNextionConnected: connected,
     remoteNextionIp: connected ? '192.168.1.25' : '',
+    remoteNextionFirmwareVersion: connected ? '0.7.2' : '',
+    remoteNextionProtocol: connected ? 'UDP v7' : '',
     nextionDisplayCompatibility: identityKnown ? 'NX8048P070_011' : '',
     nextionDisplayDetected: identityKnown,
-    currentUpgradeVersionForComponent: () => ({version: '6.0.0', build: ''}),
+    currentUpgradeVersionForComponent: key => ({version: key === 'remote-display' ? '0.7.2' : '6.0.0', build: ''}),
     latestUpgradeEntryForComponent: key => key === 'nextion' && withArtifact ? compatibleEntry : null,
     remoteDisplayOtaUrl: ip => ip ? 'http://' + ip + '/' : '',
     nextionRecoveryEntries: () => [{compatibility:'NX8048P050_011', recovery:true}],
@@ -66,6 +68,8 @@ assert.equal(list[0].remoteNextionPortal,'http://192.168.1.25/');
 assert.equal(list[0].actionDisabled,false);
 assert.equal(list[0].recoveryRequired,false);
 assert.equal(list[0].entry.artifact.display_compatibility,'NX8048P070_011');
+assert.equal(list[1].current.version,'0.7.2','RemoteDisplay ESP32 firmware is not the Nextion version');
+assert.match(list[1].statusMessage,/UDP v7/,'paired remote displays the verified UDP connection');
 list=buildContext(true,false,true);
 assert.equal(list[0].actionDisabled,true,'offline remote cannot flash local UART');
 list=buildContext(true,true,false);
@@ -89,6 +93,8 @@ assert.match(remote,/options\.extension === "\.tft"/);
 assert.match(remote,/relayRemoteOta\("complete"\)/);
 assert.match(remote,/endpoint: "\/api\/system\/nextion-firmware"/);
 assert.match(udp,/DisplayIdentity = 6/);
+assert.match(udp,/FirmwareInfo = 7/);
+assert.match(app,/splitUpgradeVersionStamp\(remoteNextionFirmwareVersion \|\| '-'/);
 assert.match(udp,/HmiUdpDisplayIdentityPayload/);
 assert.match(firmware,/getActiveDisplayIdentity/);
 assert.match(firmware,/remote Nextion OTA must use RemoteDisplay HTTP endpoint/);

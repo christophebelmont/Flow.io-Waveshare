@@ -13,6 +13,7 @@ static constexpr uint8_t HMI_UDP_VERSION = 7;
 static constexpr uint16_t HMI_UDP_PORT = 42110;
 static constexpr size_t HMI_UDP_MAX_PACKET = 512;
 static constexpr size_t HMI_UDP_HOME_TEXT_MAX = 32;
+static constexpr size_t HMI_UDP_REMOTE_FW_VERSION_MAX = 40;
 static constexpr uint8_t HMI_UDP_CONFIG_SNAPSHOT_ROWS = 6;
 
 static constexpr uint8_t HMI_UDP_FLAG_ACK_REQUIRED = 0x01;
@@ -26,6 +27,8 @@ enum class HmiUdpMsgType : uint8_t {
     Ack = 5,
     // Optional single identity report from RemoteDisplay (legacy peers ignore).
     DisplayIdentity = 6,
+    // Optional ESP32 firmware metadata; legacy v7 peers ignore it.
+    FirmwareInfo = 7,
 
     HomeText = 10,
     HomeGauge = 11,
@@ -86,6 +89,11 @@ struct HmiUdpWelcomePayload {
     uint16_t flowFw;
     uint16_t protoVersion;
     uint8_t accepted;
+};
+
+// ESP32 firmware metadata, distinct from Nextion model and TFT version.
+struct HmiUdpFirmwareInfoPayload {
+    char version[HMI_UDP_REMOTE_FW_VERSION_MAX];
 };
 
 struct HmiUdpHomeTextPayload {

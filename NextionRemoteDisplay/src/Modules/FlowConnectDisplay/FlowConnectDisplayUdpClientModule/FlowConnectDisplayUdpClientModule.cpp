@@ -108,6 +108,7 @@ void FlowConnectDisplayUdpClientModule::tick(uint32_t nowMs)
     if (!started_) return;
 
     readUdp_(nowMs);
+    if (linked_) sendFirmwareInfo_(nowMs);
     if (!linked_ && !discoveryWarningLogged_ &&
         (int32_t)(nowMs - discoveryStartedMs_) >= 15000) {
         LOGW("FCD no FlowIO Welcome received; check UDP port %u, same LAN/broadcast domain and token",
@@ -309,6 +310,17 @@ void FlowConnectDisplayUdpClientModule::probeNextionVersion_(uint32_t nowMs, boo
     }
 }
 
+void FlowConnectDisplayUdpClientModule::sendFirmwareInfo_(uint32_t nowMs, bool force)
+{
+    if (!linked_ || (!force && (uint32_t)(nowMs - lastFirmwareInfoMs_) < FirmwareInfoPeriodMs)) return;
+    HmiUdpFirmwareInfoPayload info{};
+    strncpy(info.version, FirmwareVersion::Full, sizeof(info.version) - 1U);
+    info.version[sizeof(info.version) - 1U] = '\0';
+    if (sendPacket_(HmiUdpMsgType::FirmwareInfo, &info, sizeof(info))) {
+        lastFirmwareInfoMs_ = nowMs;
+    }
+}
+
 void FlowConnectDisplayUdpClientModule::sendPing_(uint32_t nowMs, uint32_t periodMs)
 {
     if ((uint32_t)(nowMs - lastPingMs_) < periodMs) return;
@@ -396,6 +408,7 @@ void FlowConnectDisplayUdpClientModule::handlePacket_(const HmiUdpHeader& header
                     (void)nextion_.publishHomeText(HmiHomeTextField::ErrorMessage, "");
                 }
                 if (!wasLinked) {
+                    sendFirmwareInfo_(nowMs, true);
                     LOGI("FCD linked to flow.io proto=%u fw=%u", (unsigned)welcome->protoVersion, (unsigned)welcome->flowFw);
                     // A newly accepted link gets its Nextion hardware identity
                     // immediately, without growing or changing the v7 Hello.
@@ -1218,6 +1231,7 @@ void FlowConnectDisplayUdpClientModule::setFlowConnectionVisible_(bool visible, 
 void FlowConnectDisplayUdpClientModule::handleLinkLost_()
 {
     linked_ = false;
+    lastFirmwareInfoMs_ = 0U;
     // Retain the unacknowledged event and queued Nextion actions. Discovery
     // resumes automatically; the same sequence is retried after Welcome so
     // Flow.io can deduplicate it if it had accepted the event before its ACK

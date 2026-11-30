@@ -38,6 +38,8 @@ private:
     static constexpr uint32_t HelloPeriodMs = 1000U;
     static constexpr uint32_t SleepHelloPeriodMs = 30000U;
     static constexpr uint32_t PingPeriodMs = 2000U;
+    // Small metadata datagram on pairing and every minute. No HTTP probing.
+    static constexpr uint32_t FirmwareInfoPeriodMs = 60000U;
     static constexpr uint32_t SleepPingPeriodMs = 30000U;
     // Three missed 2 s heartbeats detect a dead link while allowing packet loss.
     static constexpr uint32_t LinkTimeoutMs = 6000U;
@@ -98,6 +100,7 @@ private:
 
     uint32_t lastHelloMs_ = 0;
     uint32_t lastPingMs_ = 0;
+    uint32_t lastFirmwareInfoMs_ = 0;
     uint32_t lastSeenMs_ = 0;
     uint32_t lastHomeRefreshRequestMs_ = 0;
     uint32_t lastPageProbeMs_ = 0;
@@ -140,6 +143,7 @@ private:
     void probeNextionPresence_(uint32_t nowMs);
     void probeNextionVersion_(uint32_t nowMs, bool force = false);
     void sendPing_(uint32_t nowMs, uint32_t periodMs = PingPeriodMs);
+    void sendFirmwareInfo_(uint32_t nowMs, bool force = false);
     void readUdp_(uint32_t nowMs);
     void handlePacket_(const HmiUdpHeader& header, const uint8_t* payload, uint32_t nowMs);
     bool sendPacket_(HmiUdpMsgType type, const void* payload, uint8_t payloadLen, uint8_t flags = 0);

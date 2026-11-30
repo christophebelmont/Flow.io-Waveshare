@@ -294,7 +294,7 @@
     "updates.table.status": "Status",
     "updates.table.action": "Action",
     "updates.remote.subtitle": "Remote ESP32 · IP {ip}",
-    "updates.remote.ready": "OTA interface at {ip}",
+    "updates.remote.ready": "Connected · {protocol}",
     "updates.remote.offline": "RemoteDisplay disconnected: waiting for its IP address",
     "updates.remote.open": "Open RemoteDisplay OTA",
     "updates.remote.openHint": "Open RemoteDisplay updater at {ip} (separate IP address)",

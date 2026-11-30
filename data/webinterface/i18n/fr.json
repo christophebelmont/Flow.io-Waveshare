@@ -294,7 +294,7 @@
     "updates.table.status": "Statut",
     "updates.table.action": "Action",
     "updates.remote.subtitle": "ESP32 distant · IP {ip}",
-    "updates.remote.ready": "Interface OTA sur {ip}",
+    "updates.remote.ready": "Connecté · {protocol}",
     "updates.remote.offline": "RemoteDisplay déconnecté : attente de son adresse IP",
     "updates.remote.open": "Ouvrir OTA RemoteDisplay",
     "updates.remote.openHint": "Ouvrir la mise à jour du RemoteDisplay sur {ip} (autre adresse IP)",

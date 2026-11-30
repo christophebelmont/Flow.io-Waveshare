@@ -92,6 +92,8 @@
     let remoteNextionConnected = false;
     let remoteNextionEnabled = false;
     let remoteNextionIp = '';
+    let remoteNextionFirmwareVersion = '';
+    let remoteNextionProtocol = '';
     let nextionDisplayModel = '';
     let nextionDisplayCompatibility = '';
     let localUptimeMs = 0;
@@ -1072,6 +1074,10 @@
         remoteNextionEnabled = data.remote_nextion_enabled === true;
         remoteNextionIp = remoteNextionEnabled && remoteNextionConnected
           ? String(data.remote_nextion_ip || '').trim() : '';
+        remoteNextionFirmwareVersion = remoteNextionEnabled && remoteNextionConnected
+          ? String(data.remote_nextion_firmware_version || '').trim() : '';
+        remoteNextionProtocol = remoteNextionEnabled && remoteNextionConnected
+          ? String(data.remote_nextion_protocol || '').trim() : '';
         nextionDisplayModel = String(data.nextion_display_model || '').trim();
         nextionDisplayCompatibility = String(data.nextion_display_compatibility || '').trim();
         localUptimeMs = Number(data.upms) || 0;
@@ -4765,6 +4771,9 @@
       if (key === 'nextion') {
         return splitUpgradeVersionStamp(formatDetectedNextionVersion(nextionDisplayVersion), '');
       }
+      if (key === 'remote-display') {
+        return splitUpgradeVersionStamp(remoteNextionFirmwareVersion || '-', '');
+      }
       const localFw = String(localFirmwareVersion || '').trim();
       const flow = String(window.__flowIoFirmwareVersion || '').trim();
       const firmware = localFw && localFw !== '-' ? localFw : flow;
@@ -4796,12 +4805,12 @@
           return Object.assign({}, def, {
             subtitle: tr('updates.remote.subtitle', 'ESP32 distant · IP {ip}')
               .replace('{ip}', ipLabel),
-            current: { version: '-', build: '-' },
+            current: currentUpgradeVersionForComponent('remote-display'),
             available: { version: '-', build: '-' },
             updateAvailable: false,
             statusKnown: true,
             statusMessage: portalUrl
-              ? tr('updates.remote.ready', 'Interface OTA sur {ip}').replace('{ip}', ipLabel)
+              ? tr('updates.remote.ready', 'Connecté · {protocol}').replace('{protocol}', remoteNextionProtocol || 'UDP')
               : tr('updates.remote.offline', 'En attente de connexion du RemoteDisplay'),
             unavailable: !portalUrl,
             actionDisabled: !portalUrl,
