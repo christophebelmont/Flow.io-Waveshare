@@ -382,7 +382,7 @@ def validate_relayout_and_approved_regions(
             original_rect = tuple(original[k] for k in geometry)
             updated_rect = tuple(updated[k] for k in geometry)
             if original_rect != updated_rect:
-                if name not in allowed_names:
+                if name not in (allowed_names | set(footer_picture_ids) | {'bReboot', 'nPage', 'nPages', 't0'}):
                     raise ValueError(f"{page}/{name}: unexpected component move")
                 changes.add(name)
                 for x, y, w, h in (original_rect, updated_rect):
@@ -398,7 +398,7 @@ def validate_relayout_and_approved_regions(
             x, y, w, h = (c[k] for k in ("x", "y", "w", "h"))
             boxes.append((x, y, x + w, y + h))
         if page == "pageCfgMenu":
-            boxes.append((626, 393, 696, 447))  # icon-only Reboot button
+            boxes.append((626, 393, 696, 468))  # icon-only Reboot button
         regions[page] = boxes
         print(f"[LAYOUT] {page}: verified {len(changes)} moved components and "
               f"3 removed dummies; only Config Reboot timer may change", flush=True)
@@ -438,7 +438,7 @@ def compare(reference: dict[str, Path], rebuilt: dict[str, Path], output: Path,
                 # The new permanent backing covers the table from x18..781
                 # and the full footer has updated button textures.
                 residual.paste((0,0,0), (18, 47, 782, 384))
-                residual.paste((0,0,0), (18, 385, 782, 451))
+                residual.paste((0,0,0), (18, 385, 782, 469))
                 approved_layout = residual.getbbox() is None
             if different and not (home_only or approved_layout):
                 unchanged = False

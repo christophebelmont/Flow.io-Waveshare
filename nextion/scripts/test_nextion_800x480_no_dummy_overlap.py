@@ -11,20 +11,20 @@ import tomllib
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "nextion/tests/NX8048P050_011/7.0.0/source/pages"
 FOOTER = {
-    "bHome": (18, 393, 70, 54),
-    "bBack": (102, 393, 70, 54),
-    "bPrev": (266, 393, 70, 54),
-    "nPage": (344, 393, 38, 54),
-    "t0": (382, 393, 34, 54),
-    "nPages": (416, 393, 38, 54),
-    "bNext": (464, 393, 70, 54),
-    "bValid": (712, 393, 70, 54),
+    "bHome": (18, 393, 70, 75),
+    "bBack": (102, 393, 70, 75),
+    "bPrev": (266, 393, 70, 75),
+    "nPage": (344, 403, 38, 54),
+    "t0": (382, 403, 34, 54),
+    "nPages": (416, 403, 38, 54),
+    "bNext": (464, 393, 70, 75),
+    "bValid": (712, 393, 70, 75),
 }
 PAGES = {
     "pageCfgMenu": {"label_width": 424, "value_x": 444, "value_width": 336,
-                    "footer": {**FOOTER, "bReboot": (626, 393, 70, 54)}},
+                    "footer": {**FOOTER, "bReboot": (626, 393, 70, 75)}},
     "pageAlarms": {"label_width": 564, "value_x": 584, "value_width": 196,
-                   "footer": {**FOOTER, "bHelp": (626, 393, 70, 54)}},
+                   "footer": {**FOOTER, "bHelp": (626, 393, 70, 75)}},
 }
 GEOMETRY = ("x", "y", "w", "h")
 
@@ -110,7 +110,7 @@ for page, layout in PAGES.items():
         comp = get(components, name)
         assert box(comp) == expected, (
             f"{page}: {name} should be in bottom bar: {box(comp)}")
-        assert expected[1] >= 393 and expected[1] + expected[3] <= 447
+        assert expected[1] >= 393 and expected[1] + expected[3] <= 468
     for i, (name, bounds) in enumerate(footer.items()):
         for other, other_box in list(footer.items())[i+1:]:
             assert not intersects(bounds, other_box), (
@@ -142,7 +142,7 @@ for page, layout in PAGES.items():
         assert "page pageReboot" in timer
         assert get(components, "tmReboot")["tim"] == 100
         assert get(components, "tmReboot")["en"] == 0
-        assert box(get(components, "jReboot")) == (626, 449, 70, 5)
+        assert box(get(components, "jReboot")) == (626, 470, 70, 5)
         home = event.split("on bHome.up:\n", 1)[1].split("\non ", 1)[0]
         assert "page pageHome" in home and "tmReboot.en=1" not in home
         assert "on pageCfgMenu.unload:\n  tmReboot.en=0" in event

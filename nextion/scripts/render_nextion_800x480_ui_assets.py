@@ -162,7 +162,7 @@ def footer_skin(wallpaper: Image.Image, x: int, name: str,
     pixel positions, rather than drawing a solid dark rectangle.
     Every symbol is vector-drawn with Pillow: no host-dependent font glyphs.
     """
-    w, h = 70, 54
+    w, h = 70, 75
     scale = 4
     image = wallpaper.crop((x, 393, x+w, 393+h)).convert("RGB")
     image = image.resize((w*scale, h*scale), Image.Resampling.BICUBIC).convert("RGBA")
@@ -191,7 +191,7 @@ def footer_skin(wallpaper: Image.Image, x: int, name: str,
     image = Image.alpha_composite(image, glass)
 
     # Icon-only, centered and bold enough to read on 800x480 physical panels.
-    glyph = Image.new("RGBA", image.size, (0, 0, 0, 0))
+    glyph = Image.new("RGBA", (w*scale, 54*scale), (0, 0, 0, 0))
     d = ImageDraw.Draw(glyph)
     xy = lambda points: [(int(px*scale), int(py*scale)) for px, py in points]
     color = (245, 255, 255, 255) if pressed else (217, 248, 255, 255)
@@ -232,6 +232,10 @@ def footer_skin(wallpaper: Image.Image, x: int, name: str,
     else:
         raise ValueError(f"Unknown footer icon: {name}")
 
+    # Center the original icons inside the 70x75 glass frame.
+    glyph_centered = Image.new("RGBA", image.size, (0, 0, 0, 0))
+    glyph_centered.alpha_composite(glyph, (0, 10*scale))
+    glyph = glyph_centered
     halo = glyph.filter(ImageFilter.GaussianBlur(1.0*scale))
     halo.putalpha(halo.getchannel("A").point(lambda v: v//3))
     image = Image.alpha_composite(image, halo)
