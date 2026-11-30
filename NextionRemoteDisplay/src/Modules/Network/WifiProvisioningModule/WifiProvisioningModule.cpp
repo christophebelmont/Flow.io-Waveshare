@@ -17,6 +17,8 @@
 
 #include <ArduinoJson.h>
 #include <Update.h>
+#include <HTTPClient.h>
+#include <mbedtls/sha256.h>
 #include <WiFi.h>
 #include <esp_heap_caps.h>
 #include <esp_system.h>
@@ -1080,6 +1082,12 @@ void WifiProvisioningModule::handleLightPortalClient_()
 
     portalBody_[0] = '\0';
     if (strcmp(portalMethod_, "POST") == 0) {
+        if (strcmp(portalPath_, "/api/system/firmware/pull") == 0) {
+            handleFirmwarePull_(client, contentLen);
+            client.clear();
+            client.stop();
+            return;
+        }
         if (strcmp(portalPath_, "/api/system/firmware") == 0) {
             handleFirmwareUpload_(client, contentLen);
             client.clear();
@@ -1252,6 +1260,223 @@ bool WifiProvisioningModule::sendEmbeddedAsset_(WiFiClient& client, const char* 
         offset += written;
     }
     return offset == asset->size;
+}
+
+// RemoteDisplay does not have external PSRAM. Pull the manifest-selected image
+// from the existing LAN release server and write the inactive OTA partition in
+// 256-byte pieces. All traffic and progress belong to THIS one HTTP exchange;
+// the Flow.io ESP32-S3 is not a firmware proxy.
+void WifiProvisioningModule::handleFirmwarePull_(WiFiClient& client, size_t contentLength)
+{
+    if (contentLength < 32U || contentLength >= sizeof(portalBody_) ||
+        !readRequestBody_(client, contentLength, portalBody_, sizeof(portalBody_))) {
+        sendJson_(client, "400 Bad Request", "{\"ok\":false,\"error\":\"invalid_pull_request\"}");
+        return;
+    }
+    StaticJsonDocument<768> request;
+    if (deserializeJson(request, portalBody_)) {
+        sendJson_(client, "400 Bad Request", "{\"ok\":false,\"error\":\"invalid_pull_json\"}");
+        return;
+    }
+    const char* url = request["url"] | "";
+    const char* name = request["filename"] | "";
+    const char* expectedSha = request["sha256"] | "";
+    const size_t expectedSize = request["size"].as<size_t>();
+    // OTA slots are 0x180000 bytes on the 4-MB RemoteDisplay partition map.
+    if (!request["size"].is<uint32_t>() ||
+        expectedSize < 4096U || expectedSize > 0x180000U ||
+        strlen(url) >= 256U || strlen(name) >= 96U ||
+        strlen(expectedSha) != 64U) {
+        sendJson_(client, "400 Bad Request", "{\"ok\":false,\"error\":\"invalid_pull_metadata\"}");
+        return;
+    }
+    for (size_t i = 0; i < 64U; ++i) {
+        if (!((expectedSha[i] >= '0' && expectedSha[i] <= '9') ||
+              (expectedSha[i] >= 'a' && expectedSha[i] <= 'f'))) {
+            sendJson_(client, "400 Bad Request", "{\"ok\":false,\"error\":\"invalid_pull_sha256\"}");
+            return;
+        }
+    }
+
+    // Only canonical release files at private IPv4 LAN hosts are eligible:
+    // no credentials, redirects, DNS, paths outside /binary or query strings.
+    constexpr const char* prefix = "FlowIO_RemoteDisplay_ESP32-";
+    const size_t prefixLength = strlen(prefix);
+    const size_t nameLength = strlen(name);
+    if (strncmp(name, prefix, prefixLength) != 0 ||
+        nameLength <= prefixLength + 4U ||
+        strcmp(name + nameLength - 4U, ".bin") != 0) {
+        sendJson_(client, "400 Bad Request", "{\"ok\":false,\"error\":\"invalid_pull_filename\"}");
+        return;
+    }
+    unsigned dots = 0U;
+    bool digitInSegment = false;
+    bool versionValid = true;
+    for (size_t i = prefixLength; i < nameLength - 4U; ++i) {
+        const char ch = name[i];
+        if (ch >= '0' && ch <= '9') digitInSegment = true;
+        else if (ch == '.' && digitInSegment && dots < 2U) {
+            ++dots;
+            digitInSegment = false;
+        } else versionValid = false;
+    }
+    if (!versionValid || dots != 2U || !digitInSegment ||
+        strncmp(url, "http://", 7) != 0 ||
+        strpbrk(url, "@?#%\\") != nullptr) {
+        sendJson_(client, "400 Bad Request", "{\"ok\":false,\"error\":\"invalid_pull_url\"}");
+        return;
+    }
+    const char* authority = url + 7;
+    const char* uri = strchr(authority, '/');
+    if (!uri || uri == authority || (size_t)(uri - authority) >= 64U) {
+        sendJson_(client, "400 Bad Request", "{\"ok\":false,\"error\":\"invalid_pull_host\"}");
+        return;
+    }
+    char authorityText[64] = {};
+    memcpy(authorityText, authority, (size_t)(uri - authority));
+    char* portText = strchr(authorityText, ':');
+    if (portText) {
+        *portText++ = '\0';
+        if (!*portText) {
+            sendJson_(client, "400 Bad Request", "{\"ok\":false,\"error\":\"invalid_pull_port\"}");
+            return;
+        }
+        unsigned long port = 0;
+        for (const char* p = portText; *p; ++p) {
+            if (*p < '0' || *p > '9') { port = 0; break; }
+            port = port * 10U + (unsigned)(*p - '0');
+            if (port > 65535U) break;
+        }
+        if (port == 0U || port > 65535U) {
+            sendJson_(client, "400 Bad Request", "{\"ok\":false,\"error\":\"invalid_pull_port\"}");
+            return;
+        }
+    }
+    IPAddress releaseHost;
+    if (!releaseHost.fromString(authorityText) ||
+        !(releaseHost[0] == 10U ||
+          (releaseHost[0] == 172U && releaseHost[1] >= 16U && releaseHost[1] <= 31U) ||
+          (releaseHost[0] == 192U && releaseHost[1] == 168U))) {
+        sendJson_(client, "400 Bad Request", "{\"ok\":false,\"error\":\"release_host_not_private_lan\"}");
+        return;
+    }
+    char expectedPath[128] = {};
+    snprintf(expectedPath, sizeof(expectedPath), "/binary/%s", name);
+    if (strcmp(uri, expectedPath) != 0) {
+        sendJson_(client, "400 Bad Request", "{\"ok\":false,\"error\":\"invalid_pull_path\"}");
+        return;
+    }
+
+    WiFiClient sourceClient;
+    HTTPClient http;
+    http.setTimeout(30000);
+    http.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);
+    if (!http.begin(sourceClient, String(url))) {
+        sendJson_(client, "502 Bad Gateway", "{\"ok\":false,\"error\":\"release_connection_failed\"}");
+        return;
+    }
+    const int httpStatus = http.GET();
+    if (httpStatus != HTTP_CODE_OK || http.getSize() != (int)expectedSize) {
+        LOGW("Remote firmware pull rejected http=%d length=%d expected=%lu",
+             httpStatus, http.getSize(), (unsigned long)expectedSize);
+        http.end();
+        sendJson_(client, "502 Bad Gateway", "{\"ok\":false,\"error\":\"release_size_or_http_mismatch\"}");
+        return;
+    }
+    if (!Update.begin(expectedSize, U_FLASH)) {
+        http.end();
+        sendJson_(client, "400 Bad Request", "{\"ok\":false,\"error\":\"firmware_not_accepted\"}");
+        return;
+    }
+
+    mbedtls_sha256_context sha;
+    mbedtls_sha256_init(&sha);
+    if (mbedtls_sha256_starts(&sha, 0) != 0) {
+        mbedtls_sha256_free(&sha);
+        Update.abort();
+        http.end();
+        sendJson_(client, "500 Internal Server Error", "{\"ok\":false,\"error\":\"sha256_initialization_failed\"}");
+        return;
+    }
+    // A single streaming response carries all genuine progress. No status
+    // polling and no extra network requests while Flash is being written.
+    client.print(F("HTTP/1.1 200 OK\r\nContent-Type: application/x-ndjson\r\n"
+                   "Cache-Control: no-store\r\nConnection: close\r\n"
+                   "X-Content-Type-Options: nosniff\r\n\r\n"));
+    WiFiClient* source = http.getStreamPtr();
+    const uint32_t startedMs = millis();
+    uint32_t lastDataMs = startedMs;
+    size_t written = 0U;
+    unsigned lastReported = 0U;
+    const char* failure = nullptr;
+    while (written < expectedSize) {
+        if ((uint32_t)(millis() - startedMs) > 600000U ||
+            (uint32_t)(millis() - lastDataMs) > 30000U ||
+            !client.connected()) {
+            failure = "pull_timeout_or_browser_disconnected";
+            break;
+        }
+        const int available = source ? source->available() : 0;
+        if (available <= 0) {
+            if (!source || !source->connected()) {
+                failure = "release_download_interrupted";
+                break;
+            }
+            vTaskDelay(pdMS_TO_TICKS(1));
+            continue;
+        }
+        const size_t remaining = expectedSize - written;
+        size_t count = (size_t)available;
+        if (count > sizeof(portalFileBuf_)) count = sizeof(portalFileBuf_);
+        if (count > remaining) count = remaining;
+        const int received = source->read(portalFileBuf_, count);
+        if (received <= 0) {
+            vTaskDelay(pdMS_TO_TICKS(1));
+            continue;
+        }
+        if (mbedtls_sha256_update(&sha, portalFileBuf_, (size_t)received) != 0 ||
+            Update.write(portalFileBuf_, (size_t)received) != (size_t)received) {
+            failure = "firmware_flash_write_failed";
+            break;
+        }
+        written += (size_t)received;
+        lastDataMs = millis();
+        const unsigned percent = (unsigned)((written * 100U) / expectedSize);
+        if (percent >= lastReported + 5U || written == expectedSize) {
+            lastReported = percent;
+            client.printf("{\"phase\":\"upload\",\"sent\":%lu,\"total\":%lu}\n",
+                          (unsigned long)written, (unsigned long)expectedSize);
+        }
+        vTaskDelay(pdMS_TO_TICKS(1));
+    }
+
+    unsigned char digest[32] = {};
+    if (!failure && mbedtls_sha256_finish(&sha, digest) != 0) failure = "sha256_failed";
+    mbedtls_sha256_free(&sha);
+    http.end();
+    if (!failure) {
+        char digestText[65] = {};
+        constexpr char hex[] = "0123456789abcdef";
+        for (size_t i = 0; i < sizeof(digest); ++i) {
+            digestText[i * 2U] = hex[digest[i] >> 4U];
+            digestText[i * 2U + 1U] = hex[digest[i] & 15U];
+        }
+        if (strcmp(digestText, expectedSha) != 0) failure = "sha256_mismatch";
+    }
+    if (!failure && !Update.end(false)) failure = "invalid_firmware_image";
+    if (failure) {
+        Update.abort();
+        LOGE("Remote firmware pull aborted reason=%s received=%lu/%lu",
+             failure, (unsigned long)written, (unsigned long)expectedSize);
+        client.printf("{\"phase\":\"error\",\"error\":\"%s\"}\n", failure);
+        return;
+    }
+    LOGI("Remote firmware pull verified size=%lu, reboot scheduled",
+         (unsigned long)written);
+    client.printf("{\"phase\":\"accepted\",\"sent\":%lu,\"total\":%lu}\n",
+                  (unsigned long)written, (unsigned long)expectedSize);
+    client.flush();
+    schedulePortalReboot_(1500U);
 }
 
 void WifiProvisioningModule::handleFirmwareUpload_(WiFiClient& client, size_t contentLength)
