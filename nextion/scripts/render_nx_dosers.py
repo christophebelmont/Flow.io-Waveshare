@@ -8,7 +8,8 @@ The atlas xpic caller uses only source rows >= 618, preserving all old IDs.
 from __future__ import annotations
 
 import math
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
+from font_compat import load_font
 
 NAVY = (4, 18, 37)
 DOSER_X_LEFT = 0
@@ -23,17 +24,7 @@ DOSER_ATLAS_W = DOSER_W * DOSER_FRAMES * 2
 S = 3
 
 def _font(size: int):
-    for name in (
-        '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
-        '/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf',
-        'DejaVuSans-Bold.ttf',
-        'C:/Windows/Fonts/arialbd.ttf',
-    ):
-        try:
-            return ImageFont.truetype(name, size*S)
-        except OSError:
-            pass
-    raise RuntimeError('No bold font available for dosing sprites')
+    return load_font(size*S, bold=True)
 
 def _poly(d, points, fill):
     d.polygon([(round(x*S), round(y*S)) for x,y in points], fill=fill)
