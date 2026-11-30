@@ -2,15 +2,16 @@
 """Single PlatformIO Nextion pipeline: nxwright HMI/TFT or quick TFT manifest.
 
 Use from the repository root:
-  pio run -e nextion                 # ignored .pio/ output; refresh binary/ manifest
-  pio run -e nextion -t sync         # import, validate, build and publish locally
+  pio run -e nextion                 # auto sync both ways, build and validate
+  pio run -e nextion -t sync         # same automatic sync/build pipeline
   pio run -e nextion -t force        # rebuild all three models, bypass provenance/cache
   pio run -e nextion -t manifest     # no compile: just TFT copy + manifest
 
 Builds two HMI source families (480x320 and 800x480) with independent verified
 caches and exports all three model-specific TFTs into binary/manifest.json.
-Sync additionally imports Editor changes and publishes validated releases.
-Only sync changes tracked sources/releases; no mode flashes hardware.
+An explicitly verified receipt records the last paired HMI/source state.
+The automatic path never selects one side of an unverified graphic conflict.
+No mode flashes hardware or pushes Git commits.
 """
 from __future__ import annotations
 
@@ -833,6 +834,97 @@ def sync_editor() -> None:
     print(f"[NEXTION sync] Backups retained: {session}")
 
 
+
+def _auto_record_verified_pair() -> None:
+    """Write the two paired fingerprints and keep a local last-good HMI copy.
+
+    All writes occur only after a fully validated build or Editor import.
+    The committed receipt is portable; the ignored copy permits another local
+    sync before a developer commits the updated HMI and receipt together.
+    """
+    import auto_nextion_sync as tracking
+    last_good = ROOT / ".pio" / "nextion-sync" / "last-good"
+    last_good.mkdir(parents=True, exist_ok=True)
+    for model in tracking.MODELS:
+        tracking.write(ROOT, model)
+        hmi = tracking.hmi_path(ROOT, model)
+        target = last_good / hmi.name
+        temporary = target.with_name(target.name + ".nextion-tmp")
+        shutil.copy2(hmi, temporary)
+        os.replace(temporary, target)
+        print(f"[NEXTION auto] {model}: validated pair recorded", flush=True)
+
+
+def auto_nextion() -> None:
+    """One safe default command for bidirectional HMI/source synchronization.
+
+    A first migration is delegated to the conservative historical importer.
+    Newer receipts identify the direction by SHA-256, not commit timestamps.
+    Real concurrent or generated-asset conflicts remain blocking.
+    """
+    import auto_nextion_sync as tracking
+    import build_nextion_800x480 as dual
+    decisions = {model: tracking.classify(ROOT, model)
+                 for model in tracking.MODELS}
+    for model, decision in decisions.items():
+        print(f"[NEXTION auto] {model}: {decision}", flush=True)
+
+    # Legacy repositories require one successful reviewed import before the
+    # pair can be trusted. Never forge a baseline from incompatible HMI/PNG.
+    if any(mode in ("bootstrap", "hmi", "both") for mode in decisions.values()):
+        print("[NEXTION auto] Importing Editor changes; conflicts stay protected.",
+              flush=True)
+        sync_editor()
+        _auto_record_verified_pair()
+        return
+
+    (ROOT / ".pio").mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="nextion-auto-", dir=ROOT / ".pio") as folder:
+        session = Path(folder)
+        initial = {model: (tracking.sha(tracking.hmi_path(ROOT, model)),
+                           tracking.fingerprint(ROOT, model))
+                   for model in tracking.MODELS}
+        # Only the auto-sync guard can bypass the older commit-order guard.
+        # nxwright check/build/compile/tft-read and graphical checks remain.
+        build_all(session, ignore_editor_sync=True)
+        for model in tracking.MODELS:
+            if (tracking.sha(tracking.hmi_path(ROOT, model)),
+                    tracking.fingerprint(ROOT, model)) != initial[model]:
+                raise RuntimeError(f"Nextion {model} was edited during build; "
+                                   "nothing will be published")
+        snapshot = snapshot_publication(session)
+        saved_receipts = {}
+        for model in tracking.MODELS:
+            receipt = tracking.receipt_path(ROOT, model)
+            saved_receipts[receipt] = receipt.read_bytes() if receipt.is_file() else None
+        try:
+            export_folder = session / "export"
+            export_folder.mkdir()
+            export_local(export_folder, require_local=True)
+            for model, mode in decisions.items():
+                if mode != "source":
+                    continue
+                built = (OUTPUT / HMI_NAME if model == MODEL else
+                         dual.output_dir(VERSION) / dual.hmi_name(VERSION))
+                destination = tracking.hmi_path(ROOT, model)
+                if tracking.sha(built) != tracking.sha(destination):
+                    publish_file(built, destination)
+                    print(f"[NEXTION auto] {model}: rebuilt HMI from nxwright",
+                          flush=True)
+            # Do not dirty receipt files on cache hits or no-op runs.
+            if any(mode == "source" for mode in decisions.values()):
+                _auto_record_verified_pair()
+        except BaseException:
+            restore_publication(snapshot)
+            for path, data in saved_receipts.items():
+                if data is None:
+                    path.unlink(missing_ok=True)
+                else:
+                    path.write_bytes(data)
+            raise
+    print("[NEXTION auto] All three TFTs validated; no Git push performed.")
+
+
 def compile_all(*, force: bool = False) -> None:
     """Build both families without changing tracked sources or releases."""
     (ROOT / ".pio").mkdir(exist_ok=True)
@@ -851,10 +943,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=("compile", "manifest", "sync", "force"))
     args = parser.parse_args()
-    # Check committed/working-tree Editor HMI provenance BEFORE cache or manifest.
-    # Never overwrite an Editor change using older nxwright sources.
-    if args.mode == "sync":
-        sync_editor()
+    # One automatic, no-server path for normal PlatformIO builds and sync.
+    if args.mode in ("sync", "compile"):
+        auto_nextion()
         return
     if args.mode == "force":
         print("[NEXTION] Explicit force: rebuild all three models; tracked HMI untouched.", flush=True)
@@ -865,12 +956,9 @@ def main() -> None:
     # Also clean old preview copies in manifest-only mode: no legacy PNG
     # should remain in binary/ after either PlatformIO Nextion target.
     cleanup_legacy_previews()
-    if args.mode == "compile":
-        compile_all()
-    else:
-        (ROOT / ".pio").mkdir(exist_ok=True)
-        with tempfile.TemporaryDirectory(prefix="nextion-manifest-", dir=ROOT / ".pio") as folder:
-            export_local(Path(folder), require_local=False)
+    (ROOT / ".pio").mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="nextion-manifest-", dir=ROOT / ".pio") as folder:
+        export_local(Path(folder), require_local=False)
 
 
 if __name__ == "__main__":
