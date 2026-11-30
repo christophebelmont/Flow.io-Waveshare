@@ -8,6 +8,9 @@ on pageCfgMenu.load:
   {
     printh 23 02 50 0A
   }
+  // Static 6-row backing is hidden: only populated runtime rows are drawn.
+  // Avoids empty grid lines on both 800x480 Nextion models.
+  vis tBckGround,0
   vis tL0,0
   vis tL1,0
   vis tL2,0
