@@ -120,7 +120,7 @@ class GitHubPublicationTests(unittest.TestCase):
         head = git(self.root, "rev-parse", "HEAD")
         with mock.patch.object(pub, "_git", wraps=pub._git) as call:
             self.assertIsNone(pub.publish(self.root))
-            self.assertFalse(any(args[1][0] == "push" for args in call.call_args_list))
+            self.assertFalse(any(item.args[1] == "push" for item in call.call_args_list))
         self.assertEqual(git(self.root, "rev-parse", "HEAD"), head)
 
     def test_failed_push_keeps_local_commit_and_can_retry(self):
