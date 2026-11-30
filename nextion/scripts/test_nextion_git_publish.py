@@ -164,6 +164,14 @@ class GitHubPublicationTests(unittest.TestCase):
             pub.publish(self.root)
         self.assertEqual(git(self.root, "rev-parse", "HEAD"), head)
 
+    def test_detached_head_has_actionable_diagnostic(self):
+        git(self.root, "checkout", "--detach")
+        self._change_checked_files()
+        with self.assertRaisesRegex(pub.PublicationError, "HEAD détachée"):
+            pub.publish(self.root)
+        self.assertEqual(git(self.root, "log", "-1", "--format=%s"),
+                         "initial baseline")
+
     def test_wrong_origin_rejected_without_commit(self):
         self._change_checked_files()
         with mock.patch.object(pub, "_github_origin", return_value=False):
