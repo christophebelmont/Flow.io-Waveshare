@@ -737,7 +737,7 @@ bool NextionDriver::renderConfigMenu(const ConfigMenuView& view)
                              identityDetected_ &&
                              strncmp(displayIdentity_.compatibility, "NX4832K035", 10U) == 0;
     (void)sendCmd_("vis tLoading,0");
-    if (wideConfigRows && !isAlarmPage())
+    if (wideConfigRows)
         (void)sendCmd_("vis tBckGround,0");
     (void)sendText_("tPath", view.breadcrumb);
     if (fullRowMenu)

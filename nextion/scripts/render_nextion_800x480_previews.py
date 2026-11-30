@@ -150,6 +150,16 @@ def check_code_unchanged(legacy_source: Path, rebuilt_source: Path, output: Path
                 "  vis jReboot,0\n")
             if "on bHome.down:" in expected:
                 raise ValueError("Home must no longer initiate a reboot")
+        if page == alarms:
+            init = (
+                "on pageAlarms.load:\n"
+                "  // Empty rows are hidden; the native six-row picture is only a fallback asset.\n"
+                "  vis tBckGround,0\n"
+                + "".join(f"  vis tV{i},0\n" for i in range(6))
+            )
+            if expected.count("on pageAlarms.load:\n") != 1:
+                raise ValueError("Unrecognized historical Alarms page load")
+            expected = expected.replace("on pageAlarms.load:\n", init, 1)
         actual = after[page].decode("utf-8")
         if expected != actual:
             diff = "".join(list(difflib.unified_diff(
