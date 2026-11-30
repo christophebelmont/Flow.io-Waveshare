@@ -23,6 +23,8 @@ jobs:
         run: python scripts/tests/test_shared_hmi_contract.py
       - name: Validate remote Nextion UART/UDP compatibility
         run: python NextionRemoteDisplay/scripts/tests/test_nextion_udp_menu_compat.py
+      - name: Validate cached Nextion identity during sleep and forced OTA preflight
+        run: python NextionRemoteDisplay/scripts/tests/test_nextion_identity_sleep_cache.py
       - name: Validate fast UDP reconnection during Nextion sleep and TFT OTA
         run: python scripts/tests/test_hmi_udp_reconnect.py
       - name: Test missing and corrupted OTA manifests
