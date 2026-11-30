@@ -59,7 +59,7 @@ jobs:
         run: |
           # Building the other environments may clean .pio/build for a
           # previously processed environment; OTA uses the exported firmware.
-          test -s NextionRemoteDisplay/binary/FlowIO_RemoteDisplay_ESP32-0.7.2.bin
+          test -s NextionRemoteDisplay/binary/FlowIO_RemoteDisplay_ESP32-0.7.3.bin
           python -c "import hashlib,json,pathlib; r=pathlib.Path('NextionRemoteDisplay/binary'); m=json.loads((r/'manifest.json').read_text()); p=r/m['firmware']['file']; assert p.stat().st_size==m['firmware']['size']; assert hashlib.sha256(p.read_bytes()).hexdigest()==m['firmware']['sha256']"
 
   controller-s3:
