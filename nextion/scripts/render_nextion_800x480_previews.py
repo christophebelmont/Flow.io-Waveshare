@@ -305,7 +305,7 @@ def validate_relayout_and_approved_regions(
                     or reboot.get("pic") != "picture-0034"
                     or reboot.get("pic2") != "picture-0035"
                     or tuple(reboot.get(k) for k in ("x", "y", "w", "h"))
-                        != (626, 393, 70, 54)):
+                        != (626, 393, 70, 75)):
                 raise ValueError(f"pageCfgMenu: unexpected Reboot identity/bounds: {reboot!r}")
             new_filtered = [c for c in new_components if c["name"] != "bReboot"]
         else:
