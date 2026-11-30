@@ -19,7 +19,16 @@ assert "const current = portalUrl" in controller
 assert "key: 'remote-display'" in controller
 assert "remoteNextionEnabled && remoteNextionConnected" in controller
 assert "verifiedRemoteFirmwareEntry(manifest, manifestUrl)" in controller
-assert "frame.style.display = 'none'" in controller
+assert "frame.style.position = 'absolute'" in controller
+assert "frame.setAttribute('loading', 'eager')" in controller
+assert "function handleRemoteOtaHandshakeTimeout(monitor)" in controller
+assert "monitor.handshakeTimer = null;" in controller
+assert "handleRemoteOtaHandshakeTimeout(pendingMonitor)" in controller
+assert "monitor.handshakeFailed" in controller
+assert "phase === 'ready' && monitor.downloadStarted" in controller
+assert "updates.remote.waitingForBridge" in controller
+assert "updates.remote.legacyDetected" in controller
+assert "updates.remote.peerLost" in controller
 assert "if (mode === 'nextion') panel.appendChild(fallback)" in controller
 assert "monitor.frame.contentWindow.postMessage({" in controller
 assert "remoteOtaFirmwareDigest(firmware)" in controller
@@ -30,6 +39,9 @@ assert 'paired_flowio_ip' in remote_http
 assert "remoteAutoUploadStarted" in remote
 assert "auto_upload_v1: flowioOtaMode" in remote
 assert "mode: 'no-cors'" in controller
+assert "const uploadTimeout = setTimeout(() => controller.abort(), 120000);" in controller
+assert "monitor.finished = true;" in controller
+assert "!remoteOtaMonitor.finished" in controller
 assert "migrateLegacyRemoteFirmware(monitor, release, firmware)" in controller
 assert "reported && compareFirmwareVersions(reported, expected) === 0" in controller
 assert "remoteNextionIp = remoteNextionEnabled && remoteNextionConnected" in controller
@@ -67,7 +79,8 @@ for language in ("fr", "en"):
     data = json.loads((ROOT / f"data/webinterface/i18n/{language}.json").read_text(encoding="utf-8"))
     for name in ("open", "uploading", "accepted", "reconnect", "complete", "unverified",
                  "note", "update", "noManifest", "downloading", "hash", "sending", "downloadFailed",
-                 "legacyTransfer", "legacyReboot", "legacyConfirmed", "legacyUnverified"):
+                 "legacyTransfer", "legacyReboot", "legacyConfirmed", "legacyUnverified",
+                 "waitingForBridge", "legacyDetected", "peerLost", "legacyUncertain"):
         assert data["translations"][f"updates.remote.{name}"], (language, name)
 
 node = shutil.which("node")

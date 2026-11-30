@@ -100,12 +100,21 @@ older Core packages from overriding the `pio` entry point in a shared penv.
   same-origin iframe is used solely as an HTTP upload bridge, authorized by
   the paired Flow.io source IP exposed by the remote device.
 - An existing RemoteDisplay running the older Web portal cannot yet receive
-  the automatic postMessage command. For this one-time migration, Flow.io
-  sends the already SHA-verified binary directly with a simple no-CORS HTTP
-  POST to the legacy upload endpoint. The old firmware cannot report upload
-  percentages; Flow.io shows indeterminate transfer progress and waits for
-  the **new** firmware version to be announced via authenticated UDP after
-  reboot. An opaque browser response is never mistaken for success.
+  the automatic postMessage command. Flow.io waits up to 12 seconds for the
+  optional browser `ready` message; when it does not arrive, it starts the
+  **legacy compatibility upload** using the already manifest-checked and
+  SHA-256-verified binary. No manual firmware picker or embedded configuration
+  portal is required. The hidden iframe is kept eager and visually offscreen
+  rather than `display:none` (which can defer loading in some browsers).
+  An explicit `error` from the modern authenticated bridge never triggers
+  the legacy fallback.
+- The legacy POST uses a 120-second upper bound and its HTTP response is
+  opaque. The old firmware cannot report upload percentages; Flow.io replaces
+  0% with indeterminate transfer progress and waits for the **new** firmware
+  version to be announced via authenticated UDP after reboot. Neither an
+  opaque HTTP response nor a socket reset is counted as OTA success. If an
+  operation fails or completes, the next update click opens a fresh attempt.
+  This version-recheck happens after the transfer, not during the transfer.
 - The update HTTP server must allow browser cross-origin reads of the binary
   from the Flow.io page (CORS `Access-Control-Allow-Origin` for the Flow.io
   origin, or `*` for public release artifacts). Without CORS the automatic

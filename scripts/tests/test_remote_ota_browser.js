@@ -115,11 +115,104 @@ vm.runInContext("pairedFlowioIp = '192.168.1.10'; this.trusted = trustedFlowioPa
 assert.equal(bridgeCtx.trusted(), true, 'paired Flow.io origin accepted');
 vm.runInContext("pairedFlowioIp = '192.168.1.11';", bridgeCtx);
 assert.equal(bridgeCtx.trusted(), false, 'unpaired web parent cannot flash remote ESP32');
-assert.match(app,/frame\.style\.display = 'none'/);
+assert.match(app,/frame\.style\.position = 'absolute'/);
+assert.match(app,/frame\.setAttribute\('loading', 'eager'\)/);
 assert.match(app,/if \(mode === 'nextion'\) panel\.appendChild\(fallback\)/);
 assert.match(app,/remoteDisplayReady\(\)/);
 assert.match(remote,/data\.command !== "upload-file"/);
 assert.match(remote,/event\.origin !== flowioRelayOrigin/);
 
+// A remote running older firmware may never send the new browser "ready"
+ // capability message. Test the fallback path without waiting 3 minutes.
+const handshakeCode = portion(app,
+  '    function handleRemoteOtaHandshakeTimeout(monitor) {',
+  '    function openRemoteDisplayOtaMonitor(remoteUrl, options) {');
+let starts = [];
+let timerClears = [];
+let peerOnline = true;
+const handshakeMonitor = () => ({
+  mode: 'firmware', entry: {version:'0.7.2'},
+  frame: {contentWindow: iframeWindow}, origin: 'http://192.168.1.25',
+  channel: 'a'.repeat(32), handshakeTimer: 123,
+  handshakeFailed: false, bridgeSupported: false, downloadStarted: false,
+  meter: {value:0}, percent:{textContent:'0%'},
+  status:{textContent:'firmware selected'}, close:{disabled:false}
+});
+const handshakeCtx = vm.createContext({
+  remoteOtaMonitor: null, remoteNextionIp: '192.168.1.25',
+  remoteDisplayReady: () => peerOnline,
+  remoteDisplayOtaUrl: ip => 'http://' + ip + '/',
+  tr: (key, fallback) => fallback,
+  startRemoteFirmwareUpload: candidate => starts.push(candidate),
+  clearTimeout: token => timerClears.push(token),
+  URL, Number, String, setTimeout, Promise
+});
+vm.runInContext(handshakeCode +
+  '\nthis.onStatus=onRemoteOtaProgressMessage;' +
+  '\nthis.onTimeout=handleRemoteOtaHandshakeTimeout;', handshakeCtx);
+
+// No handshake: start a verified legacy migration path, never remain at 0%.
+const legacy = handshakeMonitor();
+handshakeCtx.remoteOtaMonitor = legacy;
+handshakeCtx.onTimeout(legacy);
+assert.equal(starts.length,1);
+assert.equal(starts[0], legacy);
+assert.equal(legacy.downloadStarted,true);
+assert.equal(legacy.bridgeSupported,false);
+assert.match(legacy.status.textContent,/Pas de réponse du canal OTA/);
+assert.equal(legacy.close.disabled,true);
+// A late "ready" must not restart the upload or overwrite its status.
+handshakeCtx.onStatus({...event,data:{
+  ...event.data, phase:'ready', auto_upload_v1:true
+}});
+assert.equal(starts.length,1);
+assert.match(legacy.status.textContent,/Pas de réponse du canal OTA/);
+
+// New firmware handshake: existing postMessage transfer, no legacy fallback.
+starts = [];
+const modern = handshakeMonitor();
+handshakeCtx.remoteOtaMonitor = modern;
+handshakeCtx.onStatus({...event,data:{
+  ...event.data, phase:'ready', auto_upload_v1:true
+}});
+assert.equal(modern.bridgeSupported,true);
+assert.equal(modern.downloadStarted,true);
+assert.equal(starts.length,1);
+assert.ok(timerClears.includes(123));
+handshakeCtx.onTimeout(modern);
+assert.equal(starts.length,1,'no fallback after bridge ready');
+
+// Old firmware that sends ready but lacks auto_upload_v1 uses compatibility.
+starts = [];
+const oldReady = handshakeMonitor();
+handshakeCtx.remoteOtaMonitor = oldReady;
+handshakeCtx.onStatus({...event,data:{
+  ...event.data, phase:'ready'
+}});
+assert.equal(oldReady.bridgeSupported,false);
+assert.equal(starts.length,1);
+
+// An explicit authentication rejection MUST NOT be bypassed by legacy POST.
+starts = [];
+const rejected = handshakeMonitor();
+handshakeCtx.remoteOtaMonitor = rejected;
+handshakeCtx.onStatus({...event,data:{
+  ...event.data, phase:'error'
+}});
+handshakeCtx.onTimeout(rejected);
+assert.equal(starts.length,0);
+assert.equal(rejected.handshakeFailed,true);
+assert.equal(rejected.close.disabled,false);
+
+// If the authenticated UDP peer disappears, cancel before download/flash.
+const lostPeer = handshakeMonitor();
+handshakeCtx.remoteOtaMonitor = lostPeer;
+peerOnline = false;
+handshakeCtx.onTimeout(lostPeer);
+assert.equal(starts.length,0);
+assert.equal(lostPeer.close.disabled,false);
+assert.match(lostPeer.status.textContent,/déconnecté/);
+
+console.log('PASS: ready timeout starts legacy migration; new bridge, late ready, rejected peer, offline cases');
 console.log('PASS: real-byte progress, peer-IP validation, origin/channel/source checks');
 console.log('PASS: embedded remote-to-parent telemetry without an HTTP request');

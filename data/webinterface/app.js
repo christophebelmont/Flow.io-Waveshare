@@ -5218,17 +5218,28 @@
       monitor.status.textContent = tr('updates.remote.legacyTransfer',
         'Ancien RemoteDisplay : envoi direct en cours (progression non disponible)…');
       const target = new URL('/api/system/firmware', monitor.origin);
+      const controller = new AbortController();
+      const uploadTimeout = setTimeout(() => controller.abort(), 120000);
+      let uploadInterrupted = false;
       try {
         await fetch(target.href, {
           method: 'POST', mode: 'no-cors', cache: 'no-store',
           credentials: 'omit', headers: { 'Content-Type': 'text/plain' },
-          body: firmware
+          body: firmware, signal: controller.signal
         });
       } catch (_) {
-        // The socket may reset when the ESP32 reboots after receiving the BIN.
+        // Cross-origin LAN permissions may reject the POST, or the ESP32 may
+        // close its socket after successfully writing and rebooting. Do not
+        // infer either failure or success from an opaque fetch response.
+        uploadInterrupted = true;
+      } finally {
+        clearTimeout(uploadTimeout);
       }
-      monitor.status.textContent = tr('updates.remote.legacyReboot',
-        'Firmware transmis. Vérification du redémarrage et de la version via Flow.io…');
+      monitor.status.textContent = uploadInterrupted
+        ? tr('updates.remote.legacyUncertain',
+          'Connexion HTTP interrompue ou refusée. Vérification du redémarrage via Flow.io…')
+        : tr('updates.remote.legacyReboot',
+          'Transfert HTTP terminé, redémarrage et version en cours de vérification…');
       const expected = String(entry.version).split('+')[0];
       for (let attempt = 0; attempt < 30; ++attempt) {
         await waitMs(attempt === 0 ? 3500 : 3000);
@@ -5245,6 +5256,7 @@
             monitor.status.textContent = tr('updates.remote.legacyConfirmed',
               'Nouveau firmware RemoteDisplay détecté après redémarrage.');
             monitor.close.disabled = false;
+            monitor.finished = true;
             return;
           }
         } catch (_) {
@@ -5254,6 +5266,7 @@
       monitor.status.textContent = tr('updates.remote.legacyUnverified',
         'Transfert non confirmé : vérifier le RemoteDisplay avant toute nouvelle tentative.');
       monitor.close.disabled = false;
+      monitor.finished = true;
     }
 
     async function startRemoteFirmwareUpload(monitor) {
@@ -5315,7 +5328,34 @@
           'Téléchargement automatique impossible : {reason}. Vérifiez la disponibilité du fichier et les autorisations CORS du serveur.')
           .replace('{reason}', String(error && error.message || error));
         monitor.close.disabled = false;
+        monitor.finished = true;
       }
+    }
+
+    // The remote portal may be running a pre-bridge firmware, blocked by the
+    // browser's local-network policy, or fail to load. Do not leave an update
+    // silently parked at 0% forever waiting for an optional "ready" message.
+    // The legacy updater is always preceded by manifest size + SHA-256 checks
+    // and success is confirmed only by a new authenticated firmware version.
+    function handleRemoteOtaHandshakeTimeout(monitor) {
+      if (!monitor || monitor.mode !== 'firmware' ||
+          remoteOtaMonitor !== monitor || monitor.downloadStarted ||
+          monitor.handshakeFailed) return;
+      monitor.handshakeTimer = null;
+      if (!remoteDisplayReady() ||
+          new URL(remoteDisplayOtaUrl(remoteNextionIp)).origin !== monitor.origin) {
+        monitor.status.textContent = tr('updates.remote.peerLost',
+          'RemoteDisplay déconnecté : mise à jour annulée avant transfert.');
+        monitor.close.disabled = false;
+        monitor.finished = true;
+        return;
+      }
+      monitor.status.textContent = tr('updates.remote.legacyDetected',
+        'Pas de réponse du canal OTA automatique : vérification du firmware pour migration compatible…');
+      monitor.downloadStarted = true;
+      monitor.bridgeSupported = false;
+      monitor.close.disabled = true;
+      void startRemoteFirmwareUpload(monitor);
     }
 
     function onRemoteOtaProgressMessage(event) {
@@ -5328,6 +5368,18 @@
           || (data.mode && data.mode !== monitor.mode)) return;
       const phase = String(data.phase || '');
       if (!['ready', 'upload', 'accepted', 'reconnect', 'complete', 'unverified', 'error'].includes(phase)) return;
+      if (phase === 'ready' || phase === 'error') {
+        if (monitor.handshakeTimer !== null) {
+          clearTimeout(monitor.handshakeTimer);
+          monitor.handshakeTimer = null;
+        }
+        // A late "ready" must never overwrite active transfer status or
+        // start another flashing operation after legacy migration began.
+        if (phase === 'ready' && monitor.downloadStarted) return;
+        if (phase === 'error' && !monitor.downloadStarted) {
+          monitor.handshakeFailed = true;
+        }
+      }
       if (phase === 'upload') {
         const sent = Number(data.sent);
         const total = Number(data.total);
@@ -5375,13 +5427,14 @@
         }
         if (phase === 'complete' || phase === 'unverified' || phase === 'error') {
           monitor.close.disabled = false;
+          monitor.finished = true;
         }
       }
       if (phase === 'upload' || phase === 'accepted' || phase === 'reconnect') {
         monitor.close.disabled = true; // never close the active uploader accidentally
       }
       if (phase === 'ready' && monitor.mode === 'firmware' &&
-          monitor.entry && !monitor.downloadStarted) {
+          monitor.entry && !monitor.downloadStarted && !monitor.handshakeFailed) {
         monitor.bridgeSupported = data.auto_upload_v1 === true;
         monitor.downloadStarted = true;
         monitor.close.disabled = true;
@@ -5406,11 +5459,13 @@
           || !remoteDisplayOtaUrl(url.hostname)
           || url.origin === window.location.origin) return;
       if (remoteOtaMonitor && remoteOtaMonitor.frame.isConnected) {
-        if (remoteOtaMonitor.mode === mode &&
+        if (!remoteOtaMonitor.finished &&
+            remoteOtaMonitor.mode === mode &&
             (mode !== 'firmware' ||
              (remoteOtaMonitor.entry && remoteFw &&
               remoteOtaMonitor.entry.version === remoteFw.version))) {
-          remoteOtaMonitor.frame.scrollIntoView({ block: 'center', behavior: 'smooth' });
+          (mode === 'firmware' ? remoteOtaMonitor.panel : remoteOtaMonitor.frame)
+            .scrollIntoView({ block: 'center', behavior: 'smooth' });
           return;
         }
         // Never dispose an uploader that may still be writing Flash.
@@ -5466,10 +5521,20 @@
         ? tr('updates.nextion.remotePortalTitle', 'Mise à jour du Nextion derrière RemoteDisplay')
         : tr('updates.remote.portalTitle', 'Canal OTA du RemoteDisplay');
       if (mode === 'firmware') {
-        // Keep only the upload bridge, never display the RemoteDisplay
-        // configuration portal inside Flow.io.
-        frame.style.display = 'none';
+        // A display:none iframe may be deferred by browsers. Keep the remote
+        // upload bridge instantiated and eager, but invisible to the user.
+        // Never expose the RemoteDisplay configuration portal in Flow.io.
+        frame.setAttribute('loading', 'eager');
+        frame.style.position = 'absolute';
+        frame.style.width = '1px';
+        frame.style.height = '1px';
+        frame.style.left = '-10000px';
+        frame.style.top = '-10000px';
+        frame.style.opacity = '0';
+        frame.style.border = '0';
+        frame.style.pointerEvents = 'none';
         frame.setAttribute('aria-hidden', 'true');
+        frame.setAttribute('tabindex', '-1');
       }
       const fallback = document.createElement('a');
       fallback.href = url.href;
@@ -5503,10 +5568,16 @@
       const channel = remoteOtaNonce();
       remoteOtaMonitor = {
         panel, frame, origin: url.origin, channel, meter, percent, status, close,
-        mode, entry: remoteFw, downloadStarted: false, bridgeSupported: false
+        mode, entry: remoteFw, downloadStarted: false, bridgeSupported: false,
+        handshakeTimer: null, handshakeFailed: false, finished: false
       };
       close.addEventListener('click', () => {
         if (close.disabled) return;
+        if (remoteOtaMonitor && remoteOtaMonitor.panel === panel &&
+            remoteOtaMonitor.handshakeTimer !== null) {
+          clearTimeout(remoteOtaMonitor.handshakeTimer);
+          remoteOtaMonitor.handshakeTimer = null;
+        }
         frame.src = 'about:blank';
         panel.remove();
         if (remoteOtaMonitor && remoteOtaMonitor.panel === panel) remoteOtaMonitor = null;
@@ -5518,6 +5589,17 @@
         channel
       }).toString();
       frame.src = target.href;
+      if (mode === 'firmware') {
+        // Show an actionable phase immediately, rather than a 0% bar with no
+        // explanation while waiting for an optional handshake.
+        remoteOtaMonitor.status.textContent = tr('updates.remote.waitingForBridge',
+          'Connexion au canal OTA distant…');
+        const pendingMonitor = remoteOtaMonitor;
+        pendingMonitor.handshakeTimer = setTimeout(
+          () => handleRemoteOtaHandshakeTimeout(pendingMonitor),
+          12000
+        );
+      }
       (mode === 'firmware' ? panel : frame).scrollIntoView({
         block: 'center', behavior: 'smooth'
       });
