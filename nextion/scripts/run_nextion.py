@@ -588,25 +588,20 @@ def _render_sync_generated_pictures(source: Path, work: Path, python: Path) -> P
     return staged
 
 
-def _generated_picture_matches(generated: Path, editor: Path, diff_path: Path):
-    """Compare actual pixels, tolerating at most RGB565 channel rounding.
+def _generated_picture_matches(generated: Path, editor: Path, diff_path: Path,
+                               python: Path):
+    """Compare pixels in nxwright's Python, not PlatformIO's host interpreter.
 
-    A changed sprite, dimension or missing picture always blocks sync.
-    A diff PNG is retained for review; no visual changes are silently accepted.
+    The host Python may be 3.13, 3.14 or another compatible version without
+    Pillow. The pinned nxwright virtualenv already contains Pillow because
+    all the graphical renderers use that interpreter.
     """
-    from PIL import Image, ImageChops
-    if not generated.is_file() or not editor.is_file():
-        return False, "image missing from renderer or extracted HMI"
-    with Image.open(generated) as a, Image.open(editor) as b:
-        if a.size != b.size:
-            return False, f"dimensions: renderer={a.size}, HMI={b.size}"
-        difference = ImageChops.difference(a.convert("RGB"), b.convert("RGB"))
-        maximum = tuple(extrema[1] for extrema in difference.getextrema())
-        if max(maximum) <= 8:
-            return True, f"RGB565 rounding verified (max channel delta={maximum})"
-        diff_path.parent.mkdir(parents=True, exist_ok=True)
-        difference.save(diff_path)
-        return False, f"pixel mismatch (max channel delta={maximum}), see {diff_path}"
+    command = [str(python), str(ROOT / "nextion/scripts/check_nextion_image.py"),
+               str(generated), str(editor), str(diff_path)]
+    result = subprocess.run(command, cwd=ROOT, check=True, text=True,
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    parsed = json.loads(result.stdout)
+    return bool(parsed["validated"]), str(parsed["detail"])
 
 
 def sync_editor() -> None:
@@ -735,7 +730,7 @@ def sync_editor() -> None:
                     rendered = _render_sync_generated_pictures(original, work, python)
                 validated, detail = _generated_picture_matches(
                     (rendered / name) if rendered is not None else original / name,
-                    extracted / name, work / "renderer-diffs" / name)
+                    extracted / name, work / "renderer-diffs" / name, python)
                 if validated:
                     print(f"[NEXTION sync] {model}: validated generated {name}: {detail}", flush=True)
                 else:

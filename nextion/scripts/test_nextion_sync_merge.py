@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Read-only regression checks for Nextion Editor sync decisions."""
 from pathlib import Path
+import sys
 import tempfile
 import unittest
 
@@ -45,14 +46,14 @@ class SyncReconciliationTest(unittest.TestCase):
                                        root / "difference.png")
             Image.new("RGB", (16, 16), (101, 151, 201)).save(generated)
             Image.new("RGB", (16, 16), (108, 153, 195)).save(editor)
-            self.assertTrue(_generated_picture_matches(generated, editor, diff)[0])
+            self.assertTrue(_generated_picture_matches(generated, editor, diff, Path(sys.executable))[0])
             updated = Image.open(editor).convert("RGB")
             updated.putpixel((8, 8), (255, 0, 0))
             updated.save(editor)
-            self.assertFalse(_generated_picture_matches(generated, editor, diff)[0])
+            self.assertFalse(_generated_picture_matches(generated, editor, diff, Path(sys.executable))[0])
             self.assertTrue(diff.exists())
             Image.new("RGB", (15, 16), (101, 151, 201)).save(editor)
-            self.assertFalse(_generated_picture_matches(generated, editor, diff)[0])
+            self.assertFalse(_generated_picture_matches(generated, editor, diff, Path(sys.executable))[0])
 
 
 if __name__ == "__main__":
