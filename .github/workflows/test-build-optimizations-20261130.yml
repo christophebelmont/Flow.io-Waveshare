@@ -1,0 +1,83 @@
+name: Validate isolated build optimizations (temporary)
+on:
+  push:
+    branches:
+      - test/compile-optimizations-dev-20261130
+    paths:
+      - ".github/workflows/test-build-optimizations-20261130.yml"
+      - "platformio.ini"
+      - "scripts/**"
+      - "include/Core/FirmwareVersion.h"
+      - "src/Core/FirmwareVersion.cpp"
+      - "shared/build/**"
+      - "nextion/scripts/run_nextion.py"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Validate modified Python scripts
+        run: |
+          python -m py_compile scripts/generate_build_version.py scripts/generate_datamodel.py scripts/generate_runtimeui_manifest.py scripts/data_catalog.py scripts/prepare_spiffs_data.py scripts/export_binaries.py shared/build/write_if_changed.py nextion/scripts/run_nextion.py
+      - name: Install PlatformIO
+        run: python -m pip install "platformio>=6.2,<7"
+      - name: Validate PlatformIO environment isolation
+        run: |
+          pio project config --json-output > /tmp/flowio-config.json
+          python - <<'PY'
+          from pathlib import Path
+          ini=Path("platformio.ini").read_text()
+          assert "    nextion" in ini
+          assert "targets = buildprog, nextion" not in ini
+          assert "targets = buildprog" in ini
+          print("PASS: firmware and Nextion are separate environments")
+          PY
+      - name: Compile Waveshare firmware and paired SPIFFS
+        shell: bash
+        run: |
+          set -euo pipefail
+          pio run -e Flowio-waveshare-esp32-s3 | tee /tmp/flowio-first.log
+          test -s binary/flowios3-2026.11.1.bin
+          test -s binary/flowios3-spiffs-2026.11.1.bin
+          test -s binary/flowio-2026.11.1.zip
+          test -s binary/flowio-release-2026.11.1.json
+          test -s binary/manifest.json
+          python - <<'PY'
+          from pathlib import Path
+          import json,hashlib
+          p=Path("binary")
+          a=json.loads((p/"manifest.json").read_text())["artifacts"]["nextion"]
+          assert len(a)==3
+          assert {e["display_compatibility"] for e in a}=={"NX4832K035_011","NX8048P050_011","NX8048P070_011"}
+          for e in a:
+              f=p/e["path"]
+              assert f.is_file() and e["size"]==f.stat().st_size
+              assert e["sha256"]==hashlib.sha256(f.read_bytes()).hexdigest()
+          print("PASS: complete 3-model OTA manifest")
+          PY
+      - name: Validate incremental firmware timestamp isolation
+        shell: bash
+        run: |
+          set -euo pipefail
+          sleep 2
+          pio run -e Flowio-waveshare-esp32-s3 | tee /tmp/flowio-second.log
+          test -s binary/flowio-2026.11.1.zip
+          grep -q 'FirmwareVersion.cpp' /tmp/flowio-second.log
+          echo "PASS: timestamped rebuild compiles FirmwareVersion.cpp"
+      - name: Compile Nextion native target twice to exercise cache
+        shell: bash
+        run: |
+          set -euo pipefail
+          pio run -e nextion | tee /tmp/nextion-first.log
+          pio run -e nextion | tee /tmp/nextion-second.log
+          grep -q 'cache hit: verified HMI/TFT/previews unchanged' /tmp/nextion-second.log
+          echo "PASS: Nextion second build is verified cache hit"
+      - name: Verify no tracked source rewriting
+        run: git diff --exit-code
