@@ -58,6 +58,11 @@ assert '"remote_nextion_ip"' in (
 ).read_text(encoding="utf-8")
 assert "frame.setAttribute('loading', 'eager')" in controller
 assert "handleRemoteOtaHandshakeTimeout(pendingMonitor)" in controller
+assert "showLegacyRemoteMigration(monitor)" in controller
+assert "mode: 'no-cors'" in controller
+assert "body: new Blob([bytes])" in controller
+assert "confirmLegacyRemoteMigration(monitor)" in controller
+assert "command: 'upload-file'" not in controller
 assert "phase === 'ready' && monitor.downloadStarted" in controller
 assert "waitForRemoteOtaReboot" in remote
 

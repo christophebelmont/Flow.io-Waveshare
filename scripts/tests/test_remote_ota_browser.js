@@ -39,12 +39,14 @@ const handlers = portion(app,
   '    function handleRemoteOtaHandshakeTimeout(monitor) {',
   '    function openRemoteDisplayOtaMonitor(remoteUrl, options) {');
 let starts = [];
+let legacy = [];
 const context = vm.createContext({
   remoteOtaMonitor:null, remoteNextionIp:'192.168.1.180',
   remoteDisplayReady:()=>true,
   remoteDisplayOtaUrl:(ip)=>'http://' + ip + '/',
   tr:(_k,fallback)=>fallback,
   startRemoteFirmwareUpload:(m)=>starts.push(m),
+  showLegacyRemoteMigration:(m)=>legacy.push(m),
   clearTimeout:()=>{},
   URL, Number, String
 });
@@ -81,9 +83,10 @@ assert.equal(outsider.downloadStarted, false, 'wrong iframe denied');
 const stalled = monitor();
 context.remoteOtaMonitor = stalled;
 context.onTimeout(stalled);
-assert.equal(stalled.finished, true, 'missing iframe handshake fails closed');
-assert.equal(stalled.close.disabled, false);
-assert.equal(starts.length, 0, 'timeout must never start flashing');
+assert.equal(stalled.finished, false, 'missing iframe handshake offers the safe local migration');
+assert.equal(stalled.handshakeFailed, true);
+assert.equal(legacy.pop(), stalled, '0.7.2 must not need a postMessage bridge');
+assert.equal(starts.length, 0, 'timeout must never start flashing automatically');
 
 const sending = monitor();
 sending.downloadStarted = true;
@@ -118,7 +121,11 @@ assert.match(app,/const bytes = await file\.arrayBuffer\(\)/);
 assert.match(app,/actual !== String\(release\.artifact\.sha256\)\.toLowerCase\(\)/);
 assert.match(app,/file\.size !== Number\(release\.artifact\.size\)/);
 assert.match(app,/file\.name !== release\.artifact\.path/);
-assert.match(app,/command: 'upload-file'/);
+assert.match(app,/mode: 'no-cors'/);
+assert.match(app,/body: new Blob\(\[bytes\]\)/);
+assert.match(app,/monitor.origin \+ '\/api\/system\/firmware'/);
+assert.match(app,/confirmLegacyRemoteMigration\(monitor\)/);
+assert.doesNotMatch(app,/command: 'upload-file'/);
 assert.match(app,/command: 'pull-url'/);
 assert.doesNotMatch(app,/fetch\(release\.url/);
 assert.match(remote,/data\.command !== "pull-url"/);
