@@ -186,8 +186,7 @@ def footer_skin(wallpaper: Image.Image, x: int, name: str,
     d.rounded_rectangle((5*scale, 4*scale, (w-6)*scale, (h-5)*scale),
                         radius=7*scale, outline=(238, 255, 255, 230),
                         width=scale)
-    d.arc((7*scale, 5*scale, (w-8)*scale, (h-7)*scale),
-          196, 335, fill=(255, 255, 255, 135), width=scale)
+    # No decorative top-left glass arc: preserve only the full button borders.
     image = Image.alpha_composite(image, glass)
 
     # Icon-only, centered and bold enough to read on 800x480 physical panels.

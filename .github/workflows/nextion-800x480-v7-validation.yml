@@ -158,6 +158,31 @@ jobs:
             exit 1
           fi
           echo "Only the three approved generated UI assets may change."
+      # Do the normal PlatformIO command before staging a generated HMI into
+      # the tracked release path: check_editor_sync correctly blocks dirty HMI.
+      - name: Test full native PlatformIO Nextion command exports all 3 TFTs
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install 'platformio>=6.2,<7'
+          pio run -e nextion 2>&1 | tee .pio/nextion-output/800x480/7.0.0/platformio-3models.log
+          pio run -e nextion -t manifest
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          release = Path('nextion/releases/7.0.0')
+          binary = Path('binary')
+          entries = json.loads((binary/'manifest.json').read_text())['artifacts']['nextion']
+          selected = {e['display_compatibility']: e for e in entries if e['version'] == '7.0.0'}
+          assert set(selected) == {'NX4832K035_011', 'NX8048P050_011', 'NX8048P070_011'}
+          for model in ('NX8048P050_011', 'NX8048P070_011'):
+              name = selected[model]['path']
+              assert (binary/name).read_bytes() == (release/name).read_bytes()
+              assert selected[model]['sha256'] == hashlib.sha256((release/name).read_bytes()).hexdigest()
+          assert (binary / selected['NX4832K035_011']['path']).is_file()
+          print('PASS: pio run -e nextion and -t manifest both export three model-specific V7 TFTs')
+          PY
+          git diff --exit-code -- nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0.tft
       - name: Stage shared HMI and BOTH model-specific TFTs in dev release/7.0.0
         shell: bash
         run: |
@@ -197,29 +222,6 @@ jobs:
               assert entry["size"] == source.stat().st_size
           print("PASS: all three V7 TFTs are exported with correct identities and SHA256")
           PY
-      - name: Test full native PlatformIO Nextion command exports all 3 TFTs
-        shell: bash
-        run: |
-          set -euo pipefail
-          python -m pip install 'platformio>=6.2,<7'
-          pio run -e nextion 2>&1 | tee .pio/nextion-output/800x480/7.0.0/platformio-3models.log
-          pio run -e nextion -t manifest
-          python - <<'PY'
-          import hashlib, json
-          from pathlib import Path
-          release = Path('nextion/releases/7.0.0')
-          binary = Path('binary')
-          entries = json.loads((binary/'manifest.json').read_text())['artifacts']['nextion']
-          selected = {e['display_compatibility']: e for e in entries if e['version'] == '7.0.0'}
-          assert set(selected) == {'NX4832K035_011', 'NX8048P050_011', 'NX8048P070_011'}
-          for model in ('NX8048P050_011', 'NX8048P070_011'):
-              name = selected[model]['path']
-              assert (binary/name).read_bytes() == (release/name).read_bytes()
-              assert selected[model]['sha256'] == hashlib.sha256((release/name).read_bytes()).hexdigest()
-          assert (binary / selected['NX4832K035_011']['path']).is_file()
-          print('PASS: pio run -e nextion and -t manifest both export three model-specific V7 TFTs')
-          PY
-          git diff --exit-code -- nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0.tft
       - name: Commit tested 800x480 HMI, two TFTs and page PNGs to dev test release
         if: github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/feature/nextion-v7-3models-dev-release-20261129' || github.ref == 'refs/heads/feature/nextion-800x480-wifi-rssi-color-20261129' || github.ref == 'refs/heads/fix/nextion-800x480-remove-overlap-dummies-20261129' || github.ref == 'refs/heads/feature/nextion-800x480-cfg-alarms-fullwidth-footer-20261129' || github.ref == 'refs/heads/feature/nextion-800x480-reboot-button-20261129' || github.ref == 'refs/heads/feature/nextion-800x480-icons-full-table-footer-20261129' || github.ref == 'refs/heads/fix/nextion-800x480-native-assets-20261129'
         shell: bash
