@@ -2,9 +2,9 @@ name: RemoteDisplay ESP32 integration
 on:
   push:
     branches: [feature/nextion-remote-display-integration]
-    paths: ['NextionRemoteDisplay/**', 'shared/hmi/**', 'shared/core/**', 'shared/build/**', 'src/Core/**', 'scripts/generate_datamodel.py', 'scripts/tests/test_shared_core_contract.py', 'src/Core/Services/IHmi.h', 'src/Modules/HMIModule/Drivers/**', 'platformio.ini', '.github/workflows/hmi-config-hierarchy.yml', '.github/workflows/remote-display-integration.yml']
+    paths: ['NextionRemoteDisplay/**', 'shared/hmi/**', 'shared/core/**', 'shared/build/**', 'src/Core/**', 'scripts/generate_datamodel.py', 'scripts/tests/test_shared_core_contract.py', 'src/Core/Services/IHmi.h', 'src/Modules/HMIModule/Drivers/**', 'platformio.ini', 'scripts/export_binaries.py', 'scripts/tests/test_remote_catalog_selection.py', '.github/workflows/hmi-config-hierarchy.yml', '.github/workflows/remote-display-integration.yml']
   pull_request:
-    paths: ['NextionRemoteDisplay/**', 'shared/hmi/**', 'shared/core/**', 'shared/build/**', 'src/Core/**', 'scripts/generate_datamodel.py', 'scripts/tests/test_shared_core_contract.py', 'src/Core/Services/IHmi.h', 'src/Modules/HMIModule/Drivers/**', 'scripts/tests/test_shared_hmi_contract.py', 'scripts/tests/test_platformio_build_matrix.py', 'scripts/tests/test_ota_manifest_completeness.py', 'scripts/tests/test_remote_ota_network_light.py', 'scripts/tests/test_remote_ota_browser.js', 'scripts/tests/test_nextion_active_transport_browser.js', 'data/webinterface/app.js', 'scripts/verify_release_manifests.py', 'platformio.ini', '.github/workflows/remote-display-integration.yml']
+    paths: ['NextionRemoteDisplay/**', 'shared/hmi/**', 'shared/core/**', 'shared/build/**', 'src/Core/**', 'scripts/generate_datamodel.py', 'scripts/tests/test_shared_core_contract.py', 'src/Core/Services/IHmi.h', 'src/Modules/HMIModule/Drivers/**', 'scripts/tests/test_shared_hmi_contract.py', 'scripts/tests/test_platformio_build_matrix.py', 'scripts/tests/test_ota_manifest_completeness.py', 'scripts/tests/test_remote_ota_network_light.py', 'scripts/tests/test_remote_ota_browser.js', 'scripts/tests/test_nextion_active_transport_browser.js', 'data/webinterface/app.js', 'scripts/verify_release_manifests.py', 'scripts/export_binaries.py', 'scripts/tests/test_remote_catalog_selection.py', 'platformio.ini', '.github/workflows/remote-display-integration.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -25,6 +25,8 @@ jobs:
         run: python NextionRemoteDisplay/scripts/tests/test_nextion_udp_menu_compat.py
       - name: Test missing and corrupted OTA manifests
         run: python scripts/tests/test_ota_manifest_completeness.py
+      - name: Regression - archived RemoteDisplay 0.7.2 must not mask current 0.7.3
+        run: python scripts/tests/test_remote_catalog_selection.py
       - name: Validate remote OTA progress without network polling
         run: python scripts/tests/test_remote_ota_network_light.py
       - name: Verify the active Nextion model and local/remote TFT OTA routing
