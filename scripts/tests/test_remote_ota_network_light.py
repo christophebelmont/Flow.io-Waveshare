@@ -43,7 +43,22 @@ assert "mbedtls_sha256_finish" in legacy
 assert 'POST /api/system/firmware HTTP/1.1' in legacy
 assert 'state("confirming"' in legacy
 assert "firmwareConfirmed(job)" in legacy
+assert "previousFirmwareVersion[40]" in legacy
+assert "strcmp(current, job.previousFirmwareVersion) == 0" in legacy
+assert "hmi->getRemoteDisplayFirmwareVersion(" in legacy
 assert "xTaskCreatePinnedToCore" in legacy
+
+# Same semantic version != new firmware. In particular, before the remote
+# reconnects, its old authenticated FirmwareInfo must not mark OTA as done.
+def confirms_new_firmware(current: str, previous: str, target: str) -> bool:
+    if previous and current == previous:
+        return False
+    return current.startswith(target) and current[len(target):len(target) + 1] in ("", "+")
+
+assert not confirms_new_firmware("0.7.3+20261130.183846", "0.7.3+20261130.183846", "0.7.3")
+assert confirms_new_firmware("0.7.3+20261130.183908", "0.7.3+20261130.183846", "0.7.3")
+assert confirms_new_firmware("0.7.3+20261130.183846", "0.7.2+20261130.140315", "0.7.3")
+assert not confirms_new_firmware("0.7.4+20261201.100000", "0.7.3+20261130.183846", "0.7.3")
 assert 'endpoint: "/api/system/firmware"' in remote
 assert "Update.write(portalFileBuf_, (size_t)bytesRead)" in remote_http
 

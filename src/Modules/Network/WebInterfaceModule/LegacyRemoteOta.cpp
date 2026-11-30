@@ -19,6 +19,9 @@ struct Job {
     char url[256]{};
     char peerIp[16]{};
     char version[24]{};
+    // Authenticated UDP FirmwareInfo captured BEFORE the OTA. For a
+    // same-semver new-build update, "0.7.3" alone is NOT reboot evidence.
+    char previousFirmwareVersion[40]{};
     size_t size = 0U;
     uint8_t expected[32]{};
     const HmiService* hmi = nullptr;
@@ -96,6 +99,11 @@ bool firmwareConfirmed(const Job& job) {
     char current[40]{};
     if (!job.hmi->getRemoteDisplayFirmwareVersion(job.hmi->ctx, current, sizeof(current)))
         return false;
+    // Never confirm the *old* 0.7.3+build as a successful 0.7.3+newBuild.
+    // The UDP source IP and protocol can remain connected until reboot;
+    // accepting just the semantic version would falsely show 100%.
+    if (job.previousFirmwareVersion[0] != '\0' &&
+        strcmp(current, job.previousFirmwareVersion) == 0) return false;
     const size_t n = strlen(job.version);
     return strncmp(current, job.version, n) == 0 &&
            (current[n] == '+' || current[n] == '\0');
@@ -269,6 +277,13 @@ bool legacyRemoteOtaStart(const char* url, const char* filename, const char* pee
         !parseSha(sha256, job->expected) || !samePeer(*job)) {
         delete job;
         return fail("manifest_or_peer_invalid");
+    }
+    // Snapshot the initial full version via the existing authenticated
+    // UDP session before spawning the worker. No extra HTTP request.
+    if (hmi->getRemoteDisplayFirmwareVersion) {
+        (void)hmi->getRemoteDisplayFirmwareVersion(
+            hmi->ctx, job->previousFirmwareVersion,
+            sizeof(job->previousFirmwareVersion));
     }
     portENTER_CRITICAL(&gMux);
     const bool busy = gBusy;
