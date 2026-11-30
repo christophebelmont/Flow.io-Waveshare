@@ -10,6 +10,27 @@ permissions:
   contents: read
 
 jobs:
+  hmi-policy-matrix:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            python: '3.13'
+          - os: windows-latest
+            python: '3.14'
+          - os: macos-latest
+            python: '3.13'
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m compileall -q nextion/scripts/hmi_reference.py nextion/scripts/hmi_reference_preview.py
+      - run: python nextion/scripts/test_hmi_reference_policy.py
+
   hmi-roundtrip:
     runs-on: ubuntu-latest
     timeout-minutes: 30
