@@ -46,7 +46,7 @@ env.AddCustomTarget(
     dependencies=None,
     actions=_invoke("sync"),
     title="Nextion sync",
-    description="Extract canonical HMIs for review and explicit reconciliation",
+    description="Import Editor HMI deltas into canonical sources with backups and conflict checks",
 )
 
 env.AddCustomTarget(
