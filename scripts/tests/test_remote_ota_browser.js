@@ -34,7 +34,7 @@ const eventFor = (m, phase, extra) => ({
         mode:'firmware', phase, ...extra}
 });
 
-// The protocol must select the 0.7.2 iframe bridge or the native 0.7.3 pull.
+// Test the optional bridge capability and original 0.7.2's missing handshake.
 const handlers = portion(app,
   '    function handleRemoteOtaHandshakeTimeout(monitor) {',
   '    function openRemoteDisplayOtaMonitor(remoteUrl, options) {');
@@ -57,8 +57,8 @@ vm.runInContext(handlers +
 const old = monitor();
 context.remoteOtaMonitor = old;
 context.onStatus(eventFor(old, 'ready', {auto_pull_v1:false, auto_upload_v1:true}));
-assert.equal(old.pullSupported, false, '0.7.2 cannot pull HTTP');
-assert.equal(old.bridgeSupported, true, '0.7.2 supports authenticated upload-file');
+assert.equal(old.pullSupported, false, 'a bridge without pull cannot use automatic HTTP');
+assert.equal(old.bridgeSupported, true, 'a bridge-enabled peer may still lack HTTP pull');
 assert.equal(old.downloadStarted, true);
 assert.equal(starts.pop(), old);
 
@@ -135,6 +135,59 @@ assert.match(remoteHttp,/Update\.write\(portalFileBuf_, \(size_t\)bytesRead\)/);
 assert.match(remoteHttp,/handleFirmwarePull_\(/);
 assert.match(remoteHttp,/mbedtls_sha256_finish/);
 
-console.log('PASS: 0.7.2 vs 0.7.3 selection, iframe origin/channel, timeout');
+// Simulate actual original-0.7.2 migration through the safe no-CORS POST.
+const legacyCode = portion(app,
+  '    async function confirmLegacyRemoteMigration(monitor) {',
+  '    function startRemoteFirmwareUpload(monitor) {');
+const legacyMonitor = monitor();
+legacyMonitor.migration = {style:{display:'grid'}};
+legacyMonitor.entry.url = 'http://192.168.1.200/binary/FlowIO_RemoteDisplay_ESP32-0.7.3.bin';
+const fileName = 'FlowIO_RemoteDisplay_ESP32-0.7.3.bin';
+const imageBytes = new Uint8Array(4096);
+const fileInput = {files:[{name:fileName, size:imageBytes.length,
+  arrayBuffer:async()=>imageBytes.buffer}]};
+const button = {disabled:false};
+const legacyPosts = [];
+const release = {url:legacyMonitor.entry.url,artifact:{
+  path:fileName,size:imageBytes.length,sha256:'a'.repeat(64)}};
+const legacyContext = vm.createContext({
+  remoteOtaMonitor:legacyMonitor, remoteNextionIp:'192.168.1.180',
+  remoteDisplayReady:()=>true,
+  remoteDisplayOtaUrl:(ip)=>'http://' + ip + '/',
+  verifiedRemoteFirmwareEntry:()=>release,
+  upgradeManifestState:{manifest:{},manifestUrl:release.url},
+  remoteOtaFirmwareDigest:async()=> 'a'.repeat(64),
+  splitUpgradeVersionStamp:(v)=>({version:v.split('+')[0]}),
+  tr:(_k,fallback)=>fallback,
+  fetch:async(url, options)=>{
+    if (url === 'http://192.168.1.180/api/system/firmware') {
+      legacyPosts.push(options);
+      return {type:'opaque',status:0};
+    }
+    assert.equal(url,'/api/web/meta', 'verify only against Flow.io after transfer');
+    return {ok:true,json:async()=>({
+      remote_nextion_connected:true,
+      remote_nextion_ip:'192.168.1.180',
+      remote_nextion_firmware_version:'0.7.3+20261130.180000'
+    })};
+  },
+  setTimeout:(fn)=>{fn();return 1;},
+  Blob,URL,Number,String
+});
+vm.runInContext(legacyCode+'\nthis.legacyInstall=installLegacyRemoteFirmware;',legacyContext);
+(async()=>{
+  await legacyContext.legacyInstall(legacyMonitor,fileInput,button);
+  assert.equal(legacyPosts.length,1, 'exactly one firmware POST to the legacy 0.7.2 endpoint');
+  assert.equal(legacyPosts[0].method,'POST');
+  assert.equal(legacyPosts[0].mode,'no-cors');
+  assert.equal(legacyPosts[0].credentials,'omit');
+  assert.equal(legacyPosts[0].body.size,imageBytes.length);
+  assert.equal(legacyPosts[0].body.type,'', 'no non-safelisted content type');
+  assert.equal(legacyMonitor.finished,true, 'only a new UDP firmware announcement succeeds');
+  assert.match(legacyMonitor.status.textContent,/confirmé par UDP/);
+  console.log('PASS: raw 0.7.2 POST, no CORS, manifest verification and UDP confirmation');
+})().catch(err=>{console.error(err);process.exitCode=1;});
+
+console.log('PASS: optional bridge vs 0.7.3 pull, iframe origin/channel, 0.7.2 timeout');
 console.log('PASS: browser SHA-256 without CORS, manifest file guards and two OTA commands');
 console.log('PASS: real-byte progress, Flash receiver contracts');

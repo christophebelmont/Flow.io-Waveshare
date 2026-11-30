@@ -29,9 +29,9 @@ assert "actual !== String(release.artifact.sha256).toLowerCase()" in controller
 assert "showLegacyRemoteMigration(monitor)" in controller
 assert "monitor.bridgeSupported = data.auto_upload_v1 === true" in controller
 
-# Legacy uploader: PC verifies the downloaded file and sends the accepted bytes
-# using the bridge already shipped in 0.7.2. The ESP32 writes 256-byte chunks.
-assert "command: 'upload-file'" in controller
+# Original 0.7.2 has NO postMessage bridge. The PC validates a manually
+# selected manifest file, then sends raw bytes through a no-CORS browser POST.
+# The same legacy HTTP receiver writes 256-byte chunks.
 assert "event.origin !== monitor.origin" in controller
 assert "data.channel !== monitor.channel" in controller
 assert 'auto_upload_v1: flowioOtaMode === "1"' in remote
