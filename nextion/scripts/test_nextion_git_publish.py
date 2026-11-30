@@ -57,6 +57,7 @@ class GitHubPublicationTests(unittest.TestCase):
         git(self.root, "commit", "-m", "initial baseline")
         git(self.root, "remote", "add", "origin", str(self.remote))
         git(self.root, "push", "-u", "origin", "dev")
+        self.real_github_origin = pub._github_origin
         self.patches = [
             mock.patch.object(pub, "_is_ci", return_value=False),
             mock.patch.object(pub, "_github_origin", return_value=True),
@@ -153,12 +154,12 @@ class GitHubPublicationTests(unittest.TestCase):
                          "initial baseline")
 
     def test_expected_github_origins_and_failure_messages(self):
-        self.assertTrue(pub._github_origin("git@github.com:stephdust/Flow.io-Waveshare.git"))
-        self.assertTrue(pub._github_origin(
+        self.assertTrue(self.real_github_origin("git@github.com:stephdust/Flow.io-Waveshare.git"))
+        self.assertTrue(self.real_github_origin(
             "https://github.com/stephdust/Flow.io-Waveshare"))
-        self.assertTrue(pub._github_origin(
+        self.assertTrue(self.real_github_origin(
             "ssh://git@github.com/stephdust/Flow.io-Waveshare.git"))
-        self.assertFalse(pub._github_origin(
+        self.assertFalse(self.real_github_origin(
             "https://github.com/christophebelmont/Flow.io-Waveshare.git"))
         self.assertIn("réseau", pub._failure_hint("Could not resolve host github.com"))
         self.assertIn("Authentification", pub._failure_hint("Authentication failed"))
