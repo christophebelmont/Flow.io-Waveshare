@@ -16,6 +16,9 @@ on:
       - '.github/workflows/nextion-800x480-v7-validation.yml'
       - 'nextion/scripts/render_nextion_800x480_previews.py'
       - 'nextion/scripts/render_nextion_800x480_wifi.py'
+      - 'nextion/scripts/test_nextion_800x480_wifi.py'
+      - 'nextion/scripts/check_editor_sync.py'
+      - 'nextion/scripts/test_editor_sync.py'
       - 'nextion/scripts/render_nextion_800x480_ui_assets.py'
       - 'nextion/scripts/test_nextion_800x480_no_dummy_overlap.py'
       - 'nextion/scripts/nxwright_p_gauge_compat.py'
@@ -58,6 +61,7 @@ jobs:
           python -m py_compile scripts/export_binaries.py nextion/scripts/refresh_nextion_manifest.py
           python nextion/scripts/test_nextion_800x480_dual.py 2>&1 | tee .pio/nextion-output/800x480/7.0.0/preflight.log
           python nextion/scripts/test_nextion_800x480_no_dummy_overlap.py
+          python nextion/scripts/test_editor_sync.py
           python - <<'PY'
           from pathlib import Path
           code = Path("src/Modules/HMIModule/Drivers/NextionDriver.cpp").read_text(encoding="utf-8")
@@ -80,6 +84,7 @@ jobs:
             --source nextion/tests/NX8048P050_011/7.0.0/source \
             --preview .pio/nextion-output/800x480/7.0.0/previews/wifi-rssi-5-levels.png
           .pio/nextion-nxwright-venv/bin/python scripts/tests/test_nextion_wifi_rssi.py
+          .pio/nextion-nxwright-venv/bin/python nextion/scripts/test_nextion_800x480_wifi.py
       - name: Create full-color Home icons and six-row extension atlases for BOTH targets
         shell: bash
         run: |
@@ -98,6 +103,10 @@ jobs:
           grep -q '^txt = "7.0.0"' "$stage/pages/globals.page.toml"
           "$nx" check "$stage"
           "$nx" build "$stage" "$output"
+          "$nx" extract "$output" .pio/nextion-output/800x480/7.0.0/wifi-verified-source
+          .pio/nextion-nxwright-venv/bin/python nextion/scripts/test_nextion_800x480_wifi.py \
+            --source .pio/nextion-output/800x480/7.0.0/wifi-verified-source \
+            --output .pio/nextion-output/800x480/7.0.0/previews/wifi-monochrome
           echo "=== Gauge update event ==="
           grep -n -C 6 -E 'vapHPercent\.pco2|vaOrpPercent\.pco2' "$stage/pages/pageHome.nx" || true
           echo "=== Matching component types ==="

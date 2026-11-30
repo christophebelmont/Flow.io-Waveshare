@@ -5,12 +5,12 @@
   "hardware": "WaveshareESP32S3",
   "firmware": {
     "file": "flowios3-2026.11.1.bin",
-    "size": 2855840,
-    "sha256": "1cd07454813a328ae1185ee599ec8ba5f9834c60d9e2afce6e5d8ae616bad00b"
+    "size": 2856240,
+    "sha256": "c6ef53ff1313088e445124c13eb53f4d0952cda533234f1bbd5a685a36e7cc4c"
   },
   "filesystem": {
     "file": "flowios3-spiffs-2026.11.1.bin",
     "size": 1572864,
-    "sha256": "354551171d3c3e8fcd660afa10133c801a14a1e7d8cd990ea43452ca74e23baa"
+    "sha256": "a7a6016f4f2666b94d0ec153dcd35055ca10c6b4b6afa82a4915f95b6473c5ff"
   }
 }

@@ -125,10 +125,8 @@ on bUpdateBt.down:
     sys1=sys1%2
     btWinter.val=sys1
     // Real ESP32 Wi-Fi RSSI level: Home state bits 16..18, 0..4.
-    // The full-resolution 800x480 picture #14 contains the five color
-    // states from the approved 3.5-inch display. Legacy bits 7 and 8
-    // remain in globals.vaStates for compatibility; they do not
-    // override the real RSSI color.
+    // Picture #14 holds five transparent monochrome states for both 5/7 inch.
+    // Legacy bits 7 and 8 remain available without overriding real RSSI.
     sys0=globals.vaStates.val
     sys0=sys0/65536
     sys0=sys0%8
@@ -137,6 +135,8 @@ on bUpdateBt.down:
       sys0=0
     }
     sys1=sys0*38
+    // Restore the wallpaper so falling RSSI clears previously white arcs.
+    xpic 430,6,38,40,430,6,0
     xpic 430,6,38,40,sys1,0,14
     // bit 9
     sys1=globals.vaStates.val

@@ -119,7 +119,7 @@ def build(args: argparse.Namespace) -> None:
     if not args.version or not all(p.isdigit() for p in args.version.split(".")):
         raise ValueError("specify a numeric release version, e.g. 7.0.0")
     # Guard Editor HMI changes before building both 800x480 model targets.
-    run(sys.executable, ROOT / "nextion/scripts/check_editor_sync.py")
+    run(sys.executable, ROOT / "nextion/scripts/check_editor_sync.py", "--model", CANONICAL)
     nxwright = args.nxwright
     if nxwright is None:
         nxwright = ROOT / ".pio" / "nextion-nxwright-venv" / (

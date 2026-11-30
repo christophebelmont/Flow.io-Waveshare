@@ -26,9 +26,11 @@ def latest(root: Path, path: str) -> str:
     return git(root, "log", "-1", "--format=%H", "HEAD", "--", path)
 
 
-def ensure(root: Path) -> None:
+def ensure(root: Path, models: tuple[str, ...] = MODELS) -> None:
+    if not models or any(model not in MODELS for model in models):
+        raise ValueError("select at least one canonical Nextion source model")
     git(root, "rev-parse", "--show-toplevel")
-    for model in MODELS:
+    for model in models:
         source = f"nextion/tests/{model}/{VERSION}/source"
         hmi = f"nextion/releases/{VERSION}/FlowIO_Nextion_{model}-{VERSION}.HMI"
         if not (root / source / "app.toml").is_file():
@@ -65,9 +67,11 @@ def ensure(root: Path) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[2])
+    parser.add_argument("--model", choices=MODELS, action="append",
+                        help="canonical source to check; default: all exported models")
     args = parser.parse_args()
     try:
-        ensure(args.root.resolve())
+        ensure(args.root.resolve(), tuple(args.model) if args.model else MODELS)
     except (OSError, RuntimeError) as exc:
         print(f"[NEXTION sync] BLOCKED: {exc}", file=sys.stderr)
         return 2

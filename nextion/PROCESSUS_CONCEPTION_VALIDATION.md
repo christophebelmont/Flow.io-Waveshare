@@ -21,9 +21,29 @@ Avant **toute** modification Nextion par ChatGPT, un script ou un contributeur :
 
 ### Contrôle préalable dans les commandes de compilation
 
-Les commandes `pio run -e nextion` (compilation 3,5″ et export des trois TFT), `pio run -e nextion -t manifest` (réexport) et `python nextion/scripts/build_nextion_800x480.py --build` (deux TFT 5″/7″) exécutent `nextion/scripts/check_editor_sync.py` **avant toute écriture ou réutilisation de cache**. Ce garde-fou lit l'historique Git du HMI canonique 3,5″ et du HMI commun 5″/7″, détecte les HMI suivis mais modifiés localement ou commités après leurs sources nxwright et **arrête** l'opération avec les chemins et révisions à réconcilier. Il ne modifie aucun fichier et ne choisit jamais automatiquement un côté.
+Les commandes `pio run -e nextion` (compilation 3,5″ et export des trois TFT), `pio run -e nextion -t manifest` (réexport) et `python nextion/scripts/build_nextion_800x480.py --build` (deux TFT 5″/7″) exécutent `nextion/scripts/check_editor_sync.py` **avant toute écriture ou réutilisation de cache**. Ce garde-fou lit l'historique Git des HMI canoniques utilisés par la commande, détecte les HMI suivis mais modifiés localement ou commités après leurs sources nxwright et **arrête** l'opération avec les chemins et révisions à réconcilier. Il ne modifie aucun fichier et ne choisit jamais automatiquement un côté.
 
 Ce contrôle Git est une **détection de provenance**, pas une preuve d'équivalence binaire ou sémantique du HMI et des sources : les modifications divergentes dans le même commit, les historiques Git incomplets et les différences introduites par des outils nécessitent toujours l'extraction temporaire `nxwright`, l'examen manuel du diff et les contrôles visuels décrits ci-dessus. Il ne remplace ni la compilation des deux TFT 800 × 480, ni les vérifications PNG, ni les essais physiques.
+
+La portée du contrôle correspond aux artefacts utilisés : les commandes PlatformIO
+qui exportent les trois TFT contrôlent les deux HMI canoniques. Le pipeline
+800 × 480, qui ne construit ni n'exporte le 3,5″, sélectionne le HMI commun
+avec `--model NX8048P050_011`. Le contrôle de ce HMI reste obligatoire ; cette
+sélection ne valide pas la synchronisation du 3,5″ ni son export.
+
+## Wi-Fi monochrome commun 5″/7″ (30/11/2026)
+
+- `pageHome` conserve son emplacement `(430,6,38,40)` et ses cinq niveaux RSSI :
+  déconnecté, point actif, puis un, deux ou trois arcs actifs.
+- `picture-0014.png` est un atlas RGBA transparent de 190 × 40 pixels. Les segments
+  actifs sont blancs ; les segments inactifs sont gris à environ 44 % d'opacité.
+  La source commune et le générateur servent aux deux modèles P-series.
+- Avant de dessiner le nouveau niveau, restaurer la découpe du fond à cet
+  emplacement pour effacer les anciens arcs et éviter l'accumulation d'alpha.
+- Exécuter `test_nextion_800x480_wifi.py` sur la source et sur le HMI reconstruit
+  puis réextrait : transparence, nombre d'arcs, niveaux montants/descendants,
+  rafraîchissements répétés et retour sur Home. Les bits RSSI 16..18, les
+  identifiants des composants et les messages UART/UDP restent inchangés.
 
 ## Outil de référence obligatoire : `nxwright`
 
