@@ -8,6 +8,7 @@
 #include "WebInterfaceModule.h"
 #include "WebMemoryDiagnostics.h"
 #include "WebModbusRoutes.h"
+#include "LegacyRemoteOta.h"
 #include "RuntimeActionArguments.h"
 
 #include "Board/BoardSpec.h"
@@ -6505,6 +6506,122 @@ void WebInterfaceModule::startServer_()
     });
     server_.on("/ncsi.txt", HTTP_GET, [webInterfaceLandingUrl](AsyncWebServerRequest* request) {
         request->redirect(webInterfaceLandingUrl());
+    });
+
+    // Initial migration of the ORIGINAL RemoteDisplay 0.7.2, which supports
+    // raw HTTP firmware POST but does not support iframe/postMessage or pull.
+    // The release host is taken from Flow.io's existing OTA configuration,
+    // never from a browser-supplied arbitrary URL. No CORS/server changes.
+    server_.on("/api/upgrade/remote-legacy/start", HTTP_POST, [this](AsyncWebServerRequest* request) {
+        HttpLatencyScope latency(request, "/api/upgrade/remote-legacy/start");
+        if (!fwUpdateSvc_ && services_) {
+            fwUpdateSvc_ = services_->get<FirmwareUpdateService>(ServiceId::FirmwareUpdate);
+        }
+        if (!hmiSvc_ && services_) hmiSvc_ = services_->get<HmiService>(ServiceId::Hmi);
+        bool enabled = false, connected = false;
+        char peerIp[16]{};
+        if (!hmiSvc_ || !hmiSvc_->getRemoteDisplayStatus ||
+            !hmiSvc_->getRemoteDisplayStatus(hmiSvc_->ctx, &enabled, &connected, nullptr) ||
+            !enabled || !connected || !hmiSvc_->getRemoteDisplayIp ||
+            !hmiSvc_->getRemoteDisplayIp(hmiSvc_->ctx, peerIp, sizeof(peerIp))) {
+            request->send(503, "application/json",
+                          "{\"ok\":false,\"error\":\"remote_udp_peer_unavailable\"}");
+            return;
+        }
+        if (!fwUpdateSvc_ || !fwUpdateSvc_->configJson ||
+            (fwUpdateSvc_->isBusy && fwUpdateSvc_->isBusy(fwUpdateSvc_->ctx))) {
+            request->send(409, "application/json",
+                          "{\"ok\":false,\"error\":\"flowio_ota_busy_or_unavailable\"}");
+            return;
+        }
+        char filename[96]{}, sha[65]{}, sizeText[16]{};
+        if (!copyRequestParamValue_(request, "filename", true, filename, sizeof(filename)) ||
+            !copyRequestParamValue_(request, "sha256", true, sha, sizeof(sha)) ||
+            !copyRequestParamValue_(request, "size", true, sizeText, sizeof(sizeText))) {
+            request->send(400, "application/json",
+                          "{\"ok\":false,\"error\":\"migration_metadata_invalid\"}");
+            return;
+        }
+        char* sizeEnd = nullptr;
+        const unsigned long size = strtoul(sizeText, &sizeEnd, 10);
+        if (!sizeText[0] || !sizeEnd || *sizeEnd != '\0' ||
+            size < 4096UL || size > 0x180000UL) {
+            request->send(400, "application/json",
+                          "{\"ok\":false,\"error\":\"migration_image_size_invalid\"}");
+            return;
+        }
+
+        char config[256]{};
+        if (!fwUpdateSvc_->configJson(fwUpdateSvc_->ctx, config, sizeof(config))) {
+            request->send(503, "application/json",
+                          "{\"ok\":false,\"error\":\"release_host_unavailable\"}");
+            return;
+        }
+        StaticJsonDocument<256> cfg;
+        if (deserializeJson(cfg, config)) {
+            request->send(503, "application/json",
+                          "{\"ok\":false,\"error\":\"release_config_invalid\"}");
+            return;
+        }
+        String host = String(cfg["update_host"] | "");
+        String path = String(cfg["update_path"] | "/binary");
+        host.trim();
+        path.trim();
+        if (!host.startsWith("http://")) host = "http://" + host;
+        while (host.endsWith("/")) host.remove(host.length() - 1);
+        while (path.endsWith("/") && path.length() > 1U) path.remove(path.length() - 1);
+        if (!path.startsWith("/")) path = "/" + path;
+        // Only the configured private IPv4 release host and canonical /binary
+        // directory are eligible. No DNS/redirects/credentials/arbitrary URLs.
+        String authority = host.startsWith("http://") ? host.substring(7) : "";
+        const int colon = authority.indexOf(':');
+        String ipText = colon < 0 ? authority : authority.substring(0, colon);
+        IPAddress releaseIp;
+        const bool privateLan =
+            releaseIp.fromString(ipText) &&
+            (releaseIp[0] == 10U ||
+             (releaseIp[0] == 172U && releaseIp[1] >= 16U && releaseIp[1] <= 31U) ||
+             (releaseIp[0] == 192U && releaseIp[1] == 168U));
+        bool portValid = true;
+        if (colon >= 0) {
+            const String portText = authority.substring(colon + 1);
+            const long port = portText.toInt();
+            portValid = !portText.isEmpty() && port >= 1 && port <= 65535;
+            for (size_t i = 0U; i < portText.length(); ++i)
+                if (portText[i] < '0' || portText[i] > '9') portValid = false;
+        }
+        if (!privateLan || !portValid || path != "/binary") {
+            request->send(400, "application/json",
+                          "{\"ok\":false,\"error\":\"release_host_not_private_lan\"}");
+            return;
+        }
+        const String source = host + path + "/" + filename;
+        if (source.length() >= 256U) {
+            request->send(400, "application/json",
+                          "{\"ok\":false,\"error\":\"release_url_too_long\"}");
+            return;
+        }
+        char error[96]{};
+        if (!legacyRemoteOtaStart(source.c_str(), filename, peerIp, (size_t)size,
+                                  sha, hmiSvc_, error, sizeof(error))) {
+            // Fixed internal error identifiers: safe as a JSON string.
+            char response[160]{};
+            snprintf(response, sizeof(response), "{\"ok\":false,\"error\":\"%s\"}", error);
+            request->send(409, "application/json", response);
+            return;
+        }
+        request->send(202, "application/json",
+                      "{\"ok\":true,\"state\":\"queued\"}");
+    });
+
+    server_.on("/api/upgrade/remote-legacy/status", HTTP_GET, [](AsyncWebServerRequest* request) {
+        char status[224]{};
+        if (!legacyRemoteOtaStatus(status, sizeof(status))) {
+            request->send(500, "application/json",
+                          "{\"ok\":false,\"error\":\"migration_status_unavailable\"}");
+            return;
+        }
+        request->send(200, "application/json", status);
     });
 
     auto fwStatusHandler = [this](AsyncWebServerRequest* request) {

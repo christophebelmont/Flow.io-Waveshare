@@ -5206,162 +5206,99 @@
       return remoteOtaSha256Hex(buffer);
     }
 
-    // Original 0.7.2 has a raw HTTP firmware POST receiver, but no
-    // iframe/postMessage bridge. Select and verify the release on the PC
-    // without modifying the release host's CORS settings.
-    function showLegacyRemoteMigration(monitor) {
-      const release = verifiedRemoteFirmwareEntry(
-        upgradeManifestState.manifest, upgradeManifestState.manifestUrl);
-      if (!release || release.url !== monitor.entry.url) {
-        monitor.status.textContent = tr('updates.remote.legacyManifestChanged',
-          'Le manifeste de mise à jour a changé. Vérifiez à nouveau les mises à jour.');
-        monitor.close.disabled = false;
-        monitor.finished = true;
-        return;
-      }
-      if (!monitor.migration) {
-        const container = document.createElement('div');
-        container.className = 'remote-ota-migration';
-        container.style.display = 'grid';
-        container.style.gap = '10px';
-        container.style.margin = '12px 0';
-        const explanation = document.createElement('p');
-        explanation.textContent = tr('updates.remote.legacyInstruction',
-          'Migration 0.7.2 depuis Flow.io : téléchargez le firmware du manifeste, sélectionnez-le ici, puis validez son SHA-256 avant un envoi direct au RemoteDisplay. Aucun réglage du serveur web requis.');
-        const download = document.createElement('a');
-        download.href = release.url;
-        download.target = '_blank';
-        download.rel = 'noopener noreferrer';
-        download.download = release.artifact.path;
-        download.textContent = tr('updates.remote.legacyDownload',
-          '1. Télécharger le firmware {name}').replace('{name}', release.artifact.path);
-        const label = document.createElement('label');
-        label.textContent = tr('updates.remote.legacyChoose',
-          '2. Sélectionner le fichier téléchargé (.bin)');
-        const fileInput = document.createElement('input');
-        fileInput.type = 'file';
-        fileInput.accept = '.bin,application/octet-stream';
-        label.appendChild(fileInput);
-        const install = document.createElement('button');
-        install.type = 'button';
-        install.className = 'btn-tonal';
-        install.textContent = tr('updates.remote.legacyInstall',
-          '3. Vérifier SHA-256 et installer sur RemoteDisplay');
-        install.disabled = true;
-        fileInput.addEventListener('change', () => {
-          install.disabled = !fileInput.files || fileInput.files.length !== 1;
+    // The original RemoteDisplay 0.7.2 cannot pull HTTP or respond to the
+    // iframe bridge. Flow.io itself briefly relays the image from its existing
+    // release host to the authenticated UDP peer. Firmware is first staged in
+    // Flow.io PSRAM and SHA-256 verified BEFORE its legacy HTTP POST.
+    // No browser file selection, no CORS, and no release-server changes.
+    async function startLegacyRemoteFirmwareTransfer(monitor) {
+      if (!monitor || remoteOtaMonitor !== monitor || monitor.downloadStarted) return;
+      monitor.downloadStarted = true;
+      monitor.close.disabled = true;
+      try {
+        const release = verifiedRemoteFirmwareEntry(
+          upgradeManifestState.manifest, upgradeManifestState.manifestUrl);
+        const current = currentUpgradeVersionForComponent('remote-display').version;
+        if (!release || !monitor.entry || release.url !== monitor.entry.url ||
+            !remoteDisplayReady() ||
+            new URL(remoteDisplayOtaUrl(remoteNextionIp)).origin !== monitor.origin) {
+          throw new Error('RemoteDisplay déconnecté ou manifeste modifié');
+        }
+        // Never reflash an updated peer merely because its iframe was blocked.
+        if (current && current !== '-' && current !== '0.7.2') {
+          throw new Error('Le canal OTA est bloqué, mais le RemoteDisplay n’est pas identifié comme 0.7.2');
+        }
+        monitor.status.textContent =
+          'Migration automatique 0.7.2 : téléchargement HTTP par Flow.io puis vérification SHA-256…';
+        const params = new URLSearchParams({
+          filename: String(release.artifact.path),
+          size: String(release.artifact.size),
+          sha256: String(release.artifact.sha256).toLowerCase()
         });
-        install.addEventListener('click', () => {
-          void installLegacyRemoteFirmware(monitor, fileInput, install);
+        const response = await fetch('/api/upgrade/remote-legacy/start', {
+          method: 'POST',
+          cache: 'no-store',
+          body: params
         });
-        container.appendChild(explanation);
-        container.appendChild(download);
-        container.appendChild(label);
-        container.appendChild(install);
-        monitor.panel.insertBefore(container, monitor.frame);
-        monitor.migration = container;
-      }
-      monitor.status.textContent = tr('updates.remote.legacyWaiting',
-        'Canal OTA automatique indisponible : migration depuis Flow.io possible avec le fichier du manifeste.');
-      monitor.close.disabled = false;
-      monitor.finished = false;
-    }
+        const started = await response.json().catch(() => null);
+        if (!response.ok || !started || started.ok !== true) {
+          throw new Error(started && started.error ||
+            'Serveur Flow.io incompatible avec la migration automatique (HTTP ' + response.status + ')');
+        }
 
-    // After the upload, use only Flow.io's same-origin meta to confirm
-    // the RemoteDisplay's new UDP FirmwareInfo. No polling during flashing.
-    async function confirmLegacyRemoteMigration(monitor) {
-      for (let attempt = 0; attempt < 24; ++attempt) {
-        await new Promise((resolve) => setTimeout(resolve, 5000));
-        if (remoteOtaMonitor !== monitor) return;
-        try {
-          const response = await fetch('/api/web/meta', { cache: 'no-store' });
-          if (!response.ok) continue;
-          const meta = await response.json();
-          const reported = String(meta.remote_nextion_firmware_version || '').trim();
-          const version = splitUpgradeVersionStamp(reported, '').version;
-          if (meta.remote_nextion_connected === true &&
-              String(meta.remote_nextion_ip || '').trim() === remoteNextionIp &&
-              version === monitor.entry.version) {
+        // Tiny same-origin status reads only. Neither RemoteDisplay nor the
+        // release server is polled, and no status call occurs inside Flash.
+        for (let attempt = 0; attempt < 400; ++attempt) {
+          await new Promise((resolve) => setTimeout(resolve, 2000));
+          if (remoteOtaMonitor !== monitor) return;
+          const stateResponse = await fetch('/api/upgrade/remote-legacy/status', {
+            cache: 'no-store'
+          });
+          if (!stateResponse.ok) continue;
+          const state = await stateResponse.json();
+          if (!state || state.ok !== true) continue;
+          const sent = Number(state.sent);
+          const total = Number(state.total);
+          const frac = Number.isFinite(sent) && Number.isFinite(total) &&
+            total > 0 && sent >= 0 && sent <= total ? sent / total : 0;
+          const phase = String(state.stage || '');
+          let percent = 0;
+          if (phase === 'downloading') {
+            percent = Math.floor(frac * 45);
+            monitor.status.textContent =
+              'Flow.io télécharge le firmware depuis le serveur HTTP : ' + sent + ' / ' + total + ' octets';
+          } else if (phase === 'verifying') {
+            percent = 47;
+            monitor.status.textContent = 'Vérification SHA-256 du firmware en PSRAM…';
+          } else if (phase === 'uploading') {
+            percent = 50 + Math.floor(frac * 45);
+            monitor.status.textContent =
+              'Envoi direct de Flow.io vers RemoteDisplay 0.7.2 : ' + sent + ' / ' + total + ' octets';
+          } else if (phase === 'confirming') {
+            percent = 97;
+            monitor.status.textContent =
+              'Firmware transféré. Attente du redémarrage et de la confirmation UDP…';
+          } else if (phase === 'done') {
             monitor.meter.value = 100;
             monitor.percent.textContent = '100%';
             monitor.status.textContent =
-              'RemoteDisplay mis à jour et confirmé par UDP : ' + reported;
+              'RemoteDisplay 0.7.3 confirmé par UDP. Migration terminée.';
             monitor.close.disabled = false;
             monitor.finished = true;
             return;
+          } else if (phase === 'error') {
+            throw new Error(String(state.error || 'Échec de la migration'));
           }
-        } catch (_) {
-          // Flow.io or the Wi-Fi may be temporarily unavailable during reboot.
+          monitor.meter.value = Math.max(monitor.meter.value, percent);
+          monitor.percent.textContent = monitor.meter.value + '%';
         }
-      }
-      if (remoteOtaMonitor !== monitor) return;
-      monitor.status.textContent =
-        'Envoi terminé, mais la nouvelle version n’a pas été confirmée par UDP. Vérifiez le RemoteDisplay avant toute nouvelle tentative.';
-      monitor.close.disabled = false;
-      monitor.finished = true;
-    }
-
-    async function installLegacyRemoteFirmware(monitor, fileInput, install) {
-      if (remoteOtaMonitor !== monitor || !remoteDisplayReady() ||
-          new URL(remoteDisplayOtaUrl(remoteNextionIp)).origin !== monitor.origin) return;
-      const release = verifiedRemoteFirmwareEntry(
-        upgradeManifestState.manifest, upgradeManifestState.manifestUrl);
-      const file = fileInput.files && fileInput.files[0];
-      if (!release || release.url !== monitor.entry.url || !file) return;
-      install.disabled = true;
-      try {
-        if (file.name !== release.artifact.path ||
-            file.size !== Number(release.artifact.size) ||
-            file.size < 4096 || file.size > 0x180000) {
-          throw new Error('Nom ou taille du fichier incompatible avec le manifeste');
-        }
-        monitor.status.textContent = 'Vérification SHA-256 du fichier sélectionné…';
-        const bytes = await file.arrayBuffer();
-        const actual = await remoteOtaFirmwareDigest(bytes);
-        if (actual !== String(release.artifact.sha256).toLowerCase()) {
-          throw new Error('SHA-256 incorrect : fichier rejeté avant OTA');
-        }
-        if (remoteOtaMonitor !== monitor || !remoteDisplayReady() ||
-            new URL(remoteDisplayOtaUrl(remoteNextionIp)).origin !== monitor.origin) {
-          throw new Error('Connexion RemoteDisplay perdue');
-        }
-        monitor.migration.style.display = 'none';
-        monitor.close.disabled = true;
-        monitor.downloadStarted = true;
-        monitor.status.textContent =
-          'Envoi direct vers RemoteDisplay 0.7.2, sans relais Flow.io…';
-        // Simple cross-origin POST with no non-safelisted headers. A Blob
-        // without MIME type sends raw bytes and no Content-Type header.
-        // The 0.7.2 receiver requires only Content-Length, not CORS.
-        // An opaque response cannot prove the Flash write succeeded.
-        let networkInterrupted = false;
-        try {
-          await fetch(monitor.origin + '/api/system/firmware', {
-            method: 'POST',
-            mode: 'no-cors',
-            credentials: 'omit',
-            cache: 'no-store',
-            redirect: 'error',
-            referrerPolicy: 'no-referrer',
-            body: new Blob([bytes])
-          });
-        } catch (_) {
-          // A lost socket might mean reboot OR browser blocking. Never
-          // automatically retry a firmware transfer.
-          networkInterrupted = true;
-        }
-        if (remoteOtaMonitor !== monitor) return;
-        monitor.status.textContent = networkInterrupted
-          ? 'Connexion HTTP interrompue ou refusée. Vérification du redémarrage via Flow.io…'
-          : 'Envoi HTTP terminé ; attente de confirmation du firmware via UDP…';
-        // Never invent an upload percentage for an opaque no-cors request.
-        await confirmLegacyRemoteMigration(monitor);
+        throw new Error('Délai de confirmation dépassé ; vérifier la version du RemoteDisplay');
       } catch (error) {
         if (remoteOtaMonitor !== monitor) return;
-        monitor.status.textContent = tr('updates.remote.legacyError',
-          'Migration refusée : {reason}').replace('{reason}', String(error && error.message || error));
-        install.disabled = false;
+        monitor.status.textContent = 'Migration interrompue : ' +
+          String(error && error.message || error);
         monitor.close.disabled = false;
+        monitor.finished = true;
       }
     }
 
@@ -5378,7 +5315,10 @@
         // Older firmware has no /api/system/firmware/pull handler. Do not retry
         // a CORS-rejected browser download or claim a stalled 0% is active.
         if (!monitor.pullSupported) {
-          showLegacyRemoteMigration(monitor);
+          // A peer with an older optional bridge may emit "ready" without
+          // supporting pull; onStatus reserved the flag before dispatch.
+          monitor.downloadStarted = false;
+          void startLegacyRemoteFirmwareTransfer(monitor);
           return;
         }
         const image = new URL(release.url, window.location.href);
@@ -5428,8 +5368,9 @@
         return;
       }
       monitor.handshakeFailed = true;
-      // Original 0.7.2 cannot send "ready"; offer one-time migration here.
-      showLegacyRemoteMigration(monitor);
+      // Original 0.7.2 cannot send "ready". The Flow.io S3 is the
+      // migration relay, so no browser-local .bin and no CORS are needed.
+      void startLegacyRemoteFirmwareTransfer(monitor);
     }
 
     function onRemoteOtaProgressMessage(event) {

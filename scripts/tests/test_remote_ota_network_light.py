@@ -16,30 +16,36 @@ remote_http = (ROOT / "NextionRemoteDisplay/src/Modules/Network/WifiProvisioning
 controller_hmi = (ROOT / "src/Modules/Network/HmiUdpServerModule/"
                   "HmiUdpServerModule.cpp").read_text(encoding="utf-8")
 
-# One existing external release server only; do not require new Python server/CORS.
+# Automatic legacy migration uses the existing LAN release HTTP server.
+# No CORS, local browser file selection or new release-server endpoints.
 assert not (ROOT / "scripts/serve_ota_files.py").exists()
 assert "const response = await fetch(release.url" not in controller
 assert "mode: 'cors'" not in controller
-assert 'download.href = release.url;' in controller
-assert "file.name !== release.artifact.path" in controller
-assert "file.size !== Number(release.artifact.size)" in controller
-assert "const bytes = await file.arrayBuffer()" in controller
-assert "remoteOtaFirmwareDigest(bytes)" in controller
-assert "actual !== String(release.artifact.sha256).toLowerCase()" in controller
-assert "showLegacyRemoteMigration(monitor)" in controller
-assert "monitor.bridgeSupported = data.auto_upload_v1 === true" in controller
+assert "async function startLegacyRemoteFirmwareTransfer(monitor)" in controller
+assert "void startLegacyRemoteFirmwareTransfer(monitor)" in controller
+assert "/api/upgrade/remote-legacy/start" in controller
+assert "/api/upgrade/remote-legacy/status" in controller
+assert "new URLSearchParams({" in controller
+assert "sha256: String(release.artifact.sha256).toLowerCase()" in controller
+assert "function installLegacyRemoteFirmware(" not in controller
+assert "showLegacyRemoteMigration(" not in controller
 
-# Original 0.7.2 has NO postMessage bridge. The PC validates a manually
-# selected manifest file, then sends raw bytes through a no-CORS browser POST.
-# The same legacy HTTP receiver writes 256-byte chunks.
-assert "event.origin !== monitor.origin" in controller
-assert "data.channel !== monitor.channel" in controller
-assert 'auto_upload_v1: flowioOtaMode === "1"' in remote
-assert "trustedFlowioParent()" in remote
+server = (ROOT / "src/Modules/Network/WebInterfaceModule/WebInterfaceServer.cpp").read_text(encoding="utf-8")
+legacy = (ROOT / "src/Modules/Network/WebInterfaceModule/LegacyRemoteOta.cpp").read_text(encoding="utf-8")
+assert 'server_.on("/api/upgrade/remote-legacy/start", HTTP_POST' in server
+assert 'server_.on("/api/upgrade/remote-legacy/status", HTTP_GET' in server
+assert 'String host = String(cfg["update_host"]' in server
+assert 'path != "/binary"' in server
+assert "legacyRemoteOtaStart(" in server
+assert "OtaPsramPolicy::canStageImage" in legacy
+assert "MALLOC_CAP_SPIRAM" in legacy
+assert "mbedtls_sha256_finish" in legacy
+assert 'POST /api/system/firmware HTTP/1.1' in legacy
+assert 'state("confirming"' in legacy
+assert "firmwareConfirmed(job)" in legacy
+assert "xTaskCreatePinnedToCore" in legacy
 assert 'endpoint: "/api/system/firmware"' in remote
-assert "request.upload.onprogress = (event) =>" in remote
 assert "Update.write(portalFileBuf_, (size_t)bytesRead)" in remote_http
-assert "UploadIdleTimeoutMs = 30000U" in remote_http
 
 # RemoteDisplay 0.7.3+ pulls the image itself from the existing LAN release URL.
 assert "command: 'pull-url'" in controller
@@ -58,10 +64,7 @@ assert '"remote_nextion_ip"' in (
 ).read_text(encoding="utf-8")
 assert "frame.setAttribute('loading', 'eager')" in controller
 assert "handleRemoteOtaHandshakeTimeout(pendingMonitor)" in controller
-assert "showLegacyRemoteMigration(monitor)" in controller
-assert "mode: 'no-cors'" in controller
-assert "body: new Blob([bytes])" in controller
-assert "confirmLegacyRemoteMigration(monitor)" in controller
+assert "startLegacyRemoteFirmwareTransfer(monitor)" in controller
 assert "command: 'upload-file'" not in controller
 assert "phase === 'ready' && monitor.downloadStarted" in controller
 assert "waitForRemoteOtaReboot" in remote
