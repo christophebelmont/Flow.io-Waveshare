@@ -4,11 +4,11 @@
 Use from the repository root:
   pio run -e nextion                 # ignored .pio/ output; refresh binary/ manifest
   pio run -e nextion -t sync         # import, validate, build and publish locally
-  pio run -e nextion -t force        # rebuild all three models, bypass provenance/cache
+  pio run -e nextion -t force        # explicitly rebuild all three models
   pio run -e nextion -t manifest     # no compile: just TFT copy + manifest
 
-Builds two HMI source families (480x320 and 800x480) with independent verified
-caches and exports all three model-specific TFTs into binary/manifest.json.
+Explicit compilation builds both HMI families (480x320 and 800x480),
+exports all three model-specific TFTs and validates binary/manifest.json.
 Sync additionally imports Editor changes and publishes validated releases.
 Only sync changes tracked sources/releases; no mode flashes hardware.
 """
@@ -141,44 +141,10 @@ def refresh_manifest(tft_source: Path | None = None,
     print("[NEXTION] Done: ignored binary/TFT and binary/manifest.json updated.", flush=True)
 
 
-# Cache only successful, verified outputs; a missing/edited artifact is a miss.
-# Set FLOW_NEXTION_FORCE_BUILD=1 for release validation or diagnostics.
-CACHE_RECORD = OUTPUT / "nxwright-build-cache.json"
 
 
 def large_source_path() -> Path:
     return ROOT / "nextion" / "tests" / LARGE_MODEL / VERSION / "source"
-
-
-def _input_fingerprint(source: Path | None = None) -> str:
-    digest = hashlib.sha256()
-    roots = (
-        source if source is not None else SOURCE,
-        ROOT / "nextion" / "scripts",
-        ROOT / "nextion" / "assets",
-        ROOT / "scripts" / "tests" / "test_nextion_wifi_rssi.py",
-        ROOT / "data" / "webinterface" / "logo-flowio.png",
-        ROOT / "platformio.ini",
-        ROOT / "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
-        ROOT / "scripts/export_binaries.py",
-        *([ROOT / "nextion/releases/6.0.0" /
-           f"FlowIO_Nextion_{LARGE_MODEL}-6.0.0.HMI"]
-          if source is not None else []),
-    )
-    digest.update(NXWRIGHT_COMMIT.encode("ascii"))
-    digest.update(sys.platform.encode("utf-8"))
-    for entry in roots:
-        if entry.is_dir():
-            paths = sorted(p for p in entry.rglob("*") if p.is_file() and
-                           "__pycache__" not in p.parts and p.suffix != ".pyc")
-        elif entry.is_file():
-            paths = [entry]
-        else:
-            paths = []
-        for path in paths:
-            digest.update(path.relative_to(ROOT).as_posix().encode("utf-8"))
-            digest.update(hashlib.sha256(path.read_bytes()).digest())
-    return digest.hexdigest()
 
 
 def _output_paths() -> list[Path]:
@@ -194,15 +160,6 @@ def _output_paths() -> list[Path]:
 
 def _sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def _force_requested() -> bool:
-    return os.getenv("FLOW_NEXTION_FORCE_BUILD", "").lower() in ("1", "yes", "true", "on")
-
-
-def _large_cache_record() -> Path:
-    import build_nextion_800x480 as dual
-    return dual.output_dir(VERSION) / "nxwright-build-cache.json"
 
 
 def _large_output_paths() -> list[Path]:
@@ -227,47 +184,9 @@ def _large_output_paths() -> list[Path]:
     ]
 
 
-def _cache_valid(record_path: Path, paths: list[Path], fingerprint: str) -> bool:
-    try:
-        record = json.loads(record_path.read_text(encoding="utf-8"))
-        if record.get("inputs") != fingerprint:
-            return False
-        return all(path.is_file() and path.stat().st_size > 0
-                   and record["outputs"].get(path.relative_to(OUTPUT).as_posix()) == _sha(path)
-                   for path in paths)
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
-        return False
-
-
-def _write_cache(record_path: Path, paths: list[Path], fingerprint: str) -> None:
-    record = {
-        "inputs": fingerprint,
-        "outputs": {path.relative_to(OUTPUT).as_posix(): _sha(path) for path in paths},
-    }
-    record_path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = record_path.with_suffix(".tmp")
-    temporary.write_text(json.dumps(record, sort_keys=True) + "\n", encoding="utf-8")
-    os.replace(temporary, record_path)
-
-
-def _reuse_verified_build(fingerprint: str) -> bool:
-    return not _force_requested() and _cache_valid(CACHE_RECORD, _output_paths(), fingerprint)
-
-
-def _record_verified_build(fingerprint: str) -> None:
-    _write_cache(CACHE_RECORD, _output_paths(), fingerprint)
-
-
 def compile_nextion(*, refresh: bool = True, force: bool = False) -> None:
     check_source()
-    fingerprint = _input_fingerprint()
-    if not force and _reuse_verified_build(fingerprint):
-        print('[NEXTION 480x320] cache hit: verified HMI/TFT/previews unchanged', flush=True)
-        if refresh:
-            refresh_manifest(OUTPUT / TFT_NAME)
-        return
-    CACHE_RECORD.unlink(missing_ok=True)
-    print('[NEXTION 480x320] cache miss: performing complete checked build', flush=True)
+    print('[NEXTION 480x320] Explicit checked build (cache disabled)', flush=True)
     # Fast host-side checks protect legacy IDs, Home wake redraw,
     # packed turbine atlas and live outdoor-temperature layout.
     for test_name in (
@@ -374,7 +293,6 @@ def compile_nextion(*, refresh: bool = True, force: bool = False) -> None:
               "tracked release files and source PNGs untouched.", flush=True)
     if refresh:
         refresh_manifest(OUTPUT / TFT_NAME)
-    _record_verified_build(fingerprint)
 
 
 def build_sync_800x480(nx: Path, source: Path, session: Path,
@@ -418,27 +336,15 @@ def build_sync_800x480(nx: Path, source: Path, session: Path,
 
 def compile_large(*, force: bool = False, ignore_editor_sync: bool = False,
                   publish_sources: bool = False, session: Path) -> None:
-    """One cache for the shared HMI and both model-specific TFTs."""
+    """Always compile one shared HMI and BOTH model-specific 800x480 TFTs."""
     original = large_source_path()
-    fingerprint = _input_fingerprint(original)
-    cache = _large_cache_record()
-    if not force and not _force_requested() and _cache_valid(cache, _large_output_paths(), fingerprint):
-        print("[NEXTION 800x480] cache hit: verified HMI, two TFTs and previews unchanged")
-        return
-    cache.unlink(missing_ok=True)
-    print("[NEXTION 800x480] cache miss: performing complete checked build", flush=True)
+    print('[NEXTION 800x480] Explicit checked build (cache disabled)', flush=True)
     source = original
     if not publish_sources:
-        source = session / "shared-source"
+        source = session / 'shared-source'
         shutil.copytree(original, source)
     nx = nxwright_path()
     build_sync_800x480(nx, source, session, force=ignore_editor_sync)
-    # Rendering a scratch copy does not change inputs. During sync, use the
-    # fingerprint of the final generated source tree, exactly as compiled.
-    if publish_sources:
-        fingerprint = _input_fingerprint(original)
-    _write_cache(cache, _large_output_paths(), fingerprint)
-
 
 def build_all(session: Path, *, force: bool = False,
               ignore_editor_sync: bool = False, publish_sources: bool = False) -> None:
@@ -449,25 +355,30 @@ def build_all(session: Path, *, force: bool = False,
 
 
 def export_local(session: Path, *, require_local: bool) -> None:
-    """Export a verified current local build per family, or its tracked release."""
+    """Export freshly built output or the three tracked releases.
+
+    A manifest-only run never trusts stale .pio build outputs.
+    """
     import build_nextion_800x480 as dual
-    small_ok = _cache_valid(CACHE_RECORD, _output_paths(), _input_fingerprint())
-    large_ok = _cache_valid(_large_cache_record(), _large_output_paths(),
-                            _input_fingerprint(large_source_path()))
-    if require_local and not (small_ok and large_ok):
-        raise RuntimeError("Nextion build inputs or outputs changed before export; rebuild required")
-    if not small_ok:
-        print("[NEXTION manifest] 480x320: no verified current local build; using tracked release")
-    if not large_ok:
-        print("[NEXTION manifest] 800x480: no verified current local build; using tracked releases")
+    if require_local:
+        required = _output_paths() + _large_output_paths()
+        missing = [str(p) for p in required if not p.is_file() or p.stat().st_size == 0]
+        if missing:
+            raise RuntimeError('Missing fresh Nextion build outputs: ' + ', '.join(missing))
+        large = dual.output_dir(VERSION)
+        for model in dual.MODELS:
+            dual.validate_tft(large / dual.tft_name(model, VERSION), model)
+        small = OUTPUT / TFT_NAME
+    else:
+        print('[NEXTION manifest] Using tracked 3.5/5/7 TFT releases (no nxwright).')
+        small = RELEASE / TFT_NAME
+        large = None
     snapshot = snapshot_publication(session, include_releases=False)
     try:
-        refresh_manifest(OUTPUT / TFT_NAME if small_ok else RELEASE / TFT_NAME,
-                         dual.output_dir(VERSION) if large_ok else None)
+        refresh_manifest(small, large)
     except BaseException:
         restore_publication(snapshot)
         raise
-
 
 def snapshot_publication(session: Path, *,
                          include_releases: bool = True) -> dict[Path, Path | None]:
@@ -648,13 +559,9 @@ def sync_editor() -> None:
                       "import_format": 1}
             receipt.write_text(json.dumps(record, sort_keys=True) + "\n", encoding="utf-8")
         refresh_manifest(RELEASE / TFT_NAME)
-        # Keep the fingerprint captured by the actual build. If the promoted
-        # source atlas changes it, the next compile must miss the cache.
     except BaseException:
         if publishing:
             restore_publication(publication)
-        CACHE_RECORD.unlink(missing_ok=True)
-        _large_cache_record().unlink(missing_ok=True)
         for source, receipt, work in reversed(applied):
             shutil.rmtree(source)
             shutil.copytree(work / "original-source", source)
@@ -686,7 +593,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=("compile", "manifest", "sync", "force"))
     args = parser.parse_args()
-    # Check committed/working-tree Editor HMI provenance BEFORE cache or manifest.
+    # Check committed/working-tree Editor HMI provenance before export.
     # Never overwrite an Editor change using older nxwright sources.
     if args.mode == "sync":
         sync_editor()
