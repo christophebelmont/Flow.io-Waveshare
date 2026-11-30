@@ -1,14 +1,24 @@
-name: Nextion Windows, Linux and macOS font portability
+name: Nextion Windows, Linux and macOS build parity
 
 on:
   push:
-    branches: [dev, feature/nextion-remote-display-integration]
+    branches:
+      - dev
+      - feature/nextion-remote-display-integration
+      - ci/nextion-cross-platform-*
     paths:
       - 'nextion/scripts/**'
+      - 'nextion/tests/**'
+      - 'nextion/releases/**'
+      - 'scripts/verify_nextion_os_parity.py'
+      - 'scripts/tests/test_nextion_os_parity.py'
       - '.github/workflows/nextion-font-cross-platform.yml'
   pull_request:
     paths:
       - 'nextion/scripts/**'
+      - 'nextion/tests/**'
+      - 'nextion/releases/**'
+      - 'scripts/verify_nextion_os_parity.py'
       - '.github/workflows/nextion-font-cross-platform.yml'
   workflow_dispatch:
 
@@ -16,35 +26,64 @@ permissions:
   contents: read
 
 jobs:
-  preview-fonts:
+  nextion:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-latest
-            python: '3.11'
-          - os: windows-latest
-            python: '3.14'
-          - os: macos-latest
-            python: '3.14'
+        os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 50
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: ${{ matrix.python }}
-      - name: Install Pillow for native font rendering
-        run: python -m pip install Pillow
-      - name: Assert native font fallbacks and Unicode captions
+          python-version: '3.13'
+      - name: Install same Python tools on all operating systems
+        run: python -m pip install 'pioarduino==6.2.0' -r nextion/scripts/requirements-render.txt
+      - name: Validate native font fallback and Unicode captions
         run: python nextion/scripts/test_nextion_font_portability.py
-      - name: Prepare PlatformIO for the full Windows Nextion pipeline
-        if: runner.os == 'Windows'
-        run: python -m pip install 'pioarduino==6.2.0'
-      - name: Compile nxwright HMI/TFT with Windows system fonts
-        if: runner.os == 'Windows'
+      - name: Validate Pillow 13 compatibility
+        run: python nextion/scripts/test_nextion_pillow_compat.py
+      - name: Regression of cross-OS HMI/TFT and PNG comparison
+        run: python scripts/tests/test_nextion_os_parity.py
+      - name: Compile nxwright HMI/TFT for all three models and compare real previews
         run: pio run -e nextion
-      - name: Check published Windows Nextion images and manifest
-        if: runner.os == 'Windows'
-        run: |
-          python -c "import json,pathlib; p=pathlib.Path('binary/manifest.json'); m=json.loads(p.read_text(encoding='utf-8')); assert {e['display_compatibility'] for e in m['artifacts']['nextion']} == {'NX4832K035_011','NX8048P050_011','NX8048P070_011'}; assert all((p.parent/e['path']).stat().st_size==e['size'] for e in m['artifacts']['nextion'])"
+      - name: Inspect produced HMI/TFT and collect nxwright PNG previews
+        run: python scripts/verify_nextion_os_parity.py collect --os ${{ matrix.os }} --output .pio/nextion-os-parity
+      - name: Upload built artifacts metadata and real screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextion-os-${{ matrix.os }}
+          path: .pio/nextion-os-parity/
+          if-no-files-found: error
+          retention-days: 7
+
+  parity:
+    needs: nextion
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install same Pillow used in nxwright builds
+        run: python -m pip install -r nextion/scripts/requirements-render.txt
+      - name: Download all three OS results
+        uses: actions/download-artifact@v4
+        with:
+          pattern: nextion-os-*
+          path: .pio/nextion-os-parity
+          merge-multiple: true
+      - name: Compare embedded TFT identities, HMI/TFT sizes and actual PNGs
+        run: python scripts/verify_nextion_os_parity.py compare --input .pio/nextion-os-parity --os ubuntu-latest windows-latest macos-latest
+      - name: Preserve visual differences and validation report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextion-cross-os-parity-report
+          path: |
+            .pio/nextion-os-parity/parity-report.json
+            .pio/nextion-os-parity/parity-report.md
+          if-no-files-found: warn
+          retention-days: 14

@@ -245,10 +245,46 @@ def check_code_unchanged(legacy_source: Path, rebuilt_source: Path, output: Path
     if ("vis tIconWT,0" in new or "vis t1,0" in new
             or "xpic 506,6" in new or "xpic 647,7" in new):
         raise ValueError("One-shot temperature icon rendering is forbidden")
+    # Approved 7.0 wake/reconnect fix: keep propeller animation responsive.
+    # This is intentionally an EXACT, narrow rewrite to the historical 6.0
+    # representation for comparison; any unrelated HMI event still fails.
+    timer_rearm = (
+        "  // Re-arm the 50-ms propeller after Home load/wake/reconnect even if the\n"
+        "  // global state has not changed since the previous Home repaint.\n"
+        "  // Assign only on a real difference: repeatedly enabling the timer every\n"
+        "  // 200 ms could restart the animation.\n"
+        "  sys1=globals.vaStates.val\n"
+        "  sys1=sys1%2\n"
+        "  if(tmPropeller.en!=sys1)\n"
+        "  {\n"
+        "    tmPropeller.en=sys1\n"
+        "  }\n"
+    )
+    timer_old = "    btPump.val=sys1\n    tmPropeller.en=sys1\n    // bit 1\n"
+    timer_new = (
+        "    btPump.val=sys1\n"
+        "    // Timer is synchronized independently above, including after wake.\n"
+        "    // bit 1\n"
+    )
+    if (new.count("on bUpdateBt.down:\n" + timer_rearm) != 1
+            or old.count("on bUpdateBt.down:\n") != 1
+            or new.count(timer_new) != 1 or old.count(timer_old) != 1):
+        raise ValueError("Unapproved Home propeller timer edit or missing wake fix")
     normalized = new.replace(icon_events, "").replace(new_load, old_load)
     normalized = normalized.replace(new_wifi, old_wifi)
+    normalized = normalized.replace(
+        "on bUpdateBt.down:\n" + timer_rearm, "on bUpdateBt.down:\n")
+    normalized = normalized.replace(timer_new, timer_old)
     if normalized != old:
-        raise ValueError("Home code differs beyond the approved Wi-Fi RSSI change")
+        # Diagnostic only: do not weaken source-code or HMI event validation.
+        details = "".join(difflib.unified_diff(
+            old.splitlines(keepends=True),
+            normalized.splitlines(keepends=True),
+            fromfile="approved historical 6.0 Home",
+            tofile="current 7.0 Home with Wi-Fi-only rules normalized",
+        ))
+        raise ValueError("Home code differs beyond the approved Wi-Fi RSSI change\n"
+                         + details[:12000])
 
     report = {
         "checked_files": len(keys),
