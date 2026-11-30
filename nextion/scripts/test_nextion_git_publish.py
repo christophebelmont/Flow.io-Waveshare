@@ -136,6 +136,25 @@ class GitHubPublicationTests(unittest.TestCase):
         self.assertEqual(result, local_head[:7])
         self.assertEqual(git(self.root, "rev-parse", "origin/dev"), local_head)
 
+    def test_remote_non_fast_forward_is_reported_without_force(self):
+        # A second developer updated the branch before our automatic push.
+        concurrent = self.base / "other-developer"
+        git(self.base, "clone", "--branch", "dev", str(self.remote), str(concurrent))
+        git(concurrent, "config", "user.name", "Other developer")
+        git(concurrent, "config", "user.email", "other@example.invalid")
+        (concurrent / "independent.txt").write_text("remote change\n", encoding="utf-8")
+        git(concurrent, "add", "independent.txt")
+        git(concurrent, "commit", "-m", "remote update")
+        git(concurrent, "push", "origin", "dev")
+        remote_head = git(concurrent, "rev-parse", "HEAD")
+
+        self._change_checked_files()
+        with self.assertRaisesRegex(pub.PublicationError, "branche GitHub"):
+            pub.publish(self.root)
+        self.assertEqual(git(self.root, "log", "-1", "--format=%s"), pub.AUTO_SUBJECT)
+        self.assertEqual(git(concurrent, "rev-parse", "HEAD"), remote_head)
+        self.assertNotEqual(git(self.root, "rev-parse", "HEAD"), remote_head)
+
     def test_verify_blocks_corrupted_tft_without_git_mutation(self):
         self._change_checked_files()
         path = self.root / "binary/FlowIO_Nextion_NX8048P070_011-7.0.0.tft"
