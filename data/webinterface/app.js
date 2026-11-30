@@ -5152,6 +5152,174 @@
       return Array.from(bytes, (part) => part.toString(16).padStart(2, '0')).join('');
     }
 
+    function remoteOtaSha256Hex(buffer) {
+      const bytes = new Uint8Array(buffer);
+      const K = [
+        0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+        0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+        0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+        0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+        0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+        0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+        0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+        0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+      ];
+      const h = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,
+                 0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+      const paddedSize = Math.ceil((bytes.length + 9) / 64) * 64;
+      const padded = new Uint8Array(paddedSize);
+      padded.set(bytes);
+      padded[bytes.length] = 0x80;
+      const data = new DataView(padded.buffer);
+      data.setUint32(paddedSize - 8, Math.floor(bytes.length * 8 / 0x100000000), false);
+      data.setUint32(paddedSize - 4, (bytes.length * 8) >>> 0, false);
+      const w = new Uint32Array(64);
+      const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+      for (let offset = 0; offset < paddedSize; offset += 64) {
+        for (let i = 0; i < 16; ++i) w[i] = data.getUint32(offset + i * 4, false);
+        for (let i = 16; i < 64; ++i) {
+          const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+          const s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+          w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+        }
+        let [a,b,c,d,e,f,g,hh] = h;
+        for (let i = 0; i < 64; ++i) {
+          const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+          const ch = (e & f) ^ (~e & g);
+          const t1 = (hh + S1 + ch + K[i] + w[i]) >>> 0;
+          const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+          const maj = (a & b) ^ (a & c) ^ (b & c);
+          const t2 = (S0 + maj) >>> 0;
+          hh = g; g = f; f = e; e = (d + t1) >>> 0;
+          d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+        }
+        [a,b,c,d,e,f,g,hh].forEach((value,i) => { h[i] = (h[i] + value) >>> 0; });
+      }
+      return h.map((n) => n.toString(16).padStart(8, '0')).join('');
+    }
+
+    async function remoteOtaFirmwareDigest(buffer) {
+      if (window.crypto && window.crypto.subtle) {
+        const hash = await window.crypto.subtle.digest('SHA-256', buffer);
+        return Array.from(new Uint8Array(hash), (n) => n.toString(16).padStart(2, '0')).join('');
+      }
+      return remoteOtaSha256Hex(buffer);
+    }
+
+    // 0.7.2 has a safe streaming HTTP POST receiver but no native GET/pull.
+    // A cross-origin <a> download is permitted by browsers without CORS;
+    // selecting that local file makes its bytes readable to THIS browser page.
+    // Verification happens on the PC, not in ESP32 RAM or PSRAM.
+    function showLegacyRemoteMigration(monitor) {
+      if (!monitor.bridgeSupported) {
+        monitor.status.textContent = tr('updates.remote.legacyBridgeMissing',
+          'Ancien RemoteDisplay : canal OTA automatique indisponible. Utilisez son portail local.');
+        monitor.close.disabled = false;
+        monitor.finished = true;
+        return;
+      }
+      const release = verifiedRemoteFirmwareEntry(
+        upgradeManifestState.manifest, upgradeManifestState.manifestUrl);
+      if (!release || release.url !== monitor.entry.url) {
+        monitor.status.textContent = tr('updates.remote.legacyManifestChanged',
+          'Le manifeste de mise à jour a changé. Vérifiez à nouveau les mises à jour.');
+        monitor.close.disabled = false;
+        monitor.finished = true;
+        return;
+      }
+      if (!monitor.migration) {
+        const container = document.createElement('div');
+        container.className = 'remote-ota-migration';
+        container.style.display = 'grid';
+        container.style.gap = '10px';
+        container.style.margin = '12px 0';
+        const explanation = document.createElement('p');
+        explanation.textContent = tr('updates.remote.legacyInstruction',
+          'Migration 0.7.2 : téléchargez le firmware, puis sélectionnez ce fichier ici. Le SHA-256 sera vérifié avant toute écriture Flash.');
+        const download = document.createElement('a');
+        download.href = release.url;
+        download.target = '_blank';
+        download.rel = 'noopener noreferrer';
+        download.download = release.artifact.path;
+        download.textContent = tr('updates.remote.legacyDownload',
+          '1. Télécharger le firmware {name}').replace('{name}', release.artifact.path);
+        const label = document.createElement('label');
+        label.textContent = tr('updates.remote.legacyChoose',
+          '2. Sélectionner le fichier téléchargé (.bin)');
+        const fileInput = document.createElement('input');
+        fileInput.type = 'file';
+        fileInput.accept = '.bin,application/octet-stream';
+        label.appendChild(fileInput);
+        const install = document.createElement('button');
+        install.type = 'button';
+        install.className = 'btn-tonal';
+        install.textContent = tr('updates.remote.legacyInstall',
+          '3. Vérifier SHA-256 et installer sur RemoteDisplay');
+        install.disabled = true;
+        fileInput.addEventListener('change', () => {
+          install.disabled = !fileInput.files || fileInput.files.length !== 1;
+        });
+        install.addEventListener('click', () => {
+          void installLegacyRemoteFirmware(monitor, fileInput, install);
+        });
+        container.appendChild(explanation);
+        container.appendChild(download);
+        container.appendChild(label);
+        container.appendChild(install);
+        monitor.panel.insertBefore(container, monitor.frame);
+        monitor.migration = container;
+      }
+      monitor.status.textContent = tr('updates.remote.legacyWaiting',
+        '0.7.2 détecté : sélectionnez le firmware téléchargé pour commencer la migration.');
+      monitor.close.disabled = false;
+      monitor.finished = false;
+    }
+
+    async function installLegacyRemoteFirmware(monitor, fileInput, install) {
+      if (remoteOtaMonitor !== monitor || !monitor.bridgeSupported ||
+          !remoteDisplayReady() || !monitor.frame.contentWindow ||
+          new URL(remoteDisplayOtaUrl(remoteNextionIp)).origin !== monitor.origin) return;
+      const release = verifiedRemoteFirmwareEntry(
+        upgradeManifestState.manifest, upgradeManifestState.manifestUrl);
+      const file = fileInput.files && fileInput.files[0];
+      if (!release || release.url !== monitor.entry.url || !file) return;
+      install.disabled = true;
+      try {
+        if (file.name !== release.artifact.path ||
+            file.size !== Number(release.artifact.size) ||
+            file.size < 4096 || file.size > 0x180000) {
+          throw new Error('Nom ou taille du fichier incompatible avec le manifeste');
+        }
+        monitor.status.textContent = 'Vérification SHA-256 du fichier sélectionné…';
+        const bytes = await file.arrayBuffer();
+        const actual = await remoteOtaFirmwareDigest(bytes);
+        if (actual !== String(release.artifact.sha256).toLowerCase()) {
+          throw new Error('SHA-256 incorrect : fichier rejeté avant OTA');
+        }
+        if (remoteOtaMonitor !== monitor || !remoteDisplayReady() ||
+            new URL(remoteDisplayOtaUrl(remoteNextionIp)).origin !== monitor.origin ||
+            !monitor.frame.contentWindow) {
+          throw new Error('Connexion RemoteDisplay perdue');
+        }
+        monitor.migration.style.display = 'none';
+        monitor.close.disabled = true;
+        monitor.status.textContent = tr('updates.remote.legacyUpload',
+          'Firmware vérifié sur le PC. Envoi à RemoteDisplay 0.7.2…');
+        // The 0.7.2 bridge already accepts this exact authenticated command.
+        // On the ESP32 it streams the POST body to Update.write(256-byte blocks).
+        monitor.frame.contentWindow.postMessage({
+          protocol: 'flowio-remote-ota-v1',
+          channel: monitor.channel, mode: 'firmware', command: 'upload-file',
+          filename: String(release.artifact.path), bytes
+        }, monitor.origin, [bytes]);
+      } catch (error) {
+        monitor.status.textContent = tr('updates.remote.legacyError',
+          'Migration refusée : {reason}').replace('{reason}', String(error && error.message || error));
+        install.disabled = false;
+        monitor.close.disabled = false;
+      }
+    }
+
     function startRemoteFirmwareUpload(monitor) {
       try {
         const release = verifiedRemoteFirmwareEntry(
@@ -5165,9 +5333,8 @@
         // Older firmware has no /api/system/firmware/pull handler. Do not retry
         // a CORS-rejected browser download or claim a stalled 0% is active.
         if (!monitor.pullSupported) {
-          throw new Error(
-            'Firmware RemoteDisplay trop ancien pour le téléchargement direct. ' +
-            'Installer une fois la version compatible par USB ou depuis son portail local.');
+          showLegacyRemoteMigration(monitor);
+          return;
         }
         const image = new URL(release.url, window.location.href);
         if (image.protocol !== 'http:' ||
@@ -5199,11 +5366,9 @@
       }
     }
 
-    // The remote portal may be running a pre-bridge firmware, blocked by the
-    // browser's local-network policy, or fail to load. Do not leave an update
-    // silently parked at 0% forever waiting for an optional "ready" message.
-    // The legacy updater is always preceded by manifest size + SHA-256 checks
-    // and success is confirmed only by a new authenticated firmware version.
+    // Do not wait indefinitely if the browser blocks the paired iframe.
+    // 0.7.2 migration requires a verified local .bin and an authenticated
+    // pre-existing upload bridge; this does not add CORS to the release host.
     function handleRemoteOtaHandshakeTimeout(monitor) {
       if (!monitor || monitor.mode !== 'firmware' ||
           remoteOtaMonitor !== monitor || monitor.downloadStarted ||
@@ -5306,6 +5471,7 @@
       if (phase === 'ready' && monitor.mode === 'firmware' &&
           monitor.entry && !monitor.downloadStarted && !monitor.handshakeFailed) {
         monitor.pullSupported = data.auto_pull_v1 === true;
+        monitor.bridgeSupported = data.auto_upload_v1 === true;
         monitor.downloadStarted = true;
         monitor.close.disabled = true;
         void startRemoteFirmwareUpload(monitor);
