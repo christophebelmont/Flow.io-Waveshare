@@ -71,7 +71,7 @@ class RemoteCatalogSelectionTest(unittest.TestCase):
 
     def entries(self) -> list:
         return json.loads((self.binary / "manifest.json").read_text(
-            encoding="utf-8"))["artifacts"]["remote-display"]
+            encoding="utf-8")).get("artifacts", {}).get("remote-display", [])
 
     def test_two_versions_select_current_without_deleting_old(self):
         older = self.add_firmware("0.7.2")
@@ -102,12 +102,42 @@ class RemoteCatalogSelectionTest(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "SHA/size mismatch"):
                     self.generator()
 
-    def test_missing_current_firmware_rejected(self):
+    def test_stale_descriptor_without_firmware_does_not_block_controller(self):
+        # Windows build: legacy RemoteDisplay 0.7.2 descriptor survives,
+        # but the Flow.io shared binary/ directory has no RemoteDisplay BIN.
+        self.select("0.7.2", {
+            "file": "FlowIO_RemoteDisplay_ESP32-0.7.2.bin",
+            "size": 5000,
+            "sha256": "a" * 64,
+        })
+        (self.binary / "flowios3-2026.11.1.bin").write_bytes(b"FlowIO build")
+        (self.binary / "flowios3-spiffs-2026.11.1.bin").write_bytes(b"SPIFFS build")
+        self.generator()
+        self.assertEqual(self.entries(), [])
+        manifest = json.loads((self.binary / "manifest.json").read_text(
+            encoding="utf-8"))
+        self.assertIn("flowios3", manifest["artifacts"])
+        self.assertIn("spiffs", manifest["artifacts"])
+
+    def test_missing_current_firmware_does_not_block_controller(self):
         current = self.add_firmware("0.7.3")
         self.select("0.7.3", current)
         (self.binary / current["file"]).unlink()
-        with self.assertRaisesRegex(RuntimeError, "missing or SHA/size mismatch"):
-            self.generator()
+        self.generator()
+        self.assertEqual(self.entries(), [])
+
+    def test_stale_descriptor_never_advertises_other_version(self):
+        # Even if the shared catalogue contains a newer .bin, a stale
+        # descriptor may not select or falsely advertise that other image.
+        self.add_firmware("0.7.3")
+        self.select("0.7.2", {
+            "file": "FlowIO_RemoteDisplay_ESP32-0.7.2.bin",
+            "size": 5000,
+            "sha256": "a" * 64,
+        })
+        self.generator()
+        self.assertEqual(self.entries(), [])
+        self.assertTrue((self.binary / "FlowIO_RemoteDisplay_ESP32-0.7.3.bin").is_file())
 
     def test_multiple_candidates_without_descriptor_fail_closed(self):
         self.add_firmware("0.7.2")
