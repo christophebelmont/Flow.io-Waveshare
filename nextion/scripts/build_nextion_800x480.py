@@ -119,7 +119,10 @@ def build(args: argparse.Namespace) -> None:
     if not args.version or not all(p.isdigit() for p in args.version.split(".")):
         raise ValueError("specify a numeric release version, e.g. 7.0.0")
     # Guard Editor HMI changes before building both 800x480 model targets.
-    run(sys.executable, ROOT / "nextion/scripts/check_editor_sync.py")
+    if getattr(args, "ignore_editor_sync", False):
+        print("[NEXTION 800x480] Explicit force: bypassing Editor provenance only.")
+    else:
+        run(sys.executable, ROOT / "nextion/scripts/check_editor_sync.py", "--model", CANONICAL)
     nxwright = args.nxwright
     if nxwright is None:
         nxwright = ROOT / ".pio" / "nextion-nxwright-venv" / (
@@ -224,6 +227,8 @@ def main() -> None:
                         help="explicitly extract archived shared 6.0 HMI and build 7.0 for both models, no graphical edits")
     parser.add_argument("--download", action="store_true",
                         help="allow fetching the compiler's Nextion firmware")
+    parser.add_argument("--ignore-editor-sync", action="store_true",
+                        help="explicit force: bypass Editor provenance, retain all build checks")
     parser.add_argument("--build", action="store_true",
                         help="explicitly compile; default is READ-ONLY plan")
     args = parser.parse_args()
