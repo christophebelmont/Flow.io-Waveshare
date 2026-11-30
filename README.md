@@ -135,13 +135,17 @@ Depuis la racine du dépôt, `pio run` compile uniquement le firmware Waveshare 
 `Flowio-waveshare-esp32-s3` (firmware + SPIFFS),
 `nextion` (HMI/TFT) et `NextionRemoteDisplay` (ESP32 classique).
 
-Pour compiler seulement une partie :
+Pour choisir une compilation individuelle ou **complète** :
 
 ```bash
-pio run -e Flowio-waveshare-esp32-s3
-pio run -e nextion
-pio run -e NextionRemoteDisplay
+pio run                                  # Flow.io + SPIFFS (défaut)
+pio run -e Flowio-waveshare-esp32-s3    # Flow.io + SPIFFS
+pio run -e nextion                       # Nextion HMI/TFT
+pio run -e NextionRemoteDisplay          # ESP32 RemoteDisplay
+pio run -e all                           # Les 3 précédents, puis contrôle des manifestes
 ```
+
+L'environnement `all` est un **orchestrateur natif** : il déclenche séquentiellement les trois environnements existants (Flow.io, Nextion, RemoteDisplay), puis exécute `scripts/verify_release_manifests.py --scope all`. Il s'arrête dès qu'une commande échoue. Il ne modifie ni les trois configurations d'origine, ni la compilation par défaut `pio run`.
 
 Le firmware Flow.io **ne relance pas** la compilation Nextion à l'intérieur de son environnement.
 Les TFT et leur manifeste restent publiés par `nextion` dans `binary/`, tandis

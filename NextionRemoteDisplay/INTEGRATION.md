@@ -8,6 +8,7 @@ From repository root:
 
 ```bash
 pio run                                # default: Waveshare ESP32-S3 + SPIFFS only
+pio run -e all                         # full S3 + Nextion + RemoteDisplay, verify manifests
 pio run -e Flowio-waveshare-esp32-s3   # S3 firmware + paired SPIFFS only
 pio run -e nextion                     # Nextion HMI/TFT only
 pio run -e NextionRemoteDisplay        # classic ESP32 firmware only
@@ -17,7 +18,7 @@ pio device monitor -b 115200
 
 This environment uses ESP32 DevKit V1, Arduino/pioarduino 55.03.313 (same platform tool release as the Waveshare S3, while retaining the classic ESP32 DevKit V1 board), without PSRAM. Firmware and its SHA-256 manifest are exported to `NextionRemoteDisplay/binary/` without affecting the Waveshare `binary/`, release manifests or OTA paths.
 
-Bare `pio run` builds only Waveshare firmware/SPIFFS, while -e selects the independent Nextion and RemoteDisplay environments. The Waveshare environment no longer includes a nested Nextion target. `pio run -e nextion` and each other single-environment command remain available. `NextionRemoteDisplay/src` and `NextionRemoteDisplay/include` are isolated from the main S3 sources.
+Bare `pio run` builds only Waveshare firmware/SPIFFS. Use `pio run -e all` for the sequential complete build (S3, Nextion, RemoteDisplay) and validation of both OTA manifests; each individual `-e` environment remains available. The Waveshare environment no longer includes a nested Nextion target. `pio run -e nextion` and each other single-environment command remain available. `NextionRemoteDisplay/src` and `NextionRemoteDisplay/include` are isolated from the main S3 sources.
 
 ## Compatibility and status
 

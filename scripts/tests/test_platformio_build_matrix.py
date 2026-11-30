@@ -15,13 +15,17 @@ parser.read(ROOT / "platformio.ini", encoding="utf-8")
 expected = ["Flowio-waveshare-esp32-s3", "nextion", "NextionRemoteDisplay"]
 actual = parser.get("platformio", "default_envs").replace(",", " ").split()
 assert actual == expected[:1], f"Bare pio run must build only Waveshare firmware: {actual}"
-for name in expected:
+for name in [*expected, "all"]:
     assert parser.has_section(f"env:{name}"), f"missing {name}"
 
 s3 = parser["env:Flowio-waveshare-esp32-s3"]
 nextion = parser["env:nextion"]
 remote = parser["env:NextionRemoteDisplay"]
+aggregate = parser["env:all"]
 
+assert aggregate.get("platform") == "native", "all must not build a fourth MCU image"
+assert aggregate.get("targets").replace(",", " ").split() == ["build_all"], "missing combined default target"
+assert "post:scripts/pio_all_targets.py" in aggregate.get("extra_scripts"), "missing all-environment build orchestrator"
 assert s3.get("targets").replace(",", " ").split() == ["buildprog"], "S3 must not build Nextion"
 assert nextion.get("targets").replace(",", " ").split() == ["nextion"], "native Nextion target missing"
 assert nextion.get("platform") == "native"
@@ -41,6 +45,6 @@ assert "post:NextionRemoteDisplay/scripts/export_remote_binary.py" in remote.get
 assert "_export_nextion_release()" in exporter, "Flow.io-only build must export the verified three-model TFT release"
 assert "verify_main_manifest(root)" in (ROOT / "nextion/scripts/refresh_nextion_manifest.py").read_text(encoding="utf-8")
 assert "verify_remote_manifest(root)" in (ROOT / "NextionRemoteDisplay/scripts/export_remote_binary.py").read_text(encoding="utf-8")
-print("PASS: bare pio run selects Waveshare, three independent environments remain available")
+print("PASS: bare pio run selects Waveshare; -e all explicitly builds the three independent environments")
 print("PASS: S3 only firmware+SPIFFS, Nextion only TFT/manifest, RemoteDisplay only ESP32")
 print("PASS: S3/ESP32 shared toolchain and paired OTA/isolated remote export preserved")

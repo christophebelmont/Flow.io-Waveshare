@@ -26,7 +26,9 @@ jobs:
       - name: Test missing and corrupted OTA manifests
         run: python scripts/tests/test_ota_manifest_completeness.py
       - name: Validate independent three-environment PlatformIO build matrix
-        run: python scripts/tests/test_platformio_build_matrix.py
+        run: |
+          python scripts/tests/test_platformio_build_matrix.py
+          python scripts/tests/test_platformio_all_target.py
       - name: Install PlatformIO
         run: python -m pip install 'pioarduino==6.2.0'
       - name: Compile independent ESP32 firmware
@@ -41,6 +43,8 @@ jobs:
         run: |
           pio run -e nextion -t manifest
           python -c "import json,pathlib; p=pathlib.Path('binary/manifest.json'); m=json.loads(p.read_text()); assert len(m['artifacts']['nextion'])==3"
+      - name: Validate opt-in complete PlatformIO build using all meta-environment
+        run: pio run -e all
       - name: Validate ALL OTA manifests and artifacts together
         run: python scripts/verify_release_manifests.py --scope all
       - name: Check durable RemoteDisplay export (not temporary .pio image)
