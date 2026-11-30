@@ -40,3 +40,19 @@ env.AddCustomTarget(
     title="Nextion manifest",
     description="Quickly copy the existing 7.0.0 Nextion TFT and regenerate binary/manifest.json",
 )
+
+env.AddCustomTarget(
+    name="sync",
+    dependencies=None,
+    actions=_invoke("sync"),
+    title="Nextion sync",
+    description="Extract canonical HMIs for review and explicit reconciliation",
+)
+
+env.AddCustomTarget(
+    name="force",
+    dependencies=None,
+    actions=_invoke("force"),
+    title="Nextion force",
+    description="Explicitly rebuild 3.5in from nxwright sources, bypassing provenance only",
+)
