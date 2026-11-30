@@ -96,6 +96,10 @@ class ForceAllModelsTest(unittest.TestCase):
                  patch.object(run_nextion, "nxwright_path", return_value=nx), \
                  patch.object(run_nextion, "compile_nextion", side_effect=compile_small), \
                  patch.object(run_nextion, "build_sync_800x480", side_effect=compile_large), \
+                 patch.object(run_nextion, "_input_fingerprint", return_value="inputs"), \
+                 patch.object(run_nextion, "_large_output_paths", return_value=[]), \
+                 patch.object(run_nextion, "_write_cache"), \
+                 patch.object(run_nextion, "_cache_valid", return_value=True), \
                  patch.object(run_nextion, "snapshot_publication", return_value={}) as backup, \
                  patch.object(run_nextion, "refresh_manifest", side_effect=export):
                 run_nextion.force_nextion()

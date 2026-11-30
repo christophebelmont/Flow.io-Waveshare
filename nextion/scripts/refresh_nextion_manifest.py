@@ -56,9 +56,9 @@ def main() -> None:
     release_dir = root / "nextion/releases" / args.version
     binary_dir = root / "binary"
     small = f"FlowIO_Nextion_NX4832K035_011-{args.version}.tft"
-    local_tft = root / ".pio/nextion-output" / small
-    source = args.tft_source or (local_tft if local_tft.is_file()
-                                 else release_dir / small)
+    # Only the orchestrator can attest local output fingerprints.
+    # Direct calls without overrides must consistently export tracked releases.
+    source = args.tft_source or release_dir / small
     if not source.is_file() or source.stat().st_size < 4096:
         parser.error(f"missing or suspiciously small TFT: {source}")
     if not exporter.is_file():
