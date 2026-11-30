@@ -360,3 +360,48 @@ Regression tests:
 `node scripts/tests/test_nextion_active_transport_browser.js` and
 `python scripts/tests/test_remote_ota_network_light.py`; verify both
 ESP32 builds with `pio run -e all` before hardware testing.
+
+
+## Direct RemoteDisplay firmware OTA (0.7.3)
+
+The RemoteDisplay ESP32 has **no external PSRAM**. Firmware upgrades are
+written to the inactive OTA partition while downloading from the existing
+Flow.io release server; there is no complete firmware copy in ESP32 RAM,
+Flow.io PSRAM, the browser, or SPIFFS.
+
+Flow.io reads and structurally validates the existing \`/binary/manifest.json\`,
+selects \`FlowIO_RemoteDisplay_ESP32-<version>.bin\` and sends only the
+canonical URL, file name, expected length and SHA-256 through the trusted
+RemoteDisplay iframe. That iframe calls the RemoteDisplay's native
+\`POST /api/system/firmware/pull\` endpoint on **its own IP**.
+
+The remote firmware validates the request (private IPv4 host, plain HTTP,
+canonical \`/binary/\` file, no redirects, expected length no larger than the
+0x180000-byte OTA slot). It then issues a **single HTTP GET** and writes
+the incoming bytes to \`Update.write()\` in blocks **no larger than 256 bytes**.
+SHA-256 is calculated incrementally. A premature EOF, timeout, unexpected
+HTTP status/length, Flash error or digest mismatch causes \`Update.abort()\`:
+the inactive slot is not activated. \`Update.end(false)\` is called only
+after size and SHA-256 verification.
+
+Progress travels on the **same HTTP response** as newline-separated JSON,
+with actual byte counts. The iframe relays that progress to Flow.io using
+\`postMessage\` (no status polling during Flash writes). Upon successful
+validation, RemoteDisplay schedules a reboot; only a changed boot ID can
+confirm a reboot. The OTA of the connected Nextion uses its separate model-
+checked mechanism and is unaffected.
+
+**Bootstrap:** RemoteDisplay 0.7.2 does not support this new native pull
+endpoint. Install a 0.7.3-or-newer build **once** via USB or the existing local
+RemoteDisplay firmware upload form. Thereafter the direct OTA button in
+Flow.io can upgrade it without CORS or any additional HTTP server.
+If the firmware is too old, Flow.io explains the bootstrap requirement
+rather than hanging indefinitely at 0%.
+
+Tests:
+- \`python3 NextionRemoteDisplay/scripts/tests/test_remote_pull_contract.py\`
+  (host-side model and source protocol guards)
+- \`pio run -e NextionRemoteDisplay\` (actual firmware compilation)
+- \`pio run -e all\` (Flow.io, Nextion and RemoteDisplay integration build)
+- Hardware validation: reconnect, progress, SHA, reboot confirmation,
+  interrupted transfer, and recovery from the unchanged active partition.
