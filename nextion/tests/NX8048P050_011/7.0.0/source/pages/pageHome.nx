@@ -74,16 +74,6 @@ on btFill.down:
   //}
 
 on bUpdateBt.down:
-  // Re-arm the 50-ms propeller after Home load/wake/reconnect even if the
-  // global state has not changed since the previous Home repaint.
-  // Assign only on a real difference: repeatedly enabling the timer every
-  // 200 ms could restart the animation.
-  sys1=globals.vaStates.val
-  sys1=sys1%2
-  if(tmPropeller.en!=sys1)
-  {
-    tmPropeller.en=sys1
-  }
   //Update Alarm puce
   if(globals.vaAlarms.val!=0)
   {
@@ -103,7 +93,7 @@ on bUpdateBt.down:
     sys1=sys1/1
     sys1=sys1%2
     btPump.val=sys1
-    // Timer is synchronized independently above, including after wake.
+    tmPropeller.en=sys1
     // bit 1
     sys1=globals.vaStates.val
     sys1=sys1/2
@@ -135,10 +125,8 @@ on bUpdateBt.down:
     sys1=sys1%2
     btWinter.val=sys1
     // Real ESP32 Wi-Fi RSSI level: Home state bits 16..18, 0..4.
-    // The full-resolution 800x480 picture #14 contains the five color
-    // states from the approved 3.5-inch display. Legacy bits 7 and 8
-    // remain in globals.vaStates for compatibility; they do not
-    // override the real RSSI color.
+    // Picture #14 holds five transparent monochrome states for both 5/7 inch.
+    // Legacy bits 7 and 8 remain available without overriding real RSSI.
     sys0=globals.vaStates.val
     sys0=sys0/65536
     sys0=sys0%8
@@ -147,7 +135,9 @@ on bUpdateBt.down:
       sys0=0
     }
     sys1=sys0*38
-    xpic 430,6,38,40,sys1,0,14
+    // Restore the wallpaper so falling RSSI clears previously white arcs.
+    xpic 430,6,38,40,430,6,@pic(picture-0000)
+    xpic 430,6,38,40,sys1,0,@pic(picture-0014)
     // bit 9
     sys1=globals.vaStates.val
     sys1=sys1/512

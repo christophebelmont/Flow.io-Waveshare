@@ -71,12 +71,6 @@ on bR4.up:
 on bR5.up:
   printh 23 02 52 05
 
-on bPrev.up:
-  printh 23 02 51 05
-
-on bNext.up:
-  printh 23 02 51 04
-
 on tV0.down:
   // An editable alarm status sits above the full-row touch hotspot.
   // Relay that touch to the original row-selection protocol.
@@ -106,3 +100,9 @@ on tV5.down:
   // An editable alarm status sits above the full-row touch hotspot.
   // Relay that touch to the original row-selection protocol.
   printh 23 02 52 05
+
+on bPrev.up:
+  printh 23 02 51 05
+
+on bNext.up:
+  printh 23 02 51 04

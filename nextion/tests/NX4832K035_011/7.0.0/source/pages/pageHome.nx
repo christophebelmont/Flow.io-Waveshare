@@ -54,9 +54,6 @@ on pageHome.loadend:
   click bInjectUpdt,1
   //Update Date Time
   click bDateTime,1
-  // Start the 50-ms turbine only AFTER the full Home repaint on wake/load.
-  // Actual rotation is controlled exclusively by filtration state bit 0.
-  tmAnim.en=1
 
 on pageHome.unload:
   // Preserve ordinary wake behavior when visiting config/alarms/other pages.
