@@ -18,6 +18,8 @@ class IdentityCacheContract(unittest.TestCase):
         cls.client = (CLIENT / "FlowConnectDisplayUdpClientModule.cpp").read_text(encoding="utf-8")
         cls.header = (CLIENT / "FlowConnectDisplayUdpClientModule.h").read_text(encoding="utf-8")
         cls.portal = PORTAL.read_text(encoding="utf-8")
+        cls.server = (ROOT / "src/Modules/Network/HmiUdpServerModule/"
+                      "HmiUdpServerModule.cpp").read_text(encoding="utf-8")
 
     def test_initial_cache_only_from_real_uart_identity(self):
         self.assertIn('if (nextion_.hasDisplayIdentity()) rememberDetectedDisplayIdentity_();', self.client)
@@ -50,6 +52,17 @@ class IdentityCacheContract(unittest.TestCase):
                             self.client.index('// NVS holds a *hint*')]
         self.assertIn('identityPendingSeq_ != 0U', retry)
         self.assertIn('IdentityAckRetryMs', retry)
+
+    def test_flowio_only_acks_validated_physical_identity(self):
+        switch = self.server[self.server.index('case HmiUdpMsgType::DisplayIdentity:'):
+                             self.server.index('case HmiUdpMsgType::Hello:')]
+        self.assertIn('if (!parseNextionDisplayModel(report->model, identity)', switch)
+        self.assertIn('if (!supported) return;', switch)
+        self.assertIn('remoteDisplayIdentityDetected_ = true;', switch)
+        self.assertIn('(void)sendAck_(header.seq);', switch)
+        self.assertGreater(switch.index('(void)sendAck_(header.seq);'),
+                           switch.index('remoteDisplayIdentityDetected_ = true;'))
+        self.assertIn('type != HmiUdpMsgType::DisplayIdentity', self.server)
 
     def test_wake_forces_fresh_uart_identity_when_idle(self):
         self.assertIn('if (event.type == HmiEventType::DisplayWake)', self.client)

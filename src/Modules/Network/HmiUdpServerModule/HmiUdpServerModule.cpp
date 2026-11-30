@@ -632,7 +632,12 @@ void HmiUdpServerModule::handlePacket_(const HmiUdpHeader& header, const uint8_t
     // HmiEvent is acknowledged only after it is safely queued (or recognized as
     // a replay). Otherwise a full application queue could make the sender drop
     // an action that Flow.io never accepted.
-    if ((header.flags & HMI_UDP_FLAG_ACK_REQUIRED) != 0U && type != HmiUdpMsgType::HmiEvent) {
+    // A Nextion identity is ACKed only after passing model and pairing
+    // validation below. An ACK to an unknown/invalid model would cause
+    // RemoteDisplay to stop retrying and leave the OTA selector at Unknown.
+    if ((header.flags & HMI_UDP_FLAG_ACK_REQUIRED) != 0U &&
+        type != HmiUdpMsgType::HmiEvent &&
+        type != HmiUdpMsgType::DisplayIdentity) {
         (void)sendAck_(header.seq);
     }
 
@@ -676,6 +681,9 @@ void HmiUdpServerModule::handlePacket_(const HmiUdpHeader& header, const uint8_t
                 identity.touchType = static_cast<HmiDisplayTouchType>(report->touchType);
             remoteDisplayIdentity_ = identity;
             remoteDisplayIdentityDetected_ = true;
+            if ((header.flags & HMI_UDP_FLAG_ACK_REQUIRED) != 0U) {
+                (void)sendAck_(header.seq);
+            }
             LOGI("HMI UDP remote Nextion identity=%s compatibility=%s", identity.model, identity.compatibility);
             return;
         }
