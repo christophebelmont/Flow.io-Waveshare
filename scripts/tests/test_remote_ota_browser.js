@@ -81,9 +81,10 @@ const obsoleteTft=monitor();
 obsoleteTft.mode='nextion';
 context.remoteOtaMonitor=obsoleteTft;
 context.onStatus(eventFor(obsoleteTft,'ready',{auto_nextion_pull_v1:false}));
-assert.equal(obsoleteTft.finished,true,'old remote must not ask for a local file');
-assert.match(obsoleteTft.status.textContent,/mis à jour/);
-assert.equal(tftStarts.length,0);
+assert.equal(obsoleteTft.finished,false,
+  'old remote iframe messages must be ignored; Nextion OTA is S3 initiated');
+assert.equal(obsoleteTft.downloadStarted,false);
+assert.equal(tftStarts.length,0,'no local file or cross-origin iframe TFT action');
 
 const outsider=monitor();
 context.remoteOtaMonitor=outsider;
