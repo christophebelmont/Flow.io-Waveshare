@@ -40,12 +40,12 @@ action = fake.target["actions"]
 names = scope["BUILD_ENVS"]
 assert names == (
     "Flowio-waveshare-esp32-s3",
-    "nextion",
     "NextionRemoteDisplay",
 )
 commands = [
-    [sys.executable, "-m", "platformio", "run", "-e", name]
-    for name in names
+    [sys.executable, "-m", "platformio", "run", "-e", names[0]],
+    [sys.executable, "-m", "platformio", "run", "-e", "nextion", "-t", "manifest"],
+    [sys.executable, "-m", "platformio", "run", "-e", names[1]],
 ]
 verify = [
     sys.executable,
@@ -71,5 +71,5 @@ for index in range(len(commands) + 1):
             raise AssertionError(f"failure at step {index} was swallowed")
         assert invoke.call_count == index + 1
 
-print("PASS: bare pio run remains Waveshare-only; pio run -e all builds all 3")
-print("PASS: aggregate run is ordered, stops on failure, verifies both manifests")
+print("PASS: bare pio run remains Waveshare-only; -e all compiles both ESP32 firmwares")
+print("PASS: -e all reuses Nextion TFT releases, stops on failure and verifies manifests")
