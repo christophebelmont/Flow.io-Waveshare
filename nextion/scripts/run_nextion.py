@@ -519,6 +519,96 @@ def restore_publication(snapshot: dict[Path, Path | None]) -> None:
             shutil.copy2(backup, path)
 
 
+
+def _flatten_toml(value, prefix=()):
+    """Expose typed TOML leaves for conservative, field-level comparison."""
+    if isinstance(value, dict):
+        return {key: item for name, child in value.items()
+                for key, item in _flatten_toml(child, prefix + (name,)).items()}
+    if isinstance(value, list):
+        return {key: item for i, child in enumerate(value)
+                for key, item in _flatten_toml(child, prefix + (i,)).items()}
+    return {prefix: value}
+
+
+def _toml_source_covers_editor(baseline: Path, source: Path, editor: Path,
+                               *, ignored_keys=()) -> bool:
+    """True only when every Editor change is already in source.
+
+    Changes made exclusively in source are retained. The app display name is
+    non-executable metadata and may be explicitly ignored by the caller.
+    Actual concurrent or Editor-only changes must still block the import.
+    """
+    import tomllib
+    before, local, incoming = (
+        _flatten_toml(tomllib.loads(p.read_text(encoding="utf-8")))
+        for p in (baseline, source, editor))
+    missing = object()
+    return all(key in ignored_keys or
+               incoming.get(key, missing) == before.get(key, missing) or
+               incoming.get(key, missing) == local.get(key, missing)
+               for key in before.keys() | local.keys() | incoming.keys())
+
+
+def _nx_picture_refs_equal(local: Path, editor: Path, pictures: list[str]) -> bool:
+    """Normalize nxwright's symbolic picture syntax using verified app order."""
+    if not isinstance(pictures, list) or len(set(pictures)) != len(pictures):
+        raise RuntimeError("Invalid/ambiguous Nextion picture mapping")
+
+    def canonical(path):
+        content = path.read_text(encoding="utf-8")
+
+        def replace(match):
+            name = match.group(1)
+            if name not in pictures:
+                raise RuntimeError(f"Unknown Nextion picture reference: {name}")
+            return str(pictures.index(name))
+
+        return re.sub(r"@pic\((picture-\d{4})\)", replace, content)
+
+    return canonical(local) == canonical(editor)
+
+
+def _render_sync_generated_pictures(source: Path, work: Path, python: Path) -> Path:
+    """Render into a disposable copy; never change tracked source pictures."""
+    staged = work / "renderer-verification"
+    shutil.copytree(source, staged)
+    previews = work / "renderer-previews"
+    previews.mkdir()
+    scripts = ROOT / "nextion" / "scripts"
+    for script, extra in (
+        ("render_nx_home.py", ("--preview", str(previews / "home.png"))),
+        ("render_nx_switches.py", ("--preview", str(previews / "switches.png"),
+                                  "--preview-on", str(previews / "switches-on.png"))),
+        ("render_nx_config.py", ("--preview", str(previews / "config.png"))),
+        ("render_nx_alarms.py", ("--preview", str(previews / "alarms.png"))),
+        ("render_nx_reboot.py", ("--preview", str(previews / "reboot.png"))),
+    ):
+        execute(str(python), str(scripts / script), "--source", str(staged), *extra)
+    return staged
+
+
+def _generated_picture_matches(generated: Path, editor: Path, diff_path: Path):
+    """Compare actual pixels, tolerating at most RGB565 channel rounding.
+
+    A changed sprite, dimension or missing picture always blocks sync.
+    A diff PNG is retained for review; no visual changes are silently accepted.
+    """
+    from PIL import Image, ImageChops
+    if not generated.is_file() or not editor.is_file():
+        return False, "image missing from renderer or extracted HMI"
+    with Image.open(generated) as a, Image.open(editor) as b:
+        if a.size != b.size:
+            return False, f"dimensions: renderer={a.size}, HMI={b.size}"
+        difference = ImageChops.difference(a.convert("RGB"), b.convert("RGB"))
+        maximum = tuple(extrema[1] for extrema in difference.getextrema())
+        if max(maximum) <= 8:
+            return True, f"RGB565 rounding verified (max channel delta={maximum})"
+        diff_path.parent.mkdir(parents=True, exist_ok=True)
+        difference.save(diff_path)
+        return False, f"pixel mismatch (max channel delta={maximum}), see {diff_path}"
+
+
 def sync_editor() -> None:
     """Import Editor deltas with a three-way merge; fail closed on conflicts."""
     import check_editor_sync as guard
@@ -537,6 +627,7 @@ def sync_editor() -> None:
     # installed in the pinned nxwright environment used by the renderers.
     python = VENV / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     semantic_cache = {}
+    execute(str(python), str(ROOT / "nextion/scripts/test_nextion_sync_merge.py"))
 
     def semantic(path):
         if not path.is_file():
@@ -610,12 +701,15 @@ def sync_editor() -> None:
         new_app = tomllib.loads((extracted / "app.toml").read_text(encoding="utf-8"))
         if any(old_app.get(k) != new_app.get(k) for k in ("screen", "rotation", "encoding")):
             conflicts.append(f"{model}: screen/rotation/encoding changed")
+        if old_app.get("pictures") != new_app.get("pictures"):
+            conflicts.append(f"{model}: picture mapping changed; manual review required")
         before, after, local = map(inventory, (baseline, extracted, original))
         candidate = work / "candidate"
         shutil.copytree(original, candidate)
         generated = ({"pictures/picture-0003.png"} | {
             f"pictures/picture-{i:04d}.png" for i in range(24, 64)}
             if model == MODEL else {f"pictures/picture-{i:04d}.png" for i in range(14, 36)})
+        rendered = None
         for name in sorted(before.keys() | after.keys()):
             old, new, current = before.get(name), after.get(name), local.get(name)
             if old == new or equivalent(baseline / name, extracted / name):
@@ -623,9 +717,29 @@ def sync_editor() -> None:
             if current == new or equivalent(original / name, extracted / name):
                 print(f"[NEXTION sync] {model}: already reconciled {name}", flush=True)
                 continue
+            if (name.endswith(".nx") and (original / name).is_file()
+                    and (extracted / name).is_file()
+                    and _nx_picture_refs_equal(original / name, extracted / name,
+                                               new_app.get("pictures", []))):
+                print(f"[NEXTION sync] {model}: symbolic picture references reconciled in {name}")
+                continue
+            if (name.endswith(".toml") and (original / name).is_file()
+                    and (extracted / name).is_file()
+                    and _toml_source_covers_editor(
+                        baseline / name, original / name, extracted / name,
+                        ignored_keys={("name",)} if name == "app.toml" else ())):
+                print(f"[NEXTION sync] {model}: preserving source-only TOML changes in {name}")
+                continue
             if name in generated:
-                conflicts.append(f"{model}: generated picture {name}; update renderer first "
-                                 f"(baseline={old}, editor={new}, source={current})")
+                if model == MODEL and rendered is None:
+                    rendered = _render_sync_generated_pictures(original, work, python)
+                validated, detail = _generated_picture_matches(
+                    (rendered / name) if rendered is not None else original / name,
+                    extracted / name, work / "renderer-diffs" / name)
+                if validated:
+                    print(f"[NEXTION sync] {model}: validated generated {name}: {detail}", flush=True)
+                else:
+                    conflicts.append(f"{model}: generated picture {name}: {detail}")
                 continue
             target = candidate / name
             if current != old and not equivalent(original / name, baseline / name):
