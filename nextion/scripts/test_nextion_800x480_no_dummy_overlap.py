@@ -22,7 +22,7 @@ FOOTER = {
 }
 PAGES = {
     "pageCfgMenu": {"label_width": 424, "value_x": 444, "value_width": 336,
-                    "footer": {**FOOTER, "bReboot": (550, 393, 140, 54)}},
+                    "footer": {**FOOTER, "bReboot": (626, 393, 70, 54)}},
     "pageAlarms": {"label_width": 564, "value_x": 584, "value_width": 196,
                    "footer": {**FOOTER, "bHelp": (626, 393, 70, 54)}},
 }
@@ -67,6 +67,7 @@ for page, layout in PAGES.items():
                      *([ "bHelp" ] if page == "pageAlarms" else [])):
         btn = get(components, btn_name)
         assert btn["type"] == "button" and btn["sta"] == 2
+        assert btn["txt"] == "", f"{page}/{btn_name}: non-empty legacy icon overlay"
         assets = {
             "bHome":(22,23), "bBack":(24,25), "bPrev":(26,27),
             "bNext":(28,29), "bHelp":(30,31), "bValid":(32,33),
@@ -125,10 +126,10 @@ for page, layout in PAGES.items():
         assert f"on {name}." in event, f"{page}: {name} touch event deleted"
     if page == "pageCfgMenu":
         reboot = get(components, "bReboot")
-        assert reboot["type"] == "button" and reboot["txt"] == "REBOOT"
-        assert reboot["sta"] == 1 and reboot["style"] == 1 and reboot["borderw"] == 1,\
-            "Reboot must be a visibly boxed color button"
-        assert reboot.get("font") == "Montserra_24_medium"
+        assert reboot["type"] == "button" and reboot["txt"] == ""
+        assert reboot["sta"] == 2, "Reboot must be a native image button"
+        assert reboot["pic"] == "picture-0034" and reboot["pic2"] == "picture-0035"
+        assert reboot.get("font") == "Home_Icons_40"
         assert "on bHome.down:" not in event, "Home long-press must not reboot"
         assert "on bReboot.down:" in event and "on bReboot.up:" in event
         down = event.split("on bReboot.down:\n", 1)[1].split("\non ", 1)[0]
@@ -141,7 +142,7 @@ for page, layout in PAGES.items():
         assert "page pageReboot" in timer
         assert get(components, "tmReboot")["tim"] == 100
         assert get(components, "tmReboot")["en"] == 0
-        assert box(get(components, "jReboot")) == (550, 449, 140, 5)
+        assert box(get(components, "jReboot")) == (626, 449, 70, 5)
         home = event.split("on bHome.up:\n", 1)[1].split("\non ", 1)[0]
         assert "page pageHome" in home and "tmReboot.en=1" not in home
         assert "on pageCfgMenu.unload:\n  tmReboot.en=0" in event
