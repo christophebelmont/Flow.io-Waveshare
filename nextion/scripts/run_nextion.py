@@ -673,19 +673,35 @@ def sync_editor() -> None:
         receipt_rev = guard.latest(ROOT, receipt.relative_to(ROOT).as_posix())
         base_rev = receipt_rev or source_rev
         # A committed receipt identifies the last imported HMI even if
-        # independent source edits were committed afterwards.
-        if not base_rev:
-            raise RuntimeError(f"No source baseline for {model}")
+        # independent source edits were committed afterwards. A developer
+        # may also edit the HMI twice before making a Git commit: use the
+        # ignored, checksum-verified last-good HMI in that case.
         baseline_hmi = work / "baseline.HMI"
-        with baseline_hmi.open("wb") as stream:
-            subprocess.run(["git", "show", f"{base_rev}:{hmi.relative_to(ROOT).as_posix()}"],
-                           cwd=ROOT, stdout=stream, check=True)
-        if receipt_rev:
-            previous = json.loads(guard.git(ROOT, "show",
-                f"{receipt_rev}:{receipt.relative_to(ROOT).as_posix()}"))
-            if previous.get("hmi_sha256") != _sha(baseline_hmi):
-                raise RuntimeError(f"Committed receipt does not match baseline HMI: {model}")
-        print(f"[NEXTION sync] {model}: baseline={base_rev[:12]}, "
+        current_record = json.loads(receipt.read_text(encoding="utf-8")) if receipt.is_file() else {}
+        expected = current_record.get("hmi_sha256")
+        local_good = ROOT / ".pio" / "nextion-sync" / "last-good" / hmi.name
+        if (current_record.get("import_format") == 2 and local_good.is_file()
+                and _sha(local_good) == expected):
+            shutil.copy2(local_good, baseline_hmi)
+            baseline_label = "local-last-good"
+        else:
+            if not base_rev:
+                raise RuntimeError(f"No source baseline for {model}")
+            with baseline_hmi.open("wb") as stream:
+                subprocess.run(["git", "show", f"{base_rev}:{hmi.relative_to(ROOT).as_posix()}"],
+                               cwd=ROOT, stdout=stream, check=True)
+            if receipt_rev:
+                previous = json.loads(guard.git(ROOT, "show",
+                    f"{receipt_rev}:{receipt.relative_to(ROOT).as_posix()}"))
+                if previous.get("hmi_sha256") != _sha(baseline_hmi):
+                    raise RuntimeError(f"Committed receipt does not match baseline HMI: {model}")
+            if (current_record.get("import_format") == 2
+                    and expected != _sha(baseline_hmi)):
+                raise RuntimeError(
+                    f"{model}: validated previous HMI cannot be recovered; "
+                    "do not infer a baseline from an unrelated Git revision")
+            baseline_label = base_rev[:12]
+        print(f"[NEXTION sync] {model}: baseline={baseline_label}, "
               f"HMI {'unchanged' if _sha(baseline_hmi) == _sha(backup) else 'changed'}",
               flush=True)
         baseline = work / "baseline"
@@ -864,6 +880,40 @@ def _auto_record_verified_pair() -> None:
         print(f"[NEXTION auto] {model}: validated pair recorded", flush=True)
 
 
+
+def _binary_manifest_current() -> bool:
+    """A validated unchanged release needs no new manifest timestamp.
+
+    Do not copy host-dependent recompilations (Windows Arial/Linux DejaVu)
+    into a release when neither the HMI nor its nxwright sources changed.
+    """
+    binary = ROOT / "binary"
+    manifest = binary / "manifest.json"
+    try:
+        payload = json.loads(manifest.read_text(encoding="utf-8"))
+        entries = [item for item in payload["artifacts"]["nextion"]
+                   if item.get("version") == VERSION]
+        models = ("NX4832K035_011", "NX8048P050_011", "NX8048P070_011")
+        if len(entries) != len(models):
+            return False
+        for model in models:
+            matched = [item for item in entries
+                       if item.get("display_compatibility") == model]
+            if len(matched) != 1:
+                return False
+            item = matched[0]
+            filename = f"FlowIO_Nextion_{model}-{VERSION}.tft"
+            path = binary / filename
+            if (item.get("path") != filename or not path.is_file()
+                    or path.stat().st_size < 4096
+                    or item.get("size") != path.stat().st_size
+                    or item.get("sha256") != _sha(path)):
+                return False
+        return True
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return False
+
+
 def auto_nextion() -> None:
     """One safe default command for bidirectional HMI/source synchronization.
 
@@ -910,6 +960,11 @@ def auto_nextion() -> None:
                     tracking.fingerprint(ROOT, model)) != initial[model]:
                 raise RuntimeError(f"Nextion {model} was edited during build; "
                                    "nothing will be published")
+        # A true cache hit must not rewrite binary/manifest.json timestamps,
+        # re-export TFTs or dirty tracked HMI files merely because PIO ran.
+        if all(mode == "clean" for mode in decisions.values()) and _binary_manifest_current():
+            print("[NEXTION auto] Up to date: verified build cache and OTA manifest; no changes.", flush=True)
+            return
         snapshot = snapshot_publication(session)
         saved_receipts = {}
         for model in tracking.MODELS:
