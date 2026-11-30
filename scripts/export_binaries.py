@@ -365,13 +365,15 @@ def _update_manifest():
             entry["display_compatibility"] = spec["display_compatibility"]
         artifacts.setdefault(spec["category"], []).append(entry)
 
-    # Only the firmware selected by RemoteDisplay's own verified release
-    # manifest may appear in the shared OTA catalogue. Older .bin files may
-    # remain in binary/ for archival/migration but must not be published as
-    # additional candidates (verify_main_manifest requires exactly one).
+    # A Flow.io/SPIFFS-only build must remain independent of RemoteDisplay.
+    # An old NextionRemoteDisplay/binary/manifest.json may survive from a
+    # previous 0.7.2 build even when binary/ contains no RemoteDisplay image.
+    # In that case do NOT advertise the stale release or fail the S3 build.
+    # The RemoteDisplay exporter validates/re-publishes the correct image when
+    # its own environment is built; the final -e all verifies both manifests.
     remote_entries = artifacts.get("remote-display", [])
     remote_descriptor = _project_dir() / "NextionRemoteDisplay" / "binary" / "manifest.json"
-    if remote_descriptor.is_file():
+    if remote_entries and remote_descriptor.is_file():
         descriptor = json.loads(remote_descriptor.read_text(encoding="utf-8"))
         fw = descriptor.get("firmware", {})
         version = descriptor.get("version")
@@ -384,20 +386,34 @@ def _update_manifest():
                 or not isinstance(fw.get("size"), int)
                 or not isinstance(fw.get("sha256"), str)):
             raise RuntimeError("[export_binaries] invalid active RemoteDisplay manifest")
-        current = [entry for entry in remote_entries
-                   if (entry["path"] == expected_name
-                       and entry["version"] == version
-                       and entry["size"] == fw["size"]
-                       and entry["sha256"] == fw["sha256"])]
-        if len(current) != 1:
-            raise RuntimeError(
-                "[export_binaries] active RemoteDisplay firmware missing or SHA/size mismatch: "
-                + expected_name + "; catalogue files: "
-                + ", ".join(entry["path"] for entry in remote_entries))
-        if len(remote_entries) != 1:
-            print(f"[export_binaries] selected active RemoteDisplay {version}; "
-                  f"ignored {len(remote_entries) - 1} archived firmware version(s)")
-        artifacts["remote-display"] = current
+        named = [entry for entry in remote_entries if entry["path"] == expected_name]
+        if not named:
+            # The S3 is built first by -e all. Keep any unrelated, older or
+            # newer .bin on disk but do not expose it as a valid OTA choice.
+            print(f"[export_binaries] RemoteDisplay {version} not yet published "
+                  f"to binary/; omit remote-display until its own build")
+            artifacts.pop("remote-display", None)
+        else:
+            current = [entry for entry in named
+                       if (entry["version"] == version
+                           and entry["size"] == fw["size"]
+                           and entry["sha256"] == fw["sha256"])]
+            if len(current) != 1:
+                # The named file exists, but does NOT match its descriptor:
+                # never silently publish corrupted or mismatched firmware.
+                raise RuntimeError(
+                    "[export_binaries] active RemoteDisplay SHA/size mismatch: "
+                    + expected_name)
+            if len(remote_entries) != 1:
+                print(f"[export_binaries] selected active RemoteDisplay {version}; "
+                      f"ignored {len(remote_entries) - 1} archived firmware version(s)")
+            artifacts["remote-display"] = current
+    elif not remote_entries:
+        # A stale standalone manifest without the shared firmware is normal
+        # on Windows, a fresh checkout, and an independent Flow.io-only build.
+        if remote_descriptor.is_file():
+            print("[export_binaries] RemoteDisplay not built yet: "
+                  "skipping stale standalone manifest (no binary/ firmware)")
     elif len(remote_entries) > 1:
         raise RuntimeError(
             "[export_binaries] multiple RemoteDisplay binaries without an active "
