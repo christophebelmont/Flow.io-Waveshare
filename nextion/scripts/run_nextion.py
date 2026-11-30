@@ -533,6 +533,41 @@ def sync_editor() -> None:
         return {p.relative_to(root).as_posix(): _sha(p)
                 for p in root.rglob("*") if p.is_file()}
 
+    # Compare decoded content, not serialization details. Pillow is already
+    # installed in the pinned nxwright environment used by the renderers.
+    python = VENV / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    semantic_cache = {}
+
+    def semantic(path):
+        if not path.is_file():
+            return None
+        key = (path, _sha(path))
+        if key in semantic_cache:
+            return semantic_cache[key]
+        if path.suffix == ".toml":
+            value = ("toml", tomllib.loads(path.read_text(encoding="utf-8")))
+        elif path.suffix == ".nx":
+            value = ("nx", path.read_text(encoding="utf-8"))
+        elif path.suffix == ".png":
+            # Use the same interpreter on Windows, Linux and macOS.
+            script = (
+                "from PIL import Image; import hashlib,sys; "
+                "im=Image.open(sys.argv[1]).convert('RGBA'); "
+                "print(im.size, hashlib.sha256(im.tobytes()).hexdigest())"
+            )
+            value = ("png", subprocess.check_output(
+                [str(python), "-c", script, str(path)], text=True).strip())
+        else:
+            value = ("bytes", key[1])
+        semantic_cache[key] = value
+        return value
+
+    def equivalent(left, right):
+        if left.is_file() != right.is_file():
+            return False
+        return (not left.is_file() or _sha(left) == _sha(right)
+                or semantic(left) == semantic(right))
+
     plans = []
     conflicts = []
     for model in guard.MODELS:
@@ -563,6 +598,9 @@ def sync_editor() -> None:
                 f"{receipt_rev}:{receipt.relative_to(ROOT).as_posix()}"))
             if previous.get("hmi_sha256") != _sha(baseline_hmi):
                 raise RuntimeError(f"Committed receipt does not match baseline HMI: {model}")
+        print(f"[NEXTION sync] {model}: baseline={base_rev[:12]}, "
+              f"HMI {'unchanged' if _sha(baseline_hmi) == _sha(backup) else 'changed'}",
+              flush=True)
         baseline = work / "baseline"
         extracted = work / "extracted"
         for binary, destination in ((baseline_hmi, baseline), (backup, extracted)):
@@ -580,17 +618,35 @@ def sync_editor() -> None:
             if model == MODEL else {f"pictures/picture-{i:04d}.png" for i in range(14, 36)})
         for name in sorted(before.keys() | after.keys()):
             old, new, current = before.get(name), after.get(name), local.get(name)
-            if old == new:
+            if old == new or equivalent(baseline / name, extracted / name):
+                continue
+            if current == new or equivalent(original / name, extracted / name):
+                print(f"[NEXTION sync] {model}: already reconciled {name}", flush=True)
                 continue
             if name in generated:
-                conflicts.append(f"{model}: generated picture {name}; update renderer first")
-                continue
-            if current == new:
-                continue
-            if current != old:
-                conflicts.append(f"{model}: concurrent source/HMI change in {name}")
+                conflicts.append(f"{model}: generated picture {name}; update renderer first "
+                                 f"(baseline={old}, editor={new}, source={current})")
                 continue
             target = candidate / name
+            if current != old and not equivalent(original / name, baseline / name):
+                # Merge non-overlapping edits to Nextion event code only.
+                # Never auto-resolve conflicting lines, binary resources or TOML.
+                if name.endswith(".nx") and all(v is not None for v in (old, new, current)):
+                    merged = subprocess.run(
+                        ["git", "merge-file", "-p", str(original / name),
+                         str(baseline / name), str(extracted / name)],
+                        cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                    if merged.returncode == 0:
+                        target.write_bytes(merged.stdout)
+                        print(f"[NEXTION sync] {model}: merged {name}", flush=True)
+                        continue
+                    if merged.returncode > 0 and b"<<<<<<<" in merged.stdout:
+                        review = work / "conflicts" / name
+                        review.parent.mkdir(parents=True, exist_ok=True)
+                        review.write_bytes(merged.stdout)
+                conflicts.append(f"{model}: concurrent source/HMI change in {name} "
+                                 f"(baseline={old}, editor={new}, source={current})")
+                continue
             if new is None:
                 target.unlink()
             else:
