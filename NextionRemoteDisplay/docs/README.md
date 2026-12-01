@@ -1,4 +1,4 @@
-# Documentation FlowConnectDisplay
+# Documentation Remote Display
 
 - [Protocole UDP avec Flow.io/Waveshare](remote-display-udp.md)
 - [Protocole série Nextion](integration/nextion-esp-protocol.md)
