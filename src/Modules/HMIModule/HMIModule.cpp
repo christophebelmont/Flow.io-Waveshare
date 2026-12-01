@@ -526,15 +526,18 @@ void HMIModule::selectBootTransport_()
         // NextionDriver::begin() already probes the physical identity and
         // HMI version using bounded UART response timeouts.
         if (nextion_.begin()) {
-            localDetected = nextion_.hasDisplayIdentity() || nextion_.hasDisplayVersion();
-            if (!localDetected) {
-                // A Nextion may boot asleep: try one serial wake and one more
-                // bounded identity/version probe before selecting UDP.
+            // A Nextion may boot asleep or still be loading its HMI.
+            // Reprobe any identity or version that is still missing, once.
+            if (!nextion_.hasDisplayIdentity() || !nextion_.hasDisplayVersion()) {
                 (void)nextion_.wakeFromSleep();
-                (void)nextion_.detectDisplayIdentity(350U, true);
-                (void)nextion_.detectDisplayVersion(300U, true);
-                localDetected = nextion_.hasDisplayIdentity() || nextion_.hasDisplayVersion();
+                if (!nextion_.hasDisplayIdentity()) {
+                    (void)nextion_.detectDisplayIdentity(350U, true);
+                }
+                if (!nextion_.hasDisplayVersion()) {
+                    (void)nextion_.detectDisplayVersion(300U, true);
+                }
             }
+            localDetected = nextion_.hasDisplayIdentity() || nextion_.hasDisplayVersion();
         }
     }
 
