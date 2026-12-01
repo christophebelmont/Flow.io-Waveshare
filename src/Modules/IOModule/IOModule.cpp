@@ -4139,7 +4139,7 @@ void IOModule::onConfigLoaded(ConfigStore& cfg, ServiceRegistry& services)
     // calibration coefficients, other bindings and all other analog inputs.
     if (ANALOG_CFG_SLOTS > 8U && configDescriptors_ && analogSlots_ &&
         analogSlots_[8].used &&
-        analogCfg_[8].binding.primaryPort == Profiles::Waveshare::IoLayout::PortIna226PowerMw &&
+        analogCfg_[8].binding.primaryPort == analogSlots_[8].def.binding.primaryPort &&
         analogCfg_[8].sourceValue == VALUE_INVALID &&
         strcmp(analogCfg_[8].unit, "mW") == 0) {
         if (cfg.set(configDescriptors_->analog[8].unitVar, "W")) {
