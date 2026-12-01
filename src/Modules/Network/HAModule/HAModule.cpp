@@ -1380,9 +1380,8 @@ void HAModule::init(ConfigStore& cfg, ServiceRegistry& services)
         LOGE("service registration failed: %s", toString(ServiceId::Ha));
     }
 
-    // Register discovery even if no remote is currently connected. Sensors
-    // are unavailable when their runtime value is '-', and the binary status
-    // becomes False. All four live under the existing Flow.io device.
+    // One Nextion device in HA, regardless of the boot-selected transport.
+    // The remote subtree describes ONLY the optional ESP32 gateway.
     static constexpr const char* kPeerAvailability =
         "{{ 'online' if value not in ['-', '', 'unavailable'] else 'offline' }}";
     const HASensorEntry nextionTransport = {
@@ -1390,39 +1389,31 @@ void HAModule::init(ConfigStore& cfg, ServiceRegistry& services)
         "rt/nextion/transport", "{{ value }}", "diagnostic",
         "mdi:monitor-share", nullptr, false, nullptr, true
     };
-    // Single diagnostic entity for the HMI application running on whichever
-    // Nextion was selected at boot. An unknown/offline version is unavailable.
     const HASensorEntry nextionFirmwareVersion = {
         "hmi", "nextion_firmware_version", "Version firmware Nextion",
         "rt/nextion/firmware_version", "{{ value }}", "diagnostic",
         "mdi:monitor", nullptr, false, kPeerAvailability, true
     };
     const HASensorEntry remoteIp = {
-        "hmi", "remotedisplay_ip", "RemoteDisplay IP",
-        "rt/remotedisplay/ip", "{{ value }}", "diagnostic",
+        "hmi", "nextion_remote_ip", "IP ESP32 RemoteDisplay",
+        "rt/nextion/remote/ip", "{{ value }}", "diagnostic",
         "mdi:ip-network", nullptr, false, kPeerAvailability, true
     };
-    const HASensorEntry remoteFirmware = {
-        "hmi", "remotedisplay_firmware_version", "RemoteDisplay Firmware",
-        "rt/remotedisplay/firmware_version", "{{ value }}", "diagnostic",
+    const HASensorEntry remoteEsp32Firmware = {
+        "hmi", "nextion_remote_esp32_firmware_version", "Firmware ESP32 RemoteDisplay",
+        "rt/nextion/remote/esp32_firmware_version", "{{ value }}", "diagnostic",
         "mdi:chip", nullptr, false, kPeerAvailability, true
     };
-    const HASensorEntry remoteNextionVersion = {
-        "hmi", "remotedisplay_nextion_version", "Version Nextion distant",
-        "rt/remotedisplay/nextion_version", "{{ value }}", "diagnostic",
-        "mdi:monitor", nullptr, false, kPeerAvailability, true
-    };
-    const HABinarySensorEntry remoteConnected = {
-        "hmi", "remotedisplay_connected", "RemoteDisplay connecté",
-        "rt/remotedisplay/connected", "{{ value }}",
-        "connectivity", "diagnostic", "mdi:lan-connect"
+    const HABinarySensorEntry nextionConnected = {
+        "hmi", "nextion_connected", "Nextion connecté",
+        "rt/nextion/connected", "{{ value }}",
+        "connectivity", "diagnostic", "mdi:monitor-check"
     };
     if (!addSensorEntry(nextionTransport) ||
         !addSensorEntry(nextionFirmwareVersion) ||
-        !addSensorEntry(remoteIp) || !addSensorEntry(remoteFirmware) ||
-        !addSensorEntry(remoteNextionVersion) ||
-        !addBinarySensorEntry(remoteConnected)) {
-        LOGW("RemoteDisplay Home Assistant discovery registration incomplete");
+        !addSensorEntry(remoteIp) || !addSensorEntry(remoteEsp32Firmware) ||
+        !addBinarySensorEntry(nextionConnected)) {
+        LOGW("Nextion Home Assistant discovery registration incomplete");
     }
 
     producer_.producerId = ProducerId;
