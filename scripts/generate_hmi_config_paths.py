@@ -114,6 +114,7 @@ def generate(source: Path) -> str:
     parts.extend(["};", "", "static constexpr const char* kHiddenBranches[] = {"])
     for hidden in hidden_branches:
         parts.append(f'    "{hidden}",')
+    parts.append("    nullptr,  // sentinel for profiles without hidden branches")
     parts.extend(["};", ""])
     return "\n".join(parts)
 
