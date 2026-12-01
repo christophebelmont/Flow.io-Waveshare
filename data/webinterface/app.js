@@ -8387,7 +8387,7 @@
             available: !!(slot && slot.available)
           };
         })
-        .filter((slot) => Number.isInteger(slot.slot) && slot.slot >= 0 && slot.slot < 32)
+        .filter((slot) => Number.isInteger(slot.slot) && slot.slot >= 0 && slot.slot < 64)
         .sort((a, b) => a.slot - b.slot);
     }
 
@@ -8466,7 +8466,7 @@
       const known = new Map();
       const colors = ['#4A90E2','#20C5D8','#54C27A','#A97CF4','#27B7C8',
         '#39B8F2','#79C7F2','#F29B6B','#E96AAE','#F3A65A'];
-      let maxSelections = 32;
+      let maxSelections = 64;
       let busy = false;
 
       const makeButton = (label, title, action, disabled) => {
@@ -8638,7 +8638,7 @@
           fetchPoolDashboardSlots().catch(() => ({ slots: [] }))
         ]);
         await loadDataValueCatalog().catch(() => {});
-        maxSelections = Number.isInteger(Number(settings.max)) ? Number(settings.max) : 32;
+        maxSelections = Number.isInteger(Number(settings.max)) ? Number(settings.max) : 64;
         // Prefer DataStore friendly names when present; unit remains
         // a separate value on the dashboard and must not enter the name.
         (dataValueCatalog || []).forEach((item) => {
@@ -8930,7 +8930,7 @@
     function buildPoolSondeSlotsGrid(slots) {
       const activeSlots = Array.isArray(slots)
         ? slots.filter((slot) => slot && slot.enabled === true &&
-            Number.isInteger(Number(slot.slot)) && Number(slot.slot) >= 0 && Number(slot.slot) < 32)
+            Number.isInteger(Number(slot.slot)) && Number(slot.slot) >= 0 && Number(slot.slot) < 64)
           .sort((a, b) => Number(a.slot) - Number(b.slot))
         : [];
       const grid = document.createElement('div');
