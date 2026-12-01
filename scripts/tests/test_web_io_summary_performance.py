@@ -68,7 +68,7 @@ class IoSummaryPerformanceTests(unittest.TestCase):
                 translations = json.loads(
                     (ROOT / "data/webinterface/i18n" / (locale + ".json")).read_text(encoding="utf-8")
                 )
-                self.assertEqual(translations.get("io.col.resolvedPort"), "Port")
+                self.assertEqual(translations.get("translations", {}).get("io.col.resolvedPort"), "Port")
 
     def test_coalesced_network_reads_preserve_revision_check(self):
         topology = section("async function fetchIoTopology(forceRefresh)",
