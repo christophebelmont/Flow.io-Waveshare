@@ -258,13 +258,9 @@ void MQTTModule::onConnect_(bool)
     mqttClientStackReportPending_ = true;
 
     (void)enqueue(ProducerIdStatus, StatusMsgOnline, MqttPublishPriority::High, 0);
-    // The old topic tree remains retained on upgraded MQTT brokers unless
-    // we explicitly publish empty retained values to each obsolete suffix.
-    for (uint8_t i = 0U; i < LegacyNextionTopicCount; ++i) {
-        (void)enqueue(ProducerIdStatus,
-                      (uint16_t)(StatusMsgLegacyNextionBase + i),
-                      MqttPublishPriority::Normal, 0);
-    }
+    // Cleanup of obsolete retained topics is scheduled by the MQTT task
+    // from the pending mask set in setState_(Connected), not on this IDF
+    // event callback. Its admission retries do not block the client task.
     if (cfgProducer_) {
         cfgProducer_->requestFullSync(MqttPublishPriority::Low);
     }
