@@ -2891,6 +2891,23 @@ bool HMIModule::getDisplayTransport_(char* out, size_t outLen) const
     return n >= 0 && static_cast<size_t>(n) < outLen;
 }
 
+bool HMIModule::getDisplayConnected_() const
+{
+    if (!bootTransportSelected_ || !driver_ || displayDisabledByVersion_) return false;
+    if (driver_ == static_cast<const IHmiDriver*>(&nextion_)) {
+        // UART was physically identified at boot and its HMI was validated.
+        // No extra UART polling in MQTT and no hot failover to RemoteDisplay.
+        return driverReady_ && nextion_.hasDisplayVersion();
+    }
+    if (driver_ == static_cast<const IHmiDriver*>(&remoteUdp_)) {
+        // An online ESP32 is not sufficient: the TFT must also have
+        // advertised its application version over the paired UDP session.
+        return remoteUdpServer_ && remoteUdpServer_->isDisplayOnline() &&
+               remoteUdpServer_->hasDisplayVersion();
+    }
+    return false;
+}
+
 void HMIModule::updateNextionMotionWake_(uint32_t nowMs)
 {
     if (!driverReady_ || driver_ != static_cast<IHmiDriver*>(&nextion_)) return;
