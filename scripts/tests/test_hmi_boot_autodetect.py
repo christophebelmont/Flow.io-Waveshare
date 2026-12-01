@@ -15,8 +15,13 @@ module_header = (ROOT / "src/Modules/HMIModule/HMIModule.h").read_text(encoding=
 udp = (ROOT / "src/Modules/Network/HmiUdpServerModule/HmiUdpServerModule.cpp").read_text(encoding="utf-8")
 
 assert header.is_file()
-assert "bool nextionEnabled = true;" in module_header
-assert "bool remoteUdpEnabled = true;" in module_header
+assert '"transport", "hmi/nextion"' in module_header
+assert 'ConfigPersistence::Runtime, sizeof(transportText_)' in module_header
+assert "transportVar_.readOnly = true;" in module
+assert "nextionEnabledVar_" not in module_header
+assert "remoteUdpEnabledVar_" not in module_header
+assert "cfgData_.nextionEnabled" not in module
+assert "cfgData_.remoteUdpEnabled" not in module
 assert "bool bootTransportSelected_ = false;" in module_header
 assert "if (bootTransportSelected_) return;" in module
 assert "selectBootTransport_();" in module
@@ -28,9 +33,18 @@ assert "HmiBootTransport::RemoteUdp:" in module
 assert "nextion_.end();" in module
 assert "driver_ = static_cast<IHmiDriver*>(&remoteUdp_);" in module
 assert "remoteUdpServer_->isDisplayOnline()" in module
+assert 'snprintf(transportText_, sizeof(transportText_), "%s",' in module
+assert '"local" :' in module and '"remote" : "none"' in module
 assert "if (driver_ == static_cast<const IHmiDriver*>(&remoteUdp_))" in module
 assert "getActiveDisplayIdentity_" in module
 assert "copyAuthenticatedRemoteIp" in udp
+assert "UnpairedListenPeriodMs" in udp
+assert "lastUnpairedListenMs_" in udp
+assert "if (!displayOnline_)" in udp
+client = (ROOT / "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp").read_text(encoding="utf-8")
+assert "sendHello_(nowMs)" in client and "if (!linked_)" in client
+assert "sendHello_(nowMs, true)" in client
+assert "if (!wifiConnected_())" in client
 assert 'case HmiUdpMsgType::Hello:' in udp
 assert "fullRefreshRequested_ = true;" in udp
 
