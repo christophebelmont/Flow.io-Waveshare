@@ -209,6 +209,17 @@ bool ConfigStore::writeRuntimeBlob(const char* key, const void* value, size_t le
     return putBytes_(key, value, len);
 }
 
+bool ConfigStore::readRuntimeString(const char* key, char* out, size_t outLen)
+{
+    if (!_prefs || !key || !out || outLen == 0U) return false;
+    out[0] = '\0';
+    if (!lockPrefs_()) return false;
+    const size_t readLen = _prefs->getString(key, out, outLen);
+    unlockPrefs_();
+    out[outLen - 1U] = '\0';
+    return readLen > 0U && out[0] != '\0';
+}
+
 bool ConfigStore::eraseKey(const char* key)
 {
     if (!_prefs || !key) return false;
@@ -293,7 +304,10 @@ bool ConfigStore::writePersistent(const ConfigMeta& m)
         case ConfigType::Double:
             return putBytes_(m.nvsKey, m.valuePtr, sizeof(double));
         case ConfigType::CharArray:
-            return putString_(m.nvsKey, (const char*)m.valuePtr);
+            return m.blobString
+                ? putBytes_(m.nvsKey, m.valuePtr,
+                            strlen((const char*)m.valuePtr) + 1U)
+                : putString_(m.nvsKey, (const char*)m.valuePtr);
         default:
             return false;
     }
@@ -333,7 +347,15 @@ void ConfigStore::loadPersistent()
                 break;
             }
             case ConfigType::CharArray:
-                _prefs->getString(m.nvsKey, (char*)m.valuePtr, m.size);
+                if (m.blobString) {
+                    const size_t storedLen = _prefs->getBytesLength(m.nvsKey);
+                    if (storedLen > 0U && storedLen <= m.size &&
+                        _prefs->getBytes(m.nvsKey, m.valuePtr, storedLen) == storedLen) {
+                        ((char*)m.valuePtr)[storedLen - 1U] = '\0';
+                    }
+                } else {
+                    _prefs->getString(m.nvsKey, (char*)m.valuePtr, m.size);
+                }
                 break;
             default:
                 break;
