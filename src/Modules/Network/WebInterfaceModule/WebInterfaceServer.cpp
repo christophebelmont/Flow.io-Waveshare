@@ -3956,7 +3956,7 @@ void sendWaveshareDashboardSlotsResponse_(AsyncResponseStream& response,
             }
         }
 
-        char label[32] = {0};
+        char label[64] = {0};
         snprintf(label, sizeof(label), "%s", slot.label);
         if (label[0] == '\0' && runtimeDataValueId(slot.runtimeUiId) != VALUE_INVALID) {
             ValueSnapshot value{}; ValueMetadata metadata{};
@@ -8303,14 +8303,17 @@ void WebInterfaceModule::startServer_()
             }
         }
         const bool hasPresentation = request->hasParam("presentation", true);
-        char presentation[sizeof(webSensorPresentation_)] = {};
+        const AsyncWebParameter* rawPresentation = hasPresentation
+            ? request->getParam("presentation", true) : nullptr;
+        // Never allocate a 3 KB temporary on the AsyncTCP task's small stack.
+        const char* presentation = rawPresentation
+            ? rawPresentation->value().c_str() : nullptr;
         if (hasPresentation) {
-            const AsyncWebParameter* rawPresentation = request->getParam("presentation", true);
-            if (!rawPresentation || rawPresentation->value().length() >= sizeof(presentation)) {
+            if (!rawPresentation ||
+                rawPresentation->value().length() >= sizeof(webSensorPresentation_)) {
                 request->send(413, "application/json", "{\"ok\":false,\"err\":{\"code\":\"PresentationTooLong\"}}");
                 return;
             }
-            snprintf(presentation, sizeof(presentation), "%s", rawPresentation->value().c_str());
             if (!webValidateSensorPresentation_(presentation, selected, count)) {
                 request->send(400, "application/json", "{\"ok\":false,\"err\":{\"code\":\"InvalidPresentation\"}}");
                 return;
