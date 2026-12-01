@@ -12,7 +12,12 @@ ROOT = Path(__file__).resolve().parents[2]
 
 class _DummyEnv:
     def get(self, name, default=None):
+        if name == "FLOW_SPIFFS_CONTENT_SHA256":
+            return "test-validated-spiffs-input-signature"
         return default
+
+    def Value(self, value):
+        return value
 
     def AddPostAction(self, *args, **kwargs):
         pass
