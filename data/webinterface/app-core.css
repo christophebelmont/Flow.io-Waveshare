@@ -2007,3 +2007,76 @@ select.runtime-setpoint-input { width: auto; max-width: 120px; text-align: left;
 .status-sonde-slot .status-sonde-slot-dial-fill{
   stroke:var(--sonde-color,var(--primary));
 }
+
+/* Unified Web-sensor card height, left color brace and black metric typography.
+   Keep the selected color only on the brace and on gauge progress. */
+.dash-col .dash-domain .status-sonde-slot-grid,
+.dash-domain .status-sonde-slot-grid{
+  grid-auto-rows:160px;
+  align-items:stretch;
+}
+.dash-domain .status-sonde-slot{
+  position:relative;
+  box-sizing:border-box;
+  min-height:0;
+  height:160px;
+  padding:12px 12px 12px 23px;
+  overflow:hidden;
+  align-content:initial;
+  border:1px solid var(--border);
+}
+.dash-domain .status-sonde-slot::before{
+  content:"";
+  position:absolute;
+  left:6px;top:11px;bottom:11px;
+  width:12px;
+  border-left:5px solid var(--sonde-color,var(--primary));
+  border-radius:100% 0 0 100%;
+  pointer-events:none;
+}
+.dash-domain .status-sonde-slot .status-sonde-slot-title,
+.dash-domain .status-sonde-slot .status-sonde-slot-value,
+.dash-domain .status-sonde-slot .status-sonde-slot-unit,
+.dash-domain .status-sonde-slot .status-sonde-slot-range-values,
+.dash-domain .status-sonde-slot .status-sonde-slot-dial-ends{
+  color:#111;
+}
+.dash-domain .status-sonde-slot .status-sonde-slot-value{font-size:20px;line-height:1.15;}
+.dash-domain .status-sonde-slot .status-sonde-slot-unit{font-size:11px;}
+.dash-domain .status-sonde-slot.is-value{display:flex;align-items:center;}
+.dash-domain .status-sonde-slot.is-value .status-sonde-slot-head{
+  display:flex;flex-direction:row;align-items:center;justify-content:space-between;
+  gap:8px;width:100%;min-width:0;
+}
+.dash-domain .status-sonde-slot.is-value .status-sonde-slot-title{
+  flex:1 1 auto;min-width:0;font-size:13px;
+}
+.dash-domain .status-sonde-slot.is-value .status-sonde-slot-metric{
+  flex:0 0 auto;max-width:60%;white-space:nowrap;
+}
+.dash-domain .status-sonde-slot.is-bar{
+  display:flex;flex-direction:column;justify-content:center;gap:12px;
+}
+.dash-domain .status-sonde-slot.is-bar .status-sonde-slot-head{gap:6px;}
+.dash-domain .status-sonde-slot.is-bar .status-sonde-slot-range{flex:0 0 7px;}
+.dash-domain .status-sonde-slot.is-dial{
+  display:block;min-height:0;justify-items:unset;
+}
+.dash-domain .status-sonde-slot.is-dial .status-sonde-slot-head{
+  position:absolute;z-index:1;left:23px;right:12px;top:65px;
+  width:auto;display:flex;flex-direction:column;align-items:center;
+  gap:2px;min-width:0;text-align:center;pointer-events:none;
+}
+.dash-domain .status-sonde-slot.is-dial .status-sonde-slot-title{font-size:13px;}
+.dash-domain .status-sonde-slot.is-dial .status-sonde-slot-value{font-size:20px;}
+.dash-domain .status-sonde-slot.is-dial .status-sonde-slot-dial{
+  position:relative;width:min(100%,150px);margin:0 auto;
+}
+.dash-domain .status-sonde-slot.is-dial .status-sonde-slot-dial svg{width:100%;height:auto;}
+.dash-domain .status-sonde-slot.is-dial .status-sonde-slot-dial-ends{
+  margin-top:-18px;font-size:10px;
+}
+:root[data-theme="dark"] .dash-domain .status-sonde-slot :is(
+  .status-sonde-slot-title,.status-sonde-slot-value,.status-sonde-slot-unit,
+  .status-sonde-slot-range-values,.status-sonde-slot-dial-ends
+){color:var(--text);}
