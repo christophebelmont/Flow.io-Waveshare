@@ -2879,6 +2879,13 @@ bool HMIModule::getRemoteDisplayFirmwareVersion_(char* out, size_t outLen) const
     return remoteUdpServer_->copyRemoteFirmwareVersion(out, outLen);
 }
 
+bool HMIModule::getDisplayTransport_(char* out, size_t outLen) const
+{
+    if (!out || outLen == 0U) return false;
+    const int n = snprintf(out, outLen, "%s", transportText_);
+    return n >= 0 && static_cast<size_t>(n) < outLen;
+}
+
 void HMIModule::updateNextionMotionWake_(uint32_t nowMs)
 {
     if (!driverReady_ || driver_ != static_cast<IHmiDriver*>(&nextion_)) return;
