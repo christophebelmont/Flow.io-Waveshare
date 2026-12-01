@@ -39,7 +39,7 @@ enum : PhysicalPortId {
     PortIna226ShuntMv = 138, // INA226: tension shunt (mV).
     PortIna226BusV = 139, // INA226: tension bus (V).
     PortIna226CurrentMa = 140, // INA226: courant (mA).
-    PortIna226PowerMw = 141, // INA226: puissance (mW).
+    PortIna226PowerMw = 141, // INA226: puissance (W), identifiant de port historique conserve.
     PortIna226LoadV = 142, // INA226: tension charge (V).
     PortGpio5Input = 201,
     PortGpio6Input = 202,
@@ -185,7 +185,7 @@ inline constexpr AnalogSlotDefault kAnalogSlotDefaults[] = {
     {analogInputSlot(5), "Air Temperature", PortOneWireAir, FLOW_WIRDEF_IO_A50, FLOW_WIRDEF_IO_A51, FLOW_WIRDEF_IO_A5P, "\xC2\xB0""C"},
     {analogInputSlot(6), "INA226 Current", PortIna226CurrentMa, 1.0f, 0.0f, 2, "mA"},
     {analogInputSlot(7), "INA226 Voltage", PortIna226BusV, 1.0f, 0.0f, 2, "V"},
-    {analogInputSlot(8), "INA226 Power", PortIna226PowerMw, 1.0f, 0.0f, 2, "mW"},
+    {analogInputSlot(8), "INA226 Power", PortIna226PowerMw, 1.0f, 0.0f, 2, "W"},
     {analogInputSlot(9), "BME688 Temperature", PortBme688Temp, 1.0f, 0.0f, 2, "\xC2\xB0""C"},
     {analogInputSlot(10), "BME688 Humidity", PortBme688Humidity, 1.0f, 0.0f, 2, "%"},
     {analogInputSlot(11), "BME688 Pressure", PortBme688Pressure, 1.0f, 0.0f, 2, "hPa"},
