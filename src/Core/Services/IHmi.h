@@ -83,5 +83,7 @@ struct HmiService {
     // Identity of the ONE selected display: local UART OR connected RemoteDisplay.
     bool (*getActiveDisplayIdentity)(void* ctx, HmiDisplayIdentity* out);
     bool (*getRemoteDisplayFirmwareVersion)(void* ctx, char* out, size_t outLen);
+    // Boot-selected transport: "local", "remote", or "none". Read-only.
+    bool (*getDisplayTransport)(void* ctx, char* out, size_t outLen);
     void* ctx;
 };
