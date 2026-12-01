@@ -2451,9 +2451,10 @@ struct WaveshareDashboardRuntimeValue : DataValuePresentation {
 };
 
 constexpr uint8_t kWaveshareDashboardSensorSlotCount = 10U;
-constexpr size_t kWebDashboardMaxSensorSelections = 32U;
+constexpr size_t kWebDashboardMaxSensorSelections = 64U;
 constexpr const char* kWebSensorSelectionNvsKey = "hmiwbsns";
-constexpr const char* kWebSensorPresentationNvsKey = "hmiwbprs";
+constexpr const char* kWebSensorPresentationNvsKey = "hmiwbprs"; // Legacy 32-card NVS string
+constexpr const char* kWebSensorPresentationBlobNvsKey = "hmiwbprb"; // Full 64-card NVS blob
 
 // Optional compact JSON [id, name, color, mode] tuples. Selected IDs and
 // ordering remain authoritative in the already-persisted runtime_ui_ids.
@@ -2501,14 +2502,14 @@ bool webValidatePresentationEntries_(JsonArrayConst entries, const RuntimeUiId* 
 bool webValidateSensorPresentation_(const char* json, const RuntimeUiId* ids, size_t count)
 {
     if (!json || json[0] == '\0') return true;
-    SpiRamJsonDocument doc(6144);
-    if (doc.capacity() < 6144 || deserializeJson(doc, json) || !doc.is<JsonArrayConst>()) return false;
+    SpiRamJsonDocument doc(16384);
+    if (doc.capacity() < 16384 || deserializeJson(doc, json) || !doc.is<JsonArrayConst>()) return false;
     return webValidatePresentationEntries_(doc.as<JsonArrayConst>(), ids, count);
 }
 
 bool webValidatePresentationConfigText_(const char* json)
 {
-    return json && strlen(json) < 3072U &&
+    return json && strlen(json) < 12288U &&
         webValidateSensorPresentation_(json, nullptr, 0U);
 }
 
@@ -3947,8 +3948,8 @@ void sendWaveshareDashboardSlotsResponse_(AsyncResponseStream& response,
 {
     // Existing installations without per-item styling need no JSON pool.
     const bool hasPresentation = webPresentationJson && webPresentationJson[0] != '\0';
-    SpiRamJsonDocument presentationDoc(hasPresentation ? 6144 : 0U);
-    const bool presentationOk = hasPresentation && presentationDoc.capacity() >= 6144 &&
+    SpiRamJsonDocument presentationDoc(hasPresentation ? 16384 : 0U);
+    const bool presentationOk = hasPresentation && presentationDoc.capacity() >= 16384 &&
         !deserializeJson(presentationDoc, webPresentationJson) &&
         presentationDoc.is<JsonArrayConst>() &&
         webValidatePresentationEntries_(presentationDoc.as<JsonArrayConst>(), nullptr, 0U);
@@ -5544,12 +5545,13 @@ void WebInterfaceModule::init(ConfigStore& cfg, ServiceRegistry& services)
     webSensorSelectionVar_.persistence = ConfigPersistence::Persistent;
     webSensorSelectionVar_.size = sizeof(webSensorSelection_);
     cfg.registerVar(webSensorSelectionVar_);
-    webSensorPresentationVar_.nvsKey = kWebSensorPresentationNvsKey;
+    webSensorPresentationVar_.nvsKey = kWebSensorPresentationBlobNvsKey;
     webSensorPresentationVar_.jsonName = "presentation";
     webSensorPresentationVar_.moduleName = "hmi/web/sondes";
     webSensorPresentationVar_.type = ConfigType::CharArray;
     webSensorPresentationVar_.value = webSensorPresentation_;
     webSensorPresentationVar_.persistence = ConfigPersistence::Persistent;
+    webSensorPresentationVar_.blobString = true;
     webSensorPresentationVar_.size = sizeof(webSensorPresentation_);
     webSensorPresentationVar_.validateText = webValidatePresentationConfigText_;
     cfg.registerVar(webSensorPresentationVar_);
@@ -5649,6 +5651,28 @@ bool WebInterfaceModule::ensureWebSensorSelection_()
 void WebInterfaceModule::onStart(ConfigStore&, ServiceRegistry&)
 {
     // At this lifecycle stage every ConfigStore module has been loaded.
+    // On first boot after upgrading from 32 to 64 cards, migrate the old
+    // presentation NVS string to a larger blob without changing JSON or ids.
+    // Keep the legacy key untouched so an interrupted migration is retryable.
+    if (cfgStore_) {
+        bool blobStored = false;
+        if (cfgStore_->persistentKeyExists(kWebSensorPresentationBlobNvsKey, blobStored) &&
+            !blobStored &&
+            cfgStore_->readRuntimeString(kWebSensorPresentationNvsKey,
+                                         webSensorPresentation_,
+                                         sizeof(webSensorPresentation_))) {
+            if (webValidateSensorPresentation_(webSensorPresentation_, nullptr, 0U)) {
+                if (!cfgStore_->writeRuntimeBlob(kWebSensorPresentationBlobNvsKey,
+                                                webSensorPresentation_,
+                                                strlen(webSensorPresentation_) + 1U)) {
+                    LOGW("Unable to migrate Web sensor presentation to NVS blob");
+                }
+            } else {
+                webSensorPresentation_[0] = '\0';
+                LOGW("Invalid legacy Web sensor presentation; migration skipped");
+            }
+        }
+    }
     // Initialise the Web-only list before the user opens ConfigStore, so
     // hmi/web/sondes already shows the copied TFT selection on first boot.
     if (!ensureWebSensorSelection_()) {
@@ -8337,7 +8361,7 @@ void WebInterfaceModule::startServer_()
         const bool hasPresentation = request->hasParam("presentation", true);
         const AsyncWebParameter* rawPresentation = hasPresentation
             ? request->getParam("presentation", true) : nullptr;
-        // Never allocate a 3 KB temporary on the AsyncTCP task's small stack.
+        // Never allocate an NVS presentation buffer on the AsyncTCP task's small stack.
         const char* presentation = rawPresentation
             ? rawPresentation->value().c_str() : nullptr;
         if (hasPresentation) {
