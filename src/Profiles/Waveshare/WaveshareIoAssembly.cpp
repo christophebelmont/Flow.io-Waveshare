@@ -176,6 +176,8 @@ PhysicalPortId waveshareMcpInputPort(uint8_t idx)
         case 2: return FlowIoLayout::PortMcpInGpa4;
         case 3: return FlowIoLayout::PortMcpInGpa5;
         case 4: return FlowIoLayout::PortMcpInGpa6;
+        case 5: return FlowIoLayout::PortMcpInGpa1;
+        case 6: return FlowIoLayout::PortMcpInGpa2;
         default: return IO_PORT_INVALID;
     }
 }
@@ -251,6 +253,13 @@ const char* waveshareDigitalInputNameForLogical(uint8_t logicalIdx)
         case PoolInputSlots::FlowMeter: return "Flow Meter";
         case PoolInputSlots::Spare: return "GPIO10";
         case PoolInputSlots::Pir: return "PIR";
+        case 8: return "MCP23017 GPA0";
+        case 9: return "MCP23017 GPA3";
+        case 10: return "MCP23017 GPA4";
+        case 11: return "MCP23017 GPA5";
+        case 12: return "MCP23017 GPA6";
+        case 13: return "MCP23017 GPA1";
+        case 14: return "MCP23017 GPA2";
         default: return "DIN";
     }
 }
