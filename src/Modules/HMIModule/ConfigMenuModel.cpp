@@ -483,8 +483,8 @@ uint8_t ConfigMenuModel::collectBranchPaths_(const char* branch, BranchPath* pat
     // explicit children, not an independently reconstructed list.
     // These are generated from the SAME Web metadata at build time.
     if (HmiConfigPaths::isVirtualBranch(branch)) {
-        const size_t count = HmiConfigPaths::virtualChildCount(branch);
-        const uint8_t bounded = (uint8_t)((count < MaxRows) ? count : MaxRows);
+        const size_t childCount = HmiConfigPaths::virtualChildCount(branch);
+        const uint8_t bounded = (uint8_t)((childCount < MaxRows) ? childCount : MaxRows);
         uint8_t count = 0U;
         for (uint8_t i = 0U; i < bounded; ++i) {
             char child[PathCapacity]{};
