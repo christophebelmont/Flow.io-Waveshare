@@ -86,6 +86,13 @@ pages → promotion du nouveau HMI puis synchronisation des sources et du manife
 Le dossier de travail est conservé si une erreur survient. Il est supprimé
 uniquement après la validation complète.
 
+Pour examiner les artefacts compilés et les comparaisons PNG avant tout commit,
+utiliser `apply --model NX8048P050_011 --no-publish` (ou le modèle 035).
+Cette option conserve tous les contrôles de compilation, de synchronisation et
+de manifeste et met à jour les fichiers locaux, mais ne lance aucun commit/push.
+Elle est également disponible pour les actions Python `compile` et `force`.
+La publication automatique de `pio run -e nextion` reste inchangée.
+
 ## Publication automatique sur GitHub
 
 **Chaque compilation locale réussie exécute la publication GitHub automatiquement.**

@@ -1,6 +1,6 @@
 {
   "schema": "flowio.firmware-manifest.v2",
-  "generated_at": "2026-12-01T01:49:25+01:00",
+  "generated_at": "2026-12-01T09:45:48+01:00",
   "release": "2026.12.01",
   "artifacts": {
     "nextion": [
@@ -21,7 +21,7 @@
         "title": "FlowIO_Nextion_NX4832K035_011",
         "label": "FlowIO_Nextion_NX4832K035_011",
         "version": "7.0.0",
-        "build_date": "2026-12-01T01:49:20+01:00",
+        "build_date": "2026-12-01T09:45:42+01:00",
         "target": "nextion",
         "path": "FlowIO_Nextion_NX4832K035_011-7.0.0.tft",
         "kind": "nextion-tft",
@@ -47,13 +47,13 @@
         "title": "FlowIO_Nextion_NX8048P050_011",
         "label": "FlowIO_Nextion_NX8048P050_011",
         "version": "7.0.0",
-        "build_date": "2026-12-01T01:49:25+01:00",
+        "build_date": "2026-12-01T09:45:48+01:00",
         "target": "nextion",
         "path": "FlowIO_Nextion_NX8048P050_011-7.0.0.tft",
         "kind": "nextion-tft",
         "route": "/fwupdate/nextion",
-        "size": 2269604,
-        "sha256": "956d9caf9cb4e11d6d850a81820cc6036d737b481dd0d4031bc83b02db5b8bb8",
+        "size": 2269976,
+        "sha256": "4a8417e7f7586008a08cbfc5d06df947f43ec34723c571776e3169ea51af2efc",
         "display_compatibility": "NX8048P050_011"
       },
       {
@@ -73,13 +73,13 @@
         "title": "FlowIO_Nextion_NX8048P070_011",
         "label": "FlowIO_Nextion_NX8048P070_011",
         "version": "7.0.0",
-        "build_date": "2026-12-01T01:49:25+01:00",
+        "build_date": "2026-12-01T09:45:48+01:00",
         "target": "nextion",
         "path": "FlowIO_Nextion_NX8048P070_011-7.0.0.tft",
         "kind": "nextion-tft",
         "route": "/fwupdate/nextion",
-        "size": 2269604,
-        "sha256": "29b4ea1d9540e457e3fd4ff1c6540a80ead887c20c1c3b43f95323174fc9f627",
+        "size": 2269976,
+        "sha256": "aee4862e43acfb28401775bcc661c357c5e014b42979789f389c36c2a49c1774",
         "display_compatibility": "NX8048P070_011"
       }
     ],

@@ -301,7 +301,8 @@ def _publish_github() -> None:
 
 def compile_from_hmi(*, force: bool = False,
                      editable_model: str | None = None,
-                     editable_source: Path | None = None) -> None:
+                     editable_source: Path | None = None,
+                     publish: bool = True) -> None:
     if (editable_model is None) != (editable_source is None):
         raise ValueError("Both --model and editable source are required together")
     states = {model: tracking.classify(ROOT, model) for model in MODEL_SET}
@@ -333,7 +334,8 @@ def compile_from_hmi(*, force: bool = False,
         print("[NEXTION HMI] No changes: validated HMI/TFT manifest, no compile needed.",
               flush=True)
         # Re-attempt a GitHub commit left local by an earlier network/auth error.
-        _publish_github()
+        if publish:
+            _publish_github()
         return
     nx = legacy.nxwright_path()
     (ROOT / ".pio").mkdir(exist_ok=True)
@@ -358,7 +360,8 @@ def compile_from_hmi(*, force: bool = False,
             print(f"[NEXTION HMI] {model}: native previews at {destination}", flush=True)
     print("[NEXTION HMI] VALIDATION LOCALE RÉUSSIE : HMI, nxwright, trois TFTs "
           "et manifeste OTA cohérents.", flush=True)
-    _publish_github()
+    if publish:
+        _publish_github()
 
 
 def prepare(model: str) -> None:
@@ -384,7 +387,7 @@ def prepare(model: str) -> None:
     print(f"[NEXTION HMI] Edit this DECOMPOSITION, not the canonical source: {dest / 'source'}")
 
 
-def apply(model: str) -> None:
+def apply(model: str, *, publish: bool = True) -> None:
     if model not in MODEL_SET:
         raise ValueError(f"Invalid HMI model: {model}")
     dest = EDIT_ROOT / model
@@ -398,7 +401,7 @@ def apply(model: str) -> None:
             origin.get("hmi_sha256") != _sha(official)):
         raise RuntimeError("Official HMI was modified after prepare; "
                            "worktree kept intact, no overwrite")
-    compile_from_hmi(editable_model=model, editable_source=dest / "source")
+    compile_from_hmi(editable_model=model, editable_source=dest / "source", publish=publish)
     shutil.rmtree(dest)
     print(f"[NEXTION HMI] {model}: updated official HMI is now the sole reference")
 
@@ -407,18 +410,22 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("compile", "force", "prepare", "apply"))
     parser.add_argument("--model", choices=MODEL_SET)
+    parser.add_argument("--no-publish", action="store_true",
+                        help="Validate and update local artifacts without committing or pushing")
     args = parser.parse_args()
     if args.action in ("prepare", "apply"):
         if not args.model:
             parser.error("--model is required for prepare/apply")
         if args.action == "prepare":
+            if args.no_publish:
+                parser.error("prepare never publishes; --no-publish is unnecessary")
             prepare(args.model)
         else:
-            apply(args.model)
+            apply(args.model, publish=not args.no_publish)
     elif args.model:
         parser.error("--model is only supported with prepare/apply")
     else:
-        compile_from_hmi(force=args.action == "force")
+        compile_from_hmi(force=args.action == "force", publish=not args.no_publish)
 
 
 if __name__ == "__main__":

@@ -9,6 +9,20 @@ import hmi_reference as hmi
 
 
 class AuthorityTests(unittest.TestCase):
+    def test_local_validation_never_publishes(self):
+        for unchanged in (True, False):
+            with self.subTest(unchanged=unchanged), \
+                 mock.patch.object(hmi.tracking, "classify", return_value="clean"), \
+                 mock.patch.object(hmi, "_unchanged", return_value=unchanged), \
+                 mock.patch.object(hmi.legacy, "nxwright_path"), \
+                 mock.patch.object(hmi, "_candidate"), \
+                 mock.patch.object(hmi, "_commit_success"), \
+                 mock.patch.object(hmi.shutil, "copytree"), \
+                 mock.patch.object(hmi.shutil, "rmtree"), \
+                 mock.patch.object(hmi, "_publish_github") as publish:
+                hmi.compile_from_hmi(publish=False)
+                publish.assert_not_called()
+
     def test_refuse_source_only_edits(self):
         for state in ("source", "both"):
             with self.subTest(state=state):

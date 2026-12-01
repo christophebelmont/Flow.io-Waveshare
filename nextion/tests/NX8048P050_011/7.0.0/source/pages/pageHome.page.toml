@@ -235,7 +235,7 @@ font = "Montserra_24_medium"
 pic = "picture-0036"
 pic2 = "picture-0037"
 pco = "#c6c3c6"
-txt = "OxygÃšne"
+txt = "Off"
 
 [[component]]
 name = "btAutoPH"
@@ -250,7 +250,7 @@ font = "Montserra_24_medium"
 pic = "picture-0036"
 pic2 = "picture-0037"
 pco = "#c6c3c6"
-txt = "pH-"
+txt = "Off"
 
 [[component]]
 name = "btRobot"
