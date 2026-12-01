@@ -4,6 +4,8 @@
     "cfgmods.hmi.web.label": "Web",
     "cfgmods.hmi.web.sondes.label": "Sensors",
     "cfgdocs.hmi.web.sondes.runtime_ui_ids.label": "Web dashboard sensors",
-    "cfgdocs.hmi.web.sondes.runtime_ui_ids.help": "Comma-separated Runtime UI IDs of dashboard sensors, independent of TFT sensors. Prefer the Manage button in the Sensors card. A dash (-) means an intentionally empty selection."
+    "cfgdocs.hmi.web.sondes.runtime_ui_ids.help": "Comma-separated Runtime UI IDs of dashboard sensors, independent of TFT sensors. Prefer the Manage button in the Sensors card. A dash (-) means an intentionally empty selection.",
+    "cfgdocs.hmi.web.sondes.presentation.label": "Web sensor presentation",
+    "cfgdocs.hmi.web.sondes.presentation.help": "Web dashboard sensor settings: custom name, hex color and display mode (a=automatic, r=gauge, v=value). Order is defined by runtime_ui_ids. Prefer editing through the Manage button."
   }
 }
