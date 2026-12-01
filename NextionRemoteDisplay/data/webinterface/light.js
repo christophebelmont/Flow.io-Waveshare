@@ -153,6 +153,9 @@ function applyCapabilities(meta) {
   ui.isDisplay = ui.product === "Flow Connect Display" ||
     profile.indexOf("flowconnectdisplay") >= 0 ||
     profile.indexOf("flow_connect_display") >= 0;
+  // Only the RemoteDisplay profile shows the Flow.io wave before its
+  // "Flow Connect Display" title; other profiles keep their current header.
+  $("brandLogo").classList.toggle("hidden", !ui.isDisplay);
   $("firmwareBox").classList.toggle("hidden", !ui.isDisplay);
   $("nextionFirmwareBox").classList.toggle("hidden", !ui.isDisplay);
   $("webSerialBox").classList.toggle("hidden", !ui.isDisplay);
