@@ -19,10 +19,13 @@ pictures = app["pictures"]
 expected = [f"picture-{i:04d}" for i in range(64)]
 assert pictures == expected, "Nextion picture order changed"
 found = sorted(p.stem for p in (SRC / "pictures").glob("picture-*.png"))
-assert found == expected[:24], "original 24 source pictures changed"
-# The new 24..41 sprites are generated into the scratch copy at build time.
+# Historical nxwright trees stored only the initial 24 pictures and
+# generated the remaining sprites at build time. HMI-master synchronization
+# decodes the complete 64-picture table from the official HMI. Both layouts
+# are accepted during transition, while picture IDs/order remain fixed.
+assert found in (expected[:24], expected), "Nextion picture table incomplete or reordered"
 renderer = ROOT / "nextion/scripts/render_nx_switches.py"
-assert renderer.is_file(), "missing pageHomeSwtch bitmap renderer"
+assert renderer.is_file(), "missing optional scripted Functions art generator"
 
 # References preserved by ID, including old numeric expressions on the RTC.
 for expr in ("int HomeGaugepic=3", "int LEDpic=1", "int PSIGaugepic=20",

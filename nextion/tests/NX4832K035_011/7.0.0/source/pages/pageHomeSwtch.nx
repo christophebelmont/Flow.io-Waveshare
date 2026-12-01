@@ -169,6 +169,12 @@ on bUpdateBt.down:
 on tmUpdateBt.timer:
   click bUpdateBt,1
 
+on tHomeCaption.down:
+  page pageHome
+
+on pHomeIcon.down:
+  page pageHome
+
 on tmClock.timer:
   click bClockUpdate,1
 
@@ -187,9 +193,3 @@ on bClockUpdate.down:
   sys0=rtc0%100
   covx sys0,vaClockTmp.txt,2,0
   tDate.txt+=vaClockTmp.txt
-
-on pHomeIcon.down:
-  page pageHome
-
-on tHomeCaption.down:
-  page pageHome

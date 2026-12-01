@@ -1,0 +1,431 @@
+#!/usr/bin/env python3
+"""HMI is the single Nextion project of record.
+
+Normal PlatformIO builds:
+  1. Check the two official HMI fingerprints; use a verified cache if unchanged.
+  2. Extract each official HMI with the pinned nxwright.
+  3. Check and roundtrip it without regenerating/overwriting native pictures.
+  4. Compile the 3.5 TFT and the two native 5/7 TFT variants.
+  5. Preview all pages using nxwright's simulator.
+  6. Only after all validation: synchronize the derived nxwright trees,
+     publish corresponding TFTs/manifest and update two pairing receipts.
+
+For work performed by ChatGPT or other scripted editors:
+  python nextion/scripts/hmi_reference.py prepare --model NX4832K035_011
+  # Change ONLY the extracted work tree under .pio/nextion-hmi-edit/<model>/source
+  python nextion/scripts/hmi_reference.py apply --model NX4832K035_011
+
+No background service. Successful local builds commit/push checked Nextion artifacts.
+"""
+from __future__ import annotations
+
+import argparse
+from dataclasses import dataclass
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+from typing import Optional
+
+import auto_nextion_sync as tracking
+import build_nextion_800x480 as large
+import run_nextion as legacy
+
+ROOT = Path(__file__).resolve().parents[2]
+VERSION = tracking.VERSION
+SMALL = tracking.MODELS[0]
+BIG = tracking.MODELS[1]
+MODEL_SET = (SMALL, BIG)
+ALL_TFT = (SMALL, BIG, "NX8048P070_011")
+EDIT_ROOT = ROOT / ".pio/nextion-hmi-edit"
+NEXTION_PREVIEW = ROOT / "nextion/scripts/hmi_reference_preview.py"
+
+
+@dataclass
+class Candidate:
+    model: str
+    official_hmi: Path
+    original_sha: str
+    source: Path
+    compiled_hmi: Path
+    tft: Path
+    update_source: bool
+    promote_hmi: bool
+
+
+def run(*arguments: object) -> None:
+    argv = [str(x) for x in arguments]
+    print("[NEXTION HMI] " + " ".join(argv), flush=True)
+    try:
+        subprocess.run(argv, cwd=ROOT, check=True)
+    except FileNotFoundError as error:
+        raise RuntimeError(
+            f"ÉTAPE EXTERNE : outil introuvable ({argv[0]}). "
+            "Vérifier l'environnement nxwright/PlatformIO puis relancer.") from error
+    except subprocess.CalledProcessError as error:
+        exe = Path(argv[0]).name.lower()
+        command = argv[1] if len(argv) > 1 else ""
+        if "nxwright" in exe:
+            guidance = ("HMI/extraction/compilation nxwright en erreur : "
+                        "vérifier le HMI, ses pages, images et événements.")
+        elif "python" in exe and "preview" in " ".join(argv):
+            guidance = ("La reconstruction ou une simulation graphique du HMI "
+                        "ne correspond pas à sa décomposition.")
+        elif "python" in exe and "build_nextion_800x480" in " ".join(argv):
+            guidance = ("Échec des TFT 5 pouces/7 pouces : consulter la vérification "
+                        "du modèle et du device ID ci-dessus.")
+        else:
+            guidance = "Consulter le diagnostic de l'outil juste au-dessus."
+        raise RuntimeError(
+            f"ÉTAPE EXTERNE ÉCHOUÉE ({command or exe}, code {error.returncode}). "
+            + guidance + " Aucun push GitHub n'a été exécuté.") from error
+
+
+def python_in_venv() -> Path:
+    return legacy.VENV / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+
+
+def _sha(path: Path) -> str:
+    return tracking.sha(path)
+
+
+def _asset_name(model: str, suffix: str) -> str:
+    return f"FlowIO_Nextion_{model}-{VERSION}.{suffix}"
+
+
+def _snapshot(paths: list[Path], folder: Path) -> dict[Path, Optional[Path]]:
+    folder.mkdir(parents=True, exist_ok=True)
+    record = {}
+    for i, original in enumerate(paths):
+        if original.exists():
+            copy = folder / str(i)
+            if original.is_dir():
+                shutil.copytree(original, copy)
+            else:
+                shutil.copy2(original, copy)
+            record[original] = copy
+        else:
+            record[original] = None
+    return record
+
+
+def _restore(snapshot: dict[Path, Optional[Path]]) -> None:
+    for dest, old in reversed(list(snapshot.items())):
+        if dest.is_dir():
+            shutil.rmtree(dest)
+        else:
+            dest.unlink(missing_ok=True)
+        if old is not None:
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            if old.is_dir():
+                shutil.copytree(old, dest)
+            else:
+                shutil.copy2(old, dest)
+
+
+def _paths_to_back_up() -> list[Path]:
+    result = []
+    for model in MODEL_SET:
+        result.extend((tracking.source_path(ROOT, model),
+                       tracking.receipt_path(ROOT, model),
+                       tracking.hmi_path(ROOT, model)))
+    for model in ALL_TFT:
+        result.extend((legacy.RELEASE / _asset_name(model, "tft"),
+                       ROOT / "binary" / _asset_name(model, "tft")))
+    result.append(ROOT / "binary/manifest.json")
+    return result
+
+
+def _check_editable_source(src: Path, nx: Path) -> None:
+    if not (src / "app.toml").is_file():
+        raise RuntimeError(f"No editable Nextion source at {src}")
+    run(nx, "check", src)
+
+
+def _extract(nx: Path, binary: Path, target: Path) -> None:
+    if not binary.is_file() or binary.stat().st_size < 4096:
+        raise RuntimeError(f"Official HMI missing/too small: {binary}")
+    run(nx, "extract", binary, target)
+    _check_editable_source(target, nx)
+
+
+def _verified_roundtrip(nx: Path, src: Path, output_hmi: Path, model: str,
+                        work: Path) -> None:
+    """Fail if re-building an extracted HMI loses any page, code or image pixels."""
+    run(nx, "build", src, output_hmi)
+    recovered = work / "roundtrip-extracted"
+    _extract(nx, output_hmi, recovered)
+    run(python_in_venv(), NEXTION_PREVIEW, "compare", src, recovered)
+    previews = work / "previews"
+    run(python_in_venv(), NEXTION_PREVIEW, "preview",
+        src, previews, "--model", model)
+    print(f"[NEXTION HMI] {model}: reconstructed HMI and all pages verified", flush=True)
+
+
+def _compile_small(nx: Path, source: Path, output: Path) -> None:
+    run(nx, "compile", source, output, "--download")
+    run(nx, "tft-read", output)
+    if output.stat().st_size < 4096 or output.stat().st_size > 6 * 1024 * 1024:
+        raise RuntimeError(f"Unexpected 3.5 TFT size: {output.stat().st_size}")
+
+
+def _compile_big(nx: Path, source: Path) -> Path:
+    """Build both model-specific TFTs from the same authoritative HMI."""
+    run(sys.executable, ROOT / "nextion/scripts/build_nextion_800x480.py",
+        "--source", source, "--nxwright", nx, "--version", VERSION,
+        "--build", "--download", "--ignore-editor-sync")
+    path = large.output_dir(VERSION)
+    for model in (BIG, ALL_TFT[2]):
+        large.validate_tft(path / _asset_name(model, "tft"), model)
+    return path
+
+
+def _candidate(nx: Path, work: Path, model: str, *, editable: Path | None,
+               must_sync: bool) -> Candidate:
+    official = tracking.hmi_path(ROOT, model)
+    starting_digest = _sha(official)
+    location = work / model
+    location.mkdir(parents=True, exist_ok=True)
+    src = location / "extracted"
+    if editable is None:
+        # Official HMI is ALWAYS extracted before a real compilation.
+        _extract(nx, official, src)
+        rebuilt = location / _asset_name(model, "HMI")
+        promote = False
+    else:
+        _check_editable_source(editable, nx)
+        rebuilt = location / _asset_name(model, "HMI")
+        run(nx, "build", editable, rebuilt)
+        # Re-extract the ChatGPT-built HMI; the NEXT stage reads its decoded
+        # source, never the temporary source pre-normalization.
+        _extract(nx, rebuilt, src)
+        run(python_in_venv(), NEXTION_PREVIEW, "compare", editable, src)
+        promote = True
+    verified = location / ("verified-" + _asset_name(model, "HMI"))
+    _verified_roundtrip(nx, src, verified, model, location)
+    if model == SMALL:
+        tft = location / _asset_name(SMALL, "tft")
+        _compile_small(nx, src, tft)
+    else:
+        _compile_big(nx, src)
+        tft = large.output_dir(VERSION) / _asset_name(BIG, "tft")
+    return Candidate(model=model, official_hmi=official, original_sha=starting_digest,
+                     source=src, compiled_hmi=rebuilt, tft=tft,
+                     update_source=must_sync or editable is not None,
+                     promote_hmi=promote)
+
+
+def _protect_uncommitted_sources(model: str) -> None:
+    """Never overwrite a developer's uncommitted nxwright tree at migration."""
+    source = tracking.source_path(ROOT, model)
+    relative = source.relative_to(ROOT).as_posix()
+    status = subprocess.run(
+        ["git", "status", "--porcelain", "--untracked-files=normal", "--", relative],
+        cwd=ROOT, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if status.returncode == 0 and status.stdout.strip():
+        raise RuntimeError(
+            f"{model}: existing nxwright source has uncommitted changes. "
+            f"Preserve them before HMI-first migration: {relative}\\n"
+            f"{status.stdout}. No file has been overwritten.")
+    # ZIP distributions without Git can still be processed; in that case the
+    # tracked tree is always snapshotted for transactional rollback.
+
+
+def _guard_sources(states: dict[str, str]) -> None:
+    for model, state in states.items():
+        if state in ("source", "both"):
+            raise RuntimeError(
+                f"{model}: nxwright scripts/sources have independent modifications "
+                f"({state}). HMI is the sole authority: changes made by ChatGPT "
+                "must start from 'hmi_reference.py prepare --model ...' and "
+                "finish with 'hmi_reference.py apply --model ...'. "
+                "No file has been overwritten.")
+
+
+def _unchanged(states: dict[str, str], force: bool) -> bool:
+    # Preserve the fast 0-change path, but only when both official HMI hashes
+    # and versioned source receipts agree and all OTA TFT hashes are valid.
+    return (not force and all(v == "clean" for v in states.values())
+            and legacy._binary_manifest_current())
+
+
+def _commit_success(candidates: dict[str, Candidate], folder: Path) -> None:
+    # Final source and target verification before any tracked file is touched.
+    for model, candidate in candidates.items():
+        if _sha(candidate.official_hmi) != candidate.original_sha:
+            raise RuntimeError(f"{model}: HMI changed during build; aborting publication")
+    snapshot = _snapshot(_paths_to_back_up(), folder / "rollback")
+    try:
+        # Update the *derived* sources from the newly extracted HMI, never
+        # the other way round. ChatGPT's explicitly prepared candidate becomes
+        # official only after all models have compiled successfully.
+        for model, candidate in candidates.items():
+            if candidate.promote_hmi:
+                legacy.publish_file(candidate.compiled_hmi, candidate.official_hmi)
+            if candidate.update_source:
+                target = tracking.source_path(ROOT, model)
+                if target.exists():
+                    shutil.rmtree(target)
+                shutil.copytree(candidate.source, target)
+
+        # The user-approved HMI remains unchanged on normal compile. The
+        # compiled TFTs are always derived from its native extracted pictures.
+        small = candidates[SMALL]
+        for model, source in (
+            (SMALL, small.tft),
+            (BIG, large.output_dir(VERSION) / _asset_name(BIG, "tft")),
+            (ALL_TFT[2], large.output_dir(VERSION) / _asset_name(ALL_TFT[2], "tft")),
+        ):
+            legacy.publish_file(source, legacy.RELEASE / _asset_name(model, "tft"))
+
+        for model, candidate in candidates.items():
+            if candidate.update_source or candidate.promote_hmi:
+                tracking.write(ROOT, model)
+
+        # Manifest copy and SHA verification is the LAST publication step.
+        legacy.refresh_manifest(small.tft, large.output_dir(VERSION))
+    except BaseException:
+        _restore(snapshot)
+        raise
+
+
+def _publish_github() -> None:
+    import nextion_git_publish
+    print("[NEXTION GitHub] Vérification et publication de la version validée...", flush=True)
+    nextion_git_publish.publish(ROOT, VERSION)
+
+
+def compile_from_hmi(*, force: bool = False,
+                     editable_model: str | None = None,
+                     editable_source: Path | None = None) -> None:
+    if (editable_model is None) != (editable_source is None):
+        raise ValueError("Both --model and editable source are required together")
+    states = {model: tracking.classify(ROOT, model) for model in MODEL_SET}
+    for model, state in states.items():
+        print(f"[NEXTION HMI] {model}: {state} (official HMI is authoritative)", flush=True)
+
+    # A user editing the project in Nextion Editor may update the HMI while
+    # the older nxwright tree is unchanged. Standalone nxwright edits require
+    # the explicit HMI-first preparation/apply workflow.
+    if editable_model is None:
+        _guard_sources(states)
+        for model, state in states.items():
+            if state == "bootstrap":
+                _protect_uncommitted_sources(model)
+    else:
+        if editable_model not in MODEL_SET:
+            raise ValueError(f"Invalid model: {editable_model}")
+        if states[editable_model] in ("hmi", "both"):
+            raise RuntimeError("HMI changed since the edit workspace was prepared")
+        # A ChatGPT edit workspace is intentional, but never silently overwrite
+        # unrelated changes made to the versioned source directory.
+        if states[editable_model] == "source":
+            _protect_uncommitted_sources(editable_model)
+        for model in MODEL_SET:
+            if model != editable_model:
+                _guard_sources({model: states[model]})
+
+    if editable_model is None and _unchanged(states, force):
+        print("[NEXTION HMI] No changes: validated HMI/TFT manifest, no compile needed.",
+              flush=True)
+        # Re-attempt a GitHub commit left local by an earlier network/auth error.
+        _publish_github()
+        return
+    nx = legacy.nxwright_path()
+    (ROOT / ".pio").mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="nextion-hmi-first-", dir=ROOT / ".pio") as temp:
+        folder = Path(temp)
+        candidates = {}
+        for model in MODEL_SET:
+            source = editable_source if model == editable_model else None
+            candidates[model] = _candidate(
+                nx, folder, model, editable=source,
+                must_sync=states[model] in ("hmi", "bootstrap"))
+        _commit_success(candidates, folder)
+        # Keep the actual HMI-derived, per-page simulated PNGs for developers.
+        # These are ignored build artifacts, not replacement source artwork.
+        for model in MODEL_SET:
+            previews = folder / model / "previews"
+            destination = ROOT / ".pio/nextion-output" / model / VERSION / "hmi-master-pages"
+            if destination.exists():
+                shutil.rmtree(destination)
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copytree(previews, destination)
+            print(f"[NEXTION HMI] {model}: native previews at {destination}", flush=True)
+    print("[NEXTION HMI] VALIDATION LOCALE RÉUSSIE : HMI, nxwright, trois TFTs "
+          "et manifeste OTA cohérents.", flush=True)
+    _publish_github()
+
+
+def prepare(model: str) -> None:
+    if model not in MODEL_SET:
+        raise ValueError(f"Invalid HMI model: {model}")
+    official = tracking.hmi_path(ROOT, model)
+    dest = EDIT_ROOT / model
+    if dest.exists():
+        raise RuntimeError(f"Existing nxwright edit workspace: {dest}. "
+                           "Do not replace potentially uncommitted changes.")
+    nx = legacy.nxwright_path()
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        _extract(nx, official, dest / "source")
+        metadata = {
+            "format": 1, "model": model, "hmi_sha256": _sha(official),
+        }
+        (dest / "origin.json").write_text(json.dumps(metadata, indent=2) + "\n",
+                                          encoding="utf-8")
+    except BaseException:
+        shutil.rmtree(dest, ignore_errors=True)
+        raise
+    print(f"[NEXTION HMI] Edit this DECOMPOSITION, not the canonical source: {dest / 'source'}")
+
+
+def apply(model: str) -> None:
+    if model not in MODEL_SET:
+        raise ValueError(f"Invalid HMI model: {model}")
+    dest = EDIT_ROOT / model
+    origin_file = dest / "origin.json"
+    try:
+        origin = json.loads(origin_file.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise RuntimeError(f"No prepared HMI edit workspace for {model}") from error
+    official = tracking.hmi_path(ROOT, model)
+    if (origin.get("format") != 1 or origin.get("model") != model or
+            origin.get("hmi_sha256") != _sha(official)):
+        raise RuntimeError("Official HMI was modified after prepare; "
+                           "worktree kept intact, no overwrite")
+    compile_from_hmi(editable_model=model, editable_source=dest / "source")
+    shutil.rmtree(dest)
+    print(f"[NEXTION HMI] {model}: updated official HMI is now the sole reference")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=("compile", "force", "prepare", "apply"))
+    parser.add_argument("--model", choices=MODEL_SET)
+    args = parser.parse_args()
+    if args.action in ("prepare", "apply"):
+        if not args.model:
+            parser.error("--model is required for prepare/apply")
+        if args.action == "prepare":
+            prepare(args.model)
+        else:
+            apply(args.model)
+    elif args.model:
+        parser.error("--model is only supported with prepare/apply")
+    else:
+        compile_from_hmi(force=args.action == "force")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as error:
+        print(f"\n[NEXTION ÉCHEC] {error}", file=sys.stderr, flush=True)
+        if os.environ.get("NEXTION_DEBUG") == "1":
+            raise
+        sys.exit(1)
