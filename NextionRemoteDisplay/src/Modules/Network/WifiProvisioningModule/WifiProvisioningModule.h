@@ -275,6 +275,10 @@ private:
     void sendPortalFallbackPage_(WiFiClient& client, const char* message, bool success);
     void sendWebMetaJson_(WiFiClient& client);
     void sendWifiConfigJson_(WiFiClient& client);
+    // FlowConnectDisplay: no secret ever returned by GET. POST persists
+    // fcd/udp/token via the existing ConfigStore and schedules one reboot.
+    void sendUdpTokenStatusJson_(WiFiClient& client);
+    void saveUdpToken_(WiFiClient& client, const char* body);
     void sendApStatusJson_(WiFiClient& client);
     void sendWifiScanJson_(WiFiClient& client);
     void sendSaveResponse_(WiFiClient& client, bool ok);
