@@ -97,7 +97,7 @@ le texte « Entrée » ou « Sortie » est disponible au survol et au focus clav
 | 138 | `PortIna226ShuntMv` | `INA226`, 0 | Tension shunt en mV |
 | 139 | `PortIna226BusV` | `INA226`, 1 | Tension bus en V |
 | 140 | `PortIna226CurrentMa` | `INA226`, 2 | Courant en mA |
-| 141 | `PortIna226PowerMw` | `INA226`, 3 | Puissance en mW |
+| 141 | `PortIna226PowerMw` (identifiant historique) | `INA226`, 3 | Puissance en W |
 | 142 | `PortIna226LoadV` | `INA226`, 4 | Tension charge en V |
 
 ### Entrées digitales
@@ -167,9 +167,9 @@ défaut du profil.
 | `a03` | Spare | 103 | ADS1115 interne A3 |
 | `a04` | Water Temperature | 120 | OneWire GPIO20 |
 | `a05` | Air Temperature | 121 | OneWire GPIO19 |
-| `a06` | Current | 140 | INA226 courant |
-| `a07` | Voltage | 139 | INA226 tension bus |
-| `a08` | a08 | 0 | Non connecté |
+| `a06` | INA226 Current | 140 | INA226 courant (mA) |
+| `a07` | INA226 Voltage | 139 | INA226 tension bus (V) |
+| `a08` | INA226 Power | 141 | INA226 puissance (W) |
 | `a09` | a09 | 0 | Non connecté |
 | `a10` | a10 | 0 | Non connecté |
 | `a11` | a11 | 0 | Non connecté |
