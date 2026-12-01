@@ -209,6 +209,10 @@ private:
     static constexpr uint8_t ProducerIdAlarm = 5;
 
     static constexpr uint16_t StatusMsgOnline = 1;
+    // Delete retained values previously published under rt/remotedisplay/*.
+    // These are normal queued MQTT messages with bounded retry/backoff.
+    static constexpr uint16_t StatusMsgLegacyNextionBase = 8;
+    static constexpr uint8_t LegacyNextionTopicCount = 4;
     static constexpr uint16_t StatusMsgRuntimeBase = 32;
 
     static constexpr uint16_t AlarmMsgMeta = 1;
@@ -324,16 +328,16 @@ private:
     // The remote peer is read from the paired HMI service. Runtime MQTT
     // values are only published when they change and republished on connect.
     const HmiService* hmiSvc_ = nullptr;
+    // All Nextion states live below rt/nextion/. ESP32 firmware stays in
+    // rt/nextion/remote/esp32_firmware_version, never in the TFT version.
     char remotePublishedIp_[20]{};
-    char remotePublishedConnected_[8]{};
-    char remotePublishedFirmware_[48]{};
-    char remotePublishedNextionVersion_[32]{};
+    char nextionPublishedConnected_[8]{};
+    char remotePublishedEsp32Firmware_[48]{};
     char hmiPublishedTransport_[8]{};
     char hmiPublishedNextionVersion_[32]{};
     char remotePendingIp_[20]{};
-    char remotePendingConnected_[8]{};
-    char remotePendingFirmware_[48]{};
-    char remotePendingNextionVersion_[32]{};
+    char nextionPendingConnected_[8]{};
+    char remotePendingEsp32Firmware_[48]{};
     char hmiPendingTransport_[8]{};
     char hmiPendingNextionVersion_[32]{};
 
@@ -457,12 +461,11 @@ private:
     MqttBuildResult buildAck_(uint16_t messageId, MqttBuildContext& buildCtx);
     void onAckPublished_(uint16_t messageId);
     void onAckDropped_(uint16_t messageId);
-    enum class RemoteField : uint8_t { Ip, Connected, Firmware, NextionVersion, Transport, ActiveNextionVersion };
-    bool buildRemoteDisplayValue_(RemoteField field, char* out, size_t outLen);
-    static bool buildRemoteDisplayIp_(MQTTModule* self, char* out, size_t len);
-    static bool buildRemoteDisplayConnected_(MQTTModule* self, char* out, size_t len);
-    static bool buildRemoteDisplayFirmware_(MQTTModule* self, char* out, size_t len);
-    static bool buildRemoteDisplayNextionVersion_(MQTTModule* self, char* out, size_t len);
+    enum class NextionField : uint8_t { RemoteIp, Connected, Esp32Firmware, Transport, ActiveNextionVersion };
+    bool buildNextionValue_(NextionField field, char* out, size_t outLen);
+    static bool buildRemoteNextionIp_(MQTTModule* self, char* out, size_t len);
+    static bool buildNextionConnected_(MQTTModule* self, char* out, size_t len);
+    static bool buildRemoteEsp32Firmware_(MQTTModule* self, char* out, size_t len);
     static bool buildHmiTransport_(MQTTModule* self, char* out, size_t len);
     static bool buildActiveNextionVersion_(MQTTModule* self, char* out, size_t len);
     MqttBuildResult buildStatus_(uint16_t messageId, MqttBuildContext& buildCtx);
