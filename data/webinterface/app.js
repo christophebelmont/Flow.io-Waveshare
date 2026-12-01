@@ -11018,7 +11018,7 @@
         fragment.appendChild(card);
         return fragment;
       }
-      if (!state.entries.length && !hasRenderableData) {
+      if (!state.entries.length && !hasRenderableData && domainKey !== 'sondes') {
         const card = document.createElement('div');
         card.className = 'status-card';
         decorateDashboardMeasureCard(card, domainKey);
@@ -11035,7 +11035,7 @@
         return fragment;
       }
       fragment.appendChild(buildPoolMeasureCards(state.entries, state.values, {
-        domainKey: cleanDomain,
+        domainKey: domainKey,
         sondeSlots: state.sondeSlots,
         alarmSlots: state.alarmSlots
       }));
