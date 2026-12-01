@@ -8390,7 +8390,9 @@
     async function openWebSondeManagementDialog(trigger) {
       const dialog = document.createElement('dialog');
       dialog.className = 'runtime-action-dialog web-sonde-management-dialog';
+      dialog.setAttribute('aria-labelledby', 'webSondeManagementTitle');
       const heading = document.createElement('h2');
+      heading.id = 'webSondeManagementTitle';
       heading.textContent = tr('dashboard.sondes.manageTitle', 'Gérer les sondes du tableau de bord');
       const description = document.createElement('p');
       description.textContent = tr('dashboard.sondes.manageDescription',
@@ -8430,15 +8432,26 @@
       selectNone.disabled = true;
       const close = document.createElement('button');
       close.type = 'button';
-      close.className = 'secondary';
-      close.textContent = tr('action.close', 'Fermer');
+      close.className = 'secondary web-sonde-management-close';
+      close.appendChild(buildRuntimeActionIcon('close'));
+      close.setAttribute('aria-label', tr('action.close', 'Fermer'));
+      close.title = tr('action.close', 'Fermer');
       const save = document.createElement('button');
       save.type = 'button';
       save.className = 'btn-primary';
       save.textContent = tr('action.save', 'Enregistrer');
       save.disabled = true;
-      actions.append(selectAll, selectNone, close, save);
-      dialog.append(heading, description, count, addRow, list, feedback, actions);
+
+      // Same layout as the equipment management dialog: actions in the header,
+      // with the icon-only close control at the far right (no footer buttons).
+      const header = document.createElement('div');
+      header.className = 'runtime-management-header web-sonde-management-header';
+      const headerHeading = document.createElement('div');
+      headerHeading.className = 'runtime-management-heading web-sonde-management-heading';
+      headerHeading.append(heading, count);
+      actions.append(selectAll, selectNone, save, close);
+      header.append(headerHeading, actions);
+      dialog.append(header, description, addRow, list, feedback);
       document.body.appendChild(dialog);
       dialog.addEventListener('close', () => dialog.remove(), { once: true });
       close.addEventListener('click', () => dialog.close());
