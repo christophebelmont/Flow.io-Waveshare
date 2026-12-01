@@ -21,8 +21,8 @@ Un `Hello` accepté est nécessaire pour connaître l'IP de mise à jour OTA ; i
 - `hmi/nextion/motion_io_id` : réglage existant conservé.
 - `hmi/nextion_udp/token` : jeton de pairage existant conservé en NVS.
 - Les anciens `hmi/nextion/enabled` et `hmi/nextion_udp/enabled` ne sont plus enregistrés ni consultés. Leurs anciennes **clés NVS restent intactes mais ignorées**. La détection est toujours activée.
-- MQTT : état retenu `rt/nextion/transport` sous le préfixe de topics existant, et maintien de `rt/remotedisplay/connected`, `ip`, `firmware_version` et `nextion_version`.
-- Home Assistant : capteur de diagnostic « Transport Nextion » ; les anciennes entités RemoteDisplay restent présentes. Le capteur `connected` différencie le transport sélectionné d'un RemoteDisplay effectivement appairé.
+- MQTT : états retenus `rt/nextion/transport` et `rt/nextion/firmware_version` (version de l'application TFT du Nextion actif, local ou distant) sous le préfixe de topics existant. La valeur de version devient `-` si elle est inconnue ou si le RemoteDisplay sélectionné est déconnecté. Maintien pour compatibilité de `rt/remotedisplay/connected`, `ip`, `firmware_version` (firmware ESP32 distant) et `nextion_version` (TFT distant).
+- Home Assistant : capteurs de diagnostic « Transport Nextion » et « Version firmware Nextion » pour l'écran actif ; les anciennes entités RemoteDisplay restent présentes. Le capteur `connected` différencie le transport sélectionné d'un RemoteDisplay effectivement appairé.
 
 Les méthodes HMI utilisées par l'OTA ne renvoient que le matériel sélectionné au boot ; une interface UDP non appairée n'expose pas d'adresse OTA et un UART local inutilisé n'est pas sondé.
 
