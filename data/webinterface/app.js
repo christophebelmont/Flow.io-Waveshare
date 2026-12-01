@@ -8521,10 +8521,10 @@
             await loadPoolMeasureDomain('sondes', true);
             dialog.close();
           } catch (err) {
-            feedback.textContent = String(err);
-            feedback.classList.add('is-error');
             close.disabled = false;
             refreshCount();
+            feedback.textContent = String(err);
+            feedback.classList.add('is-error');
           }
         });
         refreshCount();
