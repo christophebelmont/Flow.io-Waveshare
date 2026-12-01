@@ -2063,14 +2063,14 @@ select.runtime-setpoint-input { width: auto; max-width: 120px; text-align: left;
   display:block;min-height:0;justify-items:unset;
 }
 .dash-domain .status-sonde-slot.is-dial .status-sonde-slot-head{
-  position:absolute;z-index:1;left:15px;right:6px;top:36px;
+  position:absolute;z-index:1;left:15px;right:6px;top:32px;
   width:auto;display:flex;flex-direction:column;align-items:center;
   gap:2px;min-width:0;text-align:center;pointer-events:none;
 }
 .dash-domain .status-sonde-slot.is-dial .status-sonde-slot-title{font-size:13px;}
 .dash-domain .status-sonde-slot.is-dial .status-sonde-slot-value{font-size:20px;}
 .dash-domain .status-sonde-slot.is-dial .status-sonde-slot-dial{
-  position:relative;width:min(100%,128px);margin:0 auto;
+  position:relative;width:min(100%,128px);margin:-12px auto 0;
 }
 .dash-domain .status-sonde-slot.is-dial .status-sonde-slot-dial svg{width:100%;height:auto;}
 .dash-domain .status-sonde-slot.is-dial .status-sonde-slot-dial-ends{
