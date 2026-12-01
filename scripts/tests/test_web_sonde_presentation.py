@@ -113,6 +113,9 @@ class WebSondePresentationTests(unittest.TestCase):
         self.assertIn("observePoolSondeGrid(grid);", UI)
         self.assertIn("activeSondeGridObserver.disconnect();", UI)
         self.assertIn("entry.target.style.removeProperty('--sonde-card-height');", UI)
+        self.assertIn("grid.style.removeProperty('--sonde-card-height');", UI)
+        self.assertIn("document.fonts.ready.then(() => {", UI)
+        self.assertIn("if (grid.isConnected) sizePoolSondeCards(grid);", UI)
         self.assertIn("white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;", CSS)
         self.assertIn("max-width:100%;white-space:nowrap;", CSS)
 
