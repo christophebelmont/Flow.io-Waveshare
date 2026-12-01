@@ -1342,6 +1342,11 @@ void HAModule::init(ConfigStore& cfg, ServiceRegistry& services)
     // becomes False. All four live under the existing Flow.io device.
     static constexpr const char* kPeerAvailability =
         "{{ 'online' if value not in ['-', '', 'unavailable'] else 'offline' }}";
+    const HASensorEntry nextionTransport = {
+        "hmi", "nextion_transport", "Transport Nextion",
+        "rt/nextion/transport", "{{ value }}", "diagnostic",
+        "mdi:monitor-share", nullptr, false, nullptr, true
+    };
     const HASensorEntry remoteIp = {
         "hmi", "remotedisplay_ip", "RemoteDisplay IP",
         "rt/remotedisplay/ip", "{{ value }}", "diagnostic",
@@ -1362,7 +1367,8 @@ void HAModule::init(ConfigStore& cfg, ServiceRegistry& services)
         "rt/remotedisplay/connected", "{{ value }}",
         "connectivity", "diagnostic", "mdi:lan-connect"
     };
-    if (!addSensorEntry(remoteIp) || !addSensorEntry(remoteFirmware) ||
+    if (!addSensorEntry(nextionTransport) ||
+        !addSensorEntry(remoteIp) || !addSensorEntry(remoteFirmware) ||
         !addSensorEntry(remoteNextionVersion) ||
         !addBinarySensorEntry(remoteConnected)) {
         LOGW("RemoteDisplay Home Assistant discovery registration incomplete");
