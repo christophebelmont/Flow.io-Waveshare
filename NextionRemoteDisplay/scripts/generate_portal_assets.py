@@ -19,6 +19,7 @@ assets = (
     ("light.html", "kLightHtml"),
     ("light.css", "kLightCss"),
     ("light.js", "kLightJs"),
+    ("logo-flowio.png", "kFlowIoLogo"),
 )
 
 lines = [
@@ -39,7 +40,10 @@ lines = [
 ]
 
 for filename, symbol in assets:
-    source = source_dir / filename
+    # Reuse the official transparent Flow.io logo already present in the
+    # main web UI; do not duplicate or redraw the brand artwork.
+    source = (project_dir.parent / "data" / "webinterface" / filename
+              if filename == "logo-flowio.png" else source_dir / filename)
     compressed = gzip.compress(source.read_bytes(), mtime=0)
     lines.append(f"static const uint8_t {symbol}[] = {{")
     for offset in range(0, len(compressed), 16):
@@ -63,6 +67,10 @@ lines.extend(
         "    }",
         '    if (strcmp(path, "/webinterface/light.js") == 0) {',
         '        static const Asset asset{"/webinterface/light.js", "application/javascript; charset=utf-8", kLightJs, sizeof(kLightJs)};',
+        "        return &asset;",
+        "    }",
+        '    if (strcmp(path, "/webinterface/logo-flowio.png") == 0) {',
+        '        static const Asset asset{"/webinterface/logo-flowio.png", "image/png", kFlowIoLogo, sizeof(kFlowIoLogo)};',
         "        return &asset;",
         "    }",
         "    return nullptr;",
