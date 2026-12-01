@@ -64,7 +64,7 @@ assert 'failure = "udp_peer_reconnect_timeout"' in legacy
 assert "if (!waitForOriginalPeer(job, failure)) break;" in legacy
 assert legacy.index("if (!waitForOriginalPeer(job, failure)) break;") < legacy.index("remote.connect(target, 80, 7000)")
 assert "phase === 'waiting_peer'" in controller
-assert "Réauthentification UDP du RemoteDisplay" in controller
+assert "Réauthentification UDP du Remote Display" in controller
 
 # Bounded pre-flash peer state machine: matching IP always succeeds,
 # a genuinely different authenticated IP always fails, and only a missing
@@ -141,7 +141,7 @@ assert "frame.setAttribute('loading', 'eager')" in controller
 assert "handleRemoteOtaHandshakeTimeout(pendingMonitor)" in controller
 assert "startLegacyRemoteFirmwareTransfer(monitor)" in controller
 assert "Envoi direct de Flow.io vers RemoteDisplay 0.7.2" not in controller
-assert "'RemoteDisplay ' + String(monitor.entry.version)" in controller
+assert "'Remote Display ' + String(monitor.entry.version)" in controller
 assert "monitor.fallbackReason" in controller
 assert "canal_http_refuse_avant_transfert" in controller
 assert "compareFirmwareVersions(String(release.version), current) < 0" in controller
