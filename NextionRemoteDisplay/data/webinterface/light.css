@@ -45,13 +45,31 @@ body {
 }
 .brand-wordmark {
   display: inline-flex;
-  align-items: baseline;
+  align-items: center;
+  gap: 10px;
   font-size: 28px;
   line-height: 1;
   font-weight: 800;
   letter-spacing: 0;
   white-space: nowrap;
   user-select: none;
+}
+.brand-text { display: inline-flex; align-items: baseline; }
+.brand-logo-viewport {
+  display: inline-block;
+  position: relative;
+  width: 86px;
+  height: 38px;
+  overflow: hidden;
+  flex: 0 0 86px;
+}
+/* Crop the waves symbol out of the existing official transparent Flow.io
+   wordmark. Keep one canonical bitmap and avoid a new network dependency. */
+.brand-logo {
+  display: block;
+  width: 195px;
+  height: auto;
+  max-width: none;
 }
 .brand-flow { color: var(--flow); }
 .brand-io { color: var(--io); }
@@ -179,6 +197,9 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 progress { width: 100%; height: 12px; margin-top: 12px; }
 .hidden { display: none; }
 @media (max-width: 560px) {
+  .brand-wordmark { font-size: clamp(17px, 5.3vw, 26px); gap: 8px; }
+  .brand-logo-viewport { width: 62px; height: 28px; flex-basis: 62px; }
+  .brand-logo { width: 144px; }
   .row { grid-template-columns: 1fr; }
   .module-log-row { align-items: flex-start; flex-direction: column; }
   .topinner,
