@@ -1395,12 +1395,12 @@ void HAModule::init(ConfigStore& cfg, ServiceRegistry& services)
         "mdi:monitor", nullptr, false, kPeerAvailability, true
     };
     const HASensorEntry remoteIp = {
-        "hmi", "nextion_remote_ip", "IP ESP32 RemoteDisplay",
+        "hmi", "nextion_remote_ip", "IP ESP32 Remote Display",
         "rt/nextion/remote/ip", "{{ value }}", "diagnostic",
         "mdi:ip-network", nullptr, false, kPeerAvailability, true
     };
     const HASensorEntry remoteEsp32Firmware = {
-        "hmi", "nextion_remote_esp32_firmware_version", "Firmware ESP32 RemoteDisplay",
+        "hmi", "nextion_remote_esp32_firmware_version", "Firmware ESP32 Remote Display",
         "rt/nextion/remote/esp32_firmware_version", "{{ value }}", "diagnostic",
         "mdi:chip", nullptr, false, kPeerAvailability, true
     };
