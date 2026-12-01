@@ -71,6 +71,14 @@ class WebSondePresentationTests(unittest.TestCase):
         self.assertIn("tile.style.borderLeft = '4px solid ' + color", UI)
         self.assertIn("colors[selected.length % colors.length]", UI)
 
+    def test_management_buttons_match_equipment_header(self):
+        self.assertIn("header.className = 'runtime-management-header web-sonde-management-header';", UI)
+        self.assertIn("headerHeading.append(heading, count);", UI)
+        self.assertIn("actions.append(selectAll, selectNone, save, close);", UI)
+        self.assertIn("close.appendChild(buildRuntimeActionIcon('close'));", UI)
+        self.assertIn("dialog.append(header, description, addRow, list, feedback);", UI)
+        self.assertNotIn("dialog.append(heading, description, count, addRow, list, feedback, actions);", UI)
+
     def test_config_docs_describe_both_fields(self):
         docs = json.loads((ROOT / "src/Modules/Network/WebInterfaceModule/text/cfgdocs.fr.json")
                           .read_text(encoding="utf-8"))["docs"]
