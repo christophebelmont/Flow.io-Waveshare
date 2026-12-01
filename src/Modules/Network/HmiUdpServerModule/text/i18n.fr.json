@@ -1,6 +1,6 @@
 {
   "translations": {
-    "cfgdocs.hmi.nextion_udp.token.help": "Token partage optionnel. Si renseigne, le Flow Connect Display doit envoyer le meme token sous forme CRC.",
-    "cfgdocs.hmi.nextion_udp.token.label": "Token Nextion UDP"
+    "cfgdocs.hmi.nextion.token.help": "Token partage optionnel. Si renseigne, le Flow Connect Display doit envoyer le meme token sous forme CRC.",
+    "cfgdocs.hmi.nextion.token.label": "Token Nextion UDP"
   }
 }
