@@ -25,6 +25,9 @@ for i, (name, kind, subtype, offset, size) in enumerate(parts):
         size, name.encode("ascii").ljust(16, b"\x00"), 0,
     )
 assert valid_layout(bytes(table))
+with_md5 = bytearray(table)
+entry.pack_into(with_md5, len(parts) * entry.size, 0xEBEB, 0, 0, 0, 0, b"".ljust(16, b"\x00"), 0)
+assert valid_layout(bytes(with_md5)), "ESP-IDF MD5 partition trailer must be supported"
 
 def must_reject_layout(binary):
     assert not valid_layout(bytes(binary))
