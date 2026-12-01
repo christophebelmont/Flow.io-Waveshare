@@ -115,7 +115,7 @@ assert '"connectivity", "diagnostic"' in ha
 # not change OTA routing or ESP32/TFT firmware validation.
 assert "key: 'nextion'" in ui
 assert "key: 'remote-display'" in ui
-assert ".filter((def) => def.key !== 'remote-display' || remoteNextionEnabled)" in ui
+assert ".filter((def) => def.key !== 'remote-display' || remoteDisplayReady())" in ui
 assert "const latest = portalUrl ? verifiedRemoteFirmwareEntry(manifest, manifestUrl) : null;" in ui
 assert "const current = portalUrl" in ui
 assert "openRemoteDisplayOtaMonitor(row.remotePortalUrl" in ui
