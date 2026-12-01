@@ -66,6 +66,14 @@ def check_image(path: Path) -> bytes:
         raise ValueError(f"Firmware size {len(data)} outside the 4 KiB..2 MiB single-slot limit")
     if data[0] != 0xE9:
         raise ValueError("File is not an ESP32 application image (invalid magic 0xE9)")
+    # ESP32 image header (24 bytes) and segment header (8 bytes).
+    # Chip ID 0 = classic ESP32; ESP32-S3 is not compatible with this target.
+    if struct.unpack_from("<H", data, 12)[0] != 0:
+        raise ValueError("Wrong target chip: expected classic ESP32, not ESP32-S3")
+    # At offset 0x20, application images begin with esp_app_desc_t magic.
+    # Reject bootloader images and arbitrary data even if their first byte is E9.
+    if struct.unpack_from("<I", data, 32)[0] != 0xABCD5432:
+        raise ValueError("Missing ESP32 app descriptor; refusing non-application image")
     return data
 
 
