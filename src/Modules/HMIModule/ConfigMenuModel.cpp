@@ -799,6 +799,11 @@ bool ConfigMenuModel::fillRowFromJson_(const char* module, const char* key, Json
     }
 
     applyHints_(row);
+    // Effective Nextion transport is a boot-time diagnostic, never editable
+    // from either the on-device Nextion menu or the web ConfigStore.
+    if (strcmp(module, "hmi/nextion") == 0 && strcmp(key, "transport") == 0) {
+        row.editable = false;
+    }
     formatValueText_(row);
     return true;
 }
