@@ -2468,7 +2468,7 @@ bool webValidatePresentationEntries_(JsonArrayConst entries, const RuntimeUiId* 
         if (item.size() != 4U || (!item[0].is<unsigned>() && !item[0].is<int>()) ||
             !item[1].is<const char*>() || !item[2].is<const char*>() ||
             !item[3].is<const char*>()) return false;
-        const int64_t rawId = item[0].as<int64_t>();
+        const long rawId = item[0].as<long>();
         if (rawId <= 0 || rawId > 65535) return false;
         const RuntimeUiId id = (RuntimeUiId)rawId;
         const char* name = item[1].as<const char*>();
