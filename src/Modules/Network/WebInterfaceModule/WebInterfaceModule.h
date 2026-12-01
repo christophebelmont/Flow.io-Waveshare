@@ -203,11 +203,12 @@ private:
     ConfigStore* cfgStore_ = nullptr;
     // Web dashboard sensor selection is independent of TFT S3 slots.
     // Stored in ConfigStore as hmi/web/sondes.runtime_ui_ids (NVS hmiwbsns).
-    char webSensorSelection_[256] = {};
+    char webSensorSelection_[512] = {}; // 64 x 5-digit RuntimeUiIds plus commas and terminator
     ConfigVariable<char, 0> webSensorSelectionVar_{};
-    // Compact JSON tuples: [runtimeUiId, friendlyName, #RRGGBB, a|r|v].
-    // Separate NVS field: existing runtime_ui_ids remains the ordered selection.
-    char webSensorPresentation_[3072] = {};
+    // Compact JSON tuples: [runtimeUiId, friendlyName, #RRGGBB, a|r|v|c, min?, max?].
+    // Blob-backed NVS field supports 64 named cards without the 4 KB NVS string limit.
+    // The existing runtime_ui_ids field remains the independent ordered selection.
+    char webSensorPresentation_[12288] = {};
     ConfigVariable<char, 0> webSensorPresentationVar_{};
     std::atomic<bool> webSensorSelectionReady_{false};
     EventBus* eventBus_ = nullptr;
