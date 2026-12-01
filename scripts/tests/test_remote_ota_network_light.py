@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""RemoteDisplay OTA contract gate for legacy 0.7.x and current 1.0.1.
+"""RemoteDisplay OTA contract gate for legacy 0.7.x and current 2026.12.1.
 
 This test is host-side only; ESP32 builds and real hardware OTA are separate.
 """
