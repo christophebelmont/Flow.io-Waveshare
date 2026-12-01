@@ -5505,12 +5505,13 @@ bool WebInterfaceModule::ensureWebSensorSelection_()
     if (!cfgStore_) return false;
     bool stored = false;
     if (!cfgStore_->persistentKeyExists(kWebSensorSelectionNvsKey, stored)) return false;
-    if (stored) {
+    if (stored && webSensorSelection_[0] != '\0') {
         webSensorSelectionReady_.store(true, std::memory_order_release);
         return true;
     }
 
-    // First use only: copy the enabled TFT slots in their configured order.
+    // First use only (or legacy blank value): copy the enabled TFT slots
+    // in their configured order. '-' remains an intentional empty selection.
     // The Web selection is persisted independently and never synchronises back to TFT.
     RuntimeUiId selected[kWaveshareDashboardSensorSlotCount] = {};
     size_t count = 0U;
@@ -5540,6 +5541,12 @@ bool WebInterfaceModule::ensureWebSensorSelection_()
 
 void WebInterfaceModule::onStart(ConfigStore&, ServiceRegistry&)
 {
+    // At this lifecycle stage every ConfigStore module has been loaded.
+    // Initialise the Web-only list before the user opens ConfigStore, so
+    // hmi/web/sondes already shows the copied TFT selection on first boot.
+    if (!ensureWebSensorSelection_()) {
+        LOGW("Unable to initialise persistent Web dashboard sensor selection");
+    }
     WebMemoryDiagnostics::sample("local_enter");
     startLocalRuntime_();
     WebMemoryDiagnostics::sample("local_ready");
