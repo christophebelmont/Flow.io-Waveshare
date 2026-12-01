@@ -2012,16 +2012,16 @@ select.runtime-setpoint-input { width: auto; max-width: 120px; text-align: left;
    Keep the selected color only on the brace and on gauge progress. */
 .dash-col .dash-domain .status-sonde-slot-grid,
 .dash-domain .status-sonde-slot-grid{
-  grid-auto-rows:160px;
+  grid-auto-rows:var(--sonde-card-height,auto);
   align-items:stretch;
 }
 .dash-domain .status-sonde-slot{
   position:relative;
   box-sizing:border-box;
   min-height:0;
-  height:160px;
+  height:var(--sonde-card-height,auto);
   padding:12px 12px 12px 23px;
-  overflow:hidden;
+  overflow:visible;
   align-content:initial;
   border:1px solid var(--border);
 }
@@ -2046,13 +2046,13 @@ select.runtime-setpoint-input { width: auto; max-width: 120px; text-align: left;
 .dash-domain .status-sonde-slot.is-value{display:flex;align-items:center;}
 .dash-domain .status-sonde-slot.is-value .status-sonde-slot-head{
   display:flex;flex-direction:row;align-items:center;justify-content:space-between;
-  gap:8px;width:100%;min-width:0;
+  gap:8px;width:100%;min-width:0;flex-wrap:wrap;
 }
 .dash-domain .status-sonde-slot.is-value .status-sonde-slot-title{
   flex:1 1 auto;min-width:0;font-size:13px;
 }
 .dash-domain .status-sonde-slot.is-value .status-sonde-slot-metric{
-  flex:0 0 auto;max-width:60%;white-space:nowrap;
+  flex:0 0 auto;max-width:100%;white-space:nowrap;
 }
 .dash-domain .status-sonde-slot.is-bar{
   display:flex;flex-direction:column;justify-content:center;gap:12px;
@@ -2080,3 +2080,20 @@ select.runtime-setpoint-input { width: auto; max-width: 120px; text-align: left;
   .status-sonde-slot-title,.status-sonde-slot-value,.status-sonde-slot-unit,
   .status-sonde-slot-range-values,.status-sonde-slot-dial-ends
 ){color:var(--text);}
+
+/* Intrinsic card sizing: all cards use the widest label+metric and tallest
+   natural content. On smaller parents the same dimensions collapse to 100%. */
+.dash-col .dash-domain .status-sonde-slot-grid,
+.dash-domain .status-sonde-slot-grid{
+  grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--sonde-card-width,190px)),1fr));
+  grid-auto-rows:var(--sonde-card-height,auto);
+}
+.dash-domain .status-sonde-slot{
+  height:var(--sonde-card-height,auto);
+}
+.dash-domain .status-sonde-slot .status-sonde-slot-title{
+  white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;
+}
+.dash-domain .status-sonde-slot.is-bar .status-sonde-slot-head{
+  flex-wrap:wrap;
+}
