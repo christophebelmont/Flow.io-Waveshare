@@ -8834,6 +8834,32 @@
       return { value: valueRaw, unit: unit };
     }
 
+    // Reuse a single observer: the dashboard replaces its grid during refreshes.
+    let activeSondeGridObserver = null;
+    let activeSondeGrid = null;
+    let activeSondeGridWidth = 0;
+    function observePoolSondeGrid(grid) {
+      if (typeof ResizeObserver !== 'function') return;
+      if (!activeSondeGridObserver) {
+        activeSondeGridObserver = new ResizeObserver((entries) => {
+          for (const entry of entries) {
+            if (entry.target !== activeSondeGrid || !entry.target.isConnected) continue;
+            const width = entry.contentRect.width;
+            if (!(width > 0) || Math.abs(width - activeSondeGridWidth) < 1) continue;
+            activeSondeGridWidth = width;
+            // Width changes can wrap a title on mobile; measure the tallest
+            // natural card again without carrying over the previous fixed row.
+            entry.target.style.removeProperty('--sonde-card-height');
+            requestAnimationFrame(() => sizePoolSondeCards(entry.target));
+          }
+        });
+      }
+      activeSondeGridObserver.disconnect();
+      activeSondeGrid = grid;
+      activeSondeGridWidth = grid.clientWidth;
+      activeSondeGridObserver.observe(grid);
+    }
+
     // One shared size for every visible Web sonde. Measure the complete (unclipped)
     // labels and metrics, rather than the ellipsized card width.
     function sizePoolSondeCards(grid) {
@@ -9026,7 +9052,10 @@
       }
 
       if (typeof requestAnimationFrame === 'function') {
-        requestAnimationFrame(() => sizePoolSondeCards(grid));
+        requestAnimationFrame(() => {
+          sizePoolSondeCards(grid);
+          if (grid.isConnected) observePoolSondeGrid(grid);
+        });
       }
       return grid;
     }
