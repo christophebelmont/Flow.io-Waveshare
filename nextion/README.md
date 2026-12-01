@@ -1,15 +1,3 @@
-## Synchronisation HMI maître (Nextion 7.0.0)
-
-**La référence officielle est le fichier HMI.** Après modification dans Nextion Editor, exécuter `pio run -e nextion` : extraction nxwright, comparaison sans perte, simulations des pages, compilation de trois TFT distincts, synchronisation des sources dérivées et publication GitHub automatique sur la branche courante de `stephdust/Flow.io-Waveshare`. Le HMI 800×480 est commun aux écrans 5 et 7 pouces, mais les TFT portent des identifiants matériels différents.
-
-Pour une modification assistée par ChatGPT, utiliser `python nextion/scripts/hmi_reference.py prepare --model NX4832K035_011` (ou `NX8048P050_011` pour 5/7 pouces), modifier uniquement la décomposition dans `.pio/nextion-hmi-edit/`, puis `python nextion/scripts/hmi_reference.py apply --model ...`.
-
-La commande `pio run -e all` conserve sa logique d'agrégation de deux firmwares ESP32 et **réutilise les TFT existants via `-t manifest`**, sans recompiler les Nextion ni pousser GitHub. Seules les commandes standard `pio run -e nextion`, `-t sync`, `-t force` et `hmi_reference.py apply` exécutent la compilation HMI-first et la publication automatique.
-
-Les erreurs de nxwright, de TFT, de manifeste et de push GitHub produisent un message explicite. Aucun serveur local ni push forcé. Consulter [la documentation détaillée](HMI_REFERENCE.md).
-
----
-
 # Ressources Nextion flow.io
 
 **Procédure obligatoire pour toute modification d'écran :** [processus de conception, simulation, contrôle des PNG et validation pré-commit](PROCESSUS_CONCEPTION_VALIDATION.md). Compiler **avant commit** avec `pio run -e nextion` pour le 3,5″ ou le pipeline `nxwright` 800 × 480 pour le HMI commun 5″/7″, ouvrir les véritables PNG simulés et les comparer côte à côte à la référence validée. Un simple `PASS` CI ne remplace pas l'inspection visuelle ni la validation sur les écrans réels.
@@ -66,11 +54,10 @@ uniquement le marqueur tactile `R` ou `C`: les variantes résistive et capacitiv
 d'un même modèle utilisent le même TFT. Les autres suffixes matériels restent
 significatifs.
 
-Lors de la compilation de l'environnement `nextion`, les TFT de la release
-correspondant à `TFT_FIRMW` sont copiés dans `binary/`. Le générateur reporte dans
+Lors de la compilation FlowIOS3, les TFT de la release correspondant à
+`TFT_FIRMW` sont copiés dans `binary/`. Le générateur reporte dans
 `manifest.json` la clé `display_compatibility` extraite du nom et refuse les
-noms ambigus ou les doublons modèle/version. Flow.io ESP32-S3 n'exécute plus
-la compilation TFT : les deux environnements restent indépendants.
+noms ambigus ou les doublons modèle/version.
 
 ## Organisation des ressources Nextion
 
@@ -79,8 +66,7 @@ la compilation TFT : les deux environnements restent indépendants.
 - `tests/NX4832K035_011/7.0.0/source/` : sources nxwright éditables (pages, images, polices).
 - `.github/workflows/nextion-*.yml` (hors `nextion/`) : lanceurs GitHub Actions obligatoirement situés dans le répertoire reconnu par GitHub.
 
-La compilation **Waveshare ESP32-S3** et son empaquetage restent pilotés par `platformio.ini` et `scripts/export_binaries.py`, **sans cible Nextion interne**.
-Le `pio run` standard exécute désormais les trois environnements indépendants dans l'ordre : `Flowio-waveshare-esp32-s3`, `nextion`, `NextionRemoteDisplay`. Le seul environnement `nextion` appelle `run_nextion.py` et publie le TFT et le manifeste dans `binary/`. Les tests OTA firmware restent sous `scripts/tests/`.
+La compilation **Waveshare ESP32-S3** et son empaquetage restent pilotés par `platformio.ini` et le point d'entrée `scripts/export_binaries.py`. Le `pio run` standard enchaîne désormais les **deux cibles `buildprog, nextion`**, y compris lorsque seul le projet Nextion a changé. La cible Nextion appelle la même chaîne `run_nextion.py` que `pio run -e nextion`, puis publie le TFT et le manifeste dans `binary/`. Les tests OTA firmware restent sous `scripts/tests/`.
 
 ### Chaîne nxwright actuellement maintenue
 
@@ -88,7 +74,7 @@ L'ancien décompilateur Nextion2Text, les scripts de patchage binaire HMI et
 leurs workflows expérimentaux ont été retirés. Une **seule méthode** reste
 active : modifier directement les sources nxwright dans
 [`tests/NX4832K035_011/7.0.0/source/`](tests/NX4832K035_011/7.0.0/source/),
-puis utiliser `pio run` (les trois projets), `pio run -e nextion` (Nextion seul) ou `pio run -e nextion -t manifest` (copie seule).
+puis utiliser `pio run` (firmware + Nextion), `pio run -e nextion` (Nextion seul) ou `pio run -e nextion -t manifest` (copie seule).
 
 Le générateur d'images actuel est `scripts/render_nx_home.py`. Les scripts
 `scripts/test_nextion_wake.py` et `scripts/test_nextion_animation.py`
@@ -188,18 +174,23 @@ Ce changement nécessite une mise à jour **firmware ESP32 + TFT Nextion**.
 Les captures du design ne sont pas un test matériel ; valider sur le vrai
 écran la sortie de veille, l'animation et la barre Wi-Fi.
 
-## Windows / Linux : polices des rendus Nextion
+## Windows / Linux / macOS : polices des rendus Nextion
 
-Les rendus HMI/TFT `pageHomeSwtch`, `pageCfgMenu` et `pageReboot`
+Les rendus HMI/TFT `pageHome` (doseuses incluses), `pageHomeSwtch`,
+`pageCfgMenu` et `pageReboot`
 ne doivent jamais imposer un chemin Linux `/usr/share/fonts/...`.
 Le helper `nextion/scripts/font_compat.py` recherche d'abord DejaVu Sans
 sous Linux puis la police Arial installée nativement sous Windows
-(`%WINDIR%\\Fonts\\arial.ttf` et `arialbd.ttf`).
+(`%WINDIR%\\Fonts\\arial.ttf` et `arialbd.ttf`) et sous macOS
+(`Arial.ttf` et `Arial Bold.ttf` dans `/System/Library/Fonts/Supplemental/`
+ou `/Library/Fonts/`). Tous ces générateurs utilisent ce même chargeur.
 
 Les polices servent à dessiner les sprites et les aperçus PNG au moment de
 la compilation : elles ne modifient **ni** les noms des objets HMI,
 **ni** le protocole UDP, **ni** la compatibilité des pilotes RemoteDisplay
-avec les HMI Nextion **6.0.0 et 7.0.0**. Les rendus sous Windows peuvent
+avec les HMI Nextion **6.0.0 et 7.0.0**. Aucun changement RemoteDisplay
+n'est nécessaire pour cette résolution des polices sur macOS.
+Les rendus sous Windows et macOS peuvent
 présenter de petites différences typographiques par rapport à DejaVu.
 
 Pour vérifier les polices et la compilation Nextion :
@@ -209,6 +200,7 @@ python nextion/scripts/test_nextion_font_portability.py
 pio run -e nextion
 ```
 
-La CI exécute ce test sous Linux et Windows (Python 3.14), puis lance
+La CI exécute ce test sous Linux, Windows et macOS (Python 3.14 pour
+Windows et macOS), puis lance
 également la compilation HMI/TFT complète sur le runner Windows.
 Aucune police n'est ajoutée au dépôt.

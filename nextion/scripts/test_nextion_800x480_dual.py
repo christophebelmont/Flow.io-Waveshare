@@ -30,8 +30,17 @@ for name in (
 assert "No automatic publish to binary/, releases/" in plan
 small_runner = (ROOT / "nextion/scripts/run_nextion.py").read_text(encoding="utf-8")
 assert 'MODEL = "NX4832K035_011"' in small_runner, "3.5-inch runner model changed"
-assert "build_nextion_800x480.py" not in small_runner, (
-    "3.5-inch runner must not compile 800x480; export of their release TFTs is allowed"
+# HMI-master mode orchestrates all three TFTs from two official HMIs.
+# The historical ban on a shared runner was specific to source-first builds.
+assert "hmi_reference.compile_from_hmi" in small_runner, (
+    "default Nextion build must route through the authoritative HMI"
+)
+hmi_runner = (ROOT / "nextion/scripts/hmi_reference.py").read_text(encoding="utf-8")
+assert "build_nextion_800x480.py" in hmi_runner, (
+    "HMI-master orchestrator must compile both 800x480 model targets"
+)
+assert "tracking.hmi_path" in hmi_runner, (
+    "official HMI must be selected by the orchestrator"
 )
 
 # Historical 6.0.0 is a ground-truth, same-source, distinct-device precedent.

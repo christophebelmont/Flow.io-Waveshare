@@ -48,6 +48,13 @@ jobs:
         run: python scripts/tests/test_nextion_os_parity.py
       - name: Compile nxwright HMI/TFT for all three models and compare real previews
         run: pio run -e nextion
+      - name: Validate HMI authority and publication policy
+        run: python nextion/scripts/test_hmi_reference_policy.py
+      - name: Validate manifest stability
+        run: python scripts/tests/test_manifest_stability.py
+      - name: Validate native macOS second build is a no-op
+        if: runner.os == 'macOS'
+        run: python nextion/scripts/test_nextion_macos_noop.py
       - name: Inspect produced HMI/TFT and collect nxwright PNG previews
         run: python scripts/verify_nextion_os_parity.py collect --os ${{ matrix.os }} --output .pio/nextion-os-parity
       - name: Upload built artifacts metadata and real screenshots

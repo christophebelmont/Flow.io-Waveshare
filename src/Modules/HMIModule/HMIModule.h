@@ -23,6 +23,7 @@
 #include "Modules/Network/HmiUdpServerModule/HmiUdpServerModule.h"
 
 struct BoardSpec;
+struct PoolOperatingConfiguration;
 
 class HMIModule : public Module {
 public:
@@ -249,7 +250,7 @@ private:
     bool restoreConfigContext_(uint32_t token);
     void refreshHomeBindings_();
     bool resolveIoRuntimeIndex_(IoId ioId, uint8_t& outIndex) const;
-    bool readPoolLogicModeFlags_(bool& autoMode, bool& winterMode, bool& phAutoMode, bool& orpAutoMode) const;
+    bool readPoolOperatingConfiguration_(PoolOperatingConfiguration& config) const;
     bool readPidSetpoints_(float& phSetpoint, float& orpSetpoint) const;
     bool readPoolDeviceActualOn_(uint8_t slot, bool& on) const;
     bool isAlarmActive_(AlarmId id) const;

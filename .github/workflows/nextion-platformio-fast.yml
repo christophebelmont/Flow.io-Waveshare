@@ -2,7 +2,7 @@ name: Nextion PlatformIO native-only targets (no ESP32)
 on:
   workflow_dispatch:
   push:
-    branches: [dev]
+    branches: [dev, feature/nextion-remote-display-integration]
     paths:
       - '.github/workflows/nextion-platformio-fast.yml'
       - 'platformio.ini'
@@ -29,6 +29,15 @@ jobs:
         run: python -m pip install platformio
       - name: List targets registered under env:nextion
         run: pio run -e nextion --list-targets
+      - name: Record existing firmware binaries before Nextion-only export
+        run: |
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          before = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+                    for p in Path("binary").glob("*.bin")}
+          Path("/tmp/nextion-before-firmware-bins.json").write_text(json.dumps(before))
+          PY
       - name: Execute quick Nextion manifest target without compilation
         run: pio run -e nextion -t manifest
       - name: Validate TFT copied and manifest regenerated exactly
@@ -41,7 +50,10 @@ jobs:
           release = Path("nextion/releases/7.0.0") / name
           exported = Path("binary") / name
           manifest = json.loads(Path("binary/manifest.json").read_text(encoding="utf-8"))
-          entries = manifest["artifacts"]["nextion"]
+          # Archived V6 TFTs may coexist in the manifest. Validate the
+          # three V7 model-specific artifacts, not every historical release.
+          entries = [e for e in manifest["artifacts"]["nextion"]
+                     if e.get("version") == "7.0.0"]
           assert len(entries) == 3, entries
           by_model = {e["display_compatibility"]: e for e in entries}
           assert set(by_model) == {"NX4832K035_011", "NX8048P050_011", "NX8048P070_011"}
@@ -64,8 +76,14 @@ jobs:
           assert entry["display_compatibility"] == "NX4832K035_011"
           assert entry["version"] == "7.0.0"
           assert entry["route"] == "/fwupdate/nextion"
-          assert not any(Path("binary").glob("*.bin"))
+          before = json.loads(Path("/tmp/nextion-before-firmware-bins.json").read_text())
+          after = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+                   for p in Path("binary").glob("*.bin")}
+          assert before == after, "manifest-only mode modified an ESP32 firmware binary"
           print("PASS: native PlatformIO manifest-only target; ESP32/SPIFFS untouched.")
           PY
-      - name: Verify tracked repo untouched
-        run: git diff --exit-code
+      - name: Verify manifest-only mode did not rewrite HMI or nxwright sources
+        run: |
+          # Explicit -t manifest is allowed to update manifest build_date.
+          git diff --exit-code -- nextion/tests nextion/releases
+          git diff --exit-code -- 'binary/*.tft'

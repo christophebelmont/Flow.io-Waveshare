@@ -12,6 +12,7 @@
 #include "Core/EventBus/EventPayloads.h"
 #include "Core/AlarmIds.h"
 #include "Core/Generated/RuntimeUiAlarmText_Generated.h"
+#include "Core/Hmi/HmiHomeModeDetails.h"
 #include "Core/SystemLimits.h"
 #include "Core/Values/DataValueView.h"
 #include "Domain/Pool/PoolIds.h"
@@ -192,13 +193,6 @@ static const char* const kDayNamesFr[] = {
     "Jeudi",
     "Vendredi",
     "Samedi",
-};
-
-struct PoolLogicModeFlags {
-    bool autoMode = false;
-    bool winterMode = false;
-    bool phAutoMode = false;
-    bool orpAutoMode = false;
 };
 
 static uint16_t gaugePercentFromSetpoint_(float value, float setpoint)
@@ -1180,20 +1174,15 @@ void HMIModule::refreshHomeBindings_()
          (unsigned)poolLevelRuntimeIndex_);
 }
 
-bool HMIModule::readPoolLogicModeFlags_(bool& autoMode,
-                                        bool& winterMode,
-                                        bool& phAutoMode,
-                                        bool& orpAutoMode) const
+bool HMIModule::readPoolOperatingConfiguration_(PoolOperatingConfiguration& config) const
 {
-    autoMode = winterMode = phAutoMode = orpAutoMode = false;
+    config = {};
     const auto* service = services_ ? services_->get<PoolConfigurationService>(ServiceId::PoolConfiguration) : nullptr;
-    PoolOperatingConfiguration config;
     if (!service || !service->getOperatingConfiguration ||
-        !service->getOperatingConfiguration(service->ctx, &config)) return false;
-    autoMode = config.filtrationAutoMode;
-    winterMode = poolFrostProtection(config.operatingMode);
-    phAutoMode = config.phAutoMode;
-    orpAutoMode = config.orpAutoMode;
+        !service->getOperatingConfiguration(service->ctx, &config)) {
+        config = {};
+        return false;
+    }
     return true;
 }
 
@@ -1263,7 +1252,7 @@ bool HMIModule::isWaterLevelLow_() const
 uint32_t HMIModule::buildHomeStateBits_() const
 {
     uint32_t bits = 0U;
-    PoolLogicModeFlags modes{};
+    PoolOperatingConfiguration modes{};
 
     if (dsSvc_ && dsSvc_->store) {
         PoolDeviceRuntimeStateEntry state{};
@@ -1299,11 +1288,19 @@ uint32_t HMIModule::buildHomeStateBits_() const
         }
     }
 
-    (void)readPoolLogicModeFlags_(modes.autoMode, modes.winterMode, modes.phAutoMode, modes.orpAutoMode);
-    if (modes.autoMode) bits |= (1UL << HMI_HOME_STATE_AUTO_MODE);
+    (void)readPoolOperatingConfiguration_(modes);
+    if (modes.filtrationAutoMode) bits |= (1UL << HMI_HOME_STATE_AUTO_MODE);
     if (modes.phAutoMode) bits |= (1UL << HMI_HOME_STATE_PH_AUTO_MODE);
     if (modes.orpAutoMode) bits |= (1UL << HMI_HOME_STATE_ORP_AUTO_MODE);
-    if (modes.winterMode) bits |= (1UL << HMI_HOME_STATE_WINTER_MODE);
+    if (poolFrostProtection(modes.operatingMode)) bits |= (1UL << HMI_HOME_STATE_WINTER_MODE);
+
+    if (modes.available) bits |= hmiHomePhCorrectionBits(modes.phCorrection);
+    const auto* service = services_ ? services_->get<PoolConfigurationService>(ServiceId::PoolConfiguration) : nullptr;
+    PoolCharacteristics characteristics;
+    if (service && service->getCharacteristics &&
+        service->getCharacteristics(service->ctx, &characteristics) && characteristics.available) {
+        bits |= hmiHomeDisinfectionBits(characteristics.disinfectionMethod);
+    }
     return bits;
 }
 
@@ -1870,11 +1867,11 @@ void HMIModule::applyLedMask_(bool force)
     if (!ensureFrontLedPanelReady_()) return;
     if (!frontLedPanel_.isEnabled() && !frontLedPanel_.setEnabled(true)) return;
 
-    PoolLogicModeFlags modes{};
+    PoolOperatingConfiguration modes{};
     const bool wifiConnected = wifiSvc_ &&
                                wifiSvc_->isConnected &&
                                wifiSvc_->isConnected(wifiSvc_->ctx);
-    (void)readPoolLogicModeFlags_(modes.autoMode, modes.winterMode, modes.phAutoMode, modes.orpAutoMode);
+    (void)readPoolOperatingConfiguration_(modes);
     const bool waterLevelLow = isWaterLevelLow_();
     const bool psiAlarm = isAlarmActive_(AlarmId::PoolPsiLow) || isAlarmActive_(AlarmId::PoolPsiHigh);
     const bool phTankLowAlarm = isAlarmActive_(AlarmId::PoolPhTankLow);
@@ -1905,8 +1902,8 @@ void HMIModule::applyLedMask_(bool force)
         // Page 2:
         // LED3=automatic regulation, LED4=winter mode, LED5=PSI alarm,
         // LED6=water level alarm, LED7/LED8 unused.
-        if (modes.autoMode) mask |= (uint8_t)(1U << kLedBitModeA);
-        if (modes.winterMode) mask |= (uint8_t)(1U << kLedBitModeB);
+        if (modes.filtrationAutoMode) mask |= (uint8_t)(1U << kLedBitModeA);
+        if (poolFrostProtection(modes.operatingMode)) mask |= (uint8_t)(1U << kLedBitModeB);
         if (psiAlarm) mask |= (uint8_t)(1U << kLedBitAlarmA);
         if (waterLevelLow) mask |= (uint8_t)(1U << kLedBitAlarmB);
     }
@@ -2446,7 +2443,6 @@ void HMIModule::reportCommandError_(const char* operation, const char* reply)
 bool HMIModule::executeHmiCommand_(HmiCommandId command, uint8_t value)
 {
     bool current = false;
-    PoolLogicModeFlags modes{};
 
     switch (command) {
         case HmiCommandId::HomeSyncRequest:
@@ -2492,10 +2488,8 @@ bool HMIModule::executeHmiCommand_(HmiCommandId command, uint8_t value)
             return executeCommandBool_("poollogic.filtration.write", !current);
 
         case HmiCommandId::HomeOperatingModeCycle: {
-            const auto* service = services_ ? services_->get<PoolConfigurationService>(ServiceId::PoolConfiguration) : nullptr;
             PoolOperatingConfiguration config;
-            if (!service || !service->getOperatingConfiguration ||
-                !service->getOperatingConfiguration(service->ctx, &config)) return false;
+            if (!readPoolOperatingConfiguration_(config)) return false;
             const auto next = static_cast<PoolOperatingMode>((uint8_t(config.operatingMode) + 1U) % 3U);
             return executePoolOperatingMode_(next);
         }

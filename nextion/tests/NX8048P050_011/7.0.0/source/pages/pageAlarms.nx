@@ -1,6 +1,5 @@
 on pageAlarms.load:
   // Empty rows are hidden; the native six-row picture is only a fallback asset.
-  vis tBckGround,0
   vis tV0,0
   vis tV1,0
   vis tV2,0

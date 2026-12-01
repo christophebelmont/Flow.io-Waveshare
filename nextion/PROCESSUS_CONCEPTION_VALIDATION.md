@@ -4,26 +4,62 @@
 
 **Règle bloquante : ne rien committer ni pousser sur `dev`, et ne pas annoncer « terminé », tant que le build des modifications et la comparaison des vrais PNG à la référence approuvée ne sont pas effectués avec succès.** Les tests pré-commit se font sur la copie de travail ou une branche de test, avant le commit, et non au moyen de commits successifs sur `dev`.
 
-## Synchronisation obligatoire entre Nextion Editor et les sources nxwright
+## Référence unique : le HMI officiel
 
-**Nextion Editor reste autorisé pour concevoir et modifier visuellement les HMI.** Les sources textuelles `nxwright` restent la référence reproductible versionnée du pipeline, mais **un HMI enregistré puis commité par l'utilisateur dans Nextion Editor ne doit jamais être ignoré au profit de sources textuelles plus anciennes**. Le dernier état validé et commité des modifications utilisateur doit être préservé indépendamment de l'outil employé.
+**Règle normative à partir de cette refonte : le HMI versionné dans
+`nextion/releases/7.0.0/` est la seule référence de conception.** Les
+sources nxwright et les fichiers TFT sont ses dérivés vérifiables.
+La procédure détaillée est dans [`HMI_REFERENCE.md`](HMI_REFERENCE.md).
 
-Avant **toute** modification Nextion par ChatGPT, un script ou un contributeur :
+**Modifications via Nextion Editor :** enregistrer le HMI officiel puis
+exécuter `pio run -e nextion`. Le pipeline l'extrait avec la version épinglée
+de nxwright, en vérifie la reconstruction, simule toutes les pages et compile
+les TFT. Après validation, il synchronise les sources nxwright à partir du
+HMI, puis publie les TFT et le manifeste. Il ne régénère aucune image native
+au moyen des renderers Python durant une compilation normale.
 
-1. Vérifier la branche et le SHA courant ; examiner le dernier HMI commité **et** les sources `nextion/tests/<MODELE>/<VERSION>/source/`, leur historique Git et leurs éventuelles différences. Ne pas déduire la provenance d'une simple date de fichier, ni considérer automatiquement que les deux représentations sont synchronisées.
-2. Si le HMI a été modifié dans Nextion Editor depuis la dernière synchronisation, partir de **ce HMI exact** : effectuer `nxwright extract` (version épinglée) dans un **répertoire temporaire**, jamais directement sur la source canonique. Sauvegarder les sources existantes et comparer l'extraction aux fichiers `.nx`, `.toml`, images et polices suivis par Git.
-3. Contrôler particulièrement les pages, les identifiants et l'ordre des composants, les propriétés visibles/tactiles, les événements `.down/.up`, commandes `printh`, timers, variables, images et polices. Réconcilier puis reporter **toutes les modifications validées de l'Editor** dans la source textuelle avant d'appliquer les nouvelles demandes. Une réextraction peut normaliser des détails : inspecter les différences, ne jamais recopier aveuglément tout le répertoire.
-4. Si les sources textuelles ont également reçu des changements indépendants, ou si l'origine des différences est incertaine, **ne choisir aucun côté automatiquement** : conserver les deux versions, produire un diff lisible, résoudre explicitement les conflits et bloquer toute réécriture destructrice ou publication en attendant.
-5. Pour le HMI commun 800 × 480, réconcilier dans l'unique source `nextion/tests/NX8048P050_011/7.0.0/source/` puis reconstruire **les deux TFT 5″/7″** avec leurs identifiants internes distincts. Aucune duplication de la source ni renommage de TFT n'est accepté.
-6. Après synchronisation : `nxwright check/build/compile/tft-read`, réextraction du HMI construit, simulations et inspection visuelle des PNG de toutes les pages touchées face à la référence approuvée, tests de géométrie/tactile, Pillow, compatibilité UART/UDP et tests matériels lorsque disponibles. Les règles pré-commit de ce document restent applicables sans exception.
+**Modifications ChatGPT ou scripts :** commencer par
+`python nextion/scripts/hmi_reference.py prepare --model <MODELE>` pour
+extraire le HMI de référence. Ne modifier **que**
+`.pio/nextion-hmi-edit/<MODELE>/source/` et appeler ensuite
+`python nextion/scripts/hmi_reference.py apply --model <MODELE>`.
+Cette procédure vérifie l'absence de changement concurrent du HMI,
+reconstruit le **nouveau HMI**, vérifie l'aller-retour et compile les
+TFT depuis la décomposition du nouveau HMI. Les scripts renderers peuvent
+être appliqués explicitement à cette copie mais ne disposent d'aucune
+autorité supérieure au HMI officiel.
 
-**Règle de priorité :** le dernier travail utilisateur validé et commité doit être conservé ; le pipeline reste basé sur les sources textuelles **une fois leur synchronisation prouvée**. Un HMI plus récent n'autorise pas à éliminer des modifications textuelles indépendantes. Ne jamais annoncer une synchronisation réussie sans comparaison et vérification réelles.
+**Aucun serveur ni démon local.** La commande standard reste
+`pio run -e nextion`, avec conservation du cache lorsqu'aucun contenu
+n'a changé. Un vrai conflit sur des sources modifiées indépendamment est
+bloquant : on repart d'un nouveau `prepare` afin de préserver les éditions
+existantes au lieu de choisir silencieusement un côté.
 
-### Contrôle préalable dans les commandes de compilation
+**Une seule famille HMI 800×480** est conservée pour les 5″ et 7″,
+mais leurs TFT sont compilés et validés indépendamment, avec leurs
+identifiants matériels natifs. Le 3,5″ conserve son HMI spécifique.
 
-Les commandes `pio run -e nextion` (compilation 3,5″ et export des trois TFT), `pio run -e nextion -t manifest` (réexport) et `python nextion/scripts/build_nextion_800x480.py --build` (deux TFT 5″/7″) exécutent `nextion/scripts/check_editor_sync.py` **avant toute écriture ou réutilisation de cache**. Ce garde-fou lit l'historique Git du HMI canonique 3,5″ et du HMI commun 5″/7″, détecte les HMI suivis mais modifiés localement ou commités après leurs sources nxwright et **arrête** l'opération avec les chemins et révisions à réconcilier. Il ne modifie aucun fichier et ne choisit jamais automatiquement un côté.
+Après réussite de la validation locale (extraction des HMI officiels, contrôle
+sans perte avec nxwright, simulations, compilation des trois TFT et vérification
+du manifeste), la commande `pio run -e nextion` effectue automatiquement
+le commit/push des seuls artefacts Nextion autorisés vers la branche courante.
+En cas d'erreur de validation, aucune publication n'est effectuée. Une erreur
+de réseau GitHub laisse le commit validé localement pour une prochaine tentative.
+Les jobs GitHub Actions en lecture seule n'exécutent pas cette publication.
 
-Ce contrôle Git est une **détection de provenance**, pas une preuve d'équivalence binaire ou sémantique du HMI et des sources : les modifications divergentes dans le même commit, les historiques Git incomplets et les différences introduites par des outils nécessitent toujours l'extraction temporaire `nxwright`, l'examen manuel du diff et les contrôles visuels décrits ci-dessus. Il ne remplace ni la compilation des deux TFT 800 × 480, ni les vérifications PNG, ni les essais physiques.
+## Wi-Fi monochrome commun 5″/7″ (30/11/2026)
+
+- `pageHome` conserve son emplacement `(430,6,38,40)` et ses cinq niveaux RSSI :
+  déconnecté, point actif, puis un, deux ou trois arcs actifs.
+- `picture-0014.png` est un atlas RGBA transparent de 190 × 40 pixels. Les segments
+  actifs sont blancs ; les segments inactifs sont gris à environ 44 % d'opacité.
+  La source commune et le générateur servent aux deux modèles P-series.
+- Avant de dessiner le nouveau niveau, restaurer la découpe du fond à cet
+  emplacement pour effacer les anciens arcs et éviter l'accumulation d'alpha.
+- Exécuter `test_nextion_800x480_wifi.py` sur la source et sur le HMI reconstruit
+  puis réextrait : transparence, nombre d'arcs, niveaux montants/descendants,
+  rafraîchissements répétés et retour sur Home. Les bits RSSI 16..18, les
+  identifiants des composants et les messages UART/UDP restent inchangés.
 
 ## Outil de référence obligatoire : `nxwright`
 

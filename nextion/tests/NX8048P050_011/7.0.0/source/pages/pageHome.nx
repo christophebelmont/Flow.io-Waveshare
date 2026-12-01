@@ -1,5 +1,9 @@
 on pageHome.load:
   tsw btElectro,0
+  // Configuration indicators: their appearance is driven by Flow.io state.
+  tsw btWaterTemp,0
+  btWaterTemp.val=1
+  tsw btFiltAuto,0
   printh 23 02 50 00
   printh 23 03 60 03 00
   tsw btAlarms,0
@@ -25,20 +29,17 @@ on tmDateTime.timer:
 on tmUpdateGauge.timer:
   click bUpdateGauge,1
 
-on btAuto.down:
+on btWaterTemp.down:
   printh 23 03 60 0A 01
 
-on btAutoORP.down:
-  printh 23 03 60 0B 01
-
-on btAutoPH.down:
-  printh 23 03 60 0C 01
+on btWaterTemp.up:
+  // Restore the reported state after the native dual-state touch toggle.
+  // Flow.io will publish the new mode if the command succeeds.
+  vaPrevStates.val=-1
+  click bUpdateBt,1
 
 on btRobot.down:
   printh 23 03 60 0F 01
-
-on btWinter.down:
-  printh 23 03 60 0D 01
 
 on btLight.down:
   printh 23 03 60 0E 01
@@ -104,26 +105,60 @@ on bUpdateBt.down:
     sys1=sys1/4
     sys1=sys1%2
     btCHLPump.val=sys1
-    // bit 3
+    // Legacy mode bits are unchanged for 035. Labels live only in 050/070.
     sys1=globals.vaStates.val
     sys1=sys1/8
     sys1=sys1%2
-    btAuto.val=sys1
-    // bit 4
-    sys1=globals.vaStates.val
-    sys1=sys1/16
-    sys1=sys1%2
-    btAutoPH.val=sys1
-    // bit 5
-    sys1=globals.vaStates.val
-    sys1=sys1/32
-    sys1=sys1%2
-    btAutoORP.val=sys1
-    // bit 6
-    sys1=globals.vaStates.val
-    sys1=sys1/64
-    sys1=sys1%2
-    btWinter.val=sys1
+    //btWaterTemp.val=sys1
+    //btAuto.txt="Off"
+    //btAutoORP.val=0
+    // btAutoORP.txt="Off"
+    //btAutoPH.val=0
+    //btAutoPH.txt="Off"
+    if(sys1==1)
+    {
+      sys1=globals.vaStates.val/64
+      sys1=sys1%2
+      if(sys1==1)
+      {
+        //btAuto.txt="Hiver"
+      }else
+      {
+        //btAuto.txt="Auto"
+        // Configured treatment, bits 19..20: Off, Chlore, Electro, Oxygene.
+        // Do not use legacy bit 5: it describes chlorine regulation only.
+        sys1=globals.vaStates.val/524288
+        sys1=sys1%4
+        if(sys1>0)
+        {
+          // btAutoORP.val=1
+          if(sys1==1)
+          {
+            // btAutoORP.txt="Chlore"
+          }else if(sys1==2)
+          {
+            //   btAutoORP.txt="Electro"
+          }else
+          {
+            // Oxygene with accent: UTF-8 font bytes C3 A8 in ISO-8859-15 app.
+            // Preserve the same encoded literal as the original Editor label.
+            //   btAutoORP.txt="OxygÃšne"
+          }
+        }
+        // Configured pH correction, bits 21..22: Off, pH-, pH+; 3 reserved.
+        sys1=globals.vaStates.val/2097152
+        sys1=sys1%4
+        if(sys1==1)
+        {
+          //   btAutoPH.val=1
+          //    btAutoPH.txt="pH-"
+        }else if(sys1==2)
+        {
+          //   btAutoPH.val=1
+          //   btAutoPH.txt="pH+"
+        }
+      }
+    }
     // Real ESP32 Wi-Fi RSSI level: Home state bits 16..18, 0..4.
     // Picture #14 holds five transparent monochrome states for both 5/7 inch.
     // Legacy bits 7 and 8 remain available without overriding real RSSI.
@@ -134,10 +169,10 @@ on bUpdateBt.down:
     {
       sys0=0
     }
-    sys1=sys0*38
+    sys1=sys0*40
     // Restore the wallpaper so falling RSSI clears previously white arcs.
-    xpic 430,6,38,40,430,6,@pic(picture-0000)
-    xpic 430,6,38,40,sys1,0,@pic(picture-0014)
+    xpic 430,6,40,40,430,6,@pic(picture-0000)
+    xpic 430,6,40,40,sys1,0,@pic(picture-0014)
     // bit 9
     sys1=globals.vaStates.val
     sys1=sys1/512
