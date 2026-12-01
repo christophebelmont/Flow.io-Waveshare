@@ -13185,7 +13185,7 @@
       flowCfgPathLabel.textContent = cleanPath ? (sourceLabel + ' / ' + flowCfgTitreDepuisChemin(cleanPath)) : sourceLabel;
       flowCfgPathLabel.setAttribute('aria-label', cleanPath ? (tr('config.branch', 'Branche') + ' ' + cleanPath) : sourceLabel);
       flowCfgApplyBtn.textContent = tr('config.apply', 'Appliquer');
-      if (flowCfgResetBtn) flowCfgResetBtn.hidden = !/^io\/input\/a(?:0[0-9]|1[0-6])$/i.test(String(cfgStorePathFromDisplayPath(cleanPath) || ''));
+      if (flowCfgResetBtn) flowCfgResetBtn.hidden = !/^io\/input\/a(?:0[0-9]|1[0-9]|20)$/i.test(String(cfgStorePathFromDisplayPath(cleanPath) || ''));
 
       if (!cleanPath) {
         flowCfgPathMeta.textContent = childCount > 0
@@ -17979,7 +17979,7 @@
 
     async function resetFlowCfgAnalogInput() {
       const current = String(cfgStorePathFromDisplayPath(currentCfgTreePath()) || '');
-      const match = current.match(/^io\/input\/a(0[0-9]|1[0-6])$/i);
+      const match = current.match(/^io\/input\/a(0[0-9]|1[0-9]|20)$/i);
       if (!match || flowCfgLocalApplyBusyDepth > 0) return;
       const slot = Number(match[1]);
       if (!window.confirm('Restaurer toutes les valeurs d\'usine de a' + match[1] +
