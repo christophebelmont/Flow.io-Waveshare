@@ -108,7 +108,11 @@ class WebSondePresentationTests(unittest.TestCase):
         self.assertIn("Math.ceil(bottom + bottomPadding)", UI)
         self.assertIn("grid.style.setProperty('--sonde-card-width'", UI)
         self.assertIn("grid.style.setProperty('--sonde-card-height'", UI)
-        self.assertIn("requestAnimationFrame(() => sizePoolSondeCards(grid));", UI)
+        self.assertIn("requestAnimationFrame(() => {", UI)
+        self.assertIn("sizePoolSondeCards(grid);", UI)
+        self.assertIn("observePoolSondeGrid(grid);", UI)
+        self.assertIn("activeSondeGridObserver.disconnect();", UI)
+        self.assertIn("entry.target.style.removeProperty('--sonde-card-height');", UI)
         self.assertIn("white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;", CSS)
         self.assertIn("max-width:100%;white-space:nowrap;", CSS)
 
