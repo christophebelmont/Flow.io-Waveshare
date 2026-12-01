@@ -13186,9 +13186,12 @@
       flowCfgPathLabel.textContent = cleanPath ? (sourceLabel + ' / ' + flowCfgTitreDepuisChemin(cleanPath)) : sourceLabel;
       flowCfgPathLabel.setAttribute('aria-label', cleanPath ? (tr('config.branch', 'Branche') + ' ' + cleanPath) : sourceLabel);
       flowCfgApplyBtn.textContent = tr('config.apply', 'Appliquer');
-      if (flowCfgResetBtn) flowCfgResetBtn.hidden =
-        !/^io\/input\/(?:a(?:0[0-9]|1[0-9]|2[0-3])|i(?:0[0-9]|1[0-4]))$/i.test(
-          String(cfgStorePathFromDisplayPath(cleanPath) || ''));
+      if (flowCfgResetBtn) {
+        const pathToCheck = String(cfgStorePathFromDisplayPath(cleanPath) || cleanPath);
+        flowCfgResetBtn.hidden =
+          !/^io\/input\/(?:a(?:0[0-9]|1[0-9]|2[0-3])|i(?:0[0-9]|1[0-5]))$/i.test(pathToCheck) &&
+          !/^io\/input\/(?:analog\/a(?:0[0-9]|1[0-9]|2[0-3])|digital\/i(?:0[0-9]|1[0-5]))$/i.test(cleanPath);
+      }
 
       if (!cleanPath) {
         flowCfgPathMeta.textContent = childCount > 0
@@ -17995,33 +17998,50 @@
     }
 
     async function resetFlowCfgInput() {
-      const current = String(cfgStorePathFromDisplayPath(currentCfgTreePath()) || '');
-      const match = current.match(/^io\/input\/([ai])(0[0-9]|1[0-9]|2[0-3])$/i);
-      if (!match || flowCfgLocalApplyBusyDepth > 0) return;
-      const type = match[1].toLowerCase();
-      const slot = Number(match[2]);
-      if ((type === 'i' && slot > 14) || (type === 'a' && slot > 23)) return;
-      const label = type + match[2];
-      if (!window.confirm('Restaurer toutes les valeurs d\'usine de ' + label +
+      // Parse the visible leaf directly: do not depend on asynchronously
+      // loaded aliases. Native confirmation runs synchronously on the click.
+      const display = nettoyerNomFlowCfg(currentCfgTreePath());
+      const match = display.match(/^io\/input\/(?:analog\/)?a(0[0-9]|1[0-9]|2[0-3])$/i) ||
+                    display.match(/^io\/input\/(?:digital\/)?i(0[0-9]|1[0-5])$/i);
+      if (!match) {
+        if (flowCfgStatus) flowCfgStatus.textContent =
+          'Reset impossible : sélectionnez une entrée analogique ou digitale.';
+        return;
+      }
+      const isAnalog = /(?:^|\/)a\d{2}$/i.test(display);
+      const slot = Number(match[1]);
+      const label = (isAnalog ? 'a' : 'i') + match[1];
+      if (flowCfgLocalApplyBusyDepth > 0) {
+        if (flowCfgStatus) flowCfgStatus.textContent =
+          'Une application de configuration est déjà en cours.';
+        return;
+      }
+      if (!window.confirm('Restaurer les valeurs d\'usine de ' + label +
                           ' ? Les réglages personnalisés de cette entrée seront remplacés.')) return;
+      const moduleName = 'io/input/' + label;
       setFlowCfgLocalApplyBusy(true, 'Réinitialisation de ' + label + '...');
       try {
         const body = new URLSearchParams();
         body.set('slot', String(slot));
-        const response = await fetch('/api/flowcfg/' +
-          (type === 'a' ? 'analog' : 'digital') + '/reset', {
+        const response = await fetchWithBusyRetry('/api/flowcfg/' +
+          (isAnalog ? 'analog' : 'digital') + '/reset', {
           method: 'POST',
           headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
           body: body.toString()
         });
         const payload = await response.json().catch(() => ({}));
-        if (!response.ok || payload.ok !== true) throw new Error('Reset refusé');
+        if (!response.ok || payload.ok !== true) {
+          const code = payload && payload.err && payload.err.code;
+          throw new Error(code || 'Reset refusé (HTTP ' + response.status + ')');
+        }
         clearCfgTreeNodeTextNameCache();
-        await chargerFlowCfgModule(current);
+        await chargerFlowCfgModule(moduleName);
         renderFlowCfgTree();
-        flowCfgStatus.textContent = label + ' réinitialisée aux valeurs d\'usine.';
+        if (flowCfgStatus) flowCfgStatus.textContent =
+          label + ' : valeurs d\'usine restaurées.';
       } catch (error) {
-        flowCfgStatus.textContent = 'Réinitialisation échouée : ' + error;
+        if (flowCfgStatus) flowCfgStatus.textContent =
+          'Reset de ' + label + ' échoué : ' + String(error);
       } finally {
         setFlowCfgLocalApplyBusy(false);
       }
@@ -18029,7 +18049,10 @@
 
     function initConfigBindings() {
       bindClickAction(flowCfgRefreshBtn, () => ensureFlowCfgLoaded(true));
-      bindClickAction(flowCfgResetBtn, () => resetFlowCfgInput());
+      // Do not defer the native confirmation through runAsyncTaskSafely().
+      if (flowCfgResetBtn) {
+        flowCfgResetBtn.addEventListener('click', () => { void resetFlowCfgInput(); });
+      }
       bindClickAction(flowCfgApplyBtn, () => appliquerPrimaryCfg());
       bindClickAction(flowCfgExportBtn, () => exportFlowCfgBackup());
       bindClickAction(flowCfgImportBtn, () => {
