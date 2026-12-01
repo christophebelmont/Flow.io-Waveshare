@@ -7390,7 +7390,11 @@
     function ioSummarySlotLabel(row) {
       const kind = ioSummaryText(row && row.io_slot, '');
       const idx = Number(row && row.io_slot_index);
+      const prefixes = { analog_in: 'a', digital_in: 'i', digital_out: 'd' };
       if (!kind) return '-';
+      if (Number.isInteger(idx) && idx >= 0 && Object.prototype.hasOwnProperty.call(prefixes, kind)) {
+        return prefixes[kind] + String(idx).padStart(2, '0');
+      }
       return Number.isFinite(idx) ? (kind + ' #' + idx) : kind;
     }
 
