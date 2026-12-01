@@ -1063,10 +1063,20 @@ void WifiProvisioningModule::handleLightPortalClient_()
     }
 
     size_t contentLen = 0U;
+    // A custom same-origin browser header prevents unsolicited HTML-form
+    // submissions from changing the pairing token. This is not a substitute
+    // for HTTP authentication on an untrusted or public network.
+    bool tokenUpdateHeader = false;
     portalNextionFilename_[0] = '\0';
     while (readHeaderLine_(client, portalBody_, sizeof(portalBody_))) {
         if (portalBody_[0] == '\0') {
             break;
+        }
+        static constexpr char TokenWriteHeader[] = "X-Flowio-Token-Update:";
+        if (strncasecmp(portalBody_, TokenWriteHeader, sizeof(TokenWriteHeader) - 1U) == 0) {
+            const char* value = portalBody_ + sizeof(TokenWriteHeader) - 1U;
+            while (*value == ' ' || *value == '\t') ++value;
+            tokenUpdateHeader = value[0] == '1' && value[1] == '\0';
         }
         if (strncasecmp(portalBody_, "X-Flowio-TFT-Name:", 18) == 0) {
             const char* value = portalBody_ + 18;
@@ -1082,6 +1092,18 @@ void WifiProvisioningModule::handleLightPortalClient_()
 
     portalBody_[0] = '\0';
     if (strcmp(portalMethod_, "POST") == 0) {
+        if (strcmp(portalPath_, "/api/fcd/udp/token") == 0) {
+            if (!tokenUpdateHeader) {
+                sendJson_(client, "403 Forbidden", "{\"ok\":false,\"error\":\"token_update_header_required\"}");
+            } else if (contentLen == 0U || !readRequestBody_(client, contentLen, portalBody_, sizeof(portalBody_))) {
+                sendJson_(client, "400 Bad Request", "{\"ok\":false,\"error\":\"invalid_token_request\"}");
+            } else {
+                saveUdpToken_(client, portalBody_);
+            }
+            client.clear();
+            client.stop();
+            return;
+        }
         if (strcmp(portalPath_, "/api/system/firmware/pull") == 0) {
             handleFirmwarePull_(client, contentLen);
             client.clear();
@@ -1162,6 +1184,12 @@ bool WifiProvisioningModule::handleLightPortalRequest_(WiFiClient& client,
         sendWebMetaJson_(client);
         return true;
     }
+#if defined(FLOW_PROFILE_FLOW_CONNECT_DISPLAY)
+    if ((isGet || isHead) && strcmp(path, "/api/fcd/udp/token") == 0) {
+        sendUdpTokenStatusJson_(client);
+        return true;
+    }
+#endif
 #if defined(FLOW_PROFILE_FLOW_CONNECT_DISPLAY)
     if ((isGet || isHead) && strcmp(path, "/api/logs") == 0) {
         sendWebLogs_(client, query);
@@ -2061,6 +2089,82 @@ void WifiProvisioningModule::sendWifiConfigJson_(WiFiClient& client)
               (n > 0 && (size_t)n < sizeof(out))
                   ? out
                   : "{\"ok\":false,\"err\":{\"code\":\"Failed\",\"where\":\"wifi.config.get\"}}");
+}
+
+void WifiProvisioningModule::sendUdpTokenStatusJson_(WiFiClient& client)
+{
+    // Do not leak credentials through an HTTP GET. Decode the ConfigStore
+    // value privately and return only whether a token is configured.
+    if (!cfgStore_) {
+        sendJson_(client, "503 Service Unavailable",
+                  "{\"ok\":false,\"error\":\"config_store_unavailable\"}");
+        return;
+    }
+    char values[112]{};
+    StaticJsonDocument<128> doc;
+    if (!cfgStore_->toJsonModule("fcd/udp", values, sizeof(values), nullptr, false) ||
+        deserializeJson(doc, values) || !doc.is<JsonObjectConst>()) {
+        sendJson_(client, "503 Service Unavailable",
+                  "{\"ok\":false,\"error\":\"udp_token_unavailable\"}");
+        return;
+    }
+    const char* token = doc["token"] | "";
+    sendJson_(client, "200 OK",
+              token[0] ? "{\"ok\":true,\"configured\":true}"
+                       : "{\"ok\":true,\"configured\":false}");
+}
+
+void WifiProvisioningModule::saveUdpToken_(WiFiClient& client, const char* body)
+{
+    if (!cfgStore_ || !body) {
+        sendJson_(client, "503 Service Unavailable",
+                  "{\"ok\":false,\"error\":\"config_store_unavailable\"}");
+        return;
+    }
+
+    char token[33]{};
+    char clearText[4]{};
+    const bool clear = getQueryParam_(body, "clear", clearText, sizeof(clearText)) &&
+                       strcmp(clearText, "1") == 0;
+    if (!clear && (!getQueryParam_(body, "token", token, sizeof(token)) ||
+                   token[0] == '\0')) {
+        sendJson_(client, "400 Bad Request",
+                  "{\"ok\":false,\"error\":\"token_required_or_explicit_clear\"}");
+        return;
+    }
+
+    // ASCII printable characters only; no embedded control bytes, no silent
+    // overflow/truncation. Flow.io must use the exact same 1..32 bytes.
+    for (const unsigned char* p = reinterpret_cast<const unsigned char*>(token); *p; ++p) {
+        if (*p < 0x20U || *p > 0x7eU) {
+            sendJson_(client, "400 Bad Request",
+                      "{\"ok\":false,\"error\":\"invalid_token_characters\"}");
+            return;
+        }
+    }
+
+    char escaped[67]{};
+    if (!jsonEscape_(token, escaped, sizeof(escaped))) {
+        sendJson_(client, "400 Bad Request",
+                  "{\"ok\":false,\"error\":\"invalid_token_encoding\"}");
+        return;
+    }
+    char patch[112]{};
+    const int n = snprintf(patch, sizeof(patch),
+                           "{\"fcd/udp\":{\"token\":\"%s\"}}", escaped);
+    if (n <= 0 || (size_t)n >= sizeof(patch) || !cfgStore_->applyJson(patch)) {
+        sendJson_(client, "500 Internal Server Error",
+                  "{\"ok\":false,\"error\":\"udp_token_save_failed\"}");
+        return;
+    }
+    // A fresh boot requires a new authenticated Hello and cannot leave the
+    // previous UDP pairing alive after the credential was changed.
+    schedulePortalReboot_(1500U);
+    LOGI("Flow Connect Display UDP pairing token updated (configured=%u)",
+         token[0] ? 1U : 0U);
+    sendJson_(client, "200 OK",
+              token[0] ? "{\"ok\":true,\"configured\":true,\"reboot_scheduled\":true}"
+                       : "{\"ok\":true,\"configured\":false,\"reboot_scheduled\":true}");
 }
 
 void WifiProvisioningModule::sendApStatusJson_(WiFiClient& client)
