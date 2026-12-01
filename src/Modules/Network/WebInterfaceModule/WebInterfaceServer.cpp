@@ -2499,6 +2499,12 @@ bool webValidateSensorPresentation_(const char* json, const RuntimeUiId* ids, si
     return webValidatePresentationEntries_(doc.as<JsonArrayConst>(), ids, count);
 }
 
+bool webValidatePresentationConfigText_(const char* json)
+{
+    return json && strlen(json) < 3072U &&
+        webValidateSensorPresentation_(json, nullptr, 0U);
+}
+
 // The independent Web selection is a compact comma-separated list of RuntimeUiIds.
 // '-' denotes a deliberately empty list; a missing NVS key triggers a one-time TFT copy.
 bool webParseSensorSelection_(const char* csv, RuntimeUiId* ids, size_t capacity, size_t& count)
@@ -5525,6 +5531,7 @@ void WebInterfaceModule::init(ConfigStore& cfg, ServiceRegistry& services)
     webSensorPresentationVar_.value = webSensorPresentation_;
     webSensorPresentationVar_.persistence = ConfigPersistence::Persistent;
     webSensorPresentationVar_.size = sizeof(webSensorPresentation_);
+    webSensorPresentationVar_.validateText = webValidatePresentationConfigText_;
     cfg.registerVar(webSensorPresentationVar_);
 
     services_ = &services;
