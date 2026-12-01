@@ -63,13 +63,8 @@ private:
         bool ledsEnabled = true;
         bool waveshareLedEnabled =
             true;
-        bool nextionEnabled = true;
         IoId nextionMotionIoId =
             ioIdFromSlot(digitalInputSlot(PoolInputSlots::Pir));
-        // Both HMI outputs are enabled by default; boot-time physical
-        // detection chooses ONE transport (local UART first, otherwise UDP).
-        // Existing NVS preferences still override these defaults.
-        bool remoteUdpEnabled = true;
         bool veniceEnabled = false;
         int32_t veniceTxGpio = -1;
     } cfgData_{};
@@ -82,17 +77,16 @@ private:
         NVS_KEY(NvsKeys::Hmi::WaveshareLedEnabled), "waveshare_enabled", "hmi/leds",
         ConfigType::Bool, &cfgData_.waveshareLedEnabled, ConfigPersistence::Persistent, 0
     };
-    ConfigVariable<bool,0> nextionEnabledVar_{
-        NVS_KEY(NvsKeys::Hmi::NextionEnabled), "enabled", "hmi/nextion",
-        ConfigType::Bool, &cfgData_.nextionEnabled, ConfigPersistence::Persistent, 0
+    // Informational only: updated once when the boot transport is selected.
+    // No NVS key, no persistence, and API writes are rejected.
+    char transportText_[8] = "none";
+    ConfigVariable<char,0> transportVar_{
+        nullptr, "transport", "hmi/nextion",
+        ConfigType::CharArray, transportText_, ConfigPersistence::Runtime, sizeof(transportText_)
     };
     ConfigVariable<IoId,0> nextionMotionIoIdVar_{
         NVS_KEY(NvsKeys::Hmi::NextionMotionIoId), "motion_io_id", "hmi/nextion",
         ConfigType::UInt16, &cfgData_.nextionMotionIoId, ConfigPersistence::Persistent, 0
-    };
-    ConfigVariable<bool,0> remoteUdpEnabledVar_{
-        NVS_KEY(NvsKeys::Hmi::FlowConnectUdpEnabled), "enabled", "hmi/nextion_udp",
-        ConfigType::Bool, &cfgData_.remoteUdpEnabled, ConfigPersistence::Persistent, 0
     };
     ConfigVariable<bool,0> veniceEnabledVar_{
         NVS_KEY(NvsKeys::Hmi::VeniceEnabled), "enabled", "hmi/venice",
