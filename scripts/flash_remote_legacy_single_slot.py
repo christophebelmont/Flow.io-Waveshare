@@ -32,7 +32,9 @@ def legacy_partition_layout(table: bytes) -> bool:
     partitions = {}
     for offset in range(0, len(table) - ENTRY.size + 1, ENTRY.size):
         magic, kind, subtype, start, size, name, _flags = ENTRY.unpack_from(table, offset)
-        if magic == 0xFFFF:
+        # Partition generators may append an MD5 entry (magic 0xEBEB)
+        # before the erased 0xFFFF terminator.
+        if magic in (0xFFFF, 0xEBEB):
             break
         if magic != 0x50AA:
             return False
