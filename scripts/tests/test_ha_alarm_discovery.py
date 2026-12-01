@@ -157,6 +157,8 @@ bool mqttReady(const TestDataStore&) { return true; }
 void setHaVendor(TestDataStore&, const char*) {}
 void setHaDeviceId(TestDataStore&, const char*) {}
 class HAModule { public:
+    // The alarm fixture tests current discovery, not migration tombstones.
+    static constexpr uint8_t LegacyNextionDiscoveryCount = 0;
     bool oneShotCompleted_ = false, startupReady_ = true;
     struct { bool enabled = true; const char* vendor = "test";
              const char* discoveryPrefix = "homeassistant"; } cfgData_;
@@ -178,6 +180,7 @@ class HAModule { public:
         return formatChecked(out, len, "fio_%s", suffix);
     }
     bool buildEntityMessage_(uint16_t, MqttBuildContext&) { return true; }
+    bool buildLegacyNextionTombstone_(uint16_t, MqttBuildContext&) { return false; }
     bool publishDiscovery(const char*, const char*, MqttBuildContext&);
     MqttBuildResult buildMessage_(uint16_t, MqttBuildContext&);
 };
