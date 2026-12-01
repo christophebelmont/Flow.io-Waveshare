@@ -2020,7 +2020,7 @@ select.runtime-setpoint-input { width: auto; max-width: 120px; text-align: left;
   box-sizing:border-box;
   min-height:0;
   height:var(--sonde-card-height,auto);
-  padding:12px 12px 12px 23px;
+  padding:8px 8px 8px 18px;
   overflow:visible;
   align-content:initial;
   border:1px solid var(--border);
@@ -2028,9 +2028,9 @@ select.runtime-setpoint-input { width: auto; max-width: 120px; text-align: left;
 .dash-domain .status-sonde-slot::before{
   content:"";
   position:absolute;
-  left:6px;top:11px;bottom:11px;
-  width:12px;
-  border-left:5px solid var(--sonde-color,var(--primary));
+  left:4px;top:7px;bottom:7px;
+  width:10px;
+  border-left:4px solid var(--sonde-color,var(--primary));
   border-radius:100% 0 0 100%;
   pointer-events:none;
 }
@@ -2046,7 +2046,7 @@ select.runtime-setpoint-input { width: auto; max-width: 120px; text-align: left;
 .dash-domain .status-sonde-slot.is-value{display:flex;align-items:center;}
 .dash-domain .status-sonde-slot.is-value .status-sonde-slot-head{
   display:flex;flex-direction:row;align-items:center;justify-content:space-between;
-  gap:8px;width:100%;min-width:0;flex-wrap:wrap;
+  gap:5px;width:100%;min-width:0;flex-wrap:wrap;
 }
 .dash-domain .status-sonde-slot.is-value .status-sonde-slot-title{
   flex:1 1 auto;min-width:0;font-size:13px;
@@ -2055,7 +2055,7 @@ select.runtime-setpoint-input { width: auto; max-width: 120px; text-align: left;
   flex:0 0 auto;max-width:100%;white-space:nowrap;
 }
 .dash-domain .status-sonde-slot.is-bar{
-  display:flex;flex-direction:column;justify-content:center;gap:12px;
+  display:flex;flex-direction:column;justify-content:center;gap:8px;
 }
 .dash-domain .status-sonde-slot.is-bar .status-sonde-slot-head{gap:6px;}
 .dash-domain .status-sonde-slot.is-bar .status-sonde-slot-range{flex:0 0 7px;}
@@ -2063,14 +2063,14 @@ select.runtime-setpoint-input { width: auto; max-width: 120px; text-align: left;
   display:block;min-height:0;justify-items:unset;
 }
 .dash-domain .status-sonde-slot.is-dial .status-sonde-slot-head{
-  position:absolute;z-index:1;left:23px;right:12px;top:65px;
+  position:absolute;z-index:1;left:18px;right:8px;top:51px;
   width:auto;display:flex;flex-direction:column;align-items:center;
   gap:2px;min-width:0;text-align:center;pointer-events:none;
 }
 .dash-domain .status-sonde-slot.is-dial .status-sonde-slot-title{font-size:13px;}
 .dash-domain .status-sonde-slot.is-dial .status-sonde-slot-value{font-size:20px;}
 .dash-domain .status-sonde-slot.is-dial .status-sonde-slot-dial{
-  position:relative;width:min(100%,150px);margin:0 auto;
+  position:relative;width:min(100%,140px);margin:0 auto;
 }
 .dash-domain .status-sonde-slot.is-dial .status-sonde-slot-dial svg{width:100%;height:auto;}
 .dash-domain .status-sonde-slot.is-dial .status-sonde-slot-dial-ends{
@@ -2096,4 +2096,18 @@ select.runtime-setpoint-input { width: auto; max-width: 120px; text-align: left;
 }
 .dash-domain .status-sonde-slot.is-bar .status-sonde-slot-head{
   flex-wrap:wrap;
+}
+
+/* Denser Sondes section only: smaller outer frame, tight gutters and
+   fixed-size grid tracks (1fr previously stretched every tile). */
+.dash-panel-sondes{padding:12px;}
+.dash-panel-sondes .dash-domain .dashboard-measure-card-head{
+  margin-bottom:8px;
+}
+.dash-col .dash-domain .status-sonde-slot-grid,
+.dash-domain .status-sonde-slot-grid{
+  grid-template-columns:repeat(auto-fill,min(100%,var(--sonde-card-width,178px)));
+  gap:6px;
+  justify-content:start;
+  align-content:start;
 }
