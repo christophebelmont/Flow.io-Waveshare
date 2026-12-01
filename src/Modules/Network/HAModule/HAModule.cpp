@@ -1347,6 +1347,13 @@ void HAModule::init(ConfigStore& cfg, ServiceRegistry& services)
         "rt/nextion/transport", "{{ value }}", "diagnostic",
         "mdi:monitor-share", nullptr, false, nullptr, true
     };
+    // Single diagnostic entity for the HMI application running on whichever
+    // Nextion was selected at boot. An unknown/offline version is unavailable.
+    const HASensorEntry nextionFirmwareVersion = {
+        "hmi", "nextion_firmware_version", "Version firmware Nextion",
+        "rt/nextion/firmware_version", "{{ value }}", "diagnostic",
+        "mdi:monitor", nullptr, false, kPeerAvailability, true
+    };
     const HASensorEntry remoteIp = {
         "hmi", "remotedisplay_ip", "RemoteDisplay IP",
         "rt/remotedisplay/ip", "{{ value }}", "diagnostic",
@@ -1368,6 +1375,7 @@ void HAModule::init(ConfigStore& cfg, ServiceRegistry& services)
         "connectivity", "diagnostic", "mdi:lan-connect"
     };
     if (!addSensorEntry(nextionTransport) ||
+        !addSensorEntry(nextionFirmwareVersion) ||
         !addSensorEntry(remoteIp) || !addSensorEntry(remoteFirmware) ||
         !addSensorEntry(remoteNextionVersion) ||
         !addBinarySensorEntry(remoteConnected)) {
