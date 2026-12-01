@@ -228,6 +228,7 @@ void ConfigStore::registerVar(ConfigVariable<T, H>& var)
     m.persistence = var.persistence;
     m.valuePtr    = (void*)var.value;
     m.validateText = var.validateText;
+    m.readOnly = var.readOnly;
     m.size        = var.size;
     m.moduleId    = var.moduleId;
     m.localBranchId = var.localBranchId;
@@ -245,7 +246,7 @@ template<typename T, size_t H>
 bool ConfigStore::set(ConfigVariable<T, H>& var, const T& value)
 {
     MutationGuard mutation(mutationMutex_);
-    if (!var.value || !validateCandidate(ConfigCandidate(var.value, &value))) return false;
+    if (var.readOnly || !var.value || !validateCandidate(ConfigCandidate(var.value, &value))) return false;
 
     bool changed = false;
     T oldValue{};
@@ -333,7 +334,7 @@ template<size_t H>
 bool ConfigStore::set(ConfigVariable<char, H>& var, const char* str)
 {
     MutationGuard mutation(mutationMutex_);
-    if (!var.value || !str || var.size == 0) return false;
+    if (var.readOnly || !var.value || !str || var.size == 0) return false;
     if (var.validateText && (strlen(str) >= var.size || !var.validateText(str))) return false;
     if (!validateCandidate(ConfigCandidate(var.value, str))) return false;
 
