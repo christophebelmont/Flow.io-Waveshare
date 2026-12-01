@@ -15,11 +15,6 @@
       "label_t": "cfgdocs.hmi.leds.waveshare_enabled.label",
       "help_t": "cfgdocs.hmi.leds.waveshare_enabled.help"
     },
-    "hmi/nextion/enabled": {
-      "type": "Bool",
-      "label_t": "cfgdocs.hmi.nextion.enabled.label",
-      "help_t": "cfgdocs.hmi.nextion.enabled.help"
-    },
     "hmi/nextion/motion_io_id": {
       "type": "UInt16",
       "label_t": "cfgdocs.hmi.nextion.motion_io_id.label",
@@ -35,6 +30,11 @@
       "type": "Int32",
       "label_t": "cfgdocs.hmi.venice.tx_gpio.label",
       "help_t": "cfgdocs.hmi.venice.tx_gpio.help"
+    },
+    "hmi/nextion/transport": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.hmi.nextion.transport.label",
+      "help_t": "cfgdocs.hmi.nextion.transport.help"
     }
   }
 }
