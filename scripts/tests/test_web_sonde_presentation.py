@@ -95,18 +95,18 @@ class WebSondePresentationTests(unittest.TestCase):
         self.assertNotIn("height:160px;", CSS)
         self.assertIn(".dash-domain .status-sonde-slot::before{", CSS)
         self.assertIn("border-left:4px solid var(--sonde-color,var(--primary));", CSS)
-        self.assertIn("position:absolute;z-index:1;left:15px;right:6px;top:36px;", CSS)
+        self.assertIn("position:absolute;z-index:1;left:15px;right:6px;top:32px;", CSS)
         self.assertIn("color:#111;", CSS)
         self.assertIn("background:var(--sonde-color,var(--primary));", CSS)
         self.assertIn("stroke:var(--sonde-color,var(--primary));", CSS)
 
-    def test_dial_svg_does_not_reserve_blank_top(self):
-        # The old 0..105 SVG viewBox reserved ~15 units over the arc.
-        # The arc starts at y=20 with 5 units of stroke radius; cropping at
-        # y=12 preserves the full colored track and reduces card height.
-        self.assertIn("svg.setAttribute('viewBox', '0 12 160 93');", UI)
+    def test_dial_keeps_arc_geometry_but_removes_blank_top(self):
+        # Keep the original SVG viewBox and path: no crop, zoom or deformation.
+        # The wrapper moves up by exactly the empty top inset (12px at 128px).
+        self.assertIn("svg.setAttribute('viewBox', '0 0 160 105');", UI)
         self.assertIn("const d = 'M 15 85 A 65 65 0 0 1 145 85';", UI)
-        self.assertNotIn("svg.setAttribute('viewBox', '0 0 160 105');", UI)
+        self.assertNotIn("svg.setAttribute('viewBox', '0 12 160 93');", UI)
+        self.assertIn("position:relative;width:min(100%,128px);margin:-12px auto 0;", CSS)
 
     def test_intrinsic_sizing_prevents_truncated_sensor_labels(self):
         self.assertIn("function sizePoolSondeCards(grid) {", UI)
