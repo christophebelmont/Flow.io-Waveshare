@@ -97,7 +97,7 @@ assert 'LOGI("Flow Connect Display UDP pairing token updated' in post_block
 assert '"%s", token' not in post_block, "never log the plaintext token"
 assert 'void sendUdpTokenStatusJson_' in HEADER
 assert 'void saveUdpToken_' in HEADER
-assert '(("light.html", "kLightHtml")' in ASSETS
+assert '("light.html", "kLightHtml")' in ASSETS
 
 if shutil.which("node"):
     subprocess.run(["node", "--check", str(REMOTE / "data/webinterface/light.js")],
