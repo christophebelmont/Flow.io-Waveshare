@@ -33,6 +33,13 @@ branches = {
     item["display"]: sorted(set(item["children"]))
     for item in web_meta["cfg_tree_virtual_branches"]
 }
+# Regression: all 16 digital inputs must be visible to Web and every Nextion.
+expected_digital = [f"i{i:02d}" for i in range(16)]
+assert branches["io/input/digital"] == expected_digital, branches["io/input/digital"]
+for i in range(16):
+    display = f"io/input/digital/i{i:02d}"
+    store = f"io/input/i{i:02d}"
+    assert (display, store) in aliases, (display, store)
 header = (ROOT / "src/Modules/HMIModule/ConfigMenuPaths.h").read_text(encoding="utf-8")
 assert '#include "ConfigMenuPaths_Generated.h"' in header
 assert 'static constexpr Alias kAliases[]' not in header, "manual alias list returned"
