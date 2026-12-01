@@ -41,6 +41,10 @@ on btWaterTemp.up:
 on btRobot.down:
   printh 23 03 60 0F 01
 
+on btRobot.up:
+  vaPrevStates.val=-1
+  click bUpdateBt,1
+
 on btLight.down:
   printh 23 03 60 0E 01
 
@@ -68,8 +72,16 @@ on btPump.up:
 on btPHPump.down:
   printh 23 03 60 07 01
 
+on btPHPump.up:
+  vaPrevStates.val=-1
+  click bUpdateBt,1
+
 on btCHLPump.down:
   printh 23 03 60 08 01
+
+on btCHLPump.up:
+  vaPrevStates.val=-1
+  click bUpdateBt,1
 
 on btFill.down:
   //if(bt6.val==1)
