@@ -8380,8 +8380,147 @@
             available: !!(slot && slot.available)
           };
         })
-        .filter((slot) => Number.isInteger(slot.slot) && slot.slot >= 0 && slot.slot < 10)
+        .filter((slot) => Number.isInteger(slot.slot) && slot.slot >= 0 && slot.slot < 32)
         .sort((a, b) => a.slot - b.slot);
+    }
+
+    // Only the Web dashboard uses hmi/web/sondes. The TFT keeps its own slots.
+    async function openWebSondeManagementDialog(trigger) {
+      const dialog = document.createElement('dialog');
+      dialog.className = 'runtime-action-dialog web-sonde-management-dialog';
+      const heading = document.createElement('h2');
+      heading.textContent = tr('dashboard.sondes.manageTitle', 'Gérer les sondes du tableau de bord');
+      const description = document.createElement('p');
+      description.textContent = tr('dashboard.sondes.manageDescription',
+        'Choisissez les mesures affichées sur cette page Web. Le TFT conserve sa propre sélection.');
+      const count = document.createElement('p');
+      count.className = 'web-sonde-management-count';
+      count.textContent = tr('dashboard.sondes.loading', 'Chargement des sondes…');
+      const list = document.createElement('div');
+      list.className = 'web-sonde-management-grid';
+      const feedback = document.createElement('p');
+      feedback.className = 'runtime-action-dialog-feedback';
+      feedback.setAttribute('role', 'status');
+      const actions = document.createElement('div');
+      actions.className = 'web-sonde-management-actions';
+      const selectAll = document.createElement('button');
+      selectAll.type = 'button';
+      selectAll.className = 'secondary';
+      selectAll.textContent = tr('dashboard.sondes.selectAll', 'Tout sélectionner');
+      const selectNone = document.createElement('button');
+      selectNone.type = 'button';
+      selectNone.className = 'secondary';
+      selectNone.textContent = tr('dashboard.sondes.selectNone', 'Tout désélectionner');
+      const close = document.createElement('button');
+      close.type = 'button';
+      close.className = 'secondary';
+      close.textContent = tr('action.close', 'Fermer');
+      const save = document.createElement('button');
+      save.type = 'button';
+      save.className = 'btn-primary';
+      save.textContent = tr('action.save', 'Enregistrer');
+      save.disabled = true;
+      selectAll.disabled = true;
+      selectNone.disabled = true;
+      actions.append(selectAll, selectNone, close, save);
+      dialog.append(heading, description, count, list, feedback, actions);
+      document.body.appendChild(dialog);
+      dialog.addEventListener('close', () => dialog.remove(), { once: true });
+      close.addEventListener('click', () => dialog.close());
+      dialog.showModal();
+
+      const controls = [];
+      let selectedIds = [];
+      let maxSelections = 32;
+      const refreshCount = () => {
+        const selected = controls.filter((item) => item.checkbox.checked).length;
+        count.textContent = selected + ' / ' + maxSelections +
+          ' ' + tr('dashboard.sondes.selected', 'sondes sélectionnées');
+        save.disabled = selected > maxSelections;
+        feedback.textContent = selected > maxSelections
+          ? tr('dashboard.sondes.tooMany', 'Trop de sondes sélectionnées.')
+          : '';
+      };
+      try {
+        const [settings, entries] = await Promise.all([
+          fetchOkJson('/api/runtime/web_sondes', { cache: 'no-store' },
+            'lecture des sondes Web indisponible'),
+          runtimeMeasureEntriesForDomain('sondes', false)
+        ]);
+        selectedIds = Array.isArray(settings.ids)
+          ? settings.ids.map(Number).filter((id) => Number.isInteger(id) && id > 0)
+          : [];
+        maxSelections = Number.isInteger(Number(settings.max)) ? Number(settings.max) : 32;
+        const known = new Map();
+        (entries || []).forEach((entry) => {
+          const id = Number(entry && entry.id);
+          if (!Number.isInteger(id) || id <= 0 || known.has(id)) return;
+          known.set(id, runtimeMeasureDisplayLabel(entry));
+        });
+        // Retain legacy/custom TFT selections even when absent from the current
+        // "sondes" catalogue; the user can explicitly deselect them.
+        const existingSlots = poolMeasureDomainState.sondes.sondeSlots || [];
+        selectedIds.forEach((id) => {
+          if (known.has(id)) return;
+          const slot = existingSlots.find((item) => Number(item.runtimeUiId) === id);
+          known.set(id, slot && slot.label ? slot.label : 'Runtime ID ' + id);
+        });
+        const savedSet = new Set(selectedIds);
+        known.forEach((label, id) => {
+          const row = document.createElement('label');
+          row.className = 'web-sonde-management-option';
+          const checkbox = document.createElement('input');
+          checkbox.type = 'checkbox';
+          checkbox.checked = savedSet.has(id);
+          checkbox.addEventListener('change', refreshCount);
+          const title = document.createElement('span');
+          title.textContent = String(label || 'Mesure ' + id);
+          const identifier = document.createElement('small');
+          identifier.textContent = String(id);
+          row.append(checkbox, title, identifier);
+          list.appendChild(row);
+          controls.push({ id, checkbox });
+        });
+        selectAll.disabled = false;
+        selectNone.disabled = false;
+        selectAll.addEventListener('click', () => {
+          controls.forEach((item, index) => { item.checkbox.checked = index < maxSelections; });
+          refreshCount();
+        });
+        selectNone.addEventListener('click', () => {
+          controls.forEach((item) => { item.checkbox.checked = false; });
+          refreshCount();
+        });
+        save.addEventListener('click', async () => {
+          const checked = new Set(controls.filter((item) => item.checkbox.checked).map((item) => item.id));
+          const ids = selectedIds.filter((id) => checked.has(id));
+          controls.forEach((item) => {
+            if (checked.has(item.id) && !ids.includes(item.id)) ids.push(item.id);
+          });
+          if (ids.length > maxSelections) return;
+          save.disabled = true;
+          close.disabled = true;
+          feedback.textContent = tr('dashboard.sondes.saving', 'Enregistrement…');
+          try {
+            await fetchOkJson('/api/runtime/web_sondes', createFormPostOptions({
+              ids: ids.join(',')
+            }), 'enregistrement des sondes Web impossible');
+            invalidatePoolDashboardSlots();
+            await loadPoolMeasureDomain('sondes', true);
+            dialog.close();
+          } catch (err) {
+            feedback.textContent = String(err);
+            feedback.classList.add('is-error');
+            close.disabled = false;
+            refreshCount();
+          }
+        });
+        refreshCount();
+      } catch (err) {
+        count.textContent = '';
+        feedback.textContent = String(err);
+        feedback.classList.add('is-error');
+      }
     }
 
     function poolSondeRangeFromEntry(entry) {
@@ -8476,7 +8615,7 @@
     function buildPoolSondeSlotsGrid(slots) {
       const activeSlots = Array.isArray(slots)
         ? slots.filter((slot) => slot && slot.enabled === true &&
-            Number.isInteger(Number(slot.slot)) && Number(slot.slot) >= 0 && Number(slot.slot) < 10)
+            Number.isInteger(Number(slot.slot)) && Number(slot.slot) >= 0 && Number(slot.slot) < 32)
           .sort((a, b) => Number(a.slot) - Number(b.slot))
         : [];
       const grid = document.createElement('div');
@@ -8485,7 +8624,7 @@
       if (!activeSlots.length) {
         const empty = document.createElement('p');
         empty.className = 'status-card-summary';
-        empty.textContent = tr('dashboard.sondes.noneEnabled', 'Aucune sonde activée dans TFT S3.');
+        empty.textContent = tr('dashboard.sondes.noneEnabled', 'Aucune sonde sélectionnée. Utilisez « Gérer » pour choisir les mesures.');
         grid.appendChild(empty);
         return grid;
       }
@@ -10583,7 +10722,8 @@
         }
         group.entries.push(entry);
       });
-      if (sondeSlots.length && !groups.some((group) => String(group.domainKey).toLowerCase() === 'sondes')) {
+      if ((sondeSlots.length || opts.domainKey === 'sondes') &&
+          !groups.some((group) => String(group.domainKey).toLowerCase() === 'sondes')) {
         groups.push({ name: formatRuntimeDomainLabel('sondes'), domainKey: 'sondes', groupKey: 'Sondes', entries: [] });
       }
       if (alarmSlots.length && !groups.some((group) => String(group.domainKey).toLowerCase() === 'alarm')) {
@@ -10629,6 +10769,18 @@
         card.appendChild(buildDashboardMeasureCardHeader(group.domainKey, group.name));
 
         if (isPoolSondesGroup) {
+          const actionFooter = document.createElement('div');
+          actionFooter.className = 'runtime-card-actions';
+          const manageButton = document.createElement('button');
+          manageButton.type = 'button';
+          manageButton.className = 'secondary runtime-action-dialog-trigger';
+          manageButton.textContent = tr('dashboard.action.manage', 'Gérer');
+          manageButton.setAttribute('aria-haspopup', 'dialog');
+          manageButton.addEventListener('click', () => {
+            runAsyncTaskSafely(() => openWebSondeManagementDialog(manageButton));
+          });
+          actionFooter.appendChild(manageButton);
+          card.querySelector('.dashboard-measure-card-head').appendChild(actionFooter);
           card.appendChild(buildPoolSondeSlotsGrid(sondeSlots));
           fragment.appendChild(card);
           return;
@@ -10883,6 +11035,7 @@
         return fragment;
       }
       fragment.appendChild(buildPoolMeasureCards(state.entries, state.values, {
+        domainKey: cleanDomain,
         sondeSlots: state.sondeSlots,
         alarmSlots: state.alarmSlots
       }));
