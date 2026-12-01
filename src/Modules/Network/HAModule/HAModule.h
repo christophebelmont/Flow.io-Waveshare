@@ -69,8 +69,12 @@ private:
     static constexpr uint8_t MAX_HA_NUMBERS = Limits::Ha::Capacity::MaxNumbers;
     static constexpr uint8_t MAX_HA_BUTTONS = Limits::Ha::Capacity::MaxButtons;
     static constexpr uint8_t MAX_HA_SELECTS = Limits::Ha::Capacity::MaxSelects;
+    // Four old HA object IDs require empty retained discovery messages.
+    // The cleanup entries are not real sensors and do not consume table slots.
+    static constexpr uint8_t LegacyNextionDiscoveryCount = 4;
     static constexpr uint16_t MAX_HA_ENTITIES =
-        MAX_HA_SENSORS + MAX_HA_BINARY_SENSORS + MAX_HA_SWITCHES + MAX_HA_NUMBERS + MAX_HA_BUTTONS + MAX_HA_SELECTS;
+        MAX_HA_SENSORS + MAX_HA_BINARY_SENSORS + MAX_HA_SWITCHES + MAX_HA_NUMBERS + MAX_HA_BUTTONS + MAX_HA_SELECTS +
+        LegacyNextionDiscoveryCount;
     static constexpr uint16_t HA_PENDING_WORDS = (MAX_HA_ENTITIES + 31U) / 32U;
     // Retry unavailable catalogue values in separate passes, without
     // blocking discovery of ready entities or retaining one-shot tables.
@@ -209,6 +213,7 @@ private:
     void markBootLogCaptureCompleteAfterDiscovery_();
 
     bool buildEntityMessage_(uint16_t messageId, MqttBuildContext& buildCtx);
+    bool buildLegacyNextionTombstone_(uint16_t offset, MqttBuildContext& buildCtx);
     bool resolveMqttTopicDeviceId_(char* out, size_t outLen) const;
 
     bool buildObjectId(const char* suffix, char* out, size_t outLen) const;
