@@ -260,6 +260,7 @@ const char* waveshareDigitalInputNameForLogical(uint8_t logicalIdx)
         case 12: return "MCP23017 GPA6";
         case 13: return "MCP23017 GPA1";
         case 14: return "MCP23017 GPA2";
+        case 15: return "Spare";
         default: return "DIN";
     }
 }
