@@ -230,6 +230,21 @@ static bool csvOptionIndex_(const char* csv, const char* value, uint8_t& out)
     return false;
 }
 
+// Match the Web Config Store policy: expander02 and expander03 have no
+// hardware in the Waveshare profile. Hide their menu entries on all Nextion
+// sizes without removing persistent settings or changing the HMI files.
+static bool hiddenWaveshareExpanderPath_(const char* path)
+{
+    if (!path) return false;
+    for (const char* p = path; *p; ++p) {
+        if (p != path && p[-1] != '/') continue;
+        if ((strncmp(p, "expander02", 10U) == 0 ||
+             strncmp(p, "expander03", 10U) == 0) &&
+            (p[10] == '\0' || p[10] == '/')) return true;
+    }
+    return false;
+}
+
 static bool startsWithBranch_(const char* module, const char* branch)
 {
     if (!module) return false;
@@ -348,7 +363,8 @@ bool ConfigMenuModel::back()
 
 bool ConfigMenuModel::openModule(const char* module)
 {
-    if (!module || module[0] == '\0') return false;
+    if (!module || module[0] == '\0' ||
+        hiddenWaveshareExpanderPath_(module)) return false;
     if (!cfgSvc_ || !cfgSvc_->toJsonModule) return false;
     if (!moduleExists_(module)) return false;
 
@@ -469,11 +485,15 @@ uint8_t ConfigMenuModel::collectBranchPaths_(const char* branch, BranchPath* pat
     if (HmiConfigPaths::isVirtualBranch(branch)) {
         const size_t count = HmiConfigPaths::virtualChildCount(branch);
         const uint8_t bounded = (uint8_t)((count < MaxRows) ? count : MaxRows);
+        uint8_t count = 0U;
         for (uint8_t i = 0U; i < bounded; ++i) {
-            if (!HmiConfigPaths::virtualChildAt(branch, i,
-                    paths[i].path, sizeof(paths[i].path))) return i;
+            char child[PathCapacity]{};
+            if (!HmiConfigPaths::virtualChildAt(branch, i, child, sizeof(child))) return count;
+            if (hiddenWaveshareExpanderPath_(child)) continue;
+            copyStr_(paths[count].path, sizeof(paths[count].path), child);
+            ++count;
         }
-        return bounded;
+        return count;
     }
     // Normal folders use registered modules and the generated display aliases.
     // Keep lists on heap to protect the small ESP32 HMI task stack.
@@ -481,8 +501,10 @@ uint8_t ConfigMenuModel::collectBranchPaths_(const char* branch, BranchPath* pat
     const size_t moduleCount = listSortedModules_(modules.get(), MaxModules);
     uint8_t count = 0U;
     for (size_t i = 0; i < moduleCount; ++i) {
+        if (hiddenWaveshareExpanderPath_(modules[i])) continue;
         char display[PathCapacity]{};
         if (!HmiConfigPaths::toDisplay(modules[i], display, sizeof(display))) continue;
+        if (hiddenWaveshareExpanderPath_(display)) continue;
         char child[PathCapacity]{};
         char full[PathCapacity]{};
         if (!immediateChildForBranch_(display, branch, child, sizeof(child),
@@ -698,9 +720,11 @@ const char* ConfigMenuModel::poolDeviceDisplayNameByRef_(const char* ref) const
 bool ConfigMenuModel::moduleExists_(const char* module) const
 {
     if (!module || module[0] == '\0' ||
+        hiddenWaveshareExpanderPath_(module) ||
         HmiConfigPaths::isVirtualBranch(module)) return false;
     char store[PathCapacity]{};
-    if (!HmiConfigPaths::toStore(module, store, sizeof(store))) return false;
+    if (!HmiConfigPaths::toStore(module, store, sizeof(store)) ||
+        hiddenWaveshareExpanderPath_(store)) return false;
     std::unique_ptr<const char*[]> modules(new (std::nothrow) const char*[MaxModules]{});
     const size_t moduleCount = listSortedModules_(modules.get(), MaxModules);
     for (size_t i = 0; i < moduleCount; ++i) {
@@ -711,7 +735,8 @@ bool ConfigMenuModel::moduleExists_(const char* module) const
 
 bool ConfigMenuModel::moduleHasChildren_(const char* module) const
 {
-    if (!module || module[0] == '\0') return false;
+    if (!module || module[0] == '\0' ||
+        hiddenWaveshareExpanderPath_(module)) return false;
     if (HmiConfigPaths::isVirtualBranch(module))
         return HmiConfigPaths::virtualChildCount(module) != 0U;
     std::unique_ptr<const char*[]> modules(new (std::nothrow) const char*[MaxModules]{});
