@@ -8883,7 +8883,7 @@
         return context.measureText(label).width +
           (Number.isFinite(spacing) ? Math.max(0, label.length - 1) * spacing : 0);
       };
-      let commonWidth = 170;
+      let commonWidth = 164; // Floor only; long names and values still determine the real width.
       for (const card of cards) {
         const name = card.querySelector('.status-sonde-slot-title');
         const number = card.querySelector('.status-sonde-slot-value');
