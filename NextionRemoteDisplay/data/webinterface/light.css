@@ -144,6 +144,18 @@ pre {
   border: 1px solid #E4EBF2;
   color: var(--muted);
 }
+.token-help {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+  margin: 8px 0;
+}
+.token-help strong { color: var(--text); font-weight: 650; }
+.token-reveal { display: flex; align-items: center; gap: 7px; }
+.token-reveal input { margin: 0; }
+.token-actions { align-items: center; }
+#udpTokenStatus { margin: 10px 0 12px; }
+#udpToken { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .serial-output {
   height: 60vh;
   min-height: 220px;
