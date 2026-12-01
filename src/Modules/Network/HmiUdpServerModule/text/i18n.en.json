@@ -1,7 +1,7 @@
 {
   "locale": "en",
   "translations": {
-    "cfgdocs.hmi.nextion_udp.token.help": "Token partage optionnel. Si renseigne, the Flow Connect Display doit envoyer the meme token sous forme CRC.",
-    "cfgdocs.hmi.nextion_udp.token.label": "Token Nextion UDP"
+    "cfgdocs.hmi.nextion.token.help": "Optional shared UDP pairing token. RemoteDisplay must use the same token; the stored key remains unchanged.",
+    "cfgdocs.hmi.nextion.token.label": "Token Nextion UDP"
   }
 }
