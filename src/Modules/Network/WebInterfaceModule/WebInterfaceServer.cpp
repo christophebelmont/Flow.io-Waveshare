@@ -5501,10 +5501,14 @@ void WebInterfaceModule::init(ConfigStore& cfg, ServiceRegistry& services)
 
 bool WebInterfaceModule::ensureWebSensorSelection_()
 {
+    if (webSensorSelectionReady_.load(std::memory_order_acquire)) return true;
     if (!cfgStore_) return false;
     bool stored = false;
     if (!cfgStore_->persistentKeyExists(kWebSensorSelectionNvsKey, stored)) return false;
-    if (stored) return true;
+    if (stored) {
+        webSensorSelectionReady_.store(true, std::memory_order_release);
+        return true;
+    }
 
     // First use only: copy the enabled TFT slots in their configured order.
     // The Web selection is persisted independently and never synchronises back to TFT.
@@ -5529,6 +5533,7 @@ bool WebInterfaceModule::ensureWebSensorSelection_()
     }
     if (!count) snprintf(csv, sizeof(csv), "-");
     if (!cfgStore_->set(webSensorSelectionVar_, csv)) return false;
+    webSensorSelectionReady_.store(true, std::memory_order_release);
     LOGI("Web sensor selection initialized from TFT entries=%u", (unsigned)count);
     return true;
 }
@@ -8188,6 +8193,11 @@ void WebInterfaceModule::startServer_()
         char requested[sizeof(webSensorSelection_)] = {};
         if (!copyRequestParamValue_(request, "ids", true, requested, sizeof(requested), "")) {
             request->send(400, "application/json", "{\"ok\":false,\"err\":{\"code\":\"MissingIds\"}}");
+            return;
+        }
+        const AsyncWebParameter* rawSelectionParam = request->getParam("ids", true);
+        if (!rawSelectionParam || rawSelectionParam->value().length() >= sizeof(requested)) {
+            request->send(413, "application/json", "{\"ok\":false,\"err\":{\"code\":\"SelectionTooLong\"}}");
             return;
         }
         RuntimeUiId selected[kWebDashboardMaxSensorSelections] = {};
