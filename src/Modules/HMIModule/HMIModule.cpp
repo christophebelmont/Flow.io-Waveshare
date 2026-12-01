@@ -489,9 +489,8 @@ static const ConfigMenuHint kHints[] = {
 
 void HMIModule::applyOutputConfig_()
 {
-    // Transport is selected once at boot, never by persisted local/remote
-    // switches or a transient UDP disconnect. Preserve legacy configuration
-    // keys as a master output permission for the NEXT restart.
+    // Transport is selected once at boot, never by old NVS switches or by
+    // a transient UDP disconnect. Legacy enabled keys are ignored.
     if (displayDisabledByVersion_ && driver_) {
         LOGW("HMI display deactivated: unsupported or undetected Nextion version");
         driver_ = nullptr;
@@ -516,14 +515,13 @@ void HMIModule::selectBootTransport_()
     bootTransportSelected_ = true;
 
     // Autodetection always runs; legacy NVS enable flags are ignored.
-    const bool outputAllowed = true;
     const bool uartConfigured =
         Board::SerialMap::hmiRxPin() >= 0 && Board::SerialMap::hmiTxPin() >= 0;
     const bool uartBlocked = Board::SerialMap::hmiUartBlockedByNativeUsb();
     const bool uartUsable = uartConfigured && !uartBlocked;
     bool localDetected = false;
 
-    if (outputAllowed && uartUsable) {
+    if (uartUsable) {
         // NextionDriver::begin() already probes the physical identity and
         // HMI version using bounded UART response timeouts.
         if (nextion_.begin()) {
@@ -543,7 +541,7 @@ void HMIModule::selectBootTransport_()
     }
 
     const HmiBootTransport choice =
-        selectHmiBootTransport(outputAllowed, uartUsable, localDetected);
+        selectHmiBootTransport(true, uartUsable, localDetected);
     switch (choice) {
         case HmiBootTransport::LocalUart:
             driver_ = static_cast<IHmiDriver*>(&nextion_);
@@ -564,7 +562,7 @@ void HMIModule::selectBootTransport_()
             }
             nextion_.end();
             driver_ = nullptr;
-            LOGI("HMI boot transport: disabled by both HMI output switches");
+            LOGI("HMI boot transport: none selected");
             break;
     }
 
