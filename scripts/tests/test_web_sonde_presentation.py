@@ -246,6 +246,16 @@ class WebSondePresentationTests(unittest.TestCase):
             assert.ok(grid.children[3].className.includes('is-dial'));
             assert.equal(grid.children[3].children[1].attributes['aria-valuenow'], '22.1');
             assert.equal(grid.children[3].children[1].children[0].children[1].attributes['stroke-dasharray'], '58.36 100');
+            const many = Array.from({length: 65}, (_, index) => ({
+              slot:index,enabled:true,available:true,
+              label:'Sonde ' + index,value:'42 mA',unit:'mA',
+              bgColor:'#2266ee',displayMode:index % 2 ? 'v' : 'c',
+              rangeMin:0,rangeMax:100
+            }));
+            const sixtyFour = make(many);
+            assert.equal(sixtyFour.children.length, 64);
+            assert.equal(sixtyFour.children[63].children[0].children[0].textContent, 'Sonde 63');
+            assert.ok(sixtyFour.children[63].className.includes('is-value'));
         """)
         subprocess.run(["node", "-e", program, str(APP)], cwd=ROOT, check=True,
                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
