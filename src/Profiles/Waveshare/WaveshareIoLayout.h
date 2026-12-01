@@ -189,7 +189,7 @@ inline constexpr AnalogSlotDefault kAnalogSlotDefaults[] = {
     {analogInputSlot(9), "BME688 Temperature", PortBme688Temp, 1.0f, 0.0f, 2, "\xC2\xB0""C"},
     {analogInputSlot(10), "BME688 Humidity", PortBme688Humidity, 1.0f, 0.0f, 2, "%"},
     {analogInputSlot(11), "BME688 Pressure", PortBme688Pressure, 1.0f, 0.0f, 2, "hPa"},
-    {analogInputSlot(12), "BME688 Gas", PortBme688Gas, 1.0f, 0.0f, 2, "Ohm"},
+    {analogInputSlot(12), "BME688 Gas", PortBme688Gas, 1.0f, 0.0f, 2, "kΩ"},
     {analogInputSlot(13), "BMP280 Temperature", PortBmp280Temp, 1.0f, 0.0f, 2, "\xC2\xB0""C"},
     {analogInputSlot(14), "BMP280 Pressure", PortBmp280Pressure, 1.0f, 0.0f, 2, "hPa"},
     {analogInputSlot(15), "SHT40 Temperature", PortSht40Temp, 1.0f, 0.0f, 2, "\xC2\xB0""C"},

@@ -208,7 +208,7 @@ inline constexpr RuntimeUiManifestItem kRuntimeUiManifestItems[] = {
     {2211, "sht40.humidity", "float", "%", 65535},
     {2212, "bme680.humidity", "float", "%", 65535},
     {2213, "bme680.pressure", "float", "hPa", 65535},
-    {2214, "bme680.gaz", "float", "Ohm", 65535},
+    {2214, "bme680.gaz", "float", "k\316\251", 65535},
     {32864, "v00", "double", nullptr, 96},
     {32865, "v01", "double", nullptr, 97},
     {32866, "v02", "double", nullptr, 98},

@@ -199,8 +199,8 @@
       "type": "float",
       "domain": "sondes",
       "display": "value",
-      "unit": "Ohm",
-      "decimals": 0,
+      "unit": "kΩ",
+      "decimals": 2,
       "order": 140,
       "label_t": "runtimeui.io.v14.label",
       "group_t": "runtimeui.io.v14.group"

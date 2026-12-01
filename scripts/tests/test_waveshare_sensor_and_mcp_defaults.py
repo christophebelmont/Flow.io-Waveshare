@@ -123,6 +123,50 @@ class WaveshareExpandedInputTests(unittest.TestCase):
         self.assertIn('slot.runtimeUiId == makeRuntimeUiId(ModuleId::Io, 6)', web)
         self.assertIn("savedName === 'PSI'", app)
 
+    def test_bme688_gas_published_in_kohm_without_changing_raw_driver(self):
+        layout = source("src/Profiles/Waveshare/WaveshareIoLayout.h")
+        driver = source("src/Modules/IOModule/IODrivers/Bme680Driver.cpp")
+        io = source("src/Modules/IOModule/IOModule.cpp")
+        runtime = source("src/Modules/IOModule/text/runtimeui.json")
+        generated = source("src/Core/Generated/RuntimeUiManifest_Generated.h")
+        generated_json = source("src/Core/Generated/RuntimeUiManifestJson_Generated.h")
+        web = source("src/Modules/Network/WebInterfaceModule/WebInterfaceServer.cpp")
+
+        # Hardware provides ohms and remains unchanged for existing callers.
+        self.assertIn("values_[3] = (float)bme_.gas_resistance;", driver)
+
+        # Both runtime id 2214 and analog a12 advertise kOhm.
+        self.assertIn(
+            '{analogInputSlot(12), "BME688 Gas", PortBme688Gas, '
+            '1.0f, 0.0f, 2, "kΩ"}',
+            layout)
+        self.assertIn('"key": "bme680.gaz"', runtime)
+        self.assertIn('"unit": "kΩ"', runtime)
+        self.assertIn('"decimals": 2', runtime)
+        # Generated C literals use octal-escaped UTF-8 bytes.
+        self.assertIn('{2214, "bme680.gaz", "float", "k\\316\\251", 65535}', generated)
+        # Generated JSON uses escaped Unicode inside a C++ raw string.
+        self.assertIn('"unit": "k\\u03a9"', generated_json)
+
+        # Calibrate in ohms then scale to kOhm only when the output uses
+        # that unit. Existing C0/C1 stay untouched.
+        self.assertIn('slot.def.c0 * filtered) + slot.def.c1', io)
+        self.assertIn('slot.source == IO_SRC_BME680 && slot.channel == 3U', io)
+        self.assertIn('strcmp(analogCfg_[idx].unit, "kΩ") == 0', io)
+        self.assertIn('calibrated /= 1000.0f;', io)
+        self.assertIn('sample.value / 1000.0f : sample.value', io)
+        self.assertNotIn('analogCfg_[12].c0 =', io)
+        self.assertNotIn('analogCfg_[12].c1 =', io)
+
+        # Existing devices upgrade the old factory unit before publishing.
+        self.assertIn('strcmp(analogCfg_[12].unit, "Ohm") == 0', io)
+        self.assertIn('cfg.set(configDescriptors_->analog[12].unitVar, "kΩ")', io)
+        self.assertIn('analogCfg_[12].binding.primaryPort == analogSlots_[12].def.binding.primaryPort', io)
+
+        # The Web direct dashboard uses the already-calibrated IO sample:
+        # it must not divide this value a second time.
+        self.assertIn('valueId == 14U) return waveshareReadDashboardIoBackendValue_', web)
+
     def test_analog_reset_is_scoped_and_confirmed(self):
         html = source("data/webinterface/sh.html")
         js = source("data/webinterface/app.js")
