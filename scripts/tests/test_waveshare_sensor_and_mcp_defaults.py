@@ -23,11 +23,55 @@ class WaveshareExpandedInputTests(unittest.TestCase):
         board = source("src/Board/WaveshareBoard.h")
         self.assertIn("kWaveshareESP32S3IoCapacity{24, 16, 16, 24, 16, 16}", board)
         self.assertIn("for (uint8_t logicalIdx = 8U; logicalIdx < Limits::Io::MaxDigitalInputs; ++logicalIdx)", assembly)
-        for channel in (0, 3, 4, 5, 6, 1, 2):
-            self.assertIn(f"FlowIoLayout::PortMcpInGpa{channel};", assembly)
-        self.assertIn('case 13: return "MCP23017 GPA1";', assembly)
-        self.assertIn('case 14: return "MCP23017 GPA2";', assembly)
+        # The default port map and display labels must be ordered GPA0..GPA6.
+        port_map = assembly.split("PhysicalPortId waveshareMcpInputPort", 1)[1].split("void requireSetup", 1)[0]
+        names = assembly.split("const char* waveshareDigitalInputNameForLogical", 1)[1].split("void buildAnalogValueTemplate", 1)[0]
+        for channel in range(7):
+            self.assertIn(
+                f"case {channel}: return FlowIoLayout::PortMcpInGpa{channel};",
+                port_map,
+            )
+            self.assertIn(
+                f'case {channel + 8}: return "MCP23017 GPA{channel}";',
+                names,
+            )
         self.assertIn('case 15: return "Spare";', assembly)
+
+    def test_cablage_binding_ports_match_input_defaults(self):
+        layout = source("src/Profiles/Waveshare/WaveshareIoLayout.h")
+        server = source("src/Modules/Network/WebInterfaceModule/WebInterfaceServer.cpp")
+        js = source("data/webinterface/app.js")
+        declaration = layout.split("inline constexpr IOBindingPortSpec kBindingPorts[]", 1)[1].split("};", 1)[0]
+        ports = re.findall(r"^\\s*\\{(Port\\w+),", declaration, flags=re.MULTILINE)
+        self.assertEqual(len(ports), len(set(ports)), "duplicate BindingPort definitions")
+        ordered_mcp = [f"PortMcpInGpa{i}" for i in range(7)]
+        self.assertEqual([x for x in ports if x.startswith("PortMcpInGpa")], ordered_mcp)
+        sensor_port_order = [
+            "PortIna226CurrentMa", "PortIna226BusV", "PortIna226PowerMw",
+            "PortBme688Temp", "PortBme688Humidity", "PortBme688Pressure", "PortBme688Gas",
+            "PortBmp280Temp", "PortBmp280Pressure", "PortSht40Temp", "PortSht40Humidity",
+        ]
+        positions = [ports.index(x) for x in sensor_port_order]
+        self.assertEqual(positions, sorted(positions))
+        for channel in range(7):
+            self.assertIn(
+                f'PortMcpInGpa{channel}, IO_PORT_KIND_MCP23017_INPUT, {channel},',
+                declaration,
+            )
+        self.assertIn('const IOBindingPortSpec& spec = kBindingPorts[portIndex];', server)
+        self.assertIn('binding_ports: (Array.isArray(topology && topology.binding_ports)', js)
+        self.assertIn('bindingPorts,', js)
+
+    def test_digital_reset_defaults_ordered_like_assembly(self):
+        server = source("src/Modules/Network/WebInterfaceModule/WebInterfaceServer.cpp")
+        block = server.split('server_.on("/api/flowcfg/digital/reset"', 1)[1].split('// Refresh all Home Assistant', 1)[0]
+        for channel in range(7):
+            self.assertIn(f'"MCP23017 GPA{channel}"', block)
+            self.assertIn(f'Profiles::Waveshare::IoLayout::PortMcpInGpa{channel}', block)
+        labels = [block.index(f'"MCP23017 GPA{channel}"') for channel in range(7)]
+        bindings = [block.index(f'Profiles::Waveshare::IoLayout::PortMcpInGpa{channel}') for channel in range(7)]
+        self.assertEqual(labels, sorted(labels))
+        self.assertEqual(bindings, sorted(bindings))
 
     def test_sensor_analog_defaults(self):
         layout = source("src/Profiles/Waveshare/WaveshareIoLayout.h")
