@@ -5218,8 +5218,9 @@
       return remoteOtaSha256Hex(buffer);
     }
 
-    // The original RemoteDisplay 0.7.2 cannot pull HTTP or respond to the
-    // iframe bridge. Flow.io itself briefly relays the image from its existing
+    // RemoteDisplay 0.7.1/0.7.2 cannot pull HTTP or respond to the
+    // iframe bridge. The 0.7.1 device must already use dual OTA partitions;
+    // the earliest single-slot 0.7.1 cannot update via its HTTP firmware API. Flow.io itself briefly relays the image from its existing
     // release host to the authenticated UDP peer. Firmware is first staged in
     // Flow.io PSRAM and SHA-256 verified BEFORE its legacy HTTP POST.
     // No browser file selection, no CORS, and no release-server changes.
@@ -5236,13 +5237,13 @@
             new URL(remoteDisplayOtaUrl(remoteNextionIp)).origin !== monitor.origin) {
           throw new Error('RemoteDisplay déconnecté ou manifeste modifié');
         }
-        // Keep the validated 0.7.2 migration and recover installed 0.7.3
-        // peers only BEFORE the native iframe starts a firmware upload.
+        // Support 0.7.1 devices with dual OTA slots, retain 0.7.2 migration,
+        // and recover 0.7.3+ peers only BEFORE a native firmware upload.
         // Protect against downgrades; the S3 additionally verifies SHA-256
         // and checks the authenticated UDP peer before any HTTP firmware POST.
         if (current && current !== '-' &&
             (!/^\d+\.\d+\.\d+$/.test(current) ||
-             compareFirmwareVersions(current, '0.7.2') < 0 ||
+             compareFirmwareVersions(current, '0.7.1') < 0 ||
              compareFirmwareVersions(String(release.version), current) < 0)) {
           throw new Error('Relais OTA refusé : firmware distant non reconnu ou destination plus ancienne (' + current + ')');
         }
