@@ -86,37 +86,86 @@ pages → promotion du nouveau HMI puis synchronisation des sources et du manife
 Le dossier de travail est conservé si une erreur survient. Il est supprimé
 uniquement après la validation complète.
 
-## Publication automatique sur GitHub
+## Validation locale sans publication
 
-**Chaque compilation locale réussie exécute la publication GitHub automatiquement.**
-Le HMI reste la référence : nxwright le décompose, contrôle les pages/images,
-compile les trois TFT, puis **après réussite uniquement** le système :
+Christophe a ajouté l'option `--no-publish` aux actions Python `compile`, `force`
+et `apply`. Elle permet de reconstruire les HMI/TFT et d'examiner les vraies
+simulations PNG sans commit ni push automatique ; les artefacts locaux restent
+validés et synchronisés. Par exemple :
 
-1. Vérifie les empreintes des deux HMI, des sources dérivées et des trois TFT
-   contre le manifeste OTA et les reçus de synchronisation format 3.
-2. Prépare **seulement** les deux HMI, les deux dossiers de sources nxwright,
-   leurs reçus, les trois TFT versionnés, leurs copies binary/ et le manifeste.
-3. Crée un commit Git Nextion automatique et le pousse sur
-   **origin/<branche courante>** du dépôt stephdust/Flow.io-Waveshare.
+```bash
+python nextion/scripts/hmi_reference.py apply --model NX8048P050_011 --no-publish
+```
 
-Le push n'utilise **jamais --force**, n'ajoute pas les modifications d'autres
-parties du dépôt et ne fonctionne pas lorsque origin vise le dépôt de Christophe.
-Le dépôt local doit avoir Git, un compte authentifié avec droits d'écriture
-et une branche active (par exemple dev). Sur les runners GitHub Actions,
-l'étape de push est volontairement désactivée : les jobs de test sont
-toujours en lecture seule et ne créent pas de boucle de commits.
+La commande standard `pio run -e nextion` garde sa politique de publication
+automatique sécurisée, si des artefacts Nextion ont réellement changé.
 
-**Si l'envoi échoue :** le message [NEXTION ÉCHEC] indique si la cause est
-l'authentification, le réseau, un conflit avec la branche distante,
-une identité Git absente, un TFT invalide ou une erreur nxwright.
-Les fichiers HMI/TFT validés et le commit local sont préservés.
-Le retour PlatformIO est alors un échec de **publication**, même si
-la compilation locale est passée. Après avoir corrigé la cause, exécuter
-à nouveau pio run -e nextion : le système retente le push du commit local.
+## Publication automatique sur GitHub (détection automatique)
 
-Lorsque les fichiers n'ont pas changé et que le dernier commit Nextion
-est déjà en ligne, aucun commit ni accès réseau supplémentaire n'est effectué.
-En cas de besoin d'un diagnostic Python complet, utiliser NEXTION_DEBUG=1.
+**Toute compilation locale valide d'abord les HMI, sources nxwright, TFT et
+manifeste.** La compilation fonctionne aussi pour un simple clone public,
+sans compte GitHub et sans configuration spéciale.
+
+Après validation, le script recherche des changements Nextion à publier,
+sans toucher aux autres modifications du dépôt :
+
+1. **Aucun changement ou commit Nextion en attente :** il termine
+   immédiatement, sans accès réseau, commit ni push. Les modifications
+   d'horodatage du manifeste, ainsi que les changements de firmware ESP32 ou
+   SPIFFS dans ce manifeste partagé, ne déclenchent PAS de publication Nextion.
+2. **Changements à publier :** il vérifie l'URL effective de push de `origin`,
+   puis fait un **`git push --dry-run` non interactif** vers une référence
+   temporaire *simulée*. Aucune référence distante n'est créée et le test
+   ne modifie ni l'index ni le HEAD local.
+3. **Droits non confirmés (clone en lecture seule, sans authentification,
+   connexion indisponible ou délai dépassé) :** les fichiers validés restent
+   en local, sans commit ni push automatique ; PlatformIO termine avec
+   `SUCCESS`.
+4. **Pré-vérification réussie :** seuls les deux HMI, leurs sources nxwright,
+   leurs reçus, les trois TFT natifs, leurs copies `binary/` et, seulement
+   lorsque son contenu Nextion a réellement changé, le manifeste OTA
+   sont pris en compte pour un commit automatique, puis publiés sur
+   `origin/<branche courante>` sans `--force`.
+
+Le manifeste est partagé avec ESP32 et SPIFFS : des modifications limitées à
+ces autres firmwares n'entraînent aucun commit Nextion. Lorsqu'une modification
+Nextion et une modification ESP32/SPIFFS sont simultanément présentes dans le
+même manifeste, l'auto-publication s'abstient de créer un commit mélangé :
+les fichiers sont conservés localement, en attendant une publication cohérente.
+
+Le test est non interactif (`GIT_TERMINAL_PROMPT=0`,
+`GCM_INTERACTIVE=never`, SSH sans demande de mot de passe) et limité
+à 15 secondes en cas de problème réseau. Les mécanismes de compilation et
+de publication sont identiques sur Windows, Linux et macOS.
+
+**Limite importante :** un push `--dry-run` est une indication, pas une
+garantie définitive des droits. Les règles de protection de branche, les
+changements de permissions et les courses réseau peuvent encore empêcher
+le push réel. Dans ce cas, l'échec reste explicite : le commit local et
+les fichiers validés sont conservés pour une nouvelle tentative.
+
+Le clone doit conserver une seule destination `origin` légitime sous
+`github.com/<propriétaire>/Flow.io-Waveshare` (HTTPS ou SSH) pour que la
+publication soit envisageable. Aucun autre projet n'est ciblé par la
+publication automatique.
+
+Sur GitHub Actions, aucun commit ni push automatique n'est exécuté.
+
+## Manifestes publiés et manifestes locaux
+
+Le fichier versionné `binary/manifest.json` représente le catalogue OTA
+**publié**. La compilation normale du firmware ESP32/SPIFFS (`pio run`)
+ne doit jamais l'écraser avec les empreintes des binaires construits localement.
+Son catalogue de diagnostic est généré sous
+`.pio/local-release/manifest.json` (non suivi par Git). Les binaires et
+manifestes de release locale restent disponibles comme auparavant dans
+`binary/`, notamment `release.json` et les ZIP A/B.
+
+Les builds Nextion explicites peuvent actualiser `binary/manifest.json`,
+mais uniquement les entrées Nextion : ils conservent sans modification les
+entrées ESP32 et SPIFFS publiées, même lorsqu'une compilation locale a produit
+des binaires différents. Cela évite les modifications involontaires du
+manifeste entre deux synchronisations, sans masquer les éditions HMI.
 
 ## Cas 3 — Aucun changement
 
@@ -153,3 +202,25 @@ La source d'origine n'est pas écrasée silencieusement.
 **Commandes avancées :** `pio run -e nextion -t sync` utilise le même
 processus HMI-first ; `-t force` recalcule les TFT depuis les HMI de référence
 sans prendre d'anciennes sources nxwright comme point de départ.
+
+### Empreintes identiques sous Windows, Linux et macOS
+
+Le reçu HMI format 3 calcule désormais les empreintes des scripts et des
+sources nxwright (.nx, .toml, .py) avec une normalisation limitée aux fins de
+ligne CRLF/LF. Un checkout Windows n'est ainsi plus interprété comme une
+modification indépendante du HMI, tandis que les images PNG et polices ZI
+restent comparées octet pour octet. Les chemins macOS avec espaces et caractères
+Unicode sont également couverts par un test de non-régression. Les véritables
+modifications des sources restent bloquées tant que le HMI maître n'a pas
+été préparé et validé par le processus officiel.
+
+### Branche RemoteDisplay intégrée
+
+Les compilations Waveshare seules produisent le catalogue local sous
+`.pio/local-release/manifest.json`. Les compilations Nextion ne modifient
+que les entrées Nextion du catalogue publié, et conservent aussi les entrées
+RemoteDisplay. `pio run -e all` constitue une publication explicite du
+catalogue commun et vérifie les fichiers OTA réellement exportés. Un build
+RemoteDisplay avec une release Flow.io locale complète conserve son export
+intégré existant. Ne pas servir le catalogue publié avec des binaires locaux
+reconstruits sans effectuer une publication complète.

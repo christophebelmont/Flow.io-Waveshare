@@ -128,6 +128,22 @@ def _build_all(source, target, env):
                             "-e", "nextion", "-t", "manifest"],
                            cwd=str(PROJECT_ROOT), check=True)
 
+    # Explicit aggregate build is a release operation. Rebuild the shared
+    # catalogue from the actual binaries even when the RemoteDisplay post
+    # action did not run (incremental cache hit).
+    import runpy
+    class _ReleaseEnv(dict):
+        def subst(self, key):
+            return {"$PROJECT_DIR": str(PROJECT_ROOT),
+                    "$PIOENV": "all-release"}.get(key, key)
+        def AddPostAction(self, *args, **kwargs):
+            pass
+    exports = runpy.run_path(
+        str(PROJECT_ROOT / "scripts" / "export_binaries.py"),
+        init_globals={"Import": lambda _name: None, "env": _ReleaseEnv()},
+    )
+    exports["_update_manifest"]()
+
     # A successful compilation is not sufficient if either OTA/Nextion
     # manifest is missing, stale or points to a different firmware image.
     print("[ALL] Validating both release manifests and every artifact", flush=True)

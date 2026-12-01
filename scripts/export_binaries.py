@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 import csv
 import hashlib
 import json
@@ -313,11 +313,68 @@ def _classify_artifact(software, ext, filename):
     return None
 
 
-def _update_manifest():
+def _local_manifest_path():
+    """Ignored diagnostics catalogue for an ordinary ESP32/SPIFFS build.
+
+    The checked-in binary/manifest.json is the *published* release catalogue.
+    Regenerating it whenever firmware.bin is rebuilt dirties the checkout and
+    prevents git pull even though no Nextion release was changed.
+    """
+    return _project_dir() / ".pio" / "local-release" / "manifest.json"
+
+
+def _update_manifest(*, destination=None, nextion_only=False):
+    """Update an explicit local catalogue, or a Nextion-only published release.
+
+    Normal ESP32/SPIFFS builds pass destination=_local_manifest_path() and
+    cannot rewrite the Git-tracked binary/manifest.json. An explicit Nextion
+    build may update the published catalogue, but must preserve unrelated
+    firmware/SPIFFS entries even when their local binaries differ.
+    """
     out_dir = _binary_dir()
-    now_iso = datetime.now().astimezone().isoformat(timespec="seconds")
+    published_manifest = out_dir / "manifest.json"
+    manifest_path = Path(destination) if destination is not None else published_manifest
+    manifest_path.parent.mkdir(parents=True, exist_ok=True)
+    # Seed local diagnostics with the published build dates for unchanged blobs.
+    # Subsequent local builds read their own generated catalogue instead.
+    previous_source = manifest_path if manifest_path.is_file() else published_manifest
+    previous = {}
+    try:
+        raw_previous = previous_source.read_bytes()
+    except FileNotFoundError:
+        raw_previous = None
+
+    if raw_previous is not None:
+        try:
+            candidate = json.loads(raw_previous.decode("utf-8"))
+            if (not isinstance(candidate, dict)
+                    or not isinstance(candidate.get("artifacts"), dict)
+                    or any(not isinstance(items, list)
+                           for items in candidate["artifacts"].values())):
+                raise ValueError("invalid manifest structure")
+            previous = candidate
+        except (ValueError, UnicodeDecodeError) as error:
+            # Do not let a malformed previous manifest block a valid firmware
+            # build. Save the original bytes outside tracked release outputs.
+            recovery_dir = _project_dir() / ".pio" / "manifest-recovery"
+            recovery_dir.mkdir(parents=True, exist_ok=True)
+            fingerprint = hashlib.sha256(raw_previous).hexdigest()
+            backup = recovery_dir / f"manifest-invalid-{fingerprint}.json"
+            if not backup.exists():
+                backup.write_bytes(raw_previous)
+            print(f"[export_binaries] invalid prior manifest ({error}); "
+                  f"backed up to {backup.relative_to(_project_dir())}; "
+                  "rebuilding from verified binaries")
+    previous_entries = {
+        (entry["path"], entry["sha256"]): entry
+        for entries in previous.get("artifacts", {}).values()
+        for entry in entries
+        if isinstance(entry, dict) and isinstance(entry.get("path"), str)
+        and isinstance(entry.get("sha256"), str)
+    }
+    now = datetime.now(timezone.utc)
+    now_iso = now.isoformat(timespec="seconds")
     artifacts = {}
-    newest_ts = None
 
     for path in sorted(out_dir.iterdir()):
         if not path.is_file():
@@ -331,10 +388,6 @@ def _update_manifest():
             continue
 
         stat = path.stat()
-        mtime = datetime.fromtimestamp(stat.st_mtime).astimezone()
-        mtime_iso = mtime.isoformat(timespec="seconds")
-        if newest_ts is None or stat.st_mtime > newest_ts:
-            newest_ts = stat.st_mtime
 
         software = match.group("software")
         version = match.group("version")
@@ -349,75 +402,78 @@ def _update_manifest():
 
         if "version" in spec:
             version = spec["version"]
+        digest = _sha256(path)
+        prior = previous_entries.get((path.name, digest), {})
         entry = {
             "title": software,
             "label": software,
             "version": version,
-            "build_date": mtime_iso,
+            "build_date": prior.get("build_date") or now_iso,
             "target": spec["target"],
             "path": path.name,
             "kind": spec["kind"],
             "route": spec["route"],
             "size": stat.st_size,
-            "sha256": _sha256(path),
+            "sha256": digest,
         }
         if "display_compatibility" in spec:
             entry["display_compatibility"] = spec["display_compatibility"]
         artifacts.setdefault(spec["category"], []).append(entry)
 
-    # A Flow.io/SPIFFS-only build must remain independent of RemoteDisplay.
-    # An old NextionRemoteDisplay/binary/manifest.json may survive from a
-    # previous 0.7.2 build even when binary/ contains no RemoteDisplay image.
-    # In that case do NOT advertise the stale release or fail the S3 build.
-    # The RemoteDisplay exporter validates/re-publishes the correct image when
-    # its own environment is built; the final -e all verifies both manifests.
-    remote_entries = artifacts.get("remote-display", [])
-    remote_descriptor = _project_dir() / "NextionRemoteDisplay" / "binary" / "manifest.json"
-    if remote_entries and remote_descriptor.is_file():
-        descriptor = json.loads(remote_descriptor.read_text(encoding="utf-8"))
-        fw = descriptor.get("firmware", {})
-        version = descriptor.get("version")
-        expected_name = f"FlowIO_RemoteDisplay_ESP32-{version}.bin"
-        if (descriptor.get("schema") != "flowio.remote-display.firmware.v1"
-                or not isinstance(version, str)
-                or re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version) is None
-                or not isinstance(fw, dict)
-                or fw.get("file") != expected_name
-                or not isinstance(fw.get("size"), int)
-                or not isinstance(fw.get("sha256"), str)):
-            raise RuntimeError("[export_binaries] invalid active RemoteDisplay manifest")
-        named = [entry for entry in remote_entries if entry["path"] == expected_name]
-        if not named:
-            # The S3 is built first by -e all. Keep any unrelated, older or
-            # newer .bin on disk but do not expose it as a valid OTA choice.
-            print(f"[export_binaries] RemoteDisplay {version} not yet published "
-                  f"to binary/; omit remote-display until its own build")
-            artifacts.pop("remote-display", None)
-        else:
-            current = [entry for entry in named
-                       if (entry["version"] == version
-                           and entry["size"] == fw["size"]
-                           and entry["sha256"] == fw["sha256"])]
-            if len(current) != 1:
-                # The named file exists, but does NOT match its descriptor:
-                # never silently publish corrupted or mismatched firmware.
-                raise RuntimeError(
-                    "[export_binaries] active RemoteDisplay SHA/size mismatch: "
-                    + expected_name)
-            if len(remote_entries) != 1:
-                print(f"[export_binaries] selected active RemoteDisplay {version}; "
-                      f"ignored {len(remote_entries) - 1} archived firmware version(s)")
-            artifacts["remote-display"] = current
-    elif not remote_entries:
-        # A stale standalone manifest without the shared firmware is normal
-        # on Windows, a fresh checkout, and an independent Flow.io-only build.
-        if remote_descriptor.is_file():
-            print("[export_binaries] RemoteDisplay not built yet: "
-                  "skipping stale standalone manifest (no binary/ firmware)")
-    elif len(remote_entries) > 1:
-        raise RuntimeError(
-            "[export_binaries] multiple RemoteDisplay binaries without an active "
-            "RemoteDisplay/binary/manifest.json: cannot select OTA image safely")
+    if not (nextion_only and previous.get("schema") == "flowio.firmware-manifest.v2"):
+        # A Flow.io/SPIFFS-only build must remain independent of RemoteDisplay.
+        # An old NextionRemoteDisplay/binary/manifest.json may survive from a
+        # previous 0.7.2 build even when binary/ contains no RemoteDisplay image.
+        # In that case do NOT advertise the stale release or fail the S3 build.
+        # The RemoteDisplay exporter validates/re-publishes the correct image when
+        # its own environment is built; the final -e all verifies both manifests.
+        remote_entries = artifacts.get("remote-display", [])
+        remote_descriptor = _project_dir() / "NextionRemoteDisplay" / "binary" / "manifest.json"
+        if remote_entries and remote_descriptor.is_file():
+            descriptor = json.loads(remote_descriptor.read_text(encoding="utf-8"))
+            fw = descriptor.get("firmware", {})
+            version = descriptor.get("version")
+            expected_name = f"FlowIO_RemoteDisplay_ESP32-{version}.bin"
+            if (descriptor.get("schema") != "flowio.remote-display.firmware.v1"
+                    or not isinstance(version, str)
+                    or re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version) is None
+                    or not isinstance(fw, dict)
+                    or fw.get("file") != expected_name
+                    or not isinstance(fw.get("size"), int)
+                    or not isinstance(fw.get("sha256"), str)):
+                raise RuntimeError("[export_binaries] invalid active RemoteDisplay manifest")
+            named = [entry for entry in remote_entries if entry["path"] == expected_name]
+            if not named:
+                # The S3 is built first by -e all. Keep any unrelated, older or
+                # newer .bin on disk but do not expose it as a valid OTA choice.
+                print(f"[export_binaries] RemoteDisplay {version} not yet published "
+                      f"to binary/; omit remote-display until its own build")
+                artifacts.pop("remote-display", None)
+            else:
+                current = [entry for entry in named
+                           if (entry["version"] == version
+                               and entry["size"] == fw["size"]
+                               and entry["sha256"] == fw["sha256"])]
+                if len(current) != 1:
+                    # The named file exists, but does NOT match its descriptor:
+                    # never silently publish corrupted or mismatched firmware.
+                    raise RuntimeError(
+                        "[export_binaries] active RemoteDisplay SHA/size mismatch: "
+                        + expected_name)
+                if len(remote_entries) != 1:
+                    print(f"[export_binaries] selected active RemoteDisplay {version}; "
+                          f"ignored {len(remote_entries) - 1} archived firmware version(s)")
+                artifacts["remote-display"] = current
+        elif not remote_entries:
+            # A stale standalone manifest without the shared firmware is normal
+            # on Windows, a fresh checkout, and an independent Flow.io-only build.
+            if remote_descriptor.is_file():
+                print("[export_binaries] RemoteDisplay not built yet: "
+                      "skipping stale standalone manifest (no binary/ firmware)")
+        elif len(remote_entries) > 1:
+            raise RuntimeError(
+                "[export_binaries] multiple RemoteDisplay binaries without an active "
+                "RemoteDisplay/binary/manifest.json: cannot select OTA image safely")
 
     seen_nextion = set()
     for entry in artifacts.get("nextion", []):
@@ -428,17 +484,38 @@ def _update_manifest():
             )
         seen_nextion.add(key)
 
+    if nextion_only and previous.get("schema") == "flowio.firmware-manifest.v2":
+        # binary/ is shared by Nextion and the ESP32+SPIFFS toolchain. A local
+        # firmware build may have produced new .bin bytes, but a Nextion-only
+        # compilation must never promote those uncommitted outputs into the
+        # published OTA catalogue. Keep every non-Nextion entry exactly as it
+        # was committed (including its original timestamp and SHA-256).
+        saved = previous["artifacts"]
+        new_nextion = artifacts.get("nextion", [])
+        artifacts = {
+            category: new_nextion if category == "nextion" else entries
+            for category, entries in saved.items()
+        }
+        if "nextion" not in artifacts:
+            artifacts = {"nextion": new_nextion, **artifacts}
+
+    # A checkout changes filesystem timestamps, not the identity of an artifact.
+    if (previous.get("schema") == "flowio.firmware-manifest.v2"
+            and previous.get("artifacts") == artifacts
+            and previous.get("generated_at") and previous.get("release")):
+        print("[export_binaries] manifest unchanged")
+        return
+
     manifest = {
         "schema": "flowio.firmware-manifest.v2",
         "generated_at": now_iso,
-        "release": datetime.fromtimestamp(newest_ts).strftime("%Y.%m.%d") if newest_ts is not None else datetime.now().strftime("%Y.%m.%d"),
+        "release": now.strftime("%Y.%m.%d"),
         "artifacts": artifacts,
     }
 
-    manifest_path = out_dir / "manifest.json"
-    temporary = manifest_path.with_name(manifest_path.name + ".tmp")
+    temporary = manifest_path.with_name("manifest.json.tmp")
     try:
-        temporary.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        temporary.write_bytes((json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
         temporary.replace(manifest_path)
     finally:
         temporary.unlink(missing_ok=True)
@@ -446,17 +523,17 @@ def _update_manifest():
     print(f"[export_binaries] manifest updated -> {rel_manifest}")
 
 
-def _copy_if_exists(src_path, dst_name):
+def _copy_if_exists(src_path, dst_name, *, manifest_destination=None):
     src = Path(str(src_path))
     if not src.exists():
         return
     dst = _binary_dir() / dst_name
     shutil.copy2(src, dst)
     print(f"[export_binaries] copied {src.name} -> {dst.relative_to(_project_dir())}")
-    _update_manifest()
+    _update_manifest(destination=manifest_destination)
 
 
-def _export_nextion_release():
+def _export_nextion_release(*, manifest_destination=None):
     """Export all model-specific 7.0.0 TFTs from the shared DEV release.
 
     DEV is a test branch, so the 5-inch TFT is exported while Christophe's
@@ -516,7 +593,8 @@ def _export_nextion_release():
         if _sha256(dst) != source_hash:
             raise RuntimeError(f"Nextion TFT SHA mismatch: {src.name}")
         print(f"[export_binaries] verified {src.name} -> {dst.relative_to(_project_dir())}")
-    _update_manifest()
+    _update_manifest(destination=manifest_destination,
+                     nextion_only=manifest_destination is None)
 
 
 
@@ -562,12 +640,13 @@ def _export_program_bin(source, target, env):
     fw_version = _resolve_firmware_version()
 
     if env_name == _WAVESHARE_ENV:
-        _copy_if_exists(build_dir / "firmware.bin", f"flowios3-{fw_version}.bin")
+        _copy_if_exists(build_dir / "firmware.bin", f"flowios3-{fw_version}.bin",
+                        manifest_destination=_local_manifest_path())
         _write_release_package(fw_version)
         _assert_complete_release(fw_version)
         # A standalone firmware build still needs a complete, verified
         # three-model Nextion manifest; never rebuild Nextion as a side effect.
-        _export_nextion_release()
+        _export_nextion_release(manifest_destination=_local_manifest_path())
 
 
 def _export_spiffs_bin(source, target, env):
@@ -575,7 +654,8 @@ def _export_spiffs_bin(source, target, env):
     env_name = env.subst("$PIOENV")
     fw_version = _resolve_firmware_version()
     if env_name == _WAVESHARE_ENV:
-        _copy_if_exists(build_dir / "spiffs.bin", f"flowios3-spiffs-{fw_version}.bin")
+        _copy_if_exists(build_dir / "spiffs.bin", f"flowios3-spiffs-{fw_version}.bin",
+                        manifest_destination=_local_manifest_path())
         _write_release_package(fw_version)
         return
 
