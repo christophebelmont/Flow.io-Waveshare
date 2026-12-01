@@ -31,11 +31,15 @@ class WebSondePresentationTests(unittest.TestCase):
 
     def test_presentation_is_persistent_and_validated(self):
         self.assertIn('kWebSensorPresentationNvsKey = "hmiwbprs"', WEB)
+        self.assertIn('kWebSensorPresentationBlobNvsKey = "hmiwbprb"', WEB)
+        self.assertIn('webSensorPresentationVar_.nvsKey = kWebSensorPresentationBlobNvsKey;', WEB)
+        self.assertIn('webSensorPresentationVar_.blobString = true;', WEB)
         self.assertIn('webSensorPresentationVar_.jsonName = "presentation"', WEB)
         self.assertIn('webSensorPresentationVar_.moduleName = "hmi/web/sondes"', WEB)
         self.assertIn('cfg.registerVar(webSensorPresentationVar_);', WEB)
         self.assertIn('webSensorPresentationVar_.validateText = webValidatePresentationConfigText_;', WEB)
-        self.assertIn("char webSensorPresentation_[3072]", HEADER)
+        self.assertIn("char webSensorSelection_[512]", HEADER)
+        self.assertIn("char webSensorPresentation_[12288]", HEADER)
         self.assertIn("if (entries.size() > kWebDashboardMaxSensorSelections)", WEB)
         self.assertIn("strlen(name) > 48U", WEB)
         self.assertIn("strlen(color) != 7U", WEB)
@@ -48,6 +52,36 @@ class WebSondePresentationTests(unittest.TestCase):
         self.assertIn("if (!selected) return false", WEB)
         self.assertIn("seen[i] == id", WEB)
         self.assertNotIn("char presentation[sizeof(webSensorPresentation_)]", WEB)
+
+    def test_capacity_64_end_to_end_and_tft_separation(self):
+        self.assertIn("kWebDashboardMaxSensorSelections = 64U;", WEB)
+        self.assertIn("kWaveshareDashboardSensorSlotCount = 10U;", WEB)
+        self.assertIn("RuntimeUiId selected[kWebDashboardMaxSensorSelections]", WEB)
+        self.assertIn("entries.size() > kWebDashboardMaxSensorSelections", WEB)
+        self.assertIn("webParseSensorSelection_(requested, selected, kWebDashboardMaxSensorSelections, count)", WEB)
+        self.assertIn('let maxSelections = 64;', UI)
+        self.assertIn("Number(settings.max) : 64;", UI)
+        self.assertIn("slot.slot < 64", UI)
+        self.assertIn("Number(slot.slot) < 64", UI)
+
+    def test_large_presentation_blob_persistence_and_migration(self):
+        self.assertIn("SpiRamJsonDocument doc(16384);", WEB)
+        self.assertIn("SpiRamJsonDocument presentationDoc(hasPresentation ? 16384 : 0U);", WEB)
+        self.assertIn("strlen(json) < 12288U", WEB)
+        self.assertIn("webSensorPresentationVar_.blobString = true;", WEB)
+        self.assertIn("cfgStore_->readRuntimeString(kWebSensorPresentationNvsKey,", WEB)
+        self.assertIn("cfgStore_->writeRuntimeBlob(kWebSensorPresentationBlobNvsKey,", WEB)
+        self.assertIn('kWebSensorPresentationNvsKey = "hmiwbprs"', WEB)
+        self.assertIn('kWebSensorPresentationBlobNvsKey = "hmiwbprb"', WEB)
+        # 64 distinct 5-digit ids must fit the 512-byte selection buffer.
+        ids = ','.join(str(65000 + i) for i in range(64))
+        self.assertEqual(len(ids), 383)
+        self.assertLess(len(ids), 512)
+        # Worst-case ordinary friendly names and six-field records fit.
+        rows = [[65000 + i, 'Sonde très détaillée 123456789012345', '#A1B2C3', 'c', -999.99, 999.99]
+                for i in range(64)]
+        encoded = json.dumps(rows, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
+        self.assertLess(len(encoded), 12288)
 
     def test_api_round_trip_preserves_order_and_presentation(self):
         self.assertIn('server_.on("/api/runtime/web_sondes", HTTP_GET', WEB)
