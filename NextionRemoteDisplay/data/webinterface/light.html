@@ -19,7 +19,13 @@
     </div>
   </header>
   <main>
-    <div id="status">Chargement...</div>
+    <div id="status">
+      <span id="statusMessage" role="status" aria-live="polite">Chargement...</span>
+      <button id="rebootBtn" class="secondary hidden" type="button"
+              title="Redémarrer uniquement le Remote Display">
+        <span class="reboot-icon" aria-hidden="true">⟳</span> Reboot
+      </button>
+    </div>
 
     <section class="box">
       <h2>Réseau</h2>

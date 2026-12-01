@@ -116,7 +116,8 @@ const moduleLogLevels = {
 };
 
 function status(text) {
-  $("status").textContent = text;
+  // Keep the action button mounted when status messages change.
+  $("statusMessage").textContent = text;
 }
 
 async function json(url, options) {
@@ -156,6 +157,7 @@ function applyCapabilities(meta) {
   // Only the Remote Display profile shows the Flow.io wave before its
   // "Remote Display" title; other profiles keep their current header.
   $("brandLogo").classList.toggle("hidden", !ui.isDisplay);
+  $("rebootBtn").classList.toggle("hidden", !ui.isDisplay || flowioOtaEmbedded);
   $("firmwareBox").classList.toggle("hidden", !ui.isDisplay);
   $("nextionFirmwareBox").classList.toggle("hidden", !ui.isDisplay);
   $("webSerialBox").classList.toggle("hidden", !ui.isDisplay);
@@ -382,6 +384,58 @@ async function refreshWifiScan(trigger) {
   }
 }
 
+// Reboot only the Remote Display ESP32. The existing HTTP route acknowledges
+// the request first and schedules the restart 800 ms later.
+async function rebootRemoteDisplay() {
+  const button = $("rebootBtn");
+  if (!ui.isDisplay || flowioOtaEmbedded || button.disabled) return;
+  if (!window.confirm("Redémarrer le Remote Display ?")) return;
+
+  const previousBootId = remoteBootId;
+  button.disabled = true;
+  status("Demande de redémarrage du Remote Display…");
+  try {
+    const response = await json("/api/system/reboot", { method: "POST" });
+    if (response.reboot_scheduled !== true) throw new Error("reboot_not_scheduled");
+  } catch (err) {
+    status("Redémarrage refusé ou indisponible. Réessayez.");
+    button.disabled = false;
+    return;
+  }
+
+  status("Redémarrage en cours…");
+  for (let attempt = 0; attempt < 20; attempt++) {
+    await remoteOtaSleep(attempt === 0 ? 3000 : 4000);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 3000);
+    try {
+      const response = await fetch("/api/web/meta", {
+        cache: "no-store", signal: controller.signal
+      });
+      if (!response.ok) continue;
+      const meta = await response.json();
+      const bootId = Number(meta && meta.boot_id);
+      // A HTTP 200 without a changed boot_id is not proof of a restart.
+      if (previousBootId !== null && Number.isSafeInteger(bootId) && bootId > 0 &&
+          bootId !== previousBootId) {
+        applyBrand(meta);
+        applyCapabilities(meta);
+        $("subtitle").textContent =
+          "Configuration Initiale - " + (meta.firmware_version || "flow.io");
+        status("Remote Display redémarré.");
+        button.disabled = false;
+        return;
+      }
+    } catch (_) {
+      // The ESP32 temporarily disconnects during its actual reboot.
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+  status("Redémarrage non confirmé. Vérifiez le Remote Display.");
+  button.disabled = false;
+}
+
 async function loadAll() {
   let metadataLoaded = false;
   try {
@@ -420,7 +474,7 @@ async function loadAll() {
     $("wifiEnabled").checked = !!wifi.enabled;
     $("wifiSsid").value = wifi.ssid || "";
     $("wifiPass").value = wifi.pass || "";
-    status("Pret");
+    status(""); // The reboot button replaces the unhelpful permanent "Prêt".
   } catch (err) {
     status("Erreur réseau: " + err.message);
   }
@@ -812,6 +866,7 @@ function uploadNextionFirmware() {
   });
 }
 
+$("rebootBtn").addEventListener("click", () => rebootRemoteDisplay());
 $("wifiScanBtn").addEventListener("click", () => refreshWifiScan(true));
 $("wifiSsidList").addEventListener("change", () => {
   const value = $("wifiSsidList").value;
