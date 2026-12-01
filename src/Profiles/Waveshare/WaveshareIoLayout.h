@@ -179,7 +179,7 @@ inline constexpr AnalogSlotDefault kAnalogSlotDefaults[] = {
     // {ioSlot, name, bindingPort, c0, c1, precision, unit}
     {analogInputSlot(0), "ORP", PortAdsExternal0, Calib::Orp::ExternalC0, Calib::Orp::ExternalC1, FLOW_WIRDEF_IO_A0P, "mV", PortAdsInternal0, Calib::Orp::InternalC0, Calib::Orp::InternalC1, {PortAdsInternal0, FLOW_WIRDEF_IO_A00, FLOW_WIRDEF_IO_A01}},
     {analogInputSlot(1), "pH", PortAdsExternal1, Calib::Ph::ExternalC0, Calib::Ph::ExternalC1, FLOW_WIRDEF_IO_A1P, "", PortAdsInternal1, Calib::Ph::InternalC0, Calib::Ph::InternalC1, {PortAdsInternal1, FLOW_WIRDEF_IO_A10, FLOW_WIRDEF_IO_A11}},
-    {analogInputSlot(2), "PSI", PortAdsInternal2, FLOW_WIRDEF_IO_A20, FLOW_WIRDEF_IO_A21, FLOW_WIRDEF_IO_A2P, "PSI"},
+    {analogInputSlot(2), "Water Pressure", PortAdsInternal2, FLOW_WIRDEF_IO_A20, FLOW_WIRDEF_IO_A21, FLOW_WIRDEF_IO_A2P, "bar"},
     {analogInputSlot(3), "Spare", PortAdsInternal3, FLOW_WIRDEF_IO_A30, FLOW_WIRDEF_IO_A31, FLOW_WIRDEF_IO_A3P, ""},
     {analogInputSlot(4), "Water Temperature", PortOneWireWater, FLOW_WIRDEF_IO_A40, FLOW_WIRDEF_IO_A41, FLOW_WIRDEF_IO_A4P, "\xC2\xB0""C"},
     {analogInputSlot(5), "Air Temperature", PortOneWireAir, FLOW_WIRDEF_IO_A50, FLOW_WIRDEF_IO_A51, FLOW_WIRDEF_IO_A5P, "\xC2\xB0""C"},

@@ -2598,7 +2598,7 @@
       },
       psi: {
         key: 'psi',
-        label: 'Pression PSI',
+        label: 'Pression eau (bar)',
         mode: 'two',
         poollogicKey: 'psi_io_id',
         ioSlot: 2,
@@ -8677,7 +8677,11 @@
           if (!Array.isArray(item) || (item.length !== 4 && item.length !== 6)) return;
           const selectedItem = selected.find((entry) => entry.id === Number(item[0]));
           if (!selectedItem) return;
-          selectedItem.name = String(item[1] || selectedItem.name).slice(0, 48);
+          // Correct only the saved legacy default label. Leave all other
+          // personalized sensor-card names and saved selections untouched.
+          const savedName = String(item[1] || selectedItem.name);
+          selectedItem.name = (selectedItem.id === 2206 && savedName === 'PSI'
+            ? 'Water Pressure' : savedName).slice(0, 48);
           if (isValidHexColor(item[2])) selectedItem.color = item[2];
           if (['a', 'r', 'v', 'c'].includes(item[3])) selectedItem.mode = item[3];
           if (item.length === 6 && Number.isFinite(item[4]) && Number.isFinite(item[5]) && item[5] > item[4]) {

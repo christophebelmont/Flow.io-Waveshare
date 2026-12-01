@@ -4113,6 +4113,26 @@ void IOModule::onConfigLoaded(ConfigStore& cfg, ServiceRegistry& services)
     cfgStore_ = &cfg;
     cfgSvc_ = services.get<ConfigStoreService>(ServiceId::ConfigStore);
 
+    // The historical a02 factory metadata said PSI, but its calibration and
+    // PoolLogic safety thresholds already use bar. Correct only legacy factory
+    // labels and units, without changing C0/C1 or any measured values.
+    if (ANALOG_CFG_SLOTS > 2U && analogSlots_ && configDescriptors_ &&
+        analogSlots_[2].used && analogCfg_[2].sourceValue == VALUE_INVALID) {
+        auto& pressure = analogCfg_[2];
+        const auto& factory = analogSlots_[2].def;
+        if (pressure.binding.primaryPort == factory.binding.primaryPort) {
+            if (strcmp(pressure.name, "PSI") == 0) {
+                snprintf(pressure.name, sizeof(pressure.name), "%s", factory.id);
+                if (!cfg.persistRegisteredValue(pressure.name))
+                    LOGW("Unable to persist legacy a02 Water Pressure name");
+            }
+            if (strcmp(pressure.unit, "PSI") == 0 &&
+                !cfg.set(configDescriptors_->analog[2].unitVar, "bar")) {
+                LOGW("Unable to persist legacy a02 pressure unit bar");
+            }
+        }
+    }
+
     // Adopt the new INA226 factory labels on existing devices only when the
     // stored name still matches the previous factory default. Preserve all
     // custom names, calibrations, bindings and analog slots a00..a05.

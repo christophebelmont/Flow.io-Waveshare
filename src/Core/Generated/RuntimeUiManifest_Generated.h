@@ -200,7 +200,7 @@ inline constexpr RuntimeUiManifestItem kRuntimeUiManifestItems[] = {
     {32939, "i11.state", "bool", nullptr, 171},
     {32940, "i12.state", "bool", nullptr, 172},
     {2205, "pool.water_counter", "float", "L", 65535},
-    {2206, "pool.psi", "float", "PSI", 2},
+    {2206, "pool.psi", "float", "bar", 2},
     {2207, "io.bmp280_temp", "float", "\302\260C", 65535},
     {2208, "io.bme680_temp", "float", "\302\260C", 65535},
     {2209, "bmp280.pressure", "float", "hPa", 65535},

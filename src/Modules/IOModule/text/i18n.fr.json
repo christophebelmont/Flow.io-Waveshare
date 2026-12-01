@@ -581,7 +581,7 @@
     "runtimeui.io.v05.group": "Sondes",
     "runtimeui.io.v05.label": "Volume d'eau",
     "runtimeui.io.v06.group": "Sondes",
-    "runtimeui.io.v06.label": "Pression pompe",
+    "runtimeui.io.v06.label": "Pression eau",
     "runtimeui.io.v07.group": "Sondes",
     "runtimeui.io.v07.label": "Température BMP280",
     "runtimeui.io.v08.group": "Sondes",

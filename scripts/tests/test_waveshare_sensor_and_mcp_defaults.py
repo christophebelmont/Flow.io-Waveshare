@@ -91,6 +91,38 @@ class WaveshareExpandedInputTests(unittest.TestCase):
                 layout,
             )
 
+    def test_a02_pressure_labels_are_bar_without_numeric_conversion(self):
+        layout = source("src/Profiles/Waveshare/WaveshareIoLayout.h")
+        io = source("src/Modules/IOModule/IOModule.cpp")
+        logic = source("src/Modules/PoolLogicModule/PoolLogicLifecycle.cpp")
+        header = source("src/Modules/PoolLogicModule/PoolLogicModule.h")
+        runtime = source("src/Modules/IOModule/text/runtimeui.json")
+        generated = source("src/Core/Generated/RuntimeUiManifest_Generated.h")
+        web = source("src/Modules/Network/WebInterfaceModule/WebInterfaceServer.cpp")
+        app = source("data/webinterface/app.js")
+        self.assertIn(
+            '{analogInputSlot(2), "Water Pressure", PortAdsInternal2, '
+            'FLOW_WIRDEF_IO_A20, FLOW_WIRDEF_IO_A21, FLOW_WIRDEF_IO_A2P, "bar"}',
+            layout)
+        self.assertIn('strcmp(pressure.name, "PSI") == 0', io)
+        self.assertIn('strcmp(pressure.unit, "PSI") == 0', io)
+        self.assertIn('pressure.binding.primaryPort == factory.binding.primaryPort', io)
+        self.assertIn('cfg.set(configDescriptors_->analog[2].unitVar, "bar")', io)
+        self.assertIn('cfg.persistRegisteredValue(pressure.name)', io)
+        self.assertNotIn('pressure.c0 =', io)
+        self.assertNotIn('pressure.c1 =', io)
+        self.assertIn('float psiLowThreshold_ = 0.15f;', header)
+        self.assertIn('float psiHighThreshold_ = 1.80f;', header)
+        self.assertIn('"unit": "bar"', runtime)
+        self.assertIn('{2206, "pool.psi", "float", "bar", 2}', generated)
+        self.assertIn('"Water Pressure Low Threshold"', logic)
+        self.assertIn('"Water Pressure High Threshold"', logic)
+        self.assertIn('case AlarmId::PoolPsiLow: return "Pression basse";', web)
+        self.assertIn('case AlarmId::PoolPsiHigh: return "Pression haute";', web)
+        self.assertIn("label: 'Pression eau (bar)'", app)
+        self.assertIn('slot.runtimeUiId == makeRuntimeUiId(ModuleId::Io, 6)', web)
+        self.assertIn("savedName === 'PSI'", app)
+
     def test_analog_reset_is_scoped_and_confirmed(self):
         html = source("data/webinterface/sh.html")
         js = source("data/webinterface/app.js")

@@ -2560,7 +2560,7 @@ constexpr const char* kWaveshareDashboardDefaultLabels[kWaveshareDashboardSensor
     "Compteur",
     "BME680",
     "BMP280",
-    "PSI",
+    "Water Pressure",
     "Mesure 9",
     "Mesure 10",
 };
@@ -2597,8 +2597,8 @@ constexpr bool kWaveshareAlarmDashboardDefaultEnabled[kWaveshareAlarmDashboardSl
     false,
 };
 constexpr const char* kWaveshareAlarmDashboardDefaultLabels[kWaveshareAlarmDashboardSlotCount] = {
-    "PSI bas",
-    "PSI haut",
+    "Pression basse",
+    "Pression haute",
     "pH vide",
     "Chlore vide",
     "pH uptime",
@@ -2636,8 +2636,8 @@ const char* waveshareDashboardColorHex_(uint8_t colorId, uint8_t slot)
 const char* waveshareAlarmDashboardLabel_(uint16_t alarmId)
 {
     switch ((AlarmId)alarmId) {
-        case AlarmId::PoolPsiLow: return "PSI bas";
-        case AlarmId::PoolPsiHigh: return "PSI haut";
+        case AlarmId::PoolPsiLow: return "Pression basse";
+        case AlarmId::PoolPsiHigh: return "Pression haute";
         case AlarmId::PoolPhTankLow: return "pH vide";
         case AlarmId::PoolChlorineTankLow: return "Chlore vide";
         case AlarmId::PoolPhPumpMaxUptime: return "pH uptime";
@@ -4005,7 +4005,14 @@ void sendWaveshareDashboardSlotsResponse_(AsyncResponseStream& response,
             const char* friendly = item[1].as<const char*>();
             const char* color = item[2].as<const char*>();
             const char* mode = item[3].as<const char*>();
-            if (friendly && friendly[0]) snprintf(label, sizeof(label), "%s", friendly);
+            // Legacy Web card labels remain in NVS after an update. Upgrade
+            // only the previous factory label for this one pressure metric.
+            if (friendly && friendly[0]) {
+                const char* visibleName =
+                    slot.runtimeUiId == makeRuntimeUiId(ModuleId::Io, 6) &&
+                    strcmp(friendly, "PSI") == 0 ? "Water Pressure" : friendly;
+                snprintf(label, sizeof(label), "%s", visibleName);
+            }
             if (color && color[0]) tileColor = color;
             if (mode && mode[0]) tileMode = mode[0];
             if (item.size() == 6U) {

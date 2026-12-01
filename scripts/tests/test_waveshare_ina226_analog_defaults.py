@@ -50,9 +50,9 @@ class Ina226AnalogDefaultsTests(unittest.TestCase):
         self.assertNotIn("values_[3] = registerPowerMw;", INA)
         self.assertIn("const float gapMw = std::fabs(registerPowerMw - powerW * 1000.0f);", INA)
 
-    def test_first_six_inputs_are_unchanged(self):
+    def test_first_six_except_pressure_label_are_unchanged(self):
         for i, original_label in enumerate(
-            ("ORP", "pH", "PSI", "Spare", "Water Temperature", "Air Temperature")
+            ("ORP", "pH", "Water Pressure", "Spare", "Water Temperature", "Air Temperature")
         ):
             self.assertIn(f'{{analogInputSlot({i}), "{original_label}", ', PROFILE)
         self.assertNotRegex(
