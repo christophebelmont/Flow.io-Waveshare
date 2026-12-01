@@ -360,6 +360,30 @@ MqttBuildResult MQTTModule::buildStatus_(uint16_t messageId, MqttBuildContext& c
         return MqttBuildResult::Ready;
     }
 
+    // One-time MQTT namespace migration: an empty retained PUBLISH removes
+    // the legacy broker value, not just its HA entity. Repeated on reconnect
+    // so a broker restart or temporary connection loss cannot leave ghosts.
+    if (messageId >= StatusMsgLegacyNextionBase &&
+        messageId < StatusMsgLegacyNextionBase + LegacyNextionTopicCount) {
+        static constexpr const char* kOldSuffixes[LegacyNextionTopicCount] = {
+            "rt/remotedisplay/ip",
+            "rt/remotedisplay/connected",
+            "rt/remotedisplay/firmware_version",
+            "rt/remotedisplay/nextion_version"
+        };
+        formatTopic(ctx.topic, ctx.topicCapacity,
+                    kOldSuffixes[messageId - StatusMsgLegacyNextionBase]);
+        const size_t topicLen = strnlen(ctx.topic, ctx.topicCapacity);
+        if (!topicLen || topicLen >= ctx.topicCapacity) return MqttBuildResult::PermanentError;
+        ctx.topicLen = (uint16_t)topicLen;
+        ctx.payload[0] = '\0';
+        ctx.payloadLen = 0U;
+        ctx.allowEmptyPayload = true;
+        ctx.qos = 1U;
+        ctx.retain = true;
+        return MqttBuildResult::Ready;
+    }
+
     if (messageId >= StatusMsgRuntimeBase) {
         const uint8_t idx = (uint8_t)(messageId - StatusMsgRuntimeBase);
         if (idx >= runtimePublisherCount_) return MqttBuildResult::NoLongerNeeded;
