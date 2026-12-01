@@ -5,12 +5,12 @@
     "cfgdocs.hmi.leds.enabled.label": "LEDs enabled",
     "cfgdocs.hmi.leds.waveshare_enabled.help": "Enable the Waveshare WS2812 LED.",
     "cfgdocs.hmi.leds.waveshare_enabled.label": "Waveshare LED enabled",
-    "cfgdocs.hmi.nextion.enabled.help": "Activate locally connected Nextion screen (serial port).",
-    "cfgdocs.hmi.nextion.enabled.label": "Nextion enabled",
     "cfgdocs.hmi.venice.enabled.help": "Enable periodic water temperature transmission to a compatible TFA Venice device.",
     "cfgdocs.hmi.venice.enabled.label": "Venice RF433 enabled",
     "cfgdocs.hmi.venice.tx_gpio.help": "Venice RF433 transmitter GPIO.",
     "cfgdocs.hmi.venice.tx_gpio.label": "Venice Transmitter GPIO",
-    "cfgmods.hmi.label": "hmi"
+    "cfgmods.hmi.label": "hmi",
+    "cfgdocs.hmi.nextion.transport.label": "Nextion transport",
+    "cfgdocs.hmi.nextion.transport.help": "Automatically selected at startup: local (UART), remote (UDP), or none (not selected). Read-only status."
   }
 }
