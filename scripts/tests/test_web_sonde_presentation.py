@@ -33,6 +33,7 @@ class WebSondePresentationTests(unittest.TestCase):
         self.assertIn('webSensorPresentationVar_.jsonName = "presentation"', WEB)
         self.assertIn('webSensorPresentationVar_.moduleName = "hmi/web/sondes"', WEB)
         self.assertIn('cfg.registerVar(webSensorPresentationVar_);', WEB)
+        self.assertIn('webSensorPresentationVar_.validateText = webValidatePresentationConfigText_;', WEB)
         self.assertIn("char webSensorPresentation_[3072]", HEADER)
         self.assertIn("if (entries.size() > kWebDashboardMaxSensorSelections)", WEB)
         self.assertIn("strlen(name) > 48U", WEB)
