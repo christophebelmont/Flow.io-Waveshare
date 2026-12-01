@@ -220,11 +220,17 @@ modifications des sources restent bloquées tant que le HMI maître n'a pas
 
 ### Branche RemoteDisplay intégrée
 
-Les compilations Waveshare seules produisent le catalogue local sous
-`.pio/local-release/manifest.json`. Les compilations Nextion ne modifient
-que les entrées Nextion du catalogue publié, et conservent aussi les entrées
-RemoteDisplay. `pio run -e all` constitue une publication explicite du
-catalogue commun et vérifie les fichiers OTA réellement exportés. Un build
-RemoteDisplay avec une release Flow.io locale complète conserve son export
-intégré existant. Ne pas servir le catalogue publié avec des binaires locaux
-reconstruits sans effectuer une publication complète.
+Le catalogue versionné `binary/manifest.json` est réservé aux publications
+Nextion effectivement modifiées et validées. Il n'est jamais régénéré par
+`pio run`, `pio run -e NextionRemoteDisplay`, `pio run -e nextion -t manifest`
+ou `pio run -e all`. Ces commandes alimentent le catalogue ignoré
+`.pio/local-release/manifest.json`, dont une copie identique, écrite de façon
+atomique, se trouve à `binary/manifest-local.json` pour les essais HTTP locaux.
+Les fichiers firmware/TFT et le ZIP OTA restent dans `binary/`, sans changement
+des routes, des noms ni des vérifications SHA-256.
+
+Le serveur HTTP existant peut continuer à servir `binary/` ; pour les OTA
+locales, configurer son URL de catalogue avec `manifest-local.json` au lieu
+de `manifest.json`. Le catalogue GitHub publié conserve son URL habituelle.
+`pio run -e all` vérifie le catalogue local, le ZIP A/B et le firmware
+RemoteDisplay actif, y compris si SCons a réutilisé son build.

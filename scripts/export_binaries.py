@@ -320,7 +320,27 @@ def _local_manifest_path():
     Regenerating it whenever firmware.bin is rebuilt dirties the checkout and
     prevents git pull even though no Nextion release was changed.
     """
-    return _project_dir() / ".pio" / "local-release" / "manifest.json"
+    folder = "local-release-diagnostics" if env.get("FLOW_MEMORY_DIAGNOSTICS", False) else "local-release"
+    return _project_dir() / ".pio" / folder / "manifest.json"
+
+
+def _write_manifest_bytes(path, content):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.is_file() and path.read_bytes() == content:
+        return
+    temporary = path.with_name(path.name + ".tmp")
+    try:
+        temporary.write_bytes(content)
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def _mirror_local_manifest(path):
+    # Same directory as the OTA binaries: unchanged relative download URLs.
+    # This file is ignored by Git, just like the local firmware images.
+    if path == _local_manifest_path():
+        _write_manifest_bytes(_binary_dir() / "manifest-local.json", path.read_bytes())
 
 
 def _update_manifest(*, destination=None, nextion_only=False):
@@ -333,7 +353,9 @@ def _update_manifest(*, destination=None, nextion_only=False):
     """
     out_dir = _binary_dir()
     published_manifest = out_dir / "manifest.json"
-    manifest_path = Path(destination) if destination is not None else published_manifest
+    # Ordinary callers cannot accidentally publish a full firmware catalogue.
+    manifest_path = (Path(destination) if destination is not None else
+                     published_manifest if nextion_only else _local_manifest_path())
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
     # Seed local diagnostics with the published build dates for unchanged blobs.
     # Subsequent local builds read their own generated catalogue instead.
@@ -379,7 +401,7 @@ def _update_manifest(*, destination=None, nextion_only=False):
     for path in sorted(out_dir.iterdir()):
         if not path.is_file():
             continue
-        if path.name == "manifest.json":
+        if path.name in ("manifest.json", "manifest-local.json"):
             continue
 
         match = _ARTIFACT_RE.match(path.name)
@@ -504,6 +526,7 @@ def _update_manifest(*, destination=None, nextion_only=False):
             and previous.get("artifacts") == artifacts
             and previous.get("generated_at") and previous.get("release")):
         print("[export_binaries] manifest unchanged")
+        _mirror_local_manifest(manifest_path)
         return
 
     manifest = {
@@ -513,14 +536,37 @@ def _update_manifest(*, destination=None, nextion_only=False):
         "artifacts": artifacts,
     }
 
-    temporary = manifest_path.with_name("manifest.json.tmp")
-    try:
-        temporary.write_bytes((json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
-        temporary.replace(manifest_path)
-    finally:
-        temporary.unlink(missing_ok=True)
+    _write_manifest_bytes(manifest_path,
+                          (json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
+    _mirror_local_manifest(manifest_path)
     rel_manifest = manifest_path.relative_to(_project_dir())
     print(f"[export_binaries] manifest updated -> {rel_manifest}")
+
+
+def _sync_remote_release():
+    """Copy the verified active standalone RemoteDisplay binary to binary/.
+
+    Also used by the aggregate target when PlatformIO skips a cached post-action.
+    """
+    from verify_release_manifests import verify_remote_manifest
+    root = _project_dir()
+    verify_remote_manifest(root)
+    folder = root / "NextionRemoteDisplay" / "binary"
+    descriptor = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+    firmware = descriptor["firmware"]
+    name = firmware["file"]
+    src = folder / name
+    dst = _binary_dir() / name
+    if not dst.is_file() or dst.stat().st_size != firmware["size"] or _sha256(dst) != firmware["sha256"]:
+        temporary = dst.with_name(name + ".tmp")
+        try:
+            shutil.copyfile(src, temporary)
+            if _sha256(temporary) != firmware["sha256"]:
+                raise RuntimeError("RemoteDisplay copy SHA mismatch")
+            temporary.replace(dst)
+        finally:
+            temporary.unlink(missing_ok=True)
+    return firmware
 
 
 def _copy_if_exists(src_path, dst_name, *, manifest_destination=None):

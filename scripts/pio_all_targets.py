@@ -128,9 +128,8 @@ def _build_all(source, target, env):
                             "-e", "nextion", "-t", "manifest"],
                            cwd=str(PROJECT_ROOT), check=True)
 
-    # Explicit aggregate build is a release operation. Rebuild the shared
-    # catalogue from the actual binaries even when the RemoteDisplay post
-    # action did not run (incremental cache hit).
+    # A complete local build is NOT a Git publication. Rebuild the ignored
+    # catalogue even when the RemoteDisplay post-action was skipped by SCons.
     import runpy
     class _ReleaseEnv(dict):
         def subst(self, key):
@@ -142,7 +141,8 @@ def _build_all(source, target, env):
         str(PROJECT_ROOT / "scripts" / "export_binaries.py"),
         init_globals={"Import": lambda _name: None, "env": _ReleaseEnv()},
     )
-    exports["_update_manifest"]()
+    exports["_sync_remote_release"]()
+    exports["_update_manifest"](destination=exports["_local_manifest_path"]())
 
     # A successful compilation is not sufficient if either OTA/Nextion
     # manifest is missing, stale or points to a different firmware image.
@@ -151,7 +151,7 @@ def _build_all(source, target, env):
         [
             sys.executable,
             str(PROJECT_ROOT / "scripts" / "verify_release_manifests.py"),
-            "--scope", "all",
+            "--scope", "all", "--local",
         ],
         cwd=str(PROJECT_ROOT),
         check=True,

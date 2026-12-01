@@ -42,7 +42,7 @@ class ManifestTests(unittest.TestCase):
 
     def generate(self, day):
         with patch.dict(self.update.__globals__, {"datetime": FixedClock(day)}):
-            self.update()
+            self.update(destination=self.manifest)
         return json.loads(self.manifest.read_text(encoding="utf-8"))
 
     def test_repeat_and_checkout_mtime(self):
@@ -179,6 +179,55 @@ class ManifestTests(unittest.TestCase):
         third = self.generate(3)
         self.assertNotEqual(third["artifacts"]["remote-display"],
                             first["artifacts"]["remote-display"])
+
+    def test_local_remote_and_aggregate_exports_never_dirty_published_manifest(self):
+        import hashlib
+        import subprocess
+        published = self.generate(1)
+        canonical = self.manifest.read_bytes()
+        stamp = self.manifest.stat().st_mtime_ns
+        # A real Git checkout, not a string comparison of mocked destinations.
+        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+        subprocess.run(["git", "-C", str(self.root), "add", "binary/manifest.json"], check=True)
+        subprocess.run(["git", "-C", str(self.root), "-c", "user.name=CI", "-c",
+                        "user.email=ci@example.invalid", "commit", "-qm", "published"], check=True)
+        local = self.root / ".pio/local-release/manifest.json"
+        served = self.binary / "manifest-local.json"
+        remote = self.root / "NextionRemoteDisplay/binary"
+        remote.mkdir(parents=True)
+        name = "FlowIO_RemoteDisplay_ESP32-2026.12.1.bin"
+        sync = self.update.__globals__["_sync_remote_release"]
+        for day in (2, 3, 4):
+            fw = bytes([day]) * 4096
+            (remote / name).write_bytes(fw)
+            (remote / "manifest.json").write_text(json.dumps({
+                "schema": "flowio.remote-display.firmware.v1",
+                "product": "Flow.io RemoteDisplay",
+                "target": "esp32doit-devkit-v1", "version": "2026.12.1",
+                "firmware": {"file": name, "size": len(fw),
+                             "sha256": hashlib.sha256(fw).hexdigest()},
+            }), encoding="utf-8")
+            (self.binary / "flowios3-2026.11.1.bin").write_bytes(fw + b"S3")
+            (self.binary / "flowios3-spiffs-2026.11.1.bin").write_bytes(fw + b"SPIFFS")
+            sync()
+            with patch.dict(self.update.__globals__, {"datetime": FixedClock(day)}):
+                self.update()
+                self.update(destination=local)
+            self.assertEqual(self.manifest.read_bytes(), canonical)
+            self.assertEqual(self.manifest.stat().st_mtime_ns, stamp)
+            self.assertEqual(local.read_bytes(), served.read_bytes())
+            data = json.loads(served.read_text(encoding="utf-8"))
+            self.assertEqual(data["artifacts"]["remote-display"][0]["sha256"],
+                             hashlib.sha256(fw).hexdigest())
+            self.assertEqual(data["artifacts"]["nextion"], published["artifacts"]["nextion"])
+            self.assertEqual((self.binary / name).read_bytes(), fw)
+            subprocess.run(["git", "-C", str(self.root), "diff", "--exit-code",
+                            "--", "binary/manifest.json"], check=True)
+        # Reconstruct a deleted HTTP mirror even on a manifest cache hit.
+        served.unlink()
+        self.update()
+        self.assertEqual(local.read_bytes(), served.read_bytes())
+        self.assertEqual(self.manifest.read_bytes(), canonical)
 
     def test_invalid_prior_shape_and_encoding_recover(self):
         for bad in (b"[]", b'{"artifacts": []}',

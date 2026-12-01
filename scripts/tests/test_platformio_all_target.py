@@ -65,12 +65,21 @@ with tempfile.TemporaryDirectory() as work:
     )
     (project / "scripts").mkdir()
     (project / "scripts" / "verify_release_manifests.py").touch()
+    (project / "scripts" / "export_binaries.py").write_text(
+        'from pathlib import Path\n'
+        'def _local_manifest_path():\n'
+        '    return Path(env.subst("$PROJECT_DIR")) / ".pio/local-release/manifest.json"\n'
+        'def _sync_remote_release():\n'
+        '    pass\n'
+        'def _update_manifest(*, destination):\n'
+        '    assert destination == _local_manifest_path()\n',
+        encoding="utf-8")
     action.__globals__["PROJECT_ROOT"] = project
 
     verify = [
         sys.executable,
         str(project / "scripts" / "verify_release_manifests.py"),
-        "--scope", "all",
+        "--scope", "all", "--local",
     ]
 
     def run_and_materialize(command, **kwargs):

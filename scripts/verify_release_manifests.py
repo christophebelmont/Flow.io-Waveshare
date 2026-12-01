@@ -66,9 +66,10 @@ def _one_artifact(manifest: dict, category: str, filename: str) -> dict:
     return matches[0]
 
 
-def verify_main_manifest(root: Path) -> None:
+def verify_main_manifest(root: Path, *, manifest_path: Path | None = None,
+                         require_remote: bool = False) -> None:
     binary = root / "binary"
-    manifest = _json(binary / "manifest.json")
+    manifest = _json(manifest_path if manifest_path is not None else binary / "manifest.json")
     _check(manifest.get("schema") == "flowio.firmware-manifest.v2",
            "main manifest schema changed")
     version = _selected_version(root, "firmware_version")
@@ -107,6 +108,8 @@ def verify_main_manifest(root: Path) -> None:
     # A fully integrated release may expose RemoteDisplay as an *additional*
     # OTA target. It must never be treated as an S3 image or paired SPIFFS.
     remote_catalog = manifest.get("artifacts", {}).get("remote-display", [])
+    if require_remote:
+        _check(bool(remote_catalog), "missing active RemoteDisplay in integrated OTA catalogue")
     if remote_catalog:
         _check(isinstance(remote_catalog, list) and len(remote_catalog) == 1,
                "expected exactly one RemoteDisplay release entry")
@@ -119,6 +122,11 @@ def verify_main_manifest(root: Path) -> None:
                and remote.get("route") == "/api/system/firmware",
                "RemoteDisplay firmware must target the distant ESP32")
         _verify_file(binary, remote, name)
+        if require_remote:
+            descriptor = _json(root / "NextionRemoteDisplay" / "binary" / "manifest.json")
+            expected = descriptor["firmware"]
+            _check(name == expected["file"] and remote["sha256"] == expected["sha256"]
+                   and remote["size"] == expected["size"], "shared RemoteDisplay differs from active standalone firmware")
 
     # Paired OTA has its own manifest. Keep that schema unchanged.
     release = _json(binary / "release.json")
@@ -168,10 +176,16 @@ def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--scope", choices=("main", "remote", "all"), default="all")
     p.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
+    p.add_argument("--local", action="store_true", help="Verify ignored local OTA catalogue")
     opts = p.parse_args()
     root = opts.root.resolve()
     if opts.scope in ("main", "all"):
-        verify_main_manifest(root)
+        path = root / ".pio/local-release/manifest.json" if opts.local else None
+        verify_main_manifest(root, manifest_path=path,
+                             require_remote=opts.local and opts.scope == "all")
+        if opts.local:
+            _check((root / "binary/manifest-local.json").read_bytes() == path.read_bytes(),
+                   "HTTP local catalogue differs from local release manifest")
     if opts.scope in ("remote", "all"):
         verify_remote_manifest(root)
 

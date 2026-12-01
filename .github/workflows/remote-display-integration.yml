@@ -47,6 +47,7 @@ jobs:
         run: |
           python scripts/tests/test_platformio_build_matrix.py
           python scripts/tests/test_platformio_all_target.py
+          python scripts/tests/test_manifest_stability.py
       - name: Install PlatformIO
         run: python -m pip install 'pioarduino==6.2.0'
       - name: Compile independent ESP32 firmware
@@ -60,11 +61,13 @@ jobs:
       - name: Verify independent native Nextion manifest (no TFT compilation)
         run: |
           pio run -e nextion -t manifest
-          python -c "import json,pathlib; p=pathlib.Path('binary/manifest.json'); m=json.loads(p.read_text()); assert len(m['artifacts']['nextion'])==3"
+          python -c "import json,pathlib; p=pathlib.Path('binary/manifest-local.json'); m=json.loads(p.read_text()); assert len([e for e in m['artifacts']['nextion'] if e['version']=='7.0.0'])==3"
       - name: Validate opt-in complete PlatformIO build using all meta-environment
         run: pio run -e all
       - name: Validate ALL OTA manifests and artifacts together
-        run: python scripts/verify_release_manifests.py --scope all
+        run: python scripts/verify_release_manifests.py --scope all --local
+      - name: Reject any local build that changes the published Git catalogue
+        run: git diff --exit-code -- binary/manifest.json
       - name: Check durable RemoteDisplay export (not temporary .pio image)
         run: |
           # Building the other environments may clean .pio/build for a
@@ -98,3 +101,5 @@ jobs:
         run: python -m pip install 'pioarduino==6.2.0'
       - name: Compile Waveshare ESP32-S3 firmware (without Nextion assets)
         run: pio run -e Flowio-waveshare-esp32-s3 -t buildprog
+      - name: Assert local firmware build did not dirty the published manifest
+        run: git diff --exit-code -- binary/manifest.json

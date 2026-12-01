@@ -1029,8 +1029,10 @@ def main() -> None:
     # should remain in binary/ after either PlatformIO Nextion target.
     cleanup_legacy_previews()
     (ROOT / ".pio").mkdir(exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="nextion-manifest-", dir=ROOT / ".pio") as folder:
-        export_local(Path(folder), require_local=False)
+    # The manifest target consumes the tracked releases only. A local
+    # compiler cache must never replace a published TFT or catalogue.
+    execute(sys.executable, str(ROOT / "nextion/scripts/refresh_nextion_manifest.py"),
+            "--local-only")
 
 
 if __name__ == "__main__":
