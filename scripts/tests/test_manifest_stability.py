@@ -192,7 +192,7 @@ class ManifestTests(unittest.TestCase):
         subprocess.run(["git", "-C", str(self.root), "-c", "user.name=CI", "-c",
                         "user.email=ci@example.invalid", "commit", "-qm", "published"], check=True)
         local = self.root / ".pio/local-release/manifest.json"
-        served = self.binary / "manifest-local.json"
+        served = local.parent
         remote = self.root / "NextionRemoteDisplay/binary"
         remote.mkdir(parents=True)
         name = "FlowIO_RemoteDisplay_ESP32-2026.12.1.bin"
@@ -215,18 +215,23 @@ class ManifestTests(unittest.TestCase):
                 self.update(destination=local)
             self.assertEqual(self.manifest.read_bytes(), canonical)
             self.assertEqual(self.manifest.stat().st_mtime_ns, stamp)
-            self.assertEqual(local.read_bytes(), served.read_bytes())
-            data = json.loads(served.read_text(encoding="utf-8"))
+            data = json.loads(local.read_text(encoding="utf-8"))
+            for group in data["artifacts"].values():
+                for entry in group:
+                    staged = served / entry["path"]
+                    self.assertEqual(staged.stat().st_size, entry["size"])
+                    self.assertEqual(hashlib.sha256(staged.read_bytes()).hexdigest(), entry["sha256"])
             self.assertEqual(data["artifacts"]["remote-display"][0]["sha256"],
                              hashlib.sha256(fw).hexdigest())
             self.assertEqual(data["artifacts"]["nextion"], published["artifacts"]["nextion"])
             self.assertEqual((self.binary / name).read_bytes(), fw)
             subprocess.run(["git", "-C", str(self.root), "diff", "--exit-code",
                             "--", "binary/manifest.json"], check=True)
-        # Reconstruct a deleted HTTP mirror even on a manifest cache hit.
-        served.unlink()
+        # Repair a deleted local HTTP artifact even on a manifest cache hit.
+        staged = served / name
+        staged.unlink()
         self.update()
-        self.assertEqual(local.read_bytes(), served.read_bytes())
+        self.assertEqual(staged.read_bytes(), (self.binary / name).read_bytes())
         self.assertEqual(self.manifest.read_bytes(), canonical)
 
     def test_invalid_prior_shape_and_encoding_recover(self):

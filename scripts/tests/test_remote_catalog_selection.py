@@ -70,7 +70,7 @@ class RemoteCatalogSelectionTest(unittest.TestCase):
         (self.remote / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
 
     def entries(self) -> list:
-        return json.loads((self.binary / "manifest-local.json").read_text(
+        return json.loads((self.root / ".pio/local-release/manifest.json").read_text(
             encoding="utf-8")).get("artifacts", {}).get("remote-display", [])
 
     def test_archived_versions_do_not_mask_current_without_deleting_old(self):
@@ -116,7 +116,7 @@ class RemoteCatalogSelectionTest(unittest.TestCase):
         (self.binary / "flowios3-spiffs-2026.11.1.bin").write_bytes(b"SPIFFS build")
         self.generator()
         self.assertEqual(self.entries(), [])
-        manifest = json.loads((self.binary / "manifest-local.json").read_text(
+        manifest = json.loads((self.root / ".pio/local-release/manifest.json").read_text(
             encoding="utf-8"))
         self.assertIn("flowios3", manifest["artifacts"])
         self.assertIn("spiffs", manifest["artifacts"])

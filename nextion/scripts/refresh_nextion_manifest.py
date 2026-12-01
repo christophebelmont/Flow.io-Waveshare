@@ -134,7 +134,10 @@ def main() -> None:
         if file.stat().st_size > 6 * 1024 * 1024:
             raise RuntimeError(f"Nextion TFT exceeds 6 MiB PSRAM staging limit: {name}")
         print(f"OK: {model} V7 -> binary/{name} ({file.stat().st_size} bytes)")
-    print("OK: 3.5-inch, 5-inch and 7-inch V7 TFTs + binary/manifest.json verified.")
+    if not args.local_only:
+        # A genuine Nextion release is also available for local HTTP tests.
+        exporter_functions["_update_manifest"](destination=exporter_functions["_local_manifest_path"]())
+    print("OK: 3.5-inch, 5-inch and 7-inch V7 TFTs + OTA manifest verified.")
     print("The 5-inch/7-inch DEV files are for testing; physical signoff remains separate.")
     print("No ESP32/SPIFFS compile; paired OTA release ZIP remains unchanged.")
     print("If using a separate HTTP server, publish all three TFTs and manifest.json together.")

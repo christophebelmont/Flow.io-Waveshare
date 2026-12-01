@@ -61,7 +61,7 @@ jobs:
       - name: Verify independent native Nextion manifest (no TFT compilation)
         run: |
           pio run -e nextion -t manifest
-          python -c "import json,pathlib; p=pathlib.Path('binary/manifest-local.json'); m=json.loads(p.read_text()); assert len([e for e in m['artifacts']['nextion'] if e['version']=='7.0.0'])==3"
+          python -c "import json,pathlib; p=pathlib.Path('.pio/local-release/manifest.json'); m=json.loads(p.read_text()); assert len([e for e in m['artifacts']['nextion'] if e['version']=='7.0.0'])==3"
       - name: Validate opt-in complete PlatformIO build using all meta-environment
         run: pio run -e all
       - name: Validate ALL OTA manifests and artifacts together

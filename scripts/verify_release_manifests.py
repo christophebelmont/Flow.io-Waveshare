@@ -68,8 +68,8 @@ def _one_artifact(manifest: dict, category: str, filename: str) -> dict:
 
 def verify_main_manifest(root: Path, *, manifest_path: Path | None = None,
                          require_remote: bool = False) -> None:
-    binary = root / "binary"
-    manifest = _json(manifest_path if manifest_path is not None else binary / "manifest.json")
+    binary = manifest_path.parent if manifest_path is not None else root / "binary"
+    manifest = _json(binary / "manifest.json")
     _check(manifest.get("schema") == "flowio.firmware-manifest.v2",
            "main manifest schema changed")
     version = _selected_version(root, "firmware_version")
@@ -183,9 +183,6 @@ def main() -> None:
         path = root / ".pio/local-release/manifest.json" if opts.local else None
         verify_main_manifest(root, manifest_path=path,
                              require_remote=opts.local and opts.scope == "all")
-        if opts.local:
-            _check((root / "binary/manifest-local.json").read_bytes() == path.read_bytes(),
-                   "HTTP local catalogue differs from local release manifest")
     if opts.scope in ("remote", "all"):
         verify_remote_manifest(root)
 

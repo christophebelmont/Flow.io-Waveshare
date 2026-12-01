@@ -336,11 +336,43 @@ def _write_manifest_bytes(path, content):
         temporary.unlink(missing_ok=True)
 
 
-def _mirror_local_manifest(path):
-    # Same directory as the OTA binaries: unchanged relative download URLs.
-    # This file is ignored by Git, just like the local firmware images.
-    if path == _local_manifest_path():
-        _write_manifest_bytes(_binary_dir() / "manifest-local.json", path.read_bytes())
+def _stage_local_release(path, artifacts):
+    """Make the ignored local catalogue a complete, standard HTTP OTA root.
+
+    The device always requests manifest.json and sibling files. Do not copy
+    local firmware hashes into the published Git catalogue, or require a
+    firmware change merely to test an OTA from a workstation.
+    """
+    if path != _local_manifest_path():
+        return
+    source = _binary_dir()
+    target = path.parent
+    target.mkdir(parents=True, exist_ok=True)
+
+    def stage(src, digest=None):
+        dst = target / src.name
+        digest = digest or _sha256(src)
+        if dst.is_file() and dst.stat().st_size == src.stat().st_size and _sha256(dst) == digest:
+            return
+        temporary = dst.with_name(dst.name + ".tmp")
+        try:
+            shutil.copyfile(src, temporary)
+            if _sha256(temporary) != digest:
+                raise RuntimeError(f"Local OTA staging SHA mismatch: {src.name}")
+            temporary.replace(dst)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+    for entries in artifacts.values():
+        for entry in entries:
+            stage(source / entry["path"], entry["sha256"])
+
+    # Paired OTA has separate manifests and ZIPs. Keep their existing names
+    # and publish the catalogue only after all referenced files are staged.
+    for pattern in ("release.json", "flowio-release-*.json", "flowio-*.zip"):
+        for src in sorted(source.glob(pattern)):
+            if src.is_file():
+                stage(src)
 
 
 def _update_manifest(*, destination=None, nextion_only=False):
@@ -526,7 +558,7 @@ def _update_manifest(*, destination=None, nextion_only=False):
             and previous.get("artifacts") == artifacts
             and previous.get("generated_at") and previous.get("release")):
         print("[export_binaries] manifest unchanged")
-        _mirror_local_manifest(manifest_path)
+        _stage_local_release(manifest_path, artifacts)
         return
 
     manifest = {
@@ -536,9 +568,9 @@ def _update_manifest(*, destination=None, nextion_only=False):
         "artifacts": artifacts,
     }
 
+    _stage_local_release(manifest_path, artifacts)
     _write_manifest_bytes(manifest_path,
                           (json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
-    _mirror_local_manifest(manifest_path)
     rel_manifest = manifest_path.relative_to(_project_dir())
     print(f"[export_binaries] manifest updated -> {rel_manifest}")
 
@@ -569,14 +601,14 @@ def _sync_remote_release():
     return firmware
 
 
-def _copy_if_exists(src_path, dst_name, *, manifest_destination=None):
+def _copy_if_exists(src_path, dst_name):
     src = Path(str(src_path))
     if not src.exists():
         return
     dst = _binary_dir() / dst_name
     shutil.copy2(src, dst)
     print(f"[export_binaries] copied {src.name} -> {dst.relative_to(_project_dir())}")
-    _update_manifest(destination=manifest_destination)
+    # Export the complete catalogue after the paired release files are ready.
 
 
 def _export_nextion_release(*, manifest_destination=None):
@@ -686,8 +718,7 @@ def _export_program_bin(source, target, env):
     fw_version = _resolve_firmware_version()
 
     if env_name == _WAVESHARE_ENV:
-        _copy_if_exists(build_dir / "firmware.bin", f"flowios3-{fw_version}.bin",
-                        manifest_destination=_local_manifest_path())
+        _copy_if_exists(build_dir / "firmware.bin", f"flowios3-{fw_version}.bin")
         _write_release_package(fw_version)
         _assert_complete_release(fw_version)
         # A standalone firmware build still needs a complete, verified
@@ -700,9 +731,9 @@ def _export_spiffs_bin(source, target, env):
     env_name = env.subst("$PIOENV")
     fw_version = _resolve_firmware_version()
     if env_name == _WAVESHARE_ENV:
-        _copy_if_exists(build_dir / "spiffs.bin", f"flowios3-spiffs-{fw_version}.bin",
-                        manifest_destination=_local_manifest_path())
+        _copy_if_exists(build_dir / "spiffs.bin", f"flowios3-spiffs-{fw_version}.bin")
         _write_release_package(fw_version)
+        _update_manifest(destination=_local_manifest_path())
         return
 
 

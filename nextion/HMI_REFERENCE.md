@@ -224,13 +224,15 @@ Le catalogue versionné `binary/manifest.json` est réservé aux publications
 Nextion effectivement modifiées et validées. Il n'est jamais régénéré par
 `pio run`, `pio run -e NextionRemoteDisplay`, `pio run -e nextion -t manifest`
 ou `pio run -e all`. Ces commandes alimentent le catalogue ignoré
-`.pio/local-release/manifest.json`, dont une copie identique, écrite de façon
-atomique, se trouve à `binary/manifest-local.json` pour les essais HTTP locaux.
-Les fichiers firmware/TFT et le ZIP OTA restent dans `binary/`, sans changement
-des routes, des noms ni des vérifications SHA-256.
+ `.pio/local-release/manifest.json`, dans un répertoire HTTP autonome qui
+contient aussi les BIN, TFT, manifestes A/B et ZIP référencés. Les copies
+sont vérifiées par SHA-256, actualisées uniquement si leur contenu change,
+et le catalogue est écrit en dernier. Les exports habituels restent dans
+`binary/`.
 
-Le serveur HTTP existant peut continuer à servir `binary/` ; pour les OTA
-locales, configurer son URL de catalogue avec `manifest-local.json` au lieu
-de `manifest.json`. Le catalogue GitHub publié conserve son URL habituelle.
+Pour les OTA locales, utiliser le serveur HTTP habituel avec
+`.pio/local-release` comme racine, ou ce chemin dans la configuration
+`updatePath` si le serveur sert la racine du dépôt. Le nom `manifest.json`,
+les URL relatives, les routes OTA et le catalogue GitHub restent inchangés.
 `pio run -e all` vérifie le catalogue local, le ZIP A/B et le firmware
 RemoteDisplay actif, y compris si SCons a réutilisé son build.

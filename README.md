@@ -232,7 +232,7 @@ Nextion 6.0.0-to-7.0.0 upgrade and Wi-Fi provisioning tests are validated.
 Les compilations locales ne modifient jamais le catalogue Git publié. Elles conservent les manifestes suivants :
 
 - `binary/manifest.json` : catalogue OTA publié, suivi par Git.
-- `binary/manifest-local.json` : catalogue OTA local ignoré, identique à `.pio/local-release/manifest.json`, avec Flow.io, SPIFFS, TFT et RemoteDisplay actif. Pour les tests HTTP, utiliser cette URL de catalogue dans le serveur existant ; les binaires restent dans le même dossier.
+- `.pio/local-release/manifest.json` : catalogue OTA local ignoré, avec Flow.io, SPIFFS, TFT et RemoteDisplay actif. Le même répertoire contient les fichiers OTA vérifiés (BIN, TFT, ZIP et manifestes A/B). Pour les tests HTTP, servir ce répertoire avec le serveur habituel, sans changer le nom `manifest.json` demandé par le firmware.
 - `NextionRemoteDisplay/binary/manifest.json` : firmware **RemoteDisplay ESP32 classique**, avec taille et SHA-256.
 
 Le catalogue local conserve les mêmes routes OTA et les SHA-256 réels des binaires locaux. Le manifeste standalone identifie le firmware distant sans le confondre avec celui du contrôleur S3. Un build Flow.io seul réutilise les TFT précompilés manquants, **sans lancer leur compilation**, pour conserver un manifeste OTA exploitable. Les vérifications croisées sont disponibles avec :
