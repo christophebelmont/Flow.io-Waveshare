@@ -20,6 +20,7 @@ topics = (
     "rt/remotedisplay/connected",
     "rt/remotedisplay/firmware_version",
     "rt/remotedisplay/nextion_version",
+    "rt/nextion/firmware_version",
 )
 for topic in topics:
     assert f'"{topic}"' in life, f"missing runtime MQTT publisher: {topic}"
@@ -44,6 +45,19 @@ assert "hmiPendingTransport_[0] = '\\0';" in life
 assert "getRemoteDisplayIp" in producers
 assert "getRemoteDisplayFirmwareVersion" in producers
 assert "getDisplayVersion" in producers, "Nextion TFT version must come from the HMI service"
+assert "RemoteField::ActiveNextionVersion" in producers
+assert "buildActiveNextionVersion_" in producers
+assert "activeNextionVersion[0] ? activeNextionVersion : \"-\"" in producers
+assert 'strcmp(topic, "rt/nextion/firmware_version") == 0' in producers
+assert "hmiPublishedNextionVersion_" in mqtt_header
+assert "hmiPendingNextionVersion_" in mqtt_header
+assert "hmiPublishedNextionVersion_[0] = '\\0';" in life, "broker reconnect must re-publish selected Nextion version"
+assert "hmiPendingNextionVersion_[0] = '\\0';" in life
+assert '"nextion_firmware_version"' in ha
+assert '"Version firmware Nextion"' in ha
+assert 'rt/nextion/firmware_version' in ha
+assert "getDisplayVersion_" in read("src/Modules/HMIModule/HMIModule.cpp")
+assert "(!remoteUdpServer_ || !remoteUdpServer_->isDisplayOnline())" in read("src/Modules/HMIModule/HMIModule.cpp")
 assert "if (active && hmiSvc_->getDisplayVersion)" in producers, "never publish local or stale remote TFT version while offline"
 assert 'value = active ? ip : "-"' in producers
 assert 'value = active ? "True" : "False"' in producers
