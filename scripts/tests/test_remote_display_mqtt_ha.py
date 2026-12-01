@@ -29,6 +29,18 @@ for topic in topics:
 assert "kRemotePollMs = 3000U" in life
 assert 'kRemotePollMs, 1, true,' in life, "runtime values must be retained"
 assert "getRemoteDisplayStatus" in producers
+# Boot-selected transport is a stable diagnostic regardless of remote online state.
+assert '"rt/nextion/transport"' in life
+assert '"rt/nextion/transport"' in producers
+assert '"rt/nextion/transport"' in ha
+assert "RemoteField::Transport" in producers
+assert "buildHmiTransport_" in producers
+assert "getDisplayTransport" in producers
+assert "getDisplayTransport" in read("src/Core/Services/IHmi.h")
+assert '"nextion_transport"' in ha
+assert "hmiPublishedTransport_[0] = '\\0';" in life
+assert "hmiPendingTransport_[0] = '\\0';" in life
+
 assert "getRemoteDisplayIp" in producers
 assert "getRemoteDisplayFirmwareVersion" in producers
 assert "getDisplayVersion" in producers, "Nextion TFT version must come from the HMI service"
