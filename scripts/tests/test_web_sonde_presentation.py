@@ -14,6 +14,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 APP = ROOT / "data/webinterface/app.js"
 UI = APP.read_text(encoding="utf-8")
+CSS = (ROOT / "data/webinterface/app-core.css").read_text(encoding="utf-8")
 WEB = (ROOT / "src/Modules/Network/WebInterfaceModule/WebInterfaceServer.cpp").read_text(encoding="utf-8")
 HEADER = (ROOT / "src/Modules/Network/WebInterfaceModule/WebInterfaceModule.h").read_text(encoding="utf-8")
 
@@ -68,8 +69,21 @@ class WebSondePresentationTests(unittest.TestCase):
         self.assertIn("rangeBox.append(makeBound('Minimum', 'min'), makeBound('Maximum', 'max'));", UI)
         self.assertIn("item.max <= item.min", UI)
         self.assertIn("color.type = 'color';", UI)
-        self.assertIn("tile.style.borderLeft = '4px solid ' + color", UI)
+        self.assertIn("tile.style.setProperty('--sonde-color', color);", UI)
+        self.assertNotIn("tile.style.borderLeft = '4px solid ' + color", UI)
+        self.assertIn("stroke:var(--sonde-color,var(--primary));", CSS)
+        self.assertIn("background:var(--sonde-color,var(--primary));", CSS)
+        self.assertIn("color:var(--sonde-color,var(--text));", CSS)
         self.assertIn("colors[selected.length % colors.length]", UI)
+
+    def test_sensor_grid_uses_responsive_auto_columns(self):
+        # The bento dashboard had higher-specificity fixed 1/2/3-column rules.
+        # The last scoped rule must beat those without changing alarm/equipment layouts.
+        selector = ".dash-col .dash-domain .status-sonde-slot-grid,"
+        self.assertIn(selector, CSS)
+        self.assertIn("grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));", CSS)
+        self.assertGreater(CSS.rfind(selector), CSS.rfind(".dash-col .dash-domain .status-sonde-slot-grid{grid-template-columns:1fr;"))
+        self.assertIn("align-items:start;", CSS)
 
     def test_management_buttons_match_equipment_header(self):
         self.assertIn("header.className = 'runtime-management-header web-sonde-management-header';", UI)
@@ -99,7 +113,7 @@ class WebSondePresentationTests(unittest.TestCase):
                 this.name = name;
                 this.className = '';
                 this.children = [];
-                this.style = {};
+                this.style = {setProperty: (name, value) => {this.style[name] = value;}};
                 this.attributes = {};
                 this.classList = {add: value => this.className += ' ' + value};
               }
@@ -111,7 +125,7 @@ class WebSondePresentationTests(unittest.TestCase):
               'document','tr','isValidHexColor','formatRuntimeFloatValue',
               source.slice(start, stop) + '\nreturn buildPoolSondeSlotsGrid;');
             const make = factory(
-              {createElement: type => new Node(type)},
+              {createElement: type => new Node(type), createElementNS: (ns, type) => new Node(type)},
               (key, fallback) => fallback,
               color => /^#[0-9a-f]{6}$/i.test(color),
               number => String(number)
@@ -123,14 +137,20 @@ class WebSondePresentationTests(unittest.TestCase):
                unit:'',bgColor:'#00ff88',displayMode:'a',rangeMin:6.5,rangeMax:8.5},
               {slot:2,enabled:true,available:true,label:'Water',value:'28 °C',
                unit:'°C',bgColor:'#335599',displayMode:'v',rangeMin:10,rangeMax:40},
+              {slot:3,enabled:true,available:true,label:'Air',value:'22.1 °C',
+               unit:'°C',bgColor:'#10cacc',displayMode:'c',rangeMin:-10,rangeMax:45},
             ]);
-            assert.equal(grid.children.length, 3);
+            assert.equal(grid.children.length, 4);
             assert.equal(grid.children[0].children[0].children[0].textContent, 'pH');
             const hasGauge = tile => tile.children.some(c => c.className === 'status-sonde-slot-range');
             assert.ok(hasGauge(grid.children[0]));
             assert.ok(!hasGauge(grid.children[1]));
             assert.ok(!hasGauge(grid.children[2]));
-            assert.equal(grid.children[1].style.borderLeft, '4px solid #ff5500');
+            assert.equal(grid.children[1].style['--sonde-color'], '#ff5500');
+            assert.equal(grid.children[3].style['--sonde-color'], '#10cacc');
+            assert.ok(grid.children[3].className.includes('is-dial'));
+            assert.equal(grid.children[3].children[1].attributes['aria-valuenow'], '22.1');
+            assert.equal(grid.children[3].children[1].children[0].children[1].attributes['stroke-dasharray'], '58.36 100');
         """)
         subprocess.run(["node", "-e", program, str(APP)], cwd=ROOT, check=True,
                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
