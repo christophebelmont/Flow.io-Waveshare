@@ -1,5 +1,7 @@
 """Regression checks for the Flow.io wiring page's incremental rendering."""
 from pathlib import Path
+import json
+import re
 import shutil
 import subprocess
 import textwrap
@@ -38,6 +40,35 @@ class IoSummaryPerformanceTests(unittest.TestCase):
         self.assertIn("ioSummaryTables.insertBefore(section", render)
         self.assertNotIn("ioSummaryTables.innerHTML = ''", render)
         self.assertNotIn("ioSummaryCards.innerHTML = ''", render)
+
+    def test_ioslots_columns_match_wiring_request(self):
+        # Both loading placeholders and the live table must expose the same
+        # columns. The underlying topology/runtime payload is not changed.
+        expected = [
+            "io_slot", "config_name", "resolved_binding_port", "driver",
+            "channel", "state", "last_value", "error",
+        ]
+        live = section(
+            "sections.push(createIoCompactTable(\n          tr('io.table.ioSlots', 'IOSlots'),",
+            "sections.push(createIoCompactTable(\n          tr('io.table.domainSlots', 'DomainSlots'),",
+        )
+        self.assertEqual(re.findall(r"\\{ key: '([^']+)'", live), expected)
+        self.assertIn("tr('io.col.resolvedPort', 'Port')", live)
+        loading = section(
+            "ioSummaryTables.appendChild(createIoSummaryTableSkeleton(\n          tr('io.table.ioSlots', 'IOSlots'),",
+            "ioSummaryTables.appendChild(createIoSummaryTableSkeleton(\n          tr('io.table.domainSlots', 'DomainSlots'),",
+        )
+        loading_labels = re.findall(r"tr\\('io\\.col\\.([^']+)'", loading)
+        self.assertEqual(loading_labels, [
+            "slot", "configName", "resolvedPort", "driver",
+            "channel", "state", "lastValue", "error",
+        ])
+        for locale in ("fr", "en"):
+            with self.subTest(locale=locale):
+                translations = json.loads(
+                    (ROOT / "data/webinterface/i18n" / (locale + ".json")).read_text(encoding="utf-8")
+                )
+                self.assertEqual(translations.get("io.col.resolvedPort"), "Port")
 
     def test_coalesced_network_reads_preserve_revision_check(self):
         topology = section("async function fetchIoTopology(forceRefresh)",
