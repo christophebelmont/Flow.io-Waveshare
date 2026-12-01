@@ -755,7 +755,7 @@
     "derived.intro.less": "Less info",
     "io.col.primaryPort": "Primary port",
     "io.col.secondaryPort": "Secondary port",
-    "io.col.resolvedPort": "Port selected at boot",
+    "io.col.resolvedPort": "Port",
     "io.col.bindingReason": "Boot selection",
     "io.binding.unconfigured": "Unconfigured",
     "io.binding.primary_selected": "Primary present",
