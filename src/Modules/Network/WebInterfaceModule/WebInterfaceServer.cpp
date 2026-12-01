@@ -8255,6 +8255,69 @@ void WebInterfaceModule::startServer_()
         return;
     });
 
+    // Restore only the selected Waveshare analog input to compiled factory defaults.
+    // No other input (notably i00..i07 or a00..a05) is modified.
+    server_.on("/api/flowcfg/analog/reset", HTTP_POST, [this](AsyncWebServerRequest* request) {
+        HttpLatencyScope latency(request, "/api/flowcfg/analog/reset",
+                                 kHttpLatencyFlowCfgInfoMs, kHttpLatencyFlowCfgWarnMs);
+        if (!cfgStore_) {
+            request->send(503, "application/json",
+                          "{\"ok\":false,\"err\":{\"code\":\"NotReady\"}}");
+            return;
+        }
+        char slotText[8] = {};
+        copyRequestParamValue_(request, "slot", true, slotText, sizeof(slotText), "");
+        if (slotText[0] == '\0' || strlen(slotText) > 2U ||
+            strspn(slotText, "0123456789") != strlen(slotText)) {
+            request->send(400, "application/json",
+                          "{\"ok\":false,\"err\":{\"code\":\"InvalidSlot\"}}");
+            return;
+        }
+        const unsigned slot = (unsigned)strtoul(slotText, nullptr, 10);
+        if (slot >= Limits::Io::MaxAnalogEndpoints) {
+            request->send(400, "application/json",
+                          "{\"ok\":false,\"err\":{\"code\":\"InvalidSlot\"}}");
+            return;
+        }
+        const auto* defaults = Profiles::Waveshare::IoLayout::analogDefaultForIoSlot(
+            analogInputSlot((uint8_t)slot));
+        if (!defaults) {
+            request->send(404, "application/json",
+                          "{\"ok\":false,\"err\":{\"code\":\"NoFactoryDefaults\"}}");
+            return;
+        }
+        char module[24] = {};
+        char key[24] = {};
+        snprintf(module, sizeof(module), "io/input/a%02u", slot);
+        StaticJsonDocument<768> patch;
+        JsonObject fields = patch.createNestedObject(module);
+        snprintf(key, sizeof(key), "a%02u_name", slot);
+        fields[key] = defaults->name;
+        fields["binding_port"] = defaults->bindingPort;
+        fields["secondary_binding_port"] = defaults->secondaryPort;
+        snprintf(key, sizeof(key), "a%02u_c0", slot);
+        fields[key] = defaults->c0;
+        snprintf(key, sizeof(key), "a%02u_c1", slot);
+        fields[key] = defaults->c1;
+        fields["secondary_c0"] = defaults->secondaryC0;
+        fields["secondary_c1"] = defaults->secondaryC1;
+        snprintf(key, sizeof(key), "a%02u_prec", slot);
+        fields[key] = defaults->precision;
+        snprintf(key, sizeof(key), "a%02u_unit", slot);
+        fields[key] = defaults->unit;
+        char json[768] = {};
+        if (serializeJson(patch, json, sizeof(json)) == 0U || patch.overflowed() ||
+            !cfgStore_->applyJson(json)) {
+            request->send(409, "application/json",
+                          "{\"ok\":false,\"err\":{\"code\":\"ResetRejected\"}}");
+            return;
+        }
+        Actor actor{};
+        resolveRequestActor_(request, actor);
+        emitConfigPatchActivity_("Reset entree analogique", json, actor);
+        request->send(200, "application/json", "{\"ok\":true}");
+    });
+
     // Refresh all Home Assistant discovery entities. During the one-shot
     // window this is immediate; after catalogue release the UI offers a
     // deliberate reboot to reconstruct every module's registration safely.
