@@ -39,6 +39,10 @@ bool MQTTModule::buildRemoteDisplayValue_(RemoteField field, char* out, size_t o
         (void)hmiSvc_->getDisplayVersion(
             hmiSvc_->ctx, nextionVersion, sizeof(nextionVersion));
     }
+    char transport[8] = "none";
+    if (field == RemoteField::Transport && hmiSvc_ && hmiSvc_->getDisplayTransport) {
+        (void)hmiSvc_->getDisplayTransport(hmiSvc_->ctx, transport, sizeof(transport));
+    }
     const char* value = "-";
     char* previous = nullptr;
     char* pending = nullptr;
@@ -68,6 +72,12 @@ bool MQTTModule::buildRemoteDisplayValue_(RemoteField field, char* out, size_t o
             previous = remotePublishedNextionVersion_;
             pending = remotePendingNextionVersion_;
             pendingCap = sizeof(remotePendingNextionVersion_);
+            break;
+        case RemoteField::Transport:
+            value = transport;
+            previous = hmiPublishedTransport_;
+            pending = hmiPendingTransport_;
+            pendingCap = sizeof(hmiPendingTransport_);
             break;
     }
     if (!previous || strcmp(value, previous) == 0) return false;
@@ -102,6 +112,8 @@ void MQTTModule::onStatusPublished_(uint16_t messageId)
     } else if (strcmp(topic, "rt/remotedisplay/nextion_version") == 0) {
         snprintf(remotePublishedNextionVersion_, sizeof(remotePublishedNextionVersion_),
                  "%s", remotePendingNextionVersion_);
+    } else if (strcmp(topic, "rt/nextion/transport") == 0) {
+        snprintf(hmiPublishedTransport_, sizeof(hmiPublishedTransport_), "%s", hmiPendingTransport_);
     }
 }
 
@@ -123,6 +135,11 @@ bool MQTTModule::buildRemoteDisplayFirmware_(MQTTModule* self, char* out, size_t
 bool MQTTModule::buildRemoteDisplayNextionVersion_(MQTTModule* self, char* out, size_t len)
 {
     return self && self->buildRemoteDisplayValue_(RemoteField::NextionVersion, out, len);
+}
+
+bool MQTTModule::buildHmiTransport_(MQTTModule* self, char* out, size_t len)
+{
+    return self && self->buildRemoteDisplayValue_(RemoteField::Transport, out, len);
 }
 
 bool MQTTModule::registerRuntimeProvider(const IRuntimeSnapshotProvider* provider)
