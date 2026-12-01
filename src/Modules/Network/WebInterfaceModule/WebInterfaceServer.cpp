@@ -3560,7 +3560,8 @@ void wavesharePrintIoSlotRuntimeJson_(Print& response,
 
 void buildWaveshareIoTopologyResponse_(Print& response,
                                        const WaveshareIoResponseSnapshot& snapshot,
-                                       uint32_t revision)
+                                       uint32_t revision,
+                                       const IOServiceV2* ioSvc)
 {
     using namespace Profiles::Waveshare::IoLayout;
     response.print("{\"ok\":true,\"schema\":4,\"revision\":");
@@ -3591,19 +3592,40 @@ void buildWaveshareIoTopologyResponse_(Print& response,
 
     response.print("],\"io_slots\":[");
     first = true;
-    for (const DomainIoSlotBinding& binding : PoolDomain::kDomainIoSlots) {
-        const WaveshareIoSummaryState* state =
-            waveshareFindIoSummaryState_(snapshot.domainStates,
-                                         WaveshareIoResponseSnapshot::kDomainSlotCount,
-                                         binding.domainSlot);
-        if (!state) continue;
+    waveshareForEachIoEndpoint_(ioSvc, [&](IoId ioId, uint8_t slot, const char* kind, const IoEndpointMeta& meta) {
         if (!first) response.print(',');
-        wavesharePrintIoSlotTopologyJson_(response,
-                                          *state,
-                                          binding,
-                                          waveshareFindDomainSlotPreset_(binding.domainSlot));
         first = false;
-    }
+        const DomainSlotId domainId = waveshareDomainForIoEndpoint_(ioId);
+        const DomainSlotPreset* preset = domainId == DOMAIN_SLOT_INVALID
+            ? nullptr : waveshareFindDomainSlotPreset_(domainId);
+        const IOBindingPortSpec* port = waveshareFindPortForMeta_(meta);
+        uint8_t backend = IO_BACKEND_GPIO;
+        uint8_t channel = 0U;
+        const bool hasPort = port && waveshareIoPortBackendChannel_(*port, backend, channel);
+        response.print("{\"io_slot\":");
+        printJsonEscaped_(response, kind);
+        response.print(",\"io_slot_index\":");
+        response.print((unsigned)slot);
+        response.print(",\"io_id\":");
+        response.print((unsigned)ioId);
+        response.print(",\"domain_slot_id\":");
+        response.print((unsigned)domainId);
+        response.print(",\"kind\":");
+        printJsonEscaped_(response, kind);
+        response.print(",\"driver\":");
+        printJsonEscaped_(response, hasPort ? waveshareIoBackendLabel_(backend) : "");
+        response.print(",\"channel\":");
+        if (hasPort) response.print((unsigned)channel);
+        else response.print("null");
+        response.print(",\"binding_port\":");
+        response.print(port ? (unsigned)port->portId : 0U);
+        wavesharePrintBindingResolutionJson_(response, meta);
+        response.print(",\"label\":");
+        printJsonEscaped_(response, preset && preset->displayName ? preset->displayName : "");
+        response.print(",\"config_name\":");
+        printJsonEscaped_(response, meta.name);
+        response.print("}");
+    });
 
     response.print("],\"domain_slots\":[");
     first = true;
@@ -3635,7 +3657,8 @@ void buildWaveshareIoTopologyResponse_(Print& response,
 
 void buildWaveshareIoRuntimeResponse_(Print& response,
                                       const WaveshareIoResponseSnapshot& snapshot,
-                                      uint32_t topologyRevision)
+                                      uint32_t topologyRevision,
+                                      const IOServiceV2* ioSvc)
 {
     using namespace Profiles::Waveshare::IoLayout;
     response.print("{\"ok\":true,\"schema\":4,\"topology_revision\":");
@@ -3652,7 +3675,7 @@ void buildWaveshareIoRuntimeResponse_(Print& response,
     response.print(",\"binding_ports_error\":");
     response.print((unsigned)snapshot.bindingError);
     response.print(",\"io_slots_total\":");
-    response.print((unsigned)(sizeof(PoolDomain::kDomainIoSlots) / sizeof(PoolDomain::kDomainIoSlots[0])));
+    response.print((unsigned)snapshot.ioTotal);
     response.print(",\"io_slots_active\":");
     response.print((unsigned)snapshot.ioActive);
     response.print(",\"io_slots_manually_disabled\":");
@@ -3721,16 +3744,39 @@ void buildWaveshareIoRuntimeResponse_(Print& response,
 
     response.print("],\"io_slots\":[");
     first = true;
-    for (const DomainIoSlotBinding& binding : PoolDomain::kDomainIoSlots) {
-        const WaveshareIoSummaryState* state =
-            waveshareFindIoSummaryState_(snapshot.domainStates,
-                                         WaveshareIoResponseSnapshot::kDomainSlotCount,
-                                         binding.domainSlot);
-        if (!state) continue;
+    waveshareForEachIoEndpoint_(ioSvc, [&](IoId ioId, uint8_t slot, const char* kind, const IoEndpointMeta& meta) {
         if (!first) response.print(',');
-        wavesharePrintIoSlotRuntimeJson_(response, *state, binding);
         first = false;
-    }
+        IoRuntimeStatus runtime{};
+        const bool hasRuntime = ioSvc->runtimeStatus &&
+            ioSvc->runtimeStatus(ioSvc->ctx, ioId, &runtime) == IO_OK;
+        IoValue value{};
+        const bool hasValue = hasRuntime && runtime.state == IO_RUNTIME_ACTIVE &&
+            ioSvc->readValue && ioSvc->readValue(ioSvc->ctx, ioId, &value) == IO_OK && value.valid;
+        char valueText[32]{};
+        if (hasValue) waveshareFormatIoValue_(meta, value, valueText, sizeof(valueText));
+        response.print("{\"io_id\":");
+        response.print((unsigned)ioId);
+        response.print(",\"domain_slot_id\":");
+        response.print((unsigned)waveshareDomainForIoEndpoint_(ioId));
+        response.print(",\"io_slot\":");
+        printJsonEscaped_(response, kind);
+        response.print(",\"io_slot_index\":");
+        response.print((unsigned)slot);
+        wavesharePrintBindingResolutionJson_(response, meta);
+        response.print(",\"state\":");
+        printJsonEscaped_(response, hasRuntime ? ioRuntimeStateName(runtime.state) : "sleeping");
+        response.print(",\"reason\":");
+        printJsonEscaped_(response, hasRuntime ? ioRuntimeReasonName(runtime.reason) : "not_ready");
+        response.print(",\"last_value\":");
+        printJsonEscaped_(response, hasValue ? valueText : "-");
+        response.print(",\"ts_ms\":");
+        response.print(hasValue ? (unsigned long)value.tsMs : 0UL);
+        response.print(",\"error\":");
+        printJsonEscaped_(response, hasRuntime && runtime.state == IO_RUNTIME_ERROR
+            ? ioRuntimeReasonName(runtime.reason) : "");
+        response.print("}");
+    });
 
     response.print("],\"domain_slots\":[");
     first = true;
@@ -4651,8 +4697,8 @@ void WebInterfaceModule::refreshIoResponseCaches_()
     constexpr uint32_t kRuntimeRefreshMs = 1000U;
     constexpr uint32_t kTopologySafetyRefreshMs = 60000U;
     constexpr uint32_t kRetryDelayMs = 250U;
-    constexpr size_t kTopologyCapacity = 32U * 1024U;
-    constexpr size_t kRuntimeCapacity = 24U * 1024U;
+    constexpr size_t kTopologyCapacity = 48U * 1024U;
+    constexpr size_t kRuntimeCapacity = 36U * 1024U;
 
     const uint32_t nowMs = millis();
     if ((uint32_t)(nowMs - ioLastResponseBuildAttemptMs_) < kRetryDelayMs) return;
@@ -4700,7 +4746,7 @@ void WebInterfaceModule::refreshIoResponseCaches_()
         const uint32_t nextRevision = ioTopologyRevision_ + 1U;
         auto next = std::make_shared<WebJsonBuffer>(kTopologyCapacity);
         if (next && next->valid()) {
-            buildWaveshareIoTopologyResponse_(*next, *snapshot, nextRevision);
+            buildWaveshareIoTopologyResponse_(*next, *snapshot, nextRevision, ioSvc_);
         }
         if (next && next->finish()) {
             std::shared_ptr<WebJsonBuffer> previous;
@@ -4733,7 +4779,7 @@ void WebInterfaceModule::refreshIoResponseCaches_()
         if (next) next->reset();
         else next = std::make_shared<WebJsonBuffer>(kRuntimeCapacity);
         if (next && next->valid()) {
-            buildWaveshareIoRuntimeResponse_(*next, *snapshot, publishedRevision);
+            buildWaveshareIoRuntimeResponse_(*next, *snapshot, publishedRevision, ioSvc_);
         }
         if (next && next->finish()) {
             std::shared_ptr<WebJsonBuffer> previous;
