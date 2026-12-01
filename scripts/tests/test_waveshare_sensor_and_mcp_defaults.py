@@ -42,7 +42,7 @@ class WaveshareExpandedInputTests(unittest.TestCase):
         server = source("src/Modules/Network/WebInterfaceModule/WebInterfaceServer.cpp")
         js = source("data/webinterface/app.js")
         declaration = layout.split("inline constexpr IOBindingPortSpec kBindingPorts[]", 1)[1].split("};", 1)[0]
-        ports = re.findall(r"^\\s*\\{(Port\\w+),", declaration, flags=re.MULTILINE)
+        ports = re.findall(r"^\s*\{(Port\w+),", declaration, flags=re.MULTILINE)
         self.assertEqual(len(ports), len(set(ports)), "duplicate BindingPort definitions")
         ordered_mcp = [f"PortMcpInGpa{i}" for i in range(7)]
         self.assertEqual([x for x in ports if x.startswith("PortMcpInGpa")], ordered_mcp)
