@@ -40,6 +40,15 @@ class Ina226AnalogDefaultsTests(unittest.TestCase):
             self.assertIn(f"values_[{channel}] = {value};", INA)
         self.assertIn("out.value = values_[channel]", INA)
 
+    def test_power_uses_consistent_bus_voltage_and_current(self):
+        # The INA226 hardware register may disagree with the paired U/I
+        # readings. The displayed a08 measurement must be in mW: V * mA.
+        self.assertIn("const float powerMw = busV * currentMa;", INA)
+        self.assertIn("values_[3] = powerMw;", INA)
+        self.assertIn("const float registerPowerMw = ina_.getBusPower();", INA)
+        self.assertIn("power register mismatch", INA)
+        self.assertNotIn("values_[3] = registerPowerMw;", INA)
+
     def test_first_six_inputs_are_unchanged(self):
         for i, original_label in enumerate(
             ("ORP", "pH", "PSI", "Spare", "Water Temperature", "Air Temperature")
