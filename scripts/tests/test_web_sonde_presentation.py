@@ -94,8 +94,8 @@ class WebSondePresentationTests(unittest.TestCase):
         self.assertNotIn("grid-auto-rows:160px;", CSS)
         self.assertNotIn("height:160px;", CSS)
         self.assertIn(".dash-domain .status-sonde-slot::before{", CSS)
-        self.assertIn("border-left:5px solid var(--sonde-color,var(--primary));", CSS)
-        self.assertIn("position:absolute;z-index:1;left:18px;right:8px;top:46px;", CSS)
+        self.assertIn("border-left:4px solid var(--sonde-color,var(--primary));", CSS)
+        self.assertIn("position:absolute;z-index:1;left:15px;right:6px;top:44px;", CSS)
         self.assertIn("color:#111;", CSS)
         self.assertIn("background:var(--sonde-color,var(--primary));", CSS)
         self.assertIn("stroke:var(--sonde-color,var(--primary));", CSS)
@@ -104,7 +104,7 @@ class WebSondePresentationTests(unittest.TestCase):
         self.assertIn("function sizePoolSondeCards(grid) {", UI)
         self.assertIn("context.measureText(label).width", UI)
         self.assertIn("const content = card.classList.contains('is-dial')", UI)
-        self.assertIn("title + metric + 16", UI)
+        self.assertIn("title + metric + 6", UI)
         self.assertIn("Math.ceil(bottom + bottomPadding)", UI)
         self.assertIn("grid.style.setProperty('--sonde-card-width'", UI)
         self.assertIn("grid.style.setProperty('--sonde-card-height'", UI)
@@ -118,15 +118,17 @@ class WebSondePresentationTests(unittest.TestCase):
 
     def test_dense_sensor_spacing_and_no_stretched_tracks(self):
         self.assertIn("if (sondesPanel) sondesPanel.classList.add('dash-panel-sondes');", UI)
-        self.assertIn(".dash-panel-sondes{padding:12px;}", CSS)
-        self.assertIn("margin-bottom:8px;", CSS)
+        self.assertIn(".dash-panel-sondes{padding:8px;}", CSS)
+        self.assertIn("margin-bottom:6px;", CSS)
         self.assertIn("grid-template-columns:repeat(auto-fill,min(100%,var(--sonde-card-width,170px)));", CSS)
-        self.assertIn("gap:6px;", CSS)
-        self.assertIn("padding:8px 8px 8px 18px;", CSS)
-        self.assertIn("left:4px;top:7px;bottom:7px;", CSS)
-        self.assertIn("let commonWidth = 170;", UI)
+        self.assertIn("gap:4px;", CSS)
+        self.assertIn("padding:6px 6px 6px 15px;", CSS)
+        self.assertIn("left:3px;top:5px;bottom:5px;", CSS)
+        self.assertIn("let commonWidth = 164;", UI)
         self.assertIn("title + metric + 6", UI)
         self.assertIn("Math.ceil(content + chrome + 3)", UI)
+        self.assertIn("height:30px;", CSS)
+        self.assertIn("min-height:30px;", CSS)
         # Later overrides, not previous legacy auto-fill rules, own the actual layout.
         self.assertGreater(
             CSS.rfind("grid-template-columns:repeat(auto-fill,min(100%,var(--sonde-card-width,170px)));"),
