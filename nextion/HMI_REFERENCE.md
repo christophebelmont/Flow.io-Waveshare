@@ -218,21 +218,14 @@ Unicode sont également couverts par un test de non-régression. Les véritables
 modifications des sources restent bloquées tant que le HMI maître n'a pas
 été préparé et validé par le processus officiel.
 
-### Branche RemoteDisplay intégrée
+### Catalogue OTA sur la branche RemoteDisplay
 
-Le catalogue versionné `binary/manifest.json` est réservé aux publications
-Nextion effectivement modifiées et validées. Il n'est jamais régénéré par
-`pio run`, `pio run -e NextionRemoteDisplay`, `pio run -e nextion -t manifest`
-ou `pio run -e all`. Ces commandes alimentent le catalogue ignoré
- `.pio/local-release/manifest.json`, dans un répertoire HTTP autonome qui
-contient aussi les BIN, TFT, manifestes A/B et ZIP référencés. Les copies
-sont vérifiées par SHA-256, actualisées uniquement si leur contenu change,
-et le catalogue est écrit en dernier. Les exports habituels restent dans
-`binary/`.
-
-Pour les OTA locales, utiliser le serveur HTTP habituel avec
-`.pio/local-release` comme racine, ou ce chemin dans la configuration
-`updatePath` si le serveur sert la racine du dépôt. Le nom `manifest.json`,
-les URL relatives, les routes OTA et le catalogue GitHub restent inchangés.
-`pio run -e all` vérifie le catalogue local, le ZIP A/B et le firmware
-RemoteDisplay actif, y compris si SCons a réutilisé son build.
+Les commandes `pio run`, `pio run -e NextionRemoteDisplay`,
+`pio run -e all` et `pio run -e nextion -t manifest` ne modifient **jamais**
+le fichier Git `binary/manifest.json`. Les compilations utilisent le manifeste
+de contrôle ignoré `.pio/local-release/manifest.json`.
+La publication Nextion depuis le HMI conserve son mécanisme de commit/push
+explicite, en préservant les entrées Flow.io et RemoteDisplay. Le serveur HTTP
+OTA reste **inchangé**, avec la même racine `binary/`, les mêmes URL et le
+même nom de catalogue `manifest.json`. Aucune copie des BIN/TFT/ZIP dans un
+nouveau répertoire n'est nécessaire.

@@ -44,7 +44,7 @@ assert "_assert_complete_release" in exporter, "paired OTA verification was remo
 assert "post:NextionRemoteDisplay/scripts/export_remote_binary.py" in remote.get("extra_scripts")
 assert "_export_nextion_release(manifest_destination=_local_manifest_path())" in exporter, "Flow.io-only build must export the verified three-model TFT release"
 assert "--local-only" in (ROOT / "nextion/scripts/run_nextion.py").read_text(encoding="utf-8")
-assert "manifest_path=local" in (ROOT / "NextionRemoteDisplay/scripts/export_remote_binary.py").read_text(encoding="utf-8")
+assert "manifest_path=local_catalog" in (ROOT / "NextionRemoteDisplay/scripts/export_remote_binary.py").read_text(encoding="utf-8")
 assert '"--scope", "all", "--local"' in (ROOT / "scripts/pio_all_targets.py").read_text(encoding="utf-8")
 assert "verify_remote_manifest(root)" in (ROOT / "NextionRemoteDisplay/scripts/export_remote_binary.py").read_text(encoding="utf-8")
 print("PASS: bare pio run selects Waveshare; -e all explicitly builds the three independent environments")

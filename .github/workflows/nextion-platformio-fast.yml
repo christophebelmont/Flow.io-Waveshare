@@ -66,7 +66,6 @@ jobs:
             assert release_file.is_file() and release_file.read_bytes() == file.read_bytes()
             assert artifact["size"] == file.stat().st_size
             assert artifact["sha256"] == hashlib.sha256(file.read_bytes()).hexdigest()
-            assert (Path(".pio/local-release") / artifact["path"]).read_bytes() == file.read_bytes()
           expected_hash = hashlib.sha256(release.read_bytes()).hexdigest()
           assert release.stat().st_size >= 1000000
           assert release.stat().st_size == exported.stat().st_size
@@ -85,7 +84,7 @@ jobs:
           PY
       - name: Verify manifest-only mode did not rewrite HMI or nxwright sources
         run: |
-          # Local manifest export must never rewrite the published Git catalogue.
+          # Fast verification must never modify the Git-tracked OTA catalogue.
           git diff --exit-code -- binary/manifest.json
           git diff --exit-code -- nextion/tests nextion/releases
           git diff --exit-code -- 'binary/*.tft'

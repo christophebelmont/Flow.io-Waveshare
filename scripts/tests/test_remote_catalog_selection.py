@@ -43,10 +43,12 @@ class RemoteCatalogSelectionTest(unittest.TestCase):
         self.binary.mkdir()
         self.remote = self.root / "NextionRemoteDisplay" / "binary"
         self.remote.mkdir(parents=True)
-        self.generator = runpy.run_path(
+        exporter = runpy.run_path(
             str(ROOT / "scripts/export_binaries.py"),
             init_globals={"Import": lambda _name: None, "env": _FakeEnv(self.root)}
         )["_update_manifest"]
+        self.generator = lambda: exporter(
+            destination=self.root / ".pio/local-release/manifest.json")
 
     def add_firmware(self, version: str) -> dict:
         name = f"FlowIO_RemoteDisplay_ESP32-{version}.bin"

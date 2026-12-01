@@ -145,7 +145,7 @@ pio run -e NextionRemoteDisplay          # ESP32 RemoteDisplay
 pio run -e all                           # Les 3 précédents, puis contrôle des manifestes
 ```
 
-L'environnement `all` est un **orchestrateur natif** : il déclenche séquentiellement les trois environnements existants (Flow.io, Nextion, RemoteDisplay), puis exécute `scripts/verify_release_manifests.py --scope all --local`. Il s'arrête dès qu'une commande échoue. Il ne modifie ni les trois configurations d'origine, ni la compilation par défaut `pio run`.
+L'environnement `all` est un **orchestrateur natif** : il déclenche séquentiellement les trois environnements existants (Flow.io, Nextion, RemoteDisplay), puis exécute `scripts/verify_release_manifests.py --scope all`. Il s'arrête dès qu'une commande échoue. Il ne modifie ni les trois configurations d'origine, ni la compilation par défaut `pio run`.
 
 Le firmware Flow.io **ne relance pas** la compilation Nextion à l'intérieur de son environnement.
 Les TFT et leur manifeste restent publiés par `nextion` dans `binary/`, tandis
@@ -229,16 +229,27 @@ Nextion 6.0.0-to-7.0.0 upgrade and Wi-Fi provisioning tests are validated.
 
 ### Manifests OTA des trois projets
 
-Les compilations locales ne modifient jamais le catalogue Git publié. Elles conservent les manifestes suivants :
+La commande `pio run` conserve **deux manifestes indépendants** :
 
-- `binary/manifest.json` : catalogue OTA publié, suivi par Git.
-- `.pio/local-release/manifest.json` : catalogue OTA local ignoré, avec Flow.io, SPIFFS, TFT et RemoteDisplay actif. Le même répertoire contient les fichiers OTA vérifiés (BIN, TFT, ZIP et manifestes A/B). Pour les tests HTTP, servir ce répertoire avec le serveur habituel, sans changer le nom `manifest.json` demandé par le firmware.
+- `binary/manifest.json` : firmware **Flow.io ESP32-S3**, **SPIFFS** et les TFT **Nextion 3,5″ / 5″ / 7″**, chacun avec taille et SHA-256.
 - `NextionRemoteDisplay/binary/manifest.json` : firmware **RemoteDisplay ESP32 classique**, avec taille et SHA-256.
 
-Le catalogue local conserve les mêmes routes OTA et les SHA-256 réels des binaires locaux. Le manifeste standalone identifie le firmware distant sans le confondre avec celui du contrôleur S3. Un build Flow.io seul réutilise les TFT précompilés manquants, **sans lancer leur compilation**, pour conserver un manifeste OTA exploitable. Les vérifications croisées sont disponibles avec :
+Le premier est utilisé par le mécanisme OTA Flow.io/Nextion ; le second identifie le firmware du module distant et ne doit pas être fusionné avec celui du contrôleur S3. Un build Flow.io seul réutilise les TFT précompilés manquants, **sans lancer leur compilation**, pour conserver un manifeste OTA exploitable. Les vérifications croisées sont disponibles avec :
 
 ```bash
-python scripts/verify_release_manifests.py --scope all --local
+python scripts/verify_release_manifests.py --scope all
 ```
 
 Ne publier les répertoires de firmware qu'après la réussite de cette vérification.
+
+
+### Stabilité du manifeste Git (branche RemoteDisplay)
+
+Les compilations Flow.io, RemoteDisplay et `-e all`, et la cible
+`-e nextion -t manifest`, ne réécrivent pas le fichier versionné
+`binary/manifest.json`. Elles génèrent leur état de vérification local
+(non versionné) dans `.pio/local-release/manifest.json`. La configuration du
+serveur HTTP et la localisation des artefacts OTA dans `binary/` ne changent
+pas. Seule une vraie publication Nextion modifiant les TFT peut actualiser le
+manifeste Git. La commande de validation des artefacts compilés est
+`python scripts/verify_release_manifests.py --scope all --local`.

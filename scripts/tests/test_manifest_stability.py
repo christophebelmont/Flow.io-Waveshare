@@ -42,7 +42,7 @@ class ManifestTests(unittest.TestCase):
 
     def generate(self, day):
         with patch.dict(self.update.__globals__, {"datetime": FixedClock(day)}):
-            self.update(destination=self.manifest)
+            self.update(destination=self.manifest, publish_full=True)
         return json.loads(self.manifest.read_text(encoding="utf-8"))
 
     def test_repeat_and_checkout_mtime(self):
@@ -180,59 +180,75 @@ class ManifestTests(unittest.TestCase):
         self.assertNotEqual(third["artifacts"]["remote-display"],
                             first["artifacts"]["remote-display"])
 
-    def test_local_remote_and_aggregate_exports_never_dirty_published_manifest(self):
+    def test_build_matrix_does_not_dirty_git_manifest(self):
         import hashlib
         import subprocess
         published = self.generate(1)
         canonical = self.manifest.read_bytes()
         stamp = self.manifest.stat().st_mtime_ns
-        # A real Git checkout, not a string comparison of mocked destinations.
         subprocess.run(["git", "init", "-q", str(self.root)], check=True)
-        subprocess.run(["git", "-C", str(self.root), "add", "binary/manifest.json"], check=True)
-        subprocess.run(["git", "-C", str(self.root), "-c", "user.name=CI", "-c",
-                        "user.email=ci@example.invalid", "commit", "-qm", "published"], check=True)
-        local = self.root / ".pio/local-release/manifest.json"
-        served = local.parent
-        remote = self.root / "NextionRemoteDisplay/binary"
+        subprocess.run(["git", "-C", str(self.root), "add",
+                        "binary/manifest.json"], check=True)
+        subprocess.run(["git", "-C", str(self.root), "-c", "user.name=CI",
+                        "-c", "user.email=ci@example.invalid", "commit", "-qm",
+                        "original release"], check=True)
+        remote = self.root / "NextionRemoteDisplay" / "binary"
         remote.mkdir(parents=True)
-        name = "FlowIO_RemoteDisplay_ESP32-2026.12.1.bin"
-        sync = self.update.__globals__["_sync_remote_release"]
-        for day in (2, 3, 4):
-            fw = bytes([day]) * 4096
-            (remote / name).write_bytes(fw)
+        remote_name = "FlowIO_RemoteDisplay_ESP32-1.0.1.bin"
+        local_path = self.root / ".pio/local-release/manifest.json"
+        # Four independently built versions, plus no-op and Nextion manifest
+        # refresh cycles. None is allowed to change the Git-tracked file.
+        for day in (2, 3, 4, 5):
+            firmware = b"firmware-" + bytes([day]) * 4096
+            (self.binary / "flowios3-2026.11.1.bin").write_bytes(firmware)
+            (self.binary / "flowios3-spiffs-2026.11.1.bin").write_bytes(
+                b"SPIFFS-" + bytes([day]) * 4096)
+            remote_payload = b"REMOTE-" + bytes([day]) * 4096
+            (self.binary / remote_name).write_bytes(remote_payload)
             (remote / "manifest.json").write_text(json.dumps({
                 "schema": "flowio.remote-display.firmware.v1",
                 "product": "Flow.io RemoteDisplay",
-                "target": "esp32doit-devkit-v1", "version": "2026.12.1",
-                "firmware": {"file": name, "size": len(fw),
-                             "sha256": hashlib.sha256(fw).hexdigest()},
+                "target": "esp32doit-devkit-v1",
+                "version": "1.0.1",
+                "firmware": {"file": remote_name, "size": len(remote_payload),
+                             "sha256": hashlib.sha256(remote_payload).hexdigest()},
             }), encoding="utf-8")
-            (self.binary / "flowios3-2026.11.1.bin").write_bytes(fw + b"S3")
-            (self.binary / "flowios3-spiffs-2026.11.1.bin").write_bytes(fw + b"SPIFFS")
-            sync()
             with patch.dict(self.update.__globals__, {"datetime": FixedClock(day)}):
                 self.update()
-                self.update(destination=local)
+                self.update(destination=local_path)
+                self.update()
+                self.update(nextion_only=True)
             self.assertEqual(self.manifest.read_bytes(), canonical)
             self.assertEqual(self.manifest.stat().st_mtime_ns, stamp)
-            data = json.loads(local.read_text(encoding="utf-8"))
-            for group in data["artifacts"].values():
-                for entry in group:
-                    staged = served / entry["path"]
-                    self.assertEqual(staged.stat().st_size, entry["size"])
-                    self.assertEqual(hashlib.sha256(staged.read_bytes()).hexdigest(), entry["sha256"])
-            self.assertEqual(data["artifacts"]["remote-display"][0]["sha256"],
-                             hashlib.sha256(fw).hexdigest())
-            self.assertEqual(data["artifacts"]["nextion"], published["artifacts"]["nextion"])
-            self.assertEqual((self.binary / name).read_bytes(), fw)
+            diagnostic = json.loads(local_path.read_text(encoding="utf-8"))
+            self.assertEqual(diagnostic["artifacts"]["remote-display"][0]["sha256"],
+                             hashlib.sha256(remote_payload).hexdigest())
+            self.assertEqual(diagnostic["artifacts"]["flowios3"][0]["sha256"],
+                             hashlib.sha256(firmware).hexdigest())
+            self.assertEqual(diagnostic["artifacts"]["nextion"],
+                             published["artifacts"]["nextion"])
             subprocess.run(["git", "-C", str(self.root), "diff", "--exit-code",
                             "--", "binary/manifest.json"], check=True)
-        # Repair a deleted local HTTP artifact even on a manifest cache hit.
-        staged = served / name
-        staged.unlink()
-        self.update()
-        self.assertEqual(staged.read_bytes(), (self.binary / name).read_bytes())
+        with self.assertRaisesRegex(RuntimeError, "refused full rewrite"):
+            self.update(destination=self.manifest)
         self.assertEqual(self.manifest.read_bytes(), canonical)
+
+    def test_nextion_only_published_changes_exclude_remote_and_s3(self):
+        import hashlib
+        published = self.generate(1)
+        remote = self.binary / "FlowIO_RemoteDisplay_ESP32-1.0.1.bin"
+        remote.write_bytes(b"locally-new-remote")
+        (self.binary / "flowios3-2026.11.1.bin").write_bytes(b"locally-new-s3")
+        self.file.write_bytes(b"new-TFT-after-HMI-update")
+        with patch.dict(self.update.__globals__, {"datetime": FixedClock(2)}):
+            self.update(nextion_only=True)
+        current = json.loads(self.manifest.read_text(encoding="utf-8"))
+        self.assertNotEqual(current["artifacts"]["nextion"],
+                            published["artifacts"]["nextion"])
+        self.assertEqual(current["artifacts"].get("flowios3"),
+                         published["artifacts"].get("flowios3"))
+        self.assertEqual(current["artifacts"].get("remote-display"),
+                         published["artifacts"].get("remote-display"))
 
     def test_invalid_prior_shape_and_encoding_recover(self):
         for bad in (b"[]", b'{"artifacts": []}',
