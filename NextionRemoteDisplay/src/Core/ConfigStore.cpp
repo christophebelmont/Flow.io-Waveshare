@@ -3,6 +3,7 @@
  * @brief Implementation file.
  */
 #include "Core/ConfigStore.h"
+#include "../../../shared/core/JsonStringWriter.h"
 #include "Core/BufferUsageTracker.h"
 #include "Core/NvsKeys.h"
 #include "Core/Log.h"
@@ -428,7 +429,7 @@ void ConfigStore::toJson(char* out, size_t outLen) const
                 n = snprintf(out + pos, outLen - pos, "%.6f", *(double*)m.valuePtr);
                 break;
             case ConfigType::CharArray:
-                n = snprintf(out + pos, outLen - pos, "\"%s\"", (const char*)m.valuePtr);
+                n = FlowJsonString::write(out + pos, outLen - pos, (const char*)m.valuePtr);
                 break;
             default:
                 n = snprintf(out + pos, outLen - pos, "null");
@@ -510,9 +511,9 @@ bool ConfigStore::toJsonModule(const char* module,
                 break;
             case ConfigType::CharArray:
                 if (maskSecrets && isMaskedKey(m.name)) {
-                    n = snprintf(out + pos, outLen - pos, "\"***\"");
+                    n = FlowJsonString::write(out + pos, outLen - pos, "***");
                 } else {
-                    n = snprintf(out + pos, outLen - pos, "\"%s\"", (const char*)m.valuePtr);
+                    n = FlowJsonString::write(out + pos, outLen - pos, (const char*)m.valuePtr);
                 }
                 break;
             default:
