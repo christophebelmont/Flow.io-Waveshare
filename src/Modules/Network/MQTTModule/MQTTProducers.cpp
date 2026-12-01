@@ -100,6 +100,12 @@ void MQTTModule::onStatusPublishedStatic_(void* ctx, uint16_t messageId)
 
 void MQTTModule::onStatusPublished_(uint16_t messageId)
 {
+    if (messageId >= StatusMsgLegacyNextionBase &&
+        messageId < StatusMsgLegacyNextionBase + LegacyNextionTopicCount) {
+        const uint8_t bit = (uint8_t)(1U << (messageId - StatusMsgLegacyNextionBase));
+        legacyNextionCleanupPendingMask_.fetch_and((uint8_t)~bit);
+        return;
+    }
     if (messageId < StatusMsgRuntimeBase) return;
     const uint16_t idx = messageId - StatusMsgRuntimeBase;
     if (idx >= runtimePublisherCount_) return;
