@@ -4,6 +4,7 @@
  */
 
 #include "Ina226Driver.h"
+#include <cmath>
 
 #define LOG_MODULE_ID ((LogModuleId)LogModuleIdValue::IOModule)
 #include "Core/ModuleLog.h"
@@ -78,6 +79,8 @@ bool Ina226Driver::begin()
         valid_ = false;
         lastPollMs_ = 0;
         seq_ = 0;
+        powerMismatchLogged_ = false;
+        lastPowerMismatchLogMs_ = 0;
     }
 
     bus_->unlock();
@@ -114,13 +117,32 @@ void Ina226Driver::tick(uint32_t nowMs)
         return;
     }
 
-    const float powerMw = ina_.getBusPower();
-    if (ina_.getI2cErrorCode() != 0) {
-        bus_->unlock();
-        return;
-    }
-
+    // The power register is a useful diagnostic, but the reported power must
+    // be coherent with the voltage and current from this same acquisition.
+    // V * mA = mW. This also preserves the sign for reverse current.
+    const float registerPowerMw = ina_.getBusPower();
+    const bool powerRegisterOk = ina_.getI2cErrorCode() == 0;
     bus_->unlock();
+
+    const float powerMw = busV * currentMa;
+    if (!std::isfinite(shuntMv) || !std::isfinite(busV) ||
+        !std::isfinite(currentMa) || !std::isfinite(powerMw)) return;
+
+    // Rate-limited diagnostics for an out-of-sync or miscalibrated INA226
+    // power register; never publish an inconsistent register value as a08.
+    if (powerRegisterOk && std::isfinite(registerPowerMw)) {
+        const float gapMw = std::fabs(registerPowerMw - powerMw);
+        const float toleranceMw = 100.0f + 0.25f * std::fabs(powerMw);
+        if (gapMw > toleranceMw &&
+            (!powerMismatchLogged_ || (uint32_t)(nowMs - lastPowerMismatchLogMs_) >= 60000U)) {
+            LOGW("INA226 %s power register mismatch: reg=%.2f mW calc=%.2f mW U=%.3f V I=%.3f mA shunt=%.6f Ohm",
+                 driverId_ ? driverId_ : "sensor",
+                 (double)registerPowerMw, (double)powerMw,
+                 (double)busV, (double)currentMa, (double)cfg_.shuntOhms);
+            lastPowerMismatchLogMs_ = nowMs;
+            powerMismatchLogged_ = true;
+        }
+    }
 
     values_[0] = shuntMv;
     values_[1] = busV;
