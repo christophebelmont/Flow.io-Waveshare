@@ -16,6 +16,24 @@ udp = (ROOT / "src/Modules/Network/HmiUdpServerModule/HmiUdpServerModule.cpp").r
 
 assert header.is_file()
 assert '"transport", "hmi/nextion"' in module_header
+assert 'nullptr, "transport", "hmi/nextion"' in module_header
+assert '"motion_io_id", "hmi/nextion"' in module_header
+config_types = (ROOT / "src/Core/ConfigTypes.h").read_text(encoding="utf-8")
+config_store = (ROOT / "src/Core/ConfigStore.cpp").read_text(encoding="utf-8")
+config_header = (ROOT / "src/Core/ConfigStore.h").read_text(encoding="utf-8")
+config_ui = (ROOT / "data/webinterface/app.js").read_text(encoding="utf-8")
+nextion_menu = (ROOT / "src/Modules/HMIModule/ConfigMenuModel.cpp").read_text(encoding="utf-8")
+udp_header = (ROOT / "src/Modules/Network/HmiUdpServerModule/HmiUdpServerModule.h").read_text(encoding="utf-8")
+assert "bool readOnly = false;" in config_types
+assert "m.readOnly = var.readOnly;" in config_header
+assert "if (var.readOnly ||" in config_header
+assert "if (m.readOnly) continue;" in config_store
+assert 'if (m.readOnly)' in config_store
+assert "moduleName === 'hmi/nextion' && key === 'transport'" in config_ui
+assert 'strcmp(module, "hmi/nextion") == 0 && strcmp(key, "transport") == 0' in nextion_menu
+assert '"token", "hmi/nextion_udp"' in udp_header
+assert "cfg.registerVar(nextionEnabledVar_)" not in module
+assert "cfg.registerVar(remoteUdpEnabledVar_)" not in module
 assert 'ConfigPersistence::Runtime, sizeof(transportText_)' in module_header
 assert "transportVar_.readOnly = true;" in module
 assert "nextionEnabledVar_" not in module_header
