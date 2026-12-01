@@ -10,96 +10,84 @@
 #include <stdio.h>
 #include <string.h>
 
-bool MQTTModule::buildRemoteDisplayValue_(RemoteField field, char* out, size_t outLen)
+bool MQTTModule::buildNextionValue_(NextionField field, char* out, size_t outLen)
 {
     if (!out || outLen == 0U) return false;
 
-    bool enabled = false;
-    bool connected = false;
-    uint8_t protocol = 0U;
-    bool active = hmiSvc_ && hmiSvc_->getRemoteDisplayStatus &&
-        hmiSvc_->getRemoteDisplayStatus(hmiSvc_->ctx, &enabled, &connected, &protocol)
-        && enabled && connected;
-    char ip[20]{};
-    if (active) {
-        active = hmiSvc_->getRemoteDisplayIp &&
-            hmiSvc_->getRemoteDisplayIp(hmiSvc_->ctx, ip, sizeof(ip));
-    }
-
-    char version[48]{};
-    if (active && hmiSvc_->getRemoteDisplayFirmwareVersion) {
-        (void)hmiSvc_->getRemoteDisplayFirmwareVersion(
-            hmiSvc_->ctx, version, sizeof(version));
-    }
-    // This is the TFT application version (e.g. 7.0.0), not the
-    // RemoteDisplay ESP32 firmware (e.g. 1.0.1). Reuse the selected HMI
-    // service's already received UDP metadata; no extra UART/HTTP polling.
-    char nextionVersion[32]{};
-    if (active && hmiSvc_->getDisplayVersion) {
-        (void)hmiSvc_->getDisplayVersion(
-            hmiSvc_->ctx, nextionVersion, sizeof(nextionVersion));
-    }
-    char transport[8] = "none";
-    if (field == RemoteField::Transport && hmiSvc_ && hmiSvc_->getDisplayTransport) {
-        (void)hmiSvc_->getDisplayTransport(hmiSvc_->ctx, transport, sizeof(transport));
-    }
-    // Same service for both drivers: local UART or the authenticated UDP peer.
-    // No additional serial or network probe is triggered by MQTT.
-    char activeNextionVersion[32]{};
-    if (field == RemoteField::ActiveNextionVersion &&
-        hmiSvc_ && hmiSvc_->getDisplayVersion) {
-        (void)hmiSvc_->getDisplayVersion(
-            hmiSvc_->ctx, activeNextionVersion, sizeof(activeNextionVersion));
-    }
     const char* value = "-";
+    char valueBuf[48]{};
     char* previous = nullptr;
     char* pending = nullptr;
     size_t pendingCap = 0U;
+
     switch (field) {
-        case RemoteField::Ip:
-            value = active ? ip : "-";
-            previous = remotePublishedIp_;
-            pending = remotePendingIp_;
-            pendingCap = sizeof(remotePendingIp_);
+        case NextionField::RemoteIp:
+        case NextionField::Esp32Firmware: {
+            bool selected = false;
+            bool connected = false;
+            uint8_t protocol = 0U;
+            const bool remoteOnline = hmiSvc_ && hmiSvc_->getRemoteDisplayStatus &&
+                hmiSvc_->getRemoteDisplayStatus(hmiSvc_->ctx, &selected, &connected, &protocol) &&
+                selected && connected;
+            if (remoteOnline) {
+                if (field == NextionField::RemoteIp && hmiSvc_->getRemoteDisplayIp) {
+                    (void)hmiSvc_->getRemoteDisplayIp(hmiSvc_->ctx, valueBuf, sizeof(valueBuf));
+                } else if (field == NextionField::Esp32Firmware &&
+                           hmiSvc_->getRemoteDisplayFirmwareVersion) {
+                    (void)hmiSvc_->getRemoteDisplayFirmwareVersion(
+                        hmiSvc_->ctx, valueBuf, sizeof(valueBuf));
+                }
+            }
+            value = valueBuf[0] ? valueBuf : "-";
+            if (field == NextionField::RemoteIp) {
+                previous = remotePublishedIp_;
+                pending = remotePendingIp_;
+                pendingCap = sizeof(remotePendingIp_);
+            } else {
+                previous = remotePublishedEsp32Firmware_;
+                pending = remotePendingEsp32Firmware_;
+                pendingCap = sizeof(remotePendingEsp32Firmware_);
+            }
             break;
-        case RemoteField::Connected:
-            // HA binary sensor expects True/False in existing discovery code.
-            value = active ? "True" : "False";
-            previous = remotePublishedConnected_;
-            pending = remotePendingConnected_;
-            pendingCap = sizeof(remotePendingConnected_);
+        }
+        case NextionField::Connected:
+            // Reflect the ONE active Nextion; a paired ESP32 with no TFT is
+            // not an online Nextion. Both transports use the HMI service.
+            value = hmiSvc_ && hmiSvc_->getDisplayConnected &&
+                hmiSvc_->getDisplayConnected(hmiSvc_->ctx) ? "True" : "False";
+            previous = nextionPublishedConnected_;
+            pending = nextionPendingConnected_;
+            pendingCap = sizeof(nextionPendingConnected_);
             break;
-        case RemoteField::Firmware:
-            value = active && version[0] ? version : "-";
-            previous = remotePublishedFirmware_;
-            pending = remotePendingFirmware_;
-            pendingCap = sizeof(remotePendingFirmware_);
-            break;
-        case RemoteField::NextionVersion:
-            value = active && nextionVersion[0] ? nextionVersion : "-";
-            previous = remotePublishedNextionVersion_;
-            pending = remotePendingNextionVersion_;
-            pendingCap = sizeof(remotePendingNextionVersion_);
-            break;
-        case RemoteField::Transport:
-            value = transport;
+        case NextionField::Transport:
+            snprintf(valueBuf, sizeof(valueBuf), "none");
+            if (hmiSvc_ && hmiSvc_->getDisplayTransport) {
+                (void)hmiSvc_->getDisplayTransport(hmiSvc_->ctx, valueBuf, sizeof(valueBuf));
+            }
+            value = valueBuf;
             previous = hmiPublishedTransport_;
             pending = hmiPendingTransport_;
             pendingCap = sizeof(hmiPendingTransport_);
             break;
-        case RemoteField::ActiveNextionVersion:
-            value = activeNextionVersion[0] ? activeNextionVersion : "-";
+        case NextionField::ActiveNextionVersion:
+            // Version of the TFT/HMI application, NEVER the remote ESP32.
+            // No UART or HTTP polling is done by the MQTT producer.
+            if (hmiSvc_ && hmiSvc_->getDisplayVersion) {
+                (void)hmiSvc_->getDisplayVersion(
+                    hmiSvc_->ctx, valueBuf, sizeof(valueBuf));
+            }
+            value = valueBuf[0] ? valueBuf : "-";
             previous = hmiPublishedNextionVersion_;
             pending = hmiPendingNextionVersion_;
             pendingCap = sizeof(hmiPendingNextionVersion_);
             break;
     }
+
     if (!previous || strcmp(value, previous) == 0) return false;
     const int written = snprintf(out, outLen, "%s", value);
-    if (written <= 0 || (size_t)written >= outLen) return false;
-    // Only advance the last-published value after MQTT acknowledges the
-    // message. Failed/retried jobs must not suppress a necessary update.
-    if (!pending || (size_t)written >= pendingCap) return false;
+    if (written <= 0 || (size_t)written >= outLen ||
+        !pending || (size_t)written >= pendingCap) return false;
+    // Keep the last published value unchanged until the MQTT job is accepted.
     snprintf(pending, pendingCap, "%s", value);
     return true;
 }
@@ -117,15 +105,14 @@ void MQTTModule::onStatusPublished_(uint16_t messageId)
     if (idx >= runtimePublisherCount_) return;
     const char* topic = runtimePublishers_[idx].topic;
     if (!topic) return;
-    if (strcmp(topic, "rt/remotedisplay/ip") == 0) {
+    if (strcmp(topic, "rt/nextion/remote/ip") == 0) {
         snprintf(remotePublishedIp_, sizeof(remotePublishedIp_), "%s", remotePendingIp_);
-    } else if (strcmp(topic, "rt/remotedisplay/connected") == 0) {
-        snprintf(remotePublishedConnected_, sizeof(remotePublishedConnected_), "%s", remotePendingConnected_);
-    } else if (strcmp(topic, "rt/remotedisplay/firmware_version") == 0) {
-        snprintf(remotePublishedFirmware_, sizeof(remotePublishedFirmware_), "%s", remotePendingFirmware_);
-    } else if (strcmp(topic, "rt/remotedisplay/nextion_version") == 0) {
-        snprintf(remotePublishedNextionVersion_, sizeof(remotePublishedNextionVersion_),
-                 "%s", remotePendingNextionVersion_);
+    } else if (strcmp(topic, "rt/nextion/connected") == 0) {
+        snprintf(nextionPublishedConnected_, sizeof(nextionPublishedConnected_),
+                 "%s", nextionPendingConnected_);
+    } else if (strcmp(topic, "rt/nextion/remote/esp32_firmware_version") == 0) {
+        snprintf(remotePublishedEsp32Firmware_, sizeof(remotePublishedEsp32Firmware_),
+                 "%s", remotePendingEsp32Firmware_);
     } else if (strcmp(topic, "rt/nextion/transport") == 0) {
         snprintf(hmiPublishedTransport_, sizeof(hmiPublishedTransport_), "%s", hmiPendingTransport_);
     } else if (strcmp(topic, "rt/nextion/firmware_version") == 0) {
@@ -134,34 +121,29 @@ void MQTTModule::onStatusPublished_(uint16_t messageId)
     }
 }
 
-bool MQTTModule::buildRemoteDisplayIp_(MQTTModule* self, char* out, size_t len)
+bool MQTTModule::buildRemoteNextionIp_(MQTTModule* self, char* out, size_t len)
 {
-    return self && self->buildRemoteDisplayValue_(RemoteField::Ip, out, len);
+    return self && self->buildNextionValue_(NextionField::RemoteIp, out, len);
 }
 
-bool MQTTModule::buildRemoteDisplayConnected_(MQTTModule* self, char* out, size_t len)
+bool MQTTModule::buildNextionConnected_(MQTTModule* self, char* out, size_t len)
 {
-    return self && self->buildRemoteDisplayValue_(RemoteField::Connected, out, len);
+    return self && self->buildNextionValue_(NextionField::Connected, out, len);
 }
 
-bool MQTTModule::buildRemoteDisplayFirmware_(MQTTModule* self, char* out, size_t len)
+bool MQTTModule::buildRemoteEsp32Firmware_(MQTTModule* self, char* out, size_t len)
 {
-    return self && self->buildRemoteDisplayValue_(RemoteField::Firmware, out, len);
-}
-
-bool MQTTModule::buildRemoteDisplayNextionVersion_(MQTTModule* self, char* out, size_t len)
-{
-    return self && self->buildRemoteDisplayValue_(RemoteField::NextionVersion, out, len);
+    return self && self->buildNextionValue_(NextionField::Esp32Firmware, out, len);
 }
 
 bool MQTTModule::buildHmiTransport_(MQTTModule* self, char* out, size_t len)
 {
-    return self && self->buildRemoteDisplayValue_(RemoteField::Transport, out, len);
+    return self && self->buildNextionValue_(NextionField::Transport, out, len);
 }
 
 bool MQTTModule::buildActiveNextionVersion_(MQTTModule* self, char* out, size_t len)
 {
-    return self && self->buildRemoteDisplayValue_(RemoteField::ActiveNextionVersion, out, len);
+    return self && self->buildNextionValue_(NextionField::ActiveNextionVersion, out, len);
 }
 
 bool MQTTModule::registerRuntimeProvider(const IRuntimeSnapshotProvider* provider)
