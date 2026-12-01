@@ -40,6 +40,15 @@ inline bool pathHasPrefix(const char* path, const char* prefix)
            (path[length] == '\0' || path[length] == '/');
 }
 
+inline bool isHidden(const char* path)
+{
+    if (!path) return false;
+    for (const char* hidden : kHiddenBranches) {
+        if (pathHasPrefix(path, hidden)) return true;
+    }
+    return false;
+}
+
 inline bool replacePrefix(const char* path, const char* from, const char* to,
                           char* out, size_t capacity)
 {
