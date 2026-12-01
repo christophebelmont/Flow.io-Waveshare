@@ -67,6 +67,9 @@ private:
     // Nextion sleep does not suspend the ESP32 UDP heartbeat.
     static constexpr uint32_t OfflineTimeoutMs = HmiUdpTiming::LinkTimeoutMs;
     static constexpr uint32_t SleepOfflineTimeoutMs = HmiUdpTiming::LinkTimeoutMs;
+    // Without a paired peer, check the existing socket only four times/s.
+    // RemoteDisplay itself announces its presence; no active discovery scan.
+    static constexpr uint32_t UnpairedListenPeriodMs = 250U;
     static constexpr uint32_t ReliableRetryMs = 150U;
     // Retry for the lifetime of the current session. UDP has no delivery
     // guarantee; a finite retry budget can permanently lose a UI snapshot.
@@ -119,6 +122,7 @@ private:
     uint16_t lastEventSeq_ = 0;
     bool hasLastEventSeq_ = false;
     uint32_t lastSeenMs_ = 0;
+    uint32_t lastUnpairedListenMs_ = 0;
     bool rtcResponseReady_ = false;
     bool rtcReadInProgress_ = false;
     HmiRtcDateTime rtcResponse_{};
