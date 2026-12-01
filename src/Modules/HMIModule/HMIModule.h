@@ -66,12 +66,10 @@ private:
         bool nextionEnabled = true;
         IoId nextionMotionIoId =
             ioIdFromSlot(digitalInputSlot(PoolInputSlots::Pir));
-        bool remoteUdpEnabled =
-#ifdef FLOW_HMI_REMOTE_UDP
-            (FLOW_HMI_REMOTE_UDP != 0);
-#else
-            false;
-#endif
+        // Both HMI outputs are enabled by default; boot-time physical
+        // detection chooses ONE transport (local UART first, otherwise UDP).
+        // Existing NVS preferences still override these defaults.
+        bool remoteUdpEnabled = true;
         bool veniceEnabled = false;
         int32_t veniceTxGpio = -1;
     } cfgData_{};
