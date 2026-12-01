@@ -2677,6 +2677,7 @@
       sondes: createRuntimeDomainState(),
       alarm: createRuntimeDomainState()
     };
+    let dashboardValueCatalogPromise = null;
     let runtimeActionBusyKey = '';
     let runtimeActionDialog = null;
     let runtimeActionDialogRefresh = null;
@@ -10711,6 +10712,25 @@
 
     function renderMeasureDomainTabs() {
       if (!poolMeasuresDomains) return;
+      const tabs = Array.from(poolMeasuresDomains.children);
+      if (tabs.length === runtimeMeasureDomainKeys.length &&
+          tabs.every((tab, index) => tab.dataset.domain === runtimeMeasureDomainKeys[index])) {
+        runtimeMeasureDomainKeys.forEach((domainKey, index) => {
+          const tab = tabs[index];
+          const selected = domainKey === selectedMobileMeasureDomain;
+          const state = poolMeasureDomainState[domainKey];
+          tab.classList.toggle('is-selected', selected);
+          tab.classList.toggle('is-loading', !!state.loading);
+          tab.setAttribute('aria-selected', selected ? 'true' : 'false');
+          tab.tabIndex = selected ? 0 : -1;
+          const shortText = formatRuntimeDomainTabLabel(domainKey);
+          if (tab.textContent !== shortText) tab.textContent = shortText;
+          const fullText = formatRuntimeDomainLabel(domainKey);
+          if (tab.title !== fullText) tab.title = fullText;
+          if (tab.getAttribute('aria-label') !== fullText) tab.setAttribute('aria-label', fullText);
+        });
+        return;
+      }
       poolMeasuresDomains.innerHTML = '';
       runtimeMeasureDomainKeys.forEach((domainKey, index) => {
         const state = poolMeasureDomainState[domainKey];
@@ -10753,7 +10773,12 @@
       if (!cleanDomain) return;
       selectedMobileMeasureDomain = cleanDomain;
       renderMeasureDomainTabs();
-      renderPoolMeasuresGrid();
+      Object.entries(dashboardDomainContainers()).forEach(([containerDomain, container]) => {
+        if (!container) return;
+        Array.from(container.children).forEach((card) => {
+          card.classList.toggle('is-mobile-selected', containerDomain === cleanDomain);
+        });
+      });
     }
 
     function poolMeasureDomainHasRenderableData(domainKey, state) {
@@ -10886,13 +10911,16 @@
       return card;
     }
 
-    function renderPoolMeasuresGrid() {
+    function renderPoolMeasuresGrid(changedDomain) {
+      // Only repaint the domain whose runtime snapshot changed. Full redraws
+      // remain available for locale/theme changes and explicit UI updates.
+      const domain = normalizeRuntimeMeasureDomainKey(changedDomain);
       Object.entries(dashboardDomainContainers()).forEach(([domainKey, container]) => {
-        if (!container) return;
+        if (!container || (domain && domainKey !== domain)) return;
         reconcileDashboardMeasureCards(container, buildDashboardDomainFragment(domainKey));
       });
-      renderDashboardGauges();
-      renderDashboardModeControl();
+      if (!domain || domain === 'sondes') renderDashboardGauges();
+      if (!domain || domain === 'mode') renderDashboardModeControl();
     }
 
     // The header and ConfigStore select share one atomic operating-mode value.
@@ -10946,6 +10974,7 @@
 
       const wrap = document.createElement('div');
       wrap.className = 'dash-gauge-wrap';
+      wrap.dataset.gaugeKey = slot.key;
       if (!slot.available) wrap.classList.add('is-unavailable');
 
       const ring = document.createElement('div');
@@ -11014,93 +11043,174 @@
       };
     }
 
+
+    // Four stable gauge nodes: change values, ranges and availability directly.
+    function updateDashboardGaugeNode(wrap, slot) {
+      const ring = wrap.querySelector('.dash-gauge');
+      const value = wrap.querySelector('.dash-gauge-val');
+      const inner = wrap.querySelector('.dash-gauge-in');
+      const name = wrap.querySelector('.dash-gauge-name');
+      if (!ring || !value || !inner || !name) return false;
+      const parts = splitPoolSondeValue(slot);
+      const numeric = Number(String(parts.value).replace(',', '.'));
+      const hasRange = Number.isFinite(slot.rangeMin) && Number.isFinite(slot.rangeMax) &&
+        slot.rangeMax > slot.rangeMin;
+      let deg = 0;
+      if (hasRange && Number.isFinite(numeric)) {
+        const ratio = Math.max(0, Math.min(1, (numeric - slot.rangeMin) / (slot.rangeMax - slot.rangeMin)));
+        deg = Math.round(ratio * 270);
+      }
+      const degrees = deg + 'deg';
+      if (ring.style.getPropertyValue('--dash-gauge-deg') !== degrees) {
+        ring.style.setProperty('--dash-gauge-deg', degrees);
+      }
+      wrap.classList.toggle('is-unavailable', !slot.available);
+      if (value.textContent !== parts.value) value.textContent = parts.value;
+      const oldUnit = inner.querySelector('.dash-gauge-unit');
+      if (parts.unit) {
+        if (oldUnit) {
+          if (oldUnit.textContent !== parts.unit) oldUnit.textContent = parts.unit;
+        } else {
+          const unit = document.createElement('span');
+          unit.className = 'dash-gauge-unit';
+          unit.textContent = parts.unit;
+          inner.appendChild(unit);
+        }
+      } else if (oldUnit) {
+        oldUnit.remove();
+      }
+      const nextName = String(slot.label || '').trim();
+      if (name.textContent !== nextName) name.textContent = nextName;
+      return true;
+    }
+
     function renderDashboardGauges() {
       if (!dashGauges) return;
       const state = poolMeasureDomainState.sondes;
-      dashGauges.replaceChildren();
-      dashboardGaugeDefs.forEach((def) => {
-        dashGauges.appendChild(buildDashboardGauge(resolveDashboardGauge(def, state), def.accent));
+      dashboardGaugeDefs.forEach((def, index) => {
+        const slot = resolveDashboardGauge(def, state);
+        const previous = dashGauges.children[index];
+        if (previous && previous.dataset.gaugeKey === def.key &&
+            updateDashboardGaugeNode(previous, slot)) return;
+        const gauge = buildDashboardGauge(slot, def.accent);
+        if (previous) dashGauges.replaceChild(gauge, previous);
+        else dashGauges.appendChild(gauge);
       });
+      while (dashGauges.children.length > dashboardGaugeDefs.length) {
+        dashGauges.lastElementChild.remove();
+      }
       dashGauges.hidden = false;
     }
 
-    function refreshPoolMeasuresView() {
+    function refreshPoolMeasuresView(changedDomain) {
       renderMeasureDomainTabs();
-      renderPoolMeasuresGrid();
+      renderPoolMeasuresGrid(changedDomain);
+    }
+
+    // Each dashboard refresh needs a fresh catalog, but simultaneous domains
+    // must share that single network read (not four identical requests).
+    async function loadDashboardValueCatalog() {
+      if (dashboardValueCatalogPromise) return dashboardValueCatalogPromise;
+      const promise = (async () => {
+        let lastError;
+        for (const delay of [0, 250, 600]) {
+          if (delay) await waitMs(delay);
+          try {
+            return await loadDataValueCatalog();
+          } catch (err) {
+            lastError = err;
+          }
+        }
+        throw lastError;
+      })();
+      dashboardValueCatalogPromise = promise;
+      try {
+        return await promise;
+      } finally {
+        if (dashboardValueCatalogPromise === promise) dashboardValueCatalogPromise = null;
+      }
     }
 
     async function loadPoolMeasureDomain(domainKey, forceRefresh) {
       const cleanDomain = normalizeRuntimeMeasureDomainKey(domainKey);
       if (!cleanDomain) return;
       const state = poolMeasureDomainState[cleanDomain];
-      const hadRenderableData = poolMeasureDomainHasRenderableData(cleanDomain, state);
-      const requestSeq = state.requestSeq + 1;
-      state.requestSeq = requestSeq;
-      state.loading = true;
-      state.error = '';
-      if (hadRenderableData) {
-        renderMeasureDomainTabs();
-      } else {
-        refreshPoolMeasuresView();
-      }
-
-      try {
-        await loadDataValueCatalog();
-        const allEntries = await runtimeMeasureEntriesForDomain(cleanDomain, !!forceRefresh);
-        const entries = cleanDomain === 'sondes'
-          ? allEntries.filter((entry) => !isPoolDashboardGroupEntry(entry))
-          : allEntries;
-        const gaugeEntries = cleanDomain === 'sondes'
-          ? allEntries.filter((entry) => dashboardGaugeDefs.some((def) => def.key === entry.key))
-          : [];
-        const ids = entries.map((entry) => Number(entry.id)).filter((id) => Number.isFinite(id));
-        // Keep the normal domain query within its existing size limit; the
-        // four fixed hero sensors use an independent small runtime request.
-        const [values, gaugeValues] = await Promise.all([
-          ids.length ? fetchRuntimeValues(ids) : Promise.resolve([]),
-          cleanDomain === 'sondes'
-            ? fetchRuntimeValues(dashboardGaugeDefs.map((def) => def.id)).catch(() => [])
-            : Promise.resolve([])
-        ]);
-        const sondeSlots = cleanDomain === 'sondes'
-          ? enrichPoolSondeSlotsWithRanges(await fetchPoolSondeSlots().catch(() => []), allEntries)
-          : [];
-        const alarmSlots = cleanDomain === 'alarm'
-          ? await fetchPoolAlarmSlots()
-          : [];
-        if (state.requestSeq !== requestSeq) return;
-        state.entries = entries;
-        state.gaugeEntries = gaugeEntries;
-        state.values = values;
-        state.gaugeValues = gaugeValues;
-        state.sondeSlots = sondeSlots;
-        state.alarmSlots = alarmSlots;
+      if (!forceRefresh && state.loadPromise) return state.loadPromise;
+      const task = (async () => {
+        const hadRenderableData = poolMeasureDomainHasRenderableData(cleanDomain, state);
+        const requestSeq = state.requestSeq + 1;
+        state.requestSeq = requestSeq;
+        state.loading = true;
         state.error = '';
-        if (cleanDomain === 'alarm' && poolConfigModulesCache) {
-          poolConfigRenderHero(poolConfigModulesCache, alarmSlots);
+        if (hadRenderableData) {
+          renderMeasureDomainTabs();
+        } else {
+          refreshPoolMeasuresView(cleanDomain);
         }
-      } catch (err) {
-        if (state.requestSeq !== requestSeq) return;
-        if (!hadRenderableData) {
-          state.entries = [];
-          state.gaugeEntries = [];
-          state.values = [];
-          state.gaugeValues = [];
-          state.sondeSlots = [];
-          state.alarmSlots = [];
+
+        try {
+          await loadDashboardValueCatalog();
+          const allEntries = await runtimeMeasureEntriesForDomain(cleanDomain, !!forceRefresh);
+          const entries = cleanDomain === 'sondes'
+            ? allEntries.filter((entry) => !isPoolDashboardGroupEntry(entry))
+            : allEntries;
+          const gaugeEntries = cleanDomain === 'sondes'
+            ? allEntries.filter((entry) => dashboardGaugeDefs.some((def) => def.key === entry.key))
+            : [];
+          const ids = entries.map((entry) => Number(entry.id)).filter((id) => Number.isFinite(id));
+          // Keep the normal domain query within its existing size limit; the
+          // four fixed hero sensors use an independent small runtime request.
+          const [values, gaugeValues] = await Promise.all([
+            ids.length ? fetchRuntimeValues(ids) : Promise.resolve([]),
+            cleanDomain === 'sondes'
+              ? fetchRuntimeValues(dashboardGaugeDefs.map((def) => def.id)).catch(() => [])
+              : Promise.resolve([])
+          ]);
+          const sondeSlots = cleanDomain === 'sondes'
+            ? enrichPoolSondeSlotsWithRanges(await fetchPoolSondeSlots().catch(() => []), allEntries)
+            : [];
+          const alarmSlots = cleanDomain === 'alarm'
+            ? await fetchPoolAlarmSlots()
+            : [];
+          if (state.requestSeq !== requestSeq) return;
+          state.entries = entries;
+          state.gaugeEntries = gaugeEntries;
+          state.values = values;
+          state.gaugeValues = gaugeValues;
+          state.sondeSlots = sondeSlots;
+          state.alarmSlots = alarmSlots;
+          state.error = '';
+          if (cleanDomain === 'alarm' && poolConfigModulesCache) {
+            poolConfigRenderHero(poolConfigModulesCache, alarmSlots);
+          }
+        } catch (err) {
+          if (state.requestSeq !== requestSeq) return;
+          if (!hadRenderableData) {
+            state.entries = [];
+            state.gaugeEntries = [];
+            state.values = [];
+            state.gaugeValues = [];
+            state.sondeSlots = [];
+            state.alarmSlots = [];
+          }
+          state.error = 'Chargement ' + formatRuntimeDomainLabel(cleanDomain) + ' echoue: ' + err;
+        } finally {
+          if (state.requestSeq === requestSeq) {
+            state.loading = false;
+          }
+          refreshPoolMeasuresView(cleanDomain);
         }
-        state.error = 'Chargement ' + formatRuntimeDomainLabel(cleanDomain) + ' echoue: ' + err;
+      })();
+      state.loadPromise = task;
+      try {
+        return await task;
       } finally {
-        if (state.requestSeq === requestSeq) {
-          state.loading = false;
-        }
-        refreshPoolMeasuresView();
+        if (state.loadPromise === task) state.loadPromise = null;
       }
     }
 
     async function refreshDashboardMeasureDomains(forceRefresh) {
       if (forceRefresh) invalidatePoolDashboardSlots();
-      await loadDataValueCatalog().catch(() => {});
       await Promise.allSettled(
         dashboardMeasureDomainKeys().map((domainKey) => loadPoolMeasureDomain(domainKey, !!forceRefresh))
       );
@@ -11285,9 +11395,14 @@
       const modules = poolConfigModuleDefs.map((def) => def.module)
         .concat(poolDisinfectionModeDefs.map((def) => def.module));
       await ensureCfgDocsForModule('');
-      for (const moduleName of modules) {
-        await ensureCfgDocsForModule(moduleName).catch(() => {});
-      }
+      // Documentation is static for this SPIFFS release; keep the same set of
+      // modules but resolve two in parallel rather than eleven serially.
+      const workers = Math.min(2, modules.length);
+      await Promise.all(Array.from({ length: workers }, async (_, worker) => {
+        for (let index = worker; index < modules.length; index += workers) {
+          await ensureCfgDocsForModule(modules[index]).catch(() => {});
+        }
+      }));
     }
 
     function poolConfigHeroSummary(modules, start, stop) {
@@ -11345,15 +11460,23 @@
       const start = poolConfigFormatHour(startValue);
       const stop = poolConfigFormatHour(stopValue);
       if (poolHeroState) {
+        const status = alarms.length ? 'alert' : 'ok';
+        const wantedBadgeClass = 'dash-state-badge is-' + status;
         poolHeroState.className = 'pool-hero-state ' + (alarms.length ? 'is-alert' : 'is-ok');
         poolHeroState.removeAttribute('aria-busy');
-        poolHeroState.innerHTML = '';
-        poolHeroState.appendChild(buildDashboardStateBadge(alarms.length ? 'alert' : 'ok'));
-        const label = document.createElement('span');
-        label.textContent = alarms.length
+        const badge = poolHeroState.firstElementChild;
+        const label = poolHeroState.lastElementChild;
+        if (!badge || badge.className !== wantedBadgeClass || !label || label === badge ||
+            label.tagName !== 'SPAN') {
+          poolHeroState.replaceChildren(buildDashboardStateBadge(status));
+          poolHeroState.appendChild(document.createElement('span'));
+        }
+        const nextLabel = alarms.length
           ? tr('pool.state.alarmNamed', 'Alarme - {alarm}').replace('{alarm}', alarms[0].label)
           : tr('pool.state.normalStatus', 'État normal');
-        poolHeroState.appendChild(label);
+        if (poolHeroState.lastElementChild.textContent !== nextLabel) {
+          poolHeroState.lastElementChild.textContent = nextLabel;
+        }
       }
       if (poolConfigSummary) {
         poolConfigSummary.classList.remove('is-loading');
@@ -11785,11 +11908,18 @@
         await poolConfigEnsureDocs().catch(() => {});
         const modules = {};
         const allDefs = poolConfigModuleDefs.concat(poolDisinfectionModeDefs);
-        for (const def of allDefs) {
-          const payload = await poolConfigFetchModule(def.module);
-          if (reqSeq !== poolConfigReqSeq) return;
-          modules[payload.module] = payload.data;
-        }
+        // Read independent ConfigStore modules with at most two workers, never
+        // dropping a module. This reduces first-paint time without flooding the ESP32.
+        const workers = Math.min(2, allDefs.length);
+        await Promise.all(Array.from({ length: workers }, async (_, worker) => {
+          for (let index = worker; index < allDefs.length; index += workers) {
+            if (reqSeq !== poolConfigReqSeq) return;
+            const payload = await poolConfigFetchModule(allDefs[index].module);
+            if (reqSeq !== poolConfigReqSeq) return;
+            modules[payload.module] = payload.data;
+          }
+        }));
+        if (reqSeq !== poolConfigReqSeq) return;
         const alarmSlots = await fetchPoolAlarmSlots();
         if (reqSeq !== poolConfigReqSeq) return;
         poolConfigModulesCache = modules;
