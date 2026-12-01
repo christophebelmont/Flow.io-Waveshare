@@ -8906,6 +8906,10 @@
       }
       grid.style.setProperty('--sonde-card-width', commonWidth + 'px');
 
+      // Always release the previous shared height before reading intrinsic sizes.
+      // Otherwise a previously tall card can keep every tile unnecessarily tall
+      // when a value or its friendly name becomes shorter.
+      grid.style.removeProperty('--sonde-card-height');
       // Reflow once at the shared width, then take the tallest natural card.
       // This also accounts for names that wrap when the parent becomes narrow.
       let commonHeight = 0;
@@ -9058,8 +9062,16 @@
 
       if (typeof requestAnimationFrame === 'function') {
         requestAnimationFrame(() => {
+          if (!grid.isConnected) return;
           sizePoolSondeCards(grid);
-          if (grid.isConnected) observePoolSondeGrid(grid);
+          observePoolSondeGrid(grid);
+          // A Web font may arrive after the initial paint. Recalculate once it
+          // is ready, so the complete friendly names remain visible.
+          if (document.fonts && document.fonts.ready) {
+            document.fonts.ready.then(() => {
+              if (grid.isConnected) sizePoolSondeCards(grid);
+            });
+          }
         });
       }
       return grid;
