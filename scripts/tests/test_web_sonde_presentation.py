@@ -95,7 +95,7 @@ class WebSondePresentationTests(unittest.TestCase):
         self.assertNotIn("height:160px;", CSS)
         self.assertIn(".dash-domain .status-sonde-slot::before{", CSS)
         self.assertIn("border-left:5px solid var(--sonde-color,var(--primary));", CSS)
-        self.assertIn("position:absolute;z-index:1;left:23px;right:12px;top:65px;", CSS)
+        self.assertIn("position:absolute;z-index:1;left:18px;right:8px;top:46px;", CSS)
         self.assertIn("color:#111;", CSS)
         self.assertIn("background:var(--sonde-color,var(--primary));", CSS)
         self.assertIn("stroke:var(--sonde-color,var(--primary));", CSS)
@@ -115,6 +115,23 @@ class WebSondePresentationTests(unittest.TestCase):
         self.assertIn("entry.target.style.removeProperty('--sonde-card-height');", UI)
         self.assertIn("white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;", CSS)
         self.assertIn("max-width:100%;white-space:nowrap;", CSS)
+
+    def test_dense_sensor_spacing_and_no_stretched_tracks(self):
+        self.assertIn("if (sondesPanel) sondesPanel.classList.add('dash-panel-sondes');", UI)
+        self.assertIn(".dash-panel-sondes{padding:12px;}", CSS)
+        self.assertIn("margin-bottom:8px;", CSS)
+        self.assertIn("grid-template-columns:repeat(auto-fill,min(100%,var(--sonde-card-width,170px)));", CSS)
+        self.assertIn("gap:6px;", CSS)
+        self.assertIn("padding:8px 8px 8px 18px;", CSS)
+        self.assertIn("left:4px;top:7px;bottom:7px;", CSS)
+        self.assertIn("let commonWidth = 170;", UI)
+        self.assertIn("title + metric + 6", UI)
+        self.assertIn("Math.ceil(content + chrome + 3)", UI)
+        # Later overrides, not previous legacy auto-fill rules, own the actual layout.
+        self.assertGreater(
+            CSS.rfind("grid-template-columns:repeat(auto-fill,min(100%,var(--sonde-card-width,170px)));"),
+            CSS.rfind("grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--sonde-card-width,190px)),1fr));")
+        )
 
     def test_management_buttons_match_equipment_header(self):
         self.assertIn("header.className = 'runtime-management-header web-sonde-management-header';", UI)
