@@ -91,7 +91,7 @@ jobs:
       - name: Validate merged Nextion MQTT/HA states and retained namespace migration
         run: python scripts/tests/test_remote_display_mqtt_ha.py
       - name: Native test of HA discovery tombstone topics
-        run: python scripts/tests/test_ha_discovery_topics.py
+        run: python -m scripts.tests.test_ha_discovery_topics
       - name: Install PlatformIO
         run: python -m pip install 'pioarduino==6.2.0'
       - name: Compile Waveshare ESP32-S3 firmware (without Nextion assets)
