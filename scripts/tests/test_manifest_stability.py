@@ -180,6 +180,57 @@ class ManifestTests(unittest.TestCase):
         self.assertNotEqual(third["artifacts"]["remote-display"],
                             first["artifacts"]["remote-display"])
 
+    def test_real_git_pull_after_repeated_local_compilations(self):
+        import subprocess
+        import hashlib
+        self.generate(1)
+        initial = self.manifest.read_bytes()
+        original = self.root
+        subprocess.run(["git", "init", "-q", original], check=True)
+        subprocess.run(["git", "-C", str(original), "add",
+                        "binary/manifest.json", "binary/FlowIO_Nextion_NX4832K035_011-7.0.0.tft"],
+                       check=True)
+        def commit(directory, message):
+            subprocess.run(["git", "-C", str(directory), "-c", "user.name=CI",
+                            "-c", "user.email=ci@example.invalid", "commit",
+                            "--allow-empty", "-qm", message], check=True)
+        commit(original, "published release")
+        with tempfile.TemporaryDirectory() as clone_tmp:
+            checkout = Path(clone_tmp) / "worktree"
+            subprocess.run(["git", "clone", "-q", str(original), str(checkout)],
+                           check=True)
+            update = runpy.run_path(
+                str(ROOT / "scripts/export_binaries.py"),
+                init_globals={"Import": lambda _: None, "env": Env(checkout)}
+            )["_update_manifest"]
+            local = checkout / ".pio/local-release/manifest.json"
+            (original / "README-test.txt").write_text("1", encoding="utf-8")
+            for build in range(1, 5):
+                s3 = checkout / "binary/flowios3-2026.11.1.bin"
+                s3.write_bytes(bytes([build]) * 4096)
+                remote = checkout / "binary/FlowIO_RemoteDisplay_ESP32-1.0.1.bin"
+                remote.write_bytes(bytes([build + 10]) * 4096)
+                update()
+                update(destination=local)
+                self.assertEqual((checkout / "binary/manifest.json").read_bytes(),
+                                 initial)
+                subprocess.run(["git", "-C", str(original), "add", "README-test.txt"],
+                               check=True)
+                commit(original, f"upstream change {build}")
+                result = subprocess.run(
+                    ["git", "-C", str(checkout), "pull", "--ff-only"], check=True,
+                    capture_output=True, text=True)
+                self.assertIn("Updating", result.stdout)
+                self.assertEqual((checkout / "binary/manifest.json").read_bytes(),
+                                 initial)
+                subprocess.run(["git", "-C", str(checkout), "diff", "--exit-code",
+                                "--", "binary/manifest.json"], check=True)
+                (original / "README-test.txt").write_text(str(build + 1), encoding="utf-8")
+            self.assertTrue(local.is_file())
+            data = json.loads(local.read_text(encoding="utf-8"))
+            self.assertEqual(data["artifacts"]["flowios3"][0]["sha256"],
+                             hashlib.sha256(bytes([4]) * 4096).hexdigest())
+
     def test_build_matrix_does_not_dirty_git_manifest(self):
         import hashlib
         import subprocess
