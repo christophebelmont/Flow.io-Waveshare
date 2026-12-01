@@ -106,7 +106,7 @@ def main() -> None:
             temporary.unlink(missing_ok=True)
         overridden = True
     if overridden:
-        exporter_functions["_update_manifest"]()
+        exporter_functions["_update_manifest"](nextion_only=True)
 
     payload = json.loads((binary_dir / "manifest.json").read_text(encoding="utf-8"))
     all_entries = payload.get("artifacts", {}).get("nextion", [])

@@ -37,6 +37,19 @@ def sha(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _fingerprint_sha(path: Path) -> str:
+    """Hash text inputs independently of the host's Git checkout line endings.
+
+    Git core.autocrlf on Windows may materialize CRLF whereas Linux/macOS
+    receive LF. The format-3 receipt must describe the logical nxwright
+    sources, not a particular workstation's newline convention. Native
+    image and font bytes remain strictly byte-for-byte authenticated.
+    """
+    if path.suffix.lower() not in (".nx", ".toml", ".py"):
+        return sha(path)
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
 def source_path(root: Path, model: str) -> Path:
     if model not in MODELS:
         raise ValueError(f"Unknown Nextion source model: {model}")
@@ -76,7 +89,7 @@ def fingerprint(root: Path, model: str) -> str:
             continue
         digest.update(path.relative_to(root).as_posix().encode("utf-8"))
         digest.update(b"\0")
-        digest.update(bytes.fromhex(sha(path)))
+        digest.update(bytes.fromhex(_fingerprint_sha(path)))
     return digest.hexdigest()
 
 
