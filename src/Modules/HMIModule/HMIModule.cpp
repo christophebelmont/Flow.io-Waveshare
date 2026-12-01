@@ -17,6 +17,7 @@
 #include "Domain/Pool/PoolIds.h"
 #include "Domain/Pool/PoolDefaults.h"
 #include "Modules/IOModule/IORuntime.h"
+#include "Modules/HMIModule/HmiBootTransport.h"
 #include "Modules/Network/MQTTModule/MQTTRuntime.h"
 #include "Modules/Network/TimeModule/TimeRuntime.h"
 #include "Modules/Network/WifiModule/WifiRuntime.h"
@@ -488,29 +489,15 @@ static const ConfigMenuHint kHints[] = {
 
 void HMIModule::applyOutputConfig_()
 {
-    IHmiDriver* wantedDriver = nullptr;
-    const bool nextionUartConfigured = (Board::SerialMap::hmiRxPin() >= 0) && (Board::SerialMap::hmiTxPin() >= 0);
-    const bool hmiUartBlockedByNativeUsb = Board::SerialMap::hmiUartBlockedByNativeUsb();
-    if (cfgData_.nextionEnabled && !cfgData_.remoteUdpEnabled && hmiUartBlockedByNativeUsb) {
-        LOGW("Nextion disabled: HMI UART pins overlap native USB CDC (set FLOW_ALLOW_HMI_ON_NATIVE_USB_PINS=1 to override)");
-    } else if (cfgData_.nextionEnabled && !cfgData_.remoteUdpEnabled && !nextionUartConfigured) {
-        LOGW("Nextion disabled: no local HMI UART configured on active board");
-    }
-    if (!displayDisabledByVersion_) {
-        if (cfgData_.remoteUdpEnabled) {
-            wantedDriver = static_cast<IHmiDriver*>(&remoteUdp_);
-        } else if (cfgData_.nextionEnabled && nextionUartConfigured) {
-            wantedDriver = static_cast<IHmiDriver*>(&nextion_);
-        }
-    }
-    if (driver_ != wantedDriver) {
-        driver_ = wantedDriver;
+    // Transport is selected once at boot, never by persisted local/remote
+    // switches or a transient UDP disconnect. Preserve legacy configuration
+    // keys as a master output permission for the NEXT restart.
+    if (displayDisabledByVersion_ && driver_) {
+        LOGW("HMI display deactivated: unsupported or undetected Nextion version");
+        driver_ = nullptr;
         driverReady_ = false;
-        if (!driver_) {
-            configMenuActive_ = false;
-            alarmPageActive_ = false;
-        }
-        if (driver_) viewDirty_ = true;
+        configMenuActive_ = false;
+        alarmPageActive_ = false;
     }
 
     TfaVeniceRf433Config veniceCfg{};
@@ -521,6 +508,72 @@ void HMIModule::applyOutputConfig_()
 
     (void)ws2812StatusLed_.setEnabled(cfgData_.waveshareLedEnabled);
     ledMaskValid_ = false;
+}
+
+void HMIModule::selectBootTransport_()
+{
+    if (bootTransportSelected_) return;
+    bootTransportSelected_ = true;
+
+    const bool outputAllowed = cfgData_.nextionEnabled || cfgData_.remoteUdpEnabled;
+    const bool uartConfigured =
+        Board::SerialMap::hmiRxPin() >= 0 && Board::SerialMap::hmiTxPin() >= 0;
+    const bool uartBlocked = Board::SerialMap::hmiUartBlockedByNativeUsb();
+    const bool uartUsable = uartConfigured && !uartBlocked;
+    bool localDetected = false;
+
+    if (outputAllowed && uartUsable) {
+        // NextionDriver::begin() already probes the physical identity and
+        // HMI version using bounded UART response timeouts.
+        if (nextion_.begin()) {
+            localDetected = nextion_.hasDisplayIdentity() || nextion_.hasDisplayVersion();
+            if (!localDetected) {
+                // A Nextion may boot asleep: try one serial wake and one more
+                // bounded identity/version probe before selecting UDP.
+                (void)nextion_.wakeFromSleep();
+                (void)nextion_.detectDisplayIdentity(350U, true);
+                (void)nextion_.detectDisplayVersion(300U, true);
+                localDetected = nextion_.hasDisplayIdentity() || nextion_.hasDisplayVersion();
+            }
+        }
+    }
+
+    const HmiBootTransport choice =
+        selectHmiBootTransport(outputAllowed, uartUsable, localDetected);
+    switch (choice) {
+        case HmiBootTransport::LocalUart:
+            driver_ = static_cast<IHmiDriver*>(&nextion_);
+            LOGI("HMI boot transport: local Nextion UART detected; RemoteDisplay output inactive");
+            break;
+        case HmiBootTransport::RemoteUdp:
+            // No local screen: release the UART and listen for an authenticated
+            // RemoteDisplay Hello. Do not select or enable a different transport
+            // if the network is unavailable at boot or the peer reconnects later.
+            nextion_.end();
+            driver_ = static_cast<IHmiDriver*>(&remoteUdp_);
+            LOGI("HMI boot transport: no local Nextion; RemoteDisplay UDP selected (waiting for pairing)");
+            break;
+        case HmiBootTransport::Disabled:
+        default:
+            if (uartBlocked && uartConfigured) {
+                LOGW("HMI UART unavailable: pins overlap native USB CDC");
+            }
+            nextion_.end();
+            driver_ = nullptr;
+            LOGI("HMI boot transport: disabled by both HMI output switches");
+            break;
+    }
+
+    driverReady_ = false;
+    nextionVersionDetected_ = false;
+    nextionVersion_[0] = '\0';
+    homePageVisible_ = false;
+    menuPageVisible_ = false;
+    menuSessionActive_ = false;
+    configMenuActive_ = false;
+    alarmPageActive_ = false;
+    viewDirty_ = true;
+    queueHomePublish_(kHomePublishAll);
 }
 
 void HMIModule::setRemoteUdpServer(HmiUdpServerModule* server)
@@ -666,7 +719,8 @@ bool HMIModule::getDisplayVersion_(char* out, size_t outLen) const
 
 bool HMIModule::getLocalDisplayIdentity_(HmiDisplayIdentity* out) const
 {
-    if (!out || !nextion_.hasDisplayIdentity()) return false;
+    if (!out || driver_ != static_cast<const IHmiDriver*>(&nextion_) ||
+        !nextion_.hasDisplayIdentity()) return false;
     *out = nextion_.displayIdentity();
     if (nextion_.hasDisplayVersion()) {
         strncpy(out->applicationVersion, nextion_.displayVersion(), sizeof(out->applicationVersion) - 1U);
@@ -804,6 +858,7 @@ void HMIModule::init(ConfigStore& cfg, ServiceRegistry& services)
     dcfg.alarmPageId = kNextionAlarmPagePrimary;
     dcfg.alarmPageAliasId = kNextionAlarmPageAlias;
     nextion_.setConfig(dcfg);
+    bootTransportSelected_ = false;
     applyOutputConfig_();
     Ws2812StatusLedDriver::Config wsCfg{};
     wsCfg.enabled = kWs2812StatusLedDefaultEnabled;
@@ -1935,6 +1990,11 @@ void HMIModule::handleEvent_(const Event& e)
                 nextionMotionReadErrorLogged_ = false;
                 lastNextionMotionWakeAttemptMs_ = 0U;
             }
+            if (bootTransportSelected_ &&
+                (strcmp(p->nvsKey, NvsKeys::Hmi::NextionEnabled) == 0 ||
+                 strcmp(p->nvsKey, NvsKeys::Hmi::FlowConnectUdpEnabled) == 0)) {
+                LOGI("HMI output enabled flags changed; transport choice applies on next boot");
+            }
             applyOutputConfig_();
             applyFrontLedPanelConfig_();
             ledDirty = cfgData_.ledsEnabled;
@@ -2779,13 +2839,11 @@ bool HMIModule::isDisplaySleeping_() const
 
 bool HMIModule::getRemoteDisplayStatus_(bool* enabled, bool* connected, uint8_t* protocolVersion) const
 {
-    if (enabled) *enabled = cfgData_.remoteUdpEnabled;
-    if (connected) *connected = false;
-    if (protocolVersion) *protocolVersion = 0U;
-    if (cfgData_.remoteUdpEnabled && driver_ == static_cast<const IHmiDriver*>(&remoteUdp_) && remoteUdpServer_ && connected) {
-        *connected = remoteUdpServer_->isDisplayOnline();
-    }
-    if (cfgData_.remoteUdpEnabled && protocolVersion) *protocolVersion = HMI_UDP_VERSION;
+    const bool selectedRemote = bootTransportSelected_ &&
+        driver_ == static_cast<const IHmiDriver*>(&remoteUdp_) && remoteUdpServer_;
+    if (enabled) *enabled = selectedRemote;
+    if (connected) *connected = selectedRemote && remoteUdpServer_->isDisplayOnline();
+    if (protocolVersion) *protocolVersion = selectedRemote ? HMI_UDP_VERSION : 0U;
     return true;
 }
 
@@ -2793,10 +2851,10 @@ bool HMIModule::getActiveDisplayIdentity_(HmiDisplayIdentity* out) const
 {
     if (!out) return false;
     *out = HmiDisplayIdentity{};
-    // Never detect the inactive Waveshare UART when remote HMI is selected.
-    if (cfgData_.remoteUdpEnabled) {
-        return driver_ == static_cast<const IHmiDriver*>(&remoteUdp_) &&
-               remoteUdpServer_ && remoteUdpServer_->copyRemoteDisplayIdentity(out);
+    // The active transport is the boot-selected driver, not a persisted flag.
+    // Never inspect or advertise an inactive UART or UDP screen for OTA.
+    if (driver_ == static_cast<const IHmiDriver*>(&remoteUdp_)) {
+        return remoteUdpServer_ && remoteUdpServer_->copyRemoteDisplayIdentity(out);
     }
     return driver_ == static_cast<const IHmiDriver*>(&nextion_) &&
            getLocalDisplayIdentity_(out);
@@ -2807,8 +2865,7 @@ bool HMIModule::getRemoteDisplayIp_(char* out, size_t outLen) const
     if (!out || outLen == 0U) return false;
     out[0] = '\0';
     // Never use the Waveshare's own IP as the remote ESP32 update destination.
-    if (!cfgData_.remoteUdpEnabled || driver_ != static_cast<const IHmiDriver*>(&remoteUdp_)
-        || !remoteUdpServer_) return false;
+    if (driver_ != static_cast<const IHmiDriver*>(&remoteUdp_) || !remoteUdpServer_) return false;
     return remoteUdpServer_->copyAuthenticatedRemoteIp(out, outLen);
 }
 
@@ -2816,8 +2873,7 @@ bool HMIModule::getRemoteDisplayFirmwareVersion_(char* out, size_t outLen) const
 {
     if (!out || outLen == 0U) return false;
     out[0] = '\0';
-    if (!cfgData_.remoteUdpEnabled || driver_ != static_cast<const IHmiDriver*>(&remoteUdp_)
-        || !remoteUdpServer_) return false;
+    if (driver_ != static_cast<const IHmiDriver*>(&remoteUdp_) || !remoteUdpServer_) return false;
     return remoteUdpServer_->copyRemoteFirmwareVersion(out, outLen);
 }
 
@@ -3061,6 +3117,7 @@ void HMIModule::loop()
         return;
     }
 
+    selectBootTransport_();
     if (driver_) {
         if (!driverReady_) {
             driverReady_ = driver_->begin();
