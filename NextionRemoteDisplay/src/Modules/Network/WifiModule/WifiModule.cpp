@@ -3,6 +3,7 @@
  * @brief Implementation file.
  */
 #include "WifiModule.h"
+#include "../../../../../shared/network/WifiRetryPolicy.h"
 #include "Core/BufferUsageTracker.h"
 #include "Core/EventBus/EventPayloads.h"
 #define LOG_MODULE_ID ((LogModuleId)LogModuleIdValue::WifiModule)
@@ -377,7 +378,7 @@ void WifiModule::logConfigSummary_() const
 
 bool WifiModule::isStartupTransientWindow_() const
 {
-    return !hadSuccessfulConnection_ && startupTransientLogUntilMs_ != 0U && millis() < startupTransientLogUntilMs_;
+    return !hadSuccessfulConnection_ && FlowWifiRetry::beforeDeadline(millis(), startupTransientLogUntilMs_);
 }
 
 void WifiModule::setState(WifiState s) {
@@ -446,7 +447,7 @@ void WifiModule::startConnect() {
         return;
     }
 
-    if (lastBeginMs_ != 0U && (now - lastBeginMs_) < beginBackoffMs_) {
+    if (!FlowWifiRetry::beginAllowed(now, lastBeginMs_, beginBackoffMs_)) {
         LOGD("Begin throttled elapsed=%lu backoff=%lu mode=%s wl=%s(%d)",
              (unsigned long)(now - lastBeginMs_),
              (unsigned long)beginBackoffMs_,
@@ -504,7 +505,7 @@ void WifiModule::startConnect() {
     const wl_status_t beginStatus = WiFi.begin(ssidSafe, passSafe);
     lastBeginMs_ = now;
     if (beginStatus == WL_CONNECT_FAILED) {
-        beginBackoffMs_ = 8000U;
+        beginBackoffMs_ = FlowWifiRetry::BeginFailureBackoffMs;
         if (transientBoot) {
             LOGD("WiFi.begin returned CONNECT_FAILED during boot for ssid='%s'", ssidSafe);
         } else {
@@ -513,7 +514,7 @@ void WifiModule::startConnect() {
         setState(WifiState::ErrorWait);
         return;
     }
-    beginBackoffMs_ = 1500U;
+    beginBackoffMs_ = FlowWifiRetry::BeginSuccessBackoffMs;
 
     setState(WifiState::Connecting);
 }
@@ -1068,7 +1069,7 @@ void WifiModule::loop() {
             vTaskDelay(pdMS_TO_TICKS(Limits::Wifi::Timing::IdleConnectPollDelayMs));
             break;
         }
-        if (initialConnectNotBeforeMs_ != 0U && millis() < initialConnectNotBeforeMs_) {
+        if (FlowWifiRetry::beforeDeadline(millis(), initialConnectNotBeforeMs_)) {
             vTaskDelay(pdMS_TO_TICKS(Limits::Wifi::Timing::IdleConnectPollDelayMs));
             break;
         }
@@ -1113,7 +1114,7 @@ void WifiModule::loop() {
             WiFi.RSSI());
             setState(WifiState::Connected);
         }
-        else if ((now - stateTs) > Limits::Wifi::Timing::ConnectTimeoutMs) {
+        else if (FlowWifiRetry::elapsedMoreThan(now, stateTs, Limits::Wifi::Timing::ConnectTimeoutMs)) {
             const char* wlName = wlStatusName_(wl);
             if (lastDisconnectReason_ != 0U) {
                 const char* reasonName = WiFi.disconnectReasonName((wifi_err_reason_t)lastDisconnectReason_);
@@ -1164,7 +1165,7 @@ void WifiModule::loop() {
             vTaskDelay(pdMS_TO_TICKS(Limits::Wifi::Timing::ErrorWaitLoopDelayMs));
             break;
         }
-        if ((millis() - stateTs) > Limits::Wifi::Timing::ErrorWaitDurationMs) {
+        if (FlowWifiRetry::elapsedMoreThan(millis(), stateTs, Limits::Wifi::Timing::ErrorWaitDurationMs)) {
             setState(WifiState::Idle);
         }
         vTaskDelay(pdMS_TO_TICKS(Limits::Wifi::Timing::ErrorWaitLoopDelayMs));
