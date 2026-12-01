@@ -88,6 +88,10 @@ uniquement après la validation complète.
 
 ## Validation locale sans publication
 
+Sur la branche RemoteDisplay, `pio run -e nextion -t no-publish` appelle
+exactement `hmi_reference.py compile --no-publish` avec le Python PlatformIO.
+Le comportement de `compile`, `force` et `apply` reste inchangé.
+
 Christophe a ajouté l'option `--no-publish` aux actions Python `compile`, `force`
 et `apply`. Elle permet de reconstruire les HMI/TFT et d'examiner les vraies
 simulations PNG sans commit ni push automatique ; les artefacts locaux restent
