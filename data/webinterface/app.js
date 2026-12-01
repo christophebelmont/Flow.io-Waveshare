@@ -2533,6 +2533,8 @@
     let cfgTreeNameActiveReads = 0;
     let cfgTreeNameGeneration = 0;
     const poolLogicDeviceIoOutputNames = {};
+    // Display labels only: these never replace the persisted Nextion motion IoIds.
+    const nextionMotionInputNames = new Map();
     const ioOutputPdmLabels = Object.freeze({
       0: 'Filtration',
       1: 'Pompe pH',
@@ -15553,12 +15555,55 @@
       }
     }
 
+    function dynamicNextionMotionInputOptions(enumOptions) {
+      // ConfigStore's motion_io_id is a stable IoId (i00=64, i07=71).
+      // Show the actual configured digital input name, not a raw module path.
+      return enumOptions.map((entry) => {
+        if (!entry || typeof entry !== 'object') return entry;
+        const ioId = Number(entry.value);
+        if (!Number.isInteger(ioId) || ioId < 64 || ioId >= 80) return entry;
+        const ref = 'i' + String(ioId - 64).padStart(2, '0');
+        const name = String(nextionMotionInputNames.get(ioId) ||
+          cfgTreeNodeTextNames['io/input/' + ref] || '').trim();
+        if (!name || name.toLowerCase() === ref) return entry;
+        // Keeping iXX in the visible label avoids ambiguity if two inputs
+        // have the same friendly name. option.value remains unchanged.
+        return Object.assign({}, entry, { label: name + ' (' + ref + ')' });
+      });
+    }
+
+    async function loadNextionMotionInputNames() {
+      nextionMotionInputNames.clear();
+      try {
+        // One already-supported topology request instead of 16 ConfigStore
+        // module reads. The topology exposes the same configured IO names.
+        const topology = await fetchIoTopology(true);
+        const slots = Array.isArray(topology && topology.io_slots) ? topology.io_slots : [];
+        slots.forEach((slot) => {
+          const ioId = Number(slot && slot.io_id);
+          const index = Number(slot && slot.io_slot_index);
+          if (!Number.isInteger(ioId) || !Number.isInteger(index) ||
+              index < 0 || index >= 16 || ioId !== 64 + index ||
+              String(slot.kind || '').toLowerCase() !== 'digital_in') return;
+          const name = String(slot.config_name || '').trim();
+          if (name) nextionMotionInputNames.set(ioId, name);
+        });
+      } catch (error) {
+        // A temporary topology outage must not prevent editing Nextion
+        // settings: retain the existing safe numeric enum labels.
+      }
+    }
+
     function configEnumOptionsForField(moduleName, key, doc) {
       if (/^network\/modbus-tcp\/(?:502|503|504)$/.test(String(moduleName || '').toLowerCase()) &&
           key === 'device_id' && Array.isArray(modbusDeviceOptions) &&
           modbusDeviceOptions.length > 0) return modbusDeviceOptions;
       const options = (doc && Array.isArray(doc._enumOptions)) ? doc._enumOptions : null;
       if (!options) return null;
+      if (String(moduleName || '').toLowerCase() === 'hmi/nextion' && key === 'motion_io_id' &&
+          String(doc.enum_set || '') === 'flowio_logical_input_digital') {
+        return dynamicNextionMotionInputOptions(options);
+      }
       if (isWaveshareProfile() && isPoolLogicDeviceSlotField(moduleName, key, doc)) {
         return dynamicPoolLogicDeviceSlotOptions(options);
       }
@@ -17280,6 +17325,9 @@
         }
         if (isWaveshareProfile() && m === 'poollogic/devices') {
           await loadPoolLogicDeviceSlotLabels(true);
+        }
+        if (m === 'hmi/nextion') {
+          await loadNextionMotionInputNames();
         }
         flowCfgCurrentModule = m;
         flowCfgCurrentData = data.data;
