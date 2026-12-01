@@ -85,6 +85,19 @@ class WebSondePresentationTests(unittest.TestCase):
         self.assertGreater(CSS.rfind(selector), CSS.rfind(".dash-col .dash-domain .status-sonde-slot-grid{grid-template-columns:1fr;"))
         self.assertIn("align-items:start;", CSS)
 
+    def test_uniform_cards_color_brace_and_black_text(self):
+        self.assertIn("tile.classList.add('is-value');", UI)
+        self.assertIn("tile.classList.add('is-bar');", UI)
+        self.assertIn("tile.classList.add('is-dial');", UI)
+        self.assertIn("grid-auto-rows:160px;", CSS)
+        self.assertIn("height:160px;", CSS)
+        self.assertIn(".dash-domain .status-sonde-slot::before{", CSS)
+        self.assertIn("border-left:5px solid var(--sonde-color,var(--primary));", CSS)
+        self.assertIn("position:absolute;z-index:1;left:23px;right:12px;top:65px;", CSS)
+        self.assertIn("color:#111;", CSS)
+        self.assertIn("background:var(--sonde-color,var(--primary));", CSS)
+        self.assertIn("stroke:var(--sonde-color,var(--primary));", CSS)
+
     def test_management_buttons_match_equipment_header(self):
         self.assertIn("header.className = 'runtime-management-header web-sonde-management-header';", UI)
         self.assertIn("headerHeading.append(heading, count);", UI)
