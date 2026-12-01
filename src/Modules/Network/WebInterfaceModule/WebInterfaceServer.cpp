@@ -8281,30 +8281,38 @@ void WebInterfaceModule::startServer_()
         }
         const auto* defaults = Profiles::Waveshare::IoLayout::analogDefaultForIoSlot(
             analogInputSlot((uint8_t)slot));
-        if (!defaults) {
-            request->send(404, "application/json",
-                          "{\"ok\":false,\"err\":{\"code\":\"NoFactoryDefaults\"}}");
-            return;
-        }
+        // Unassigned analog inputs (a17..a20) retain the generic initial
+        // definition: aNN name, no binding, unity coefficients and blank unit.
+        char genericName[8] = {};
+        snprintf(genericName, sizeof(genericName), "a%02u", slot);
+        const char* factoryName = defaults ? defaults->name : genericName;
+        const PhysicalPortId primaryPort = defaults ? defaults->bindingPort : IO_PORT_INVALID;
+        const PhysicalPortId secondaryPort = defaults ? defaults->secondaryPort : IO_PORT_INVALID;
+        const float primaryC0 = defaults ? defaults->c0 : 1.0f;
+        const float primaryC1 = defaults ? defaults->c1 : 0.0f;
+        const float secondaryC0 = defaults ? defaults->secondaryC0 : 1.0f;
+        const float secondaryC1 = defaults ? defaults->secondaryC1 : 0.0f;
+        const int32_t precision = defaults ? defaults->precision : 1;
+        const char* factoryUnit = defaults ? defaults->unit : "";
         char module[24] = {};
         char key[24] = {};
         snprintf(module, sizeof(module), "io/input/a%02u", slot);
         StaticJsonDocument<768> patch;
         JsonObject fields = patch.createNestedObject(module);
         snprintf(key, sizeof(key), "a%02u_name", slot);
-        fields[key] = defaults->name;
-        fields["binding_port"] = defaults->bindingPort;
-        fields["secondary_binding_port"] = defaults->secondaryPort;
+        fields[key] = factoryName;
+        fields["binding_port"] = primaryPort;
+        fields["secondary_binding_port"] = secondaryPort;
         snprintf(key, sizeof(key), "a%02u_c0", slot);
-        fields[key] = defaults->c0;
+        fields[key] = primaryC0;
         snprintf(key, sizeof(key), "a%02u_c1", slot);
-        fields[key] = defaults->c1;
-        fields["secondary_c0"] = defaults->secondaryC0;
-        fields["secondary_c1"] = defaults->secondaryC1;
+        fields[key] = primaryC1;
+        fields["secondary_c0"] = secondaryC0;
+        fields["secondary_c1"] = secondaryC1;
         snprintf(key, sizeof(key), "a%02u_prec", slot);
-        fields[key] = defaults->precision;
+        fields[key] = precision;
         snprintf(key, sizeof(key), "a%02u_unit", slot);
-        fields[key] = defaults->unit;
+        fields[key] = factoryUnit;
         char json[768] = {};
         if (serializeJson(patch, json, sizeof(json)) == 0U || patch.overflowed() ||
             !cfgStore_->applyJson(json)) {
