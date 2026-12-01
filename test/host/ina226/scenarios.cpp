@@ -6,6 +6,10 @@
 int main()
 {
     for (uint8_t address : {0x40, 0x44}) {
+        INA226_WE::shuntMv = 10.0f;
+        INA226_WE::busV = 12.0f;
+        INA226_WE::currentMa = 100.0f;
+        INA226_WE::registerPowerMw = 1200.0f;
         I2CBus bus;
         bus.address = address;
         Ina226DriverConfig cfg;
@@ -21,6 +25,24 @@ int main()
             assert(driver.readSample(channel, sample));
             assert(std::fabs(sample.value - expected[channel]) < 0.001f);
         }
+        // Regression: the power register reports ~27 W while the measured
+        // voltage/current are 13.85 V / 136.19 mA. The published reading
+        // must be ~1886.23 mW and retain the correct physical units.
+        INA226_WE::busV = 13.85f;
+        INA226_WE::currentMa = 136.19f;
+        INA226_WE::registerPowerMw = 27299.59f;
+        driver.tick(1000);
+        IOAnalogSample power{};
+        assert(driver.readSample(3, power));
+        assert(std::fabs(power.value - (13.85f * 136.19f)) < 0.02f);
+        assert(std::fabs(power.value - INA226_WE::registerPowerMw) > 25000.0f);
+        // Bidirectional loads: negative current results in negative power.
+        INA226_WE::busV = 14.0f;
+        INA226_WE::currentMa = -50.0f;
+        INA226_WE::registerPowerMw = 0.0f;
+        driver.tick(1500);
+        assert(driver.readSample(3, power));
+        assert(std::fabs(power.value + 700.0f) < 0.01f);
         bus.manufacturer = 0;
         int before = INA226_WE::initCalls;
         assert(!driver.begin() && !bus.locked && INA226_WE::initCalls == before);
