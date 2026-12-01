@@ -5,6 +5,7 @@
  * @brief Implementation file.
  */
 #include "Core/ConfigStore.h"
+#include "../../shared/core/JsonStringWriter.h"
 #include "Core/BufferUsageTracker.h"
 #include "Core/NvsKeys.h"
 #include "Core/Log.h"
@@ -390,18 +391,6 @@ static bool isMaskedKey(const char* key) {
 
 // Match snprintf's length/termination contract so callers detect truncation
 // after JSON escaping, including when a string contains a driver JSON object.
-static int writeJsonString(char* out, size_t outLen, const char* value)
-{
-    StaticJsonDocument<0> doc;
-    // A const char pointer is linked, not copied: no JSON pool allocation.
-    doc.set(value ? value : "");
-    const size_t required = measureJson(doc);
-    if (outLen > 0) {
-        const size_t written = serializeJson(doc, out, outLen - 1);
-        out[written] = '\0';
-    }
-    return static_cast<int>(required);
-}
 
 void ConfigStore::toJson(char* out, size_t outLen) const
 {
@@ -443,7 +432,7 @@ void ConfigStore::toJson(char* out, size_t outLen) const
                 n = snprintf(out + pos, outLen - pos, "%.6f", *(double*)m.valuePtr);
                 break;
             case ConfigType::CharArray:
-                n = writeJsonString(out + pos, outLen - pos, (const char*)m.valuePtr);
+                n = FlowJsonString::write(out + pos, outLen - pos, (const char*)m.valuePtr);
                 break;
             default:
                 n = snprintf(out + pos, outLen - pos, "null");
@@ -524,7 +513,7 @@ bool ConfigStore::toJsonModule(const char* module,
                 n = snprintf(out + pos, outLen - pos, "%.6f", *(double*)m.valuePtr);
                 break;
             case ConfigType::CharArray:
-                n = writeJsonString(out + pos, outLen - pos,
+                n = FlowJsonString::write(out + pos, outLen - pos,
                                     maskSecrets && isMaskedKey(m.name)
                                         ? "***" : (const char*)m.valuePtr);
                 break;
