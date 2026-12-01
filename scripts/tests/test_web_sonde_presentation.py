@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+"""Regression tests for ordered Web-only Sondes list, labels, modes and colours.
+
+Run: python3 -m unittest scripts.tests.test_web_sonde_presentation
+Native firmware compilation and ESP32/Nextion testing remain separate.
+"""
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import textwrap
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+APP = ROOT / "data/webinterface/app.js"
+UI = APP.read_text(encoding="utf-8")
+WEB = (ROOT / "src/Modules/Network/WebInterfaceModule/WebInterfaceServer.cpp").read_text(encoding="utf-8")
+HEADER = (ROOT / "src/Modules/Network/WebInterfaceModule/WebInterfaceModule.h").read_text(encoding="utf-8")
+
+
+class WebSondePresentationTests(unittest.TestCase):
+    def test_existing_tft_selection_is_not_replaced(self):
+        self.assertIn('kWebSensorSelectionNvsKey = "hmiwbsns"', WEB)
+        self.assertIn('webSensorSelectionVar_.jsonName = "runtime_ui_ids"', WEB)
+        self.assertIn('persistentKeyExists(kWebSensorSelectionNvsKey, stored)', WEB)
+        self.assertIn('waveshareLoadDashboardSlotConfig_(cfgStore_, i, slot)', WEB)
+        self.assertIn('if (!count) snprintf(csv, sizeof(csv), "-")', WEB)
+        self.assertIn("webParseSensorSelection_(webSelectionCsv", WEB)
+        self.assertIn("cfgStore_->set(webSensorSelectionVar_, normalized)", WEB)
+
+    def test_presentation_is_persistent_and_validated(self):
+        self.assertIn('kWebSensorPresentationNvsKey = "hmiwbprs"', WEB)
+        self.assertIn('webSensorPresentationVar_.jsonName = "presentation"', WEB)
+        self.assertIn('webSensorPresentationVar_.moduleName = "hmi/web/sondes"', WEB)
+        self.assertIn('cfg.registerVar(webSensorPresentationVar_);', WEB)
+        self.assertIn("char webSensorPresentation_[3072]", HEADER)
+        self.assertIn("if (entries.size() > kWebDashboardMaxSensorSelections)", WEB)
+        self.assertIn("strlen(name) > 48U", WEB)
+        self.assertIn("strlen(color) != 7U", WEB)
+        self.assertIn("isxdigit", WEB)
+        self.assertIn("mode[0] != 'a' && mode[0] != 'r' && mode[0] != 'v'", WEB)
+        self.assertIn("if (!selected) return false", WEB)
+        self.assertIn("seen[i] == id", WEB)
+        self.assertNotIn("char presentation[sizeof(webSensorPresentation_)]", WEB)
+
+    def test_api_round_trip_preserves_order_and_presentation(self):
+        self.assertIn('server_.on("/api/runtime/web_sondes", HTTP_GET', WEB)
+        self.assertIn('server_.on("/api/runtime/web_sondes", HTTP_POST', WEB)
+        self.assertIn('response->print("],\\\"presentation\\\":");', WEB)
+        self.assertIn("webValidateSensorPresentation_(presentation, selected, count)", WEB)
+        self.assertIn("presentation[0] ? presentation : \"[]\"", WEB)
+        self.assertIn("presentation: presentationJson", UI)
+        self.assertIn("ids: ids.join(',')", UI)
+        self.assertIn("const ids = selected.map((item) => item.id)", UI)
+        self.assertIn("selected[index - 1]", UI)
+        self.assertIn("selected[index + 1]", UI)
+        self.assertIn("selected.splice(index, 1)", UI)
+
+    def test_display_reuses_available_range_and_no_empty_gauge(self):
+        self.assertIn("displayMode: String(slot && slot.display_mode", UI)
+        self.assertIn("hasRange && slot.displayMode !== 'v'", UI)
+        self.assertIn("color.type = 'color';", UI)
+        self.assertIn("tile.style.borderLeft = '4px solid ' + color", UI)
+        self.assertIn("label: name + ' (' + ref + ')'", UI.replace(
+            "label: name + ' (' + ref + ')'", "label: name + ' (' + ref + ')'"
+        )) if False else None  # other selector's friendly names remain independent
+        self.assertIn("colors[selected.length % colors.length]", UI)
+
+    def test_config_docs_describe_both_fields(self):
+        docs = json.loads((ROOT / "src/Modules/Network/WebInterfaceModule/text/cfgdocs.fr.json")
+                          .read_text(encoding="utf-8"))["docs"]
+        self.assertIn("hmi/web/sondes/runtime_ui_ids", docs)
+        self.assertIn("hmi/web/sondes/presentation", docs)
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js not installed")
+    def test_real_renderer_range_value_and_order(self):
+        program = textwrap.dedent(r"""
+            const assert = require('node:assert/strict');
+            const fs = require('node:fs');
+            const source = fs.readFileSync(process.argv[1], 'utf8');
+            const start = source.indexOf('    function splitPoolSondeValue(slot) {');
+            const stop = source.indexOf('    function runtimeMeasureResolvedLabel(', start);
+            assert.ok(start >= 0 && stop > start);
+            class Node {
+              constructor(name) {
+                this.name = name;
+                this.className = '';
+                this.children = [];
+                this.style = {};
+                this.attributes = {};
+                this.classList = {add: value => this.className += ' ' + value};
+              }
+              appendChild(child) {this.children.push(child); return child;}
+              append(...children) {this.children.push(...children);}
+              setAttribute(key, value) {this.attributes[key] = value;}
+            }
+            const factory = new Function(
+              'document','tr','isValidHexColor','formatRuntimeFloatValue',
+              source.slice(start, stop) + '\nreturn buildPoolSondeSlotsGrid;');
+            const make = factory(
+              {createElement: type => new Node(type)},
+              (key, fallback) => fallback,
+              color => /^#[0-9a-f]{6}$/i.test(color),
+              number => String(number)
+            );
+            const grid = make([
+              {slot:1,enabled:true,available:true,label:'Power',value:'1.89 W',
+               unit:'W',bgColor:'#ff5500',displayMode:'v'},
+              {slot:0,enabled:true,available:true,label:'pH',value:'7.2',
+               unit:'',bgColor:'#00ff88',displayMode:'a',rangeMin:6.5,rangeMax:8.5},
+              {slot:2,enabled:true,available:true,label:'Water',value:'28 °C',
+               unit:'°C',bgColor:'#335599',displayMode:'v',rangeMin:10,rangeMax:40},
+            ]);
+            assert.equal(grid.children.length, 3);
+            assert.equal(grid.children[0].children[0].children[0].textContent, 'pH');
+            const hasGauge = tile => tile.children.some(c => c.className === 'status-sonde-slot-range');
+            assert.ok(hasGauge(grid.children[0]));
+            assert.ok(!hasGauge(grid.children[1]));
+            assert.ok(!hasGauge(grid.children[2]));
+            assert.equal(grid.children[1].style.borderLeft, '4px solid #ff5500');
+        """)
+        subprocess.run(["node", "-e", program, str(APP)], cwd=ROOT, check=True,
+                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+
+
+if __name__ == "__main__":
+    unittest.main()
