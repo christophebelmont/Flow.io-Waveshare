@@ -15,6 +15,8 @@ module_header = (ROOT / "src/Modules/HMIModule/HMIModule.h").read_text(encoding=
 udp = (ROOT / "src/Modules/Network/HmiUdpServerModule/HmiUdpServerModule.cpp").read_text(encoding="utf-8")
 
 assert header.is_file()
+assert "bool nextionEnabled = true;" in module_header
+assert "bool remoteUdpEnabled = true;" in module_header
 assert "bool bootTransportSelected_ = false;" in module_header
 assert "if (bootTransportSelected_) return;" in module
 assert "selectBootTransport_();" in module
