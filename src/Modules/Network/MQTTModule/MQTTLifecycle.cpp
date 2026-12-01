@@ -121,15 +121,13 @@ void MQTTModule::setState_(MQTTState s)
         // Broker may have restarted or lost retained state. Publish a fresh
         // snapshot once, without periodic duplicates afterwards.
         remotePublishedIp_[0] = '\0';
-        remotePublishedConnected_[0] = '\0';
-        remotePublishedFirmware_[0] = '\0';
-        remotePublishedNextionVersion_[0] = '\0';
+        nextionPublishedConnected_[0] = '\0';
+        remotePublishedEsp32Firmware_[0] = '\0';
         hmiPublishedTransport_[0] = '\0';
         hmiPublishedNextionVersion_[0] = '\0';
         remotePendingIp_[0] = '\0';
-        remotePendingConnected_[0] = '\0';
-        remotePendingFirmware_[0] = '\0';
-        remotePendingNextionVersion_[0] = '\0';
+        nextionPendingConnected_[0] = '\0';
+        remotePendingEsp32Firmware_[0] = '\0';
         hmiPendingTransport_[0] = '\0';
         hmiPendingNextionVersion_[0] = '\0';
     }
@@ -570,19 +568,17 @@ void MQTTModule::onStart(ConfigStore&, ServiceRegistry& services)
     // Poll in-memory pairing state every 3 s, publish only on change.
     // MQTT topic builder always prefixes the configured base and device ID.
     constexpr uint32_t kRemotePollMs = 3000U;
-    if (!addRuntimePublisher("rt/remotedisplay/ip", kRemotePollMs, 1, true,
-                             &MQTTModule::buildRemoteDisplayIp_, true, true) ||
-        !addRuntimePublisher("rt/remotedisplay/connected", kRemotePollMs, 1, true,
-                             &MQTTModule::buildRemoteDisplayConnected_, true, true) ||
-        !addRuntimePublisher("rt/remotedisplay/firmware_version", kRemotePollMs, 1, true,
-                             &MQTTModule::buildRemoteDisplayFirmware_, true, true) ||
-        !addRuntimePublisher("rt/remotedisplay/nextion_version", kRemotePollMs, 1, true,
-                             &MQTTModule::buildRemoteDisplayNextionVersion_, true, true) ||
-        !addRuntimePublisher("rt/nextion/transport", kRemotePollMs, 1, true,
+    if (!addRuntimePublisher("rt/nextion/transport", kRemotePollMs, 1, true,
                              &MQTTModule::buildHmiTransport_, true, true) ||
+        !addRuntimePublisher("rt/nextion/connected", kRemotePollMs, 1, true,
+                             &MQTTModule::buildNextionConnected_, true, true) ||
         !addRuntimePublisher("rt/nextion/firmware_version", kRemotePollMs, 1, true,
-                             &MQTTModule::buildActiveNextionVersion_, true, true)) {
-        LOGW("Nextion/RemoteDisplay MQTT runtime publisher registration incomplete");
+                             &MQTTModule::buildActiveNextionVersion_, true, true) ||
+        !addRuntimePublisher("rt/nextion/remote/ip", kRemotePollMs, 1, true,
+                             &MQTTModule::buildRemoteNextionIp_, true, true) ||
+        !addRuntimePublisher("rt/nextion/remote/esp32_firmware_version", kRemotePollMs, 1, true,
+                             &MQTTModule::buildRemoteEsp32Firmware_, true, true)) {
+        LOGW("Nextion MQTT runtime publisher registration incomplete");
     }
     if (!txStorage_) return;
     (void)allocateScratchBuffers_();
