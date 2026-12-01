@@ -14,7 +14,9 @@ const FirmwareProfile& profile()
         &BoardCatalog::flowIODINv1(),
         &DomainCatalog::supervisor(),
         {
-            "Flow Connect Display",
+            // Public product name is RemoteDisplay. Keep the legacy mDNS
+            // hostname and internal FlowConnectDisplay profile ID stable.
+            "RemoteDisplay",
             "flow-connect-display",
             FirmwareVersion::Full,
             "rt"
