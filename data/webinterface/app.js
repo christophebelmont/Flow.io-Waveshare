@@ -2751,7 +2751,7 @@
       },
       {
         key: 'remote-display',
-        title: 'RemoteDisplay',
+        title: 'Remote Display',
         subtitle: 'ESP32 distant',
         icon: 'devices',
         tone: 'green'
@@ -4472,7 +4472,7 @@
     }
 
     function normalizeFirmwareVersionForCompare(value) {
-      // Early RemoteDisplay builds accidentally included C++ string-literal
+      // Early Remote Display builds accidentally included C++ string-literal
       // quotes inside the announced firmware version (e.g. ""0.7.2"+date).
       // Strip only surrounding quote characters; preserve the real version.
       return String(value || '').trim().split('+')[0]
@@ -4644,7 +4644,7 @@
     function splitUpgradeVersionStamp(rawVersion, fallbackBuildDate) {
       const raw = String(rawVersion || '').trim();
       const plusIndex = raw.indexOf('+');
-      // Legacy RemoteDisplay 0.7.2 advertises a double-quoted C++ version
+      // Legacy Remote Display 0.7.2 advertises a double-quoted C++ version
       // instead of plain 0.7.2. Otherwise the guarded migration rejects it
       // as an unknown peer before downloading the first firmware byte.
       const main = (plusIndex >= 0 ? raw.slice(0, plusIndex) : raw)
@@ -4845,14 +4845,14 @@
       const manifestUrl = upgradeManifestState && upgradeManifestState.manifestUrl;
       const hasManifest = !!(manifest && typeof manifest === 'object');
       return upgradeComponentDefs
-        // Choosing UDP at boot does not mean that an ESP32 RemoteDisplay is
+        // Choosing UDP at boot does not mean that an ESP32 Remote Display is
         // connected. Do not offer its OTA component until the authenticated
         // peer is online and has a usable IP address.
         .filter((def) => def.key !== 'remote-display' || remoteDisplayReady())
         .map((def) => {
         if (def.key === 'remote-display') {
           // This row is present only for the authenticated, connected
-          // RemoteDisplay; a selected but offline UDP transport is not enough.
+          // Remote Display; a selected but offline UDP transport is not enough.
           // A manifest artifact by itself must never make this row appear.
           const portalUrl = remoteDisplayReady() ? remoteDisplayOtaUrl(remoteNextionIp) : '';
           const latest = portalUrl ? verifiedRemoteFirmwareEntry(manifest, manifestUrl) : null;
@@ -4872,7 +4872,7 @@
             updateAvailable: updateAvailable,
             statusKnown: true,
             statusMessage: !portalUrl
-              ? tr('updates.remote.offline', 'En attente de connexion du RemoteDisplay')
+              ? tr('updates.remote.offline', 'En attente de connexion du Remote Display')
               : latest
                 ? tr('updates.remote.ready', 'Connecté · {protocol}').replace('{protocol}', remoteNextionProtocol || 'UDP')
                 : tr('updates.remote.noManifest', 'Firmware distant absent du manifeste vérifié'),
@@ -4919,9 +4919,9 @@
           ? tr('updates.nextion.noCompatibleArtifact', 'Aucun firmware Nextion compatible')
           : tr('updates.nextion.notDetected', 'Nextion non détecté');
         const statusMessage = remoteNextion && !remoteNextionPortal
-          ? tr('updates.nextion.remoteOffline', 'RemoteDisplay déconnecté : TFT indisponible')
+          ? tr('updates.nextion.remoteOffline', 'Remote Display déconnecté : TFT indisponible')
           : (remoteNextion && !nextionIdentityKnown
-            ? tr('updates.nextion.remoteIdentityPending', 'Lecture du modèle Nextion via RemoteDisplay en attente')
+            ? tr('updates.nextion.remoteIdentityPending', 'Lecture du modèle Nextion via Remote Display en attente')
             : (missingRecoveryArtifacts
               ? tr('updates.nextion.noTftInManifest', 'Aucun fichier TFT Nextion dans le manifeste')
               : (recoveryRequired
@@ -4931,7 +4931,7 @@
         return Object.assign({}, def, {
           subtitle: def.key === 'nextion'
             ? (nextionIdentityKnown ? nextionDisplayCompatibility : def.subtitle)
-              + (remoteNextion ? ' · RemoteDisplay ' + (remoteNextionIp || '-') : ' · UART')
+              + (remoteNextion ? ' · Remote Display ' + (remoteNextionIp || '-') : ' · UART')
             : def.subtitle,
           current: current,
           available: available,
@@ -5018,7 +5018,7 @@
         icon.setAttribute('aria-hidden', 'true');
         icon.textContent = 'system_update_alt';
         const label = document.createElement('span');
-        label.textContent = tr('updates.remote.update', 'Mettre à jour RemoteDisplay');
+        label.textContent = tr('updates.remote.update', 'Mettre à jour Remote Display');
         action.appendChild(icon);
         action.appendChild(label);
         action.title = ready
@@ -5081,7 +5081,7 @@
           if (!row.remoteNextionPortal || !selectedEntry || !selectedEntry.url
               || selectedEntry.artifact.display_compatibility !== nextionDisplayCompatibility) {
             setUpgradeMessage(tr('updates.nextion.remoteIdentityPending',
-              'Lecture du modèle Nextion via RemoteDisplay en attente'));
+              'Lecture du modèle Nextion via Remote Display en attente'));
             return;
           }
           if (!confirmUpgradeLaunch(selectedEntry)) return;
@@ -5155,7 +5155,7 @@
       });
     }
 
-    // The browser only sends metadata to the paired RemoteDisplay iframe.
+    // The browser only sends metadata to the paired Remote Display iframe.
     // The remote ESP32 downloads the image itself and returns real Flash
     // progress over one same-origin streaming HTTP response; no status polls.
     let remoteOtaMonitor = null;
@@ -5220,7 +5220,7 @@
       return remoteOtaSha256Hex(buffer);
     }
 
-    // RemoteDisplay 0.7.1/0.7.2 cannot pull HTTP or respond to the
+    // Remote Display 0.7.1/0.7.2 cannot pull HTTP or respond to the
     // iframe bridge. The 0.7.1 device must already use dual OTA partitions;
     // the earliest single-slot 0.7.1 cannot update via its HTTP firmware API.
     // Flow.io relays the image from its existing release host to the
@@ -5238,7 +5238,7 @@
         if (!release || !monitor.entry || release.url !== monitor.entry.url ||
             !remoteDisplayReady() ||
             new URL(remoteDisplayOtaUrl(remoteNextionIp)).origin !== monitor.origin) {
-          throw new Error('RemoteDisplay déconnecté ou manifeste modifié');
+          throw new Error('Remote Display déconnecté ou manifeste modifié');
         }
         // Support 0.7.1 devices with dual OTA slots, retain 0.7.2 migration,
         // and recover 0.7.3+ peers only BEFORE a native firmware upload.
@@ -5269,7 +5269,7 @@
             'Serveur Flow.io incompatible avec la migration automatique (HTTP ' + response.status + ')');
         }
 
-        // Tiny same-origin status reads only. Neither RemoteDisplay nor the
+        // Tiny same-origin status reads only. Neither Remote Display nor the
         // release server is polled, and no status call occurs inside Flash.
         for (let attempt = 0; attempt < 400; ++attempt) {
           await new Promise((resolve) => setTimeout(resolve, 2000));
@@ -5296,12 +5296,12 @@
           } else if (phase === 'waiting_peer') {
             percent = 47;
             monitor.status.textContent =
-              'Firmware SHA-256 vérifié. Réauthentification UDP du RemoteDisplay (' +
+              'Firmware SHA-256 vérifié. Réauthentification UDP du Remote Display (' +
               remoteNextionIp + ') avant transfert HTTP…';
           } else if (phase === 'uploading') {
             percent = 50 + Math.floor(frac * 45);
             monitor.status.textContent =
-              'Envoi direct de Flow.io vers RemoteDisplay (' + remoteNextionIp +
+              'Envoi direct de Flow.io vers Remote Display (' + remoteNextionIp +
               ') : ' + sent + ' / ' + total + ' octets';
           } else if (phase === 'confirming') {
             percent = 97;
@@ -5311,7 +5311,7 @@
             monitor.meter.value = 100;
             monitor.percent.textContent = '100%';
             monitor.status.textContent =
-              'RemoteDisplay ' + String(monitor.entry.version) +
+              'Remote Display ' + String(monitor.entry.version) +
               ' confirmé par UDP. Mise à jour terminée.';
             monitor.close.disabled = false;
             monitor.finished = true;
@@ -5322,15 +5322,15 @@
           monitor.meter.value = Math.max(monitor.meter.value, percent);
           monitor.percent.textContent = monitor.meter.value + '%';
         }
-        throw new Error('Délai de confirmation dépassé ; vérifier la version du RemoteDisplay');
+        throw new Error('Délai de confirmation dépassé ; vérifier la version du Remote Display');
       } catch (error) {
         if (remoteOtaMonitor !== monitor) return;
         const reason = String(error && error.message || error);
         monitor.status.textContent = 'Mise à jour interrompue : ' +
           (reason === 'udp_peer_reconnect_timeout'
-            ? 'liaison UDP non rétablie avec le RemoteDisplay initial après 15 s'
+            ? 'liaison UDP non rétablie avec le Remote Display initial après 15 s'
             : reason === 'udp_peer_changed'
-              ? 'l’adresse IP du RemoteDisplay authentifié a changé ; transfert annulé'
+              ? 'l’adresse IP du Remote Display authentifié a changé ; transfert annulé'
               : reason);
         monitor.close.disabled = false;
         monitor.finished = true;
@@ -5345,7 +5345,7 @@
             !remoteDisplayReady() ||
             new URL(remoteDisplayOtaUrl(remoteNextionIp)).origin !== monitor.origin ||
             !monitor.frame.contentWindow) {
-          throw new Error('RemoteDisplay déconnecté ou manifeste modifié');
+          throw new Error('Remote Display déconnecté ou manifeste modifié');
         }
         // Older firmware has no /api/system/firmware/pull handler. Do not retry
         // a CORS-rejected browser download or claim a stalled 0% is active.
@@ -5365,7 +5365,7 @@
           throw new Error('URL du firmware invalide pour le téléchargement HTTP direct sur le LAN');
         }
         monitor.status.textContent = tr('updates.remote.directPull',
-          'Téléchargement HTTP direct sur RemoteDisplay, puis écriture Flash par blocs de 256 octets…');
+          'Téléchargement HTTP direct sur Remote Display, puis écriture Flash par blocs de 256 octets…');
         // Only a short manifest-validated control message travels through the
         // parent iframe. The firmware never passes through Flow.io or browser.
         monitor.frame.contentWindow.postMessage({
@@ -5379,7 +5379,7 @@
       } catch (error) {
         if (remoteOtaMonitor !== monitor) return;
         monitor.status.textContent = tr('updates.remote.downloadFailed',
-          'Mise à jour RemoteDisplay indisponible : {reason}')
+          'Mise à jour Remote Display indisponible : {reason}')
           .replace('{reason}', String(error && error.message || error));
         monitor.close.disabled = false;
         monitor.finished = true;
@@ -5388,7 +5388,7 @@
 
     // The TFT selection comes from the same signed/validated release catalog
     // and UART identity as the ordinary local-Nextion update. For a remote
-    // Nextion, send ONLY this bounded metadata to the paired RemoteDisplay.
+    // Nextion, send ONLY this bounded metadata to the paired Remote Display.
     // It directly fetches the image via HTTP and programs its own UART.
     // The parent browser's URL can be a hostname, HTTPS proxy or alternate
     // port even when the UDP peer is correctly paired to Flow.io's LAN IP.
@@ -5409,7 +5409,7 @@
             !artifact || release.artifact.path !== artifact.path ||
             !remoteDisplayReady() || !nextionDisplayCompatibility ||
             String(artifact.display_compatibility || '') !== nextionDisplayCompatibility) {
-          throw new Error('Modèle Nextion, RemoteDisplay ou manifeste modifié');
+          throw new Error('Modèle Nextion, Remote Display ou manifeste modifié');
         }
         const name = String(artifact.path || '');
         const size = Number(artifact.size);
@@ -5422,7 +5422,7 @@
         }
         monitor.status.textContent =
           'Démarrage OTA du Nextion ' + nextionDisplayCompatibility +
-          ' depuis Flow.io vers le RemoteDisplay appairé…';
+          ' depuis Flow.io vers le Remote Display appairé…';
         const params = new URLSearchParams({
           filename: name, size: String(size), sha256
         });
@@ -5454,7 +5454,7 @@
           let percent = 0;
           if (phase === 'connecting') {
             monitor.status.textContent =
-              'Connexion HTTP sécurisée de Flow.io vers le RemoteDisplay appairé…';
+              'Connexion HTTP sécurisée de Flow.io vers le Remote Display appairé…';
           } else if (phase === 'verifying') {
             percent = Math.floor(fraction * 30);
             monitor.status.textContent =
@@ -5504,7 +5504,7 @@
       if (!remoteDisplayReady() ||
           new URL(remoteDisplayOtaUrl(remoteNextionIp)).origin !== monitor.origin) {
         monitor.status.textContent = tr('updates.remote.peerLost',
-          'RemoteDisplay déconnecté : mise à jour annulée avant transfert.');
+          'Remote Display déconnecté : mise à jour annulée avant transfert.');
         monitor.close.disabled = false;
         monitor.finished = true;
         return;
@@ -5537,7 +5537,7 @@
           monitor.handshakeFailed = true;
           // The remote denied the embedded HTTP bridge before any native
           // pull request, so no Flash write started. Fall back only if the
-          // authenticated UDP peer is still the exact same RemoteDisplay.
+          // authenticated UDP peer is still the exact same Remote Display.
           // An error AFTER the native pull begins must NEVER auto-retry.
           if (monitor.mode === 'firmware' && remoteDisplayReady() &&
               new URL(remoteDisplayOtaUrl(remoteNextionIp)).origin === monitor.origin) {
@@ -5575,9 +5575,9 @@
       } else {
         const labels = {
           ready: tr('updates.remote.manifestReady', 'Firmware du manifeste sélectionné : téléchargement automatique en préparation…'),
-          accepted: tr('updates.remote.accepted', 'Firmware accepté par le RemoteDisplay. Redémarrage en cours.'),
+          accepted: tr('updates.remote.accepted', 'Firmware accepté par le Remote Display. Redémarrage en cours.'),
           reconnect: tr('updates.remote.reconnect', 'Attente du nouveau démarrage de l’ESP32 distant.'),
-          complete: tr('updates.remote.complete', 'Redémarrage du RemoteDisplay confirmé.'),
+          complete: tr('updates.remote.complete', 'Redémarrage du Remote Display confirmé.'),
           unverified: tr('updates.remote.unverified',
             'Le firmware a été accepté, mais le nouveau démarrage n’a pas pu être confirmé.'),
           error: tr('updates.remote.failed', 'Mise à jour distante interrompue ou refusée.')
@@ -5586,7 +5586,7 @@
           ready: tr('updates.nextion.remoteChooseFile',
             'Téléchargez le TFT compatible ci-dessous, puis sélectionnez-le dans le formulaire distant.'),
           accepted: tr('updates.nextion.remoteAccepted',
-            'Firmware TFT reçu et validé par le RemoteDisplay.'),
+            'Firmware TFT reçu et validé par le Remote Display.'),
           reconnect: tr('updates.nextion.remoteFlashing', 'Programmation UART du Nextion en cours.'),
           complete: tr('updates.nextion.remoteComplete',
             'Transfert UART du TFT terminé et acquitté. Vérifiez le redémarrage de l’écran.'),
@@ -5665,8 +5665,8 @@
       header.className = 'remote-ota-monitor-head';
       const heading = document.createElement('strong');
       heading.textContent = (mode === 'nextion'
-        ? tr('updates.nextion.remoteHeading', 'Mise à jour Nextion via RemoteDisplay · {ip}')
-        : tr('updates.remote.heading', 'Mise à jour du RemoteDisplay · {ip}'))
+        ? tr('updates.nextion.remoteHeading', 'Mise à jour Nextion via Remote Display · {ip}')
+        : tr('updates.remote.heading', 'Mise à jour du Remote Display · {ip}'))
         .replace('{ip}', url.hostname);
       const close = document.createElement('button');
       close.type = 'button';
@@ -5692,7 +5692,7 @@
       const note = document.createElement('p');
       note.className = 'remote-ota-note';
       note.textContent = mode === 'nextion'
-        ? 'Le RemoteDisplay télécharge et vérifie le TFT par SHA-256, puis le programme par UART avec acquittement. Progression lue uniquement depuis Flow.io, sans sondage HTTP du RemoteDisplay.'
+        ? 'Le Remote Display télécharge et vérifie le TFT par SHA-256, puis le programme par UART avec acquittement. Progression lue uniquement depuis Flow.io, sans sondage HTTP du Remote Display.'
         : tr('updates.remote.note',
           'Progression réelle des octets téléchargés et écrits dans la partition OTA. Aucun sondage pendant le transfert.');
       const frame = document.createElement('iframe');
@@ -5700,12 +5700,12 @@
       frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-modals');
       frame.setAttribute('referrerpolicy', 'no-referrer');
       frame.title = mode === 'nextion'
-        ? tr('updates.nextion.remotePortalTitle', 'Mise à jour du Nextion derrière RemoteDisplay')
-        : tr('updates.remote.portalTitle', 'Canal OTA du RemoteDisplay');
+        ? tr('updates.nextion.remotePortalTitle', 'Mise à jour du Nextion derrière Remote Display')
+        : tr('updates.remote.portalTitle', 'Canal OTA du Remote Display');
       if (mode === 'firmware' || mode === 'nextion') {
         // A display:none iframe may be deferred by browsers. Keep the remote
         // upload bridge instantiated and eager, but invisible to the user.
-        // Never expose the RemoteDisplay configuration portal in Flow.io.
+        // Never expose the Remote Display configuration portal in Flow.io.
         frame.setAttribute('loading', 'eager');
         frame.style.position = 'absolute';
         frame.style.width = '1px';
@@ -5722,7 +5722,7 @@
       panel.appendChild(status);
       panel.appendChild(progressWrap);
       panel.appendChild(note);
-      // The selected TFT is downloaded directly by the RemoteDisplay.
+      // The selected TFT is downloaded directly by the Remote Display.
       // Do not expose a manual file chooser or its configuration portal in Flow.io.
       panel.appendChild(frame);
       table.insertAdjacentElement('afterend', panel);
@@ -11833,7 +11833,7 @@
 
     // Only check automatically when opening the Updates page, and only if
     // an HTTP release host is actually configured. Never start a manifest
-    // check while a Flow.io, RemoteDisplay or Nextion OTA is in progress.
+    // check while a Flow.io, Remote Display or Nextion OTA is in progress.
     // All status reads below are local to the Waveshare ESP32-S3: there is
     // no extra traffic to the remote ESP32 during its firmware/TFT transfer.
     function upgradeAutoCheckIsIdle(status) {
@@ -11865,10 +11865,10 @@
             /^https?:\/\/$/i.test(host) || !stillOnPage()) return;
 
         // Both workers have lightweight status snapshots on Flow.io itself.
-        // Do not probe/poll the RemoteDisplay across the network.
+        // Do not probe/poll the Remote Display across the network.
         const workers = await Promise.all([
           fetchOkJson('/api/upgrade/remote-legacy/status', { cache: 'no-store' },
-            'état OTA RemoteDisplay indisponible'),
+            'état OTA Remote Display indisponible'),
           fetchOkJson('/api/upgrade/remote-nextion/status', { cache: 'no-store' },
             'état OTA Nextion distant indisponible')
         ]);
