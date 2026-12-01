@@ -1179,6 +1179,12 @@ bool WifiProvisioningModule::handleLightPortalRequest_(WiFiClient& client,
         }
         return true;
     }
+    if ((isGet || isHead) && strcmp(path, "/webinterface/logo-flowio.png") == 0) {
+        if (!sendEmbeddedAsset_(client, "/webinterface/logo-flowio.png")) {
+            sendPlain_(client, "404 Not Found", "Not found");
+        }
+        return true;
+    }
 
     if ((isGet || isHead) && strcmp(path, "/api/web/meta") == 0) {
         sendWebMetaJson_(client);
