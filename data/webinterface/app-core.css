@@ -2111,3 +2111,9 @@ select.runtime-setpoint-input { width: auto; max-width: 120px; text-align: left;
   justify-content:start;
   align-content:start;
 }
+
+/* Compact measurement text while keeping the full label and unit readable. */
+.dash-domain .status-sonde-slot.is-value .status-sonde-slot-title{font-size:12px;}
+.dash-domain .status-sonde-slot.is-value .status-sonde-slot-value{font-size:18px;}
+.dash-domain .status-sonde-slot.is-value .status-sonde-slot-unit{font-size:10px;}
+.dash-domain .status-sonde-slot.is-bar .status-sonde-slot-value{font-size:18px;}
