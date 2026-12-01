@@ -129,6 +129,8 @@ private:
     IHmiDriver* driver_ = nullptr;
 
     bool driverReady_ = false;
+    // Selected once during boot. A remote UDP reconnection never changes transport.
+    bool bootTransportSelected_ = false;
     bool displayDisabledByVersion_ = false;
     bool homePageVisible_ = false;
     bool menuSessionActive_ = false;
@@ -305,6 +307,7 @@ private:
     void logHmiLedDebug_(uint32_t nowMs);
     static const char* hmiLedDisplayStateName_(HmiLedDisplayState state);
     void applyOutputConfig_();
+    void selectBootTransport_();
     void applyLedMask_(bool force = false);
 
     HmiService hmiSvc_{
