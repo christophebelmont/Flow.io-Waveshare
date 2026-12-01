@@ -38,6 +38,9 @@ assert 'String host = String(cfg["update_host"]' in server
 assert 'path != "/binary"' in server
 assert "legacyRemoteOtaStart(" in server
 assert "OtaPsramPolicy::canStageImage" in legacy
+# Dual-slot 0.7.1 and new RemoteDisplay both have 0x180000-byte OTA slots.
+exporter = (ROOT / "NextionRemoteDisplay/scripts/export_remote_binary.py").read_text(encoding="utf-8")
+assert "firmware.stat().st_size > 0x180000" in exporter
 assert "MALLOC_CAP_SPIRAM" in legacy
 assert "mbedtls_sha256_finish" in legacy
 assert 'POST /api/system/firmware HTTP/1.1' in legacy
@@ -142,6 +145,7 @@ assert "'RemoteDisplay ' + String(monitor.entry.version)" in controller
 assert "monitor.fallbackReason" in controller
 assert "canal_http_refuse_avant_transfert" in controller
 assert "compareFirmwareVersions(String(release.version), current) < 0" in controller
+assert "compareFirmwareVersions(current, '0.7.1') < 0" in controller
 assert 'relayRemoteOta("error", 0, 0, reason)' in remote
 assert "flowio_parent_origin_not_paired" in remote
 assert "remote_metadata_unavailable" in remote
