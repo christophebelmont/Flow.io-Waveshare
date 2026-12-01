@@ -643,6 +643,12 @@ bool ConfigStore::applyJson(const char* json)
                 if (strcmp(m.module, moduleName) != 0) continue;
                 if (strcmp(m.name, keyName) != 0) continue;
                 keyKnown = true;
+                // Refuse the entire patch: a status field is not configurable,
+                // even through a direct /config JSON API call.
+                if (m.readOnly) {
+                    Log::warn(LOG_MODULE_ID, "applyJson: read-only field %s.%s", m.module, m.name);
+                    return false;
+                }
                 if (m.validateText) {
                     const JsonVariantConst proposed = valueKv.value();
                     if (!proposed.is<const char*>() || strlen(proposed.as<const char*>()) >= m.size ||
@@ -677,6 +683,8 @@ bool ConfigStore::applyJson(const char* json)
 
         JsonVariantConst valueVar = moduleObj[m.name];
         if (valueVar.isNull()) continue;
+        // Defensive guard if future API paths skip pre-validation.
+        if (m.readOnly) return false;
 
         bool changed = false;
 
