@@ -42,7 +42,16 @@ fields.feed(HTML)
 assert fields.tags["brandLogo"][0] == "span"
 assert fields.tags["brandLogo"][1]["aria-hidden"] == "true"
 assert 'src="/webinterface/logo-flowio.png"' in HTML
-assert 'id="brandName"' in HTML, "keep the existing dynamic Flow Connect Display title"
+assert 'id="brandName"' in HTML, "keep the dynamic Remote Display title"
+profile = (REMOTE / "src/Profiles/FlowConnectDisplay/FlowConnectDisplayProfile.cpp").read_text(encoding="utf-8")
+assert '"Remote Display"' in profile
+assert '"flow-connect-display"' in profile, "keep legacy mDNS name for compatibility"
+assert 'const name = isDisplay ? "Remote Display"' in JS
+assert 'product === "Flow Connect Display"' in JS
+assert 'product === "RemoteDisplay"' in JS
+assert 'product === "Remote Display"' in JS
+assert '"product_name\\":\\"Remote Display' in CPP
+
 assert 'brand-logo-viewport' in CSS and '.brand-logo' in CSS
 assert '$("brandLogo").classList.toggle("hidden", !ui.isDisplay)' in JS
 assert '(project_dir.parent / "data" / "webinterface" / filename' in ASSETS
@@ -107,7 +116,7 @@ assert 'invalid_token_characters' in post_block
 assert 'jsonEscape_(token, escaped, sizeof(escaped))' in post_block
 assert 'cfgStore_->applyJson(patch)' in post_block
 assert 'schedulePortalReboot_(1500U)' in post_block
-assert 'LOGI("Flow Connect Display UDP pairing token updated' in post_block
+assert 'LOGI("Remote Display UDP pairing token updated' in post_block
 assert '"%s", token' not in post_block, "never log the plaintext token"
 assert 'void sendUdpTokenStatusJson_' in HEADER
 assert 'void saveUdpToken_' in HEADER
