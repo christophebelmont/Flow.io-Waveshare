@@ -130,6 +130,8 @@ void MQTTModule::setState_(MQTTState s)
         remotePendingEsp32Firmware_[0] = '\0';
         hmiPendingTransport_[0] = '\0';
         hmiPendingNextionVersion_[0] = '\0';
+        // All four legacy retained topics must be cleared on this broker.
+        legacyNextionCleanupPendingMask_.store((1U << LegacyNextionTopicCount) - 1U);
     }
     state_ = s;
     stateTs_ = millis();
@@ -660,6 +662,20 @@ void MQTTModule::loop()
 
                 p.nextDueMs = now + p.periodMs;
                 (void)enqueue(ProducerIdStatus, p.messageId, MqttPublishPriority::Normal, 0);
+            }
+
+            // Low-cost cleanup retries only until all obsolete retained
+            // values are accepted, including when initial queues are full.
+            const uint8_t cleanup = legacyNextionCleanupPendingMask_.load();
+            if (cleanup != 0U &&
+                (lastLegacyNextionCleanupAttemptMs_ == 0U ||
+                 (uint32_t)(now - lastLegacyNextionCleanupAttemptMs_) >= LegacyNextionRetryMs)) {
+                lastLegacyNextionCleanupAttemptMs_ = now;
+                for (uint8_t i = 0U; i < LegacyNextionTopicCount; ++i) {
+                    if ((cleanup & (1U << i)) == 0U) continue;
+                    (void)enqueue(ProducerIdStatus, (uint16_t)(StatusMsgLegacyNextionBase + i),
+                                  MqttPublishPriority::Normal, 0);
+                }
             }
 
             processJobs_(now);
