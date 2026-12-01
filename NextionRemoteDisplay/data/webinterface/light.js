@@ -133,7 +133,7 @@ function form(values) {
 function applyBrand(meta) {
   const profile = String((meta && (meta.profile || meta.profile_name)) || "").toLowerCase();
   const product = String((meta && meta.product_name) || "");
-  const isDisplay = product === "RemoteDisplay" || product === "Flow Connect Display" || profile.indexOf("flowconnectdisplay") >= 0 || profile.indexOf("flow_connect_display") >= 0;
+  const isDisplay = product === "Remote Display" || product === "RemoteDisplay" || product === "Flow Connect Display" || profile.indexOf("flowconnectdisplay") >= 0 || profile.indexOf("flow_connect_display") >= 0;
   const name = isDisplay ? "Remote Display" : profile === "micronova" ? "Pellet" : "Flow";
   const suffix = document.querySelector(".brand-io");
   $("brandName").textContent = name;
@@ -150,7 +150,7 @@ function applyCapabilities(meta) {
     ? reportedBootId : null;
   pairedFlowioIp = String((meta && meta.paired_flowio_ip) || '').trim();
   const profile = String((meta && (meta.profile || meta.profile_name)) || "").toLowerCase();
-  ui.isDisplay = ui.product === "RemoteDisplay" || ui.product === "Flow Connect Display" ||
+  ui.isDisplay = ui.product === "Remote Display" || ui.product === "RemoteDisplay" || ui.product === "Flow Connect Display" ||
     profile.indexOf("flowconnectdisplay") >= 0 ||
     profile.indexOf("flow_connect_display") >= 0;
   // Only the Remote Display profile shows the Flow.io wave before its
