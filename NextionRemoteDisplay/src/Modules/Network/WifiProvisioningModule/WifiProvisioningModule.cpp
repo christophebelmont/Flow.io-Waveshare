@@ -43,7 +43,7 @@ struct WebLogModuleOption {
 };
 
 constexpr WebLogModuleOption kWebLogModules[] = {
-    {(LogModuleId)LogModuleIdValue::FlowConnectDisplayUdpClientModule, "Flow Connect Display / Nextion"},
+    {(LogModuleId)LogModuleIdValue::FlowConnectDisplayUdpClientModule, "RemoteDisplay / Nextion"},
     {(LogModuleId)LogModuleIdValue::WifiModule, "WiFi"},
     {(LogModuleId)LogModuleIdValue::WifiProvisioningModule, "Portail Web"},
     {(LogModuleId)LogModuleIdValue::LogHub, "LogHub"},
@@ -2047,7 +2047,7 @@ void WifiProvisioningModule::sendWebMetaJson_(WiFiClient& client)
     const int n = snprintf(out,
                            sizeof(out),
                            "{\"ok\":true,\"firmware_version\":\"%s\",\"profile\":\"%s\","
-                           "\"profile_name\":\"%s\",\"product_name\":\"flow.io\","
+                           "\"profile_name\":\"%s\",\"product_name\":\"RemoteDisplay\","
                            "\"boot_id\":%lu,\"paired_flowio_ip\":\"%s\","
                            "\"wifi_only\":true,"
                            "\"runtime_enabled\":false,\"config_browser_enabled\":false,"
@@ -2166,7 +2166,7 @@ void WifiProvisioningModule::saveUdpToken_(WiFiClient& client, const char* body)
     // A fresh boot requires a new authenticated Hello and cannot leave the
     // previous UDP pairing alive after the credential was changed.
     schedulePortalReboot_(1500U);
-    LOGI("Flow Connect Display UDP pairing token updated (configured=%u)",
+    LOGI("RemoteDisplay UDP pairing token updated (configured=%u)",
          token[0] ? 1U : 0U);
     sendJson_(client, "200 OK",
               token[0] ? "{\"ok\":true,\"configured\":true,\"reboot_scheduled\":true}"
