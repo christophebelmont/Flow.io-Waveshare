@@ -73,6 +73,7 @@
       'icon-activity': 'list_alt',
       'icon-system': 'system_update_alt',
       'icon-flowcfg': 'settings',
+      'icon-remote-display': 'cast',
       'icon-info': 'info',
       'icon-users': 'group'
     };
@@ -92,6 +93,7 @@
     let remoteNextionConnected = false;
     let remoteNextionEnabled = false;
     let remoteNextionIp = '';
+    let remoteDisplayPageUrl = '';
     let remoteNextionFirmwareVersion = '';
     let remoteNextionProtocol = '';
     let nextionDisplayModel = '';
@@ -1078,6 +1080,7 @@
           ? String(data.remote_nextion_firmware_version || '').trim() : '';
         remoteNextionProtocol = remoteNextionEnabled && remoteNextionConnected
           ? String(data.remote_nextion_protocol || '').trim() : '';
+        syncRemoteDisplayPage(data);
         nextionDisplayModel = String(data.nextion_display_model || '').trim();
         nextionDisplayCompatibility = String(data.nextion_display_compatibility || '').trim();
         localUptimeMs = Number(data.upms) || 0;
@@ -1271,6 +1274,7 @@
         if (!res.ok) throw new Error('hello_http_' + res.status);
         const data = await res.json().catch(() => null);
         if (!data || data.ok !== true) throw new Error('hello_payload');
+        syncRemoteDisplayPage(data);
       } finally {
         if (timeoutId) clearTimeout(timeoutId);
       }
@@ -2183,7 +2187,8 @@
     });
 
     function showPage(pageId, options) {
-      if (isAdminOnlyPage(pageId) && !isAdminSession()) {
+      if ((pageId === 'page-remote-display' && !remoteDisplayPageUrl) ||
+          (isAdminOnlyPage(pageId) && !isAdminSession())) {
         pageId = 'page-dashboard';
       }
       const opts = options || {};
@@ -2206,6 +2211,7 @@
       }
       pages.forEach((el) => el.classList.toggle('active', el.id === pageId));
       menuItems.forEach((el) => el.classList.toggle('active', el.dataset.page === pageId));
+      syncRemoteDisplayPage();
       syncMobileTopbarTitle(pageId);
       if (!logsOverlayOpen) setWsStatusText(tr('terminal.inactive', 'inactif'));
       if (pageId === 'page-history') {
@@ -4810,6 +4816,29 @@
     function remoteDisplayReady() {
       return remoteNextionEnabled && remoteNextionConnected &&
         !!remoteDisplayOtaUrl(remoteNextionIp);
+    }
+
+    // Use the existing Flow.io metadata/reachability probe, never poll the remote HTTP server.
+    function syncRemoteDisplayPage(data) {
+      if (data) {
+        remoteDisplayPageUrl = data.remote_nextion_enabled === true &&
+          data.remote_nextion_connected === true ? remoteDisplayOtaUrl(data.remote_nextion_ip) : '';
+      }
+      const menu = document.querySelector('[data-page="page-remote-display"]');
+      const frame = document.getElementById('remoteDisplayFrame');
+      const available = isAdminSession() && !!remoteDisplayPageUrl;
+      if (menu) menu.hidden = !available;
+      if (!available && getActivePageId() === 'page-remote-display') {
+        showPage('page-dashboard');
+      }
+      if (!frame) return;
+      if (available && getActivePageId() === 'page-remote-display') {
+        if (frame.getAttribute('src') !== remoteDisplayPageUrl) {
+          frame.setAttribute('src', remoteDisplayPageUrl);
+        }
+      } else if (frame.hasAttribute('src')) {
+        frame.removeAttribute('src');
+      }
     }
 
     function verifiedRemoteFirmwareEntry(manifest, manifestUrl) {
@@ -17805,6 +17834,7 @@
       document.querySelectorAll('[data-admin-only]').forEach((el) => {
         el.hidden = authSession.role !== 'admin';
       });
+      syncRemoteDisplayPage();
       syncFactoryResetAction();
 
       document.querySelectorAll('[data-admin-only-action]').forEach((el) => {
