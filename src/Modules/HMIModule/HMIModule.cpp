@@ -718,7 +718,14 @@ bool HMIModule::setLedBrightness_(uint8_t brightness)
 
 bool HMIModule::getDisplayVersion_(char* out, size_t outLen) const
 {
-    if (!out || outLen == 0U || !nextionVersionDetected_) return false;
+    if (!out || outLen == 0U) return false;
+    out[0] = '\0';
+    // The local Nextion version is cached after its UART handshake. The remote
+    // version must not remain advertised after the authenticated UDP peer is
+    // disconnected; it will be reported again when that peer reconnects.
+    if (!nextionVersionDetected_ || !driver_) return false;
+    if (driver_ == static_cast<const IHmiDriver*>(&remoteUdp_) &&
+        (!remoteUdpServer_ || !remoteUdpServer_->isDisplayOnline())) return false;
     strncpy(out, nextionVersion_, outLen - 1U);
     out[outLen - 1U] = '\0';
     return true;
