@@ -8376,6 +8376,8 @@
             unit: String(slot && slot.unit ? slot.unit : '').trim(),
             bgColor: String(slot && slot.bg_color ? slot.bg_color : '').trim(),
             displayMode: String(slot && slot.display_mode ? slot.display_mode : 'a'),
+            rangeMin: slot && slot.range_min !== undefined ? Number(slot.range_min) : null,
+            rangeMax: slot && slot.range_max !== undefined ? Number(slot.range_max) : null,
             enabled: slot && slot.enabled !== false,
             available: !!(slot && slot.available)
           };
@@ -8531,7 +8533,8 @@
           mode.className = 'control-input';
           for (const [value, label] of [
             ['a', 'Automatique (jauge si plage disponible)'],
-            ['r', 'Jauge (plage configurée)'],
+            ['r', 'Barre horizontale'],
+            ['c', 'Cadran semi-circulaire'],
             ['v', 'Valeur seule']
           ]) {
             const opt = document.createElement('option');
@@ -8541,8 +8544,32 @@
           }
           mode.value = item.mode;
           mode.disabled = busy;
-          mode.addEventListener('change', () => { item.mode = mode.value; });
+          const rangeBox = document.createElement('div');
+          rangeBox.className = 'web-sonde-management-bounds';
+          const makeBound = (caption, key) => {
+            const box = document.createElement('label');
+            box.textContent = caption;
+            const input = document.createElement('input');
+            input.type = 'number';
+            input.step = 'any';
+            input.className = 'control-input';
+            input.placeholder = 'Auto';
+            input.value = item[key] === null || item[key] === undefined ? '' : String(item[key]);
+            input.disabled = busy;
+            input.addEventListener('input', () => { item[key] = input.value.trim() === '' ? null : Number(input.value); });
+            box.appendChild(input);
+            return box;
+          };
+          rangeBox.append(makeBound('Minimum', 'min'), makeBound('Maximum', 'max'));
+          const updateRangeVisibility = () => {
+            rangeBox.hidden = mode.value === 'v';
+          };
+          mode.addEventListener('change', () => {
+            item.mode = mode.value;
+            updateRangeVisibility();
+          });
           modeBox.appendChild(mode);
+          updateRangeVisibility();
 
           const colorBox = document.createElement('label');
           colorBox.textContent = 'Couleur';
@@ -8554,7 +8581,7 @@
           color.setAttribute('aria-label', 'Couleur de ' + reference.textContent);
           color.addEventListener('input', () => { item.color = color.value; });
           colorBox.appendChild(color);
-          editor.append(nameBox, modeBox, colorBox);
+          editor.append(nameBox, modeBox, rangeBox, colorBox);
           row.append(header, editor);
           list.appendChild(row);
         });
@@ -8567,7 +8594,9 @@
           id,
           name: String(slot && slot.label ? slot.label : known.get(id)).slice(0, 48),
           color: slot && isValidHexColor(slot.bgColor) ? slot.bgColor : colors[selected.length % colors.length],
-          mode: 'a'
+          mode: 'a',
+          min: null,
+          max: null
         });
       };
       add.addEventListener('click', () => {
@@ -8627,12 +8656,16 @@
         });
         const presentation = Array.isArray(settings.presentation) ? settings.presentation : [];
         presentation.forEach((item) => {
-          if (!Array.isArray(item) || item.length !== 4) return;
+          if (!Array.isArray(item) || (item.length !== 4 && item.length !== 6)) return;
           const selectedItem = selected.find((entry) => entry.id === Number(item[0]));
           if (!selectedItem) return;
           selectedItem.name = String(item[1] || selectedItem.name).slice(0, 48);
           if (isValidHexColor(item[2])) selectedItem.color = item[2];
-          if (['a', 'r', 'v'].includes(item[3])) selectedItem.mode = item[3];
+          if (['a', 'r', 'v', 'c'].includes(item[3])) selectedItem.mode = item[3];
+          if (item.length === 6 && Number.isFinite(item[4]) && Number.isFinite(item[5]) && item[5] > item[4]) {
+            selectedItem.min = item[4];
+            selectedItem.max = item[5];
+          }
         });
         redraw();
 
@@ -8647,6 +8680,12 @@
               return;
             }
             item.name = name;
+            const both = item.min !== null && item.max !== null;
+            if ((item.min === null) !== (item.max === null) || (both && (!Number.isFinite(item.min) || !Number.isFinite(item.max) || item.max <= item.min))) {
+              feedback.textContent = 'Plage invalide pour ' + name + ' : renseignez Min et Max, avec Max > Min.';
+              feedback.classList.add('is-error');
+              return;
+            }
           }
           busy = true;
           feedback.classList.remove('is-error');
@@ -8656,7 +8695,9 @@
           try {
             const ids = selected.map((item) => item.id);
             const presentationJson = JSON.stringify(selected.map((item) =>
-              [item.id, item.name, item.color, item.mode]));
+              item.min !== null && item.max !== null
+                ? [item.id, item.name, item.color, item.mode, item.min, item.max]
+                : [item.id, item.name, item.color, item.mode]));
             await fetchOkJson('/api/runtime/web_sondes', createFormPostOptions({
               ids: ids.join(','),
               presentation: presentationJson
@@ -8714,7 +8755,8 @@
             range = { min: Number(value.display_min), max: Number(value.display_max) };
           }
         }
-        return range ? Object.assign(next, { rangeMin: range.min, rangeMax: range.max }) : next;
+        return next.rangeMin !== null && next.rangeMax !== null && next.rangeMax > next.rangeMin
+          ? next : (range ? Object.assign(next, { rangeMin: range.min, rangeMax: range.max }) : next);
       });
     }
 
@@ -8805,9 +8847,9 @@
         const color = slot && isValidHexColor(slot.bgColor) ? slot.bgColor : '';
         if (color) tile.style.borderLeft = '4px solid ' + color;
         const display = splitPoolSondeValue(slot);
-        const numericValue = Number(display.value);
-        const rangeMin = Number(slot && slot.rangeMin);
-        const rangeMax = Number(slot && slot.rangeMax);
+        const numericValue = Number(String(display.value).replace(',', '.'));
+        const rangeMin = slot && slot.rangeMin !== null && slot.rangeMin !== undefined ? Number(slot.rangeMin) : NaN;
+        const rangeMax = slot && slot.rangeMax !== null && slot.rangeMax !== undefined ? Number(slot.rangeMax) : NaN;
         const hasRange = Number.isFinite(rangeMin) && Number.isFinite(rangeMax) && rangeMax > rangeMin;
         const unitSuffix = display.unit ? ' ' + display.unit : '';
 
@@ -8833,6 +8875,44 @@
         tile.appendChild(head);
 
         if (hasRange && slot.displayMode !== 'v') {
+        if (slot.displayMode === 'c') {
+          tile.classList.add('is-dial');
+          const dial = document.createElement('div');
+          dial.className = 'status-sonde-slot-dial';
+          dial.setAttribute('role', 'progressbar');
+          dial.setAttribute('aria-label', title.textContent);
+          dial.setAttribute('aria-valuemin', String(rangeMin));
+          dial.setAttribute('aria-valuemax', String(rangeMax));
+          const progress = available && Number.isFinite(numericValue)
+            ? Math.max(0, Math.min(1, (numericValue - rangeMin) / (rangeMax - rangeMin))) : 0;
+          if (available && Number.isFinite(numericValue)) dial.setAttribute('aria-valuenow', String(numericValue));
+          const radius = 65;
+          const svgNS = 'http://www.w3.org/2000/svg';
+          const svg = document.createElementNS(svgNS, 'svg');
+          svg.setAttribute('viewBox', '0 0 160 105');
+          svg.setAttribute('aria-hidden', 'true');
+          const path = document.createElementNS(svgNS, 'path');
+          const d = 'M 15 85 A 65 65 0 0 1 145 85';
+          path.setAttribute('d', d);
+          path.setAttribute('class', 'status-sonde-slot-dial-track');
+          const filled = document.createElementNS(svgNS, 'path');
+          filled.setAttribute('d', d);
+          filled.setAttribute('class', 'status-sonde-slot-dial-fill');
+          filled.setAttribute('pathLength', '100');
+          filled.setAttribute('stroke-dasharray', (progress * 100).toFixed(2) + ' 100');
+          if (color) filled.setAttribute('stroke', color);
+          svg.append(path, filled);
+          dial.appendChild(svg);
+          const ends = document.createElement('div');
+          ends.className = 'status-sonde-slot-dial-ends';
+          const minEl = document.createElement('span');
+          const maxEl = document.createElement('span');
+          minEl.textContent = formatRuntimeFloatValue(rangeMin, null);
+          maxEl.textContent = formatRuntimeFloatValue(rangeMax, null);
+          ends.append(minEl, maxEl);
+          dial.appendChild(ends);
+          tile.appendChild(dial);
+        } else {
         const range = document.createElement('div');
         range.className = 'status-sonde-slot-range';
         range.setAttribute('role', 'progressbar');
@@ -8869,6 +8949,7 @@
           rangeValues.appendChild(minEl);
           rangeValues.appendChild(maxEl);
           tile.appendChild(rangeValues);
+        }
         }
         } // Gauge only when a configured range exists; no empty bar for simple values.
         grid.appendChild(tile);
