@@ -205,6 +205,7 @@ private:
     // Stored in ConfigStore as hmi/web/sondes.runtime_ui_ids (NVS hmiwbsns).
     char webSensorSelection_[256] = {};
     ConfigVariable<char, 0> webSensorSelectionVar_{};
+    std::atomic<bool> webSensorSelectionReady_{false};
     EventBus* eventBus_ = nullptr;
     const UserService* userSvc_ = nullptr;
     bool started_ = false;
