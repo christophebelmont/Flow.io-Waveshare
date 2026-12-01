@@ -2464,6 +2464,7 @@
     const calibrationStatus = document.getElementById('calibrationStatus');
     const calibrationStatusChip = document.getElementById('calibrationStatusChip');
     const flowCfgRefreshBtn = document.getElementById('flowCfgRefresh');
+    const flowCfgResetBtn = document.getElementById('flowCfgReset');
     const flowCfgExportBtn = document.getElementById('flowCfgExport');
     const flowCfgImportBtn = document.getElementById('flowCfgImport');
     const flowCfgImportFileInput = document.getElementById('flowCfgImportFile');
@@ -13184,6 +13185,7 @@
       flowCfgPathLabel.textContent = cleanPath ? (sourceLabel + ' / ' + flowCfgTitreDepuisChemin(cleanPath)) : sourceLabel;
       flowCfgPathLabel.setAttribute('aria-label', cleanPath ? (tr('config.branch', 'Branche') + ' ' + cleanPath) : sourceLabel);
       flowCfgApplyBtn.textContent = tr('config.apply', 'Appliquer');
+      if (flowCfgResetBtn) flowCfgResetBtn.hidden = !/^io\/input\/a(?:0[0-9]|1[0-6])$/i.test(String(cfgStorePathFromDisplayPath(cleanPath) || ''));
 
       if (!cleanPath) {
         flowCfgPathMeta.textContent = childCount > 0
@@ -13482,6 +13484,7 @@
       }
       if (loadTree || loadDetail) {
         flowCfgRefreshBtn.disabled = true;
+        if (flowCfgResetBtn) flowCfgResetBtn.disabled = true;
       }
       if (statusText) {
         flowCfgStatus.textContent = statusText;
@@ -13507,6 +13510,7 @@
       }
       if (flowCfgTreeLoadingDepth === 0 && flowCfgDetailLoadingDepth === 0) {
         flowCfgRefreshBtn.disabled = false;
+        if (flowCfgResetBtn) flowCfgResetBtn.disabled = false;
       }
     }
 
@@ -16073,7 +16077,7 @@
       if (locked) {
         closeAnchoredPopover();
       }
-      const nodes = page.querySelectorAll('.cfg-tree button,.control-fields input,.control-fields select,.control-fields textarea,.dependency-mask-trigger,.control-field-apply,.ha-discovery-refresh,#flowCfgApply,#flowCfgRefresh');
+      const nodes = page.querySelectorAll('.cfg-tree button,.control-fields input,.control-fields select,.control-fields textarea,.dependency-mask-trigger,.control-field-apply,.ha-discovery-refresh,#flowCfgApply,#flowCfgRefresh,#flowCfgReset');
       nodes.forEach((node) => {
         if (!node) return;
         if (locked) {
@@ -17973,8 +17977,38 @@
       });
     }
 
+    async function resetFlowCfgAnalogInput() {
+      const current = String(cfgStorePathFromDisplayPath(currentCfgTreePath()) || '');
+      const match = current.match(/^io\/input\/a(0[0-9]|1[0-6])$/i);
+      if (!match || flowCfgLocalApplyBusyDepth > 0) return;
+      const slot = Number(match[1]);
+      if (!window.confirm('Restaurer toutes les valeurs d\'usine de a' + match[1] +
+                          ' ? Les réglages personnalisés de cette entrée seront remplacés.')) return;
+      setFlowCfgLocalApplyBusy(true, 'Réinitialisation de a' + match[1] + '...');
+      try {
+        const body = new URLSearchParams();
+        body.set('slot', String(slot));
+        const response = await fetch('/api/flowcfg/analog/reset', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+          body: body.toString()
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok || payload.ok !== true) throw new Error('Reset refusé');
+        clearCfgTreeNodeTextNameCache();
+        await chargerFlowCfgModule(current);
+        renderFlowCfgTree();
+        flowCfgStatus.textContent = 'a' + match[1] + ' réinitialisée aux valeurs d\'usine.';
+      } catch (error) {
+        flowCfgStatus.textContent = 'Réinitialisation échouée : ' + error;
+      } finally {
+        setFlowCfgLocalApplyBusy(false);
+      }
+    }
+
     function initConfigBindings() {
       bindClickAction(flowCfgRefreshBtn, () => ensureFlowCfgLoaded(true));
+      bindClickAction(flowCfgResetBtn, () => resetFlowCfgAnalogInput());
       bindClickAction(flowCfgApplyBtn, () => appliquerPrimaryCfg());
       bindClickAction(flowCfgExportBtn, () => exportFlowCfgBackup());
       bindClickAction(flowCfgImportBtn, () => {
