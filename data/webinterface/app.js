@@ -8924,6 +8924,7 @@
           dial.appendChild(ends);
           tile.appendChild(dial);
         } else {
+        tile.classList.add('is-bar');
         const range = document.createElement('div');
         range.className = 'status-sonde-slot-range';
         range.setAttribute('role', 'progressbar');
@@ -8959,6 +8960,9 @@
           tile.appendChild(rangeValues);
         }
         }
+        } else {
+          // Values without a usable range keep their compact one-line layout.
+          tile.classList.add('is-value');
         } // Gauge only when a configured range exists; no empty bar for simple values.
         grid.appendChild(tile);
       }
