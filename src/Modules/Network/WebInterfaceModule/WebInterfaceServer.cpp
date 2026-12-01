@@ -2457,12 +2457,8 @@ constexpr const char* kWebSensorPresentationNvsKey = "hmiwbprs";
 
 // Optional compact JSON [id, name, color, mode] tuples. Selected IDs and
 // ordering remain authoritative in the already-persisted runtime_ui_ids.
-bool webValidateSensorPresentation_(const char* json, const RuntimeUiId* ids, size_t count)
+bool webValidatePresentationEntries_(JsonArrayConst entries, const RuntimeUiId* ids, size_t count)
 {
-    if (!json || json[0] == '\0') return true;
-    SpiRamJsonDocument doc(6144);
-    if (doc.capacity() < 6144 || deserializeJson(doc, json) || !doc.is<JsonArrayConst>()) return false;
-    JsonArrayConst entries = doc.as<JsonArrayConst>();
     if (entries.size() > kWebDashboardMaxSensorSelections) return false;
     RuntimeUiId seen[kWebDashboardMaxSensorSelections] = {};
     size_t seenCount = 0U;
@@ -2495,6 +2491,13 @@ bool webValidateSensorPresentation_(const char* json, const RuntimeUiId* ids, si
     return true;
 }
 
+bool webValidateSensorPresentation_(const char* json, const RuntimeUiId* ids, size_t count)
+{
+    if (!json || json[0] == '\0') return true;
+    SpiRamJsonDocument doc(6144);
+    if (doc.capacity() < 6144 || deserializeJson(doc, json) || !doc.is<JsonArrayConst>()) return false;
+    return webValidatePresentationEntries_(doc.as<JsonArrayConst>(), ids, count);
+}
 
 // The independent Web selection is a compact comma-separated list of RuntimeUiIds.
 // '-' denotes a deliberately empty list; a missing NVS key triggers a one-time TFT copy.
@@ -3931,9 +3934,10 @@ void sendWaveshareDashboardSlotsResponse_(AsyncResponseStream& response,
 {
     SpiRamJsonDocument presentationDoc(6144);
     const bool presentationOk = presentationDoc.capacity() >= 6144 &&
-        webValidateSensorPresentation_(webPresentationJson, nullptr, 0U) &&
         !deserializeJson(presentationDoc, (webPresentationJson && webPresentationJson[0])
-            ? webPresentationJson : "[]");
+            ? webPresentationJson : "[]") &&
+        presentationDoc.is<JsonArrayConst>() &&
+        webValidatePresentationEntries_(presentationDoc.as<JsonArrayConst>(), nullptr, 0U);
     JsonArrayConst presentations = presentationOk
         ? presentationDoc.as<JsonArrayConst>() : JsonArrayConst();
     RuntimeUiId selected[kWebDashboardMaxSensorSelections] = {};
