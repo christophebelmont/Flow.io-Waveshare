@@ -1977,3 +1977,33 @@ select.runtime-setpoint-input { width: auto; max-width: 120px; text-align: left;
   .web-sonde-management-dialog .web-sonde-management-header{flex-direction:column;align-items:stretch;}
   .web-sonde-management-dialog .web-sonde-management-actions{justify-content:flex-start;}
 }
+
+/* Web dashboard sensor cards: honor auto placement even inside the bento column.
+   Older .dash-col and breakpoint selectors above forced a single/full-width tile. */
+.dash-col .dash-domain .status-sonde-slot-grid,
+.dash-domain .status-sonde-slot-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));
+  align-items:start;
+  gap:10px;
+}
+.dash-domain .status-sonde-slot{
+  border:1px solid var(--border);
+  border-radius:12px;
+  background:var(--surface);
+  padding:10px 12px;
+  gap:6px;
+}
+.status-sonde-slot .status-sonde-slot-value{
+  color:var(--sonde-color,var(--text));
+  font-size:18px;
+}
+.status-sonde-slot .status-sonde-slot-unit{
+  color:var(--sonde-color,var(--text-muted));
+}
+.status-sonde-slot .status-sonde-slot-range-fill{
+  background:var(--sonde-color,var(--primary));
+}
+.status-sonde-slot .status-sonde-slot-dial-fill{
+  stroke:var(--sonde-color,var(--primary));
+}
