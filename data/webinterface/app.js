@@ -8521,6 +8521,7 @@
           name.className = 'control-input';
           name.maxLength = 48;
           name.value = item.name;
+          name.disabled = busy;
           name.addEventListener('input', () => { item.name = name.value; });
           nameBox.appendChild(name);
 
@@ -8539,6 +8540,7 @@
             mode.appendChild(opt);
           }
           mode.value = item.mode;
+          mode.disabled = busy;
           mode.addEventListener('change', () => { item.mode = mode.value; });
           modeBox.appendChild(mode);
 
@@ -8548,6 +8550,7 @@
           color.type = 'color';
           color.className = 'web-sonde-management-color';
           color.value = item.color;
+          color.disabled = busy;
           color.setAttribute('aria-label', 'Couleur de ' + reference.textContent);
           color.addEventListener('input', () => { item.color = color.value; });
           colorBox.appendChild(color);
@@ -8589,20 +8592,21 @@
         ]);
         await loadDataValueCatalog().catch(() => {});
         maxSelections = Number.isInteger(Number(settings.max)) ? Number(settings.max) : 32;
-        (entries || []).forEach((entry) => {
-          const id = Number(entry && entry.id);
-          if (!Number.isInteger(id) || id <= 0 || known.has(id)) return;
-          known.set(id, runtimeMeasureDisplayLabel(entry));
-        });
+        // Prefer DataStore friendly names when present; unit remains
+        // a separate value on the dashboard and must not enter the name.
         (dataValueCatalog || []).forEach((item) => {
           if (!item || item.available !== true || item.usable !== true ||
               !Array.isArray(item.runtime_ids)) return;
           item.runtime_ids.forEach((value) => {
             const id = Number(value);
             if (!Number.isInteger(id) || id <= 0 || id > 65535 || known.has(id)) return;
-            known.set(id, String(item.name || item.reference || ('Mesure ' + id)) +
-              (item.unit ? ' (' + String(item.unit) + ')' : ''));
+            known.set(id, String(item.name || item.reference || ('Mesure ' + id)));
           });
+        });
+        (entries || []).forEach((entry) => {
+          const id = Number(entry && entry.id);
+          if (!Number.isInteger(id) || id <= 0 || known.has(id)) return;
+          known.set(id, runtimeMeasureDisplayLabel(entry));
         });
         const currentSlots = Array.isArray(dashboard.slots) ? dashboard.slots : [];
         const byId = new Map(currentSlots.map((slot) => [Number(slot.runtime_ui_id), slot]));
