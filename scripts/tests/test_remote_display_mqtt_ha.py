@@ -120,7 +120,7 @@ assert "const latest = portalUrl ? verifiedRemoteFirmwareEntry(manifest, manifes
 assert "const current = portalUrl" in ui
 assert "openRemoteDisplayOtaMonitor(row.remotePortalUrl" in ui
 assert "openRemoteDisplayOtaMonitor(row.remoteNextionPortal" in ui
-assert "offline ESP32 release must not be shown" in web_test
+assert "RemoteDisplay row must disappear when the ESP32 is offline" in web_test
 
 print("PASS: five unified rt/nextion MQTT/HA states, distinct ESP32/TFT versions")
 print("PASS: four retained MQTT tombstones and four HA discovery deletions")
