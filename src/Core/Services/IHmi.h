@@ -85,5 +85,7 @@ struct HmiService {
     bool (*getRemoteDisplayFirmwareVersion)(void* ctx, char* out, size_t outLen);
     // Boot-selected transport: "local", "remote", or "none". Read-only.
     bool (*getDisplayTransport)(void* ctx, char* out, size_t outLen);
+    // Selected Nextion display is ready (local UART or paired remote TFT).
+    bool (*getDisplayConnected)(void* ctx);
     void* ctx;
 };
