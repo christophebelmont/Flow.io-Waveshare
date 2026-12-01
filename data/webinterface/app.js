@@ -8858,7 +8858,7 @@
         if (!available) tile.classList.add('is-empty');
 
         const color = slot && isValidHexColor(slot.bgColor) ? slot.bgColor : '';
-        if (color) tile.style.borderLeft = '4px solid ' + color;
+        if (color) tile.style.setProperty('--sonde-color', color);
         const display = splitPoolSondeValue(slot);
         const numericValue = Number(String(display.value).replace(',', '.'));
         const rangeMin = slot && slot.rangeMin !== null && slot.rangeMin !== undefined ? Number(slot.rangeMin) : NaN;
@@ -8899,7 +8899,6 @@
           const progress = available && Number.isFinite(numericValue)
             ? Math.max(0, Math.min(1, (numericValue - rangeMin) / (rangeMax - rangeMin))) : 0;
           if (available && Number.isFinite(numericValue)) dial.setAttribute('aria-valuenow', String(numericValue));
-          const radius = 65;
           const svgNS = 'http://www.w3.org/2000/svg';
           const svg = document.createElementNS(svgNS, 'svg');
           svg.setAttribute('viewBox', '0 0 160 105');
@@ -8913,7 +8912,6 @@
           filled.setAttribute('class', 'status-sonde-slot-dial-fill');
           filled.setAttribute('pathLength', '100');
           filled.setAttribute('stroke-dasharray', (progress * 100).toFixed(2) + ' 100');
-          if (color) filled.setAttribute('stroke', color);
           svg.append(path, filled);
           dial.appendChild(svg);
           const ends = document.createElement('div');
@@ -8943,9 +8941,6 @@
           range.title = String(rangeMin) + unitSuffix + ' – ' + String(rangeMax) + unitSuffix;
         } else {
           fill.style.width = '0%';
-        }
-        if (color) {
-          fill.style.background = 'linear-gradient(90deg,color-mix(in srgb,' + color + ' 82%,#000000) 0%,color-mix(in srgb,' + color + ' 68%,#ffffff) 100%)';
         }
         range.appendChild(fill);
         tile.appendChild(range);
