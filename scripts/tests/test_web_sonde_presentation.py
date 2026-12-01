@@ -81,7 +81,7 @@ class WebSondePresentationTests(unittest.TestCase):
         # The last scoped rule must beat those without changing alarm/equipment layouts.
         selector = ".dash-col .dash-domain .status-sonde-slot-grid,"
         self.assertIn(selector, CSS)
-        self.assertIn("grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));", CSS)
+        self.assertIn("grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--sonde-card-width,190px)),1fr));", CSS)
         self.assertGreater(CSS.rfind(selector), CSS.rfind(".dash-col .dash-domain .status-sonde-slot-grid{grid-template-columns:1fr;"))
         self.assertIn("align-items:start;", CSS)
 
@@ -89,14 +89,28 @@ class WebSondePresentationTests(unittest.TestCase):
         self.assertIn("tile.classList.add('is-value');", UI)
         self.assertIn("tile.classList.add('is-bar');", UI)
         self.assertIn("tile.classList.add('is-dial');", UI)
-        self.assertIn("grid-auto-rows:160px;", CSS)
-        self.assertIn("height:160px;", CSS)
+        self.assertIn("grid-auto-rows:var(--sonde-card-height,auto);", CSS)
+        self.assertIn("height:var(--sonde-card-height,auto);", CSS)
+        self.assertNotIn("grid-auto-rows:160px;", CSS)
+        self.assertNotIn("height:160px;", CSS)
         self.assertIn(".dash-domain .status-sonde-slot::before{", CSS)
         self.assertIn("border-left:5px solid var(--sonde-color,var(--primary));", CSS)
         self.assertIn("position:absolute;z-index:1;left:23px;right:12px;top:65px;", CSS)
         self.assertIn("color:#111;", CSS)
         self.assertIn("background:var(--sonde-color,var(--primary));", CSS)
         self.assertIn("stroke:var(--sonde-color,var(--primary));", CSS)
+
+    def test_intrinsic_sizing_prevents_truncated_sensor_labels(self):
+        self.assertIn("function sizePoolSondeCards(grid) {", UI)
+        self.assertIn("context.measureText(label).width", UI)
+        self.assertIn("const content = card.classList.contains('is-dial')", UI)
+        self.assertIn("title + metric + 16", UI)
+        self.assertIn("Math.ceil(bottom + bottomPadding)", UI)
+        self.assertIn("grid.style.setProperty('--sonde-card-width'", UI)
+        self.assertIn("grid.style.setProperty('--sonde-card-height'", UI)
+        self.assertIn("requestAnimationFrame(() => sizePoolSondeCards(grid));", UI)
+        self.assertIn("white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;", CSS)
+        self.assertIn("max-width:100%;white-space:nowrap;", CSS)
 
     def test_management_buttons_match_equipment_header(self):
         self.assertIn("header.className = 'runtime-management-header web-sonde-management-header';", UI)
