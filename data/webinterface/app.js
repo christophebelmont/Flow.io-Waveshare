@@ -2523,6 +2523,7 @@
     let upgradePageVisitId = 0;
     let cfgTreeAliases = [];
     let cfgTreeVirtualBranches = [];
+    let cfgTreeHiddenBranches = [];
     let cfgTreeNodeTextNames = {};
     let cfgTreeNodeTextNamePending = new Set();
     // Visible nodes only; updates individual labels rather than rebuilding the tree.
@@ -13744,6 +13745,7 @@
         cfgDocSources = [];
         cfgTreeAliases = [];
         cfgTreeVirtualBranches = [];
+        cfgTreeHiddenBranches = [];
       }
     }
 
@@ -13759,12 +13761,19 @@
     function chargerCfgTreeMetaDepuisDocs() {
       const aliases = [];
       const virtualBranches = [];
+      const hiddenBranches = new Set();
       const seenAliasKeys = new Set();
       const seenBranchKeys = new Set();
 
       for (const src of cfgDocSources) {
         const normalized = normalizeDocSource(src);
         if (!normalized || !normalized.meta) continue;
+        const hidden = Array.isArray(normalized.meta.cfg_tree_hidden_branches)
+          ? normalized.meta.cfg_tree_hidden_branches : [];
+        hidden.forEach((value) => {
+          const path = nettoyerNomFlowCfg(value);
+          if (path) hiddenBranches.add(path);
+        });
 
         const aliasEntries = Array.isArray(normalized.meta.cfg_tree_aliases)
           ? normalized.meta.cfg_tree_aliases
@@ -13795,6 +13804,7 @@
 
       cfgTreeAliases = aliases;
       cfgTreeVirtualBranches = virtualBranches;
+      cfgTreeHiddenBranches = Array.from(hiddenBranches);
     }
 
     function resolveEnumOptions(enumSetName, sources) {
@@ -15960,13 +15970,11 @@
     }
 
     function isConfigPathHidden(pathValue) {
-      // Waveshare only defines I2C expander00 (TCA9554) and expander01
-      // (MCP23017). Keep the spare 02/03 descriptors accessible to the
-      // firmware/ConfigStore but out of the web configuration tree.
+      // Same metadata is used by the Nextion generator.
       const displayPath = nettoyerNomFlowCfg(pathValue);
       const storePath = String(cfgStorePathFromDisplayPath(displayPath) || '');
-      if ([displayPath, storePath].some((path) =>
-        /(?:^|\/)expander0[23](?:\/|$)/i.test(path))) return true;
+      if (cfgTreeHiddenBranches.some((hidden) =>
+        [displayPath, storePath].some((path) => cfgPathHasPrefix(path, hidden)))) return true;
       const meta = configPathMeta(pathValue);
       return !!(meta && meta.hidden === true);
     }
