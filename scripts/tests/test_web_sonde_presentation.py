@@ -61,9 +61,6 @@ class WebSondePresentationTests(unittest.TestCase):
         self.assertIn("hasRange && slot.displayMode !== 'v'", UI)
         self.assertIn("color.type = 'color';", UI)
         self.assertIn("tile.style.borderLeft = '4px solid ' + color", UI)
-        self.assertIn("label: name + ' (' + ref + ')'", UI.replace(
-            "label: name + ' (' + ref + ')'", "label: name + ' (' + ref + ')'"
-        )) if False else None  # other selector's friendly names remain independent
         self.assertIn("colors[selected.length % colors.length]", UI)
 
     def test_config_docs_describe_both_fields(self):
