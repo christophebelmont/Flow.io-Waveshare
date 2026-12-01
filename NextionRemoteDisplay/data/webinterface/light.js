@@ -156,6 +156,7 @@ function applyCapabilities(meta) {
   $("firmwareBox").classList.toggle("hidden", !ui.isDisplay);
   $("nextionFirmwareBox").classList.toggle("hidden", !ui.isDisplay);
   $("webSerialBox").classList.toggle("hidden", !ui.isDisplay);
+  $("udpTokenBox").classList.toggle("hidden", !ui.isDisplay);
   if (ui.isDisplay && !webSerial.started && !flowioOtaEmbedded) {
     webSerial.started = true;
     pollWebSerial();
@@ -419,6 +420,54 @@ async function loadAll() {
     status("Pret");
   } catch (err) {
     status("Erreur réseau: " + err.message);
+  }
+  if (ui.isDisplay) await loadUdpTokenStatus();
+}
+
+async function loadUdpTokenStatus() {
+  try {
+    const data = await json("/api/fcd/udp/token", { cache: "no-store" });
+    $("udpTokenStatus").textContent = data.configured
+      ? "Token configuré. Le contenu enregistré n’est jamais renvoyé par le RemoteDisplay."
+      : "Aucun token configuré. L’appairage est ouvert si Flow.io n’exige pas de token.";
+  } catch (err) {
+    $("udpTokenStatus").textContent = "État du token indisponible.";
+  }
+}
+
+async function saveUdpToken(clear = false) {
+  const token = $("udpToken").value;
+  if (!clear && (!token || token.length > 32 || !/^[\x20-\x7e]{1,32}$/.test(token))) {
+    $("udpTokenStatus").textContent =
+      "Saisissez un token de 1 à 32 caractères ASCII imprimables.";
+    return;
+  }
+  if (clear && !window.confirm("Effacer le token UDP du RemoteDisplay et redémarrer ?")) return;
+  const save = $("udpTokenSave");
+  const reset = $("udpTokenClear");
+  save.disabled = true;
+  reset.disabled = true;
+  try {
+    const data = await json("/api/fcd/udp/token", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "X-Flowio-Token-Update": "1"
+      },
+      body: form(clear ? { clear: "1" } : { token })
+    });
+    $("udpToken").value = "";
+    $("udpToken").type = "password";
+    $("udpTokenShow").checked = false;
+    $("udpTokenStatus").textContent = data.reboot_scheduled
+      ? (clear ? "Token effacé." : "Token enregistré.") +
+        " Redémarrage du RemoteDisplay pour appliquer l’appairage UDP…"
+      : "Token mis à jour.";
+  } catch (err) {
+    $("udpTokenStatus").textContent =
+      "Échec de l’enregistrement du token. Vérifiez le format puis réessayez.";
+    save.disabled = false;
+    reset.disabled = false;
   }
 }
 
@@ -766,6 +815,11 @@ $("wifiSsidList").addEventListener("change", () => {
   if (value) $("wifiSsid").value = value;
 });
 $("wifiSave").addEventListener("click", () => saveWifi());
+$("udpTokenShow").addEventListener("change", () => {
+  $("udpToken").type = $("udpTokenShow").checked ? "text" : "password";
+});
+$("udpTokenSave").addEventListener("click", () => saveUdpToken(false));
+$("udpTokenClear").addEventListener("click", () => saveUdpToken(true));
 $("firmwareUpload").addEventListener("click", () => uploadEspFirmware());
 $("nextionFirmwareUpload").addEventListener("click", () => uploadNextionFirmware());
 initializeWebSerial();
