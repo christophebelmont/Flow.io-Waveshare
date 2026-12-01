@@ -8326,6 +8326,108 @@ void WebInterfaceModule::startServer_()
         request->send(200, "application/json", "{\"ok\":true}");
     });
 
+    // Factory reset a single digital input. Existing i00..i07 initial values
+    // are intentionally preserved: this endpoint changes them only on request.
+    server_.on("/api/flowcfg/digital/reset", HTTP_POST, [this](AsyncWebServerRequest* request) {
+        HttpLatencyScope latency(request, "/api/flowcfg/digital/reset",
+                                 kHttpLatencyFlowCfgInfoMs, kHttpLatencyFlowCfgWarnMs);
+        if (!cfgStore_) {
+            request->send(503, "application/json", "{\"ok\":false,\"err\":{\"code\":\"NotReady\"}}");
+            return;
+        }
+        char slotText[8] = {};
+        copyRequestParamValue_(request, "slot", true, slotText, sizeof(slotText), "");
+        if (slotText[0] == '\0' || strlen(slotText) > 2U ||
+            strspn(slotText, "0123456789") != strlen(slotText)) {
+            request->send(400, "application/json", "{\"ok\":false,\"err\":{\"code\":\"InvalidSlot\"}}");
+            return;
+        }
+        const unsigned slot = (unsigned)strtoul(slotText, nullptr, 10);
+        if (slot >= Limits::Io::MaxDigitalInputs) {
+            request->send(400, "application/json", "{\"ok\":false,\"err\":{\"code\":\"InvalidSlot\"}}");
+            return;
+        }
+
+        // Mirrors WaveshareIoAssembly.cpp's existing defaults for i00..i07,
+        // followed by the separate MCP23017 defaults for i08..i14.
+        constexpr const char* names[] = {
+            "Factory Reset", "Water Meter", "Pool Level", "Chlorine Level",
+            "pH Level", "Flow Meter", "GPIO10", "PIR",
+            "MCP23017 GPA0", "MCP23017 GPA3", "MCP23017 GPA4",
+            "MCP23017 GPA5", "MCP23017 GPA6", "MCP23017 GPA1",
+            "MCP23017 GPA2"
+        };
+        constexpr PhysicalPortId ports[] = {
+            IO_PORT_INVALID,
+            Profiles::Waveshare::IoLayout::PortGpio5Input,
+            Profiles::Waveshare::IoLayout::PortGpio6Input,
+            Profiles::Waveshare::IoLayout::PortGpio7Input,
+            Profiles::Waveshare::IoLayout::PortGpio8Input,
+            Profiles::Waveshare::IoLayout::PortGpio9Input,
+            Profiles::Waveshare::IoLayout::PortGpio10Input,
+            Profiles::Waveshare::IoLayout::PortGpio11Input,
+            Profiles::Waveshare::IoLayout::PortMcpInGpa0,
+            Profiles::Waveshare::IoLayout::PortMcpInGpa3,
+            Profiles::Waveshare::IoLayout::PortMcpInGpa4,
+            Profiles::Waveshare::IoLayout::PortMcpInGpa5,
+            Profiles::Waveshare::IoLayout::PortMcpInGpa6,
+            Profiles::Waveshare::IoLayout::PortMcpInGpa1,
+            Profiles::Waveshare::IoLayout::PortMcpInGpa2
+        };
+        static_assert(sizeof(names) / sizeof(names[0]) == sizeof(ports) / sizeof(ports[0]),
+                      "digital input defaults out of sync");
+        if (slot >= sizeof(ports) / sizeof(ports[0])) {
+            request->send(404, "application/json", "{\"ok\":false,\"err\":{\"code\":\"NoFactoryDefaults\"}}");
+            return;
+        }
+        const bool domainState = slot == PoolInputSlots::PoolLevel ||
+                                 slot == PoolInputSlots::ChlorineLevel ||
+                                 slot == PoolInputSlots::PhLevel ||
+                                 slot == PoolInputSlots::Pir;
+        const bool isFlow = slot == PoolInputSlots::FlowMeter;
+        const bool isCounter = slot == PoolInputSlots::WaterMeter;
+        const bool activeHigh = domainState || isFlow;
+        const uint8_t pullMode =
+            (slot == PoolInputSlots::FactoryReset || slot == PoolInputSlots::Spare ||
+             slot == PoolInputSlots::Pir) ? IO_PULL_UP : IO_PULL_NONE;
+        const uint8_t mode = isFlow ? IO_DIGITAL_INPUT_PULSES_PER_MINUTE :
+                             (isCounter ? IO_DIGITAL_INPUT_COUNTER : IO_DIGITAL_INPUT_STATE);
+        const int32_t debounce = isCounter ? 1000 : (isFlow ? 100 : 0);
+
+        char module[24] = {};
+        char key[28] = {};
+        snprintf(module, sizeof(module), "io/input/i%02u", slot);
+        StaticJsonDocument<1024> patch;
+        JsonObject fields = patch.createNestedObject(module);
+        snprintf(key, sizeof(key), "i%02u_name", slot);
+        fields[key] = names[slot];
+        fields["binding_port"] = ports[slot];
+        fields["secondary_binding_port"] = IO_PORT_INVALID;
+        snprintf(key, sizeof(key), "i%02u_active_high", slot);
+        fields[key] = activeHigh;
+        snprintf(key, sizeof(key), "i%02u_pull_mode", slot);
+        fields[key] = pullMode;
+        fields["mode"] = mode;
+        fields["edge_mode"] = IO_EDGE_RISING;
+        fields["counter_debounce_us"] = debounce;
+        snprintf(key, sizeof(key), "i%02u_c0", slot);
+        fields[key] = isFlow ? 23.0f : 1.0f;
+        snprintf(key, sizeof(key), "i%02u_prec", slot);
+        fields[key] = 0;
+        fields["flow_unit"] = IO_FLOW_LITERS_PER_MINUTE;
+        // Never reset the live counter/reset token from a configuration reset.
+        char json[1024] = {};
+        if (serializeJson(patch, json, sizeof(json)) == 0U || patch.overflowed() ||
+            !cfgStore_->applyJson(json)) {
+            request->send(409, "application/json", "{\"ok\":false,\"err\":{\"code\":\"ResetRejected\"}}");
+            return;
+        }
+        Actor actor{};
+        resolveRequestActor_(request, actor);
+        emitConfigPatchActivity_("Reset entree digitale", json, actor);
+        request->send(200, "application/json", "{\"ok\":true}");
+    });
+
     // Refresh all Home Assistant discovery entities. During the one-shot
     // window this is immediate; after catalogue release the UI offers a
     // deliberate reboot to reconstruct every module's registration safely.
