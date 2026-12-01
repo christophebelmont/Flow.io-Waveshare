@@ -3,8 +3,8 @@
     "cfgmods.hmi.web.label": "Web",
     "cfgmods.hmi.web.sondes.label": "Sondes",
     "cfgdocs.hmi.web.sondes.runtime_ui_ids.label": "Sondes du tableau de bord Web",
-    "cfgdocs.hmi.web.sondes.runtime_ui_ids.help": "Identifiants Runtime UI des sondes affichées sur le tableau de bord Web, séparés par des virgules. Liste indépendante du TFT. Utilisez de préférence le bouton Gérer dans la carte Sondes. Le caractère - signifie une sélection volontairement vide.",
+    "cfgdocs.hmi.web.sondes.runtime_ui_ids.help": "Jusqu’à 64 identifiants Runtime UI séparés par des virgules, dans l’ordre choisi pour le tableau de bord Web. Sélection indépendante des 10 emplacements TFT. Utilisez de préférence Gérer dans la carte Sondes. Le caractère - désigne une liste volontairement vide.",
     "cfgdocs.hmi.web.sondes.presentation.label": "Présentation des sondes Web",
-    "cfgdocs.hmi.web.sondes.presentation.help": "Paramètres des sondes du tableau de bord Web : nom personnalisé, couleur hexadécimale et mode d’affichage (a=automatique, r=jauge, v=valeur). Liste ordonnée par runtime_ui_ids. Modifiez de préférence avec le bouton Gérer."
+    "cfgdocs.hmi.web.sondes.presentation.help": "Présentation de 64 sondes Web maximum : nom personnalisé, couleur hexadécimale, mode a=automatique, r=barre, c=cadran, v=valeur ; Min/Max facultatifs pour les jauges. L’ordre est défini par runtime_ui_ids. Modifier de préférence via Gérer."
   }
 }
