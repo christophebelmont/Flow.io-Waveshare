@@ -38,7 +38,8 @@ class DashboardSensorSlotsTest(unittest.TestCase):
         sensor = WEB.split("void sendWaveshareDashboardSlotsResponse_(", 1)[1].split(
             "void sendWaveshareAlarmDashboardSlotsResponse_", 1
         )[0]
-        self.assertIn("i < kWaveshareDashboardSensorSlotCount", sensor)
+        self.assertIn("i < selectedCount", sensor)
+        self.assertIn("legacy < kWaveshareDashboardSensorSlotCount", sensor)
 
     def test_web_filters_inactive_and_keeps_slot_order(self):
         fetch = UI.split("async function fetchPoolSondeSlots()", 1)[1].split(
