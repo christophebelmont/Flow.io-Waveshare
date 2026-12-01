@@ -2554,6 +2554,11 @@
     let ioSummaryReqSeq = 0;
     let ioSummaryLoadedOnce = false;
     let ioTopologyCache = null;
+    let ioTopologyLoadPromise = null;
+    let ioSummaryRefreshPromise = null;
+    let ioSummaryCardRenderIndex = 0;
+    // Keep table DOM and cell signatures across 10-second runtime updates.
+    const ioSummaryTableViews = new Map();
     fieldApplyCheckIcon = iconCheckText();
     const flowCfgBackupFormat = 'flowio-configstore-backup';
     const flowCfgBackupVersion = 2;
@@ -7425,9 +7430,25 @@
 
     function appendIoSummaryCard(title, value, summary, state) {
       if (!ioSummaryCards) return;
+      const index = ioSummaryCardRenderIndex++;
+      const existing = ioSummaryCards.children[index];
+      const nextStateClass = 'io-summary-card-value ' + ioSummaryStateClass(state);
+      const nextValue = String(value);
+      if (existing && !existing.classList.contains('status-card-skeleton')) {
+        const heading = existing.querySelector('h3');
+        const detail = existing.querySelector('.status-card-summary');
+        const metric = existing.querySelector('.io-summary-card-value');
+        if (heading && detail && metric) {
+          if (heading.textContent !== title) heading.textContent = title;
+          if (detail.textContent !== summary) detail.textContent = summary;
+          if (metric.textContent !== nextValue) metric.textContent = nextValue;
+          if (metric.className !== nextStateClass) metric.className = nextStateClass;
+          return;
+        }
+      }
+
       const card = document.createElement('div');
       card.className = 'status-card io-summary-card';
-
       const head = document.createElement('div');
       head.className = 'status-card-head';
       const copy = document.createElement('div');
@@ -7438,14 +7459,14 @@
       p.textContent = summary;
       copy.appendChild(h3);
       copy.appendChild(p);
-
       const metric = document.createElement('span');
-      metric.className = 'io-summary-card-value ' + ioSummaryStateClass(state);
-      metric.textContent = String(value);
+      metric.className = nextStateClass;
+      metric.textContent = nextValue;
       head.appendChild(copy);
       head.appendChild(metric);
       card.appendChild(head);
-      ioSummaryCards.appendChild(card);
+      if (existing) ioSummaryCards.replaceChild(card, existing);
+      else ioSummaryCards.appendChild(card);
     }
 
     function appendIoSummarySkeletonCard(title, summary) {
@@ -7521,10 +7542,37 @@
       return label ? (value + ' [' + label + ']') : value;
     }
 
-    function createIoCompactTable(title, columns, rows) {
+    // Re-render rows only when their input data changed, preserving all columns,
+    // statuses, live readings and localized titles without rebuilding the table.
+    function createIoCompactTable(title, columns, rows, cacheKey) {
+      const rowList = Array.isArray(rows) ? rows : [];
+      const headerSignature = JSON.stringify([
+        title, webUiLocale, columns.map((col) => [col.key, col.label])
+      ]);
+      const cached = cacheKey ? ioSummaryTableViews.get(cacheKey) : null;
+      if (cached && cached.headerSignature === headerSignature &&
+          cached.rows.length === rowList.length) {
+        rowList.forEach((row, rowIndex) => {
+          const signature = JSON.stringify(row);
+          if (cached.signatures[rowIndex] === signature) return;
+          const cells = cached.rows[rowIndex];
+          columns.forEach((column, columnIndex) => {
+            const td = cells[columnIndex];
+            const rendered = typeof column.render === 'function' ? column.render(row) : row[column.key];
+            if (rendered instanceof Node) {
+              td.replaceChildren(rendered);
+            } else {
+              const display = ioSummaryText(rendered, '-');
+              if (td.textContent !== display) td.textContent = display;
+            }
+          });
+          cached.signatures[rowIndex] = signature;
+        });
+        return cached.section;
+      }
+
       const section = document.createElement('section');
       section.className = 'io-table-section';
-
       const heading = document.createElement('div');
       heading.className = 'control-section-title ui-heading-inline';
       const icon = document.createElement('span');
@@ -7541,7 +7589,6 @@
       shell.className = 'io-table-shell';
       const table = document.createElement('table');
       table.className = 'io-compact-table';
-
       const thead = document.createElement('thead');
       const headRow = document.createElement('tr');
       columns.forEach((column) => {
@@ -7554,8 +7601,11 @@
       table.appendChild(thead);
 
       const tbody = document.createElement('tbody');
-      (rows || []).forEach((row) => {
+      const rowCells = [];
+      const signatures = [];
+      rowList.forEach((row) => {
         const trEl = document.createElement('tr');
+        const cells = [];
         columns.forEach((column) => {
           const td = document.createElement('td');
           const rendered = typeof column.render === 'function' ? column.render(row) : row[column.key];
@@ -7565,10 +7615,13 @@
             td.textContent = ioSummaryText(rendered, '-');
           }
           trEl.appendChild(td);
+          cells.push(td);
         });
         tbody.appendChild(trEl);
+        rowCells.push(cells);
+        signatures.push(JSON.stringify(row));
       });
-      if (!rows || !rows.length) {
+      if (!rowList.length) {
         const trEl = document.createElement('tr');
         const td = document.createElement('td');
         td.colSpan = columns.length;
@@ -7580,6 +7633,9 @@
       table.appendChild(tbody);
       shell.appendChild(table);
       section.appendChild(shell);
+      if (cacheKey) ioSummaryTableViews.set(cacheKey, {
+        section, headerSignature, rows: rowCells, signatures
+      });
       return section;
     }
 
@@ -7595,6 +7651,7 @@
     }
 
     function renderIoSummarySkeleton() {
+      ioSummaryTableViews.clear();
       if (ioSummaryCards) {
         ioSummaryCards.innerHTML = '';
         appendIoSummarySkeletonCard(
@@ -7680,7 +7737,7 @@
       const errors = Array.isArray(data && data.error_slots) ? data.error_slots : [];
 
       if (ioSummaryCards) {
-        ioSummaryCards.innerHTML = '';
+        ioSummaryCardRenderIndex = 0;
         appendIoSummaryCard(
           tr('io.cards.bindingPorts', 'BindingPorts'),
           ioSummaryNumber(summary.binding_ports_active) + '/' + ioSummaryNumber(summary.binding_ports_total),
@@ -7717,11 +7774,14 @@
           errors.length ? errors.map((slot) => ioSummaryText(slot.label, slot.io_slot)).slice(0, 3).join(', ') : tr('io.cards.errors.none', 'aucune erreur active'),
           errors.length ? 'error' : 'active'
         );
+        while (ioSummaryCards.children.length > ioSummaryCardRenderIndex) {
+          ioSummaryCards.lastElementChild.remove();
+        }
       }
 
       if (ioSummaryTables) {
-        ioSummaryTables.innerHTML = '';
-        ioSummaryTables.appendChild(createIoCompactTable(
+        const sections = [];
+        sections.push(createIoCompactTable(
           tr('io.table.drivers', 'Affectations par driver'),
           [
             { key: 'driver', label: tr('io.col.driver', 'Driver') },
@@ -7730,9 +7790,10 @@
             { key: 'hidden_slots', label: tr('io.col.hidden', 'Masquées') },
             { key: 'error_slots', label: tr('io.col.errors', 'Erreurs') }
           ],
-          drivers
+          drivers,
+          'drivers'
         ));
-        ioSummaryTables.appendChild(createIoCompactTable(
+        sections.push(createIoCompactTable(
           tr('io.table.bindingPorts', 'BindingPorts'),
           [
             { key: 'port_id', label: tr('io.col.port', 'Port') },
@@ -7744,9 +7805,10 @@
             { key: 'last_value', label: tr('io.col.lastValue', 'Dernière valeur') },
             { key: 'io_id', label: tr('io.col.ioId', 'IoId'), render: (row) => ioSummaryIoIdLabel(row) }
           ],
-          bindingPorts
+          bindingPorts,
+          'binding-ports'
         ));
-        ioSummaryTables.appendChild(createIoCompactTable(
+        sections.push(createIoCompactTable(
           tr('io.table.ioSlots', 'IOSlots'),
           [
             { key: 'io_slot', label: tr('io.col.slot', 'Slot'), render: (row) => ioSummarySlotLabel(row) },
@@ -7762,9 +7824,10 @@
             { key: 'last_value', label: tr('io.col.lastValue', 'Dernière valeur'), render: (row) => ioDeviceLastValueLabel(row) },
             { key: 'error', label: tr('io.col.error', 'Erreur') }
           ],
-          ioSlots
+          ioSlots,
+          'io-slots'
         ));
-        ioSummaryTables.appendChild(createIoCompactTable(
+        sections.push(createIoCompactTable(
           tr('io.table.domainSlots', 'DomainSlots'),
           [
             { key: 'display_name', label: tr('io.col.domainSlot', 'Domaine') },
@@ -7773,8 +7836,17 @@
             { key: 'state', label: tr('io.col.state', 'Etat'), render: (row) => createIoDeviceStateBadge(row) },
             { key: 'last_value', label: tr('io.col.lastValue', 'Dernière valeur'), render: (row) => ioDeviceLastValueLabel(row) }
           ],
-          domainSlots
+          domainSlots,
+          'domain-slots'
         ));
+        sections.forEach((section, index) => {
+          if (ioSummaryTables.children[index] !== section) {
+            ioSummaryTables.insertBefore(section, ioSummaryTables.children[index] || null);
+          }
+        });
+        while (ioSummaryTables.children.length > sections.length) {
+          ioSummaryTables.lastElementChild.remove();
+        }
       }
     }
 
@@ -7808,13 +7880,18 @@
 
     async function fetchIoTopology(forceRefresh) {
       if (!forceRefresh && ioTopologyCache) return ioTopologyCache;
-      const data = await fetchOkJson(
+      if (ioTopologyLoadPromise) return ioTopologyLoadPromise;
+      ioTopologyLoadPromise = fetchOkJson(
         '/api/io/topology',
         { cache: 'no-store' },
         'topologie entrées/sorties indisponible'
-      );
-      ioTopologyCache = data;
-      return data;
+      ).then((data) => {
+        ioTopologyCache = data;
+        return data;
+      }).finally(() => {
+        ioTopologyLoadPromise = null;
+      });
+      return ioTopologyLoadPromise;
     }
 
     async function fetchIoRuntime() {
@@ -7842,23 +7919,32 @@
       return mergeIoTopologyAndRuntime(topology, runtime);
     }
 
-    async function refreshIoSummary(forceRefresh) {
+    function refreshIoSummary(forceRefresh) {
+      // Navigation and the 10-second timer can overlap: share a single read.
+      if (ioSummaryRefreshPromise) return ioSummaryRefreshPromise;
       const reqSeq = ++ioSummaryReqSeq;
       if (forceRefresh || !ioSummaryLoadedOnce) renderIoSummarySkeleton();
-      try {
-        const data = await fetchIoSummary(forceRefresh || !ioTopologyCache);
-        if (reqSeq !== ioSummaryReqSeq) return;
-        ioSummaryLoadedOnce = true;
-        renderIoSummary(data);
-      } catch (err) {
-        if (reqSeq !== ioSummaryReqSeq) return;
-        if (ioSummaryTables) ioSummaryTables.innerHTML = '';
-      }
+      ioSummaryRefreshPromise = (async () => {
+        try {
+          const data = await fetchIoSummary(forceRefresh || !ioTopologyCache);
+          if (reqSeq !== ioSummaryReqSeq) return;
+          ioSummaryLoadedOnce = true;
+          renderIoSummary(data);
+        } catch (err) {
+          if (reqSeq !== ioSummaryReqSeq) return;
+          // Keep the last complete snapshot instead of clearing all tables
+          // when one transient HTTP request fails.
+          if (!ioSummaryLoadedOnce && ioSummaryTables) ioSummaryTables.innerHTML = '';
+        }
+      })().finally(() => {
+        ioSummaryRefreshPromise = null;
+      });
+      return ioSummaryRefreshPromise;
     }
 
     async function onIoSummaryPageShown() {
       startIoSummaryTimer();
-      await refreshIoSummary(!ioSummaryLoadedOnce);
+      await refreshIoSummary(!ioSummaryLoadedOnce && !ioTopologyCache);
     }
 
     function createDashboardLiveUpdates(options) {
