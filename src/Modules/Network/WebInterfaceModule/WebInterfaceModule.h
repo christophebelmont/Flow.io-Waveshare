@@ -9,6 +9,7 @@
 
 #include "Core/Actor.h"
 #include "Core/Module.h"
+#include "Core/ConfigTypes.h"
 #include "Core/ServiceBinding.h"
 #include "Core/Services/Services.h"
 #include "Core/Services/ILogger.h"
@@ -93,6 +94,7 @@ private:
     // Server and network integration
     void startServer_();
     void startLocalRuntime_();
+    bool ensureWebSensorSelection_();
     void handleUpdateRequest_(AsyncWebServerRequest* request, FirmwareUpdateTarget target);
     void authGate_(AsyncWebServerRequest* request, ArMiddlewareNext next);
     bool isWebReachable_() const;
@@ -199,6 +201,10 @@ private:
     const IOServiceV2* ioSvc_ = nullptr;
     DataStore* dataStore_ = nullptr;
     ConfigStore* cfgStore_ = nullptr;
+    // Web dashboard sensor selection is independent of TFT S3 slots.
+    // Stored in ConfigStore as hmi/web/sondes.runtime_ui_ids (NVS hmiwbsns).
+    char webSensorSelection_[256] = {};
+    ConfigVariable<char, 0> webSensorSelectionVar_{};
     EventBus* eventBus_ = nullptr;
     const UserService* userSvc_ = nullptr;
     bool started_ = false;
