@@ -1,4 +1,9 @@
 {
   "locale": "en",
-  "translations": {}
+  "translations": {
+    "cfgmods.hmi.web.label": "Web",
+    "cfgmods.hmi.web.sondes.label": "Sensors",
+    "cfgdocs.hmi.web.sondes.runtime_ui_ids.label": "Web dashboard sensors",
+    "cfgdocs.hmi.web.sondes.runtime_ui_ids.help": "Comma-separated Runtime UI IDs of dashboard sensors, independent of TFT sensors. Prefer the Manage button in the Sensors card. A dash (-) means an intentionally empty selection."
+  }
 }
