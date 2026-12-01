@@ -4104,6 +4104,33 @@ void IOModule::onConfigLoaded(ConfigStore& cfg, ServiceRegistry& services)
     }
     cfgStore_ = &cfg;
     cfgSvc_ = services.get<ConfigStoreService>(ServiceId::ConfigStore);
+
+    // Adopt the new INA226 factory labels on existing devices only when the
+    // stored name still matches the previous factory default. Preserve all
+    // custom names, calibrations, bindings and analog slots a00..a05.
+    struct Ina226NameUpgrade {
+        uint8_t slot;
+        const char* oldName;
+    };
+    constexpr Ina226NameUpgrade ina226NameUpgrades[] = {
+        {6, "Current"},
+        {7, "Voltage"},
+        {8, "a08"},
+    };
+    for (const auto& upgrade : ina226NameUpgrades) {
+        if (upgrade.slot >= ANALOG_CFG_SLOTS || !analogSlots_ ||
+            !analogSlots_[upgrade.slot].used) continue;
+        auto& slot = analogCfg_[upgrade.slot];
+        const auto& factory = analogSlots_[upgrade.slot].def;
+        if (strcmp(slot.name, upgrade.oldName) != 0) continue;
+        // Leave customized bindings and names untouched.
+        if (slot.binding.primaryPort != factory.binding.primaryPort) continue;
+        snprintf(slot.name, sizeof(slot.name), "%s", factory.id);
+        if (!cfg.persistRegisteredValue(slot.name)) {
+            LOGW("Unable to persist INA226 input name upgrade a%02u", (unsigned)upgrade.slot);
+        }
+    }
+
     for (uint8_t i = 0; i < ANALOG_CFG_SLOTS; ++i) {
         analogCfg_[i].binding.primaryPort = normalizeConfiguredBindingPort(analogCfg_[i].binding.primaryPort);
         analogCfg_[i].binding.secondaryPort = normalizeConfiguredBindingPort(analogCfg_[i].binding.secondaryPort);

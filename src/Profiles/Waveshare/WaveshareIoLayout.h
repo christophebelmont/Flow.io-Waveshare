@@ -181,8 +181,9 @@ inline constexpr AnalogSlotDefault kAnalogSlotDefaults[] = {
     {analogInputSlot(3), "Spare", PortAdsInternal3, FLOW_WIRDEF_IO_A30, FLOW_WIRDEF_IO_A31, FLOW_WIRDEF_IO_A3P, ""},
     {analogInputSlot(4), "Water Temperature", PortOneWireWater, FLOW_WIRDEF_IO_A40, FLOW_WIRDEF_IO_A41, FLOW_WIRDEF_IO_A4P, "\xC2\xB0""C"},
     {analogInputSlot(5), "Air Temperature", PortOneWireAir, FLOW_WIRDEF_IO_A50, FLOW_WIRDEF_IO_A51, FLOW_WIRDEF_IO_A5P, "\xC2\xB0""C"},
-    {analogInputSlot(6), "Current", PortIna226CurrentMa, 1.0f, 0.0f, 2, "mA"},
-    {analogInputSlot(7), "Voltage", PortIna226BusV, 1.0f, 0.0f, 2, "V"},
+    {analogInputSlot(6), "INA226 Current", PortIna226CurrentMa, 1.0f, 0.0f, 2, "mA"},
+    {analogInputSlot(7), "INA226 Voltage", PortIna226BusV, 1.0f, 0.0f, 2, "V"},
+    {analogInputSlot(8), "INA226 Power", PortIna226PowerMw, 1.0f, 0.0f, 2, "mW"},
 };
 
 struct DigitalInputRoleDefault {
