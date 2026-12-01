@@ -204,6 +204,9 @@ class ManifestTests(unittest.TestCase):
                 init_globals={"Import": lambda _: None, "env": Env(checkout)}
             )["_update_manifest"]
             local = checkout / ".pio/local-release/manifest.json"
+            # Git for Windows may checkout tracked JSON with CRLF. Compare
+            # against the checkout's exact bytes, not the pre-clone LF file.
+            initial = (checkout / "binary/manifest.json").read_bytes()
             (original / "README-test.txt").write_text("1", encoding="utf-8")
             for build in range(1, 5):
                 s3 = checkout / "binary/flowios3-2026.11.1.bin"

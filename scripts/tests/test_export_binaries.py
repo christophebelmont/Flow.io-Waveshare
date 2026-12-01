@@ -11,6 +11,9 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class _DummyEnv:
+    def get(self, name, default=None):
+        return default
+
     def AddPostAction(self, *args, **kwargs):
         pass
 
