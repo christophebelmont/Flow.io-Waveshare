@@ -2453,6 +2453,48 @@ struct WaveshareDashboardRuntimeValue : DataValuePresentation {
 constexpr uint8_t kWaveshareDashboardSensorSlotCount = 10U;
 constexpr size_t kWebDashboardMaxSensorSelections = 32U;
 constexpr const char* kWebSensorSelectionNvsKey = "hmiwbsns";
+constexpr const char* kWebSensorPresentationNvsKey = "hmiwbprs";
+
+// Optional compact JSON [id, name, color, mode] tuples. Selected IDs and
+// ordering remain authoritative in the already-persisted runtime_ui_ids.
+bool webValidateSensorPresentation_(const char* json, const RuntimeUiId* ids, size_t count)
+{
+    if (!json || json[0] == '\0') return true;
+    SpiRamJsonDocument doc(6144);
+    if (doc.capacity() < 6144 || deserializeJson(doc, json) || !doc.is<JsonArrayConst>()) return false;
+    JsonArrayConst entries = doc.as<JsonArrayConst>();
+    if (entries.size() > kWebDashboardMaxSensorSelections) return false;
+    RuntimeUiId seen[kWebDashboardMaxSensorSelections] = {};
+    size_t seenCount = 0U;
+    for (JsonVariantConst entry : entries) {
+        if (!entry.is<JsonArrayConst>()) return false;
+        JsonArrayConst item = entry.as<JsonArrayConst>();
+        if (item.size() != 4U || !item[0].is<unsigned>() ||
+            !item[1].is<const char*>() || !item[2].is<const char*>() ||
+            !item[3].is<const char*>()) return false;
+        const unsigned rawId = item[0].as<unsigned>();
+        if (rawId == 0U || rawId > 65535U) return false;
+        const RuntimeUiId id = (RuntimeUiId)rawId;
+        const char* name = item[1].as<const char*>();
+        const char* color = item[2].as<const char*>();
+        const char* mode = item[3].as<const char*>();
+        if (!name || strlen(name) > 48U || !color || strlen(color) != 7U ||
+            color[0] != '#' || !mode || strlen(mode) != 1U ||
+            (mode[0] != 'a' && mode[0] != 'r' && mode[0] != 'v')) return false;
+        for (size_t i = 1U; i < 7U; ++i) {
+            if (!isxdigit((unsigned char)color[i])) return false;
+        }
+        bool selected = ids == nullptr;
+        for (size_t i = 0U; ids && i < count; ++i) {
+            if (ids[i] == id) { selected = true; break; }
+        }
+        if (!selected) return false;
+        for (size_t i = 0U; i < seenCount; ++i) if (seen[i] == id) return false;
+        seen[seenCount++] = id;
+    }
+    return true;
+}
+
 
 // The independent Web selection is a compact comma-separated list of RuntimeUiIds.
 // '-' denotes a deliberately empty list; a missing NVS key triggers a one-time TFT copy.
@@ -3884,8 +3926,16 @@ void sendWaveshareDashboardSlotsResponse_(AsyncResponseStream& response,
                                          const AlarmService* alarmSvc,
                                          const IOServiceV2* ioSvc,
                                          const PoolConfigurationService* poolCfgSvc,
-                                         const char* webSelectionCsv)
+                                         const char* webSelectionCsv,
+                                         const char* webPresentationJson)
 {
+    SpiRamJsonDocument presentationDoc(6144);
+    const bool presentationOk = presentationDoc.capacity() >= 6144 &&
+        webValidateSensorPresentation_(webPresentationJson, nullptr, 0U) &&
+        !deserializeJson(presentationDoc, (webPresentationJson && webPresentationJson[0])
+            ? webPresentationJson : "[]");
+    JsonArrayConst presentations = presentationOk
+        ? presentationDoc.as<JsonArrayConst>() : JsonArrayConst();
     RuntimeUiId selected[kWebDashboardMaxSensorSelections] = {};
     size_t selectedCount = 0U;
     if (!webParseSensorSelection_(webSelectionCsv, selected,
@@ -3926,6 +3976,20 @@ void sendWaveshareDashboardSlotsResponse_(AsyncResponseStream& response,
         }
         if (label[0] == '\0') waveshareDashboardFallbackLabel_(slot.runtimeUiId, label, sizeof(label));
 
+        const char* tileColor = waveshareDashboardColorHex_(slot.colorId, (uint8_t)i);
+        char tileMode = 'a'; // a=automatic, r=gauge, v=value only
+        for (JsonVariantConst entry : presentations) {
+            JsonArrayConst item = entry.as<JsonArrayConst>();
+            if (item.isNull() || item[0].as<unsigned>() != (unsigned)slot.runtimeUiId) continue;
+            const char* friendly = item[1].as<const char*>();
+            const char* color = item[2].as<const char*>();
+            const char* mode = item[3].as<const char*>();
+            if (friendly && friendly[0]) snprintf(label, sizeof(label), "%s", friendly);
+            if (color && color[0]) tileColor = color;
+            if (mode && mode[0]) tileMode = mode[0];
+            break;
+        }
+
         WaveshareDashboardRuntimeValue runtimeValue{};
         const bool available = slot.enabled &&
                                waveshareReadDashboardRuntimeValue_(dataStore,
@@ -3961,7 +4025,10 @@ void sendWaveshareDashboardSlotsResponse_(AsyncResponseStream& response,
         response.print(",\"unit\":");
         printJsonEscaped_(response, unitText);
         response.print(",\"bg_color\":");
-        printJsonEscaped_(response, waveshareDashboardColorHex_(slot.colorId, i));
+        printJsonEscaped_(response, tileColor);
+        response.print(",\"display_mode\":");
+        char modeText[] = {tileMode, '\0'};
+        printJsonEscaped_(response, modeText);
         response.print(",\"available\":");
         response.print(available ? "true" : "false");
         response.print("}");
@@ -5446,6 +5513,14 @@ void WebInterfaceModule::init(ConfigStore& cfg, ServiceRegistry& services)
     webSensorSelectionVar_.persistence = ConfigPersistence::Persistent;
     webSensorSelectionVar_.size = sizeof(webSensorSelection_);
     cfg.registerVar(webSensorSelectionVar_);
+    webSensorPresentationVar_.nvsKey = kWebSensorPresentationNvsKey;
+    webSensorPresentationVar_.jsonName = "presentation";
+    webSensorPresentationVar_.moduleName = "hmi/web/sondes";
+    webSensorPresentationVar_.type = ConfigType::CharArray;
+    webSensorPresentationVar_.value = webSensorPresentation_;
+    webSensorPresentationVar_.persistence = ConfigPersistence::Persistent;
+    webSensorPresentationVar_.size = sizeof(webSensorPresentation_);
+    cfg.registerVar(webSensorPresentationVar_);
 
     services_ = &services;
     logHub_ = services.get<LogHubService>(ServiceId::LogHub);
@@ -8187,7 +8262,14 @@ void WebInterfaceModule::startServer_()
             if (i) response->print(',');
             response->print((unsigned)selected[i]);
         }
-        response->print("]}");
+        response->print("],\"presentation\":");
+        if (webValidateSensorPresentation_(webSensorPresentation_, nullptr, 0U) &&
+            webSensorPresentation_[0] != '\0') {
+            response->print(webSensorPresentation_);
+        } else {
+            response->print("[]");
+        }
+        response->print("}");
         request->send(response);
     });
 
@@ -8220,6 +8302,20 @@ void WebInterfaceModule::startServer_()
                 return;
             }
         }
+        const bool hasPresentation = request->hasParam("presentation", true);
+        char presentation[sizeof(webSensorPresentation_)] = {};
+        if (hasPresentation) {
+            const AsyncWebParameter* rawPresentation = request->getParam("presentation", true);
+            if (!rawPresentation || rawPresentation->value().length() >= sizeof(presentation)) {
+                request->send(413, "application/json", "{\"ok\":false,\"err\":{\"code\":\"PresentationTooLong\"}}");
+                return;
+            }
+            snprintf(presentation, sizeof(presentation), "%s", rawPresentation->value().c_str());
+            if (!webValidateSensorPresentation_(presentation, selected, count)) {
+                request->send(400, "application/json", "{\"ok\":false,\"err\":{\"code\":\"InvalidPresentation\"}}");
+                return;
+            }
+        }
         char normalized[sizeof(webSensorSelection_)] = {};
         size_t used = 0U;
         if (!count) snprintf(normalized, sizeof(normalized), "-");
@@ -8231,6 +8327,11 @@ void WebInterfaceModule::startServer_()
                 return;
             }
             used += (size_t)written;
+        }
+        if (hasPresentation && !cfgStore_->set(webSensorPresentationVar_,
+                                               presentation[0] ? presentation : "[]")) {
+            request->send(500, "application/json", "{\"ok\":false,\"err\":{\"code\":\"PresentationSaveFailed\"}}");
+            return;
         }
         if (!cfgStore_->set(webSensorSelectionVar_, normalized)) {
             request->send(500, "application/json", "{\"ok\":false,\"err\":{\"code\":\"SaveFailed\"}}");
@@ -8258,7 +8359,7 @@ void WebInterfaceModule::startServer_()
         }
         {
             const AlarmService* alarmSvc = services_ ? services_->get<AlarmService>(ServiceId::Alarm) : nullptr;
-            sendWaveshareDashboardSlotsResponse_(*response, first, dataStore_, cfgStore_, alarmSvc, ioSvc_, services_ ? services_->get<PoolConfigurationService>(ServiceId::PoolConfiguration) : nullptr, webSensorSelection_);
+            sendWaveshareDashboardSlotsResponse_(*response, first, dataStore_, cfgStore_, alarmSvc, ioSvc_, services_ ? services_->get<PoolConfigurationService>(ServiceId::PoolConfiguration) : nullptr, webSensorSelection_, webSensorPresentation_);
         }
         response->print("],\"alarm_slots\":[");
         bool firstAlarmSlot = true;
