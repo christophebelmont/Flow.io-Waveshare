@@ -8457,6 +8457,18 @@
           if (!Number.isInteger(id) || id <= 0 || known.has(id)) return;
           known.set(id, runtimeMeasureDisplayLabel(entry));
         });
+        // Expose the same usable DataStore measures as the TFT selector:
+        // includes analog inputs, I2C measurements and calculated values.
+        (dataValueCatalog || []).forEach((item) => {
+          if (!item || item.available !== true || item.usable !== true ||
+              !Array.isArray(item.runtime_ids)) return;
+          item.runtime_ids.forEach((value) => {
+            const id = Number(value);
+            if (!Number.isInteger(id) || id <= 0 || id > 65535 || known.has(id)) return;
+            known.set(id, String(item.name || item.reference || ('Mesure ' + id)) +
+              (item.unit ? ' (' + String(item.unit) + ')' : ''));
+          });
+        });
         // Retain legacy/custom TFT selections even when absent from the current
         // "sondes" catalogue; the user can explicitly deselect them.
         const existingSlots = poolMeasureDomainState.sondes.sondeSlots || [];
@@ -8546,7 +8558,17 @@
       return (slots || []).map((slot) => {
         const entry = entriesById.get(Number(slot && slot.runtimeUiId));
         const next = Object.assign({}, slot, { key: entry ? String(entry.key || '') : '' });
-        const range = entry ? poolSondeRangeFromEntry(entry) : null;
+        let range = entry ? poolSondeRangeFromEntry(entry) : null;
+        if (!range) {
+          const value = dataValueCatalog.find((item) => Array.isArray(item.runtime_ids) &&
+            item.runtime_ids.some((id) => Number(id) === Number(slot && slot.runtimeUiId)));
+          if (value && value.has_display_range === true &&
+              Number.isFinite(Number(value.display_min)) &&
+              Number.isFinite(Number(value.display_max)) &&
+              Number(value.display_max) > Number(value.display_min)) {
+            range = { min: Number(value.display_min), max: Number(value.display_max) };
+          }
+        }
         return range ? Object.assign(next, { rangeMin: range.min, rangeMax: range.max }) : next;
       });
     }
