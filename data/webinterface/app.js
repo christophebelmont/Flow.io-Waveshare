@@ -5220,8 +5220,9 @@
 
     // RemoteDisplay 0.7.1/0.7.2 cannot pull HTTP or respond to the
     // iframe bridge. The 0.7.1 device must already use dual OTA partitions;
-    // the earliest single-slot 0.7.1 cannot update via its HTTP firmware API. Flow.io itself briefly relays the image from its existing
-    // release host to the authenticated UDP peer. Firmware is first staged in
+    // the earliest single-slot 0.7.1 cannot update via its HTTP firmware API.
+    // Flow.io relays the image from its existing release host to the
+    // authenticated UDP peer. Firmware is first staged in
     // Flow.io PSRAM and SHA-256 verified BEFORE its legacy HTTP POST.
     // No browser file selection, no CORS, and no release-server changes.
     async function startLegacyRemoteFirmwareTransfer(monitor) {
