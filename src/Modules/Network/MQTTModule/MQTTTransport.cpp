@@ -258,6 +258,13 @@ void MQTTModule::onConnect_(bool)
     mqttClientStackReportPending_ = true;
 
     (void)enqueue(ProducerIdStatus, StatusMsgOnline, MqttPublishPriority::High, 0);
+    // The old topic tree remains retained on upgraded MQTT brokers unless
+    // we explicitly publish empty retained values to each obsolete suffix.
+    for (uint8_t i = 0U; i < LegacyNextionTopicCount; ++i) {
+        (void)enqueue(ProducerIdStatus,
+                      (uint16_t)(StatusMsgLegacyNextionBase + i),
+                      MqttPublishPriority::Normal, 0);
+    }
     if (cfgProducer_) {
         cfgProducer_->requestFullSync(MqttPublishPriority::Low);
     }
