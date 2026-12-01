@@ -8349,13 +8349,13 @@ void WebInterfaceModule::startServer_()
         }
 
         // Mirrors WaveshareIoAssembly.cpp's existing defaults for i00..i07,
-        // followed by the separate MCP23017 defaults for i08..i14.
+        // followed by MCP23017 i08..i14 and the unbound spare i15.
         constexpr const char* names[] = {
             "Factory Reset", "Water Meter", "Pool Level", "Chlorine Level",
             "pH Level", "Flow Meter", "GPIO10", "PIR",
             "MCP23017 GPA0", "MCP23017 GPA3", "MCP23017 GPA4",
             "MCP23017 GPA5", "MCP23017 GPA6", "MCP23017 GPA1",
-            "MCP23017 GPA2"
+            "MCP23017 GPA2", "Spare"
         };
         constexpr PhysicalPortId ports[] = {
             IO_PORT_INVALID,
@@ -8372,7 +8372,8 @@ void WebInterfaceModule::startServer_()
             Profiles::Waveshare::IoLayout::PortMcpInGpa5,
             Profiles::Waveshare::IoLayout::PortMcpInGpa6,
             Profiles::Waveshare::IoLayout::PortMcpInGpa1,
-            Profiles::Waveshare::IoLayout::PortMcpInGpa2
+            Profiles::Waveshare::IoLayout::PortMcpInGpa2,
+            IO_PORT_INVALID
         };
         static_assert(sizeof(names) / sizeof(names[0]) == sizeof(ports) / sizeof(ports[0]),
                       "digital input defaults out of sync");
