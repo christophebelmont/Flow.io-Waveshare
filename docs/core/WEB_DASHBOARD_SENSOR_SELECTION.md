@@ -16,6 +16,16 @@ The selection is persisted by ConfigStore:
 - NVS key: `hmiwbsns`.
 - Sentinel `-`: deliberately no selected sensors, **not** an instruction
   to copy from TFT.
+- Field `presentation` (NVS key `hmiwbprs`): optional per-selection settings
+  encoded as compact JSON tuples `[runtimeUiId, friendlyName, hexColor, mode]`.
+  For example: `[[2201,"Température piscine","#20C5D8","a"]]`.
+  Mode `a` shows the existing range gauge when metadata supplies a range;
+  `r` requests a gauge (also dependent on configured range); `v` displays
+  the bare value and unit, with no empty range bar.
+- The **Gérer** dialog provides ordered items with Up/Down, custom friendly
+  name (up to 48 UTF-8 bytes), display mode and individual color. New sensor
+  selections default to their existing label and color. The color also
+  marks value-only tiles. The original TFT selections are never modified.
 
 ## One-time initialization
 
@@ -33,12 +43,15 @@ reboot.
 
 ## HTTP endpoints
 
-- `GET /api/runtime/web_sondes`: returns `{ok:true,max:32,ids:[...]}`,
+- `GET /api/runtime/web_sondes`: returns
+  `{ok:true,max:32,ids:[...],presentation:[[id,name,color,mode],...]}`,
   initializing from TFT on first use.
-- `POST /api/runtime/web_sondes`: form field `ids` containing a comma-separated
-  list; an empty field persists the empty selection.
-- `GET /api/runtime/dashboard_slots`: its sensor `slots` list now uses the
-  independent Web selection. Its `alarm_slots` remain unchanged.
+- `POST /api/runtime/web_sondes`: form field `ids` containing an **ordered**
+  comma-separated list; `presentation` may hold the JSON tuples. Empty `ids`
+  and `presentation: []` persist an intentionally empty list.
+- `GET /api/runtime/dashboard_slots`: sensor `slots` are ordered by the Web
+  selection and include the custom label, `bg_color`, and `display_mode`.
+  `alarm_slots` remain unchanged.
 
 ## Regression scope
 
