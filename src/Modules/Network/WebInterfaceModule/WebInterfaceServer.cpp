@@ -6509,8 +6509,8 @@ void WebInterfaceModule::startServer_()
         request->redirect(webInterfaceLandingUrl());
     });
 
-    // Initial migration of the ORIGINAL RemoteDisplay 0.7.2, which supports
-    // raw HTTP firmware POST but does not support iframe/postMessage or pull.
+    // Legacy RemoteDisplay 0.7.1 (dual-slot build) and 0.7.2 support
+    // raw HTTP firmware POST but not iframe/postMessage or pull.
     // The release host is taken from Flow.io's existing OTA configuration,
     // never from a browser-supplied arbitrary URL. No CORS/server changes.
     server_.on("/api/upgrade/remote-legacy/start", HTTP_POST, [this](AsyncWebServerRequest* request) {
