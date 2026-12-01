@@ -16,6 +16,10 @@ def export(target, source, env):
     firmware = Path(str(target[0]))
     if not firmware.is_file():
         raise RuntimeError(f"RemoteDisplay binary missing: {firmware}")
+    # The OTA slot is 0x180000 bytes on dual-slot 0.7.1 and current ESP32.
+    # Never publish a release that cannot fit the inactive slot.
+    if firmware.stat().st_size > 0x180000:
+        raise RuntimeError("RemoteDisplay firmware exceeds 1.5 MiB OTA partition")
     destination.mkdir(parents=True, exist_ok=True)
     name = f"FlowIO_RemoteDisplay_ESP32-{version}.bin"
     final = destination / name
