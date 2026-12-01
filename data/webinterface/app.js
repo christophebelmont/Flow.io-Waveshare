@@ -8834,6 +8834,64 @@
       return { value: valueRaw, unit: unit };
     }
 
+    // One shared size for every visible Web sonde. Measure the complete (unclipped)
+    // labels and metrics, rather than the ellipsized card width.
+    function sizePoolSondeCards(grid) {
+      if (!grid || !grid.isConnected || typeof getComputedStyle !== 'function') return;
+      const cards = Array.from(grid.querySelectorAll('.status-sonde-slot'));
+      if (!cards.length) return;
+      const canvas = document.createElement('canvas');
+      const context = canvas.getContext('2d');
+      if (!context) return;
+      const measure = (node) => {
+        if (!node) return 0;
+        const style = getComputedStyle(node);
+        context.font = style.font || [style.fontStyle, style.fontWeight, style.fontSize, style.fontFamily].join(' ');
+        const label = String(node.textContent || '');
+        const spacing = parseFloat(style.letterSpacing);
+        return context.measureText(label).width +
+          (Number.isFinite(spacing) ? Math.max(0, label.length - 1) * spacing : 0);
+      };
+      let commonWidth = 190;
+      for (const card of cards) {
+        const name = card.querySelector('.status-sonde-slot-title');
+        const number = card.querySelector('.status-sonde-slot-value');
+        const unit = card.querySelector('.status-sonde-slot-unit');
+        const metric = measure(number) + (unit ? measure(unit) + 3 : 0);
+        const title = measure(name);
+        const style = getComputedStyle(card);
+        const chrome = (parseFloat(style.paddingLeft) || 0) +
+          (parseFloat(style.paddingRight) || 0) + 2;
+        // A dial stacks name and value; bar and value cards keep them side by side.
+        const content = card.classList.contains('is-dial')
+          ? Math.max(154, title + 8, metric + 8)
+          : title + metric + 16;
+        commonWidth = Math.max(commonWidth, Math.ceil(content + chrome + 8));
+        const limits = card.querySelectorAll('.status-sonde-slot-range-values span, .status-sonde-slot-dial-ends span');
+        if (limits.length === 2) {
+          commonWidth = Math.max(commonWidth,
+            Math.ceil(measure(limits[0]) + measure(limits[1]) + chrome + 28));
+        }
+      }
+      grid.style.setProperty('--sonde-card-width', commonWidth + 'px');
+
+      // Reflow once at the shared width, then take the tallest natural card.
+      // This also accounts for names that wrap when the parent becomes narrow.
+      let commonHeight = 0;
+      for (const card of cards) {
+        const rect = card.getBoundingClientRect();
+        const style = getComputedStyle(card);
+        const bottomPadding = parseFloat(style.paddingBottom) || 0;
+        let bottom = 0;
+        for (const child of card.children) {
+          bottom = Math.max(bottom, child.getBoundingClientRect().bottom - rect.top);
+        }
+        commonHeight = Math.max(commonHeight,
+          card.scrollHeight, Math.ceil(bottom + bottomPadding));
+      }
+      grid.style.setProperty('--sonde-card-height', Math.ceil(Math.max(64, commonHeight)) + 'px');
+    }
+
     function buildPoolSondeSlotsGrid(slots) {
       const activeSlots = Array.isArray(slots)
         ? slots.filter((slot) => slot && slot.enabled === true &&
@@ -8967,6 +9025,9 @@
         grid.appendChild(tile);
       }
 
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => sizePoolSondeCards(grid));
+      }
       return grid;
     }
 
