@@ -43,6 +43,14 @@ bool MQTTModule::buildRemoteDisplayValue_(RemoteField field, char* out, size_t o
     if (field == RemoteField::Transport && hmiSvc_ && hmiSvc_->getDisplayTransport) {
         (void)hmiSvc_->getDisplayTransport(hmiSvc_->ctx, transport, sizeof(transport));
     }
+    // Same service for both drivers: local UART or the authenticated UDP peer.
+    // No additional serial or network probe is triggered by MQTT.
+    char activeNextionVersion[32]{};
+    if (field == RemoteField::ActiveNextionVersion &&
+        hmiSvc_ && hmiSvc_->getDisplayVersion) {
+        (void)hmiSvc_->getDisplayVersion(
+            hmiSvc_->ctx, activeNextionVersion, sizeof(activeNextionVersion));
+    }
     const char* value = "-";
     char* previous = nullptr;
     char* pending = nullptr;
@@ -79,6 +87,12 @@ bool MQTTModule::buildRemoteDisplayValue_(RemoteField field, char* out, size_t o
             pending = hmiPendingTransport_;
             pendingCap = sizeof(hmiPendingTransport_);
             break;
+        case RemoteField::ActiveNextionVersion:
+            value = activeNextionVersion[0] ? activeNextionVersion : "-";
+            previous = hmiPublishedNextionVersion_;
+            pending = hmiPendingNextionVersion_;
+            pendingCap = sizeof(hmiPendingNextionVersion_);
+            break;
     }
     if (!previous || strcmp(value, previous) == 0) return false;
     const int written = snprintf(out, outLen, "%s", value);
@@ -114,6 +128,9 @@ void MQTTModule::onStatusPublished_(uint16_t messageId)
                  "%s", remotePendingNextionVersion_);
     } else if (strcmp(topic, "rt/nextion/transport") == 0) {
         snprintf(hmiPublishedTransport_, sizeof(hmiPublishedTransport_), "%s", hmiPendingTransport_);
+    } else if (strcmp(topic, "rt/nextion/firmware_version") == 0) {
+        snprintf(hmiPublishedNextionVersion_, sizeof(hmiPublishedNextionVersion_),
+                 "%s", hmiPendingNextionVersion_);
     }
 }
 
@@ -140,6 +157,11 @@ bool MQTTModule::buildRemoteDisplayNextionVersion_(MQTTModule* self, char* out, 
 bool MQTTModule::buildHmiTransport_(MQTTModule* self, char* out, size_t len)
 {
     return self && self->buildRemoteDisplayValue_(RemoteField::Transport, out, len);
+}
+
+bool MQTTModule::buildActiveNextionVersion_(MQTTModule* self, char* out, size_t len)
+{
+    return self && self->buildRemoteDisplayValue_(RemoteField::ActiveNextionVersion, out, len);
 }
 
 bool MQTTModule::registerRuntimeProvider(const IRuntimeSnapshotProvider* provider)
