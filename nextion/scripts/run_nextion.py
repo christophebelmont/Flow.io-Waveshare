@@ -1029,8 +1029,8 @@ def main() -> None:
     # should remain in binary/ after either PlatformIO Nextion target.
     cleanup_legacy_previews()
     (ROOT / ".pio").mkdir(exist_ok=True)
-    # Manifest-only uses the existing checked-in TFT releases, not cached
-    # local recompilations, and does not change the tracked Git catalogue.
+    # Manifest-only refreshes the real HTTP catalogue from checked-in TFTs.
+    # It cannot dirty Git because binary/manifest.json is untracked.
     execute(sys.executable,
             str(ROOT / "nextion/scripts/refresh_nextion_manifest.py"),
             "--local-only")

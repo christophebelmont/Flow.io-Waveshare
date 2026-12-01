@@ -128,8 +128,8 @@ def _build_all(source, target, env):
                             "-e", "nextion", "-t", "manifest"],
                            cwd=str(PROJECT_ROOT), check=True)
 
-    # A local aggregate build is not a Git release publication. Keep the
-    # tracked HTTP catalogue unchanged even when a cached post-action ran.
+    # Refresh the actual live HTTP catalogue, including cached build outputs.
+    # binary/manifest.json is ignored by Git and never blocks git pull.
     import runpy
     class _ReleaseEnv(dict):
         def subst(self, key):
@@ -141,7 +141,7 @@ def _build_all(source, target, env):
         str(PROJECT_ROOT / "scripts" / "export_binaries.py"),
         init_globals={"Import": lambda _name: None, "env": _ReleaseEnv()},
     )
-    exports["_update_manifest"](destination=exports["_local_manifest_path"]())
+    exports["_update_manifest"]()
 
     # A successful compilation is not sufficient if either OTA/Nextion
     # manifest is missing, stale or points to a different firmware image.
@@ -150,7 +150,7 @@ def _build_all(source, target, env):
         [
             sys.executable,
             str(PROJECT_ROOT / "scripts" / "verify_release_manifests.py"),
-            "--scope", "all", "--local",
+            "--scope", "all",
         ],
         cwd=str(PROJECT_ROOT),
         check=True,

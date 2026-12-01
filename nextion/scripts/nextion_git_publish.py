@@ -100,7 +100,9 @@ def _artifact_paths(version: str) -> list[str]:
     for model in MODELS:
         name = f"FlowIO_Nextion_{model}-{version}.tft"
         result.extend((f"{release}/{name}", f"binary/{name}"))
-    result.append("binary/manifest.json")
+    # The tracked Git manifest is a clone-time seed. Its live copy is
+    # regenerated after every build and protected by skip-worktree, never
+    # committed automatically. Publishing only HMI/TFT files preserves pulls.
     return result
 
 
@@ -240,25 +242,14 @@ def _git_manifest_entries(root: Path, ref: str,
 
 def _unpublished_nextion_changes(root: Path, branch: str,
                                 paths: list[str], version: str) -> bool:
-    """Ignore non-Nextion manifest updates, including pending local commits.
+    """Only HMI, nxwright receipts and TFTs authorize Nextion publication.
 
-    The OTA manifest is shared by ESP32, SPIFFS and Nextion. A local ESP32
-    build may change its hash without touching either HMI or any TFT.
+    The live HTTP OTA manifest is regenerated after every build; it must
+    NEVER be used to decide whether to create a Git commit or push.
     """
-    nextion_paths = [p for p in paths if p != "binary/manifest.json"]
     if _git(root, "status", "--porcelain", "--untracked-files=all",
-            "--", *nextion_paths):
+            "--", *paths):
         return True
-
-    committed = _git_manifest_entries(root, "HEAD", version)
-    try:
-        current_raw = (root / "binary/manifest.json").read_text(
-            encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
-        current_raw = ""
-    if _manifest_nextion_entries(current_raw, version) != committed:
-        return True
-
     head_sha = _git(root, "rev-parse", "HEAD")
     upstream = subprocess.run(
         ["git", "-C", str(root), "rev-parse", "--verify",
@@ -266,31 +257,25 @@ def _unpublished_nextion_changes(root: Path, branch: str,
         text=True, capture_output=True, check=False)
     if upstream.returncode:
         return False
-
     remote_sha = upstream.stdout.strip()
     if head_sha == remote_sha:
         return False
-    # Compare only commits reachable from the local HEAD but not the remote.
-    # A diff origin/dev..HEAD can wrongly detect changes that exist ONLY on
-    # a newer remote and cause a pointless (non-fast-forward) push attempt.
     base = subprocess.run(
         ["git", "-C", str(root), "merge-base", remote_sha, head_sha],
         text=True, capture_output=True, check=False)
     if base.returncode or not base.stdout.strip():
-        print("[NEXTION GitHub] Historique distant sans ancêtre commun : "
+        print("[NEXTION GitHub] Historiques sans ancêtre commun : "
               "publication automatique ignorée.", flush=True)
         return False
     common = base.stdout.strip()
     if common == head_sha:
         return False
-    if _git(root, "diff", "--name-only", common,
-            head_sha, "--", *nextion_paths):
-        return True
-    return committed != _git_manifest_entries(root, common, version)
+    return bool(_git(root, "diff", "--name-only", common, head_sha,
+                     "--", *paths))
 
 
 def publish(root: Path, version: str = "7.0.0") -> str | None:
-    """Commit only HMI-derived files, then push safely to origin/current branch."""
+    """Commit only HMI-derived files, never the regenerated HTTP manifest."""
     if _is_ci():
         print("[NEXTION GitHub] CI : lecture seule, aucun commit/push automatique.",
               flush=True)
@@ -338,34 +323,9 @@ def publish(root: Path, version: str = "7.0.0") -> str | None:
     if not _can_publish(root, branch):
         return None
 
-    # The OTA manifest is shared by ESP32, SPIFFS and Nextion. Do not stage
-    # manifest changes that contain only unrelated firmware dates/hashes,
-    # even when an HMI/nxwright source edit genuinely needs publishing.
-    try:
-        local_manifest = (root / "binary/manifest.json").read_text(
-            encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
-        local_manifest = ""
-    previous_manifest = subprocess.run(
-        ["git", "-C", str(root), "show", "HEAD:binary/manifest.json"],
-        text=True, capture_output=True, check=False)
-    previous_raw = previous_manifest.stdout if previous_manifest.returncode == 0 else ""
-    if (_manifest_nextion_entries(local_manifest, version)
-            == _manifest_nextion_entries(previous_raw, version)):
-        paths = [path for path in paths if path != "binary/manifest.json"]
-    elif (previous_raw and _manifest_other_entries(local_manifest, version)
-          != _manifest_other_entries(previous_raw, version)):
-        # A Git commit always records the complete manifest file. Do not mix
-        # an unpublished ESP32/SPIFFS binary hash into a Nextion-only commit.
-        print("[NEXTION GitHub] Publication locale uniquement : le manifeste "
-              "contient des modifications Nextion ET ESP32/SPIFFS. Aucun "
-              "commit automatique mélangé ; synchroniser les autres firmwares "
-              "ou préparer une publication manuelle cohérente.", flush=True)
-        return None
-
-    # RemoteDisplay integration ignores binary/ by design because it contains
-    # large ESP32 firmware artifacts. Force-add ONLY the three checked Nextion
-    # TFT paths and binary/manifest.json; never force-add an entire directory.
+    # binary/manifest.json is a tracked clone-time seed, not a release
+    # artifact to push after each local firmware build. Only changed HMI,
+    # nxwright and the three validated TFTs are eligible for automatic Git.
     binary_paths = [item for item in paths if item.startswith("binary/")]
     source_paths = [item for item in paths if not item.startswith("binary/")]
     _git(root, "add", "-A", "--", *source_paths)

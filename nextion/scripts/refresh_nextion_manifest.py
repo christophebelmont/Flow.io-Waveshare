@@ -93,9 +93,9 @@ def main() -> None:
                       "env": _ManifestOnlyEnv(root, args.version)},
     )
     # Copies 3.5, 5 and 7 (enforcing model ID and SHA-256), then builds manifest.
-    local_catalog = (exporter_functions["_local_manifest_path"]()
-                     if args.local_only else None)
-    exporter_functions["_export_nextion_release"](manifest_destination=local_catalog)
+    # Both modes must refresh the real HTTP catalogue, not only diagnostics.
+    # --local-only remains accepted for existing PlatformIO commands.
+    exporter_functions["_export_nextion_release"]()
     overridden = False
     for model, original in originals.items():
         name = expected[model]
@@ -110,10 +110,9 @@ def main() -> None:
             temporary.unlink(missing_ok=True)
         overridden = True
     if overridden:
-        exporter_functions["_update_manifest"](
-            destination=local_catalog, nextion_only=local_catalog is None)
+        exporter_functions["_update_manifest"]()
 
-    manifest_path = local_catalog if local_catalog is not None else binary_dir / "manifest.json"
+    manifest_path = binary_dir / "manifest.json"
     payload = json.loads(manifest_path.read_text(encoding="utf-8"))
     all_entries = payload.get("artifacts", {}).get("nextion", [])
     entries = [e for e in all_entries if e.get("version") == args.version]

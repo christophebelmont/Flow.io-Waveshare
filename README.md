@@ -243,13 +243,27 @@ python scripts/verify_release_manifests.py --scope all
 Ne publier les répertoires de firmware qu'après la réussite de cette vérification.
 
 
-### Stabilité du manifeste Git (branche RemoteDisplay)
+### Manifeste OTA actuel après chaque compilation
 
-Les compilations Flow.io, RemoteDisplay et `-e all`, et la cible
-`-e nextion -t manifest`, ne réécrivent pas le fichier versionné
-`binary/manifest.json`. Elles génèrent leur état de vérification local
-(non versionné) dans `.pio/local-release/manifest.json`. La configuration du
-serveur HTTP et la localisation des artefacts OTA dans `binary/` ne changent
-pas. Seule une vraie publication Nextion modifiant les TFT peut actualiser le
-manifeste Git. La commande de validation des artefacts compilés est
-`python scripts/verify_release_manifests.py --scope all --local`.
+Le dépôt conserve `binary/manifest.json` comme **manifeste initial au clone**.
+Chaque compilation Flow.io, Nextion ou RemoteDisplay régénère ensuite ce même
+fichier à partir des vrais BIN/TFT et de leurs SHA-256, et met à jour son miroir
+non versionné `.pio/local-release/manifest.json`.
+
+Pour ne plus bloquer les `git pull`, le script active automatiquement
+`git update-index --skip-worktree -- binary/manifest.json` après génération,
+sans modifier les fichiers GitHub ni le serveur HTTP. Le manifeste ne fait plus
+partie des commits/push Nextion automatiques.
+
+Pour récupérer volontairement la version suivie par Git :
+
+```bash
+git update-index --no-skip-worktree -- binary/manifest.json
+git restore --source=HEAD --worktree -- binary/manifest.json
+```
+
+**Important :** Git peut encore bloquer un pull si un contributeur modifie
+explicitement le manifeste initial dans un commit distant. Ce fichier ne doit
+donc jamais être mis à jour automatiquement sur GitHub ; les publications
+explicites exigent une synchronisation locale volontaire. Les OTA utilisent
+toujours `binary/manifest.json` et les mêmes URL qu'auparavant.

@@ -316,35 +316,75 @@ def _classify_artifact(software, ext, filename):
 def _local_manifest_path():
     """Ignored diagnostics catalogue for an ordinary ESP32/SPIFFS build.
 
-    The checked-in binary/manifest.json is the *published* release catalogue.
-    Regenerating it whenever firmware.bin is rebuilt dirties the checkout and
-    prevents git pull even though no Nextion release was changed.
+    The HTTP catalogue binary/manifest.json is generated and Git-ignored.
+    .pio/local-release/manifest.json is an identical diagnostic mirror.
+    The tracked Nextion publication snapshot lives separately under nextion/.
     """
     return _project_dir() / ".pio" / "local-release" / "manifest.json"
 
 
-def _update_manifest(*, destination=None, nextion_only=False, publish_full=False):
-    """Update an explicit local catalogue, or a Nextion-only published release.
+def _mirror_live_manifest(manifest_path: Path):
+    """Keep ignored diagnostics byte-identical with the HTTP catalogue."""
+    local = _local_manifest_path()
+    if local == manifest_path:
+        return
+    data = manifest_path.read_bytes()
+    if local.is_file() and local.read_bytes() == data:
+        return
+    local.parent.mkdir(parents=True, exist_ok=True)
+    temporary = local.with_name("manifest.json.tmp")
+    try:
+        temporary.write_bytes(data)
+        temporary.replace(local)
+    finally:
+        temporary.unlink(missing_ok=True)
 
-    Normal ESP32/SPIFFS builds pass destination=_local_manifest_path() and
-    cannot rewrite the Git-tracked binary/manifest.json. An explicit Nextion
-    build may update the published catalogue, but must preserve unrelated
-    firmware/SPIFFS entries even when their local binaries differ.
+
+def _protect_live_manifest_from_git_pull(path: Path):
+    """Keep the clone's tracked seed but shield subsequent generated copies.
+
+    The Nextion publisher must never auto-commit the tracked seed. Git cannot
+    protect a modified file if somebody *explicitly* changes that same path
+    upstream; such a release requires an explicit local manifest reset.
+    """
+    import subprocess
+    root = _project_dir()
+    if path.resolve() != (root / "binary" / "manifest.json").resolve():
+        return
+    try:
+        tracked = subprocess.run(
+            ["git", "-C", str(root), "ls-files", "--error-unmatch",
+             "--", "binary/manifest.json"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False,
+        )
+    except FileNotFoundError:
+        # Standalone exported sources may not have Git installed.
+        return
+    if tracked.returncode != 0:
+        return
+    subprocess.run(
+        ["git", "-C", str(root), "update-index", "--skip-worktree",
+         "--", "binary/manifest.json"],
+        check=True, stdout=subprocess.DEVNULL,
+    )
+
+
+def _update_manifest(*, destination=None, nextion_only=False, publish_full=False):
+    """Regenerate the live HTTP OTA catalogue from actual local artifacts.
+
+    binary/manifest.json is intentionally untracked, so every firmware build
+    can publish fresh SHA-256 metadata without blocking git pull. An optional
+    destination remains available for isolated tests and release snapshots.
     """
     out_dir = _binary_dir()
-    published_manifest = out_dir / "manifest.json"
-    # Only an explicit Nextion-only publication may update the tracked
-    # manifest. Every regular ESP32/RemoteDisplay/aggregate build is local.
-    manifest_path = (Path(destination) if destination is not None else
-                     published_manifest if nextion_only else _local_manifest_path())
-    if manifest_path.resolve() == published_manifest.resolve() and not (nextion_only or publish_full):
-        raise RuntimeError(
-            "[export_binaries] refused full rewrite of Git-tracked binary/manifest.json; "
-            "use .pio/local-release/manifest.json for build diagnostics")
+    live_manifest = out_dir / "manifest.json"
+    manifest_path = Path(destination) if destination is not None else live_manifest
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
-    # Seed local diagnostics with the published build dates for unchanged blobs.
-    # Subsequent local builds read their own generated catalogue instead.
-    previous_source = manifest_path if manifest_path.is_file() else published_manifest
+    # Preserve build dates for unchanged artifacts, including clean checkouts
+    # where only the versioned Nextion publication snapshot is present.
+    previous_source = (manifest_path if manifest_path.is_file() else
+                       live_manifest if live_manifest.is_file() else
+                       _project_dir() / "nextion" / "ota-published-manifest.json")
     previous = {}
     try:
         raw_previous = previous_source.read_bytes()
@@ -511,6 +551,9 @@ def _update_manifest(*, destination=None, nextion_only=False, publish_full=False
             and previous.get("artifacts") == artifacts
             and previous.get("generated_at") and previous.get("release")):
         print("[export_binaries] manifest unchanged")
+        if manifest_path == live_manifest:
+            _mirror_live_manifest(manifest_path)
+            _protect_live_manifest_from_git_pull(manifest_path)
         return
 
     manifest = {
@@ -526,6 +569,9 @@ def _update_manifest(*, destination=None, nextion_only=False, publish_full=False
         temporary.replace(manifest_path)
     finally:
         temporary.unlink(missing_ok=True)
+    if manifest_path == live_manifest:
+        _mirror_live_manifest(manifest_path)
+        _protect_live_manifest_from_git_pull(manifest_path)
     rel_manifest = manifest_path.relative_to(_project_dir())
     print(f"[export_binaries] manifest updated -> {rel_manifest}")
 
@@ -537,7 +583,7 @@ def _copy_if_exists(src_path, dst_name, *, manifest_destination=None):
     dst = _binary_dir() / dst_name
     shutil.copy2(src, dst)
     print(f"[export_binaries] copied {src.name} -> {dst.relative_to(_project_dir())}")
-    _update_manifest(destination=manifest_destination)
+    # The caller generates the catalogue after the complete OTA package is ready.
 
 
 def _export_nextion_release(*, manifest_destination=None):
@@ -600,8 +646,7 @@ def _export_nextion_release(*, manifest_destination=None):
         if _sha256(dst) != source_hash:
             raise RuntimeError(f"Nextion TFT SHA mismatch: {src.name}")
         print(f"[export_binaries] verified {src.name} -> {dst.relative_to(_project_dir())}")
-    _update_manifest(destination=manifest_destination,
-                     nextion_only=manifest_destination is None)
+    _update_manifest(destination=manifest_destination)
 
 
 
@@ -647,13 +692,12 @@ def _export_program_bin(source, target, env):
     fw_version = _resolve_firmware_version()
 
     if env_name == _WAVESHARE_ENV:
-        _copy_if_exists(build_dir / "firmware.bin", f"flowios3-{fw_version}.bin",
-                        manifest_destination=_local_manifest_path())
+        _copy_if_exists(build_dir / "firmware.bin", f"flowios3-{fw_version}.bin")
         _write_release_package(fw_version)
         _assert_complete_release(fw_version)
         # A standalone firmware build still needs a complete, verified
         # three-model Nextion manifest; never rebuild Nextion as a side effect.
-        _export_nextion_release(manifest_destination=_local_manifest_path())
+        _export_nextion_release()
 
 
 def _export_spiffs_bin(source, target, env):
@@ -661,9 +705,9 @@ def _export_spiffs_bin(source, target, env):
     env_name = env.subst("$PIOENV")
     fw_version = _resolve_firmware_version()
     if env_name == _WAVESHARE_ENV:
-        _copy_if_exists(build_dir / "spiffs.bin", f"flowios3-spiffs-{fw_version}.bin",
-                        manifest_destination=_local_manifest_path())
+        _copy_if_exists(build_dir / "spiffs.bin", f"flowios3-spiffs-{fw_version}.bin")
         _write_release_package(fw_version)
+        _update_manifest()
         return
 
 

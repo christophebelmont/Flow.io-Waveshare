@@ -7,7 +7,7 @@ Import("env")
 
 root = Path(env.subst("$PROJECT_DIR"))
 destination = root / "NextionRemoteDisplay" / "binary"
-raw_version = str(env.GetProjectOption("custom_version", "1.0.1"))
+raw_version = str(env.GetProjectOption("custom_version", ""))
 version = raw_version.strip("\\'\\\"")
 if not version or not all(c.isalnum() or c in ".-_" for c in version):
     raise RuntimeError("Invalid RemoteDisplay version")
@@ -44,46 +44,43 @@ def export(target, source, env):
     from verify_release_manifests import verify_remote_manifest, verify_main_manifest
     verify_remote_manifest(root)
 
-    # After an integrated build, publish the classic ESP32 artifact beside the
-    # main OTA catalogue. The standalone RemoteDisplay manifest and its schema
-    # remain independent. A RemoteDisplay-only checkout has no main release.
+    # Always refresh the existing binary/ HTTP root, even when RemoteDisplay
+    # is compiled independently. The standby firmware's own manifest remains
+    # separate; the shared catalogue is generated and Git-ignored.
     main_bin = root / "binary"
-    if (main_bin / "release.json").is_file() and (main_bin / "manifest.json").is_file():
-        import runpy
-        catalog_bin = main_bin / name
-        staged = catalog_bin.with_name(name + ".tmp")
-        shutil.copyfile(final, staged)
-        staged.replace(catalog_bin)
+    main_bin.mkdir(parents=True, exist_ok=True)
+    import runpy
+    shared = main_bin / name
+    if not shared.is_file() or hashlib.sha256(shared.read_bytes()).hexdigest() != digest:
+        staged = shared.with_name(name + ".tmp")
+        try:
+            shutil.copyfile(final, staged)
+            staged.replace(shared)
+        finally:
+            staged.unlink(missing_ok=True)
+    if shared.stat().st_size != final.stat().st_size or hashlib.sha256(shared.read_bytes()).hexdigest() != digest:
+        raise RuntimeError("RemoteDisplay firmware copy SHA/size mismatch")
 
-        class _CatalogEnv(dict):
-            def subst(self, key):
-                return {"$PROJECT_DIR": str(root), "$PIOENV": "remote-catalog-export"}.get(key, key)
-            def get(self, key, fallback=None):
-                return fallback
-            def AddPostAction(self, *args, **kwargs):
-                pass
+    class _CatalogEnv(dict):
+        def subst(self, key):
+            return {"$PROJECT_DIR": str(root), "$PIOENV": "remote-catalog-export"}.get(key, key)
+        def AddPostAction(self, *args, **kwargs):
+            pass
 
-        exports = runpy.run_path(
-            str(root / "scripts" / "export_binaries.py"),
-            init_globals={"Import": lambda _name: None, "env": _CatalogEnv()},
-        )
-        # Use the same ignored, local diagnostic catalogue as the S3 build.
-        # The HTTP release catalogue remains in binary/manifest.json unchanged.
-        local_catalog = exports["_local_manifest_path"]()
-        exports["_update_manifest"](destination=local_catalog)
-        catalog = json.loads(local_catalog.read_text(encoding="utf-8"))
-        entries = catalog.get("artifacts", {}).get("remote-display", [])
-        if len(entries) != 1 or entries[0].get("sha256") != digest or entries[0].get("size") != final.stat().st_size:
-            raise RuntimeError("RemoteDisplay firmware missing from shared OTA catalogue")
+    exports = runpy.run_path(
+        str(root / "scripts" / "export_binaries.py"),
+        init_globals={"Import": lambda _name: None, "env": _CatalogEnv()},
+    )
+    exports["_update_manifest"]()
+    catalog = json.loads((main_bin / "manifest.json").read_text(encoding="utf-8"))
+    entries = catalog.get("artifacts", {}).get("remote-display", [])
+    if len(entries) != 1 or entries[0].get("version") != version or entries[0].get("sha256") != digest or entries[0].get("size") != final.stat().st_size:
+        raise RuntimeError("RemoteDisplay firmware missing or stale in shared OTA catalogue")
 
-    # Bare 'pio run' executes S3 -> Nextion -> RemoteDisplay. Enforce that
-    # all OTA entries survive the complete three-target build. A standalone
-    # RemoteDisplay build remains independent on a fresh checkout.
-    main_bin = root / "binary"
     if (main_bin / "release.json").is_file() and (
         main_bin / "FlowIO_Nextion_NX4832K035_011-7.0.0.tft"
     ).is_file():
-        verify_main_manifest(root, manifest_path=local_catalog)
+        verify_main_manifest(root)
     print(f"[RemoteDisplay] exported {final.relative_to(root)} (SHA-256 {digest})")
 
 env.AddPostAction("$BUILD_DIR/${PROGNAME}.bin", export)
