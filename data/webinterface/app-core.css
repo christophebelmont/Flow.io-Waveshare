@@ -2063,14 +2063,14 @@ select.runtime-setpoint-input { width: auto; max-width: 120px; text-align: left;
   display:block;min-height:0;justify-items:unset;
 }
 .dash-domain .status-sonde-slot.is-dial .status-sonde-slot-head{
-  position:absolute;z-index:1;left:18px;right:8px;top:51px;
+  position:absolute;z-index:1;left:18px;right:8px;top:46px;
   width:auto;display:flex;flex-direction:column;align-items:center;
   gap:2px;min-width:0;text-align:center;pointer-events:none;
 }
 .dash-domain .status-sonde-slot.is-dial .status-sonde-slot-title{font-size:13px;}
 .dash-domain .status-sonde-slot.is-dial .status-sonde-slot-value{font-size:20px;}
 .dash-domain .status-sonde-slot.is-dial .status-sonde-slot-dial{
-  position:relative;width:min(100%,140px);margin:0 auto;
+  position:relative;width:min(100%,128px);margin:0 auto;
 }
 .dash-domain .status-sonde-slot.is-dial .status-sonde-slot-dial svg{width:100%;height:auto;}
 .dash-domain .status-sonde-slot.is-dial .status-sonde-slot-dial-ends{
@@ -2106,7 +2106,7 @@ select.runtime-setpoint-input { width: auto; max-width: 120px; text-align: left;
 }
 .dash-col .dash-domain .status-sonde-slot-grid,
 .dash-domain .status-sonde-slot-grid{
-  grid-template-columns:repeat(auto-fill,min(100%,var(--sonde-card-width,178px)));
+  grid-template-columns:repeat(auto-fill,min(100%,var(--sonde-card-width,170px)));
   gap:6px;
   justify-content:start;
   align-content:start;
