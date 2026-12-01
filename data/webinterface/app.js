@@ -2424,6 +2424,11 @@
     const dashGauges = document.getElementById('dashGauges');
     const dashEquip = document.getElementById('dashEquip');
     const dashSondes = document.getElementById('dashSondes');
+    // Scope the tighter spacing to the Sondes panel only.
+    if (dashSondes) {
+      const sondesPanel = dashSondes.closest('.dash-panel');
+      if (sondesPanel) sondesPanel.classList.add('dash-panel-sondes');
+    }
     const dashSecurity = document.getElementById('dashSecurity');
     const dashDisinfection = document.getElementById('dashDisinfection');
     const dashFilWindow = document.getElementById('dashFilWindow');
@@ -8878,7 +8883,7 @@
         return context.measureText(label).width +
           (Number.isFinite(spacing) ? Math.max(0, label.length - 1) * spacing : 0);
       };
-      let commonWidth = 190;
+      let commonWidth = 170;
       for (const card of cards) {
         const name = card.querySelector('.status-sonde-slot-title');
         const number = card.querySelector('.status-sonde-slot-value');
@@ -8890,13 +8895,13 @@
           (parseFloat(style.paddingRight) || 0) + 2;
         // A dial stacks name and value; bar and value cards keep them side by side.
         const content = card.classList.contains('is-dial')
-          ? Math.max(154, title + 8, metric + 8)
-          : title + metric + 16;
-        commonWidth = Math.max(commonWidth, Math.ceil(content + chrome + 8));
+          ? Math.max(142, title + 5, metric + 5)
+          : title + metric + 6;
+        commonWidth = Math.max(commonWidth, Math.ceil(content + chrome + 3));
         const limits = card.querySelectorAll('.status-sonde-slot-range-values span, .status-sonde-slot-dial-ends span');
         if (limits.length === 2) {
           commonWidth = Math.max(commonWidth,
-            Math.ceil(measure(limits[0]) + measure(limits[1]) + chrome + 28));
+            Math.ceil(measure(limits[0]) + measure(limits[1]) + chrome + 12));
         }
       }
       grid.style.setProperty('--sonde-card-width', commonWidth + 'px');
@@ -8915,7 +8920,7 @@
         commonHeight = Math.max(commonHeight,
           card.scrollHeight, Math.ceil(bottom + bottomPadding));
       }
-      grid.style.setProperty('--sonde-card-height', Math.ceil(Math.max(64, commonHeight)) + 'px');
+      grid.style.setProperty('--sonde-card-height', Math.ceil(Math.max(58, commonHeight)) + 'px');
     }
 
     function buildPoolSondeSlotsGrid(slots) {
