@@ -21,7 +21,7 @@ class WaveshareExpandedInputTests(unittest.TestCase):
     def test_extra_mcp_ports_start_only_at_i08(self):
         assembly = source("src/Profiles/Waveshare/WaveshareIoAssembly.cpp")
         board = source("src/Board/WaveshareBoard.h")
-        self.assertIn("kWaveshareESP32S3IoCapacity{21, 15, 16, 21, 15, 16}", board)
+        self.assertIn("kWaveshareESP32S3IoCapacity{24, 15, 16, 24, 15, 16}", board)
         self.assertIn("for (uint8_t logicalIdx = 8U; logicalIdx < Limits::Io::MaxDigitalInputs; ++logicalIdx)", assembly)
         for channel in (0, 3, 4, 5, 6, 1, 2):
             self.assertIn(f"FlowIoLayout::PortMcpInGpa{channel};", assembly)
@@ -56,7 +56,10 @@ class WaveshareExpandedInputTests(unittest.TestCase):
         self.assertIn('server_.on("/api/flowcfg/analog/reset", HTTP_POST', server)
         self.assertIn('snprintf(module, sizeof(module), "io/input/a%02u", slot)', server)
         self.assertIn('cfgStore_->applyJson(json)', server)
-        self.assertNotIn('server_.on("/api/flowcfg/digital/reset"', server)
+        self.assertIn('WAVESHARE_ANALOG_LAST_SLOT = 23', source('scripts/generate_config_docs.py'))
+        self.assertIn('WAVESHARE_DIGITAL_INPUT_LAST_SLOT = 14', source('scripts/generate_config_docs.py'))
+        self.assertIn('resetFlowCfgInput()', js)
+        self.assertIn('server_.on("/api/flowcfg/digital/reset", HTTP_POST', server)
 
 
 if __name__ == "__main__":
