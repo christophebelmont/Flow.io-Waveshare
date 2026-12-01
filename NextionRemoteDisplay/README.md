@@ -12,7 +12,7 @@ nécessaires à l'afficheur distant :
 
 - connexion Wi-Fi et portail de configuration/provisionnement ;
 - logs série et configuration persistée ;
-- pilote Nextion et client UDP Flow Connect Display ;
+- pilote Nextion et client UDP Remote Display ;
 - protocole binaire partagé avec Flow.io sur le port UDP `42110`.
 
 Le firmware ne contient pas de client MQTT ni de configuration broker. Il
@@ -47,12 +47,14 @@ Le terminal série est configuré à `115200` bauds.
 4. Mettre le contrôleur Flow.io/Waveshare sur le même réseau. Le client distant
    diffuse `Hello`, puis établit le lien avec le contrôleur sur UDP/42110.
 5. Laisser le token UDP vide des deux côtés pour l'appairage par défaut. Si un
-   token est activé côté Flow.io, FlowConnectDisplay doit recevoir le même
+   token est activé côté Flow.io, Remote Display doit recevoir le même
    token dans `fcd/udp/token` via sa configuration persistante.
 
 Le portail captif configure le Wi-Fi et permet les mises à jour ESP32 et
-Nextion. Il ne propose pas encore de champ pour le token UDP. La configuration
-par défaut, avec token vide, permet l'appairage sans étape supplémentaire.
+Nextion. La section **Appairage Flow.io / Nextion UDP** permet maintenant de
+configurer le token dans `fcd/udp/token` sans l'exposer via l'API :
+seul son état configuré/non configuré est affiché. La configuration par
+défaut, avec token vide, permet l'appairage sans étape supplémentaire.
 
 En mode point d'accès, la page permet aussi de téléverser un firmware ESP32
 `.bin`. L'image est écrite par blocs dans le slot OTA inactif et vérifiée avant
