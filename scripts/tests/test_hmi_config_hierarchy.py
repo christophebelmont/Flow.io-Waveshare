@@ -33,6 +33,13 @@ branches = {
     item["display"]: sorted(set(item["children"]))
     for item in web_meta["cfg_tree_virtual_branches"]
 }
+# Regression: the Web-only sensor list must be visible in HMI, while
+# the former Nextion UDP leaf disappears after moving its sole token field.
+assert "hmi" in branches, "missing HMI virtual branch"
+assert "web" in branches["hmi"], branches["hmi"]
+assert "nextion" in branches["hmi"], branches["hmi"]
+assert "nextion_udp" not in branches["hmi"], branches["hmi"]
+
 # Regression: all 16 digital inputs must be visible to Web and every Nextion.
 expected_digital = [f"i{i:02d}" for i in range(16)]
 assert branches["io/input/digital"] == expected_digital, branches["io/input/digital"]
