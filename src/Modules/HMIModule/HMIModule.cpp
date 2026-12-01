@@ -515,7 +515,8 @@ void HMIModule::selectBootTransport_()
     if (bootTransportSelected_) return;
     bootTransportSelected_ = true;
 
-    const bool outputAllowed = cfgData_.nextionEnabled || cfgData_.remoteUdpEnabled;
+    // Autodetection always runs; legacy NVS enable flags are ignored.
+    const bool outputAllowed = true;
     const bool uartConfigured =
         Board::SerialMap::hmiRxPin() >= 0 && Board::SerialMap::hmiTxPin() >= 0;
     const bool uartBlocked = Board::SerialMap::hmiUartBlockedByNativeUsb();
@@ -567,6 +568,11 @@ void HMIModule::selectBootTransport_()
             break;
     }
 
+    // The exported ConfigStore status records the boot-selected transport.
+    // The UDP peer may be offline without changing the selected transport.
+    snprintf(transportText_, sizeof(transportText_), "%s",
+             choice == HmiBootTransport::LocalUart ? "local" :
+             choice == HmiBootTransport::RemoteUdp ? "remote" : "none");
     driverReady_ = false;
     nextionVersionDetected_ = false;
     nextionVersion_[0] = '\0';
@@ -801,9 +807,9 @@ void HMIModule::init(ConfigStore& cfg, ServiceRegistry& services)
     portEXIT_CRITICAL(&localDisplayUpdateMux_);
     cfg.registerVar(ledsEnabledVar_);
     cfg.registerVar(waveshareLedEnabledVar_);
-    cfg.registerVar(nextionEnabledVar_);
+    transportVar_.readOnly = true;
+    cfg.registerVar(transportVar_);
     cfg.registerVar(nextionMotionIoIdVar_);
-    cfg.registerVar(remoteUdpEnabledVar_);
     cfg.registerVar(veniceEnabledVar_);
     cfg.registerVar(veniceTxGpioVar_);
 
@@ -1993,17 +1999,10 @@ void HMIModule::handleEvent_(const Event& e)
                 nextionMotionReadErrorLogged_ = false;
                 lastNextionMotionWakeAttemptMs_ = 0U;
             }
-            if (bootTransportSelected_ &&
-                (strcmp(p->nvsKey, NvsKeys::Hmi::NextionEnabled) == 0 ||
-                 strcmp(p->nvsKey, NvsKeys::Hmi::FlowConnectUdpEnabled) == 0)) {
-                LOGI("HMI output enabled flags changed; transport choice applies on next boot");
-            }
             applyOutputConfig_();
             applyFrontLedPanelConfig_();
             ledDirty = cfgData_.ledsEnabled;
-            if (cfgData_.nextionEnabled || cfgData_.remoteUdpEnabled) {
-                homePublishMask |= kHomePublishAll;
-            }
+            homePublishMask |= kHomePublishAll;
         }
         if ((p->module[0] && strcmp(p->module, "mqtt") == 0) ||
             strcmp(p->nvsKey, NvsKeys::Mqtt::Enabled) == 0) {
