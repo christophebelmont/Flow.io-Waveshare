@@ -643,11 +643,12 @@ bool ConfigStore::applyJson(const char* json)
                 if (strcmp(m.module, moduleName) != 0) continue;
                 if (strcmp(m.name, keyName) != 0) continue;
                 keyKnown = true;
-                // Refuse the entire patch: a status field is not configurable,
-                // even through a direct /config JSON API call.
+                // Runtime read-only fields can be present in a downloaded
+                // ConfigStore snapshot. Ignore their submitted value so backup
+                // restore still works, while never modifying the live status.
                 if (m.readOnly) {
-                    Log::warn(LOG_MODULE_ID, "applyJson: read-only field %s.%s", m.module, m.name);
-                    return false;
+                    Log::debug(LOG_MODULE_ID, "applyJson: ignoring read-only %s.%s", m.module, m.name);
+                    break;
                 }
                 if (m.validateText) {
                     const JsonVariantConst proposed = valueKv.value();
@@ -683,8 +684,8 @@ bool ConfigStore::applyJson(const char* json)
 
         JsonVariantConst valueVar = moduleObj[m.name];
         if (valueVar.isNull()) continue;
-        // Defensive guard if future API paths skip pre-validation.
-        if (m.readOnly) return false;
+        // Never allow a JSON import to overwrite boot-selected status.
+        if (m.readOnly) continue;
 
         bool changed = false;
 
