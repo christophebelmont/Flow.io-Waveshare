@@ -12,6 +12,18 @@ def source(path):
 
 
 class WaveshareExpandedInputTests(unittest.TestCase):
+    def test_runtimeui_headers_are_generated_and_git_ignored(self):
+        ignore = source(".gitignore")
+        for root in ("src/Core/Generated", "NextionRemoteDisplay/src/Core/Generated"):
+            for name in (
+                "RuntimeUiManifest_Generated.h",
+                "RuntimeUiManifestJson_Generated.h",
+                "RuntimeUiAlarmText_Generated.h",
+            ):
+                self.assertIn(f"{root}/{name}", ignore)
+        self.assertIn('pre:scripts/generate_runtimeui_manifest.py', source("platformio.ini"))
+        self.assertIn('pre:NextionRemoteDisplay/scripts/generate_runtimeui_manifest.py', source("platformio.ini"))
+
     def test_existing_digital_i00_to_i07_are_untouched(self):
         assembly = source("src/Profiles/Waveshare/WaveshareIoAssembly.cpp")
         self.assertIn("for (uint8_t i = 0; i < 8U && i < Limits::Io::MaxDigitalInputs; ++i)", assembly)
@@ -97,7 +109,6 @@ class WaveshareExpandedInputTests(unittest.TestCase):
         logic = source("src/Modules/PoolLogicModule/PoolLogicLifecycle.cpp")
         header = source("src/Modules/PoolLogicModule/PoolLogicModule.h")
         runtime = source("src/Modules/IOModule/text/runtimeui.json")
-        generated = source("src/Core/Generated/RuntimeUiManifest_Generated.h")
         web = source("src/Modules/Network/WebInterfaceModule/WebInterfaceServer.cpp")
         app = source("data/webinterface/app.js")
         self.assertIn(
@@ -114,7 +125,7 @@ class WaveshareExpandedInputTests(unittest.TestCase):
         self.assertIn('float psiLowThreshold_ = 0.15f;', header)
         self.assertIn('float psiHighThreshold_ = 1.80f;', header)
         self.assertIn('"unit": "bar"', runtime)
-        self.assertIn('{2206, "pool.psi", "float", "bar", 2}', generated)
+        self.assertIn('"key": "pool.psi"', runtime)
         self.assertIn('"Water Pressure Low Threshold"', logic)
         self.assertIn('"Water Pressure High Threshold"', logic)
         self.assertIn('case AlarmId::PoolPsiLow: return "Pression basse";', web)
@@ -128,8 +139,6 @@ class WaveshareExpandedInputTests(unittest.TestCase):
         driver = source("src/Modules/IOModule/IODrivers/Bme680Driver.cpp")
         io = source("src/Modules/IOModule/IOModule.cpp")
         runtime = source("src/Modules/IOModule/text/runtimeui.json")
-        generated = source("src/Core/Generated/RuntimeUiManifest_Generated.h")
-        generated_json = source("src/Core/Generated/RuntimeUiManifestJson_Generated.h")
         web = source("src/Modules/Network/WebInterfaceModule/WebInterfaceServer.cpp")
 
         # Hardware provides ohms and remains unchanged for existing callers.
@@ -143,10 +152,8 @@ class WaveshareExpandedInputTests(unittest.TestCase):
         self.assertIn('"key": "bme680.gaz"', runtime)
         self.assertIn('"unit": "kΩ"', runtime)
         self.assertIn('"decimals": 2', runtime)
-        # Generated C literals use octal-escaped UTF-8 bytes.
-        self.assertIn('{2214, "bme680.gaz", "float", "k\\316\\251", 65535}', generated)
-        # Generated JSON uses escaped Unicode inside a C++ raw string.
-        self.assertIn('"unit": "k\\u03a9"', generated_json)
+        # Both manifest headers are rebuilt from this source at build time.
+        self.assertIn('out_header_path = project_dir / "src" / "Core" / "Generated"', source("scripts/generate_runtimeui_manifest.py"))
 
         # Calibrate in ohms then scale to kOhm only when the output uses
         # that unit. Existing C0/C1 stay untouched.

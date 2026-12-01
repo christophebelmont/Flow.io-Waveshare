@@ -44,6 +44,16 @@ compile_commands.json
 .clang_complete
 .gcc-flags.json
 
+# RuntimeUI manifests are produced by PlatformIO pre-build scripts.
+# Do NOT Git-track them: a local build must never block a fast-forward pull.
+# Keep binary/manifest.json tracked as the clone seed (separate OTA policy).
+src/Core/Generated/RuntimeUiManifest_Generated.h
+src/Core/Generated/RuntimeUiManifestJson_Generated.h
+src/Core/Generated/RuntimeUiAlarmText_Generated.h
+NextionRemoteDisplay/src/Core/Generated/RuntimeUiManifest_Generated.h
+NextionRemoteDisplay/src/Core/Generated/RuntimeUiManifestJson_Generated.h
+NextionRemoteDisplay/src/Core/Generated/RuntimeUiAlarmText_Generated.h
+
 # Generated web and configuration assets
 # Web and Nextion are generated from the same ConfigStore metadata.
 # Neither the resolved Web JSON nor compiled C++ table is maintained by hand.
