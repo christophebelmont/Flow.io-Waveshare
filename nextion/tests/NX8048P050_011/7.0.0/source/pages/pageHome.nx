@@ -1,8 +1,9 @@
 on pageHome.load:
   tsw btElectro,0
   // Configuration indicators: their appearance is driven by Flow.io state.
-  tsw btAutoORP,0
-  tsw btAutoPH,0
+  tsw btWaterTemp,0
+  btWaterTemp.val=1
+  tsw btFiltAuto,0
   printh 23 02 50 00
   printh 23 03 60 03 00
   tsw btAlarms,0
@@ -28,10 +29,10 @@ on tmDateTime.timer:
 on tmUpdateGauge.timer:
   click bUpdateGauge,1
 
-on btAuto.down:
+on btWaterTemp.down:
   printh 23 03 60 0A 01
 
-on btAuto.up:
+on btWaterTemp.up:
   // Restore the reported state after the native dual-state touch toggle.
   // Flow.io will publish the new mode if the command succeeds.
   vaPrevStates.val=-1
@@ -108,40 +109,40 @@ on bUpdateBt.down:
     sys1=globals.vaStates.val
     sys1=sys1/8
     sys1=sys1%2
-    btAuto.val=sys1
-    btAuto.txt="Off"
-    btAutoORP.val=0
-    btAutoORP.txt="Off"
-    btAutoPH.val=0
-    btAutoPH.txt="Off"
+    //btWaterTemp.val=sys1
+    //btAuto.txt="Off"
+    //btAutoORP.val=0
+    // btAutoORP.txt="Off"
+    //btAutoPH.val=0
+    //btAutoPH.txt="Off"
     if(sys1==1)
     {
       sys1=globals.vaStates.val/64
       sys1=sys1%2
       if(sys1==1)
       {
-        btAuto.txt="Hiver"
+        //btAuto.txt="Hiver"
       }else
       {
-        btAuto.txt="Auto"
+        //btAuto.txt="Auto"
         // Configured treatment, bits 19..20: Off, Chlore, Electro, Oxygene.
         // Do not use legacy bit 5: it describes chlorine regulation only.
         sys1=globals.vaStates.val/524288
         sys1=sys1%4
         if(sys1>0)
         {
-          btAutoORP.val=1
+          // btAutoORP.val=1
           if(sys1==1)
           {
-            btAutoORP.txt="Chlore"
+            // btAutoORP.txt="Chlore"
           }else if(sys1==2)
           {
-            btAutoORP.txt="Electro"
+            //   btAutoORP.txt="Electro"
           }else
           {
             // Oxygene with accent: UTF-8 font bytes C3 A8 in ISO-8859-15 app.
             // Preserve the same encoded literal as the original Editor label.
-            btAutoORP.txt="OxygÃšne"
+            //   btAutoORP.txt="OxygÃšne"
           }
         }
         // Configured pH correction, bits 21..22: Off, pH-, pH+; 3 reserved.
@@ -149,12 +150,12 @@ on bUpdateBt.down:
         sys1=sys1%4
         if(sys1==1)
         {
-          btAutoPH.val=1
-          btAutoPH.txt="pH-"
+          //   btAutoPH.val=1
+          //    btAutoPH.txt="pH-"
         }else if(sys1==2)
         {
-          btAutoPH.val=1
-          btAutoPH.txt="pH+"
+          //   btAutoPH.val=1
+          //   btAutoPH.txt="pH+"
         }
       }
     }
