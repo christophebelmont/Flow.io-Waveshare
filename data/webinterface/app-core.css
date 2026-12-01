@@ -2020,7 +2020,7 @@ select.runtime-setpoint-input { width: auto; max-width: 120px; text-align: left;
   box-sizing:border-box;
   min-height:0;
   height:var(--sonde-card-height,auto);
-  padding:8px 8px 8px 18px;
+  padding:6px 6px 6px 15px;
   overflow:visible;
   align-content:initial;
   border:1px solid var(--border);
@@ -2028,8 +2028,8 @@ select.runtime-setpoint-input { width: auto; max-width: 120px; text-align: left;
 .dash-domain .status-sonde-slot::before{
   content:"";
   position:absolute;
-  left:4px;top:7px;bottom:7px;
-  width:10px;
+  left:3px;top:5px;bottom:5px;
+  width:9px;
   border-left:4px solid var(--sonde-color,var(--primary));
   border-radius:100% 0 0 100%;
   pointer-events:none;
@@ -2063,7 +2063,7 @@ select.runtime-setpoint-input { width: auto; max-width: 120px; text-align: left;
   display:block;min-height:0;justify-items:unset;
 }
 .dash-domain .status-sonde-slot.is-dial .status-sonde-slot-head{
-  position:absolute;z-index:1;left:18px;right:8px;top:46px;
+  position:absolute;z-index:1;left:15px;right:6px;top:44px;
   width:auto;display:flex;flex-direction:column;align-items:center;
   gap:2px;min-width:0;text-align:center;pointer-events:none;
 }
@@ -2100,14 +2100,17 @@ select.runtime-setpoint-input { width: auto; max-width: 120px; text-align: left;
 
 /* Denser Sondes section only: smaller outer frame, tight gutters and
    fixed-size grid tracks (1fr previously stretched every tile). */
-.dash-panel-sondes{padding:12px;}
+ .dash-panel-sondes{padding:8px;}
 .dash-panel-sondes .dash-domain .dashboard-measure-card-head{
-  margin-bottom:8px;
+  height:30px;
+  min-height:30px;
+  margin-bottom:6px;
 }
+.dash-panel-sondes .dash-domain .dashboard-measure-card-head .pool-card-title-wrap{height:30px;}
 .dash-col .dash-domain .status-sonde-slot-grid,
 .dash-domain .status-sonde-slot-grid{
   grid-template-columns:repeat(auto-fill,min(100%,var(--sonde-card-width,170px)));
-  gap:6px;
+  gap:4px;
   justify-content:start;
   align-content:start;
 }
