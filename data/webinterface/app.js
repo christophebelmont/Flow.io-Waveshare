@@ -7853,14 +7853,29 @@
       }
     }
 
+    // Keep IOSlots and DomainSlots aligned with the Config Store ranges:
+    // analog a00..a23, input i00..i15, then outputs d00..d15.
+    function ioCablageSlotCompare(a, b) {
+      const rank = { analog_in: 0, digital_in: 1, digital_out: 2 };
+      const ak = Object.prototype.hasOwnProperty.call(rank, a && a.io_slot) ? rank[a.io_slot] : 3;
+      const bk = Object.prototype.hasOwnProperty.call(rank, b && b.io_slot) ? rank[b.io_slot] : 3;
+      if (ak !== bk) return ak - bk;
+      const ai = Number(a && a.io_slot_index);
+      const bi = Number(b && b.io_slot_index);
+      if (Number.isFinite(ai) && Number.isFinite(bi) && ai !== bi) return ai - bi;
+      return Number(a && a.io_id) - Number(b && b.io_id);
+    }
+
     function mergeIoTopologyAndRuntime(topology, runtime) {
       const bindingRuntime = new Map(
         (Array.isArray(runtime && runtime.binding_ports) ? runtime.binding_ports : [])
           .map((row) => [Number(row && row.port_id), row])
       );
+      // Generic IOSlots are keyed by stable IoId. Several slots have no
+      // Pool DomainSlot, so domain_slot_id cannot be used as a merge key.
       const ioRuntime = new Map(
         (Array.isArray(runtime && runtime.io_slots) ? runtime.io_slots : [])
-          .map((row) => [Number(row && row.domain_slot_id), row])
+          .map((row) => [Number(row && row.io_id), row])
       );
       const domainRuntime = new Map(
         (Array.isArray(runtime && runtime.domain_slots) ? runtime.domain_slots : [])
@@ -7874,9 +7889,11 @@
         binding_ports: (Array.isArray(topology && topology.binding_ports) ? topology.binding_ports : [])
           .map((row) => Object.assign({}, row, bindingRuntime.get(Number(row && row.port_id)) || {})),
         io_slots: (Array.isArray(topology && topology.io_slots) ? topology.io_slots : [])
-          .map((row) => Object.assign({}, row, ioRuntime.get(Number(row && row.domain_slot_id)) || {})),
+          .map((row) => Object.assign({}, row, ioRuntime.get(Number(row && row.io_id)) || {}))
+          .sort(ioCablageSlotCompare),
         domain_slots: (Array.isArray(topology && topology.domain_slots) ? topology.domain_slots : [])
-          .map((row) => Object.assign({}, row, domainRuntime.get(Number(row && row.domain_slot_id)) || {})),
+          .map((row) => Object.assign({}, row, domainRuntime.get(Number(row && row.domain_slot_id)) || {}))
+          .sort(ioCablageSlotCompare),
         error_slots: Array.isArray(runtime && runtime.error_slots) ? runtime.error_slots : []
       };
     }
