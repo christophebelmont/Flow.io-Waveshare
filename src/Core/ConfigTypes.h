@@ -55,6 +55,7 @@ struct ConfigVariable {
     Handler handlers[MAX_HANDLERS]{};
     uint8_t handlerCount = 0;
     bool (*validateText)(const char*) = nullptr;
+    bool readOnly = false; // Runtime status, not modifiable through ConfigStore
 
     /** @brief Register a change handler. */
     bool addHandler(ConfigCallback<T> cb, void* ctx) {
@@ -79,6 +80,7 @@ struct ConfigMeta {
     ConfigPersistence persistence;
     void* valuePtr;
     bool (*validateText)(const char*) = nullptr;
+    bool readOnly = false; // Runtime status, not modifiable through ConfigStore
     uint16_t size;
     uint8_t moduleId = 0; // 0 = unknown
     uint8_t localBranchId = 0; // 0 = unknown
