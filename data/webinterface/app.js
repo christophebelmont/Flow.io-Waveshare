@@ -270,7 +270,7 @@
         syncMobileTopbarTitle(getActivePageId());
         updateInfoLoadButtonsText();
         updateThemeToggleUi(currentThemePreference());
-        refreshCfgDocLocaleRuntime(false).catch(() => {});
+
         ensureWebUiLocaleBundle(normalized, false).then((loaded) => {
           if (!loaded || webUiLocale !== normalized) return;
           applyStaticTranslations();
@@ -286,7 +286,7 @@
           if (getActivePageId() === 'page-dashboard' && poolConfigLoadedOnce) {
             loadPoolConfig(true).catch(() => {});
           }
-          refreshCfgDocLocaleRuntime(false).catch(() => {});
+
         }).catch(() => {});
         return;
       }
@@ -2524,6 +2524,12 @@
     let cfgTreeVirtualBranches = [];
     let cfgTreeNodeTextNames = {};
     let cfgTreeNodeTextNamePending = new Set();
+    // Visible nodes only; updates individual labels rather than rebuilding the tree.
+    const cfgTreeVisibleNameLabels = new Map();
+    const cfgTreeNameMaxConcurrentReads = 3;
+    const cfgTreeNameWaiters = [];
+    let cfgTreeNameActiveReads = 0;
+    let cfgTreeNameGeneration = 0;
     const poolLogicDeviceIoOutputNames = {};
     const ioOutputPdmLabels = Object.freeze({
       0: 'Filtration',
@@ -6330,7 +6336,11 @@
       }
       try {
         await ensureFlowCfgLoaded(false);
-        await refreshCfgDocLocaleRuntime(true);
+        // Module loading already resolves docs and renders the current fields.
+        // Only retry translations if they were unavailable (or locale changed).
+        if (flowCfgDocsLoaded && flowCfgDocI18nLocale !== normalizeWebUiLocale(webUiLocale)) {
+          await refreshCfgDocLocaleRuntime(false);
+        }
       } finally {
         if (shouldShowInitialTreeSkeleton) {
           endFlowCfgLoading({ tree: true, detail: false });
@@ -12737,34 +12747,69 @@
       return null;
     }
 
+    // Avoid flooding the ESP32 web server when a large IO subtree is expanded.
+    async function acquireCfgTreeNameReadSlot() {
+      if (cfgTreeNameActiveReads < cfgTreeNameMaxConcurrentReads) {
+        cfgTreeNameActiveReads += 1;
+        return;
+      }
+      await new Promise((resolve) => cfgTreeNameWaiters.push(resolve));
+    }
+
+    function releaseCfgTreeNameReadSlot() {
+      const next = cfgTreeNameWaiters.shift();
+      if (next) next(); // Transfer the occupied slot to the next reader.
+      else cfgTreeNameActiveReads = Math.max(0, cfgTreeNameActiveReads - 1);
+    }
+
     async function fetchCfgTreeNodeTextName(pathValue) {
       const cleanPath = nettoyerNomFlowCfg(pathValue);
       const info = cfgTreeNodeRefInfo(cleanPath);
       if (!info || info.type !== 'io') return;
-      const existing = cfgTreeNodeTextNames[cleanPath];
-      if (typeof existing !== 'undefined') return;
+      if (typeof cfgTreeNodeTextNames[cleanPath] !== 'undefined') return;
       if (cfgTreeNodeTextNamePending.has(cleanPath)) return;
 
       cfgTreeNodeTextNamePending.add(cleanPath);
+      const generation = cfgTreeNameGeneration;
+      await acquireCfgTreeNameReadSlot();
       try {
+        // Ignore queued or in-flight results from before a configuration update.
+        if (generation !== cfgTreeNameGeneration) return;
         const storePath = cfgStorePathFromDisplayPath(cleanPath) || info.modulePath;
         if (!storePath) return;
         const url = '/api/flowcfg/module?name=' + encodeURIComponent(storePath);
         const res = await fetchWithBusyRetry(url, { cache: 'no-store' });
         const data = await res.json().catch(() => null);
+        if (generation !== cfgTreeNameGeneration) return;
         if (!res.ok || !data || data.ok !== true || typeof data.data !== 'object') {
           cfgTreeNodeTextNames[cleanPath] = '';
           return;
         }
         const raw = data.data[info.nameKey];
-        const textName = (typeof raw === 'string') ? raw.trim() : '';
-        cfgTreeNodeTextNames[cleanPath] = textName;
+        cfgTreeNodeTextNames[cleanPath] = (typeof raw === 'string') ? raw.trim() : '';
       } catch (err) {
-        cfgTreeNodeTextNames[cleanPath] = '';
+        if (generation === cfgTreeNameGeneration) cfgTreeNodeTextNames[cleanPath] = '';
       } finally {
-        cfgTreeNodeTextNamePending.delete(cleanPath);
-        renderFlowCfgTree();
+        releaseCfgTreeNameReadSlot();
+        if (generation === cfgTreeNameGeneration) {
+          cfgTreeNodeTextNamePending.delete(cleanPath);
+          updateCfgTreeVisibleNodeLabel(cleanPath);
+        }
       }
+    }
+
+    function updateCfgTreeVisibleNodeLabel(pathValue) {
+      const current = cfgTreeVisibleNameLabels.get(pathValue);
+      if (!current) return; // Hidden / collapsed: cached label applies on expansion.
+      const cached = cfgTreeNodeTextNames[pathValue];
+      if (typeof cached === 'undefined') return;
+      const info = cfgTreeNodeRefInfo(pathValue);
+      if (!info) return;
+      const label = typeof cached === 'string' && cached.length > 0
+        ? (info.ref + ' [' + cached + ']') : info.ref;
+      current.label.textContent = label;
+      current.toggle.setAttribute('aria-label',
+        current.toggle.disabled ? (label + ' sans sous-branche') : ('Afficher ' + label));
     }
 
     function cfgTreeDecoratedNodeLabel(pathValue, baseLabel) {
@@ -12784,6 +12829,7 @@
     }
 
     function clearCfgTreeNodeTextNameCache() {
+      cfgTreeNameGeneration += 1;
       cfgTreeNodeTextNames = {};
       cfgTreeNodeTextNamePending = new Set();
     }
@@ -12998,6 +13044,9 @@
       const nodeLabel = document.createElement('span');
       nodeLabel.className = 'cfg-tree-node-label';
       nodeLabel.textContent = label;
+      if (cfgTreeNodeRefInfo(cleanPath)) {
+        cfgTreeVisibleNameLabels.set(cleanPath, { label: nodeLabel, toggle: toggle });
+      }
       nodeBtn.appendChild(nodeLabel);
       row.appendChild(nodeBtn);
       item.appendChild(row);
@@ -13068,6 +13117,7 @@
 
     function renderFlowCfgTree() {
       const savedScrollTop = flowCfgTree.scrollTop;
+      cfgTreeVisibleNameLabels.clear();
       flowCfgTree.innerHTML = '';
       const children = cfgFilteredChildren('');
 
@@ -13081,6 +13131,7 @@
 
     function renderFlowCfgTreeSkeleton() {
       const savedScrollTop = flowCfgTree.scrollTop;
+      cfgTreeVisibleNameLabels.clear();
       flowCfgTree.innerHTML = '';
       const skeleton = document.createElement('div');
       skeleton.className = 'cfg-tree-skeleton';
