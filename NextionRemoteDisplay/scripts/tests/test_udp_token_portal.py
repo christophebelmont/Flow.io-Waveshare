@@ -37,6 +37,20 @@ class Inputs(HTMLParser):
 
 fields = Inputs()
 fields.feed(HTML)
+# Official Flow.io waves are bundled by the existing portal generator and
+# visible only on the RemoteDisplay profile, not in OTA embed mode.
+assert fields.tags["brandLogo"][0] == "span"
+assert fields.tags["brandLogo"][1]["aria-hidden"] == "true"
+assert 'src="/webinterface/logo-flowio.png"' in HTML
+assert 'id="brandName"' in HTML, "keep the existing dynamic Flow Connect Display title"
+assert 'brand-logo-viewport' in CSS and '.brand-logo' in CSS
+assert '$("brandLogo").classList.toggle("hidden", !ui.isDisplay)' in JS
+assert '(project_dir.parent / "data" / "webinterface" / filename' in ASSETS
+assert '("logo-flowio.png", "kFlowIoLogo")' in ASSETS
+assert '"/webinterface/logo-flowio.png", "image/png", kFlowIoLogo' in ASSETS
+assert 'strcmp(path, "/webinterface/logo-flowio.png") == 0' in CPP
+assert 'sendEmbeddedAsset_(client, "/webinterface/logo-flowio.png")' in CPP
+assert (ROOT / "data/webinterface/logo-flowio.png").is_file()
 assert fields.tags["udpTokenBox"][0] == "section"
 assert fields.tags["udpToken"][1]["type"] == "password"
 assert fields.tags["udpToken"][1]["maxlength"] == "32"
