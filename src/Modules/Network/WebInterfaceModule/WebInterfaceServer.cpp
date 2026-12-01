@@ -3363,6 +3363,36 @@ void wavesharePrintPoolDeviceJson_(Print& response, const WaveshareIoSummaryStat
     response.print("}");
 }
 
+// Cablage IOSlots enumerates real IO endpoints, not just PoolDomain bindings.
+// Walk the stable logical ranges in ConfigStore order, preserving all IoIds.
+template <typename Visit>
+void waveshareForEachIoEndpoint_(const IOServiceV2* ioSvc, Visit visit)
+{
+    if (!ioSvc || !ioSvc->meta) return;
+    struct Family { IoId base; uint8_t count; const char* kind; };
+    const Family families[] = {
+        {IO_ID_AI_BASE, (uint8_t)Limits::Io::MaxAnalogEndpoints, "analog_in"},
+        {IO_ID_DI_BASE, (uint8_t)Limits::Io::MaxDigitalInputs, "digital_in"},
+        {IO_ID_DO_BASE, (uint8_t)Limits::Io::MaxDigitalOutputs, "digital_out"},
+    };
+    for (const Family& family : families) {
+        for (uint8_t slot = 0U; slot < family.count; ++slot) {
+            const IoId ioId = (IoId)(family.base + slot);
+            IoEndpointMeta meta{};
+            if (ioSvc->meta(ioSvc->ctx, ioId, &meta) != IO_OK) continue;
+            visit(ioId, slot, family.kind, meta);
+        }
+    }
+}
+
+DomainSlotId waveshareDomainForIoEndpoint_(IoId ioId)
+{
+    for (const DomainIoSlotBinding& binding : PoolDomain::kDomainIoSlots) {
+        if (ioIdFromSlot(binding.ioSlot) == ioId) return binding.domainSlot;
+    }
+    return DOMAIN_SLOT_INVALID;
+}
+
 struct WaveshareIoResponseSnapshot {
     static constexpr size_t kBindingPortCount =
         sizeof(Profiles::Waveshare::IoLayout::kBindingPorts) /
@@ -3376,6 +3406,7 @@ struct WaveshareIoResponseSnapshot {
     uint16_t bindingManuallyDisabled = 0U;
     uint16_t bindingError = 0U;
     uint16_t bindingHidden = 0U;
+    uint16_t ioTotal = 0U;
     uint16_t ioActive = 0U;
     uint16_t ioManuallyDisabled = 0U;
     uint16_t ioError = 0U;
@@ -3413,37 +3444,27 @@ void waveshareCollectIoResponseSnapshot_(const IOServiceV2* ioSvc,
         else ++snapshot.domainSummary.sleeping;
     }
 
-    for (const DomainIoSlotBinding& binding : PoolDomain::kDomainIoSlots) {
-        const WaveshareIoSummaryState* state =
-            waveshareFindIoSummaryState_(snapshot.domainStates,
-                                         WaveshareIoResponseSnapshot::kDomainSlotCount,
-                                         binding.domainSlot);
-        if (!state) continue;
-        if (state->active) {
+    // Count all exposed endpoints, including i08-i15 and a06-a23.
+    waveshareForEachIoEndpoint_(ioSvc, [&](IoId ioId, uint8_t, const char*, const IoEndpointMeta& meta) {
+        ++snapshot.ioTotal;
+        IoRuntimeStatus runtime{};
+        if (!ioSvc->runtimeStatus ||
+            ioSvc->runtimeStatus(ioSvc->ctx, ioId, &runtime) != IO_OK) return;
+        const uint8_t backend = meta.backend;
+        if (runtime.state == IO_RUNTIME_ACTIVE) {
             ++snapshot.ioActive;
-            if (state->hasMeta && state->meta.backend < 11U) {
-                ++snapshot.driverActive[state->meta.backend];
-            }
-        }
-        if (state->manuallyDisabled) {
+            if (backend < 11U) ++snapshot.driverActive[backend];
+        } else if (runtime.state == IO_RUNTIME_MANUALLY_DISABLED) {
             ++snapshot.ioManuallyDisabled;
-            if (state->hasMeta && state->meta.backend < 11U) {
-                ++snapshot.driverManuallyDisabled[state->meta.backend];
-            }
-        }
-        if (state->hidden) {
+            if (backend < 11U) ++snapshot.driverManuallyDisabled[backend];
+        } else if (runtime.state == IO_RUNTIME_HIDDEN) {
             ++snapshot.ioHidden;
-            if (state->hasMeta && state->meta.backend < 11U) {
-                ++snapshot.driverHidden[state->meta.backend];
-            }
-        }
-        if (state->errorState) {
+            if (backend < 11U) ++snapshot.driverHidden[backend];
+        } else if (runtime.state == IO_RUNTIME_ERROR) {
             ++snapshot.ioError;
-            if (state->hasMeta && state->meta.backend < 11U) {
-                ++snapshot.driverError[state->meta.backend];
-            }
+            if (backend < 11U) ++snapshot.driverError[backend];
         }
-    }
+    });
 }
 
 void wavesharePrintBindingResolutionJson_(Print& response, const IoEndpointMeta& meta)
