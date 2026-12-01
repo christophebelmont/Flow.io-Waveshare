@@ -81,7 +81,12 @@ for topic in old_topics:
     assert f'"{topic}"' in producers, f"missing legacy tombstone: {topic}"
 assert 'StatusMsgLegacyNextionBase = 8' in mqtt_header
 assert 'LegacyNextionTopicCount = 4' in mqtt_header
-assert 'i < LegacyNextionTopicCount' in mqtt_transport
+assert 'i < LegacyNextionTopicCount' in life
+assert 'legacyNextionCleanupPendingMask_.store(' in life
+assert 'legacyNextionCleanupPendingMask_.fetch_and(' in producers
+assert 'LegacyNextionRetryMs = 2000U' in mqtt_header
+assert 'lastLegacyNextionCleanupAttemptMs_' in life
+assert 'from the pending mask set in setState_(Connected)' in mqtt_transport
 assert 'ctx.allowEmptyPayload = true;' in producers
 assert 'ctx.payloadLen = 0U;' in producers
 assert 'ctx.retain = true;' in producers
