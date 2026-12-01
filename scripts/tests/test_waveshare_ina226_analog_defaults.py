@@ -15,7 +15,7 @@ class Ina226AnalogDefaultsTests(unittest.TestCase):
         expected = (
             (6, "INA226 Current", "PortIna226CurrentMa", "mA"),
             (7, "INA226 Voltage", "PortIna226BusV", "V"),
-            (8, "INA226 Power", "PortIna226PowerMw", "mW"),
+            (8, "INA226 Power", "PortIna226PowerMw", "W"),
         )
         for index, name, port, unit in expected:
             with self.subTest(slot=index):
@@ -36,18 +36,19 @@ class Ina226AnalogDefaultsTests(unittest.TestCase):
                 PROFILE,
                 r'\{' + port + r', IO_PORT_KIND_INA226, ' + str(channel) + r', 0, '
             )
-        for channel, value in ((1, "busV"), (2, "currentMa"), (3, "powerMw")):
+        for channel, value in ((1, "busV"), (2, "currentMa"), (3, "powerW")):
             self.assertIn(f"values_[{channel}] = {value};", INA)
         self.assertIn("out.value = values_[channel]", INA)
 
     def test_power_uses_consistent_bus_voltage_and_current(self):
         # The INA226 hardware register may disagree with the paired U/I
-        # readings. The displayed a08 measurement must be in mW: V * mA.
-        self.assertIn("const float powerMw = busV * currentMa;", INA)
-        self.assertIn("values_[3] = powerMw;", INA)
+        # readings. The displayed a08 measurement must be in W: V * mA / 1000.
+        self.assertIn("const float powerW = busV * (currentMa / 1000.0f);", INA)
+        self.assertIn("values_[3] = powerW;", INA)
         self.assertIn("const float registerPowerMw = ina_.getBusPower();", INA)
         self.assertIn("power register mismatch", INA)
         self.assertNotIn("values_[3] = registerPowerMw;", INA)
+        self.assertIn("const float gapMw = std::fabs(registerPowerMw - powerW * 1000.0f);", INA)
 
     def test_first_six_inputs_are_unchanged(self):
         for i, original_label in enumerate(
