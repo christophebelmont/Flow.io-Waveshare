@@ -2465,7 +2465,7 @@ bool webValidatePresentationEntries_(JsonArrayConst entries, const RuntimeUiId* 
     for (JsonVariantConst entry : entries) {
         if (!entry.is<JsonArrayConst>()) return false;
         JsonArrayConst item = entry.as<JsonArrayConst>();
-        if (item.size() != 4U || (!item[0].is<unsigned>() && !item[0].is<int>()) ||
+        if ((item.size() != 4U && item.size() != 6U) || (!item[0].is<unsigned>() && !item[0].is<int>()) ||
             !item[1].is<const char*>() || !item[2].is<const char*>() ||
             !item[3].is<const char*>()) return false;
         const long rawId = item[0].as<long>();
@@ -2476,7 +2476,14 @@ bool webValidatePresentationEntries_(JsonArrayConst entries, const RuntimeUiId* 
         const char* mode = item[3].as<const char*>();
         if (!name || strlen(name) > 48U || !color || strlen(color) != 7U ||
             color[0] != '#' || !mode || strlen(mode) != 1U ||
-            (mode[0] != 'a' && mode[0] != 'r' && mode[0] != 'v')) return false;
+            (mode[0] != 'a' && mode[0] != 'r' && mode[0] != 'v' && mode[0] != 'c')) return false;
+        if (item.size() == 6U) {
+            if ((!item[4].is<float>() && !item[4].is<double>() && !item[4].is<int>() && !item[4].is<long>()) ||
+                (!item[5].is<float>() && !item[5].is<double>() && !item[5].is<int>() && !item[5].is<long>())) return false;
+            const double lower = item[4].as<double>();
+            const double upper = item[5].as<double>();
+            if (!isfinite(lower) || !isfinite(upper) || !(upper > lower)) return false;
+        }
         for (size_t i = 1U; i < 7U; ++i) {
             if (!isxdigit((unsigned char)color[i])) return false;
         }
@@ -3988,7 +3995,9 @@ void sendWaveshareDashboardSlotsResponse_(AsyncResponseStream& response,
         if (label[0] == '\0') waveshareDashboardFallbackLabel_(slot.runtimeUiId, label, sizeof(label));
 
         const char* tileColor = waveshareDashboardColorHex_(slot.colorId, (uint8_t)i);
-        char tileMode = 'a'; // a=automatic, r=gauge, v=value only
+        char tileMode = 'a'; // a=automatic, r=bar, c=semicircular dial, v=value only
+        bool customRange = false;
+        double customMin = 0.0, customMax = 0.0;
         for (JsonVariantConst entry : presentations) {
             JsonArrayConst item = entry.as<JsonArrayConst>();
             if (item.isNull() || item[0].as<unsigned>() != (unsigned)slot.runtimeUiId) continue;
@@ -3998,6 +4007,11 @@ void sendWaveshareDashboardSlotsResponse_(AsyncResponseStream& response,
             if (friendly && friendly[0]) snprintf(label, sizeof(label), "%s", friendly);
             if (color && color[0]) tileColor = color;
             if (mode && mode[0]) tileMode = mode[0];
+            if (item.size() == 6U) {
+                customMin = item[4].as<double>();
+                customMax = item[5].as<double>();
+                customRange = true;
+            }
             break;
         }
 
@@ -4040,6 +4054,12 @@ void sendWaveshareDashboardSlotsResponse_(AsyncResponseStream& response,
         response.print(",\"display_mode\":");
         char modeText[] = {tileMode, '\0'};
         printJsonEscaped_(response, modeText);
+        if (customRange) {
+            response.print(",\"range_min\":");
+            response.print(customMin, 6);
+            response.print(",\"range_max\":");
+            response.print(customMax, 6);
+        }
         response.print(",\"available\":");
         response.print(available ? "true" : "false");
         response.print("}");
