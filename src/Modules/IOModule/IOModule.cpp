@@ -4044,6 +4044,7 @@ void IOModule::init(ConfigStore& cfg, ServiceRegistry& services)
         cfg.registerVar(vars.secondaryC0Var, kCfgModuleId, branch);
         cfg.registerVar(vars.secondaryC1Var, kCfgModuleId, branch);
         cfg.registerVar(vars.precisionVar, kCfgModuleId, branch);
+        cfg.registerVar(vars.unitVar, kCfgModuleId, branch);
     }
 
     for (uint8_t i = 0; i < DIGITAL_INPUT_CFG_SLOTS; ++i) {
