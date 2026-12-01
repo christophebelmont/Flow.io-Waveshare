@@ -8717,6 +8717,7 @@
           feedback: actionKey ? runtimeActionFeedback.get(actionKey) : null,
           control: runtimeValue && runtimeValue.control,
           iconKind: runtimeBooleanIconKind(entry),
+          switchOnly: !!opts.switchOnly,
           onOpen: opts.onOpen,
           openLabel: opts.openLabel,
           onAction: action
@@ -10094,7 +10095,8 @@
     function buildDashboardDualStateTile(label, value, options) {
       let currentOptions = options || {};
       const separateActions = typeof currentOptions.onOpen === 'function';
-      const tile = document.createElement(!separateActions && currentOptions.action ? 'label' : 'div');
+      const switchOnly = !!currentOptions.switchOnly;
+      const tile = document.createElement(!separateActions && !switchOnly && currentOptions.action ? 'label' : 'div');
       const openButton = separateActions ? buildDashboardManagementButton(
         (trigger) => currentOptions.onOpen(trigger), currentOptions.openLabel || label) : null;
       const icon = document.createElement('span');
@@ -10121,7 +10123,7 @@
       body.append(title, meta);
       tile.append(icon, body);
       const switchView = buildFlowSwitch({
-        host: separateActions ? undefined : tile,
+        host: separateActions || switchOnly ? undefined : tile,
         interactive: !!currentOptions.action,
         checked: value === true,
         onChange: (requested) => {
@@ -10129,9 +10131,10 @@
           if (typeof currentOptions.onAction === 'function') currentOptions.onAction(requested, switchView.input);
         }
       });
-      if (separateActions) {
+      if (separateActions || switchOnly) {
         switchView.element.classList.add('dashboard-tile-switch');
-        tile.append(openButton, switchView.element);
+        if (openButton) tile.appendChild(openButton);
+        tile.appendChild(switchView.element);
       }
       const view = { label, value, options: currentOptions, iconKind: '', update: (nextLabel, nextValue, nextOptions) => {
         currentOptions = nextOptions || {};
@@ -10607,7 +10610,8 @@
           openLabel: managementConfig.buttonText
         } : {};
         const groupDisplayOptions = {
-          ...management,
+          ...(isPoolEquipmentGroup ? {} : management),
+          switchOnly: isPoolEquipmentGroup,
           displayLabelResolver: (entry) => runtimeMeasureDisplayLabel(entry),
           booleanTexts: isPoolEquipmentGroup
             ? {
