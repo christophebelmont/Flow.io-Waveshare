@@ -15960,6 +15960,13 @@
     }
 
     function isConfigPathHidden(pathValue) {
+      // Waveshare only defines I2C expander00 (TCA9554) and expander01
+      // (MCP23017). Keep the spare 02/03 descriptors accessible to the
+      // firmware/ConfigStore but out of the web configuration tree.
+      const displayPath = nettoyerNomFlowCfg(pathValue);
+      const storePath = String(cfgStorePathFromDisplayPath(displayPath) || '');
+      if ([displayPath, storePath].some((path) =>
+        /(?:^|\/)expander0[23](?:\/|$)/i.test(path))) return true;
       const meta = configPathMeta(pathValue);
       return !!(meta && meta.hidden === true);
     }
