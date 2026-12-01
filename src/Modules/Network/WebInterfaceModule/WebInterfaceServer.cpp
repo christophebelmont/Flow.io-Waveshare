@@ -3932,10 +3932,11 @@ void sendWaveshareDashboardSlotsResponse_(AsyncResponseStream& response,
                                          const char* webSelectionCsv,
                                          const char* webPresentationJson)
 {
-    SpiRamJsonDocument presentationDoc(6144);
-    const bool presentationOk = presentationDoc.capacity() >= 6144 &&
-        !deserializeJson(presentationDoc, (webPresentationJson && webPresentationJson[0])
-            ? webPresentationJson : "[]") &&
+    // Existing installations without per-item styling need no JSON pool.
+    const bool hasPresentation = webPresentationJson && webPresentationJson[0] != '\0';
+    SpiRamJsonDocument presentationDoc(hasPresentation ? 6144 : 0U);
+    const bool presentationOk = hasPresentation && presentationDoc.capacity() >= 6144 &&
+        !deserializeJson(presentationDoc, webPresentationJson) &&
         presentationDoc.is<JsonArrayConst>() &&
         webValidatePresentationEntries_(presentationDoc.as<JsonArrayConst>(), nullptr, 0U);
     JsonArrayConst presentations = presentationOk
