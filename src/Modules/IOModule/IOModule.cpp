@@ -1148,7 +1148,14 @@ bool IOModule::buildEndpointSnapshot_(IOEndpoint* ep, char* out, size_t len, uin
         ValueSnapshot measurementSample{};
         ValueMetadata measurementMetadata{};
         const ValueId measurementValue = ValueIds::Analog + analogIdx;
-        if (dataStore_ && dataStore_->values.read(measurementValue, measurementSample, &measurementMetadata) &&
+        const bool hasMeasurement = dataStore_ &&
+            dataStore_->values.read(measurementValue, measurementSample, &measurementMetadata);
+        // Keep MQTT runtime sensor metadata aligned with the value registry
+        // used by Home Assistant discovery (including INA226 a08 in W).
+        if (hasMeasurement && measurementMetadata.displayUnit[0] != '\0') {
+            doc["unit"] = measurementMetadata.displayUnit;
+        }
+        if (hasMeasurement &&
             measurementMetadata.hasDisplayRange &&
             validDisplayRange(measurementMetadata.displayMin, measurementMetadata.displayMax)) {
             doc["min"] = measurementMetadata.displayMin;
