@@ -97,7 +97,10 @@ compile les trois TFT, puis **après réussite uniquement** le système :
 2. Prépare **seulement** les deux HMI, les deux dossiers de sources nxwright,
    leurs reçus, les trois TFT versionnés, leurs copies binary/ et le manifeste.
 3. Crée un commit Git Nextion automatique et le pousse sur
-   **origin/<branche courante>** du dépôt stephdust/Flow.io-Waveshare.
+   **origin/<branche courante>** du dépôt Flow.io-Waveshare configuré dans le
+   clone, quel que soit son propriétaire GitHub. L'URL effective de push de
+   `origin` doit désigner un seul dépôt `github.com/<propriétaire>/Flow.io-Waveshare`
+   en HTTPS ou SSH (`git remote get-url --push --all origin`).
 
 Le push n'utilise **jamais --force**, n'ajoute pas les modifications d'autres
 parties du dépôt et ne fonctionne pas lorsque origin vise le dépôt de Christophe.

@@ -28,11 +28,11 @@ def _is_ci() -> bool:
 
 
 def _github_origin(url: str) -> bool:
-    """Never push user files to a different fork or upstream."""
+    """Accept a GitHub Flow.io repository without hard-coding its owner."""
     return bool(re.fullmatch(
         r"(?:https://(?:[^/@]+@)?github[.]com/|"
         r"git@github[.]com:|ssh://git@github[.]com/)"
-        r"stephdust/Flow[.]io-Waveshare(?:[.]git)?/?",
+        r"[A-Za-z0-9][A-Za-z0-9-]*/Flow[.]io-Waveshare(?:[.]git)?/?",
         url.strip(), re.IGNORECASE))
 
 
@@ -165,7 +165,7 @@ def publish(root: Path, version: str = "7.0.0") -> str | None:
     except PublicationError as exc:
         raise PublicationError(
             "Publication impossible : ce projet n'est pas un dépôt Git local "
-            "valide. Utiliser un clone de stephdust/Flow.io-Waveshare. "
+            "valide. Utiliser un clone du dépôt Flow.io-Waveshare. "
             + str(exc)) from exc
     if current_root != root.resolve():
         raise PublicationError(
@@ -178,12 +178,15 @@ def publish(root: Path, version: str = "7.0.0") -> str | None:
             "Publication impossible : HEAD détachée (aucune branche locale "
             "active). Se placer sur dev ou une branche de travail avant "
             "de relancer pio run -e nextion.") from error
-    origin = _git(root, "remote", "get-url", "origin")
-    if not _github_origin(origin):
+    # Git may use pushurl or URL rewrites instead of the fetch URL. Validate
+    # the effective destination and reject multi-target automatic publication.
+    destinations = _git(root, "remote", "get-url", "--push", "--all", "origin").splitlines()
+    if len(destinations) != 1 or not _github_origin(destinations[0]):
         raise PublicationError(
-            "Publication bloquée : origin ne pointe pas vers "
-            "github.com/stephdust/Flow.io-Waveshare. Aucun envoi vers "
-            "un autre dépôt, notamment celui de Christophe.")
+            "Publication bloquée : origin doit avoir une seule URL de push "
+            "vers un dépôt github.com/<propriétaire>/Flow.io-Waveshare "
+            "en HTTPS ou SSH. Vérifier git remote get-url --push --all origin. "
+            "Aucun commit ni push n'a été effectué.")
 
     paths = _artifact_paths(version)
     # RemoteDisplay integration ignores binary/ by design because it contains

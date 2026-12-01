@@ -2,7 +2,7 @@
 """Real local Git push/commit regression tests; no GitHub credentials needed.
 
 These tests create a throwaway bare Git repository. The production guard
-accepts only the configured Flow.io fork and is patched for the local remote.
+accepts GitHub Flow.io repositories and is patched for the local remote.
 """
 from pathlib import Path
 import hashlib
@@ -209,17 +209,53 @@ class GitHubPublicationTests(unittest.TestCase):
                          "initial baseline")
 
     def test_expected_github_origins_and_failure_messages(self):
-        self.assertTrue(self.real_github_origin("git@github.com:stephdust/Flow.io-Waveshare.git"))
-        self.assertTrue(self.real_github_origin(
-            "https://github.com/stephdust/Flow.io-Waveshare"))
-        self.assertTrue(self.real_github_origin(
-            "ssh://git@github.com/stephdust/Flow.io-Waveshare.git"))
-        self.assertFalse(self.real_github_origin(
-            "https://github.com/christophebelmont/Flow.io-Waveshare.git"))
+        for owner in ("stephdust", "christophebelmont", "another-contributor"):
+            for url in (
+                f"git@github.com:{owner}/Flow.io-Waveshare.git",
+                f"https://github.com/{owner}/Flow.io-Waveshare",
+                f"ssh://git@github.com/{owner}/Flow.io-Waveshare.git",
+            ):
+                with self.subTest(url=url):
+                    self.assertTrue(self.real_github_origin(url))
+        for url in (
+            "https://github.com/christophebelmont/Other-project.git",
+            "https://github.com.example.org/owner/Flow.io-Waveshare.git",
+            "https://github.com@other.example/owner/Flow.io-Waveshare.git",
+            "https://github.com/owner/Flow.io-Waveshare/extra",
+            "http://github.com/owner/Flow.io-Waveshare.git",
+            str(self.remote),
+        ):
+            with self.subTest(url=url):
+                self.assertFalse(self.real_github_origin(url))
         self.assertIn("réseau", pub._failure_hint("Could not resolve host github.com"))
         self.assertIn("Authentification", pub._failure_hint("Authentication failed"))
         self.assertIn("branche GitHub", pub._failure_hint("non-fast-forward"))
         self.assertNotIn("secret", pub._redact("https://secret@github.com/owner/repo"))
+
+    def test_push_url_is_validated_instead_of_fetch_url(self):
+        self._change_checked_files()
+        git(self.root, "remote", "set-url", "origin",
+            "https://github.com/christophebelmont/Flow.io-Waveshare.git")
+        git(self.root, "remote", "set-url", "--push", "origin",
+            "https://github.com/christophebelmont/Other-project.git")
+        head = git(self.root, "rev-parse", "HEAD")
+        status = git(self.root, "status", "--porcelain")
+        with mock.patch.object(pub, "_github_origin", side_effect=self.real_github_origin):
+            with self.assertRaisesRegex(pub.PublicationError, "URL de push"):
+                pub.publish(self.root)
+        self.assertEqual(git(self.root, "rev-parse", "HEAD"), head)
+        self.assertEqual(git(self.root, "status", "--porcelain"), status)
+
+    def test_multiple_push_destinations_rejected_without_git_mutation(self):
+        self._change_checked_files()
+        git(self.root, "config", "--add", "remote.origin.pushurl", str(self.remote))
+        git(self.root, "config", "--add", "remote.origin.pushurl", str(self.base / "other.git"))
+        head = git(self.root, "rev-parse", "HEAD")
+        status = git(self.root, "status", "--porcelain")
+        with self.assertRaisesRegex(pub.PublicationError, "une seule URL"):
+            pub.publish(self.root)
+        self.assertEqual(git(self.root, "rev-parse", "HEAD"), head)
+        self.assertEqual(git(self.root, "status", "--porcelain"), status)
 
 
 if __name__ == "__main__":
