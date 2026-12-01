@@ -13185,7 +13185,9 @@
       flowCfgPathLabel.textContent = cleanPath ? (sourceLabel + ' / ' + flowCfgTitreDepuisChemin(cleanPath)) : sourceLabel;
       flowCfgPathLabel.setAttribute('aria-label', cleanPath ? (tr('config.branch', 'Branche') + ' ' + cleanPath) : sourceLabel);
       flowCfgApplyBtn.textContent = tr('config.apply', 'Appliquer');
-      if (flowCfgResetBtn) flowCfgResetBtn.hidden = !/^io\/input\/a(?:0[0-9]|1[0-9]|2[0-3])$/i.test(String(cfgStorePathFromDisplayPath(cleanPath) || ''));
+      if (flowCfgResetBtn) flowCfgResetBtn.hidden =
+        !/^io\/input\/(?:a(?:0[0-9]|1[0-9]|2[0-3])|i(?:0[0-9]|1[0-4]))$/i.test(
+          String(cfgStorePathFromDisplayPath(cleanPath) || ''));
 
       if (!cleanPath) {
         flowCfgPathMeta.textContent = childCount > 0
@@ -17977,18 +17979,22 @@
       });
     }
 
-    async function resetFlowCfgAnalogInput() {
+    async function resetFlowCfgInput() {
       const current = String(cfgStorePathFromDisplayPath(currentCfgTreePath()) || '');
-      const match = current.match(/^io\/input\/a(0[0-9]|1[0-9]|2[0-3])$/i);
+      const match = current.match(/^io\/input\/([ai])(0[0-9]|1[0-9]|2[0-3])$/i);
       if (!match || flowCfgLocalApplyBusyDepth > 0) return;
-      const slot = Number(match[1]);
-      if (!window.confirm('Restaurer toutes les valeurs d\'usine de a' + match[1] +
+      const type = match[1].toLowerCase();
+      const slot = Number(match[2]);
+      if ((type === 'i' && slot > 14) || (type === 'a' && slot > 23)) return;
+      const label = type + match[2];
+      if (!window.confirm('Restaurer toutes les valeurs d\'usine de ' + label +
                           ' ? Les réglages personnalisés de cette entrée seront remplacés.')) return;
-      setFlowCfgLocalApplyBusy(true, 'Réinitialisation de a' + match[1] + '...');
+      setFlowCfgLocalApplyBusy(true, 'Réinitialisation de ' + label + '...');
       try {
         const body = new URLSearchParams();
         body.set('slot', String(slot));
-        const response = await fetch('/api/flowcfg/analog/reset', {
+        const response = await fetch('/api/flowcfg/' +
+          (type === 'a' ? 'analog' : 'digital') + '/reset', {
           method: 'POST',
           headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
           body: body.toString()
@@ -17998,7 +18004,7 @@
         clearCfgTreeNodeTextNameCache();
         await chargerFlowCfgModule(current);
         renderFlowCfgTree();
-        flowCfgStatus.textContent = 'a' + match[1] + ' réinitialisée aux valeurs d\'usine.';
+        flowCfgStatus.textContent = label + ' réinitialisée aux valeurs d\'usine.';
       } catch (error) {
         flowCfgStatus.textContent = 'Réinitialisation échouée : ' + error;
       } finally {
@@ -18008,7 +18014,7 @@
 
     function initConfigBindings() {
       bindClickAction(flowCfgRefreshBtn, () => ensureFlowCfgLoaded(true));
-      bindClickAction(flowCfgResetBtn, () => resetFlowCfgAnalogInput());
+      bindClickAction(flowCfgResetBtn, () => resetFlowCfgInput());
       bindClickAction(flowCfgApplyBtn, () => appliquerPrimaryCfg());
       bindClickAction(flowCfgExportBtn, () => exportFlowCfgBackup());
       bindClickAction(flowCfgImportBtn, () => {
