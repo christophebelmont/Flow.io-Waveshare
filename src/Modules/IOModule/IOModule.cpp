@@ -4132,6 +4132,23 @@ void IOModule::onConfigLoaded(ConfigStore& cfg, ServiceRegistry& services)
         }
     }
 
+    // One-time unit upgrade for the INA226 power input. The older firmware
+    // stored a08's power in mW; the driver now produces W. Update only the
+    // legacy INA226 binding and exact legacy unit, before DataStore metadata
+    // and one-shot HA discovery are created. Preserve custom units, labels,
+    // calibration coefficients, other bindings and all other analog inputs.
+    if (ANALOG_CFG_SLOTS > 8U && configDescriptors_ && analogSlots_ &&
+        analogSlots_[8].used &&
+        analogCfg_[8].binding.primaryPort == Profiles::Waveshare::IoLayout::PortIna226PowerMw &&
+        analogCfg_[8].sourceValue == VALUE_INVALID &&
+        strcmp(analogCfg_[8].unit, "mW") == 0) {
+        if (cfg.set(configDescriptors_->analog[8].unitVar, "W")) {
+            LOGI("INA226 a08 unit migrated from mW to W (MQTT/HA metadata)");
+        } else {
+            LOGW("Unable to persist INA226 a08 unit migration; data may have an obsolete unit");
+        }
+    }
+
     for (uint8_t i = 0; i < ANALOG_CFG_SLOTS; ++i) {
         analogCfg_[i].binding.primaryPort = normalizeConfiguredBindingPort(analogCfg_[i].binding.primaryPort);
         analogCfg_[i].binding.secondaryPort = normalizeConfiguredBindingPort(analogCfg_[i].binding.secondaryPort);
