@@ -4,7 +4,5 @@
     "locale": "fr",
     "version": 1
   },
-  "docs": {
-    "hmi/nextion_udp": {}
-  }
+  "docs": {}
 }
