@@ -65,6 +65,14 @@ bool HmiUdpServerModule::begin()
 void HmiUdpServerModule::tick(uint32_t nowMs)
 {
     if (!begin()) return;
+    // The RemoteDisplay periodically broadcasts Hello until paired.
+    // Wait passively on our already bound UDP port, with bounded idle work;
+    // after pairing poll normally for responsive buttons and OTA messages.
+    if (!displayOnline_) {
+        if (lastUnpairedListenMs_ != 0U &&
+            (uint32_t)(nowMs - lastUnpairedListenMs_) < UnpairedListenPeriodMs) return;
+        lastUnpairedListenMs_ = nowMs;
+    }
     readUdp_(nowMs);
     serviceReliableTx_(nowMs);
     const uint32_t offlineTimeout = displaySleeping_ ? SleepOfflineTimeoutMs : OfflineTimeoutMs;
