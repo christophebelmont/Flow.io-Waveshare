@@ -12,7 +12,7 @@ let remoteBootId = null;
 let pairedFlowioIp = '';
 let remoteAutoUploadStarted = false;
 
-// Only the Flow.io address authenticated by the RemoteDisplay UDP link may
+// Only the Flow.io address authenticated by the Remote Display UDP link may
 // trigger firmware upload via the cross-IP iframe bridge.
 function trustedFlowioParent() {
   if (!pairedFlowioIp || !/^\d{1,3}(?:\.\d{1,3}){3}$/.test(pairedFlowioIp)) return false;
@@ -41,7 +41,7 @@ function relayRemoteOta(phase, sent, total, error) {
     channel: flowioRelayChannel,
     mode: flowioOtaMode === "nextion" ? "nextion" : "firmware",
     phase,
-    // Older RemoteDisplay portals do not advertise this capability.
+    // Older Remote Display portals do not advertise this capability.
     // Flow.io can then use its one-time, no-CORS legacy migration route.
     auto_upload_v1: flowioOtaMode === "1",
     auto_pull_v1: flowioOtaMode === "1",
@@ -74,7 +74,7 @@ async function waitForRemoteOtaReboot(previousBootId, statusNode, button) {
       if (previousBootId !== null && Number.isSafeInteger(bootId) && bootId > 0
           && bootId !== previousBootId) {
         remoteBootId = bootId;
-        statusNode.textContent = "Redémarrage du RemoteDisplay confirmé.";
+        statusNode.textContent = "Redémarrage du Remote Display confirmé.";
         relayRemoteOta("complete");
         button.disabled = false;
         return;
@@ -85,7 +85,7 @@ async function waitForRemoteOtaReboot(previousBootId, statusNode, button) {
       clearTimeout(timeout);
     }
   }
-  statusNode.textContent = "Firmware accepté ; nouveau démarrage non confirmé. Vérifiez le RemoteDisplay.";
+  statusNode.textContent = "Firmware accepté ; nouveau démarrage non confirmé. Vérifiez le Remote Display.";
   relayRemoteOta("unverified");
   button.disabled = false;
 }
@@ -134,7 +134,7 @@ function applyBrand(meta) {
   const profile = String((meta && (meta.profile || meta.profile_name)) || "").toLowerCase();
   const product = String((meta && meta.product_name) || "");
   const isDisplay = product === "RemoteDisplay" || product === "Flow Connect Display" || profile.indexOf("flowconnectdisplay") >= 0 || profile.indexOf("flow_connect_display") >= 0;
-  const name = isDisplay ? "RemoteDisplay" : profile === "micronova" ? "Pellet" : "Flow";
+  const name = isDisplay ? "Remote Display" : profile === "micronova" ? "Pellet" : "Flow";
   const suffix = document.querySelector(".brand-io");
   $("brandName").textContent = name;
   if (suffix) suffix.textContent = isDisplay ? "" : ".io";
@@ -153,8 +153,8 @@ function applyCapabilities(meta) {
   ui.isDisplay = ui.product === "RemoteDisplay" || ui.product === "Flow Connect Display" ||
     profile.indexOf("flowconnectdisplay") >= 0 ||
     profile.indexOf("flow_connect_display") >= 0;
-  // Only the RemoteDisplay profile shows the Flow.io wave before its
-  // "RemoteDisplay" title; other profiles keep their current header.
+  // Only the Remote Display profile shows the Flow.io wave before its
+  // "Remote Display" title; other profiles keep their current header.
   $("brandLogo").classList.toggle("hidden", !ui.isDisplay);
   $("firmwareBox").classList.toggle("hidden", !ui.isDisplay);
   $("nextionFirmwareBox").classList.toggle("hidden", !ui.isDisplay);
@@ -396,7 +396,7 @@ async function loadAll() {
 
   if (flowioOtaEmbedded) {
     status(flowioOtaMode === "nextion"
-      ? "Mise à jour du Nextion relié au RemoteDisplay"
+      ? "Mise à jour du Nextion relié au Remote Display"
       : "Mise à jour du firmware distant");
     if ((flowioOtaMode === "1" || flowioOtaMode === "nextion") &&
         !trustedFlowioParent()) {
@@ -431,7 +431,7 @@ async function loadUdpTokenStatus() {
   try {
     const data = await json("/api/fcd/udp/token", { cache: "no-store" });
     $("udpTokenStatus").textContent = data.configured
-      ? "Token configuré. Le contenu enregistré n’est jamais renvoyé par le RemoteDisplay."
+      ? "Token configuré. Le contenu enregistré n’est jamais renvoyé par le Remote Display."
       : "Aucun token configuré. L’appairage est ouvert si Flow.io n’exige pas de token.";
   } catch (err) {
     $("udpTokenStatus").textContent = "État du token indisponible.";
@@ -445,7 +445,7 @@ async function saveUdpToken(clear = false) {
       "Saisissez un token de 1 à 32 caractères ASCII imprimables.";
     return;
   }
-  if (clear && !window.confirm("Effacer le token UDP du RemoteDisplay et redémarrer ?")) return;
+  if (clear && !window.confirm("Effacer le token UDP du Remote Display et redémarrer ?")) return;
   const save = $("udpTokenSave");
   const reset = $("udpTokenClear");
   save.disabled = true;
@@ -464,7 +464,7 @@ async function saveUdpToken(clear = false) {
     $("udpTokenShow").checked = false;
     $("udpTokenStatus").textContent = data.reboot_scheduled
       ? (clear ? "Token effacé." : "Token enregistré.") +
-        " Redémarrage du RemoteDisplay pour appliquer l’appairage UDP…"
+        " Redémarrage du Remote Display pour appliquer l’appairage UDP…"
       : "Token mis à jour.";
   } catch (err) {
     $("udpTokenStatus").textContent =
@@ -546,7 +546,7 @@ function uploadFirmwareFile(options) {
       if (reportToFlowio) {
         relayRemoteOta("accepted");
         if (options.extension === ".tft") {
-          // HTTP 202 comes only AFTER the RemoteDisplay's UART write succeeds.
+          // HTTP 202 comes only AFTER the Remote Display's UART write succeeds.
           // It does not reboot the remote ESP32. Do not poll its boot_id.
           relayRemoteOta("complete");
           button.disabled = false;
@@ -597,7 +597,7 @@ async function pullManifestFirmware(data) {
         !/^[0-9a-f]{64}$/.test(String(data.sha256 || ""))) {
       throw new Error("Métadonnées du firmware distant invalides");
     }
-    statusNode.textContent = "Le RemoteDisplay télécharge et écrit le firmware en flux…";
+    statusNode.textContent = "Le Remote Display télécharge et écrit le firmware en flux…";
     const response = await fetch("/api/system/firmware/pull", {
       method: "POST",
       cache: "no-store",
@@ -651,9 +651,9 @@ async function pullManifestFirmware(data) {
     }
     pending += decoder.decode();
     if (pending.trim()) consume(pending);
-    if (!accepted) throw new Error("Le RemoteDisplay n'a pas confirmé la validation du firmware");
+    if (!accepted) throw new Error("Le Remote Display n'a pas confirmé la validation du firmware");
     progress.value = 100;
-    statusNode.textContent = "Firmware SHA-256 validé ; redémarrage du RemoteDisplay…";
+    statusNode.textContent = "Firmware SHA-256 validé ; redémarrage du Remote Display…";
     relayRemoteOta("accepted");
     void waitForRemoteOtaReboot(bootId, statusNode, button);
   } catch (error) {
@@ -663,7 +663,7 @@ async function pullManifestFirmware(data) {
   }
 }
 
-// Manifest-selected Nextion update. The RemoteDisplay performs a first
+// Manifest-selected Nextion update. The Remote Display performs a first
 // streaming SHA-256 pass BEFORE programming the physical UART display. A
 // second GET feeds the existing whmi-wri/4096-byte ACK protocol. There is no
 // browser-local file, CORS requirement, or poll during the transfer.
@@ -754,7 +754,7 @@ async function pullManifestNextionFirmware(data) {
     if (!accepted) throw new Error("Nextion n'a pas confirmé la programmation UART");
     progress.value = 100;
     statusNode.textContent = "TFT écrit et acquitté par le Nextion ; vérifiez son redémarrage.";
-    // The Nextion, not the RemoteDisplay ESP32, reboots; no boot_id poll.
+    // The Nextion, not the Remote Display ESP32, reboots; no boot_id poll.
     relayRemoteOta("accepted");
     relayRemoteOta("complete");
     button.disabled = false;
