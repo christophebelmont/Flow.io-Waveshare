@@ -16237,7 +16237,15 @@
         const valueWrap = document.createElement('div');
         valueWrap.className = 'control-value-wrap';
 
-        if (doc && doc.widget === 'action' && doc.action) {
+        // This is a live status, not a configurable value. Display text only,
+        // with no input, dirty tracking, or per-field Apply control.
+        if (moduleName === 'hmi/nextion' && key === 'transport') {
+          const status = document.createElement('span');
+          status.className = 'control-value-readonly';
+          status.textContent = String(value == null ? 'none' : value);
+          status.setAttribute('aria-readonly', 'true');
+          valueWrap.appendChild(status);
+        } else if (doc && doc.widget === 'action' && doc.action) {
           valueWrap.appendChild(buildConfigAction(doc));
         } else if (doc && doc.widget === 'pool-driver') {
           const editor = buildPoolDriverEditor(value);
