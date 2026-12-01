@@ -1,8 +1,6 @@
 {
   "locale": "en",
   "translations": {
-    "cfgdocs.hmi.nextion_udp.enabled.help": "Utilise one Flow Connect Display distant via UDP a the place of Nextion local.",
-    "cfgdocs.hmi.nextion_udp.enabled.label": "Nextion UDP enabled",
     "cfgdocs.hmi.nextion_udp.token.help": "Token partage optionnel. Si renseigne, the Flow Connect Display doit envoyer the meme token sous forme CRC.",
     "cfgdocs.hmi.nextion_udp.token.label": "Token Nextion UDP"
   }
