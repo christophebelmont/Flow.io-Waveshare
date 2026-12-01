@@ -44,7 +44,7 @@ inline bool isHidden(const char* path)
 {
     if (!path) return false;
     for (const char* hidden : kHiddenBranches) {
-        if (pathHasPrefix(path, hidden)) return true;
+        if (hidden && pathHasPrefix(path, hidden)) return true;
     }
     return false;
 }
