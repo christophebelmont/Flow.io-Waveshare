@@ -4845,13 +4845,15 @@
       const manifestUrl = upgradeManifestState && upgradeManifestState.manifestUrl;
       const hasManifest = !!(manifest && typeof manifest === 'object');
       return upgradeComponentDefs
-        .filter((def) => def.key !== 'remote-display' || remoteNextionEnabled)
+        // Choosing UDP at boot does not mean that an ESP32 RemoteDisplay is
+        // connected. Do not offer its OTA component until the authenticated
+        // peer is online and has a usable IP address.
+        .filter((def) => def.key !== 'remote-display' || remoteDisplayReady())
         .map((def) => {
         if (def.key === 'remote-display') {
-          // Show the OTA component whenever the remote transport is enabled.
-          // Firmware details and the update action only appear for an
-          // authenticated, connected RemoteDisplay, never merely because
-          // the release manifest contains a matching ESP32 artifact.
+          // This row is present only for the authenticated, connected
+          // RemoteDisplay; a selected but offline UDP transport is not enough.
+          // A manifest artifact by itself must never make this row appear.
           const portalUrl = remoteDisplayReady() ? remoteDisplayOtaUrl(remoteNextionIp) : '';
           const latest = portalUrl ? verifiedRemoteFirmwareEntry(manifest, manifestUrl) : null;
           const current = portalUrl
