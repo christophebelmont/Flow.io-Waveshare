@@ -1,6 +1,6 @@
-# Configurer le token UDP du RemoteDisplay
+# Configurer le token UDP du Remote Display
 
-Le RemoteDisplay ESP32 possède une interface Web légère, disponible sur son
+Le Remote Display ESP32 possède une interface Web légère, disponible sur son
 adresse IP après connexion Wi-Fi, et dans son portail de configuration AP.
 Aucun serveur Web supplémentaire n'est créé.
 
@@ -11,7 +11,7 @@ Aucun serveur Web supplémentaire n'est créé.
 3. Le message indique uniquement si un token est **configuré** : sa valeur
    n'est jamais renvoyée par cette API et ne préremplit pas le champ.
 4. Saisir un nouveau token de **1 à 32 caractères ASCII imprimables** et
-   cliquer sur **Enregistrer le token**. Le RemoteDisplay le stocke dans la
+   cliquer sur **Enregistrer le token**. Le Remote Display le stocke dans la
    clé NVS de `fcd/udp/token` et programme son redémarrage après la réponse
    HTTP ; son prochain `Hello` UDP emploie la nouvelle valeur.
 5. Pour revenir au token vide, cliquer sur **Effacer le token** puis confirmer.
@@ -19,8 +19,8 @@ Aucun serveur Web supplémentaire n'est créé.
 
 Sur **Flow.io ESP32-S3**, le champ correspondant se trouve dans le
 ConfigStore : `hmi/nextion_udp/token`. Si Flow.io exige un token, saisir
-**exactement le même** sur RemoteDisplay (casse et espaces compris), sinon
-l'appairage UDP sera refusé. Un redémarrage du RemoteDisplay renégocie
+**exactement le même** sur Remote Display (casse et espaces compris), sinon
+l'appairage UDP sera refusé. Un redémarrage du Remote Display renégocie
 l'appairage ; Flow.io reste en écoute des annonces tardives sans scanner le
 réseau.
 
