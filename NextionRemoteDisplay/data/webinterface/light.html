@@ -32,6 +32,21 @@
       <label>Mot de passe<input id="wifiPass" type="password" autocomplete="off" /></label>
       <button id="wifiSave" type="button">Valider</button>
     </section>
+    <section class="box hidden" id="udpTokenBox">
+      <h2>Appairage Flow.io / Nextion UDP</h2>
+      <p class="token-help">Utilisez le même token que dans Flow.io, sous <strong>hmi/nextion_udp/token</strong>. Laissez-le vide sur les deux appareils pour un appairage sans token.</p>
+      <div id="udpTokenStatus" class="scan-status" role="status">Lecture de la configuration…</div>
+      <label for="udpToken">Token d'appairage Flow.io (32 caractères maximum)
+        <input id="udpToken" type="password" maxlength="32" autocomplete="new-password" spellcheck="false"
+               placeholder="Nouveau token (non affiché après sauvegarde)" />
+      </label>
+      <label class="token-reveal"><input id="udpTokenShow" type="checkbox" />Afficher pendant la saisie</label>
+      <p class="token-help">Le token actuel reste masqué. Pour le changer, saisissez-en un nouveau. Pour le supprimer, utilisez le bouton dédié. Le RemoteDisplay redémarre après enregistrement.</p>
+      <div class="actions token-actions">
+        <button id="udpTokenSave" type="button">Enregistrer le token</button>
+        <button class="secondary" id="udpTokenClear" type="button">Effacer le token</button>
+      </div>
+    </section>
     <section class="box hidden" id="firmwareBox">
       <h2>Mise à jour du firmware</h2>
       <p>Choisissez le fichier firmware .bin prévu pour Flow Connect Display. Gardez l’écran et l’ESP alimentés pendant le transfert.</p>
