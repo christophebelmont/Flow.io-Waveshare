@@ -2451,6 +2451,34 @@ struct WaveshareDashboardRuntimeValue : DataValuePresentation {
 };
 
 constexpr uint8_t kWaveshareDashboardSensorSlotCount = 10U;
+constexpr size_t kWebDashboardMaxSensorSelections = 32U;
+constexpr const char* kWebSensorSelectionNvsKey = "hmiwbsns";
+
+// The independent Web selection is a compact comma-separated list of RuntimeUiIds.
+// '-' denotes a deliberately empty list; a missing NVS key triggers a one-time TFT copy.
+bool webParseSensorSelection_(const char* csv, RuntimeUiId* ids, size_t capacity, size_t& count)
+{
+    count = 0U;
+    if (!csv || !ids || capacity == 0U) return false;
+    if (csv[0] == '\0' || strcmp(csv, "-") == 0) return true;
+    const char* cursor = csv;
+    while (*cursor != '\0') {
+        char* end = nullptr;
+        const unsigned long parsed = strtoul(cursor, &end, 10);
+        if (!end || end == cursor || parsed == 0UL || parsed > 65535UL ||
+            (*end != ',' && *end != '\0') || count >= capacity) return false;
+        const RuntimeUiId id = (RuntimeUiId)parsed;
+        for (size_t i = 0U; i < count; ++i) {
+            if (ids[i] == id) return false;
+        }
+        ids[count++] = id;
+        if (*end == '\0') break;
+        cursor = end + 1;
+        if (*cursor == '\0') return false;
+    }
+    return true;
+}
+
 constexpr uint8_t kWaveshareAlarmDashboardSlotCount = 8U;
 constexpr uint8_t kWaveshareDashboardDefaultEnabledSlots = 8U;
 constexpr RuntimeUiId kWaveshareDashboardDefaultRuntimeUiIds[kWaveshareDashboardSensorSlotCount] = {
@@ -3855,12 +3883,28 @@ void sendWaveshareDashboardSlotsResponse_(AsyncResponseStream& response,
                                          ConfigStore* cfgStore,
                                          const AlarmService* alarmSvc,
                                          const IOServiceV2* ioSvc,
-                                        const PoolConfigurationService* poolCfgSvc)
+                                         const PoolConfigurationService* poolCfgSvc,
+                                         const char* webSelectionCsv)
 {
+    RuntimeUiId selected[kWebDashboardMaxSensorSelections] = {};
+    size_t selectedCount = 0U;
+    if (!webParseSensorSelection_(webSelectionCsv, selected,
+                                  kWebDashboardMaxSensorSelections, selectedCount)) return;
     WaveshareRuntimeContext ctx{};
-    for (uint8_t i = 0U; i < kWaveshareDashboardSensorSlotCount; ++i) {
+    for (size_t i = 0U; i < selectedCount; ++i) {
         WaveshareDashboardSlotConfig slot{};
-        waveshareLoadDashboardSlotConfig_(cfgStore, i, slot);
+        slot.enabled = true;
+        slot.runtimeUiId = selected[i];
+        slot.colorId = (uint8_t)(i % (sizeof(kWaveshareDashboardColorHex) / sizeof(kWaveshareDashboardColorHex[0])));
+        // Preserve the familiar labels and colours for the original TFT defaults.
+        // Never consult live TFT slot settings after the Web selection was cloned.
+        for (uint8_t legacy = 0U; legacy < kWaveshareDashboardSensorSlotCount; ++legacy) {
+            if (kWaveshareDashboardDefaultRuntimeUiIds[legacy] == slot.runtimeUiId) {
+                snprintf(slot.label, sizeof(slot.label), "%s", kWaveshareDashboardDefaultLabels[legacy]);
+                slot.colorId = kWaveshareDashboardDefaultColorIds[legacy];
+                break;
+            }
+        }
 
         char label[32] = {0};
         snprintf(label, sizeof(label), "%s", slot.label);
@@ -5394,6 +5438,14 @@ void WebInterfaceModule::init(ConfigStore& cfg, ServiceRegistry& services)
 {
     WebMemoryDiagnostics::sample("init_enter");
     cfgStore_ = &cfg;
+    webSensorSelectionVar_.nvsKey = kWebSensorSelectionNvsKey;
+    webSensorSelectionVar_.jsonName = "runtime_ui_ids";
+    webSensorSelectionVar_.moduleName = "hmi/web/sondes";
+    webSensorSelectionVar_.type = ConfigType::CharArray;
+    webSensorSelectionVar_.value = webSensorSelection_;
+    webSensorSelectionVar_.persistence = ConfigPersistence::Persistent;
+    webSensorSelectionVar_.size = sizeof(webSensorSelection_);
+    cfg.registerVar(webSensorSelectionVar_);
 
     services_ = &services;
     logHub_ = services.get<LogHubService>(ServiceId::LogHub);
@@ -5445,6 +5497,40 @@ void WebInterfaceModule::init(ConfigStore& cfg, ServiceRegistry& services)
 
     WebMemoryDiagnostics::sample("init_ready");
     LOGI("WebInterface local runtime deferred (server deferred)");
+}
+
+bool WebInterfaceModule::ensureWebSensorSelection_()
+{
+    if (!cfgStore_) return false;
+    bool stored = false;
+    if (!cfgStore_->persistentKeyExists(kWebSensorSelectionNvsKey, stored)) return false;
+    if (stored) return true;
+
+    // First use only: copy the enabled TFT slots in their configured order.
+    // The Web selection is persisted independently and never synchronises back to TFT.
+    RuntimeUiId selected[kWaveshareDashboardSensorSlotCount] = {};
+    size_t count = 0U;
+    char csv[sizeof(webSensorSelection_)] = {};
+    size_t used = 0U;
+    for (uint8_t i = 0U; i < kWaveshareDashboardSensorSlotCount; ++i) {
+        WaveshareDashboardSlotConfig slot{};
+        waveshareLoadDashboardSlotConfig_(cfgStore_, i, slot);
+        if (!slot.enabled || slot.runtimeUiId == 0U) continue;
+        bool duplicate = false;
+        for (size_t j = 0U; j < count; ++j) {
+            if (selected[j] == slot.runtimeUiId) { duplicate = true; break; }
+        }
+        if (duplicate) continue;
+        const int written = snprintf(csv + used, sizeof(csv) - used,
+                                     "%s%u", count ? "," : "", (unsigned)slot.runtimeUiId);
+        if (written <= 0 || (size_t)written >= sizeof(csv) - used) return false;
+        used += (size_t)written;
+        selected[count++] = slot.runtimeUiId;
+    }
+    if (!count) snprintf(csv, sizeof(csv), "-");
+    if (!cfgStore_->set(webSensorSelectionVar_, csv)) return false;
+    LOGI("Web sensor selection initialized from TFT entries=%u", (unsigned)count);
+    return true;
 }
 
 void WebInterfaceModule::onStart(ConfigStore&, ServiceRegistry&)
@@ -8068,9 +8154,84 @@ void WebInterfaceModule::startServer_()
         request->send(response);
     });
 
+    server_.on("/api/runtime/web_sondes", HTTP_GET, [this](AsyncWebServerRequest* request) {
+        HttpLatencyScope latency(request, "/api/runtime/web_sondes");
+        if (!ensureWebSensorSelection_()) {
+            request->send(503, "application/json", "{\"ok\":false,\"err\":{\"code\":\"WebSensorConfigUnavailable\"}}");
+            return;
+        }
+        RuntimeUiId selected[kWebDashboardMaxSensorSelections] = {};
+        size_t count = 0U;
+        if (!webParseSensorSelection_(webSensorSelection_, selected, kWebDashboardMaxSensorSelections, count)) {
+            request->send(500, "application/json", "{\"ok\":false,\"err\":{\"code\":\"WebSensorConfigInvalid\"}}");
+            return;
+        }
+        AsyncResponseStream* response = request->beginResponseStream("application/json");
+        addNoCacheHeaders_(response);
+        response->print("{\"ok\":true,\"max\":");
+        response->print((unsigned)kWebDashboardMaxSensorSelections);
+        response->print(",\"ids\":[");
+        for (size_t i = 0U; i < count; ++i) {
+            if (i) response->print(',');
+            response->print((unsigned)selected[i]);
+        }
+        response->print("]}");
+        request->send(response);
+    });
+
+    server_.on("/api/runtime/web_sondes", HTTP_POST, [this](AsyncWebServerRequest* request) {
+        HttpLatencyScope latency(request, "/api/runtime/web_sondes");
+        if (!cfgStore_) {
+            request->send(503, "application/json", "{\"ok\":false,\"err\":{\"code\":\"NotReady\"}}");
+            return;
+        }
+        char requested[sizeof(webSensorSelection_)] = {};
+        if (!copyRequestParamValue_(request, "ids", true, requested, sizeof(requested), "")) {
+            request->send(400, "application/json", "{\"ok\":false,\"err\":{\"code\":\"MissingIds\"}}");
+            return;
+        }
+        RuntimeUiId selected[kWebDashboardMaxSensorSelections] = {};
+        size_t count = 0U;
+        if (!webParseSensorSelection_(requested, selected, kWebDashboardMaxSensorSelections, count)) {
+            request->send(400, "application/json", "{\"ok\":false,\"err\":{\"code\":\"InvalidSensorSelection\"}}");
+            return;
+        }
+        // Only known runtime measurement IDs can be saved through this endpoint.
+        for (size_t i = 0U; i < count; ++i) {
+            if (!findRuntimeUiManifestItem(selected[i])) {
+                request->send(400, "application/json", "{\"ok\":false,\"err\":{\"code\":\"UnknownSensorId\"}}");
+                return;
+            }
+        }
+        char normalized[sizeof(webSensorSelection_)] = {};
+        size_t used = 0U;
+        if (!count) snprintf(normalized, sizeof(normalized), "-");
+        for (size_t i = 0U; i < count; ++i) {
+            const int written = snprintf(normalized + used, sizeof(normalized) - used,
+                                         "%s%u", i ? "," : "", (unsigned)selected[i]);
+            if (written <= 0 || (size_t)written >= sizeof(normalized) - used) {
+                request->send(400, "application/json", "{\"ok\":false,\"err\":{\"code\":\"SelectionTooLong\"}}");
+                return;
+            }
+            used += (size_t)written;
+        }
+        if (!cfgStore_->set(webSensorSelectionVar_, normalized)) {
+            request->send(500, "application/json", "{\"ok\":false,\"err\":{\"code\":\"SaveFailed\"}}");
+            return;
+        }
+        Actor actor{};
+        resolveRequestActor_(request, actor);
+        emitConfigActivity_("Sondes Web", "hmi/web/sondes", (uint16_t)count, actor);
+        request->send(200, "application/json", "{\"ok\":true}");
+    });
+
     server_.on("/api/runtime/dashboard_slots", HTTP_GET, [this](AsyncWebServerRequest* request) {
         HttpLatencyScope latency(request, "/api/runtime/dashboard_slots");
         LOGD("runtime.call route=/api/runtime/dashboard_slots");
+        if (!ensureWebSensorSelection_()) {
+            request->send(503, "application/json", "{\"ok\":false,\"err\":{\"code\":\"WebSensorConfigUnavailable\"}}");
+            return;
+        }
         AsyncResponseStream* response = request->beginResponseStream("application/json");
         addNoCacheHeaders_(response);
         response->print("{\"ok\":true,\"slots\":[");
@@ -8080,7 +8241,7 @@ void WebInterfaceModule::startServer_()
         }
         {
             const AlarmService* alarmSvc = services_ ? services_->get<AlarmService>(ServiceId::Alarm) : nullptr;
-            sendWaveshareDashboardSlotsResponse_(*response, first, dataStore_, cfgStore_, alarmSvc, ioSvc_, services_ ? services_->get<PoolConfigurationService>(ServiceId::PoolConfiguration) : nullptr);
+            sendWaveshareDashboardSlotsResponse_(*response, first, dataStore_, cfgStore_, alarmSvc, ioSvc_, services_ ? services_->get<PoolConfigurationService>(ServiceId::PoolConfiguration) : nullptr, webSensorSelection_);
         }
         response->print("],\"alarm_slots\":[");
         bool firstAlarmSlot = true;
