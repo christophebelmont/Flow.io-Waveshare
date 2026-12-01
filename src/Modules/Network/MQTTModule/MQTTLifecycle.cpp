@@ -124,10 +124,12 @@ void MQTTModule::setState_(MQTTState s)
         remotePublishedConnected_[0] = '\0';
         remotePublishedFirmware_[0] = '\0';
         remotePublishedNextionVersion_[0] = '\0';
+        hmiPublishedTransport_[0] = '\0';
         remotePendingIp_[0] = '\0';
         remotePendingConnected_[0] = '\0';
         remotePendingFirmware_[0] = '\0';
         remotePendingNextionVersion_[0] = '\0';
+        hmiPendingTransport_[0] = '\0';
     }
     state_ = s;
     stateTs_ = millis();
@@ -573,7 +575,9 @@ void MQTTModule::onStart(ConfigStore&, ServiceRegistry& services)
         !addRuntimePublisher("rt/remotedisplay/firmware_version", kRemotePollMs, 1, true,
                              &MQTTModule::buildRemoteDisplayFirmware_, true, true) ||
         !addRuntimePublisher("rt/remotedisplay/nextion_version", kRemotePollMs, 1, true,
-                             &MQTTModule::buildRemoteDisplayNextionVersion_, true, true)) {
+                             &MQTTModule::buildRemoteDisplayNextionVersion_, true, true) ||
+        !addRuntimePublisher("rt/nextion/transport", kRemotePollMs, 1, true,
+                             &MQTTModule::buildHmiTransport_, true, true)) {
         LOGW("RemoteDisplay MQTT runtime publisher registration incomplete");
     }
     if (!txStorage_) return;
