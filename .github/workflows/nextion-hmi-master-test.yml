@@ -60,6 +60,8 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: python -m compileall -q nextion/scripts/hmi_reference.py nextion/scripts/hmi_reference_preview.py
       - run: python nextion/scripts/test_hmi_reference_policy.py
+      - run: python scripts/tests/test_manifest_stability.py
+      - run: python scripts/tests/test_export_binaries.py
 
   hmi-roundtrip:
     runs-on: ubuntu-latest

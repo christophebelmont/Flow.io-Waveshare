@@ -27,8 +27,9 @@ class GitHubPublicationTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.base = Path(self.temp.name)
-        self.root = self.base / "Flow.io-Waveshare"
-        self.root.mkdir()
+        self.root = self.base / getattr(self, "repository_relative_path",
+                                        "Flow.io-Waveshare")
+        self.root.mkdir(parents=True)
         # Real RemoteDisplay branch ignores all binary outputs by default.
         (self.root / ".gitignore").write_text("binary/\n.pio/\n", encoding="utf-8")
         self.remote = self.base / "origin.git"
@@ -60,9 +61,11 @@ class GitHubPublicationTests(unittest.TestCase):
         git(self.root, "remote", "add", "origin", str(self.remote))
         git(self.root, "push", "-u", "origin", "dev")
         self.real_github_origin = pub._github_origin
+        self.real_can_publish = pub._can_publish
         self.patches = [
             mock.patch.object(pub, "_is_ci", return_value=False),
             mock.patch.object(pub, "_github_origin", return_value=True),
+            mock.patch.object(pub, "_can_publish", return_value=True),
         ]
         for p in self.patches:
             p.start()
@@ -98,6 +101,249 @@ class GitHubPublicationTests(unittest.TestCase):
         (source / "pageHome.nx").write_text("on pageHome.load:\n", encoding="utf-8")
         tracking.write(self.root, model)
         self._write_tfts(b"NEW-NATIVE-TFT" * 1000)
+
+    def test_read_only_clone_preserves_worktree_and_index(self):
+        self._change_checked_files()
+        firmware = self.root / "src/firmware.cpp"
+        firmware.write_text("// staged unrelated change\\n", encoding="utf-8")
+        git(self.root, "add", "src/firmware.cpp")
+        head = git(self.root, "rev-parse", "HEAD")
+        staged = git(self.root, "diff", "--cached", "--name-only")
+        state = git(self.root, "status", "--porcelain", "--untracked-files=all")
+        with mock.patch.object(pub, "_can_publish", return_value=False) as probe:
+            with mock.patch.object(pub, "_git", wraps=pub._git) as calls:
+                self.assertIsNone(pub.publish(self.root))
+                self.assertFalse(any(call.args[1] in ("add", "commit", "push")
+                                     for call in calls.call_args_list))
+            probe.assert_called_once()
+        self.assertEqual(git(self.root, "rev-parse", "HEAD"), head)
+        self.assertEqual(git(self.root, "diff", "--cached", "--name-only"), staged)
+        self.assertEqual(git(self.root, "status", "--porcelain", "--untracked-files=all"), state)
+
+    def test_clean_clone_never_probes_network(self):
+        # The baseline has ignored binary release copies, but no tracked changes.
+        # Publish once, then ensure the next no-op needs no permission check.
+        pub.publish(self.root)
+        with mock.patch.object(pub, "_can_publish", side_effect=AssertionError("network probe")):
+            self.assertIsNone(pub.publish(self.root))
+
+    def test_pending_local_commit_read_only_is_not_rewritten(self):
+        self._change_checked_files()
+        paths = pub._artifact_paths("7.0.0")
+        git(self.root, "add", "-A", "--", *[x for x in paths if not x.startswith("binary/")])
+        git(self.root, "add", "-f", "-A", "--", *[x for x in paths if x.startswith("binary/")])
+        git(self.root, "commit", "-m", "local HMI work")
+        head = git(self.root, "rev-parse", "HEAD")
+        remote = git(self.root, "rev-parse", "origin/dev")
+        with mock.patch.object(pub, "_can_publish", return_value=False):
+            self.assertIsNone(pub.publish(self.root))
+        self.assertEqual(git(self.root, "rev-parse", "HEAD"), head)
+        self.assertEqual(git(self.root, "rev-parse", "origin/dev"), remote)
+
+    def test_preflight_is_noninteractive_and_never_creates_remote_ref(self):
+        with mock.patch.object(pub, "_can_publish", side_effect=self.real_can_publish):
+            self.assertTrue(pub._can_publish(self.root, "dev"))
+        self.assertFalse(git(self.root, "ls-remote", "--heads", "origin",
+                            "flowio-nextion-write-check-*"))
+
+    def test_failed_preflight_is_a_read_only_skip(self):
+        self._change_checked_files()
+        before = git(self.root, "rev-parse", "HEAD")
+        denied = subprocess.CompletedProcess(args=["git"], returncode=128,
+                                            stdout="", stderr="Authentication failed")
+        with mock.patch.object(pub, "_can_publish", side_effect=self.real_can_publish):
+            with mock.patch.object(pub.subprocess, "run", return_value=denied) as run:
+                with mock.patch.object(pub, "_git", return_value="abcdef123456"):
+                    self.assertFalse(pub._can_publish(self.root, "dev"))
+                cmd = run.call_args.args[0]
+                self.assertIn("--dry-run", cmd)
+                self.assertIn("--porcelain", cmd)
+                self.assertIn("HEAD:refs/heads/flowio-nextion-write-check-abcdef123456", cmd)
+                self.assertEqual(run.call_args.kwargs["env"]["GIT_TERMINAL_PROMPT"], "0")
+                self.assertEqual(run.call_args.kwargs["env"]["GCM_INTERACTIVE"], "never")
+        self.assertEqual(git(self.root, "rev-parse", "HEAD"), before)
+
+    def test_preflight_timeout_does_not_block_local_build(self):
+        self._change_checked_files()
+        with mock.patch.object(pub, "_can_publish", side_effect=self.real_can_publish):
+            with mock.patch.object(pub, "_git", return_value="abcdef123456"):
+                with mock.patch.object(pub.subprocess, "run",
+                                       side_effect=subprocess.TimeoutExpired("git", 15)):
+                    self.assertFalse(pub._can_publish(self.root, "dev"))
+
+    def test_esp32_only_manifest_update_never_creates_nextion_commit(self):
+        pub.publish(self.root)
+        prior_head = git(self.root, "rev-parse", "HEAD")
+        manifest = self.root / "binary/manifest.json"
+        payload = json.loads(manifest.read_text(encoding="utf-8"))
+        payload["generated_at"] = "2026-12-01T10:00:00+00:00"
+        payload["artifacts"]["flowios3"] = [{
+            "path": "flowios3-2026.11.1.bin", "sha256": "new-esp32-hash",
+            "build_date": "2026-12-01T10:00:00+00:00",
+        }]
+        manifest.write_text(json.dumps(payload), encoding="utf-8")
+        with mock.patch.object(pub, "_can_publish",
+                               side_effect=AssertionError("unexpected network probe")):
+            self.assertIsNone(pub.publish(self.root))
+        self.assertEqual(git(self.root, "rev-parse", "HEAD"), prior_head)
+        self.assertIn("binary/manifest.json", git(
+            self.root, "status", "--short", "--", "binary/manifest.json"))
+
+    def test_esp32_only_pending_commit_is_never_republished(self):
+        pub.publish(self.root)
+        remote_head = git(self.root, "rev-parse", "origin/dev")
+        manifest = self.root / "binary/manifest.json"
+        payload = json.loads(manifest.read_text(encoding="utf-8"))
+        payload["artifacts"]["spiffs"] = [{
+            "path": "flowios3-spiffs-2026.11.1.bin",
+            "sha256": "changed-local-spiffs",
+        }]
+        manifest.write_text(json.dumps(payload), encoding="utf-8")
+        git(self.root, "add", "-f", "--", "binary/manifest.json")
+        git(self.root, "commit", "-m", "local ESP32 manifest only")
+        local_head = git(self.root, "rev-parse", "HEAD")
+        with mock.patch.object(pub, "_can_publish",
+                               side_effect=AssertionError("unexpected network probe")):
+            self.assertIsNone(pub.publish(self.root))
+        self.assertEqual(git(self.root, "rev-parse", "HEAD"), local_head)
+        self.assertEqual(git(self.root, "rev-parse", "origin/dev"), remote_head)
+
+    def test_nextion_manifest_date_only_does_not_trigger_commit(self):
+        pub.publish(self.root)
+        head = git(self.root, "rev-parse", "HEAD")
+        manifest = self.root / "binary/manifest.json"
+        payload = json.loads(manifest.read_text(encoding="utf-8"))
+        payload["generated_at"] = "2026-12-01T11:00:00+00:00"
+        payload["artifacts"]["nextion"][0]["build_date"] = "2026-12-01T11:00:00+00:00"
+        manifest.write_text(json.dumps(payload), encoding="utf-8")
+        with mock.patch.object(pub, "_can_publish",
+                               side_effect=AssertionError("unexpected network probe")):
+            self.assertIsNone(pub.publish(self.root))
+        self.assertEqual(git(self.root, "rev-parse", "HEAD"), head)
+
+    def test_nextion_manifest_hash_change_is_detected(self):
+        pub.publish(self.root)
+        manifest = self.root / "binary/manifest.json"
+        payload = json.loads(manifest.read_text(encoding="utf-8"))
+        payload["artifacts"]["nextion"][0]["sha256"] = "different-nextion"
+        manifest.write_text(json.dumps(payload), encoding="utf-8")
+        self.assertTrue(pub._unpublished_nextion_changes(
+            self.root, "dev", pub._artifact_paths("7.0.0"), "7.0.0"))
+
+    def test_remote_only_nextion_commit_does_not_trigger_a_push(self):
+        pub.publish(self.root)
+        remote_clone = self.base / "remote-writer"
+        git(self.base, "clone", "--branch", "dev", str(self.remote), str(remote_clone))
+        git(remote_clone, "config", "user.name", "Remote writer")
+        git(remote_clone, "config", "user.email", "remote@example.invalid")
+        hmi = tracking.hmi_path(remote_clone, pub.HMI_MODELS[0])
+        hmi.write_bytes(hmi.read_bytes() + b"REMOTE_ONLY")
+        git(remote_clone, "add", "-A")
+        git(remote_clone, "commit", "-m", "remote Nextion HMI update")
+        git(remote_clone, "push", "origin", "dev")
+        git(self.root, "fetch", "origin", "dev")
+        local_head = git(self.root, "rev-parse", "HEAD")
+        with mock.patch.object(pub, "_can_publish",
+                               side_effect=AssertionError("unexpected network probe")):
+            self.assertIsNone(pub.publish(self.root))
+        self.assertEqual(git(self.root, "rev-parse", "HEAD"), local_head)
+
+    def test_remote_only_manifest_change_does_not_trigger_a_push(self):
+        pub.publish(self.root)
+        remote_clone = self.base / "remote-writer"
+        git(self.base, "clone", "--branch", "dev", str(self.remote), str(remote_clone))
+        git(remote_clone, "config", "user.name", "Remote writer")
+        git(remote_clone, "config", "user.email", "remote@example.invalid")
+        manifest = remote_clone / "binary/manifest.json"
+        payload = json.loads(manifest.read_text(encoding="utf-8"))
+        payload["artifacts"]["nextion"][0]["sha256"] = "remote-only-hash"
+        manifest.write_text(json.dumps(payload), encoding="utf-8")
+        git(remote_clone, "add", "-f", "binary/manifest.json")
+        git(remote_clone, "commit", "-m", "remote-only Nextion manifest update")
+        git(remote_clone, "push", "origin", "dev")
+        git(self.root, "fetch", "origin", "dev")
+        with mock.patch.object(pub, "_can_publish",
+                               side_effect=AssertionError("unexpected network probe")):
+            self.assertIsNone(pub.publish(self.root))
+
+    def test_stress_300_irrelevant_manifest_rewrites(self):
+        import copy
+        import random
+
+        pub.publish(self.root)
+        source = self.root / "binary/manifest.json"
+        original = json.loads(source.read_text(encoding="utf-8"))
+        baseline = git(self.root, "rev-parse", "HEAD")
+        rng = random.Random(20261201)
+        paths = pub._artifact_paths("7.0.0")
+        for i in range(300):
+            changed = copy.deepcopy(original)
+            changed["generated_at"] = "2026-12-01T%02d:%02d:00+00:00" % (i % 24, i % 60)
+            changed["release"] = "2026.%02d.%02d" % (1 + i % 12, 1 + i % 28)
+            changed["artifacts"]["flowios3"] = [{
+                "path": "flowios3-2026.11.1.bin", "sha256": str(rng.getrandbits(256)),
+                "build_date": str(i),
+            }]
+            changed["artifacts"]["spiffs"] = [{
+                "path": "flowios3-spiffs-2026.11.1.bin",
+                "sha256": str(rng.getrandbits(256)),
+            }]
+            changed["artifacts"]["nextion"][0]["build_date"] = str(i)
+            changed["artifacts"]["nextion"].append({
+                "version": "6.0.0", "sha256": str(rng.getrandbits(128)),
+            })
+            rng.shuffle(changed["artifacts"]["nextion"])
+            source.write_text(json.dumps(changed), encoding="utf-8")
+            with self.subTest(case=i):
+                self.assertFalse(pub._unpublished_nextion_changes(
+                    self.root, "dev", paths, "7.0.0"))
+        with mock.patch.object(pub, "_can_publish",
+                               side_effect=AssertionError("unexpected network probe")):
+            self.assertIsNone(pub.publish(self.root))
+        self.assertEqual(git(self.root, "rev-parse", "HEAD"), baseline)
+
+    def test_hmi_edit_does_not_accidentally_publish_esp32_manifest(self):
+        pub.publish(self.root)
+        remote_manifest = git(self.root, "show", "origin/dev:binary/manifest.json")
+        hmi = tracking.hmi_path(self.root, pub.HMI_MODELS[0])
+        hmi.write_bytes(hmi.read_bytes() + b"VALID_EDITOR_CHANGE")
+        tracking.write(self.root, pub.HMI_MODELS[0])
+        local_manifest = self.root / "binary/manifest.json"
+        payload = json.loads(local_manifest.read_text(encoding="utf-8"))
+        payload["artifacts"]["flowios3"] = [{
+            "path": "flowios3-2026.11.1.bin", "sha256": "another-esp32-hash",
+        }]
+        local_manifest.write_text(json.dumps(payload), encoding="utf-8")
+        self.assertTrue(pub.publish(self.root))
+        files = git(self.root, "show", "--format=", "--name-only", "HEAD")
+        self.assertNotIn("binary/manifest.json", files)
+        self.assertIn("FlowIO_Nextion_", files)
+        self.assertEqual(git(self.root, "show", "origin/dev:binary/manifest.json"),
+                         remote_manifest)
+        self.assertIn("binary/manifest.json", git(
+            self.root, "status", "--short", "--", "binary/manifest.json"))
+        # The second run must not publish the ESP32-only manifest change.
+        with mock.patch.object(pub, "_can_publish",
+                               side_effect=AssertionError("unexpected network probe")):
+            self.assertIsNone(pub.publish(self.root))
+
+    def test_mixed_nextion_and_esp32_manifest_blocks_unsafe_auto_commit(self):
+        pub.publish(self.root)
+        self._change_checked_files()
+        manifest = self.root / "binary/manifest.json"
+        payload = json.loads(manifest.read_text(encoding="utf-8"))
+        payload["artifacts"]["flowios3"] = [{
+            "path": "flowios3-2026.11.1.bin", "sha256": "unpublished-esp32-hash",
+        }]
+        manifest.write_text(json.dumps(payload), encoding="utf-8")
+        head = git(self.root, "rev-parse", "HEAD")
+        status = git(self.root, "status", "--porcelain", "--untracked-files=all")
+        with mock.patch.object(pub, "_git", wraps=pub._git) as calls:
+            self.assertIsNone(pub.publish(self.root))
+            self.assertFalse(any(call.args[1] in ("add", "commit", "push")
+                                 for call in calls.call_args_list))
+        self.assertEqual(git(self.root, "rev-parse", "HEAD"), head)
+        self.assertEqual(git(self.root, "status", "--porcelain", "--untracked-files=all"), status)
 
     def test_only_checked_nextion_files_are_pushed(self):
         self._change_checked_files()
@@ -200,6 +446,13 @@ class GitHubPublicationTests(unittest.TestCase):
         self.assertEqual(git(self.root, "log", "-1", "--format=%s"),
                          "initial baseline")
 
+    def test_nested_directory_cannot_publish_from_parent_repository(self):
+        nested = self.root / "some-other-project"
+        nested.mkdir()
+        with mock.patch.object(pub, "_verify", return_value=None):
+            with self.assertRaisesRegex(pub.PublicationError, "dépôt Git inattendu"):
+                pub.publish(nested)
+
     def test_wrong_origin_rejected_without_commit(self):
         self._change_checked_files()
         with mock.patch.object(pub, "_github_origin", return_value=False):
@@ -256,6 +509,31 @@ class GitHubPublicationTests(unittest.TestCase):
             pub.publish(self.root)
         self.assertEqual(git(self.root, "rev-parse", "HEAD"), head)
         self.assertEqual(git(self.root, "status", "--porcelain"), status)
+
+
+class MacOSPathSimulationTests(GitHubPublicationTests):
+    """Repeat the real Git tests in a macOS-style path with spaces/Unicode.
+
+    These tests run on Linux, Windows and native macOS CI. They emulate
+    macOS path conventions on non-Mac hosts; only a macOS runner can prove
+    the OS's native behavior.
+    """
+    repository_relative_path = (
+        "Users/steph/Library/Application Support/"
+        "Études Nextion/Flow.io-Waveshare"
+    )
+
+    def test_macos_runner_ci_never_publishes(self):
+        self._change_checked_files()
+        head = git(self.root, "rev-parse", "HEAD")
+        staged = git(self.root, "diff", "--cached", "--name-only")
+        with mock.patch.object(pub, "_is_ci", return_value=True):
+            with mock.patch.object(pub, "_git",
+                                   side_effect=AssertionError("unexpected Git call")):
+                self.assertIsNone(pub.publish(self.root))
+        self.assertEqual(git(self.root, "rev-parse", "HEAD"), head)
+        self.assertEqual(git(self.root, "diff", "--cached", "--name-only"), staged)
+
 
 
 if __name__ == "__main__":

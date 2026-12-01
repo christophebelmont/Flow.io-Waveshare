@@ -152,6 +152,143 @@ def _verify(root: Path, version: str) -> None:
                 "Aucun push n'a été tenté.")
 
 
+def _can_publish(root: Path, branch: str) -> bool:
+    """Best-effort, non-interactive write preflight, without changing any refs.
+
+    A dry-run is not a permission guarantee: branch protection and races can
+    still reject the real push, which must continue to report a hard failure.
+    """
+    head = _git(root, "rev-parse", "--short=12", "HEAD")
+    probe_ref = f"refs/heads/flowio-nextion-write-check-{head}"
+    env = os.environ.copy()
+    env.update(GIT_TERMINAL_PROMPT="0", GCM_INTERACTIVE="never",
+               SSH_ASKPASS_REQUIRE="never")
+    # SSH must not display a passphrase or host-confirmation prompt.
+    # Preserve a custom GIT_SSH_COMMAND, if supplied by the user.
+    if "GIT_SSH_COMMAND" not in env:
+        env["GIT_SSH_COMMAND"] = "ssh -o BatchMode=yes -o StrictHostKeyChecking=yes"
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(root), "-c", "credential.interactive=never",
+             "push", "--dry-run", "--porcelain", "origin",
+             f"HEAD:{probe_ref}"],
+            env=env, text=True, capture_output=True, check=False,
+            timeout=15)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        print("[NEXTION GitHub] Mode local : droits de publication non confirmés "
+              f"({type(error).__name__}). Aucun commit ni push automatique.",
+              flush=True)
+        return False
+    if result.returncode:
+        # A clone of a public repository is usually read-only. Network failure
+        # and missing credentials are equally non-fatal for local compilation.
+        print("[NEXTION GitHub] Mode local (lecture seule/hors ligne) : "
+              "pré-vérification du push refusée. Aucun commit ni push. "
+              f"{_redact(result.stderr.strip() or result.stdout.strip())}",
+              flush=True)
+        return False
+    print("[NEXTION GitHub] Vérification non interactive des droits : OK "
+          "(push réel toujours contrôlé).", flush=True)
+    return True
+
+
+def _manifest_nextion_entries(raw: str, version: str) -> list[dict] | None:
+    """Compare only Nextion payload, excluding ESP32/SPiFFS and timestamps."""
+    try:
+        entries = json.loads(raw)["artifacts"]["nextion"]
+        if not isinstance(entries, list):
+            return None
+        identity_fields = ("version", "display_compatibility", "path",
+                           "sha256", "size", "target", "kind", "route")
+        return sorted(
+            ({field: entry.get(field) for field in identity_fields}
+             for entry in entries if entry.get("version") == version),
+            key=lambda entry: (entry.get("display_compatibility") or "",
+                               entry.get("path") or ""),
+        )
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
+def _manifest_other_entries(raw: str, version: str) -> dict | None:
+    """Identify unrelated releases without time-only manifest fields."""
+    try:
+        catalog = json.loads(raw)["artifacts"]
+        if not isinstance(catalog, dict):
+            return None
+        return {
+            "other_categories": {name: entries for name, entries in catalog.items()
+                                 if name != "nextion"},
+            "other_nextion_versions": [
+                entry for entry in catalog["nextion"]
+                if entry.get("version") != version
+            ],
+        }
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
+def _git_manifest_entries(root: Path, ref: str,
+                          version: str) -> list[dict] | None:
+    result = subprocess.run(
+        ["git", "-C", str(root), "show", f"{ref}:binary/manifest.json"],
+        text=True, capture_output=True, check=False)
+    if result.returncode:
+        return None
+    return _manifest_nextion_entries(result.stdout, version)
+
+
+def _unpublished_nextion_changes(root: Path, branch: str,
+                                paths: list[str], version: str) -> bool:
+    """Ignore non-Nextion manifest updates, including pending local commits.
+
+    The OTA manifest is shared by ESP32, SPIFFS and Nextion. A local ESP32
+    build may change its hash without touching either HMI or any TFT.
+    """
+    nextion_paths = [p for p in paths if p != "binary/manifest.json"]
+    if _git(root, "status", "--porcelain", "--untracked-files=all",
+            "--", *nextion_paths):
+        return True
+
+    committed = _git_manifest_entries(root, "HEAD", version)
+    try:
+        current_raw = (root / "binary/manifest.json").read_text(
+            encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        current_raw = ""
+    if _manifest_nextion_entries(current_raw, version) != committed:
+        return True
+
+    head_sha = _git(root, "rev-parse", "HEAD")
+    upstream = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "--verify",
+         f"refs/remotes/origin/{branch}"],
+        text=True, capture_output=True, check=False)
+    if upstream.returncode:
+        return False
+
+    remote_sha = upstream.stdout.strip()
+    if head_sha == remote_sha:
+        return False
+    # Compare only commits reachable from the local HEAD but not the remote.
+    # A diff origin/dev..HEAD can wrongly detect changes that exist ONLY on
+    # a newer remote and cause a pointless (non-fast-forward) push attempt.
+    base = subprocess.run(
+        ["git", "-C", str(root), "merge-base", remote_sha, head_sha],
+        text=True, capture_output=True, check=False)
+    if base.returncode or not base.stdout.strip():
+        print("[NEXTION GitHub] Historique distant sans ancêtre commun : "
+              "publication automatique ignorée.", flush=True)
+        return False
+    common = base.stdout.strip()
+    if common == head_sha:
+        return False
+    if _git(root, "diff", "--name-only", common,
+            head_sha, "--", *nextion_paths):
+        return True
+    return committed != _git_manifest_entries(root, common, version)
+
+
 def publish(root: Path, version: str = "7.0.0") -> str | None:
     """Commit only HMI-derived files, then push safely to origin/current branch."""
     if _is_ci():
@@ -161,16 +298,20 @@ def publish(root: Path, version: str = "7.0.0") -> str | None:
 
     _verify(root, version)
     try:
-        current_root = Path(_git(root, "rev-parse", "--show-toplevel")).resolve()
+        # --show-prefix is empty exactly at a worktree root. Unlike
+        # --show-toplevel, it does not roundtrip a Unicode filesystem path
+        # through Git's text encoding, which differs on Windows/macOS hosts.
+        inside_worktree = _git(root, "rev-parse", "--is-inside-work-tree")
+        relative_prefix = _git(root, "rev-parse", "--show-prefix")
     except PublicationError as exc:
         raise PublicationError(
             "Publication impossible : ce projet n'est pas un dépôt Git local "
             "valide. Utiliser un clone du dépôt Flow.io-Waveshare. "
             + str(exc)) from exc
-    if current_root != root.resolve():
+    if inside_worktree != "true" or relative_prefix:
         raise PublicationError(
-            f"Publication impossible : dépôt Git inattendu ({current_root}). "
-            "Ouvrir la racine du dépôt Flow.io-Waveshare.")
+            "Publication impossible : dépôt Git inattendu ou dossier parent "
+            "non sélectionné. Ouvrir la racine du dépôt Flow.io-Waveshare.")
     try:
         branch = _git(root, "symbolic-ref", "--quiet", "--short", "HEAD")
     except PublicationError as error:
@@ -189,6 +330,39 @@ def publish(root: Path, version: str = "7.0.0") -> str | None:
             "Aucun commit ni push n'a été effectué.")
 
     paths = _artifact_paths(version)
+    if not _unpublished_nextion_changes(root, branch, paths, version):
+        print("[NEXTION GitHub] Aucun changement Nextion à publier.", flush=True)
+        return None
+    # Authorization must be tested BEFORE staging or creating a local commit.
+    # An ordinary read-only clone remains fully usable without GitHub login.
+    if not _can_publish(root, branch):
+        return None
+
+    # The OTA manifest is shared by ESP32, SPIFFS and Nextion. Do not stage
+    # manifest changes that contain only unrelated firmware dates/hashes,
+    # even when an HMI/nxwright source edit genuinely needs publishing.
+    try:
+        local_manifest = (root / "binary/manifest.json").read_text(
+            encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        local_manifest = ""
+    previous_manifest = subprocess.run(
+        ["git", "-C", str(root), "show", "HEAD:binary/manifest.json"],
+        text=True, capture_output=True, check=False)
+    previous_raw = previous_manifest.stdout if previous_manifest.returncode == 0 else ""
+    if (_manifest_nextion_entries(local_manifest, version)
+            == _manifest_nextion_entries(previous_raw, version)):
+        paths = [path for path in paths if path != "binary/manifest.json"]
+    elif (previous_raw and _manifest_other_entries(local_manifest, version)
+          != _manifest_other_entries(previous_raw, version)):
+        # A Git commit always records the complete manifest file. Do not mix
+        # an unpublished ESP32/SPIFFS binary hash into a Nextion-only commit.
+        print("[NEXTION GitHub] Publication locale uniquement : le manifeste "
+              "contient des modifications Nextion ET ESP32/SPIFFS. Aucun "
+              "commit automatique mélangé ; synchroniser les autres firmwares "
+              "ou préparer une publication manuelle cohérente.", flush=True)
+        return None
+
     # RemoteDisplay integration ignores binary/ by design because it contains
     # large ESP32 firmware artifacts. Force-add ONLY the three checked Nextion
     # TFT paths and binary/manifest.json; never force-add an entire directory.

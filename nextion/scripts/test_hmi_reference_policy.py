@@ -23,6 +23,55 @@ class AuthorityTests(unittest.TestCase):
                 hmi.compile_from_hmi(publish=False)
                 publish.assert_not_called()
 
+    def test_checkout_newlines_and_macos_unicode_paths_preserve_hmi_receipt(self):
+        # Exercise both HMI families, with actual Git-for-Windows CRLF
+        # conversion and the macOS-style path used by our CI publisher tests.
+        for model in hmi.MODEL_SET:
+            with self.subTest(model=model), tempfile.TemporaryDirectory() as folder:
+                root = (Path(folder) / "Users" / "developer" / "Library"
+                        / "Application Support" / "Études Nextion" / "Flow.io-Waveshare")
+                source = hmi.tracking.source_path(root, model)
+                pages = source / "pages"
+                pages.mkdir(parents=True)
+                app = source / "app.toml"
+                script = pages / "pageHome.nx"
+                app.write_bytes(b'name = "Flowio"\nencoding = "iso-8859-15"\n')
+                script.write_bytes(b'on page.load:\n  t0.txt="Ready"\n')
+                binary_font = source / "fonts" / "font.zi"
+                binary_font.parent.mkdir()
+                binary_font.write_bytes(b"native\r\nfont\x00")
+                renderers = root / "nextion" / "scripts"
+                renderers.mkdir(parents=True)
+                generators = (hmi.tracking.SMALL_GENERATORS
+                              if model == hmi.SMALL else
+                              hmi.tracking.LARGE_GENERATORS)
+                for name in generators:
+                    (renderers / name).write_bytes(b"# renderer\nvalue = 1\n")
+                assets = root / "nextion" / "assets"
+                assets.mkdir(parents=True)
+                image = assets / "pump.png"
+                image.write_bytes(b"image\r\nbytes\x00")
+                official_hmi = hmi.tracking.hmi_path(root, model)
+                official_hmi.parent.mkdir(parents=True)
+                official_hmi.write_bytes(b"official, immutable HMI binary")
+                original = hmi.tracking.fingerprint(root, model)
+                hmi.tracking.write(root, model)
+                self.assertEqual(hmi.tracking.classify(root, model), "clean")
+
+                for path in (app, script, renderers / generators[0]):
+                    path.write_bytes(path.read_bytes().replace(b"\n", b"\r\n"))
+                self.assertEqual(hmi.tracking.fingerprint(root, model), original)
+                self.assertEqual(hmi.tracking.classify(root, model), "clean")
+
+                # A genuine edit is still detected (not masked by newline
+                # canonicalization), and binary resources must be exact.
+                script.write_bytes(script.read_bytes() + b'  t0.txt="Changed"\r\n')
+                self.assertEqual(hmi.tracking.classify(root, model), "source")
+                script.write_bytes(b'on page.load:\r\n  t0.txt="Ready"\r\n')
+                self.assertEqual(hmi.tracking.classify(root, model), "clean")
+                image.write_bytes(image.read_bytes() + b"\x01")
+                self.assertEqual(hmi.tracking.classify(root, model), "source")
+
     def test_refuse_source_only_edits(self):
         for state in ("source", "both"):
             with self.subTest(state=state):
