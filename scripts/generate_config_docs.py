@@ -15,8 +15,8 @@ Import = type("Import", (), {})
 
 # End-inclusive logical I/O slot limits exposed by the Waveshare profile.
 # Keep these aligned with kWaveshareESP32S3IoCapacity in WaveshareBoard.h.
-WAVESHARE_ANALOG_LAST_SLOT = 20
-WAVESHARE_DIGITAL_INPUT_LAST_SLOT = 12
+WAVESHARE_ANALOG_LAST_SLOT = 23
+WAVESHARE_DIGITAL_INPUT_LAST_SLOT = 14
 WAVESHARE_DIGITAL_OUTPUT_LAST_SLOT = 15
 
 # End-inclusive derived-value slot index. Keep aligned with ValueIds::DerivedCapacity.
