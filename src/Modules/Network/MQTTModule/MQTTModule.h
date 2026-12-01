@@ -213,6 +213,7 @@ private:
     // These are normal queued MQTT messages with bounded retry/backoff.
     static constexpr uint16_t StatusMsgLegacyNextionBase = 8;
     static constexpr uint8_t LegacyNextionTopicCount = 4;
+    static constexpr uint32_t LegacyNextionRetryMs = 2000U;
     static constexpr uint16_t StatusMsgRuntimeBase = 32;
 
     static constexpr uint16_t AlarmMsgMeta = 1;
@@ -340,6 +341,10 @@ private:
     char remotePendingEsp32Firmware_[48]{};
     char hmiPendingTransport_[8]{};
     char hmiPendingNextionVersion_[32]{};
+    // Keep retrying tombstone admission at low cadence if startup MQTT queues
+    // are full. Cleared only when the queued publish is accepted.
+    std::atomic<uint8_t> legacyNextionCleanupPendingMask_{0U};
+    uint32_t lastLegacyNextionCleanupAttemptMs_ = 0U;
 
     RuntimePublisher runtimePublishers_[Limits::Mqtt::Capacity::MaxPublishers]{};
     uint8_t runtimePublisherCount_ = 0;
