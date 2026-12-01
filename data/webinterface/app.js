@@ -7713,8 +7713,9 @@
           [
             tr('io.col.slot', 'Slot'),
             tr('io.col.configName', 'Nom config'),
-            tr('io.col.kind', 'Type'),
+            tr('io.col.resolvedPort', 'Port'),
             tr('io.col.driver', 'Driver'),
+            tr('io.col.channel', 'Canal interne'),
             tr('io.col.state', 'Etat'),
             tr('io.col.lastValue', 'Dernière valeur'),
             tr('io.col.error', 'Erreur')
@@ -7820,11 +7821,7 @@
           [
             { key: 'io_slot', label: tr('io.col.slot', 'Slot'), render: (row) => ioSummarySlotLabel(row) },
             { key: 'config_name', label: tr('io.col.configName', 'Nom config'), render: (row) => ioSummaryText(row.config_name, '-') },
-            { key: 'primary_binding_port', label: tr('io.col.primaryPort', 'Port primaire') },
-            { key: 'secondary_binding_port', label: tr('io.col.secondaryPort', 'Port secondaire') },
-            { key: 'resolved_binding_port', label: tr('io.col.resolvedPort', 'Port retenu au boot') },
-            { key: 'binding_reason', label: tr('io.col.bindingReason', 'Sélection au démarrage'), render: (row) => ioBindingResolutionLabel(row) },
-            { key: 'kind', label: tr('io.col.kind', 'Type') },
+            { key: 'resolved_binding_port', label: tr('io.col.resolvedPort', 'Port') },
             { key: 'driver', label: tr('io.col.driver', 'Driver'), render: (row) => createIoOptionalCell(row.driver) },
             { key: 'channel', label: tr('io.col.channel', 'Canal interne'), render: (row) => createIoOptionalCell(row.channel) },
             { key: 'state', label: tr('io.col.state', 'Etat'), render: (row) => createIoDeviceStateBadge(row) },
