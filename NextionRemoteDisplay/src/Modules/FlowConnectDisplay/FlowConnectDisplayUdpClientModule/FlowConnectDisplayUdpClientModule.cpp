@@ -315,7 +315,7 @@ bool FlowConnectDisplayUdpClientModule::getNextionDisplayIdentity_(HmiDisplayIde
         } else {
             identityRefreshPending_ = true;
             lastIdentityProbeMs_ = 0U;
-            LOGW("FCD Nextion OTA denied: no UART model (rx=%d tx=%d baud=%lu responded=%u hmi_version=%s)",
+            LOGW("FCD Nextion OTA denied: no physical UART identity detected this boot (rx=%d tx=%d baud=%lu responded=%u hmi_version=%s)",
                  (int)Board::SerialMap::hmiRxPin(), (int)Board::SerialMap::hmiTxPin(),
                  (unsigned long)Board::SerialMap::hmiBaud(),
                  nextion_.hasResponded() ? 1U : 0U,
