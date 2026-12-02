@@ -21,9 +21,13 @@
   <main>
     <div id="status">
       <span id="statusMessage" role="status" aria-live="polite">Chargement...</span>
+      <button id="nextionRebootBtn" class="secondary hidden" type="button"
+              title="Redémarrer uniquement le Nextion (sans redémarrer l'ESP32)">
+        <span class="reboot-icon" aria-hidden="true">⟳</span> Reboot Nextion
+      </button>
       <button id="rebootBtn" class="secondary hidden" type="button"
-              title="Redémarrer uniquement le Remote Display">
-        <span class="reboot-icon" aria-hidden="true">⟳</span> Reboot
+              title="Redémarrer uniquement l'ESP32 Remote Display">
+        <span class="reboot-icon" aria-hidden="true">⟳</span> Reboot ESP32
       </button>
     </div>
 

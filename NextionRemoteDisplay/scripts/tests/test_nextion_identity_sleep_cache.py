@@ -91,6 +91,38 @@ class IdentityCacheContract(unittest.TestCase):
         self.assertIn('getLocalDisplayIdentity(hmiSvc_->ctx, &connectedDisplay)', self.portal)
         self.assertIn('isNextionDisplayCompatible(connectedDisplay, targetModel)', self.portal)
 
+    def test_manual_nextion_restart_is_uart_only_and_ota_safe(self):
+        html = (ROOT / "NextionRemoteDisplay/data/webinterface/light.html").read_text(
+            encoding="utf-8")
+        js = (ROOT / "NextionRemoteDisplay/data/webinterface/light.js").read_text(
+            encoding="utf-8")
+        service = (ROOT / "NextionRemoteDisplay/src/Core/Services/IHmi.h").read_text(
+            encoding="utf-8")
+        driver = (ROOT / "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp").read_text(
+            encoding="utf-8")
+        self.assertIn('id="nextionRebootBtn"', html)
+        self.assertIn('id="rebootBtn"', html)
+        self.assertLess(html.index('id="nextionRebootBtn"'), html.index('id="rebootBtn"'))
+        self.assertIn('"/api/system/nextion/restart"', js)
+        self.assertIn('"X-Flowio-Nextion-Restart": "1"', js)
+        self.assertIn('nextion_restart_sent', js)
+        self.assertIn('restartNextion)(void* ctx)', service)
+        self.assertIn('nextionRestartHeader', self.portal)
+        self.assertIn('hmiSvc_->restartNextion(hmiSvc_->ctx)', self.portal)
+        restart = self.client[self.client.index('bool FlowConnectDisplayUdpClientModule::restartNextion_()'):
+                              self.client.index('bool FlowConnectDisplayUdpClientModule::setFirmwareUpdateScreen_(')]
+        self.assertIn('xSemaphoreTake(nextionMutex_', restart)
+        self.assertIn('!firmwareUpdateScreenActive_', restart)
+        self.assertIn('nextion_.restartDisplay()', restart)
+        self.assertNotIn('esp_restart()', restart)
+        command = driver[driver.index('bool NextionDriver::restartDisplay()'):
+                         driver.index('bool NextionDriver::showFirmwareUpdateScreen(')]
+        self.assertIn('sendCmd_("rest")', command)
+        self.assertIn('cfg_.serial->flush()', command)
+        self.assertNotIn('esp_restart()', command)
+        self.assertIn('nextionRestartQuietUntilMs_', self.client)
+        self.assertIn('requestFullRefresh_("nextion-web-restart", true);', self.client)
+
     def test_explicit_tft_upload_wakes_even_if_sleep_flag_is_stale(self):
         start = self.client.index("bool FlowConnectDisplayUdpClientModule::uploadNextionFirmware_")
         end = self.client.index("void FlowConnectDisplayUdpClientModule::probeNextionPresence_", start)

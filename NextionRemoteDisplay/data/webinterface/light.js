@@ -158,6 +158,7 @@ function applyCapabilities(meta) {
   // "Remote Display" title; other profiles keep their current header.
   $("brandLogo").classList.toggle("hidden", !ui.isDisplay);
   $("rebootBtn").classList.toggle("hidden", !ui.isDisplay || flowioOtaEmbedded);
+  $("nextionRebootBtn").classList.toggle("hidden", !ui.isDisplay || flowioOtaEmbedded);
   $("firmwareBox").classList.toggle("hidden", !ui.isDisplay);
   $("nextionFirmwareBox").classList.toggle("hidden", !ui.isDisplay);
   $("webSerialBox").classList.toggle("hidden", !ui.isDisplay);
@@ -381,6 +382,28 @@ async function refreshWifiScan(trigger) {
     }
   } catch (err) {
     scanStatus("Erreur scan réseau: " + err.message);
+  }
+}
+
+// Reboot only the Nextion screen via UART; do not touch the ESP32.
+async function rebootNextion() {
+  const button = $("nextionRebootBtn");
+  if (!ui.isDisplay || flowioOtaEmbedded || button.disabled) return;
+  if (!window.confirm("Redémarrer uniquement le Nextion ? L'affichage sera brièvement interrompu.")) return;
+  button.disabled = true;
+  status("Envoi du redémarrage au Nextion…");
+  try {
+    const response = await json("/api/system/nextion/restart", {
+      method: "POST",
+      headers: { "X-Flowio-Nextion-Restart": "1" }
+    });
+    if (response.nextion_restart_sent !== true) throw new Error("nextion_restart_not_sent");
+    // This acknowledges UART transmission, not a physical reboot confirmation.
+    status("Commande de redémarrage envoyée au Nextion. ESP32 inchangé.");
+  } catch (err) {
+    status("Redémarrage Nextion indisponible (UART occupé ou OTA en cours).");
+  } finally {
+    button.disabled = false;
   }
 }
 
@@ -867,6 +890,7 @@ function uploadNextionFirmware() {
 }
 
 $("rebootBtn").addEventListener("click", () => rebootRemoteDisplay());
+$("nextionRebootBtn").addEventListener("click", () => rebootNextion());
 $("wifiScanBtn").addEventListener("click", () => refreshWifiScan(true));
 $("wifiSsidList").addEventListener("change", () => {
   const value = $("wifiSsidList").value;

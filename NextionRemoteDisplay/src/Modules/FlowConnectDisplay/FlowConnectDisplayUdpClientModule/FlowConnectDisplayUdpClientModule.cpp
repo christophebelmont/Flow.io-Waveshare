@@ -44,6 +44,8 @@ void FlowConnectDisplayUdpClientModule::init(ConfigStore& cfgStore, ServiceRegis
         ServiceBinding::bind<&FlowConnectDisplayUdpClientModule::getPairedFlowioIp_>;
     hmiService_.setFirmwareUpdateScreen =
         ServiceBinding::bind<&FlowConnectDisplayUdpClientModule::setFirmwareUpdateScreen_>;
+    hmiService_.restartNextion =
+        ServiceBinding::bind<&FlowConnectDisplayUdpClientModule::restartNextion_>;
     if (!nextionMutex_ || !services.add(ServiceId::Hmi, &hmiService_)) {
         LOGE("FCD Nextion update service initialization failed");
     }
@@ -119,6 +121,18 @@ void FlowConnectDisplayUdpClientModule::tick(uint32_t nowMs)
         }
         if (started_ && linked_ && wifiConnected_()) sendPing_(nowMs);
         return;
+    }
+    // Do not send periodic HMI commands while the panel executes 'rest'.
+    // The ESP32, UDP connection and Wi-Fi remain active throughout.
+    if (nextionRestartQuietUntilMs_ != 0U) {
+        if ((int32_t)(nowMs - nextionRestartQuietUntilMs_) < 0) {
+            if (started_ && linked_ && wifiConnected_()) sendPing_(nowMs);
+            return;
+        }
+        nextionRestartQuietUntilMs_ = 0U;
+        lastPageProbeMs_ = 0U;
+        lastHomeRefreshRequestMs_ = 0U;
+        requestFullRefresh_("nextion-web-restart", true);
     }
     serviceWifiFactoryReset_(nowMs);
     if (!begin()) return;
@@ -250,6 +264,36 @@ bool FlowConnectDisplayUdpClientModule::getPairedFlowioIp_(char* out, size_t out
         (unsigned)flowIp_[0], (unsigned)flowIp_[1],
         (unsigned)flowIp_[2], (unsigned)flowIp_[3]);
     return n > 0 && (size_t)n < outLen;
+}
+
+bool FlowConnectDisplayUdpClientModule::restartNextion_()
+{
+    // Never race an in-progress .tft upload or the ESP32 OTA overlay.
+    if (!nextionMutex_ ||
+        xSemaphoreTake(nextionMutex_, pdMS_TO_TICKS(80)) != pdTRUE) {
+        LOGW("FCD Nextion web restart rejected: UART mutex busy");
+        return false;
+    }
+    const bool allowed = !firmwareUpdateScreenActive_ && !wifiFactoryResetPending_;
+    bool sent = false;
+    if (allowed && nextion_.wakeFromSleep()) {
+        delay(100U);
+        sent = nextion_.restartDisplay();
+    }
+    if (sent) {
+        nextionRestartQuietUntilMs_ = millis() + 1500U;
+        lastFlowConnectPage_ = 0xFFU;
+        configPageActive_ = false;
+        configBatchActive_ = false;
+        configRenderPending_ = false;
+        configValuesPending_ = false;
+        inputLocked_ = false;
+        LOGI("FCD Nextion web restart: UART 'rest' sent, ESP32 stays running");
+    } else {
+        LOGW("FCD Nextion web restart rejected: OTA active or UART unavailable");
+    }
+    xSemaphoreGive(nextionMutex_);
+    return sent;
 }
 
 bool FlowConnectDisplayUdpClientModule::setFirmwareUpdateScreen_(bool active)

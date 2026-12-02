@@ -162,14 +162,15 @@ pre {
   border: 1px solid #E4EBF2;
   color: var(--muted);
 }
-/* A quiet status bar with a right-aligned Remote Display reboot action. */
-#status { display: flex; align-items: center; gap: 12px; min-height: 53px; }
-#statusMessage { min-width: 0; overflow-wrap: anywhere; }
+/* Compact, adjacent Nextion/ESP32 actions; wrap on narrow screens. */
+#status { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 53px; }
+#statusMessage { min-width: 0; flex: 1 1 140px; overflow-wrap: anywhere; }
 #statusMessage:empty { display: none; }
-#rebootBtn { display: inline-flex; align-items: center; justify-content: center;
-  gap: 7px; margin: 0 0 0 auto; padding: 8px 13px; white-space: nowrap; }
-#rebootBtn.hidden { display: none; }
-#rebootBtn .reboot-icon { font-size: 19px; line-height: 1; }
+#nextionRebootBtn, #rebootBtn { display: inline-flex; align-items: center;
+  justify-content: center; gap: 7px; margin: 0; padding: 8px 11px; white-space: nowrap; }
+#nextionRebootBtn { margin-left: auto; }
+#nextionRebootBtn.hidden, #rebootBtn.hidden { display: none; }
+#nextionRebootBtn .reboot-icon, #rebootBtn .reboot-icon { font-size: 19px; line-height: 1; }
 
 .token-help {
   font-size: 13px;

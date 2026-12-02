@@ -762,6 +762,30 @@ bool NextionDriver::refreshSleepState(uint16_t timeoutMs)
     return true;
 }
 
+bool NextionDriver::restartDisplay()
+{
+    if (!started_ || !cfg_.serial || firmwareUpdateScreenActive_) return false;
+    if (!sendCmd_("rest")) return false;
+    cfg_.serial->flush();  // Ensure the command and three FF terminators left UART.
+    // The Nextion reboots into its configured startup page and will
+    // announce that page again. Clear only volatile render/page state:
+    // 'rest' doesn't change the installed TFT or physical model.
+    pageReady_ = false;
+    currentPageKnown_ = false;
+    homeStateKnown_ = false;
+    configVisibilityMask_ = 0U;
+    configVisibilityKnownMask_ = 0U;
+    customFrameActive_ = false;
+    customExpectedLen_ = 0U;
+    customLen_ = 0U;
+    pageResponseActive_ = false;
+    pageResponseLen_ = 0U;
+    touchResponseActive_ = false;
+    touchResponseLen_ = 0U;
+    sleeping_ = false;
+    return true;
+}
+
 bool NextionDriver::showFirmwareUpdateScreen(bool remoteDisplay)
 {
     if (!started_ || !cfg_.serial) return false;

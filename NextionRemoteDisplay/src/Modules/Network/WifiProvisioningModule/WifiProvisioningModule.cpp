@@ -1067,6 +1067,7 @@ void WifiProvisioningModule::handleLightPortalClient_()
     // submissions from changing the pairing token. This is not a substitute
     // for HTTP authentication on an untrusted or public network.
     bool tokenUpdateHeader = false;
+    bool nextionRestartHeader = false;
     portalNextionFilename_[0] = '\0';
     while (readHeaderLine_(client, portalBody_, sizeof(portalBody_))) {
         if (portalBody_[0] == '\0') {
@@ -1077,6 +1078,13 @@ void WifiProvisioningModule::handleLightPortalClient_()
             const char* value = portalBody_ + sizeof(TokenWriteHeader) - 1U;
             while (*value == ' ' || *value == '\t') ++value;
             tokenUpdateHeader = value[0] == '1' && value[1] == '\0';
+        }
+        static constexpr char NextionRestartHeader[] = "X-Flowio-Nextion-Restart:";
+        if (strncasecmp(portalBody_, NextionRestartHeader,
+                        sizeof(NextionRestartHeader) - 1U) == 0) {
+            const char* value = portalBody_ + sizeof(NextionRestartHeader) - 1U;
+            while (*value == ' ' || *value == '\t') ++value;
+            nextionRestartHeader = value[0] == '1' && value[1] == '\0';
         }
         if (strncasecmp(portalBody_, "X-Flowio-TFT-Name:", 18) == 0) {
             const char* value = portalBody_ + 18;
@@ -1099,6 +1107,25 @@ void WifiProvisioningModule::handleLightPortalClient_()
                 sendJson_(client, "400 Bad Request", "{\"ok\":false,\"error\":\"invalid_token_request\"}");
             } else {
                 saveUdpToken_(client, portalBody_);
+            }
+            client.clear();
+            client.stop();
+            return;
+        }
+        if (strcmp(portalPath_, "/api/system/nextion/restart") == 0) {
+            // Require a custom same-origin browser header to prevent an
+            // unsolicited HTML form from restarting the attached screen.
+            if (!nextionRestartHeader) {
+                sendJson_(client, "403 Forbidden",
+                          "{\"ok\":false,\"error\":\"nextion_restart_header_required\"}");
+            } else {
+                // The HMI service owns the UART mutex and rejects requests
+                // while an ESP32 overlay or Nextion TFT OTA is in progress.
+                const bool sent = hmiSvc_ && hmiSvc_->restartNextion &&
+                                  hmiSvc_->restartNextion(hmiSvc_->ctx);
+                sendJson_(client, sent ? "202 Accepted" : "503 Service Unavailable",
+                          sent ? "{\"ok\":true,\"nextion_restart_sent\":true}"
+                               : "{\"ok\":false,\"error\":\"nextion_uart_busy_or_unavailable\"}");
             }
             client.clear();
             client.stop();

@@ -92,4 +92,6 @@ struct HmiService {
                                   void* readCtx);
     // IP of the Flow.io peer from the accepted UDP session (never unpaired).
     bool (*getPairedFlowioIp)(void* ctx, char* out, size_t outLen);
+    // Browser-requested UART 'rest'; false while a firmware OTA owns the UART.
+    bool (*restartNextion)(void* ctx) = nullptr;
 };
