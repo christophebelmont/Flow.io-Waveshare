@@ -154,6 +154,10 @@ private:
     portMUX_TYPE localDisplayUpdateMux_ = portMUX_INITIALIZER_UNLOCKED;
     bool localDisplayUpdateRequested_ = false;
     bool localDisplayUpdateActive_ = false;
+    bool firmwareUpdateScreenRequested_ = false;  // Under localDisplayUpdateMux_.
+    bool firmwareUpdateScreenDrawn_ = false;      // HMI task only.
+    uint32_t firmwareUpdateScreenDrawAttemptMs_ = 0U;
+    uint32_t firmwareUpdateScreenWakeMs_ = 0U;
     IoId phIoId_ = ioIdFromSlot(analogInputSlot(1));
     IoId orpIoId_ = ioIdFromSlot(analogInputSlot(0));
     IoId psiIoId_ = ioIdFromSlot(analogInputSlot(2));
@@ -236,6 +240,7 @@ private:
     bool getDisplayVersion_(char* out, size_t outLen) const;
     bool getLocalDisplayIdentity_(HmiDisplayIdentity* out) const;
     bool setLocalDisplayUpdateMode_(bool enabled, uint16_t timeoutMs);
+    bool setFirmwareUpdateScreen_(bool active);
     void synchronizeLocalDisplayUpdateMode_();
     bool readRtcSvc_(HmiRtcDateTime* out, uint16_t timeoutMs);
     bool writeRtcSvc_(const HmiRtcDateTime* value);

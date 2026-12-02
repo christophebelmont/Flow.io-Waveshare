@@ -97,6 +97,8 @@ private:
     bool nextionDetectedLogged_ = false;
     bool nextionProbeTimeoutLogged_ = false;
     bool linked_ = false;
+    bool firmwareUpdateScreenActive_ = false;  // Protected by nextionMutex_.
+    uint32_t firmwareUpdateScreenWakeMs_ = 0U;
     bool discoveryWarningLogged_ = false;
     bool lostShown_ = false;
     bool inputLocked_ = false;
@@ -197,6 +199,7 @@ private:
     void markSeen_(uint32_t nowMs);
     void handleLinkLost_();
     bool wifiConnected_() const;
+    bool setFirmwareUpdateScreen_(bool active);
     bool getNextionDisplayIdentity_(HmiDisplayIdentity* out);
     bool getPairedFlowioIp_(char* out, size_t outLen) const;
     bool uploadNextionFirmware_(size_t imageSize, HmiFirmwareReadCallback read, void* readCtx);

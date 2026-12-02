@@ -83,6 +83,9 @@ struct HmiService {
     bool (*writeRtc)(void* ctx, const HmiRtcDateTime* value);
     bool (*isDisplaySleeping)(void* ctx);
     void* ctx;
+    // Optional: display a temporary black/white UART overlay for this
+    // ESP32 firmware OTA (never for a Nextion .tft update).
+    bool (*setFirmwareUpdateScreen)(void* ctx, bool active) = nullptr;
     bool (*uploadNextionFirmware)(void* ctx,
                                   size_t imageSize,
                                   HmiFirmwareReadCallback read,

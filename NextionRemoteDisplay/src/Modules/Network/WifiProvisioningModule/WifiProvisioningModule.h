@@ -268,6 +268,7 @@ private:
     void sendJson_(WiFiClient& client, const char* status, const char* body);
     void sendPlain_(WiFiClient& client, const char* status, const char* body);
     bool sendEmbeddedAsset_(WiFiClient& client, const char* path);
+    void setEsp32OtaScreen_(bool active);
     void handleFirmwarePull_(WiFiClient& client, size_t contentLength);
     void handleNextionFirmwarePull_(WiFiClient& client, size_t contentLength);
     void handleFirmwareUpload_(WiFiClient& client, size_t contentLength);

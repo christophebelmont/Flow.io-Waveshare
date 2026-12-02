@@ -88,4 +88,7 @@ struct HmiService {
     // Selected Nextion display is ready (local UART or paired remote TFT).
     bool (*getDisplayConnected)(void* ctx);
     void* ctx;
+    // Optional: display a temporary black/white UART overlay for this
+    // ESP32 firmware OTA (never for a Nextion .tft update).
+    bool (*setFirmwareUpdateScreen)(void* ctx, bool active) = nullptr;
 };

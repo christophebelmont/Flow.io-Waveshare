@@ -613,6 +613,9 @@ void FirmwareUpdateModule::setStatus_(UpdateState state,
                            state == UpdateState::Downloading ||
                            state == UpdateState::Flashing ||
                            state == UpdateState::Rebooting;
+    // Do not display an ESP32 update overlay while writing a Nextion .tft:
+    // that transfer needs exclusive access to the exact same UART.
+    setEsp32FirmwareScreen_(otaActive && target != FirmwareUpdateTarget::Nextion);
     setHmiOtaCondition_(otaActive);
 }
 
@@ -762,6 +765,20 @@ void FirmwareUpdateModule::setHmiOtaCondition_(bool active)
         (void)hmiSvc_->setLedCondition(hmiSvc_->ctx, HmiLedCondition::OtaInProgress, active);
     }
     hmiOtaActive_ = active;
+}
+
+void FirmwareUpdateModule::setEsp32FirmwareScreen_(bool active)
+{
+    if (firmwareUpdateScreenRequested_ == active) return;
+    if (!hmiSvc_ && services_) {
+        hmiSvc_ = services_->get<HmiService>(ServiceId::Hmi);
+    }
+    firmwareUpdateScreenRequested_ = active;
+    if (hmiSvc_ && hmiSvc_->setFirmwareUpdateScreen) {
+        const bool ok = hmiSvc_->setFirmwareUpdateScreen(hmiSvc_->ctx, active);
+        LOGI("[OTA-HMI] ESP32 Nextion overlay requested=%u accepted=%u",
+             active ? 1U : 0U, ok ? 1U : 0U);
+    }
 }
 
 void FirmwareUpdateModule::onProgressChunk_(uint32_t chunkBytes)
@@ -2853,6 +2870,7 @@ void FirmwareUpdateModule::resetLocalRelease_()
     activeSentBytes_ = 0U;
     portEXIT_CRITICAL(&lock_);
     setHmiOtaCondition_(false);
+    setEsp32FirmwareScreen_(false);
     LOGI("[OTA-ZIP-CLEAN] reset_end active=0 handle=0 internal=%lu psram=%lu",
          (unsigned long)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
          (unsigned long)heap_caps_get_free_size(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));

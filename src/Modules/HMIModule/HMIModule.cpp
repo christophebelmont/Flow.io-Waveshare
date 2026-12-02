@@ -737,6 +737,16 @@ bool HMIModule::getLocalDisplayIdentity_(HmiDisplayIdentity* out) const
     return true;
 }
 
+bool HMIModule::setFirmwareUpdateScreen_(bool active)
+{
+    // Called by the Flash worker, never write directly to the HMI UART from
+    // this callback: the HMI module task is the sole local Nextion owner.
+    portENTER_CRITICAL(&localDisplayUpdateMux_);
+    firmwareUpdateScreenRequested_ = active;
+    portEXIT_CRITICAL(&localDisplayUpdateMux_);
+    return true;
+}
+
 bool HMIModule::setLocalDisplayUpdateMode_(bool enabled, uint16_t timeoutMs)
 {
     portENTER_CRITICAL(&localDisplayUpdateMux_);
@@ -803,7 +813,13 @@ void HMIModule::init(ConfigStore& cfg, ServiceRegistry& services)
     portENTER_CRITICAL(&localDisplayUpdateMux_);
     localDisplayUpdateRequested_ = false;
     localDisplayUpdateActive_ = false;
+    firmwareUpdateScreenRequested_ = false;
     portEXIT_CRITICAL(&localDisplayUpdateMux_);
+    firmwareUpdateScreenDrawn_ = false;
+    firmwareUpdateScreenDrawAttemptMs_ = 0U;
+    firmwareUpdateScreenWakeMs_ = 0U;
+    hmiSvc_.setFirmwareUpdateScreen =
+        ServiceBinding::bind<&HMIModule::setFirmwareUpdateScreen_>;
     cfg.registerVar(ledsEnabledVar_);
     cfg.registerVar(waveshareLedEnabledVar_);
     transportVar_.readOnly = true;
@@ -3188,6 +3204,49 @@ void HMIModule::loop()
             viewDirty_ = true;
         }
 
+        // Keep the 3.5/5/7-inch Nextion on its temporary black OTA screen
+        // while the ESP32-S3 is being updated. Do not mix normal UART
+        // rendering, page probes or serial event polling into this overlay.
+        // FirmwareUpdateModule requests this ONLY for Waveshare/SPIFFS OTA;
+        // never for a .tft upgrade, which owns the UART separately.
+        bool firmwareScreenRequested = false;
+        portENTER_CRITICAL(&localDisplayUpdateMux_);
+        firmwareScreenRequested = firmwareUpdateScreenRequested_;
+        portEXIT_CRITICAL(&localDisplayUpdateMux_);
+        if (driverReady_ && driver_ == static_cast<IHmiDriver*>(&nextion_)) {
+            if (firmwareScreenRequested) {
+                const uint32_t overlayNow = millis();
+                if (!firmwareUpdateScreenDrawn_ &&
+                    (firmwareUpdateScreenDrawAttemptMs_ == 0U ||
+                     (uint32_t)(overlayNow - firmwareUpdateScreenDrawAttemptMs_) >= 2000U)) {
+                    firmwareUpdateScreenDrawAttemptMs_ = overlayNow;
+                    firmwareUpdateScreenDrawn_ = nextion_.showFirmwareUpdateScreen(false);
+                    firmwareUpdateScreenWakeMs_ = millis();
+                    LOGI("HMI local ESP32 OTA overlay started ok=%u",
+                         firmwareUpdateScreenDrawn_ ? 1U : 0U);
+                }
+                if (firmwareUpdateScreenDrawn_ &&
+                    (uint32_t)(overlayNow - firmwareUpdateScreenWakeMs_) >= 15000U) {
+                    firmwareUpdateScreenWakeMs_ = overlayNow;
+                    (void)nextion_.wakeFromSleep();
+                }
+                venice_.tick(millis(), ioSvc_, waterTempIoId_);
+                delayNextCycle(pdMS_TO_TICKS(40));
+                return;
+            }
+            if (firmwareUpdateScreenDrawn_) {
+                const bool restored = nextion_.restoreFirmwareUpdateScreen();
+                firmwareUpdateScreenDrawn_ = false;
+                firmwareUpdateScreenDrawAttemptMs_ = 0U;
+                firmwareUpdateScreenWakeMs_ = 0U;
+                viewDirty_ = true;
+                resetClockPublishStamps_();
+                queueHomePublish_(kHomePublishAll);
+                lastNextionPageProbeMs_ = 0U;
+                LOGI("HMI local ESP32 OTA overlay restored ok=%u",
+                     restored ? 1U : 0U);
+            }
+        }
         HmiEvent ev{};
         while (driver_->pollEvent(ev)) {
             handleDriverEvent_(ev);

@@ -4,6 +4,7 @@
  */
 
 #include "Modules/HMIModule/Drivers/NextionDriver.h"
+#include "../../../../../shared/hmi/NextionFirmwareUpdateOverlay.h"
 #include "Modules/HMIModule/Drivers/NextionDisplayIdentity.h"
 
 #include <stdarg.h>
@@ -140,6 +141,8 @@ bool NextionDriver::begin()
     displayVersion_[0] = '\0';
     lastRenderMs_ = 0;
     sleeping_ = false;
+    firmwareUpdateScreenActive_ = false;
+    firmwareUpdateRestorePage_ = cfg_.homePageId;
     customFrameActive_ = false;
     customExpectedLen_ = 0;
     customLen_ = 0;
@@ -155,6 +158,11 @@ bool NextionDriver::begin()
     (void)refreshSleepState();
     (void)detectDisplayIdentity();
     (void)detectDisplayVersion();
+    // ESP32 OTA leaves the independent Nextion running, including any
+    // pixel-only black update overlay. A page reload after ESP32 reboot
+    // is required to recover all of the existing HMI components.
+    // No .tft data is written and no HMI assets are changed.
+    (void)sendCmdFmt_("page %u", (unsigned)cfg_.homePageId);
     return true;
 }
 
@@ -752,6 +760,39 @@ bool NextionDriver::refreshSleepState(uint16_t timeoutMs)
     communicationDetected_ = true;
     sleeping_ = value != 0U;
     return true;
+}
+
+bool NextionDriver::showFirmwareUpdateScreen(bool remoteDisplay)
+{
+    if (!started_ || !cfg_.serial) return false;
+    if (firmwareUpdateScreenActive_) return true;
+    const uint8_t previousPage = currentPageKnown_ ? currentPage_ : cfg_.homePageId;
+    if (!wakeFromSleep()) return false;
+    delay(80U);
+    const bool ok = NextionFirmwareUpdateOverlay::draw(
+        displayIdentity_.compatibility, remoteDisplay,
+        [this](const char* command) { return sendCmd_(command); });
+    if (ok) {
+        firmwareUpdateRestorePage_ = previousPage;
+        firmwareUpdateScreenActive_ = true;
+    } else {
+        // A partial UART draw must never leave the old interface blank.
+        (void)sendCmdFmt_("page %u", (unsigned)previousPage);
+        currentPageKnown_ = false;
+        pageReady_ = false;
+    }
+    return ok;
+}
+
+bool NextionDriver::restoreFirmwareUpdateScreen()
+{
+    if (!firmwareUpdateScreenActive_) return true;
+    // 'cls' only affects pixels. Reload the previous existing HMI page.
+    const bool ok = sendCmdFmt_("page %u", (unsigned)firmwareUpdateRestorePage_);
+    firmwareUpdateScreenActive_ = false;
+    currentPageKnown_ = false;
+    pageReady_ = false;
+    return ok;
 }
 
 bool NextionDriver::wakeFromSleep()

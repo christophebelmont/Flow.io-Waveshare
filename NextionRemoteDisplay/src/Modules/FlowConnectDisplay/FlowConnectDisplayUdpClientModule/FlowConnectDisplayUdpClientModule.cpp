@@ -42,6 +42,8 @@ void FlowConnectDisplayUdpClientModule::init(ConfigStore& cfgStore, ServiceRegis
         ServiceBinding::bind<&FlowConnectDisplayUdpClientModule::uploadNextionFirmware_>;
     hmiService_.getPairedFlowioIp =
         ServiceBinding::bind<&FlowConnectDisplayUdpClientModule::getPairedFlowioIp_>;
+    hmiService_.setFirmwareUpdateScreen =
+        ServiceBinding::bind<&FlowConnectDisplayUdpClientModule::setFirmwareUpdateScreen_>;
     if (!nextionMutex_ || !services.add(ServiceId::Hmi, &hmiService_)) {
         LOGE("FCD Nextion update service initialization failed");
     }
@@ -108,6 +110,16 @@ void FlowConnectDisplayUdpClientModule::tick(uint32_t nowMs)
     } mutexRelease{nextionMutex_};
 
     nowMs = millis();
+    // ESP32 OTA owns the display: keep UDP presence, but do not render
+    // incoming status/touches or let periodic UART writes overwrite the text.
+    if (firmwareUpdateScreenActive_) {
+        if ((uint32_t)(nowMs - firmwareUpdateScreenWakeMs_) >= 15000U) {
+            firmwareUpdateScreenWakeMs_ = nowMs;
+            (void)nextion_.wakeFromSleep();
+        }
+        if (started_ && linked_ && wifiConnected_()) sendPing_(nowMs);
+        return;
+    }
     serviceWifiFactoryReset_(nowMs);
     if (!begin()) return;
     nextion_.tick(nowMs);
@@ -238,6 +250,32 @@ bool FlowConnectDisplayUdpClientModule::getPairedFlowioIp_(char* out, size_t out
         (unsigned)flowIp_[0], (unsigned)flowIp_[1],
         (unsigned)flowIp_[2], (unsigned)flowIp_[3]);
     return n > 0 && (size_t)n < outLen;
+}
+
+bool FlowConnectDisplayUdpClientModule::setFirmwareUpdateScreen_(bool active)
+{
+    if (!nextionMutex_ ||
+        xSemaphoreTake(nextionMutex_, pdMS_TO_TICKS(900)) != pdTRUE) {
+        LOGW("FCD ESP32 OTA overlay: UART busy");
+        return false;
+    }
+    bool ok = true;
+    if (active && !firmwareUpdateScreenActive_) {
+        ok = nextion_.showFirmwareUpdateScreen(true);
+        if (ok) {
+            firmwareUpdateScreenActive_ = true;
+            firmwareUpdateScreenWakeMs_ = millis();
+        }
+        LOGI("FCD ESP32 OTA overlay start ok=%u", ok ? 1U : 0U);
+    } else if (!active && firmwareUpdateScreenActive_) {
+        ok = nextion_.restoreFirmwareUpdateScreen();
+        firmwareUpdateScreenActive_ = false;
+        firmwareUpdateScreenWakeMs_ = 0U;
+        requestFullRefresh_("esp32-ota-aborted", true);
+        LOGI("FCD ESP32 OTA overlay restore ok=%u", ok ? 1U : 0U);
+    }
+    xSemaphoreGive(nextionMutex_);
+    return ok;
 }
 
 bool FlowConnectDisplayUdpClientModule::getNextionDisplayIdentity_(HmiDisplayIdentity* out)

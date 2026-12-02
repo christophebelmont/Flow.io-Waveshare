@@ -1302,6 +1302,15 @@ bool WifiProvisioningModule::sendEmbeddedAsset_(WiFiClient& client, const char* 
     return offset == asset->size;
 }
 
+void WifiProvisioningModule::setEsp32OtaScreen_(bool active)
+{
+    if (!hmiSvc_ && services_) hmiSvc_ = services_->get<HmiService>(ServiceId::Hmi);
+    if (!hmiSvc_ || !hmiSvc_->setFirmwareUpdateScreen) return;
+    const bool ok = hmiSvc_->setFirmwareUpdateScreen(hmiSvc_->ctx, active);
+    LOGI("RemoteDisplay ESP32 OTA Nextion screen active=%u ok=%u",
+         active ? 1U : 0U, ok ? 1U : 0U);
+}
+
 // RemoteDisplay does not have external PSRAM. Pull the manifest-selected image
 // from the existing LAN release server and write the inactive OTA partition in
 // 256-byte pieces. All traffic and progress belong to THIS one HTTP exchange;
@@ -1438,6 +1447,9 @@ void WifiProvisioningModule::handleFirmwarePull_(WiFiClient& client, size_t cont
         sendJson_(client, "500 Internal Server Error", "{\"ok\":false,\"error\":\"sha256_initialization_failed\"}");
         return;
     }
+    // The local Nextion is independent of the ESP32 Flash operation.
+    // A drawing failure must never abort a valid firmware update.
+    setEsp32OtaScreen_(true);
     // A single streaming response carries all genuine progress. No status
     // polling and no extra network requests while Flash is being written.
     client.print(F("HTTP/1.1 200 OK\r\nContent-Type: application/x-ndjson\r\n"
@@ -1506,6 +1518,7 @@ void WifiProvisioningModule::handleFirmwarePull_(WiFiClient& client, size_t cont
     if (!failure && !Update.end(false)) failure = "invalid_firmware_image";
     if (failure) {
         Update.abort();
+        setEsp32OtaScreen_(false);
         LOGE("Remote firmware pull aborted reason=%s received=%lu/%lu",
              failure, (unsigned long)written, (unsigned long)expectedSize);
         client.printf("{\"phase\":\"error\",\"error\":\"%s\"}\n", failure);
@@ -1534,6 +1547,9 @@ void WifiProvisioningModule::handleFirmwareUpload_(WiFiClient& client, size_t co
         return;
     }
 
+    // Displaying status is best-effort; do not make a working ESP32 OTA
+    // depend on the presence or responsiveness of the Nextion.
+    setEsp32OtaScreen_(true);
     // Permit short Wi-Fi congestion stalls without aborting a valid OTA.
     // Timeouts are safety bounds, not inputs to a synthetic progress bar.
     constexpr uint32_t UploadIdleTimeoutMs = 30000U;
@@ -1550,6 +1566,7 @@ void WifiProvisioningModule::handleFirmwareUpload_(WiFiClient& client, size_t co
             (uint32_t)(millis() - lastDataMs) >= UploadIdleTimeoutMs ||
             !client.connected()) {
             Update.abort();
+            setEsp32OtaScreen_(false);
             LOGW("Web firmware update interrupted received=%lu/%lu",
                  (unsigned long)received,
                  (unsigned long)contentLength);
@@ -1580,6 +1597,7 @@ void WifiProvisioningModule::handleFirmwareUpload_(WiFiClient& client, size_t co
                  (unsigned long)received,
                  Update.errorString());
             Update.abort();
+            setEsp32OtaScreen_(false);
             sendJson_(client, "500 Internal Server Error", "{\"ok\":false,\"error\":\"flash_write_failed\"}");
             return;
         }
@@ -1595,6 +1613,7 @@ void WifiProvisioningModule::handleFirmwareUpload_(WiFiClient& client, size_t co
     }
 
     if (!Update.end(false)) {
+        setEsp32OtaScreen_(false);
         LOGE("Web firmware update validation failed reason=%s", Update.errorString());
         sendJson_(client, "400 Bad Request", "{\"ok\":false,\"error\":\"invalid_firmware_image\"}");
         return;

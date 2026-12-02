@@ -66,6 +66,9 @@ public:
     bool refreshSleepState(uint16_t timeoutMs = 0U);
     bool isSleeping() const { return sleeping_; }
     bool wakeFromSleep();
+    // Temporary black screen during THIS ESP32's OTA (not a Nextion TFT OTA).
+    bool showFirmwareUpdateScreen(bool remoteDisplay);
+    bool restoreFirmwareUpdateScreen();
     bool requestPageReport();
     bool currentPage(uint8_t& out) const;
     bool isHomePage() const;
@@ -97,6 +100,8 @@ private:
     char displayVersion_[HMI_DISPLAY_VERSION_TEXT_MAX]{};
     uint32_t lastRenderMs_ = 0;
     bool sleeping_ = false;
+    bool firmwareUpdateScreenActive_ = false;
+    uint8_t firmwareUpdateRestorePage_ = 0U;
 
     bool customFrameActive_ = false;
     uint8_t customExpectedLen_ = 0;
