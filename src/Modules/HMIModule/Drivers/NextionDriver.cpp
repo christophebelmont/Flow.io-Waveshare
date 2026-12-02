@@ -156,7 +156,9 @@ bool NextionDriver::begin()
     // pixel-only black update overlay. A page reload after ESP32 reboot
     // is required to recover all of the existing HMI components.
     // No .tft data is written and no HMI assets are changed.
-    (void)sendCmdFmt_("page %u", (unsigned)cfg_.homePageId);
+    // The HMI 7.0.0 page 0 is "globals", not the visible Home page.
+    // Always use its symbolic name: the numeric ID differs across HMIs.
+    (void)sendCmd_("page pageHome");
     return true;
 }
 
@@ -693,7 +695,9 @@ bool NextionDriver::showFirmwareUpdateScreen(bool remoteDisplay)
         firmwareUpdateScreenActive_ = true;
     } else {
         // A partial UART draw must never leave the old interface blank.
-        (void)sendCmdFmt_("page %u", (unsigned)previousPage);
+        (void)(isHomePageId_(previousPage)
+                   ? sendCmd_("page pageHome")
+                   : sendCmdFmt_("page %u", (unsigned)previousPage));
         currentPageKnown_ = false;
         pageReady_ = false;
     }
@@ -703,8 +707,12 @@ bool NextionDriver::showFirmwareUpdateScreen(bool remoteDisplay)
 bool NextionDriver::restoreFirmwareUpdateScreen()
 {
     if (!firmwareUpdateScreenActive_) return true;
-    // 'cls' only affects pixels. Reload the previous existing HMI page.
-    const bool ok = sendCmdFmt_("page %u", (unsigned)firmwareUpdateRestorePage_);
+    // Reload the real Home page by name, never the numerical page 0:
+    // that page contains "globals" in HMI 7.0.0 and can appear blank.
+    // Other previously active pages retain their original numerical ID.
+    const bool ok = isHomePageId_(firmwareUpdateRestorePage_)
+        ? sendCmd_("page pageHome")
+        : sendCmdFmt_("page %u", (unsigned)firmwareUpdateRestorePage_);
     firmwareUpdateScreenActive_ = false;
     currentPageKnown_ = false;
     pageReady_ = false;

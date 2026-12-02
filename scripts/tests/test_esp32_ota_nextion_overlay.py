@@ -36,8 +36,15 @@ class NextionEsp32OtaOverlayContract(unittest.TestCase):
             self.assertIn('bool NextionDriver::showFirmwareUpdateScreen(bool remoteDisplay)', driver)
             self.assertIn('bool NextionDriver::restoreFirmwareUpdateScreen()', driver)
             self.assertIn('const uint8_t previousPage = currentPageKnown_', driver)
-            self.assertIn('sendCmdFmt_("page %u", (unsigned)firmwareUpdateRestorePage_)', driver)
-            self.assertIn('sendCmdFmt_("page %u", (unsigned)cfg_.homePageId)', driver)
+            self.assertIn('isHomePageId_(firmwareUpdateRestorePage_)', driver)
+            self.assertIn('isHomePageId_(previousPage)', driver)
+            self.assertIn('sendCmd_("page pageHome")', driver)
+            self.assertNotIn('sendCmdFmt_("page %u", (unsigned)cfg_.homePageId)', driver)
+            # OTA overlay deliberately selects globals (page 0), while every
+            # boot and Home restoration must select the real visible page.
+            start = driver[driver.index('bool NextionDriver::begin()'):
+                           driver.index('void NextionDriver::')]
+            self.assertIn('(void)sendCmd_("page pageHome");', start)
             self.assertIn('firmwareUpdateScreenActive_ = false;', driver)
             self.assertIn('bool showFirmwareUpdateScreen(bool remoteDisplay);', header)
             self.assertIn('bool restoreFirmwareUpdateScreen();', header)
