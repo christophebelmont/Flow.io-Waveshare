@@ -7,8 +7,8 @@ change the OTA manifest.
 
 ## Source-of-truth policy
 
-- **Origin** is Christophe's existing 800 x 480 HMI and the sole *functional*
-  authority: `nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.HMI`.
+- **Origin** is Christophe's existing 800 x 480 **.HMI master**, the sole
+  functional and graphical source of truth: `nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.HMI`.
 - **Anim** is a **derived graphics/layout variant** of the same 800 x 480
   nxwright decomposition. It must never replace or overwrite Christophe's Origin HMI, and must not fork serial commands, configuration
   names, runtime state semantics, or page navigation.
