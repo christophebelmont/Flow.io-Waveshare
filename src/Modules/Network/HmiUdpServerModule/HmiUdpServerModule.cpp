@@ -730,6 +730,16 @@ void HmiUdpServerModule::handlePacket_(const HmiUdpHeader& header, const uint8_t
                 remoteDisplayIdentity_ = HmiDisplayIdentity{};
                 remoteDisplayIdentityDetected_ = false;
             }
+            // A RemoteDisplay that has just restarted sends its first Hello
+            // with ack=0. Clear any old model even when the sequence heuristic
+            // misses a rapid same-IP reboot (e.g. seq=1 before and after).
+            // Once it receives Welcome, the still-running process uses a
+            // nonzero ACK and reannounces its this-boot UART-verified model.
+            if (header.ack == 0U && remoteDisplayIdentityDetected_) {
+                remoteDisplayIdentity_ = HmiDisplayIdentity{};
+                remoteDisplayIdentityDetected_ = false;
+                LOGI("HMI UDP remote Nextion identity cleared: fresh Hello without ACK");
+            }
             // Only the accepted Hello establishes the peer's OTA HTTP address.
             // An arbitrary UDP packet must never redirect browser upgrades.
             authenticatedRemoteIp_ = sourceIp;

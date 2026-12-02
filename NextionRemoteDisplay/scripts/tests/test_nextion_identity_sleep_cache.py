@@ -138,6 +138,12 @@ int main() {
         # even when DHCP assigned the exact same IP address.
         hello = self.server[self.server.index('case HmiUdpMsgType::Hello:'):
                             self.server.index('case HmiUdpMsgType::Ping:')]
+        # A first Hello with ack=0 must also clear the old identity when the
+        # heuristic misses an extremely fast same-IP reboot (seq repeats).
+        self.assertIn('if (header.ack == 0U && remoteDisplayIdentityDetected_)', hello)
+        self.assertIn('fresh Hello without ACK', hello)
+        self.assertLess(hello.index('if (header.ack == 0U && remoteDisplayIdentityDetected_)'),
+                        hello.index('const bool newDisplayProcess'))
         new_process = hello[hello.index('if (newDisplayProcess) {'):]
         self.assertIn('remoteDisplayIdentity_ = HmiDisplayIdentity{};', new_process)
         self.assertIn('remoteDisplayIdentityDetected_ = false;', new_process)
