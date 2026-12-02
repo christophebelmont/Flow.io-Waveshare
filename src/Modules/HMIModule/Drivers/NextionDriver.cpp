@@ -692,6 +692,18 @@ bool NextionDriver::refreshSleepState(uint16_t timeoutMs)
     return true;
 }
 
+// HMI pages report logical IDs (Home=0, Config=10, Alarms=11) that are
+// NOT their physical Nextion page numbers. Select stable symbolic names.
+bool NextionDriver::restoreSavedPage_(uint8_t logicalPageId)
+{
+    if (isHomePageId_(logicalPageId)) return sendCmd_("page pageHome");
+    if (isConfigPageId_(logicalPageId)) return sendCmd_("page pageCfgMenu");
+    if (isAlarmPageId_(logicalPageId)) return sendCmd_("page pageAlarms");
+    // A keyboard/other transient screen cannot be reconstructed from its
+    // virtual ID; Home is a safe and supported recovery destination.
+    return sendCmd_("page pageHome");
+}
+
 bool NextionDriver::showFirmwareUpdateScreen(bool remoteDisplay)
 {
     if (!started_ || !cfg_.serial) return false;
@@ -707,9 +719,7 @@ bool NextionDriver::showFirmwareUpdateScreen(bool remoteDisplay)
         firmwareUpdateScreenActive_ = true;
     } else {
         // A partial UART draw must never leave the old interface blank.
-        (void)(isHomePageId_(previousPage)
-                   ? sendCmd_("page pageHome")
-                   : sendCmdFmt_("page %u", (unsigned)previousPage));
+        (void)restoreSavedPage_(previousPage);
         currentPageKnown_ = false;
         pageReady_ = false;
     }
@@ -719,12 +729,9 @@ bool NextionDriver::showFirmwareUpdateScreen(bool remoteDisplay)
 bool NextionDriver::restoreFirmwareUpdateScreen()
 {
     if (!firmwareUpdateScreenActive_) return true;
-    // Reload the real Home page by name, never the numerical page 0:
-    // that page contains "globals" in HMI 7.0.0 and can appear blank.
-    // Other previously active pages retain their original numerical ID.
-    const bool ok = isHomePageId_(firmwareUpdateRestorePage_)
-        ? sendCmd_("page pageHome")
-        : sendCmdFmt_("page %u", (unsigned)firmwareUpdateRestorePage_);
+    // Restore the logical Home/Config/Alarms destination by HMI page name:
+    // reported logical codes are not Nextion physical page numbers.
+    const bool ok = restoreSavedPage_(firmwareUpdateRestorePage_);
     firmwareUpdateScreenActive_ = false;
     currentPageKnown_ = false;
     pageReady_ = false;

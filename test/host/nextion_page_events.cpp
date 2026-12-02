@@ -163,14 +163,34 @@ void test_ota_restores_home_by_name_and_other_pages_by_id()
     assert(f.driver.restoreFirmwareUpdateScreen());
     assert(f.sent("page pageHome"));
 
-    // A real config page must still restore to the correct numbered page.
+    // The HMI sends logical page ID 10 for Config, but its physical Nextion
+    // number is model/order-dependent. Always restore by symbolic name.
     assert(f.page(10).type == HmiEventType::ConfigEnter);
     f.serial.transmitted.clear();
     assert(f.driver.showFirmwareUpdateScreen(false));
     f.serial.transmitted.clear();
     assert(f.driver.restoreFirmwareUpdateScreen());
-    assert(f.sent("page 10"));
+    assert(f.sent("page pageCfgMenu"));
+    assert(!f.sent("page 10"));
     assert(!f.sent("page pageHome"));
+
+    // Logical 11 is the alarm page, not necessarily physical page 11.
+    (void)f.page(11);
+    f.serial.transmitted.clear();
+    assert(f.driver.showFirmwareUpdateScreen(false));
+    f.serial.transmitted.clear();
+    assert(f.driver.restoreFirmwareUpdateScreen());
+    assert(f.sent("page pageAlarms"));
+    assert(!f.sent("page 11"));
+
+    // Unknown/transient page IDs fall back to visible Home, never globals.
+    (void)f.page(12);
+    f.serial.transmitted.clear();
+    assert(f.driver.showFirmwareUpdateScreen(false));
+    f.serial.transmitted.clear();
+    assert(f.driver.restoreFirmwareUpdateScreen());
+    assert(f.sent("page pageHome"));
+    assert(!f.sent("page 12"));
 }
 
 int main()

@@ -112,6 +112,8 @@ private:
 
     bool parseCustomFrame_(const uint8_t* frame, uint8_t len, HmiEvent& out);
     bool handlePageId_(uint8_t pageId, bool emitEvents, HmiEvent& out);
+    // Logical HMI event IDs differ from Nextion physical page numbers.
+    bool restoreSavedPage_(uint8_t logicalPageId);
     bool isHomePageId_(uint8_t pageId) const;
     bool isConfigPageId_(uint8_t pageId) const;
     bool isAlarmPageId_(uint8_t pageId) const;
