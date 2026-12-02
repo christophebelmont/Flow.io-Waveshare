@@ -31,6 +31,7 @@ jobs:
       - name: Enforce Pillow 2027 compatibility
         run: |
           set -euo pipefail
+          python -m py_compile nextion/scripts/build_anim_candidate.py
           python nextion/scripts/test_nextion_pillow_compat.py
 
       - name: Install EXACT pinned nxwright
@@ -51,6 +52,9 @@ jobs:
           sha256sum "$master" | tee .pio/anim-candidate/origin-before.sha
           "$nx" extract "$master" .pio/anim-candidate/origin
           "$nx" check .pio/anim-candidate/origin
+          "$py" nextion/scripts/hmi_reference_preview.py compare \
+            nextion/tests/NX8048P050_011/7.0.0/source \
+            .pio/anim-candidate/origin
           "$py" nextion/scripts/build_anim_candidate.py \
             --origin-extracted .pio/anim-candidate/origin \
             --out .pio/anim-candidate/anim-source
