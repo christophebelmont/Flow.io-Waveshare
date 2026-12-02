@@ -314,7 +314,7 @@ pic2 = "picture-0009"
 picc2 = "picture-0009"
 pco = "#ffffff"
 pco2 = "#e7ebf7"
-txt = "Â¹"
+txt = "¹"
 
 [[component]]
 name = "b13"
@@ -350,7 +350,7 @@ pic2 = "picture-0009"
 picc2 = "picture-0009"
 pco = "#ffffff"
 pco2 = "#e7ebf7"
-txt = "Â©"
+txt = "©"
 
 [[component]]
 name = "bplus"
@@ -368,7 +368,7 @@ pic2 = "picture-0009"
 picc2 = "picture-0009"
 pco = "#ffffff"
 pco2 = "#e7ebf7"
-txt = "Â¥"
+txt = "¥"
 
 [[component]]
 name = "bminus"
@@ -386,7 +386,7 @@ pic2 = "picture-0009"
 picc2 = "picture-0009"
 pco = "#ffffff"
 pco2 = "#e7ebf7"
-txt = "ÂŠ"
+txt = "¦"
 
 [[component]]
 name = "va3"
@@ -499,4 +499,4 @@ pic2 = "picture-0009"
 picc2 = "picture-0009"
 pco = "#ffffff"
 pco2 = "#e7ebf7"
-txt = "Â®"
+txt = "®"

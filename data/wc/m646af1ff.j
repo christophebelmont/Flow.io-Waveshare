@@ -1,0 +1,1 @@
+{"ok":true,"module":"data/value","docs":{"data/value":{"label":"Exposition et historique"}},"meta":{}}

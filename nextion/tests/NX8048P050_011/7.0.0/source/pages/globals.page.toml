@@ -100,11 +100,13 @@ x = 0
 y = 0
 w = 100
 h = 30
+font = "Montserrat_20"
 
 [[component]]
 name = "x0"
 type = "xfloat"
-x = 0
-y = 0
-w = 100
+x = 1
+y = 29
+w = 114
 h = 30
+font = "Montserrat_20"

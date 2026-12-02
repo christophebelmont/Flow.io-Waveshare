@@ -148,13 +148,13 @@ name = "tAirTemp"
 type = "text"
 x = 632
 y = 6
-w = 100
+w = 138
 h = 40
 sta = 3
 font = "Montserra_24_medium"
 pco = "#ffffff"
 xcen = 0
-txt = "__._Â°C"
+txt = "__._ °C"
 
 [[component]]
 name = "tmDateTime"
@@ -295,7 +295,7 @@ h = 31
 sta = 3
 font = "Montserrat_20"
 pco = "#ffffff"
-txt = "RÃ©gulation"
+txt = "Régulation"
 txt_maxl = 30
 
 [[component]]
@@ -348,7 +348,7 @@ h = 30
 sta = 3
 font = "Montserrat_20"
 pco = "#ffffff"
-txt = "RÃ©glages"
+txt = "Réglages"
 txt_maxl = 15
 
 [[component]]
@@ -379,18 +379,6 @@ pic = "picture-0002"
 pic2 = "picture-0003"
 pco = "#c6c3c6"
 txt = ""
-
-[[component]]
-name = "btElectro"
-type = "dual-state-button"
-x = 548
-y = 70
-w = 32
-h = 32
-sta = 2
-style = 0
-pic = "picture-0005"
-pic2 = "picture-0007"
 
 [[component]]
 name = "tmUpdateBt"
@@ -560,18 +548,20 @@ txt_maxl = 1
 [[component]]
 name = "bUpdateBt"
 type = "button"
-x = 262
-y = 8
-w = 37
+x = 212
+y = 11
+w = 65
 h = 42
+txt = ""
 
 [[component]]
 name = "bUpdateGauge"
 type = "button"
-x = 311
-y = 6
-w = 38
+x = 289
+y = 10
+w = 57
 h = 43
+txt = ""
 
 [[component]]
 name = "vaTmpDateTime"
@@ -583,10 +573,11 @@ txt_maxl = 30
 [[component]]
 name = "bDateTime"
 type = "button"
-x = 358
-y = 4
-w = 38
+x = 354
+y = 9
+w = 65
 h = 43
+txt = ""
 
 [[component]]
 name = "tmPropeller"
@@ -657,7 +648,7 @@ sta = 3
 font = "Montserrat_40_bold"
 pco = "#ffffff"
 xcen = 0
-txt = "__._Â°C"
+txt = "__._°C"
 
 [[component]]
 name = "p3"
@@ -685,7 +676,7 @@ txt_maxl = 20
 [[component]]
 name = "p5"
 type = "picture"
-x = 294
+x = 286
 y = 102
 w = 3
 h = 50
@@ -694,7 +685,7 @@ pic = "picture-0004"
 [[component]]
 name = "t18"
 type = "text"
-x = 304
+x = 298
 y = 94
 w = 124
 h = 30
@@ -721,9 +712,9 @@ txt_maxl = 30
 [[component]]
 name = "tMode"
 type = "text"
-x = 304
+x = 299
 y = 120
-w = 120
+w = 133
 h = 34
 sta = 3
 font = "Montserrat_40_bold"
@@ -734,7 +725,7 @@ txt = ""
 [[component]]
 name = "t11"
 type = "text"
-x = 243
+x = 237
 y = 101
 w = 62
 h = 40

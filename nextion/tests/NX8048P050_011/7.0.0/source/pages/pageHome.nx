@@ -1,5 +1,4 @@
 on pageHome.load:
-  tsw btElectro,0
   // Configuration indicators: their appearance is driven by Flow.io state.
   tsw btWaterTemp,0
   btWaterTemp.val=1
@@ -319,3 +318,7 @@ on tmAlarmBlink.timer:
 
 on tAlerts.up:
   page pageAlarms
+
+on tRegulation.down:
+
+on t4.down:

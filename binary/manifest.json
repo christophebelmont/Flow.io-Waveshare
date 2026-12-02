@@ -1,7 +1,7 @@
 {
   "schema": "flowio.firmware-manifest.v2",
-  "generated_at": "2026-12-01T15:56:50+01:00",
-  "release": "2026.12.01",
+  "generated_at": "2026-12-02T21:24:59+00:00",
+  "release": "2026.12.02",
   "artifacts": {
     "nextion": [
       {
@@ -83,6 +83,20 @@
         "display_compatibility": "NX8048P070_011"
       }
     ],
+    "remote-display": [
+      {
+        "title": "FlowIO_RemoteDisplay_ESP32",
+        "label": "FlowIO_RemoteDisplay_ESP32",
+        "version": "2026.12.3",
+        "build_date": "2026-12-02T21:24:59+00:00",
+        "target": "remote-display",
+        "path": "FlowIO_RemoteDisplay_ESP32-2026.12.3.bin",
+        "kind": "esp32-firmware",
+        "route": "/api/system/firmware",
+        "size": 1169808,
+        "sha256": "91de8b557e7c7542180d3921f5307af887242000c4b19e92ff3cd2afa85f662e"
+      }
+    ],
     "flowios3": [
       {
         "title": "flowios3",
@@ -100,13 +114,13 @@
         "title": "flowios3",
         "label": "flowios3",
         "version": "2026.11.1",
-        "build_date": "2026-12-01T15:51:25+01:00",
+        "build_date": "2026-12-02T21:07:45+00:00",
         "target": "flowios3",
         "path": "flowios3-2026.11.1.bin",
         "kind": "esp32-firmware",
         "route": "/fwupdate/waveshare",
-        "size": 2857264,
-        "sha256": "790ea63a7bf4d0624827e9d405eff8c3b7f2f0a51a24a8f7e39e43b748f748aa"
+        "size": 2914064,
+        "sha256": "e64f2525a05fed46cc019b6928bbbabd95c86c6f761162e6b0f66ec808a6e8c3"
       },
       {
         "title": "flowios3",
@@ -138,13 +152,13 @@
         "title": "flowios3-spiffs",
         "label": "flowios3-spiffs",
         "version": "2026.11.1",
-        "build_date": "2026-12-01T15:51:13+01:00",
+        "build_date": "2026-12-02T21:07:34+00:00",
         "target": "spiffs",
         "path": "flowios3-spiffs-2026.11.1.bin",
         "kind": "esp32-spiffs",
         "route": "/fwupdate/spiffs",
         "size": 1572864,
-        "sha256": "a7a6016f4f2666b94d0ec153dcd35055ca10c6b4b6afa82a4915f95b6473c5ff"
+        "sha256": "371d6a726d488059e124451a9be1f235a523a9301bff986061707ccc26cfd1f3"
       },
       {
         "title": "flowios3-spiffs",

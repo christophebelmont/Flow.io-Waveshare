@@ -1,0 +1,1 @@
+{"ok":true,"module":"hmi/web","docs":{"hmi/web":{"label_t":"cfgmods.hmi.web.label","label":"Web","label_i18n":"cfgmods.hmi.web.label"}},"meta":{}}

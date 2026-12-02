@@ -1,0 +1,11 @@
+{
+  "schema": "flowio.remote-display.firmware.v1",
+  "product": "Flow.io RemoteDisplay",
+  "target": "esp32doit-devkit-v1",
+  "version": "2026.12.3",
+  "firmware": {
+    "file": "FlowIO_RemoteDisplay_ESP32-2026.12.3.bin",
+    "size": 1169808,
+    "sha256": "91de8b557e7c7542180d3921f5307af887242000c4b19e92ff3cd2afa85f662e"
+  }
+}

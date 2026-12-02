@@ -61,7 +61,7 @@ pic = "picture-0010"
 pic2 = "picture-0009"
 pco = "#ffffff"
 pco2 = "#000000"
-txt = "Â©"
+txt = "©"
 
 [[component]]
 name = "Del"
@@ -77,7 +77,7 @@ pic = "picture-0010"
 pic2 = "picture-0009"
 pco = "#ffffff"
 pco2 = "#000000"
-txt = "Â¹"
+txt = "¹"
 
 [[component]]
 name = "b0"
@@ -616,7 +616,7 @@ pic = "picture-0010"
 pic2 = "picture-0009"
 pco = "#ffffff"
 pco2 = "#000000"
-txt = "Â®"
+txt = "®"
 
 [[component]]
 name = "vaKBPage"
@@ -834,7 +834,7 @@ pic = "picture-0010"
 pic2 = "picture-0010"
 pco = "#ffffff"
 pco2 = "#e77d21"
-txt = "Âª"
+txt = "ª"
 
 [[component]]
 name = "tInputText"
@@ -858,7 +858,7 @@ pic = "picture-0010"
 pic2 = "picture-0009"
 pco = "#ffffff"
 pco2 = "#000000"
-txt = "Â«"
+txt = "«"
 
 [[component]]
 name = "Right"
@@ -874,7 +874,7 @@ pic = "picture-0010"
 pic2 = "picture-0009"
 pco = "#ffffff"
 pco2 = "#000000"
-txt = "Â»"
+txt = "»"
 
 [[component]]
 name = "vaCursorPos"
