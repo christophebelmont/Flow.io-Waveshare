@@ -3,7 +3,7 @@ name: Build and preview Origin-derived Anim candidate (NO PUBLISH)
 on:
   push:
     branches:
-      - feature/nextion-anime-skin-20261202
+      - feature/nextion-anim-skin-20261202
     paths:
       - "nextion/scripts/build_anim_candidate.py"
       - "nextion/skins/**"
