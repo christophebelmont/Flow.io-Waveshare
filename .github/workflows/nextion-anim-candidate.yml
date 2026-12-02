@@ -6,6 +6,7 @@ on:
       - feature/nextion-anim-skin-20261202
     paths:
       - "nextion/scripts/build_anim_candidate.py"
+      - "nextion/scripts/test_nextion_anim_candidate.py"
       - "nextion/skins/**"
       - ".github/workflows/nextion-anim-candidate.yml"
   workflow_dispatch:
@@ -31,7 +32,7 @@ jobs:
       - name: Enforce Pillow 2027 compatibility
         run: |
           set -euo pipefail
-          python -m py_compile nextion/scripts/build_anim_candidate.py
+          python -m py_compile nextion/scripts/build_anim_candidate.py nextion/scripts/test_nextion_anim_candidate.py
           python nextion/scripts/test_nextion_pillow_compat.py
 
       - name: Install EXACT pinned nxwright
@@ -58,6 +59,9 @@ jobs:
           "$py" nextion/scripts/build_anim_candidate.py \
             --origin-extracted .pio/anim-candidate/origin \
             --out .pio/anim-candidate/anim-source
+          "$py" nextion/scripts/test_nextion_anim_candidate.py \
+            --origin .pio/anim-candidate/origin \
+            --anim .pio/anim-candidate/anim-source
           "$nx" check .pio/anim-candidate/anim-source
           sha256sum "$master" | tee .pio/anim-candidate/origin-after.sha
           cmp .pio/anim-candidate/origin-before.sha .pio/anim-candidate/origin-after.sha
