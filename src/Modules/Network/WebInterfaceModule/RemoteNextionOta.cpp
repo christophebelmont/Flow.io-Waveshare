@@ -172,6 +172,40 @@ void transfer(const Job& job) {
     if (httpCode != HTTP_CODE_OK) {
         char reason[80]{};
         snprintf(reason, sizeof(reason), "remote_http_%d", httpCode);
+        // The RemoteDisplay returns a short JSON error such as
+        // {"ok":false,"error":"nextion_model_not_detected"}. Read only
+        // a bounded amount of its response; otherwise the Web UI reports
+        // the unhelpful generic remote_http_503 for every UART denial.
+        if (httpCode > 0) {
+            WiFiClient* response = http.getStreamPtr();
+            char responseBody[160]{};
+            size_t received = 0U;
+            const uint32_t started = millis();
+            while (response && received + 1U < sizeof(responseBody) &&
+                   (uint32_t)(millis() - started) < 1200U) {
+                if (response->available() <= 0) {
+                    if (!response->connected()) break;
+                    vTaskDelay(pdMS_TO_TICKS(5));
+                    continue;
+                }
+                const int next = response->read();
+                if (next >= 0) responseBody[received++] = (char)next;
+            }
+            StaticJsonDocument<192> failure;
+            if (received && !deserializeJson(failure, responseBody)) {
+                const char* detail = failure["error"] | "";
+                char safe[50]{};
+                size_t used = 0U;
+                while (detail[used] && used + 1U < sizeof(safe)) {
+                    const char c = detail[used];
+                    safe[used++] = ((c >= 'a' && c <= 'z') ||
+                                    (c >= '0' && c <= '9') || c == '_')
+                        ? c : '_';
+                }
+                if (safe[0])
+                    snprintf(reason, sizeof(reason), "remote_http_%d_%s", httpCode, safe);
+            }
+        }
         publish("error", 0U, job.size, reason);
         http.end();
         return;

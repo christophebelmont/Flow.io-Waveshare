@@ -96,6 +96,13 @@ vm.runInContext(code+'\nthis.start=startRemoteNextionFirmwareTransfer;',context)
     'paired-IP check occurs before TFT download/Flash');
   assert.match(route,/server_\.on\("\/api\/upgrade\/remote-nextion\/start", HTTP_POST/);
   assert.match(worker,/http\.POST\(/);
+  // Failure feedback includes the RemoteDisplay JSON error (rather than
+  // losing the physical-UART denial behind a generic HTTP 503).
+  assert.match(worker,/http\.getStreamPtr\(\)/);
+  assert.match(worker,/responseBody\[160\]/);
+  assert.match(worker,/deserializeJson\(failure, responseBody\)/);
+  assert.match(worker,/remote_http_%d_%s/);
+  assert.match(remote,/nextion_model_not_detected/);
   assert.match(worker,/remote_nextion_model_changed/);
   assert.match(worker,/remote_tft_result_unconfirmed/);
   assert.match(worker,/publish\("done", job\.size, job\.size\)/);

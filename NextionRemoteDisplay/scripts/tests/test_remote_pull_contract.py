@@ -71,6 +71,18 @@ class RemotePullContract(unittest.TestCase):
         self.assertIn('auto_nextion_pull_v1: flowioOtaMode === "nextion"', self.frame)
         self.assertNotIn('fetch(release.url', self.flow)
 
+    def test_nextion_http_preflight_keeps_model_safety_and_diagnostics(self):
+        # The source peer and physical model must be checked before either
+        # HTTP image download or the irreversible whmi-wri UART command.
+        operation = self.cpp.split("void WifiProvisioningModule::handleNextionFirmwarePull_", 1)[1]
+        preflight = operation.split("// Restrict HTTP fetches", 1)[0]
+        self.assertIn("getPairedFlowioIp", preflight)
+        self.assertIn("getLocalDisplayIdentity(hmiSvc_->ctx, &physical)", preflight)
+        self.assertIn('nextion_model_not_detected', preflight)
+        self.assertIn('isNextionDisplayCompatible(physical, requestedModel)', preflight)
+        self.assertNotIn('cachedDisplayIdentity_', preflight)
+        self.assertIn('HTTPClient http;', operation)
+
     def test_incremental_write_success_simulation(self):
         firmware = bytes((n * 41 + 13) & 255 for n in range(71113))
         digest = hashlib.sha256(firmware).hexdigest()

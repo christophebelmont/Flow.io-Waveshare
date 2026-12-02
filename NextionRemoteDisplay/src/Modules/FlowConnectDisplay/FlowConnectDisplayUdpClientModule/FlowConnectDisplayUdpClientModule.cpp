@@ -243,27 +243,46 @@ bool FlowConnectDisplayUdpClientModule::getPairedFlowioIp_(char* out, size_t out
 bool FlowConnectDisplayUdpClientModule::getNextionDisplayIdentity_(HmiDisplayIdentity* out)
 {
     if (!out || !nextionMutex_ ||
-        xSemaphoreTake(nextionMutex_, pdMS_TO_TICKS(700)) != pdTRUE) return false;
-    // NEVER authorize an OTA from an NVS/RAM identity cache, even when it
-    // agrees with the manifest. Wake the panel only for this explicit OTA
-    // operation and read its physical model anew over UART.
-    bool ready = true;
-    if (nextion_.isSleeping()) {
-        ready = nextion_.wakeFromSleep();
-        if (ready) delay(100U);
+        xSemaphoreTake(nextionMutex_, pdMS_TO_TICKS(1200)) != pdTRUE) {
+        LOGW("FCD Nextion OTA identity unavailable: UART mutex busy");
+        return false;
     }
-    const bool verified = ready && nextion_.detectDisplayIdentity(700U, true);
+    // A Nextion cannot be physically exchanged without rebooting this
+    // RemoteDisplay. A UART identification from THIS boot remains authoritative
+    // while the screen sleeps: re-querying it on every OTA was causing 503.
+    // The persistent NVS cache is only a UI hint and is NEVER OTA permission.
+    bool verified = nextion_.hasDisplayIdentity();
+    if (!verified) {
+        // Initial boot UART detection may have been delayed by Nextion sleep
+        // or UART activity. Only then attempt a bounded fresh hardware probe;
+        // never accept a model from the NVS or UDP cache on failure.
+        for (uint8_t attempt = 0U; attempt < 3U && !verified; ++attempt) {
+            const bool wakeSent = nextion_.wakeFromSleep();
+            if (wakeSent) {
+                delay(150U);
+                verified = nextion_.detectDisplayIdentity(1200U, true);
+            }
+            if (!verified) {
+                LOGW("FCD Nextion OTA initial identity attempt=%u/3 wake=%u failed",
+                     (unsigned)(attempt + 1U), wakeSent ? 1U : 0U);
+                if (attempt + 1U < 3U) delay(150U);
+            }
+        }
+        if (verified) {
+            rememberDetectedDisplayIdentity_();
+            identityRefreshPending_ = false;
+            identityReportPending_ = true;
+            identityPendingSeq_ = 0U;
+            lastIdentityReportMs_ = 0U;
+        } else {
+            identityRefreshPending_ = true;
+            lastIdentityProbeMs_ = 0U;
+            LOGW("FCD Nextion OTA denied: no physical UART identity detected this boot");
+        }
+    }
     if (verified) {
-        rememberDetectedDisplayIdentity_();
         *out = nextion_.displayIdentity();
-        identityRefreshPending_ = false;
-        identityReportPending_ = true;
-        identityPendingSeq_ = 0U;
-        lastIdentityReportMs_ = 0U;
-    } else {
-        identityRefreshPending_ = true;
-        lastIdentityProbeMs_ = 0U;
-        LOGW("FCD Nextion OTA denied: fresh physical UART identity unavailable");
+        LOGI("FCD Nextion OTA using this-boot UART identity model=%s", out->model);
     }
     xSemaphoreGive(nextionMutex_);
     return verified;
@@ -275,14 +294,12 @@ bool FlowConnectDisplayUdpClientModule::uploadNextionFirmware_(size_t imageSize,
 {
     if (!nextionMutex_ || !read || xSemaphoreTake(nextionMutex_, portMAX_DELAY) != pdTRUE) return false;
     LOGI("Nextion TFT upload started size=%lu", (unsigned long)imageSize);
-    bool ok = false;
-    if (nextion_.isSleeping()) {
-        ok = nextion_.wakeFromSleep();
-        if (ok) delay(100U);
-    } else {
-        ok = true;
-    }
-    if (ok) ok = nextion_.uploadFirmware(imageSize, read, readCtx);
+    // The local sleep flag can lag behind UART sleep events. Explicit TFT
+    // update always wakes the physical display, without re-querying its
+    // already verified model.
+    const bool awake = nextion_.wakeFromSleep();
+    if (awake) delay(120U);
+    const bool ok = awake && nextion_.uploadFirmware(imageSize, read, readCtx);
     LOGI("Nextion TFT upload finished ok=%u", ok ? 1U : 0U);
     xSemaphoreGive(nextionMutex_);
     return ok;

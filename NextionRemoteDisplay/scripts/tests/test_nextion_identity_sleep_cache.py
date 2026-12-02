@@ -71,18 +71,47 @@ class IdentityCacheContract(unittest.TestCase):
         self.assertIn('IdentityRecheckPeriodMs = 300000U', self.header)
         self.assertIn('identityReportPending_ = true;', self.client)
 
-    def test_http_nextion_ota_always_uses_live_uart_identity(self):
+    def test_tft_preflight_reuses_this_boot_uart_identity(self):
         start = self.client.index("bool FlowConnectDisplayUdpClientModule::getNextionDisplayIdentity_")
         end = self.client.index("bool FlowConnectDisplayUdpClientModule::uploadNextionFirmware_", start)
         preflight = self.client[start:end]
-        self.assertIn('nextion_.detectDisplayIdentity(700U, true)', preflight)
+        self.assertIn('bool verified = nextion_.hasDisplayIdentity();', preflight)
+        self.assertIn('if (!verified) {', preflight)
+        self.assertGreater(
+            preflight.index('nextion_.detectDisplayIdentity(1200U, true)'),
+            preflight.index('if (!verified) {'))
+        self.assertIn('for (uint8_t attempt = 0U; attempt < 3U && !verified; ++attempt)', preflight)
+        self.assertIn('*out = nextion_.displayIdentity();', preflight)
         self.assertIn('return verified;', preflight)
-        self.assertIn('if (nextion_.isSleeping())', preflight)
-        self.assertNotIn('return cachedDisplayIdentityKnown_', preflight)
+        self.assertNotIn('cachedDisplayIdentityKnown_', preflight)
+        self.assertNotIn('cachedDisplayIdentity_', preflight)
+        self.assertIn('no physical UART identity detected this boot', preflight)
         self.assertIn('getLocalDisplayIdentity(hmiSvc_->ctx, &physical)', self.portal)
         self.assertIn('isNextionDisplayCompatible(physical, requestedModel)', self.portal)
         self.assertIn('getLocalDisplayIdentity(hmiSvc_->ctx, &connectedDisplay)', self.portal)
         self.assertIn('isNextionDisplayCompatible(connectedDisplay, targetModel)', self.portal)
+
+    def test_explicit_tft_upload_wakes_even_if_sleep_flag_is_stale(self):
+        start = self.client.index("bool FlowConnectDisplayUdpClientModule::uploadNextionFirmware_")
+        end = self.client.index("void FlowConnectDisplayUdpClientModule::probeNextionPresence_", start)
+        uploader = self.client[start:end]
+        self.assertIn('const bool awake = nextion_.wakeFromSleep();', uploader)
+        self.assertIn('const bool ok = awake && nextion_.uploadFirmware(', uploader)
+        self.assertNotIn('if (nextion_.isSleeping())', uploader)
+
+    def test_fresh_identity_state_is_reset_on_boot_and_after_uart_upload(self):
+        driver = (ROOT / "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp").read_text(
+            encoding="utf-8")
+        begin = driver[driver.index('bool NextionDriver::begin()'):
+                       driver.index('void NextionDriver::tick')]
+        self.assertIn('identityDetected_ = false;', begin)
+        self.assertIn('(void)detectDisplayIdentity();', begin)
+        upload = driver[driver.index('bool NextionDriver::uploadFirmware('):
+                        driver.index('bool NextionDriver::waitUploadAck_(')]
+        self.assertIn('identityDetected_ = false;', upload)
+        detect = driver[driver.index('bool NextionDriver::detectDisplayIdentity('):
+                        driver.index('bool NextionDriver::detectDisplayVersion(')]
+        self.assertIn('identityDetected_ = true;', detect)
 
 
 if __name__ == "__main__":
