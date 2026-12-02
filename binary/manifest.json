@@ -1,6 +1,6 @@
 {
   "schema": "flowio.firmware-manifest.v2",
-  "generated_at": "2026-12-02T22:02:29+00:00",
+  "generated_at": "2026-12-02T23:36:20+00:00",
   "release": "2026.12.02",
   "artifacts": {
     "nextion": [
@@ -47,13 +47,13 @@
         "title": "FlowIO_Nextion_NX8048P050_011",
         "label": "FlowIO_Nextion_NX8048P050_011",
         "version": "7.0.0",
-        "build_date": "2026-12-02T22:02:29+00:00",
+        "build_date": "2026-12-02T23:36:20+00:00",
         "target": "nextion",
         "path": "FlowIO_Nextion_NX8048P050_011-7.0.0.tft",
         "kind": "nextion-tft",
         "route": "/fwupdate/nextion",
-        "size": 1882548,
-        "sha256": "77eab06974af72d255ab64b193e3b2455fbffc6049113801576b32351528acfd",
+        "size": 2013620,
+        "sha256": "b6614da00c4b86333bd63071092c05e73467864699eccf62d0e5dc6708c22c31",
         "display_compatibility": "NX8048P050_011"
       },
       {
@@ -73,13 +73,13 @@
         "title": "FlowIO_Nextion_NX8048P070_011",
         "label": "FlowIO_Nextion_NX8048P070_011",
         "version": "7.0.0",
-        "build_date": "2026-12-02T22:02:29+00:00",
+        "build_date": "2026-12-02T23:36:20+00:00",
         "target": "nextion",
         "path": "FlowIO_Nextion_NX8048P070_011-7.0.0.tft",
         "kind": "nextion-tft",
         "route": "/fwupdate/nextion",
-        "size": 1882548,
-        "sha256": "e76c34e87efdb3b0469c40e4fbb22066bb29f2fd2f8c1b78775acbf5c02d7eee",
+        "size": 2013620,
+        "sha256": "b99e2d71a7adbba25f254d6d5870c86865dccb9e2c89aea4c37752c6253ed4af",
         "display_compatibility": "NX8048P070_011"
       }
     ],
@@ -114,13 +114,13 @@
         "title": "flowios3",
         "label": "flowios3",
         "version": "2026.11.1",
-        "build_date": "2026-12-02T21:07:45+00:00",
+        "build_date": "2026-12-02T22:55:33+00:00",
         "target": "flowios3",
         "path": "flowios3-2026.11.1.bin",
         "kind": "esp32-firmware",
         "route": "/fwupdate/waveshare",
-        "size": 2914064,
-        "sha256": "e64f2525a05fed46cc019b6928bbbabd95c86c6f761162e6b0f66ec808a6e8c3"
+        "size": 2914080,
+        "sha256": "f568bd4b18163bf086f72c00ced7ca1ec1632f35be6aa7d8439e86e66124d19d"
       },
       {
         "title": "flowios3",
@@ -152,13 +152,13 @@
         "title": "flowios3-spiffs",
         "label": "flowios3-spiffs",
         "version": "2026.11.1",
-        "build_date": "2026-12-02T21:07:34+00:00",
+        "build_date": "2026-12-02T22:47:41+00:00",
         "target": "spiffs",
         "path": "flowios3-spiffs-2026.11.1.bin",
         "kind": "esp32-spiffs",
         "route": "/fwupdate/spiffs",
         "size": 1572864,
-        "sha256": "371d6a726d488059e124451a9be1f235a523a9301bff986061707ccc26cfd1f3"
+        "sha256": "8d8208f82f631829ee1ef58a65e0bc100a5323fc45765ef55155fb4a02a378fa"
       },
       {
         "title": "flowios3-spiffs",
