@@ -157,6 +157,30 @@ int main() {
         self.assertIn('IdentityRecheckPeriodMs = 300000U', self.header)
         self.assertIn('identityReportPending_ = true;', self.client)
 
+    def test_tft_recovery_retries_initial_handshake_at_factory_baud(self):
+        driver = (ROOT / "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp").read_text(
+            encoding="utf-8")
+        header = (ROOT / "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.h").read_text(
+            encoding="utf-8")
+        start = driver.index("bool NextionDriver::uploadFirmware(")
+        end = driver.index("bool NextionDriver::waitUploadAck_(", start)
+        upload = driver[start:end]
+        # Previously proven transfer settings remain unchanged.
+        self.assertIn("UploadBaud = 460800U;", upload)
+        self.assertIn("UploadPacketSize = 4096U;", upload)
+        self.assertIn("const uint32_t commandBauds[] = {cfg_.baud, 9600U};", upload)
+        self.assertIn("if (attempt > 0U && commandBaud == commandBauds[0]) continue;", upload)
+        self.assertIn('sendCmd_("DRAKJHSUYDGBNCJHGJKSHBDN")', upload)
+        self.assertIn('sendCmd_("")', upload)
+        # 0x05 must be received before we write the first TFT data packet.
+        self.assertLess(upload.index("uploadReady = waitUploadAck_(2000U)"),
+                        upload.index("if (!uploadReady) {"))
+        self.assertLess(upload.index("if (!uploadReady) {"),
+                        upload.index("cfg_.serial->write(packet, chunkSize)"))
+        self.assertIn("cfg_.serial->updateBaudRate(cfg_.baud);", upload)
+        self.assertIn("lastUploadCommandBaud_ = commandBaud;", upload)
+        self.assertIn("uint32_t lastUploadCommandBaud() const", header)
+
     def test_tft_preflight_reuses_this_boot_uart_identity(self):
         start = self.client.index("bool FlowConnectDisplayUdpClientModule::getNextionDisplayIdentity_")
         end = self.client.index("bool FlowConnectDisplayUdpClientModule::uploadNextionFirmware_", start)

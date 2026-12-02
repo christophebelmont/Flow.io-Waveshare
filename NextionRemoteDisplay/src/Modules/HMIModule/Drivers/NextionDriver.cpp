@@ -252,6 +252,7 @@ bool NextionDriver::uploadFirmware(size_t imageSize, HmiFirmwareReadCallback rea
     static constexpr uint32_t UploadBaud = 460800U;
     static constexpr size_t UploadPacketSize = 4096U;
     uploadFailure_ = "tft_uart_not_ready";
+    lastUploadCommandBaud_ = 0U;
 
     if (!started_ || !cfg_.serial || sleeping_ || !read || imageSize == 0U || imageSize > UINT32_MAX) {
         return false;
@@ -279,16 +280,47 @@ bool NextionDriver::uploadFirmware(size_t imageSize, HmiFirmwareReadCallback rea
         return false;
     }
 
-    if (!sendCmdFmt_("whmi-wri %lu,%lu,0", (unsigned long)imageSize, (unsigned long)UploadBaud)) {
-        uploadFailure_ = "tft_uart_whmi_command_failed";
-        delete[] packet;
-        return false;
+    // After an interrupted TFT upload a Nextion can boot with its factory
+    // 9600-baud command UART even though the previous HMI used cfg_.baud.
+    // Retry only the initial whmi-wri handshake: never change the established
+    // 460800-baud TFT transfer, and never write any TFT byte without 0x05.
+    // The first attempt deliberately preserves the previously working path.
+    const uint32_t commandBauds[] = {cfg_.baud, 9600U};
+    bool uploadReady = false;
+    for (size_t attempt = 0U; attempt < 2U && !uploadReady; ++attempt) {
+        const uint32_t commandBaud = commandBauds[attempt];
+        if (attempt > 0U && commandBaud == commandBauds[0]) continue;
+
+        cfg_.serial->updateBaudRate(commandBaud);
+        while (cfg_.serial->available() > 0) (void)cfg_.serial->read();
+        lastUploadCommandBaud_ = commandBaud;
+
+        if (attempt > 0U) {
+            // Nextion upload protocol v1.1: exit active reparse mode, then
+            // resynchronize with an empty command. Only run this recovery
+            // preamble after the normal initial ACK was absent.
+            (void)sendCmd_("DRAKJHSUYDGBNCJHGJKSHBDN");
+            (void)sendCmd_("");
+            cfg_.serial->flush();
+            delay(40U);
+            while (cfg_.serial->available() > 0) (void)cfg_.serial->read();
+        }
+
+        if (!sendCmdFmt_("whmi-wri %lu,%lu,0",
+                         (unsigned long)imageSize, (unsigned long)UploadBaud)) {
+            uploadFailure_ = "tft_uart_whmi_command_failed";
+            break;
+        }
+        cfg_.serial->flush();
+        cfg_.serial->updateBaudRate(UploadBaud);
+        uploadReady = waitUploadAck_(2000U);
+        if (!uploadReady) {
+            uploadFailure_ = "tft_uart_initial_ack_timeout";
+            // Restore the original UART before a recovery attempt or exit.
+            cfg_.serial->updateBaudRate(cfg_.baud);
+        }
     }
-    cfg_.serial->flush();
-    cfg_.serial->updateBaudRate(UploadBaud);
-    if (!waitUploadAck_(2000U)) {
-        uploadFailure_ = "tft_uart_initial_ack_timeout";
-        cfg_.serial->updateBaudRate(cfg_.baud);
+    if (!uploadReady) {
         delete[] packet;
         return false;
     }

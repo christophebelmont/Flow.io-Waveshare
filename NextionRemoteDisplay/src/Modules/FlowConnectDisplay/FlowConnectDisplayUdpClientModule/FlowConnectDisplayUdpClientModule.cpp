@@ -409,7 +409,8 @@ bool FlowConnectDisplayUdpClientModule::uploadNextionFirmware_(size_t imageSize,
     if (awake) delay(120U);
     const bool ok = awake && nextion_.uploadFirmware(imageSize, read, readCtx);
     if (!ok) LOGE("Nextion TFT UART failed stage=%s", nextion_.uploadFailure() ? nextion_.uploadFailure() : "unknown");
-    LOGI("Nextion TFT upload finished ok=%u", ok ? 1U : 0U);
+    LOGI("Nextion TFT upload finished ok=%u command_baud=%lu",
+         ok ? 1U : 0U, (unsigned long)nextion_.lastUploadCommandBaud());
     xSemaphoreGive(nextionMutex_);
     return ok;
 }
