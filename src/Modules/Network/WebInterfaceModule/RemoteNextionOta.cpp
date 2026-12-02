@@ -1,4 +1,5 @@
 #include "RemoteNextionOta.h"
+#include "../../../../shared/hmi/NextionTftRecovery.h"
 
 #include <Arduino.h>
 #include <WiFiClient.h>
@@ -21,6 +22,7 @@ struct Job {
     char peerIp[16]{};
     char model[40]{};
     char sha[65]{};
+    bool recovery = false;
     size_t size = 0U;
     const HmiService* hmi = nullptr;
 };
@@ -57,9 +59,12 @@ bool isSameAuthenticatedPeer(const Job& job) {
 bool modelMatches(const Job& job) {
     if (!job.hmi || !job.hmi->getActiveDisplayIdentity) return false;
     HmiDisplayIdentity identity{};
-    return job.hmi->getActiveDisplayIdentity(job.hmi->ctx, &identity) &&
-           identity.compatibility[0] &&
-           strcmp(identity.compatibility, job.model) == 0;
+    const bool known = job.hmi->getActiveDisplayIdentity(job.hmi->ctx, &identity) &&
+                       identity.compatibility[0];
+    // An identity discovered while the worker was queued overrides a manual
+    // selection if, and ONLY if, its physically verified model agrees.
+    return NextionTftRecovery::allowed(known ? &identity : nullptr,
+                                      job.model, job.recovery);
 }
 
 bool validTftName(const char* name, const char* model) {
@@ -149,6 +154,7 @@ void transfer(const Job& job) {
     request["filename"] = job.name;
     request["size"] = (uint32_t)job.size;
     request["sha256"] = job.sha;
+    if (job.recovery) request["recovery_model"] = job.model;
     String body;
     serializeJson(request, body);
     IPAddress remoteIp;
@@ -312,6 +318,7 @@ void worker(void* raw) {
 
 bool remoteNextionOtaStart(const char* url, const char* filename,
                           const char* peerIp, size_t size, const char* sha256,
+                          const char* recoveryModel,
                           const HmiService* hmi, char* error, size_t errorLen) {
     const auto fail = [error,errorLen](const char* why) {
         if (error && errorLen) snprintf(error, errorLen, "%s", why);
@@ -322,9 +329,15 @@ bool remoteNextionOtaStart(const char* url, const char* filename,
         return fail("invalid_tft_metadata");
     }
     HmiDisplayIdentity identity{};
-    if (!hmi->getActiveDisplayIdentity ||
-        !hmi->getActiveDisplayIdentity(hmi->ctx, &identity) ||
-        !validTftName(filename, identity.compatibility) ||
+    const bool detected = hmi->getActiveDisplayIdentity &&
+        hmi->getActiveDisplayIdentity(hmi->ctx, &identity) &&
+        identity.compatibility[0];
+    const bool manualRecovery = recoveryModel && recoveryModel[0];
+    const char* chosenModel = manualRecovery ? recoveryModel :
+                              detected ? identity.compatibility : "";
+    if (!NextionTftRecovery::allowed(detected ? &identity : nullptr,
+                                    chosenModel, manualRecovery) ||
+        !validTftName(filename, chosenModel) ||
         !validReleaseUrl(url, filename)) {
         return fail("tft_model_or_release_mismatch");
     }
@@ -335,8 +348,9 @@ bool remoteNextionOtaStart(const char* url, const char* filename,
     snprintf(job->url, sizeof(job->url), "%s", url);
     snprintf(job->name, sizeof(job->name), "%s", filename);
     snprintf(job->peerIp, sizeof(job->peerIp), "%s", peerIp);
-    snprintf(job->model, sizeof(job->model), "%s", identity.compatibility);
+    snprintf(job->model, sizeof(job->model), "%s", chosenModel);
     snprintf(job->sha, sizeof(job->sha), "%s", sha256);
+    job->recovery = manualRecovery;
     job->size = size;
     job->hmi = hmi;
     portENTER_CRITICAL(&gLock);
