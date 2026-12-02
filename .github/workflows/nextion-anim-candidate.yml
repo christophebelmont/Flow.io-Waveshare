@@ -1,0 +1,113 @@
+name: Build and preview Origin-derived Anim candidate (NO PUBLISH)
+
+on:
+  push:
+    branches:
+      - feature/nextion-anime-skin-20261202
+    paths:
+      - "nextion/scripts/build_anim_candidate.py"
+      - "nextion/skins/**"
+      - ".github/workflows/nextion-anim-candidate.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nextion-anim-candidate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout branch with official untouched HMIs
+        uses: actions/checkout@v4
+      - name: Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Enforce Pillow 2027 compatibility
+        run: |
+          set -euo pipefail
+          python nextion/scripts/test_nextion_pillow_compat.py
+
+      - name: Install EXACT pinned nxwright
+        run: |
+          set -euo pipefail
+          python -m venv .pio/nextion-nxwright-venv
+          .pio/nextion-nxwright-venv/bin/python -m pip install --upgrade pip
+          .pio/nextion-nxwright-venv/bin/python -m pip install --no-cache-dir 'git+https://github.com/nixiewright/nxwright.git@e9443a409cc9deb866db7486854fa962d382accc'
+          .pio/nextion-nxwright-venv/bin/nxwright --help
+
+      - name: Extract Origin HMI and generate derived Anim candidate
+        run: |
+          set -euo pipefail
+          nx=.pio/nextion-nxwright-venv/bin/nxwright
+          py=.pio/nextion-nxwright-venv/bin/python
+          mkdir -p .pio/anim-candidate
+          master=nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.HMI
+          sha256sum "$master" | tee .pio/anim-candidate/origin-before.sha
+          "$nx" extract "$master" .pio/anim-candidate/origin
+          "$nx" check .pio/anim-candidate/origin
+          "$py" nextion/scripts/build_anim_candidate.py \
+            --origin-extracted .pio/anim-candidate/origin \
+            --out .pio/anim-candidate/anim-source
+          "$nx" check .pio/anim-candidate/anim-source
+          sha256sum "$master" | tee .pio/anim-candidate/origin-after.sha
+          cmp .pio/anim-candidate/origin-before.sha .pio/anim-candidate/origin-after.sha
+          git diff --exit-code -- nextion/releases nextion/tests binary
+
+      - name: Rebuild HMI, re-extract and check exact roundtrip
+        run: |
+          set -euo pipefail
+          nx=.pio/nextion-nxwright-venv/bin/nxwright
+          py=.pio/nextion-nxwright-venv/bin/python
+          "$nx" build .pio/anim-candidate/anim-source \
+            .pio/anim-candidate/FlowIO_Nextion_NX8048P050_011-Anim-7.0.0.HMI
+          "$nx" extract \
+            .pio/anim-candidate/FlowIO_Nextion_NX8048P050_011-Anim-7.0.0.HMI \
+            .pio/anim-candidate/anim-reextracted
+          "$nx" check .pio/anim-candidate/anim-reextracted
+          "$py" nextion/scripts/hmi_reference_preview.py compare \
+            .pio/anim-candidate/anim-source .pio/anim-candidate/anim-reextracted
+
+      - name: Simulate every HMI page including true native pageHome
+        run: |
+          set -euo pipefail
+          py=.pio/nextion-nxwright-venv/bin/python
+          "$py" nextion/scripts/hmi_reference_preview.py preview \
+            .pio/anim-candidate/anim-reextracted \
+            .pio/anim-candidate/previews \
+            --model NX8048P050_011
+
+      - name: Compile independent 5-inch and 7-inch TFT models (candidate only)
+        run: |
+          set -euo pipefail
+          nx=.pio/nextion-nxwright-venv/bin/nxwright
+          python nextion/scripts/build_nextion_800x480.py \
+            --source .pio/anim-candidate/anim-reextracted \
+            --nxwright "$nx" --version 7.0.0 \
+            --build --download --ignore-editor-sync
+          cp .pio/nextion-output/800x480/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.tft \
+            .pio/anim-candidate/FlowIO_Nextion_NX8048P050_011-Anim-7.0.0.tft
+          cp .pio/nextion-output/800x480/7.0.0/FlowIO_Nextion_NX8048P070_011-7.0.0.tft \
+            .pio/anim-candidate/FlowIO_Nextion_NX8048P070_011-Anim-7.0.0.tft
+          sha256sum .pio/anim-candidate/*-Anim-7.0.0.tft | tee .pio/anim-candidate/tft-checksums.txt
+          git diff --exit-code -- nextion/releases nextion/tests binary
+          echo "CANDIDATE ONLY: no release promotion, no OTA manifest, no push."
+
+      - name: Upload native PNGs, validation outputs and derived test TFTs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nextion-Anim-800x480-CANDIDATE
+          path: |
+            .pio/anim-candidate/previews/
+            .pio/anim-candidate/*.HMI
+            .pio/anim-candidate/*.tft
+            .pio/anim-candidate/*.sha
+            .pio/anim-candidate/tft-checksums.txt
+          if-no-files-found: warn
+          retention-days: 14
