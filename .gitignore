@@ -46,7 +46,8 @@ compile_commands.json
 
 # RuntimeUI manifests are produced by PlatformIO pre-build scripts.
 # Do NOT Git-track them: a local build must never block a fast-forward pull.
-# Keep binary/manifest.json tracked as the clone seed (separate OTA policy).
+# binary/manifest.json is generated and NEVER tracked. The initial OTA catalogue
+# is stored at nextion/ota-published-manifest.json (tracked seed).
 src/Core/Generated/RuntimeUiManifest_Generated.h
 src/Core/Generated/RuntimeUiManifestJson_Generated.h
 src/Core/Generated/RuntimeUiAlarmText_Generated.h

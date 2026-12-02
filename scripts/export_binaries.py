@@ -340,35 +340,6 @@ def _mirror_live_manifest(manifest_path: Path):
         temporary.unlink(missing_ok=True)
 
 
-def _protect_live_manifest_from_git_pull(path: Path):
-    """Keep the clone's tracked seed but shield subsequent generated copies.
-
-    The Nextion publisher must never auto-commit the tracked seed. Git cannot
-    protect a modified file if somebody *explicitly* changes that same path
-    upstream; such a release requires an explicit local manifest reset.
-    """
-    import subprocess
-    root = _project_dir()
-    if path.resolve() != (root / "binary" / "manifest.json").resolve():
-        return
-    try:
-        tracked = subprocess.run(
-            ["git", "-C", str(root), "ls-files", "--error-unmatch",
-             "--", "binary/manifest.json"],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False,
-        )
-    except FileNotFoundError:
-        # Standalone exported sources may not have Git installed.
-        return
-    if tracked.returncode != 0:
-        return
-    subprocess.run(
-        ["git", "-C", str(root), "update-index", "--skip-worktree",
-         "--", "binary/manifest.json"],
-        check=True, stdout=subprocess.DEVNULL,
-    )
-
-
 def _update_manifest(*, destination=None, nextion_only=False, publish_full=False):
     """Regenerate the live HTTP OTA catalogue from actual local artifacts.
 
@@ -553,7 +524,6 @@ def _update_manifest(*, destination=None, nextion_only=False, publish_full=False
         print("[export_binaries] manifest unchanged")
         if manifest_path == live_manifest:
             _mirror_live_manifest(manifest_path)
-            _protect_live_manifest_from_git_pull(manifest_path)
         return
 
     manifest = {
@@ -571,7 +541,6 @@ def _update_manifest(*, destination=None, nextion_only=False, publish_full=False
         temporary.unlink(missing_ok=True)
     if manifest_path == live_manifest:
         _mirror_live_manifest(manifest_path)
-        _protect_live_manifest_from_git_pull(manifest_path)
     rel_manifest = manifest_path.relative_to(_project_dir())
     print(f"[export_binaries] manifest updated -> {rel_manifest}")
 
