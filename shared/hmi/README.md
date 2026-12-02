@@ -1,0 +1,46 @@
+# Shared HMI source of truth
+
+There is ONE implementation of the UDP v7 packet format, CRC, event conversion
+and RTC conversion: `HmiUdpProtocol.cpp/.h` in this directory.
+
+| Location | Function |
+| --- | --- |
+| `shared/hmi/HmiUdpProtocol.cpp/.h` | Real packet builder, CRC and public API (`.h` includes wire types) |
+| `shared/hmi/HmiWireTypes.h` | Canonical UDP v7 packed payloads, flags and message IDs; fixed ABI checks |
+| `src/Core/Hmi/HmiUdpProtocol.cpp/.h` | ESP32-S3 compile/include adapters only |
+| `NextionRemoteDisplay/src/Core/Hmi/HmiUdpProtocol.cpp/.h` | Classic ESP32 compile/include adapters only |
+| `shared/hmi/NextionDisplayIdentity.cpp/.h` | Real Nextion model parser (also forwarded by both firmware trees) |
+| `shared/hmi/HmiCommandIds.h` | One canonical command ID list |
+| `shared/hmi/HmiEventTypes.h` | Canonical HMI touch events, home states, alarms, field enums |
+| `shared/hmi/HmiDriverTypes.h` | Canonical abstract driver interface, includes event types |
+| `shared/hmi/HmiViews/ConfigMenuView.h` | Shared configuration view models templated for 64/28-byte keys |
+
+The two firmware builds intentionally compile the same common implementation
+through *separate tiny source adapters*, to keep the independent PlatformIO
+`PROJECT_SRC_DIR` roots and their target-specific header search paths.
+
+The controller-side UDP **server** and remote-display UDP **client** are
+different modules and must both exist. Other board-specific interfaces such
+as `IHmi.h` and `ConfigMenuModel.h` are NOT identical and are therefore
+not deduplicated.
+
+When modifying common protocol structs, events, command IDs, or display model
+parsing, modify only `shared/hmi/`; run
+`python scripts/tests/test_shared_hmi_contract.py` and compile **both**
+ESP32/ESP32-S3 environments.
+
+## Per-target HMI view capacities (preserved)
+
+`ConfigMenuViewTemplate<KeyCapacity>` defines a common configuration view
+layout. The controller's `ConfigMenuModel.h` aliases it with
+`KeyCapacity = 64`, while the classic ESP32 RemoteDisplay aliases it with
+`KeyCapacity = 28`. Existing pagination remains six visible rows on both
+boards; their `MaxRows`, navigation algorithms, and `IHmi.h` callbacks
+remain target-specific. The UDP representation always serializes
+`HmiUdpConfigViewSnapshotPayload` from `HmiWireTypes.h`, **not** a
+`ConfigMenuViewTemplate` object, so neither key capacity can change the
+wire format. Static assertions protect a 13-byte header, 52-byte UDP row,
+and 345-byte UDP snapshot, plus a six-row fixed wire contract.
+
+Both build environments keep their forwarding headers for auto-compilation
+and legacy include compatibility.

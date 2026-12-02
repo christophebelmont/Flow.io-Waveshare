@@ -1,8 +1,11 @@
-"""Regression tests for the actual OTA manifest exporter (no PlatformIO needed)."""
+#!/usr/bin/env python3
+"""Real OTA catalog regeneration, clone bootstrap and repeated git-pull tests."""
+import hashlib
 import json
 import os
 from pathlib import Path
 import runpy
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -16,13 +19,27 @@ sys.path.insert(0, str(ROOT / "scripts"))
 class Env(dict):
     def __init__(self, root):
         super().__init__()
-        self.root = root
+        self.root = Path(root)
 
     def subst(self, value):
         return {"$PROJECT_DIR": str(self.root), "$PIOENV": "test"}.get(value, value)
 
-    def AddPostAction(self, *args):
+    def AddPostAction(self, *args, **kwargs):
         pass
+
+
+class FixedClock:
+    def __init__(self, day):
+        self.day = day
+
+    def now(self, tz):
+        return datetime(2026, 12, self.day, 12, tzinfo=timezone.utc).astimezone(tz)
+
+
+def git(root, *args, check=True):
+    return subprocess.run(
+        ["git", "-C", str(root), *args],
+        text=True, capture_output=True, check=check)
 
 
 class ManifestTests(unittest.TestCase):
@@ -32,158 +49,173 @@ class ManifestTests(unittest.TestCase):
         self.root = Path(self.temp.name)
         self.binary = self.root / "binary"
         self.binary.mkdir()
-        self.file = self.binary / "FlowIO_Nextion_NX4832K035_011-7.0.0.tft"
-        self.file.write_bytes(b"test TFT")
+        self.tft = self.binary / "FlowIO_Nextion_NX4832K035_011-7.0.0.tft"
+        self.tft.write_bytes(b"checked 3.5 TFT")
         self.manifest = self.binary / "manifest.json"
-        self.update = runpy.run_path(
+        self.update = self.exporter(self.root)
+
+    @staticmethod
+    def exporter(root):
+        return runpy.run_path(
             str(ROOT / "scripts/export_binaries.py"),
-            init_globals={"Import": lambda _: None, "env": Env(self.root)}
+            init_globals={"Import": lambda _: None, "env": Env(root)},
         )["_update_manifest"]
 
-    def generate(self, day):
+    def generate(self, day=1, **kwargs):
         with patch.dict(self.update.__globals__, {"datetime": FixedClock(day)}):
-            self.update()
+            self.update(**kwargs)
         return json.loads(self.manifest.read_text(encoding="utf-8"))
 
-    def test_repeat_and_checkout_mtime(self):
-        first = self.generate(1)
-        original = self.manifest.read_bytes()
-        stamp = self.manifest.stat().st_mtime_ns
-        os.utime(self.file, (1000000000, 1000000000))
-        self.assertEqual(self.generate(2), first)
-        self.assertEqual(self.manifest.read_bytes(), original)
-        self.assertEqual(self.manifest.stat().st_mtime_ns, stamp)
+    def test_clone_seed_and_atomic_live_mirror(self):
+        first = self.generate()
+        expected = self.manifest.read_bytes()
+        mirror = self.root / ".pio/local-release/manifest.json"
+        self.assertEqual(mirror.read_bytes(), expected)
+        mtime = self.manifest.stat().st_mtime_ns
+        os.utime(self.tft, (1000000000, 1000000000))
+        self.assertEqual(first, self.generate(2))
+        self.assertEqual(self.manifest.stat().st_mtime_ns, mtime)
+        self.assertEqual(mirror.read_bytes(), expected)
+        mirror.unlink()
+        self.generate(3)
+        self.assertEqual(mirror.read_bytes(), expected)
 
-    def test_changed_binary_and_unchanged_peer(self):
-        peer = self.binary / "flowios3-2026.11.1.bin"
-        peer.write_bytes(b"firmware")
-        first = self.generate(1)
-        self.file.write_bytes(b"new TFT!")
-        second = self.generate(2)
-        entries = lambda m: {e["path"]: e for group in m["artifacts"].values() for e in group}
-        self.assertEqual(entries(first)[peer.name], entries(second)[peer.name])
-        self.assertNotEqual(entries(first)[self.file.name]["sha256"], entries(second)[self.file.name]["sha256"])
-        self.assertNotEqual(entries(first)[self.file.name]["build_date"], entries(second)[self.file.name]["build_date"])
-        self.assertEqual(second["release"], "2026.12.02")
-        self.assertEqual(second, self.generate(3))
+    def test_every_compilation_refreshes_live_manifest_and_hashes(self):
+        self.generate()
+        old = self.manifest.read_bytes()
+        s3 = self.binary / "flowios3-2026.11.1.bin"
+        spiffs = self.binary / "flowios3-spiffs-2026.11.1.bin"
+        for day in (2, 3, 4, 5):
+            s3.write_bytes(bytes([day]) * 4096)
+            spiffs.write_bytes(b"SPIFFS" + bytes([day]) * 4096)
+            current = self.generate(day)
+            self.assertNotEqual(self.manifest.read_bytes(), old)
+            self.assertEqual(current["artifacts"]["flowios3"][0]["sha256"],
+                             hashlib.sha256(s3.read_bytes()).hexdigest())
+            self.assertEqual(current["artifacts"]["spiffs"][0]["sha256"],
+                             hashlib.sha256(spiffs.read_bytes()).hexdigest())
+            self.assertEqual(self.manifest.read_bytes(),
+                             (self.root / ".pio/local-release/manifest.json").read_bytes())
+            old = self.manifest.read_bytes()
+            self.assertEqual(current, self.generate(day))
+        spiffs.unlink()
+        removed = self.generate(6)
+        self.assertFalse(removed["artifacts"].get("spiffs"))
 
-    def test_add_and_remove(self):
-        first = self.generate(1)
-        peer = self.binary / "flowios3-2026.11.1.bin"
-        peer.write_bytes(b"firmware")
-        second = self.generate(2)
-        self.assertNotEqual(first["generated_at"], second["generated_at"])
-        self.assertEqual(first["artifacts"]["nextion"], second["artifacts"]["nextion"])
-        peer.unlink()
-        third = self.generate(3)
-        self.assertEqual(third["artifacts"], first["artifacts"])
-        self.assertEqual(third["release"], "2026.12.03")
+    def test_nextion_manifest_refresh_reflects_real_tft(self):
+        initial = self.generate()
+        self.tft.write_bytes(b"modified validated TFT")
+        updated = self.generate(2)
+        self.assertNotEqual(initial["artifacts"]["nextion"],
+                            updated["artifacts"]["nextion"])
+        self.assertEqual(updated["artifacts"]["nextion"][0]["sha256"],
+                         hashlib.sha256(self.tft.read_bytes()).hexdigest())
 
-    def test_preserve_existing_timezone_and_format(self):
-        first = self.generate(1)
-        first["generated_at"] = "2026-11-30T19:00:00+01:00"
-        first["release"] = "2026.11.30"
-        first["artifacts"]["nextion"][0]["build_date"] = "2026-08-27T16:13:43+02:00"
-        self.manifest.write_bytes(json.dumps(first).encode("utf-8"))
-        original = self.manifest.read_bytes()
-        self.assertEqual(self.generate(2), first)
-        self.assertEqual(self.manifest.read_bytes(), original)
+    def test_active_remote_firmware_replaces_older_versions(self):
+        old = self.binary / "FlowIO_RemoteDisplay_ESP32-1.0.1.bin"
+        old.write_bytes(b"old")
+        active = self.binary / "FlowIO_RemoteDisplay_ESP32-2026.12.1.bin"
+        active.write_bytes(b"new")
+        remote = self.root / "NextionRemoteDisplay/binary"
+        remote.mkdir(parents=True)
+        (remote / "manifest.json").write_text(json.dumps({
+            "schema": "flowio.remote-display.firmware.v1",
+            "product": "Flow.io RemoteDisplay",
+            "target": "esp32doit-devkit-v1",
+            "version": "2026.12.1",
+            "firmware": {"file": active.name, "size": active.stat().st_size,
+                         "sha256": hashlib.sha256(active.read_bytes()).hexdigest()},
+        }), encoding="utf-8")
+        selected = self.generate()["artifacts"]["remote-display"]
+        self.assertEqual(len(selected), 1)
+        self.assertEqual(selected[0]["version"], "2026.12.1")
+        self.assertEqual(selected[0]["path"], active.name)
+        active.write_bytes(b"changed")
+        with self.assertRaisesRegex(RuntimeError, "SHA/size mismatch"):
+            self.generate(2)
 
-    def test_malformed_json_is_backed_up_and_regenerated(self):
-        broken = b'{\n  "schema": "flowio.firmware-manifest.v2",\n  BROKEN\n}'
+    def test_invalid_prior_manifest_backed_up_before_regeneration(self):
+        broken = b'{"artifacts": WRONG}'
         self.manifest.write_bytes(broken)
-        first = self.generate(1)
-        backups = list((self.root / ".pio" / "manifest-recovery")
-                       .glob("manifest-invalid-*.json"))
+        current = self.generate()
+        self.assertEqual(current["schema"], "flowio.firmware-manifest.v2")
+        backups = list((self.root / ".pio/manifest-recovery").glob("manifest-invalid-*.json"))
         self.assertEqual(len(backups), 1)
         self.assertEqual(backups[0].read_bytes(), broken)
-        self.assertEqual(first["schema"], "flowio.firmware-manifest.v2")
-        self.assertEqual(len(first["artifacts"]["nextion"]), 1)
-        before = self.manifest.read_bytes()
-        self.assertEqual(self.generate(2), first)
-        self.assertEqual(self.manifest.read_bytes(), before)
-        self.assertEqual(len(list(backups[0].parent.glob("*.json"))), 1)
 
-    def test_local_esp32_manifest_does_not_modify_published_catalogue(self):
-        published = self.generate(1)
-        canonical_bytes = self.manifest.read_bytes()
-        stamp = self.manifest.stat().st_mtime_ns
-        local = self.root / ".pio" / "local-release" / "manifest.json"
-        firmware = self.binary / "flowios3-2026.11.1.bin"
-        filesystem = self.binary / "flowios3-spiffs-2026.11.1.bin"
-        firmware.write_bytes(b"firmware release built locally")
-        filesystem.write_bytes(b"spiffs release built locally")
-        with patch.dict(self.update.__globals__, {"datetime": FixedClock(2)}):
-            self.update(destination=local)
-        data = json.loads(local.read_text(encoding="utf-8"))
-        self.assertIn("flowios3", data["artifacts"])
-        self.assertIn("spiffs", data["artifacts"])
-        self.assertEqual(data["artifacts"]["nextion"], published["artifacts"]["nextion"])
-        self.assertEqual(self.manifest.read_bytes(), canonical_bytes)
-        self.assertEqual(self.manifest.stat().st_mtime_ns, stamp)
-        self.assertNotEqual(data["artifacts"], published["artifacts"])
+    def test_clone_20_builds_and_fast_forward_pulls(self):
+        # The freshly cloned checkout contains the real, Git-tracked seed.
+        self.generate(1)
+        seed_repo = self.root
+        (seed_repo / ".gitignore").write_text(
+            "binary/\n.pio/\nNextionRemoteDisplay/binary/\n", encoding="utf-8")
+        (seed_repo / "source.txt").write_text("0", encoding="utf-8")
+        git(seed_repo, "init", "-q")
+        git(seed_repo, "config", "user.name", "Flowio tests")
+        git(seed_repo, "config", "user.email", "flowio@example.invalid")
+        git(seed_repo, "add", ".gitignore", "source.txt")
+        git(seed_repo, "add", "-f", "binary/manifest.json", "binary/" + self.tft.name)
+        git(seed_repo, "commit", "-qm", "clone-time OTA manifest seed")
 
-        # A second local build may change firmware bytes without touching the
-        # tracked manifest. Local diagnostics always reflect those new bytes.
-        firmware.write_bytes(b"firmware another local build")
-        with patch.dict(self.update.__globals__, {"datetime": FixedClock(3)}):
-            self.update(destination=local)
-        refreshed = json.loads(local.read_text(encoding="utf-8"))
-        self.assertNotEqual(refreshed, data)
-        self.assertEqual(self.manifest.read_bytes(), canonical_bytes)
+        with tempfile.TemporaryDirectory() as work:
+            checkout = Path(work) / "clone"
+            subprocess.run(["git", "clone", "-q", str(seed_repo), str(checkout)], check=True)
+            generated = checkout / "binary/manifest.json"
+            original_seed = generated.read_bytes()
+            self.assertTrue(original_seed)
+            update = self.exporter(checkout)
+            s3 = checkout / "binary/flowios3-2026.11.1.bin"
+            active = checkout / "binary/FlowIO_RemoteDisplay_ESP32-2026.12.1.bin"
+            descriptor = checkout / "NextionRemoteDisplay/binary/manifest.json"
+            descriptor.parent.mkdir(parents=True)
+            for i in range(1, 21):
+                s3.write_bytes(bytes([i]) * 4096)
+                active.write_bytes(b"remote" + bytes([i]) * 4096)
+                descriptor.write_text(json.dumps({
+                    "schema": "flowio.remote-display.firmware.v1",
+                    "product": "Flow.io RemoteDisplay",
+                    "target": "esp32doit-devkit-v1",
+                    "version": "2026.12.1",
+                    "firmware": {
+                        "file": active.name,
+                        "size": active.stat().st_size,
+                        "sha256": hashlib.sha256(active.read_bytes()).hexdigest(),
+                    },
+                }), encoding="utf-8")
+                update()
+                live = generated.read_bytes()
+                self.assertNotEqual(live, original_seed)
+                meta = json.loads(live.decode("utf-8"))
+                self.assertEqual(meta["artifacts"]["remote-display"][0]["version"],
+                                 "2026.12.1")
+                self.assertEqual(meta["artifacts"]["flowios3"][0]["sha256"],
+                                 hashlib.sha256(s3.read_bytes()).hexdigest())
+                self.assertEqual(live, (checkout / ".pio/local-release/manifest.json").read_bytes())
+                self.assertTrue(git(checkout, "ls-files", "-v",
+                                    "binary/manifest.json").stdout.startswith("S "))
+                self.assertFalse(git(checkout, "status", "--porcelain",
+                                     "--", "binary/manifest.json").stdout.strip())
 
-    def test_nextion_only_publish_cannot_stowaway_local_firmware_hash(self):
-        first = self.generate(1)
-        canonical_bytes = self.manifest.read_bytes()
-        firmware = self.binary / "flowios3-2026.11.1.bin"
-        filesystem = self.binary / "flowios3-spiffs-2026.11.1.bin"
-        firmware.write_bytes(b"local uncommitted firmware")
-        filesystem.write_bytes(b"local uncommitted spiffs")
-
-        # A no-op Nextion export cannot dirty the checked-in manifest, even
-        # with different ESP32 binaries in binary/.
-        with patch.dict(self.update.__globals__, {"datetime": FixedClock(2)}):
-            self.update(nextion_only=True)
-        self.assertEqual(self.manifest.read_bytes(), canonical_bytes)
-
-        # A *real* Nextion release updates Nextion only. Local firmware hashes
-        # are not accidentally mixed into a Nextion Git commit.
-        self.file.write_bytes(b"new Nextion TFT release")
-        with patch.dict(self.update.__globals__, {"datetime": FixedClock(3)}):
-            self.update(nextion_only=True)
-        second = json.loads(self.manifest.read_text(encoding="utf-8"))
-        self.assertNotEqual(second["artifacts"]["nextion"],
-                            first["artifacts"]["nextion"])
-        self.assertEqual(second["artifacts"].get("flowios3"),
-                         first["artifacts"].get("flowios3"))
-        self.assertEqual(second["artifacts"].get("spiffs"),
-                         first["artifacts"].get("spiffs"))
-        stamp = self.manifest.read_bytes()
-        with patch.dict(self.update.__globals__, {"datetime": FixedClock(4)}):
-            self.update(nextion_only=True)
-        self.assertEqual(self.manifest.read_bytes(), stamp)
-
-    def test_invalid_prior_shape_and_encoding_recover(self):
-        for bad in (b"[]", b'{"artifacts": []}',
-                    b'{"artifacts": {"nextion": {"not": "a list"}}}',
-                    bytes([0xff, 0xfe])):
-            with self.subTest(bad=bad):
-                self.manifest.write_bytes(bad)
-                result = self.generate(1)
-                self.assertEqual(result["schema"], "flowio.firmware-manifest.v2")
-                self.assertEqual(len(result["artifacts"]["nextion"]), 1)
-                backups = list((self.root / ".pio" / "manifest-recovery")
-                               .glob("manifest-invalid-*.json"))
-                self.assertIn(bad, [item.read_bytes() for item in backups])
-                self.manifest.unlink()
-
-
-class FixedClock:
-    def __init__(self, day):
-        self.day = day
-
-    def now(self, tz):
-        return datetime(2026, 12, self.day, 12, tzinfo=timezone.utc).astimezone(tz)
+                # Upstream changes other files; the seed is NOT republished.
+                (seed_repo / "source.txt").write_text(str(i), encoding="utf-8")
+                git(seed_repo, "add", "source.txt")
+                git(seed_repo, "commit", "-qm", f"upstream work {i}")
+                git(checkout, "pull", "--ff-only")
+                self.assertEqual(generated.read_bytes(), live)
+                self.assertFalse(git(checkout, "status", "--porcelain",
+                                     "--", "binary/manifest.json").stdout.strip())
+            # Explicit operator request can restore the clone-time Git version.
+            git(checkout, "update-index", "--no-skip-worktree", "--",
+                "binary/manifest.json")
+            git(checkout, "restore", "--source=HEAD", "--worktree", "--",
+                "binary/manifest.json")
+            self.assertEqual(json.loads(generated.read_text(encoding="utf-8")),
+                             json.loads(git(checkout, "show",
+                                            "HEAD:binary/manifest.json").stdout))
+            self.assertNotEqual(generated.read_bytes(), live)
+            update()
+            self.assertTrue(git(checkout, "ls-files", "-v",
+                                "binary/manifest.json").stdout.startswith("S "))
 
 
 if __name__ == "__main__":

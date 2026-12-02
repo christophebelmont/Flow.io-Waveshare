@@ -9,6 +9,10 @@ public:
     inline static uint8_t lastAddress = 0;
     inline static uint8_t error = 0;
     inline static float resistor = 0;
+    inline static float shuntMv = 10.0f;
+    inline static float busV = 12.0f;
+    inline static float currentMa = 100.0f;
+    inline static float registerPowerMw = 1200.0f;
     uint8_t address;
     INA226_WE(TwoWire*, uint8_t addr) : address(addr) {}
     bool init() { ++initCalls; lastAddress = address; return true; }
@@ -17,8 +21,8 @@ public:
     void setMeasureMode(int) {}
     void setResistorRange(float value, float) { resistor = value; }
     uint8_t getI2cErrorCode() { return error; }
-    float getShuntVoltage_mV() { return 10; }
-    float getBusVoltage_V() { return 12; }
-    float getCurrent_mA() { return 100; }
-    float getBusPower() { return 1200; }
+    float getShuntVoltage_mV() { return shuntMv; }
+    float getBusVoltage_V() { return busV; }
+    float getCurrent_mA() { return currentMa; }
+    float getBusPower() { return registerPowerMw; }
 };

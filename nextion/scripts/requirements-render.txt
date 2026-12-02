@@ -1,0 +1,3 @@
+# Same graphical dependency in the host and isolated nxwright Python on all OS.
+# nxwright e9443a4 requires pillow>=13,<14; do not downgrade to Pillow 12.
+Pillow==13.0.0

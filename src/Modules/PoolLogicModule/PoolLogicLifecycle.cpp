@@ -884,7 +884,7 @@ void PoolLogicModule::init(ConfigStore& cfg, ServiceRegistry& services)
         const HANumberEntry psiLowThreshold{
             "poollogic",
             "pl_safe_psi_low",
-            "PSI Low Threshold",
+            "Water Pressure Low Threshold",
             "cfg/poollogic/safety",
             "{{ value_json.psi_low_th | float(0) }}",
             MqttTopics::SuffixCfgSet,
@@ -900,7 +900,7 @@ void PoolLogicModule::init(ConfigStore& cfg, ServiceRegistry& services)
         const HANumberEntry psiHighThreshold{
             "poollogic",
             "pl_safe_psi_high",
-            "PSI High Threshold",
+            "Water Pressure High Threshold",
             "cfg/poollogic/safety",
             "{{ value_json.psi_high_th | float(0) }}",
             MqttTopics::SuffixCfgSet,

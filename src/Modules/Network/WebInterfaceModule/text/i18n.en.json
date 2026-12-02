@@ -1,4 +1,11 @@
 {
   "locale": "en",
-  "translations": {}
+  "translations": {
+    "cfgmods.hmi.web.label": "Web",
+    "cfgmods.hmi.web.sondes.label": "Sensors",
+    "cfgdocs.hmi.web.sondes.runtime_ui_ids.label": "Web dashboard sensors",
+    "cfgdocs.hmi.web.sondes.runtime_ui_ids.help": "Up to 64 comma-separated Runtime UI IDs in display order for the Web dashboard, independently of the 10 TFT sensor slots. Prefer Manage in the Sensors card. A dash (-) means an intentionally empty selection.",
+    "cfgdocs.hmi.web.sondes.presentation.label": "Web sensor presentation",
+    "cfgdocs.hmi.web.sondes.presentation.help": "Settings for up to 64 Web dashboard sensors: custom name, hex color, display a=automatic, r=bar, c=dial, v=value, optional gauge min/max. Display order is defined by runtime_ui_ids. Prefer editing via Manage."
+  }
 }

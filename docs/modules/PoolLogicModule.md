@@ -591,7 +591,14 @@ Logique principale:
   - démarre si `Pool Level` est actif (`pool_lvl_io_id == true`)
   - respecte un minimum de marche `fill_min_on_s`
 
-### Alarmes pression PSI
+### Alarmes pression d'eau (bar)
+
+La mesure de l'entrée analogique a02, ses coefficients C0/C1 et les seuils
+de sécurité sont exprimés en bar. Les anciens libellés « PSI » ont été corrigés
+sans conversion numérique. Les identifiants persistants `psi_io_id`,
+`psi_low_th`, `psi_high_th` et les identifiants d'alarme restent
+inchangés pour ne pas rompre les intégrations existantes.
+
 
 - `AlarmId::PoolPsiLow`
   - latched

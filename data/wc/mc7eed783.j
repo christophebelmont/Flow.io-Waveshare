@@ -1,1 +1,0 @@
-{"ok":true,"module":"io/value","docs":{"io/value":{"label_t":"cfgdocs.io.value.label","label":"Valeurs calculées","label_i18n":"cfgdocs.io.value.label"}},"meta":{}}

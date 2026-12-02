@@ -258,6 +258,9 @@ void MQTTModule::onConnect_(bool)
     mqttClientStackReportPending_ = true;
 
     (void)enqueue(ProducerIdStatus, StatusMsgOnline, MqttPublishPriority::High, 0);
+    // Cleanup of obsolete retained topics is scheduled by the MQTT task
+    // from the pending mask set in setState_(Connected), not on this IDF
+    // event callback. Its admission retries do not block the client task.
     if (cfgProducer_) {
         cfgProducer_->requestFullSync(MqttPublishPriority::Low);
     }

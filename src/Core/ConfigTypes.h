@@ -55,6 +55,8 @@ struct ConfigVariable {
     Handler handlers[MAX_HANDLERS]{};
     uint8_t handlerCount = 0;
     bool (*validateText)(const char*) = nullptr;
+    bool readOnly = false; // Runtime status, not modifiable through ConfigStore
+    bool blobString = false; // Store CharArray as an NVS blob (bypasses NVS string size limit)
 
     /** @brief Register a change handler. */
     bool addHandler(ConfigCallback<T> cb, void* ctx) {
@@ -84,4 +86,6 @@ struct ConfigMeta {
     uint8_t localBranchId = 0; // 0 = unknown
     // Retry failed JSON persistence even when the requested value matches RAM.
     bool persistencePending = false;
+    bool readOnly = false; // Runtime status; keep at end for aggregate compatibility
+    bool blobString = false; // Persist large CharArray using NVS blobs
 };

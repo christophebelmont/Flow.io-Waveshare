@@ -613,6 +613,15 @@ void FirmwareUpdateModule::setStatus_(UpdateState state,
                            state == UpdateState::Downloading ||
                            state == UpdateState::Flashing ||
                            state == UpdateState::Rebooting;
+    // Do not display an ESP32 update overlay while writing a Nextion .tft:
+    // that transfer needs exclusive access to the exact same UART.
+    // The Nextion keeps its own page across an ESP32 software reboot.
+    // Restore the HMI as soon as the release is committed: leaving the
+    // black OTA page active in Rebooting can strand it after restart.
+    const bool screenActive = state == UpdateState::Queued ||
+                              state == UpdateState::Downloading ||
+                              state == UpdateState::Flashing;
+    setEsp32FirmwareScreen_(screenActive && target != FirmwareUpdateTarget::Nextion);
     setHmiOtaCondition_(otaActive);
 }
 
@@ -762,6 +771,20 @@ void FirmwareUpdateModule::setHmiOtaCondition_(bool active)
         (void)hmiSvc_->setLedCondition(hmiSvc_->ctx, HmiLedCondition::OtaInProgress, active);
     }
     hmiOtaActive_ = active;
+}
+
+void FirmwareUpdateModule::setEsp32FirmwareScreen_(bool active)
+{
+    if (firmwareUpdateScreenRequested_ == active) return;
+    if (!hmiSvc_ && services_) {
+        hmiSvc_ = services_->get<HmiService>(ServiceId::Hmi);
+    }
+    firmwareUpdateScreenRequested_ = active;
+    if (hmiSvc_ && hmiSvc_->setFirmwareUpdateScreen) {
+        const bool ok = hmiSvc_->setFirmwareUpdateScreen(hmiSvc_->ctx, active);
+        LOGI("[OTA-HMI] ESP32 Nextion overlay requested=%u accepted=%u",
+             active ? 1U : 0U, ok ? 1U : 0U);
+    }
 }
 
 void FirmwareUpdateModule::onProgressChunk_(uint32_t chunkBytes)
@@ -1221,6 +1244,15 @@ bool FirmwareUpdateModule::startUpdate_(FirmwareUpdateTarget target,
     UpdateJob job{};
     job.target = target;
     if (target == FirmwareUpdateTarget::Nextion) {
+        // The local Waveshare UART must NEVER be used in remote UDP mode.
+        // Remote Nextion uploads are performed on the RemoteDisplay's own IP.
+        if (!hmiSvc_ && services_) hmiSvc_ = services_->get<HmiService>(ServiceId::Hmi);
+        bool remoteEnabled = false;
+        if (hmiSvc_ && hmiSvc_->getRemoteDisplayStatus &&
+            hmiSvc_->getRemoteDisplayStatus(hmiSvc_->ctx, &remoteEnabled, nullptr, nullptr) &&
+            remoteEnabled) {
+            return writeSimpleError_(errOut, errOutLen, "remote Nextion OTA must use RemoteDisplay HTTP endpoint");
+        }
         NextionArtifactSelection selection{};
         portENTER_CRITICAL(&lock_);
         selection = manifestMetadata_->selection;
@@ -1249,8 +1281,8 @@ bool FirmwareUpdateModule::startUpdate_(FirmwareUpdateTarget target,
         }
         HmiDisplayIdentity identity{};
         const bool displayDetected =
-            hmiSvc_ && hmiSvc_->getLocalDisplayIdentity &&
-            hmiSvc_->getLocalDisplayIdentity(hmiSvc_->ctx, &identity);
+            hmiSvc_ && hmiSvc_->getActiveDisplayIdentity &&
+            hmiSvc_->getActiveDisplayIdentity(hmiSvc_->ctx, &identity);
         if (displayDetected && !isNextionDisplayCompatible(identity, selection.compatibility)) {
             writeSimpleError_(errOut, errOutLen, "selected nextion artifact is incompatible with detected display");
             return false;
@@ -2844,6 +2876,7 @@ void FirmwareUpdateModule::resetLocalRelease_()
     activeSentBytes_ = 0U;
     portEXIT_CRITICAL(&lock_);
     setHmiOtaCondition_(false);
+    setEsp32FirmwareScreen_(false);
     LOGI("[OTA-ZIP-CLEAN] reset_end active=0 handle=0 internal=%lu psram=%lu",
          (unsigned long)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
          (unsigned long)heap_caps_get_free_size(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
@@ -4009,8 +4042,8 @@ bool FirmwareUpdateModule::runManifestCheck_(const ManifestCheckJob& job,
     }
     HmiDisplayIdentity identity{};
     const bool displayDetected =
-        hmiSvc_ && hmiSvc_->getLocalDisplayIdentity &&
-        hmiSvc_->getLocalDisplayIdentity(hmiSvc_->ctx, &identity);
+        hmiSvc_ && hmiSvc_->getActiveDisplayIdentity &&
+        hmiSvc_->getActiveDisplayIdentity(hmiSvc_->ctx, &identity);
     if (displayDetected) {
         snprintf(selection.displayModel, sizeof(selection.displayModel), "%s", identity.model);
         snprintf(selection.compatibility, sizeof(selection.compatibility), "%s", identity.compatibility);

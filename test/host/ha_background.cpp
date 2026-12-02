@@ -17,6 +17,8 @@ void setHaAutoconfigPublished(DataStore& ds, bool value) { ds.published = value;
 struct DataStoreService { DataStore* store; };
 struct HAModule {
     static constexpr uint8_t ProducerId = 32;
+    // This fixture isolates catalogue admission, not MQTT namespace cleanup.
+    static constexpr uint8_t LegacyNextionDiscoveryCount = 0;
     static constexpr uint16_t HA_PENDING_WORDS = 1, MAX_HA_ENTITIES = 2;
     std::atomic<bool> startupReady_{false}, oneShotCompleted_{false}, refreshRequested_{false};
     bool published_ = false;

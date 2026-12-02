@@ -15,8 +15,8 @@ Import = type("Import", (), {})
 
 # End-inclusive logical I/O slot limits exposed by the Waveshare profile.
 # Keep these aligned with kWaveshareESP32S3IoCapacity in WaveshareBoard.h.
-WAVESHARE_ANALOG_LAST_SLOT = 20
-WAVESHARE_DIGITAL_INPUT_LAST_SLOT = 12
+WAVESHARE_ANALOG_LAST_SLOT = 23
+WAVESHARE_DIGITAL_INPUT_LAST_SLOT = 15
 WAVESHARE_DIGITAL_OUTPUT_LAST_SLOT = 15
 
 # End-inclusive derived-value slot index. Keep aligned with ValueIds::DerivedCapacity.
@@ -280,6 +280,20 @@ def _prune_io_slot_meta(meta: dict, analog_last: int, digital_last: int, output_
                 filtered_aliases.append(entry)
         out["cfg_tree_aliases"] = filtered_aliases
 
+    # Module metadata predates the additional MCP23017 slots.
+    # Publish every configured slot in the SAME aliases used by Web and Nextion.
+    # Preserve the existing alias records and only append missing positions.
+    if isinstance(out.get("cfg_tree_aliases"), list):
+        aliases = list(out["cfg_tree_aliases"])
+        existing_displays = {
+            entry.get("display") for entry in aliases if isinstance(entry, dict)
+        }
+        for slot in range(digital_last + 1):
+            display = f"io/input/digital/i{slot:02d}"
+            if display not in existing_displays:
+                aliases.append({"display": display, "store": f"io/input/i{slot:02d}"})
+        out["cfg_tree_aliases"] = aliases
+
     branches = out.get("cfg_tree_virtual_branches")
     if isinstance(branches, list):
         filtered_branches = []
@@ -294,7 +308,7 @@ def _prune_io_slot_meta(meta: dict, analog_last: int, digital_last: int, output_
                 if display == "io/input/analog":
                     branch["children"] = [v for v in children if str(v)[1:].isdigit() and int(str(v)[1:]) <= analog_last]
                 elif display == "io/input/digital":
-                    branch["children"] = [v for v in children if str(v)[1:].isdigit() and int(str(v)[1:]) <= digital_last]
+                    branch["children"] = [f"i{slot:02d}" for slot in range(digital_last + 1)]
                 elif display == "io/output":
                     branch["children"] = [v for v in children if str(v)[1:].isdigit() and int(str(v)[1:]) <= output_last]
             filtered_branches.append(branch)

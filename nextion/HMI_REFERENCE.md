@@ -88,6 +88,10 @@ uniquement après la validation complète.
 
 ## Validation locale sans publication
 
+Sur la branche RemoteDisplay, `pio run -e nextion -t no-publish` appelle
+exactement `hmi_reference.py compile --no-publish` avec le Python PlatformIO.
+Le comportement de `compile`, `force` et `apply` reste inchangé.
+
 Christophe a ajouté l'option `--no-publish` aux actions Python `compile`, `force`
 et `apply`. Elle permet de reconstruire les HMI/TFT et d'examiner les vraies
 simulations PNG sans commit ni push automatique ; les artefacts locaux restent
@@ -121,17 +125,16 @@ sans toucher aux autres modifications du dépôt :
    connexion indisponible ou délai dépassé) :** les fichiers validés restent
    en local, sans commit ni push automatique ; PlatformIO termine avec
    `SUCCESS`.
-4. **Pré-vérification réussie :** seuls les deux HMI, leurs sources nxwright,
-   leurs reçus, les trois TFT natifs, leurs copies `binary/` et, seulement
-   lorsque son contenu Nextion a réellement changé, le manifeste OTA
-   sont pris en compte pour un commit automatique, puis publiés sur
-   `origin/<branche courante>` sans `--force`.
+4. **Pré-vérification réussie :** seuls les HMI, les sources nxwright,
+   les reçus de synchronisation et les trois TFT natifs (dont leurs copies
+   `binary/`) sont publiés vers `origin/<branche courante>` sans `--force`.
 
-Le manifeste est partagé avec ESP32 et SPIFFS : des modifications limitées à
-ces autres firmwares n'entraînent aucun commit Nextion. Lorsqu'une modification
-Nextion et une modification ESP32/SPIFFS sont simultanément présentes dans le
-même manifeste, l'auto-publication s'abstient de créer un commit mélangé :
-les fichiers sont conservés localement, en attendant une publication cohérente.
+Le manifeste HTTP `binary/manifest.json` est toujours actualisé après
+compilation, mais **jamais** publié automatiquement par Nextion : son entrée
+dans Git constitue uniquement une version initiale destinée aux nouveaux clones.
+Le cache Git local `skip-worktree` masque les changements générés, et le
+manifeste de diagnostic `.pio/local-release/manifest.json` conserve une copie
+identique.
 
 Le test est non interactif (`GIT_TERMINAL_PROMPT=0`,
 `GCM_INTERACTIVE=never`, SSH sans demande de mot de passe) et limité
@@ -151,21 +154,38 @@ publication automatique.
 
 Sur GitHub Actions, aucun commit ni push automatique n'est exécuté.
 
-## Manifestes publiés et manifestes locaux
+## Manifeste OTA : clone initial et mises à jour locales
 
-Le fichier versionné `binary/manifest.json` représente le catalogue OTA
-**publié**. La compilation normale du firmware ESP32/SPIFFS (`pio run`)
-ne doit jamais l'écraser avec les empreintes des binaires construits localement.
-Son catalogue de diagnostic est généré sous
-`.pio/local-release/manifest.json` (non suivi par Git). Les binaires et
-manifestes de release locale restent disponibles comme auparavant dans
-`binary/`, notamment `release.json` et les ZIP A/B.
+Un `git clone` récupère `binary/manifest.json`, conservé dans Git
+comme **version initiale**. Dès la première compilation, le même fichier
+est régénéré atomiquement à partir des BIN et TFT réellement présents dans
+`binary/`, avec leurs tailles et empreintes SHA-256. Les builds suivants
+continuent de l'actualiser. Le serveur HTTP, ses URL et `manifest.json`
+restent inchangés.
 
-Les builds Nextion explicites peuvent actualiser `binary/manifest.json`,
-mais uniquement les entrées Nextion : ils conservent sans modification les
-entrées ESP32 et SPIFFS publiées, même lorsqu'une compilation locale a produit
-des binaires différents. Cela évite les modifications involontaires du
-manifeste entre deux synchronisations, sans masquer les éditions HMI.
+Après génération, le script marque localement
+`binary/manifest.json` `skip-worktree` dans l'index Git. Une mise à jour
+normale de sources/HMI/TFT peut alors être récupérée par `git pull --ff-only`
+sans perte des données OTA locales et sans stash du manifeste. La publication
+automatique Nextion n'inclut plus le manifeste initial : elle ne pousse que
+les fichiers HMI, sources, reçus et TFT validés.
+
+**Limite de Git :** si un commit distant modifie explicitement
+`binary/manifest.json` lui-même, Git peut encore refuser le pull.
+Ces publications du manifeste de référence sont donc réservées aux demandes
+explicites, pas aux compilations automatiques.
+
+Pour retrouver volontairement la version du dernier commit Git (en perdant
+les entrées locales générées) :
+
+```bash
+git update-index --no-skip-worktree -- binary/manifest.json
+git restore --source=HEAD --worktree -- binary/manifest.json
+```
+
+La prochaine compilation recrée le manifeste à partir des binaires présents
+et réactive sa protection. Les manifestes A/B, ZIP OTA et l'export indépendant
+`NextionRemoteDisplay/binary/manifest.json` restent inchangés.
 
 ## Cas 3 — Aucun changement
 
@@ -213,3 +233,11 @@ restent comparées octet pour octet. Les chemins macOS avec espaces et caractèr
 Unicode sont également couverts par un test de non-régression. Les véritables
 modifications des sources restent bloquées tant que le HMI maître n'a pas
 été préparé et validé par le processus officiel.
+
+### Catalogue OTA sur la branche RemoteDisplay
+
+Les commandes `pio run`, `pio run -e NextionRemoteDisplay`, `pio run -e all`
+et `pio run -e nextion -t manifest` actualisent le **même** catalogue HTTP
+`binary/manifest.json`, avec la version RemoteDisplay réellement compilée.
+Le manifeste de diagnostic `.pio/local-release/manifest.json` est son miroir
+identique, non versionné. Aucune modification du serveur HTTP n'est nécessaire.

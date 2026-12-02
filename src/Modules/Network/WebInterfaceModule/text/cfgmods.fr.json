@@ -4,5 +4,12 @@
     "locale": "fr",
     "version": 1
   },
-  "docs": {}
+  "docs": {
+    "hmi/web": {
+      "label_t": "cfgmods.hmi.web.label"
+    },
+    "hmi/web/sondes": {
+      "label_t": "cfgmods.hmi.web.sondes.label"
+    }
+  }
 }

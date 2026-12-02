@@ -10,7 +10,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 
-class _DummyEnv(dict):
+class _DummyEnv:
+    def get(self, name, default=None):
+        if name == "FLOW_SPIFFS_CONTENT_SHA256":
+            return "test-validated-spiffs-input-signature"
+        return default
+
+    def Value(self, value):
+        return value
+
     def AddPostAction(self, *args, **kwargs):
         pass
 
@@ -26,9 +34,7 @@ class _DummyEnv(dict):
         raise KeyError(name)
 
     def subst(self, value):
-        # The exporter is imported without a real PlatformIO/SCons context.
-        # Avoid registering production firmware/SPIFFS builders in unit tests.
-        return "unit-test" if value == "$PIOENV" else value
+        return "Flowio-waveshare-esp32-s3" if value == "$PIOENV" else value
 
     def DataToBin(self, *args, **kwargs):
         return "spiffs.bin"

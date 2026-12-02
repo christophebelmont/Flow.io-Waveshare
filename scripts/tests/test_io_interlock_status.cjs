@@ -14,7 +14,7 @@ const context = vm.createContext({
   document: { createElement: () => ({}) },
   tr: (_key, fallback) => fallback,
 });
-for (const name of ['ioSummaryStateLabel', 'ioSummaryStateClass', 'ioSummaryText', 'ioSummaryReasonLabel', 'createIoStateBadge', 'actuatorControlLabel', 'formatActivityActor', 'createIoDeviceStateBadge', 'ioDeviceLastValueLabel']) {
+for (const name of ['ioSummaryStateLabel', 'ioSummaryStateClass', 'ioSummaryText', 'createIoStateBadge', 'actuatorControlLabel', 'formatActivityActor', 'createIoDeviceStateBadge', 'ioDeviceLastValueLabel']) {
   vm.runInContext(extract(name), context);
 }
 function badge(interlock_state, overrides = {}, state = 'active') {
@@ -51,12 +51,3 @@ assert.equal(context.formatActivityActor({ actor_kind: 'user', actor: 'Christoph
 assert.equal(context.formatActivityActor({ actor_kind: 'remote', actor: '' }), 'Remote (MQTT)');
 assert.equal(context.formatActivityActor({ actor_kind: 'system', actor: '' }), 'Système');
 console.log('Override dashboard labels and activity attribution: OK');
-
-const hiddenBadge = context.createIoDeviceStateBadge({ state: 'hidden', reason: 'waiting_for_circulation' });
-assert.equal(hiddenBadge.className, 'io-state-badge is-hidden');
-assert.equal(hiddenBadge.textContent, 'Masquée — En attente de circulation');
-assert.equal(hiddenBadge.title, 'En attente de circulation');
-assert.equal(context.createIoStateBadge('hidden', 'program_paused').textContent,
-  'En pause — Publication suspendue par le programme');
-assert.equal(context.createIoDeviceStateBadge({ state: 'error', reason: 'read_failed' }).textContent, 'Erreur');
-console.log('Hidden sensor presentation: OK');

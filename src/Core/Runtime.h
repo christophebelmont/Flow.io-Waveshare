@@ -1,8 +1,3 @@
 #pragma once
-/**
- * @file Runtime.h
- * @brief Aggregated runtime helpers for modules.
- */
-
-// Public runtime helpers are aggregated at build time.
-#include "Core/Generated/ModuleRuntime_Generated.h"
+// Thin compatibility include: shared/core is the single source of truth.
+#include "../../shared/core/Runtime.h"

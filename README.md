@@ -129,6 +129,29 @@ L'écran tactile [Nextion](https://nextion.tech/) peut être installé dans le l
   <em>Écran Nextion présenté dans un boîtier dédié.</em>
 </p>
 
+### Compilation des trois projets avec PlatformIO
+
+Depuis la racine du dépôt, `pio run` compile uniquement le firmware Waveshare et son SPIFFS. Les trois environnements restent accessibles séparément :
+`Flowio-waveshare-esp32-s3` (firmware + SPIFFS),
+`nextion` (HMI/TFT) et `NextionRemoteDisplay` (ESP32 classique).
+
+Pour choisir une compilation individuelle ou **complète** :
+
+```bash
+pio run                                  # Flow.io + SPIFFS (défaut)
+pio run -e Flowio-waveshare-esp32-s3    # Flow.io + SPIFFS
+pio run -e nextion                       # Nextion HMI/TFT
+pio run -e NextionRemoteDisplay          # ESP32 RemoteDisplay
+pio run -e all                           # Les 3 précédents, puis contrôle des manifestes
+```
+
+L'environnement `all` est un **orchestrateur natif** : il déclenche séquentiellement les trois environnements existants (Flow.io, Nextion, RemoteDisplay), puis exécute `scripts/verify_release_manifests.py --scope all`. Il s'arrête dès qu'une commande échoue. Il ne modifie ni les trois configurations d'origine, ni la compilation par défaut `pio run`.
+
+Le firmware Flow.io **ne relance pas** la compilation Nextion à l'intérieur de son environnement.
+Les TFT et leur manifeste restent publiés par `nextion` dans `binary/`, tandis
+que le firmware RemoteDisplay est publié indépendamment dans `NextionRemoteDisplay/binary/`.
+`pio run -e nextion -t manifest` actualise uniquement les TFT/manifeste sans compiler.
+
 ### Compilation Nextion 7.0.0 avec PlatformIO (fork `dev`)
 
 Pour l'écran **NX4832K035_011 (480 × 320)** uniquement, depuis la racine du dépôt :
@@ -137,7 +160,7 @@ Pour l'écran **NX4832K035_011 (480 × 320)** uniquement, depuis la racine du d�
 pio run -e nextion
 ```
 
-Compile le **HMI et le TFT avec nxwright**, copie le TFT dans `nextion/releases/7.0.0/` et `binary/`, puis régénère `binary/manifest.json`.
+Compile le **HMI et le TFT avec nxwright**, publie le TFT dans `binary/` et régénère `binary/manifest.json` sans modifier les fichiers de release suivis par Git.
 
 ```bash
 pio run -e nextion -t manifest
@@ -191,3 +214,56 @@ Le résultat recherché est une eau plus régulière, moins d'interventions rép
 ---
 
 Pour la construction matérielle, l'installation, la compilation, la cartographie des raccordements et la structure du logiciel, consulter la [documentation technique de flow.io](docs/README.md).
+
+## Nextion RemoteDisplay (classic ESP32)
+
+The remote Nextion companion is now developed in this repository under
+[`NextionRemoteDisplay/`](NextionRemoteDisplay/INTEGRATION.md). Build its
+independent ESP32 DevKit V1 image with `pio run -e NextionRemoteDisplay`.
+The ESP32-S3 Flow.io and native `nextion` environments stay separate; bare `pio run` selects only Waveshare.
+Shared HMI UDP framing, command IDs and model detection live in `shared/hmi/`;
+this is a single code source compiled for both chips. The ESP32 firmware and
+its SHA-256 manifest are exported only into `NextionRemoteDisplay/binary/`.
+Keep the old RemoteDisplay repository available until real UART/UDP,
+Nextion 6.0.0-to-7.0.0 upgrade and Wi-Fi provisioning tests are validated.
+
+### Manifests OTA des trois projets
+
+La commande `pio run` conserve **deux manifestes indépendants** :
+
+- `binary/manifest.json` : firmware **Flow.io ESP32-S3**, **SPIFFS** et les TFT **Nextion 3,5″ / 5″ / 7″**, chacun avec taille et SHA-256.
+- `NextionRemoteDisplay/binary/manifest.json` : firmware **RemoteDisplay ESP32 classique**, avec taille et SHA-256.
+
+Le premier est utilisé par le mécanisme OTA Flow.io/Nextion ; le second identifie le firmware du module distant et ne doit pas être fusionné avec celui du contrôleur S3. Un build Flow.io seul réutilise les TFT précompilés manquants, **sans lancer leur compilation**, pour conserver un manifeste OTA exploitable. Les vérifications croisées sont disponibles avec :
+
+```bash
+python scripts/verify_release_manifests.py --scope all
+```
+
+Ne publier les répertoires de firmware qu'après la réussite de cette vérification.
+
+
+### Manifeste OTA actuel après chaque compilation
+
+Le dépôt conserve `binary/manifest.json` comme **manifeste initial au clone**.
+Chaque compilation Flow.io, Nextion ou RemoteDisplay régénère ensuite ce même
+fichier à partir des vrais BIN/TFT et de leurs SHA-256, et met à jour son miroir
+non versionné `.pio/local-release/manifest.json`.
+
+Pour ne plus bloquer les `git pull`, le script active automatiquement
+`git update-index --skip-worktree -- binary/manifest.json` après génération,
+sans modifier les fichiers GitHub ni le serveur HTTP. Le manifeste ne fait plus
+partie des commits/push Nextion automatiques.
+
+Pour récupérer volontairement la version suivie par Git :
+
+```bash
+git update-index --no-skip-worktree -- binary/manifest.json
+git restore --source=HEAD --worktree -- binary/manifest.json
+```
+
+**Important :** Git peut encore bloquer un pull si un contributeur modifie
+explicitement le manifeste initial dans un commit distant. Ce fichier ne doit
+donc jamais être mis à jour automatiquement sur GitHub ; les publications
+explicites exigent une synchronisation locale volontaire. Les OTA utilisent
+toujours `binary/manifest.json` et les mêmes URL qu'auparavant.

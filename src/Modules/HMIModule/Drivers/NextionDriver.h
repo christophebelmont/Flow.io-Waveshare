@@ -60,6 +60,12 @@ public:
     bool refreshSleepState(uint16_t timeoutMs = 0U);
     bool isSleeping() const { return sleeping_; }
     bool wakeFromSleep();
+    // Explicit, repeatable Home restoration after an ESP32 reboot/OTA.
+    // Transmission is not proof of execution; caller waits for HomeSync.
+    bool requestHomePage();
+    // Temporary black screen during THIS ESP32's OTA (not a Nextion TFT OTA).
+    bool showFirmwareUpdateScreen(bool remoteDisplay);
+    bool restoreFirmwareUpdateScreen();
     bool requestPageReport();
     bool currentPage(uint8_t& out) const;
     bool isHomePage() const;
@@ -88,6 +94,8 @@ private:
     HmiDisplayIdentity displayIdentity_{};
     uint32_t lastRenderMs_ = 0;
     bool sleeping_ = false;
+    bool firmwareUpdateScreenActive_ = false;
+    uint8_t firmwareUpdateRestorePage_ = 0U;
 
     bool customFrameActive_ = false;
     uint8_t customExpectedLen_ = 0;
@@ -104,6 +112,8 @@ private:
 
     bool parseCustomFrame_(const uint8_t* frame, uint8_t len, HmiEvent& out);
     bool handlePageId_(uint8_t pageId, bool emitEvents, HmiEvent& out);
+    // Logical HMI event IDs differ from Nextion physical page numbers.
+    bool restoreSavedPage_(uint8_t logicalPageId);
     bool isHomePageId_(uint8_t pageId) const;
     bool isConfigPageId_(uint8_t pageId) const;
     bool isAlarmPageId_(uint8_t pageId) const;

@@ -5,6 +5,7 @@
  * @brief Implementation file.
  */
 #include "Core/ConfigStore.h"
+#include "../../shared/core/JsonStringWriter.h"
 #include "Core/BufferUsageTracker.h"
 #include "Core/NvsKeys.h"
 #include "Core/Log.h"
@@ -208,6 +209,17 @@ bool ConfigStore::writeRuntimeBlob(const char* key, const void* value, size_t le
     return putBytes_(key, value, len);
 }
 
+bool ConfigStore::readRuntimeString(const char* key, char* out, size_t outLen)
+{
+    if (!_prefs || !key || !out || outLen == 0U) return false;
+    out[0] = '\0';
+    if (!lockPrefs_()) return false;
+    const size_t readLen = _prefs->getString(key, out, outLen);
+    unlockPrefs_();
+    out[outLen - 1U] = '\0';
+    return readLen > 0U && out[0] != '\0';
+}
+
 bool ConfigStore::eraseKey(const char* key)
 {
     if (!_prefs || !key) return false;
@@ -292,7 +304,10 @@ bool ConfigStore::writePersistent(const ConfigMeta& m)
         case ConfigType::Double:
             return putBytes_(m.nvsKey, m.valuePtr, sizeof(double));
         case ConfigType::CharArray:
-            return putString_(m.nvsKey, (const char*)m.valuePtr);
+            return m.blobString
+                ? putBytes_(m.nvsKey, m.valuePtr,
+                            strlen((const char*)m.valuePtr) + 1U)
+                : putString_(m.nvsKey, (const char*)m.valuePtr);
         default:
             return false;
     }
@@ -332,7 +347,15 @@ void ConfigStore::loadPersistent()
                 break;
             }
             case ConfigType::CharArray:
-                _prefs->getString(m.nvsKey, (char*)m.valuePtr, m.size);
+                if (m.blobString) {
+                    const size_t storedLen = _prefs->getBytesLength(m.nvsKey);
+                    if (storedLen > 0U && storedLen <= m.size &&
+                        _prefs->getBytes(m.nvsKey, m.valuePtr, storedLen) == storedLen) {
+                        ((char*)m.valuePtr)[storedLen - 1U] = '\0';
+                    }
+                } else {
+                    _prefs->getString(m.nvsKey, (char*)m.valuePtr, m.size);
+                }
                 break;
             default:
                 break;
@@ -390,18 +413,6 @@ static bool isMaskedKey(const char* key) {
 
 // Match snprintf's length/termination contract so callers detect truncation
 // after JSON escaping, including when a string contains a driver JSON object.
-static int writeJsonString(char* out, size_t outLen, const char* value)
-{
-    StaticJsonDocument<0> doc;
-    // A const char pointer is linked, not copied: no JSON pool allocation.
-    doc.set(value ? value : "");
-    const size_t required = measureJson(doc);
-    if (outLen > 0) {
-        const size_t written = serializeJson(doc, out, outLen - 1);
-        out[written] = '\0';
-    }
-    return static_cast<int>(required);
-}
 
 void ConfigStore::toJson(char* out, size_t outLen) const
 {
@@ -443,7 +454,7 @@ void ConfigStore::toJson(char* out, size_t outLen) const
                 n = snprintf(out + pos, outLen - pos, "%.6f", *(double*)m.valuePtr);
                 break;
             case ConfigType::CharArray:
-                n = writeJsonString(out + pos, outLen - pos, (const char*)m.valuePtr);
+                n = FlowJsonString::write(out + pos, outLen - pos, (const char*)m.valuePtr);
                 break;
             default:
                 n = snprintf(out + pos, outLen - pos, "null");
@@ -524,7 +535,7 @@ bool ConfigStore::toJsonModule(const char* module,
                 n = snprintf(out + pos, outLen - pos, "%.6f", *(double*)m.valuePtr);
                 break;
             case ConfigType::CharArray:
-                n = writeJsonString(out + pos, outLen - pos,
+                n = FlowJsonString::write(out + pos, outLen - pos,
                                     maskSecrets && isMaskedKey(m.name)
                                         ? "***" : (const char*)m.valuePtr);
                 break;
@@ -654,6 +665,13 @@ bool ConfigStore::applyJson(const char* json)
                 if (strcmp(m.module, moduleName) != 0) continue;
                 if (strcmp(m.name, keyName) != 0) continue;
                 keyKnown = true;
+                // Runtime read-only fields can be present in a downloaded
+                // ConfigStore snapshot. Ignore their submitted value so backup
+                // restore still works, while never modifying the live status.
+                if (m.readOnly) {
+                    Log::debug(LOG_MODULE_ID, "applyJson: ignoring read-only %s.%s", m.module, m.name);
+                    break;
+                }
                 if (m.validateText) {
                     const JsonVariantConst proposed = valueKv.value();
                     if (!proposed.is<const char*>() || strlen(proposed.as<const char*>()) >= m.size ||
@@ -688,6 +706,8 @@ bool ConfigStore::applyJson(const char* json)
 
         JsonVariantConst valueVar = moduleObj[m.name];
         if (valueVar.isNull()) continue;
+        // Never allow a JSON import to overwrite boot-selected status.
+        if (m.readOnly) continue;
 
         bool changed = false;
 

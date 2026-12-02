@@ -36,8 +36,18 @@ class HaDiscoveryTopicTests(unittest.TestCase):
 '''
         code += function(source, 'static bool formatChecked(')
         code += '\nstruct HAModule {\n' + config + fields + assertion
-        code += '\nbool publishDiscovery(const char*, const char*, MqttBuildContext&);\n};\n'
-        code += scratch + '\n' + function(source, 'bool HAModule::publishDiscovery(')
+        code += '''
+static constexpr uint8_t LegacyNextionDiscoveryCount = 4;
+bool buildObjectId(const char* suffix, char* out, size_t outLen) const {
+    return formatChecked(out, outLen, "fio_%s", suffix);
+}
+bool publishDiscovery(const char*, const char*, MqttBuildContext&);
+bool buildLegacyNextionTombstone_(uint16_t, MqttBuildContext&);
+};
+'''
+        code += (scratch + '\n' +
+                 function(source, 'bool HAModule::publishDiscovery(') + '\n' +
+                 function(source, 'bool HAModule::buildLegacyNextionTombstone_('))
         code += r'''
 int main() {
     HAModule module;
@@ -60,6 +70,26 @@ int main() {
             }
         }
     }
+    // Real production tombstone builder must delete exactly the four old
+    // retained Home Assistant discovery configurations (with zero payload).
+    const char* oldNames[] = {
+        "remotedisplay_ip", "remotedisplay_firmware_version",
+        "remotedisplay_nextion_version", "remotedisplay_connected"
+    };
+    for (unsigned i = 0; i < 4; ++i) {
+        strcpy(scratch.payload, "{}");
+        ctx.payloadLen = 2; ctx.allowEmptyPayload = false;
+        assert(module.buildLegacyNextionTombstone_(i, ctx));
+        const std::string component = i == 3 ? "binary_sensor" : "sensor";
+        const std::string expected = "homeassistant/" + component +
+            "/esp32_abcdef/fio_" + oldNames[i] + "/config";
+        assert(std::string(ctx.topic) == expected);
+        assert(ctx.topicLen == expected.size());
+        assert(ctx.payloadLen == 0 && ctx.payload[0] == 0);
+        assert(ctx.allowEmptyPayload && ctx.retain && ctx.qos == 1);
+    }
+    assert(!module.buildLegacyNextionTombstone_(4, ctx));
+
     const std::string prefix(sizeof(module.cfgData_.discoveryPrefix) - 1, 'p');
     const std::string node(sizeof(module.nodeTopicId_) - 1, 'n');
     const std::string object(sizeof(module.objectIdBuf_) - 1, 'o');
