@@ -754,6 +754,12 @@ void HmiUdpServerModule::handlePacket_(const HmiUdpHeader& header, const uint8_t
                 LOGI("HMI UDP display link resynchronized");
             }
             if (newDisplayProcess) {
+                // A fresh RemoteDisplay process has a new physical identity
+                // verification lifetime. The previous model may be retained
+                // as a UI hint remotely, but is no longer OTA authorization
+                // until this boot reports a fresh UART-verified identity.
+                remoteDisplayIdentity_ = HmiDisplayIdentity{};
+                remoteDisplayIdentityDetected_ = false;
                 ++remoteBootGeneration_;
                 if (remoteBootGeneration_ == 0U) ++remoteBootGeneration_;
                 LOGI("HMI UDP authenticated RemoteDisplay boot generation=%lu",

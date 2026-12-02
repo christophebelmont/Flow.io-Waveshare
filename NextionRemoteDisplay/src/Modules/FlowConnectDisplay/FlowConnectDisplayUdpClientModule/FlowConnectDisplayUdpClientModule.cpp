@@ -478,18 +478,21 @@ void FlowConnectDisplayUdpClientModule::sendHello_(uint32_t nowMs, bool force)
 bool FlowConnectDisplayUdpClientModule::sendDisplayIdentity_()
 {
     if (!linked_) return false;
-    // The local UART probe is authoritative if available. Otherwise the
-    // last-known identity keeps the OTA selector populated during sleep.
-    // The HTTP OTA service ALWAYS forces a separate live UART check.
-    const HmiDisplayIdentity* identity = nextion_.hasDisplayIdentity()
-        ? &nextion_.displayIdentity()
-        : (cachedDisplayIdentityKnown_ ? &cachedDisplayIdentity_ : nullptr);
-    if (!identity || !identity->model[0] || !identity->compatibility[0]) return false;
+    // Flow.io uses this report for selecting/authorizing an OTA. NEVER
+    // advertise the NVS model hint as physically detected after an ESP32
+    // reboot: it can make the UI offer an OTA that our HTTP preflight denies
+    // with 503. A model verified by UART THIS boot remains valid during sleep
+    // and after the driver's volatile state is reset by TFT flashing.
+    HmiDisplayIdentity physical{};
+    portENTER_CRITICAL(&verifiedIdentityMux_);
+    const bool verified = verifiedIdentity_.read(physical);
+    portEXIT_CRITICAL(&verifiedIdentityMux_);
+    if (!verified) return false;
     HmiUdpDisplayIdentityPayload payload{};
-    strncpy(payload.model, identity->model, sizeof(payload.model) - 1U);
-    strncpy(payload.compatibility, identity->compatibility, sizeof(payload.compatibility) - 1U);
-    payload.deviceFirmwareVersion = identity->deviceFirmwareVersion;
-    payload.touchType = static_cast<uint8_t>(identity->touchType);
+    strncpy(payload.model, physical.model, sizeof(payload.model) - 1U);
+    strncpy(payload.compatibility, physical.compatibility, sizeof(payload.compatibility) - 1U);
+    payload.deviceFirmwareVersion = physical.deviceFirmwareVersion;
+    payload.touchType = static_cast<uint8_t>(physical.touchType);
     // The local send succeeding does not mean Flow.io received the model.
     // Request an ACK and keep retrying while online, including in sleep.
     const uint16_t seq = txSeq_;

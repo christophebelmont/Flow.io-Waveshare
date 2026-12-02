@@ -94,11 +94,18 @@ int main() {
             self.assertIn(model, self.client)
         self.assertIn('strcmp(cachedDisplayIdentity_.model, physical.model) != 0', self.client)
 
-    def test_sleep_or_reconnection_can_report_last_known_model(self):
-        self.assertIn('cachedDisplayIdentityKnown_ ? &cachedDisplayIdentity_ : nullptr', self.client)
-        self.assertIn('cachedDisplayIdentityKnown_ ? &cachedDisplayIdentity_ : nullptr', self.client)
+    def test_sleep_or_reconnection_only_reports_model_verified_this_boot(self):
+        publish = self.client[self.client.index('bool FlowConnectDisplayUdpClientModule::sendDisplayIdentity_()'):
+                              self.client.index('void FlowConnectDisplayUdpClientModule::serviceIdentityReport_')]
+        self.assertIn('const bool verified = verifiedIdentity_.read(physical);', publish)
+        self.assertIn('if (!verified) return false;', publish)
+        self.assertIn('portENTER_CRITICAL(&verifiedIdentityMux_);', publish)
+        self.assertIn('portEXIT_CRITICAL(&verifiedIdentityMux_);', publish)
+        self.assertIn('strncpy(payload.model, physical.model', publish)
+        self.assertNotIn('cachedDisplayIdentityKnown_', publish)
+        self.assertNotIn('cachedDisplayIdentity_', publish)
         self.assertIn('if (linked_ && force) (void)sendDisplayIdentity_();', self.client)
-        self.assertIn('HMI_UDP_FLAG_ACK_REQUIRED', self.client)
+        self.assertIn('HMI_UDP_FLAG_ACK_REQUIRED', publish)
         self.assertIn('header.ack == identityPendingSeq_', self.client)
         self.assertIn('identityReportPending_ = false;', self.client)
         self.assertIn('IdentityAckRetryMs = 2500U', self.header)
@@ -127,6 +134,15 @@ int main() {
         self.assertGreater(switch.index('(void)sendAck_(header.seq);'),
                            switch.index('remoteDisplayIdentityDetected_ = true;'))
         self.assertIn('type != HmiUdpMsgType::DisplayIdentity', self.server)
+        # New authenticated ESP32 boot must invalidate its old model at Flow.io
+        # even when DHCP assigned the exact same IP address.
+        hello = self.server[self.server.index('case HmiUdpMsgType::Hello:'):
+                            self.server.index('case HmiUdpMsgType::Ping:')]
+        new_process = hello[hello.index('if (newDisplayProcess) {'):]
+        self.assertIn('remoteDisplayIdentity_ = HmiDisplayIdentity{};', new_process)
+        self.assertIn('remoteDisplayIdentityDetected_ = false;', new_process)
+        self.assertLess(new_process.index('remoteDisplayIdentityDetected_ = false;'),
+                        new_process.index('++remoteBootGeneration_'))
 
     def test_wake_forces_fresh_uart_identity_when_idle(self):
         self.assertIn('if (event.type == HmiEventType::DisplayWake)', self.client)
