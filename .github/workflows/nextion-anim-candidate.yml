@@ -1,4 +1,4 @@
-name: Build and preview Origin-derived Anim candidate (NO PUBLISH)
+name: Nextion Anim 5in+7in — candidate validation (NO PUBLISH)
 
 on:
   push:
