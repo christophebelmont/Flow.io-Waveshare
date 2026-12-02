@@ -176,8 +176,8 @@ def replace_geometry(path: Path, picture: str) -> None:
         modified.append(f'[[component]]\nname = "{name}"\ntype = "hotspot"\n'
                         f'x = {x}\ny = {y}\nw = {w}\nh = {h}\n')
     modified.extend([
-        '[[component]]\nname = "tmAnimDose"\ntype = "timer"\ntim = 300\nen = 1\n',
-        '[[component]]\nname = "vaDoseFrmAn"\ntype = "variable"\nval = 0\n',
+        '[[component]]\nname = "tmAnimDose"\ntype = "timer"\ntim = 300\n',
+        '[[component]]\nname = "vaDoseFrmAn"\ntype = "variable"\n',
         '[[component]]\nname = "vaAnimPHPrev"\ntype = "variable"\nval = -1\n',
         '[[component]]\nname = "vaAnimORPPrev"\ntype = "variable"\nval = -1\n',
     ])
@@ -234,7 +234,7 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
     # We keep all Original native IDs, event handlers, state and page variables.
     pre = "".join(f"  vis {name},0\n" for name in hide)
     pre += "  vaAnimPHPrev.val=-1\n  vaAnimORPPrev.val=-1\n"
-    s = s.replace("\non pageHome.loadend:", "\n" + pre + "\non pageHome.loadend:", 1)
+    s = s.replace("\non pageHome.loadend:", pre + "\non pageHome.loadend:", 1)
     # The *actual* HMI picture is permanent page backing. Live sprite frames
     # are painted above it at page entry and on the two native tick pathways.
     intro = (
@@ -273,7 +273,25 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
         raise RuntimeError("cannot find uniquely matched gauge event")
     s = re.sub(pattern, lambda m: m.group(1) + m.group(2).rstrip("\n") +
                "\n" + gauges + "\n", s, count=1)
+    # Keep events in nxwright's native COMPONENT order for byte-exact roundtrip.
     dose = (
+        "on animFiltration.down:\n"
+        "  printh 23 03 60 09 01\n\n"
+        "on animPH.down:\n"
+        "  printh 23 03 60 07 01\n\n"
+        "on animTraitement.down:\n"
+        "  printh 23 03 60 08 01\n\n"
+        "on animMode.down:\n"
+        "  printh 23 03 60 0A 01\n\n"
+        "on animEclairage.down:\n"
+        "  printh 23 03 60 0E 01\n\n"
+        "on animAlertes.up:\n"
+        "  page pageAlarms\n\n"
+        "on animRobot.down:\n"
+        "  printh 23 03 60 0F 01\n\n"
+        "on animReglages.up:\n"
+        "  page pageCfgMenu\n"
+        "\n"
         "on tmAnimDose.timer:\n"
         "  vaDoseFrmAn.val+=1\n"
         "  vaDoseFrmAn.val%=4\n"
@@ -298,23 +316,6 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
         "  sys0*=78\n"
         "  sys0+=390\n"
         f"  xpic 632,305,78,75,sys0,80,@pic({animation})\n"
-        "\n"
-        "on animFiltration.down:\n"
-        "  printh 23 03 60 09 01\n\n"
-        "on animPH.down:\n"
-        "  printh 23 03 60 07 01\n\n"
-        "on animTraitement.down:\n"
-        "  printh 23 03 60 08 01\n\n"
-        "on animMode.down:\n"
-        "  printh 23 03 60 0A 01\n\n"
-        "on animEclairage.down:\n"
-        "  printh 23 03 60 0E 01\n\n"
-        "on animRobot.down:\n"
-        "  printh 23 03 60 0F 01\n\n"
-        "on animAlertes.up:\n"
-        "  page pageAlarms\n\n"
-        "on animReglages.up:\n"
-        "  page pageCfgMenu\n"
     )
     # Heating is a visible *status* placeholder: Origin's btFill.down does
     # not implement heating, so do not invent a serial action.
