@@ -22,6 +22,7 @@ struct Job {
     // Authenticated UDP FirmwareInfo captured BEFORE the OTA. For a
     // same-semver new-build update, "0.7.3" alone is NOT reboot evidence.
     char previousFirmwareVersion[40]{};
+    uint32_t previousBootGeneration = 0U;
     size_t size = 0U;
     uint8_t expected[32]{};
     const HmiService* hmi = nullptr;
@@ -144,7 +145,15 @@ bool firmwareConfirmed(const Job& job) {
     // The UDP source IP and protocol can remain connected until reboot;
     // accepting just the semantic version would falsely show 100%.
     if (job.previousFirmwareVersion[0] != '\0' &&
-        strcmp(current, job.previousFirmwareVersion) == 0) return false;
+        strcmp(current, job.previousFirmwareVersion) == 0) {
+        // Reinstalling an identical image is valid, but the old UDP
+        // FirmwareInfo cannot prove that the ESP32 rebooted. Require
+        // a new authenticated process generation for same-image OTA.
+        if (!job.previousBootGeneration ||
+            !job.hmi->getRemoteDisplayBootGeneration ||
+            job.hmi->getRemoteDisplayBootGeneration(job.hmi->ctx) <= job.previousBootGeneration)
+            return false;
+    }
     const size_t n = strlen(job.version);
     return strncmp(current, job.version, n) == 0 &&
            (current[n] == '+' || current[n] == '\0');
@@ -326,6 +335,12 @@ bool legacyRemoteOtaStart(const char* url, const char* filename, const char* pee
             hmi->ctx, job->previousFirmwareVersion,
             sizeof(job->previousFirmwareVersion));
     }
+    if (hmi->getRemoteDisplayBootGeneration) {
+        job->previousBootGeneration = hmi->getRemoteDisplayBootGeneration(hmi->ctx);
+    }
+    LOGI("RemoteDisplay OTA confirmation baseline version=%s boot_generation=%lu",
+         job->previousFirmwareVersion,
+         (unsigned long)job->previousBootGeneration);
     portENTER_CRITICAL(&gMux);
     const bool busy = gBusy;
     if (!busy) { gBusy = true; gStatus = Status{}; gStatus.stage = "downloading"; gStatus.total = (uint32_t)size; }

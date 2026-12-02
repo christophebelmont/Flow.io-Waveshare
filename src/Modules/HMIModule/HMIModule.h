@@ -295,6 +295,7 @@ private:
     bool getRemoteDisplayStatus_(bool* enabled, bool* connected, uint8_t* protocolVersion) const;
     bool getRemoteDisplayIp_(char* out, size_t outLen) const;
     bool getRemoteDisplayFirmwareVersion_(char* out, size_t outLen) const;
+    uint32_t getRemoteDisplayBootGeneration_() const;
     bool getActiveDisplayIdentity_(HmiDisplayIdentity* out) const;
     bool getDisplayTransport_(char* out, size_t outLen) const;
     bool getDisplayConnected_() const;

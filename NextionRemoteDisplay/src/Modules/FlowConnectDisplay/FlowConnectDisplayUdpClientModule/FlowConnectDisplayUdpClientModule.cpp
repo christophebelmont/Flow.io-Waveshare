@@ -315,7 +315,11 @@ bool FlowConnectDisplayUdpClientModule::getNextionDisplayIdentity_(HmiDisplayIde
         } else {
             identityRefreshPending_ = true;
             lastIdentityProbeMs_ = 0U;
-            LOGW("FCD Nextion OTA denied: no physical UART identity detected this boot");
+            LOGW("FCD Nextion OTA denied: no UART model (rx=%d tx=%d baud=%lu responded=%u hmi_version=%s)",
+                 (int)Board::SerialMap::hmiRxPin(), (int)Board::SerialMap::hmiTxPin(),
+                 (unsigned long)Board::SerialMap::hmiBaud(),
+                 nextion_.hasResponded() ? 1U : 0U,
+                 nextion_.hasDisplayVersion() ? nextion_.displayVersion() : "unknown");
         }
     }
     if (verified) {
@@ -1430,6 +1434,11 @@ void FlowConnectDisplayUdpClientModule::logEvent_(const char* prefix, const HmiE
              event.text);
         return;
     }
+    if (event.type == HmiEventType::Command) {
+        LOGI("%s command=%s value=%u",
+             prefix ? prefix : "HMI", commandName_(event.command), (unsigned)event.value);
+        return;
+    }
     LOGD("%s event=%s command=%s ctxRef=%lu row=%u value=%u dir=%d slider=%.2f text='%s'",
          prefix ? prefix : "HMI",
          eventTypeName_(event.type),
@@ -1587,7 +1596,9 @@ void FlowConnectDisplayUdpClientModule::nextionDebugCallback_(void*, const char*
     }
 
     if (strcmp(kind ? kind : "", "custom-rx") == 0) {
-        LOGD("Nextion UART RX custom frame len=%u raw=%s", (unsigned)len, hex);
+        if (len >= 1U && data[0] == 0x60U)
+            LOGI("Nextion UART RX home action frame len=%u raw=%s", (unsigned)len, hex);
+        else LOGD("Nextion UART RX custom frame len=%u raw=%s", (unsigned)len, hex);
         return;
     }
 

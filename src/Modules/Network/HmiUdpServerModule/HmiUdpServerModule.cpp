@@ -754,6 +754,10 @@ void HmiUdpServerModule::handlePacket_(const HmiUdpHeader& header, const uint8_t
                 LOGI("HMI UDP display link resynchronized");
             }
             if (newDisplayProcess) {
+                ++remoteBootGeneration_;
+                if (remoteBootGeneration_ == 0U) ++remoteBootGeneration_;
+                LOGI("HMI UDP authenticated RemoteDisplay boot generation=%lu",
+                     (unsigned long)remoteBootGeneration_);
                 // A process restart resets the display sequence space. A mere
                 // link outage does not: retain the deduplication window so an
                 // event whose ACK was lost cannot execute twice after reconnect.
@@ -860,6 +864,9 @@ void HmiUdpServerModule::handlePacket_(const HmiUdpHeader& header, const uint8_t
                          (unsigned)event.row,
                          (unsigned)event.value);
                 } else {
+                    if (event.type == HmiEventType::Command)
+                        LOGI("HMI UDP touch command accepted seq=%u command=%u value=%u",
+                             (unsigned)header.seq, (unsigned)event.command, (unsigned)event.value);
                     LOGD("HMI UDP event queued seq=%u type=%u command=%u value=%u row=%u",
                          (unsigned)header.seq,
                          (unsigned)event.type,

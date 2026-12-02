@@ -91,4 +91,6 @@ struct HmiService {
     // Optional: display a temporary black/white UART overlay for this
     // ESP32 firmware OTA (never for a Nextion .tft update).
     bool (*setFirmwareUpdateScreen)(void* ctx, bool active) = nullptr;
+    // Observed authenticated RemoteDisplay process restarts (0 means unknown).
+    uint32_t (*getRemoteDisplayBootGeneration)(void* ctx) = nullptr;
 };

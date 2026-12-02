@@ -48,6 +48,11 @@ assert 'state("confirming"' in legacy
 assert "firmwareConfirmed(job)" in legacy
 assert "previousFirmwareVersion[40]" in legacy
 assert "strcmp(current, job.previousFirmwareVersion) == 0" in legacy
+assert "job.previousBootGeneration" in legacy
+assert "job.hmi->getRemoteDisplayBootGeneration(job.hmi->ctx) <= job.previousBootGeneration" in legacy
+assert "hmi->getRemoteDisplayBootGeneration" in legacy
+assert "++remoteBootGeneration_" in controller_hmi
+assert "header.ack == 0U" in controller_hmi
 assert "hmi->getRemoteDisplayFirmwareVersion(" in legacy
 assert "xTaskCreatePinnedToCore" in legacy
 
@@ -87,12 +92,16 @@ assert peer_wait([(0, "missing"), (15000, "missing")]) == "udp_peer_reconnect_ti
 
 # Same semantic version != new firmware. In particular, before the remote
 # reconnects, its old authenticated FirmwareInfo must not mark OTA as done.
-def confirms_new_firmware(current: str, previous: str, target: str) -> bool:
-    if previous and current == previous:
+def confirms_new_firmware(current: str, previous: str, target: str,
+                          previous_boot: int = 0, current_boot: int = 0) -> bool:
+    if previous and current == previous and (previous_boot == 0 or current_boot <= previous_boot):
         return False
     return current.startswith(target) and current[len(target):len(target) + 1] in ("", "+")
 
 assert not confirms_new_firmware("1.0.1+20261130.183846", "1.0.1+20261130.183846", "1.0.1")
+assert confirms_new_firmware("1.0.1+20261130.183846", "1.0.1+20261130.183846", "1.0.1", 4, 5)
+assert not confirms_new_firmware("1.0.1+20261130.183846", "1.0.1+20261130.183846", "1.0.1", 4, 4)
+assert not confirms_new_firmware("1.0.2+20261201.100000", "1.0.1+20261130.183846", "1.0.1", 4, 5)
 assert confirms_new_firmware("1.0.1+20261130.183908", "1.0.1+20261130.183846", "1.0.1")
 assert confirms_new_firmware("1.0.1+20261130.183846", "0.7.3+20261130.140315", "1.0.1")
 assert confirms_new_firmware("1.0.1+20261130.183846", "0.7.2+20261130.140315", "1.0.1")

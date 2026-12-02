@@ -820,6 +820,8 @@ void HMIModule::init(ConfigStore& cfg, ServiceRegistry& services)
     firmwareUpdateScreenWakeMs_ = 0U;
     hmiSvc_.setFirmwareUpdateScreen =
         ServiceBinding::bind<&HMIModule::setFirmwareUpdateScreen_>;
+    hmiSvc_.getRemoteDisplayBootGeneration =
+        ServiceBinding::bind<&HMIModule::getRemoteDisplayBootGeneration_>;
     cfg.registerVar(ledsEnabledVar_);
     cfg.registerVar(waveshareLedEnabledVar_);
     transportVar_.readOnly = true;
@@ -2124,9 +2126,12 @@ void HMIModule::handleDriverEvent_(const HmiEvent& e)
         if (e.command == HmiCommandId::HomeConfigOpen) {
             return;
         }
-        if (executeHmiCommand_(e.command, e.value)) {
-            setHomeErrorMessage_("", true);
-        }
+        LOGI("HMI touch command received command=%u value=%u",
+             (unsigned)e.command, (unsigned)e.value);
+        const bool ok = executeHmiCommand_(e.command, e.value);
+        if (ok) setHomeErrorMessage_("", true);
+        else LOGW("HMI touch command rejected command=%u value=%u",
+                  (unsigned)e.command, (unsigned)e.value);
         return;
     }
 
@@ -2892,6 +2897,12 @@ bool HMIModule::getRemoteDisplayFirmwareVersion_(char* out, size_t outLen) const
     out[0] = '\0';
     if (driver_ != static_cast<const IHmiDriver*>(&remoteUdp_) || !remoteUdpServer_) return false;
     return remoteUdpServer_->copyRemoteFirmwareVersion(out, outLen);
+}
+
+uint32_t HMIModule::getRemoteDisplayBootGeneration_() const
+{
+    if (driver_ != static_cast<const IHmiDriver*>(&remoteUdp_) || !remoteUdpServer_) return 0U;
+    return remoteUdpServer_->remoteBootGeneration();
 }
 
 bool HMIModule::getDisplayTransport_(char* out, size_t outLen) const

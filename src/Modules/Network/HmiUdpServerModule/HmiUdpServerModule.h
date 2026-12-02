@@ -34,6 +34,7 @@ public:
     // IP from an accepted RemoteDisplay Hello, not a local Waveshare address.
     bool copyAuthenticatedRemoteIp(char* out, size_t outLen) const;
     bool copyRemoteFirmwareVersion(char* out, size_t outLen) const;
+    uint32_t remoteBootGeneration() const { return remoteBootGeneration_; }
     bool copyRemoteDisplayIdentity(HmiDisplayIdentity* out) const;
     bool isDisplaySleeping() const { return displaySleeping_; }
     bool hasDisplayVersion() const { return displayVersionDetected_; }
@@ -106,6 +107,9 @@ private:
     IPAddress authenticatedRemoteIp_{};
     bool remoteFirmwareDetected_ = false;
     char remoteFirmwareVersion_[HMI_UDP_REMOTE_FW_VERSION_MAX]{};
+    // Retained across temporary UDP disconnects; a new authenticated
+    // process Hello, not a mere heartbeat, increments this generation.
+    uint32_t remoteBootGeneration_ = 0U;
     uint16_t remotePort_ = HMI_UDP_PORT;
     bool started_ = false;
     bool displayOnline_ = false;
