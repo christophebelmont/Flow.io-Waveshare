@@ -73,6 +73,7 @@ public:
     // Temporary black screen during THIS ESP32's OTA (not a Nextion TFT OTA).
     bool showFirmwareUpdateScreen(bool remoteDisplay);
     bool restoreFirmwareUpdateScreen();
+    const char* uploadFailure_ = "tft_uart_not_started";
     bool requestPageReport();
     bool currentPage(uint8_t& out) const;
     bool isHomePage() const;
@@ -82,6 +83,8 @@ public:
     bool setObjectVisible(const char* objectName, bool visible);
     bool setNumericValue(const char* objectName, uint32_t value);
     bool uploadFirmware(size_t imageSize, HmiFirmwareReadCallback read, void* readCtx);
+    // Last TFT OTA failure, for diagnostics while the caller owns the UART mutex.
+    const char* uploadFailure() const { return uploadFailure_; }
     bool publishV2Needles(const NextionV2NeedlePublish& publish) override;
 
 private:

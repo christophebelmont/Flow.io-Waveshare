@@ -39,6 +39,8 @@ void FlowConnectDisplayUdpClientModule::init(ConfigStore& cfgStore, ServiceRegis
     hmiService_.ctx = this;
     hmiService_.getLocalDisplayIdentity =
         ServiceBinding::bind<&FlowConnectDisplayUdpClientModule::getNextionDisplayIdentity_>;
+    hmiService_.getNextionUploadFailure =
+        ServiceBinding::bind<&FlowConnectDisplayUdpClientModule::getNextionUploadFailure_>;
     hmiService_.uploadNextionFirmware =
         ServiceBinding::bind<&FlowConnectDisplayUdpClientModule::uploadNextionFirmware_>;
     hmiService_.getPairedFlowioIp =
@@ -406,6 +408,7 @@ bool FlowConnectDisplayUdpClientModule::uploadNextionFirmware_(size_t imageSize,
     const bool awake = nextion_.wakeFromSleep();
     if (awake) delay(120U);
     const bool ok = awake && nextion_.uploadFirmware(imageSize, read, readCtx);
+    if (!ok) LOGE("Nextion TFT UART failed stage=%s", nextion_.uploadFailure() ? nextion_.uploadFailure() : "unknown");
     LOGI("Nextion TFT upload finished ok=%u", ok ? 1U : 0U);
     xSemaphoreGive(nextionMutex_);
     return ok;

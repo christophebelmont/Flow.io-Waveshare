@@ -1991,7 +1991,10 @@ void WifiProvisioningModule::handleNextionFirmwarePull_(WiFiClient& client, size
     mbedtls_sha256_free(&transmittedHash);
     http.end();
     if (!uartOk) {
-        failStream(stream.failure ? stream.failure : "tft_uart_upload_or_ack_failed");
+        const char* uartFailure = hmiSvc_->getNextionUploadFailure
+            ? hmiSvc_->getNextionUploadFailure(hmiSvc_->ctx) : nullptr;
+        failStream(stream.failure ? stream.failure :
+                   (uartFailure ? uartFailure : "tft_uart_upload_or_ack_failed"));
         return;
     }
     if (stream.received != imageSize || !secondHashOk ||

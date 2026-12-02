@@ -86,6 +86,8 @@ struct HmiService {
     // Optional: display a temporary black/white UART overlay for this
     // ESP32 firmware OTA (never for a Nextion .tft update).
     bool (*setFirmwareUpdateScreen)(void* ctx, bool active) = nullptr;
+    // Optional failure classification, read immediately after failed TFT upload.
+    const char* (*getNextionUploadFailure)(void* ctx) = nullptr;
     bool (*uploadNextionFirmware)(void* ctx,
                                   size_t imageSize,
                                   HmiFirmwareReadCallback read,

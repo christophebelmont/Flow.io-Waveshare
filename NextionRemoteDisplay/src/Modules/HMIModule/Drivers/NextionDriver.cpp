@@ -248,8 +248,10 @@ bool NextionDriver::setNumericValue(const char* objectName, uint32_t value)
 
 bool NextionDriver::uploadFirmware(size_t imageSize, HmiFirmwareReadCallback read, void* readCtx)
 {
+    // Keep the previously validated baud rate and 4096-byte ACK protocol.
     static constexpr uint32_t UploadBaud = 460800U;
     static constexpr size_t UploadPacketSize = 4096U;
+    uploadFailure_ = "tft_uart_not_ready";
 
     if (!started_ || !cfg_.serial || sleeping_ || !read || imageSize == 0U || imageSize > UINT32_MAX) {
         return false;
@@ -257,6 +259,7 @@ bool NextionDriver::uploadFirmware(size_t imageSize, HmiFirmwareReadCallback rea
 
     uint8_t* packet = new (std::nothrow) uint8_t[UploadPacketSize];
     if (!packet) {
+        uploadFailure_ = "tft_uart_packet_alloc_failed";
         return false;
     }
 
@@ -271,17 +274,20 @@ bool NextionDriver::uploadFirmware(size_t imageSize, HmiFirmwareReadCallback rea
 
     size_t firstChunkSize = imageSize < UploadPacketSize ? imageSize : UploadPacketSize;
     if (!read(readCtx, packet, firstChunkSize, 10000U)) {
+        uploadFailure_ = "tft_uart_first_packet_read_failed";
         delete[] packet;
         return false;
     }
 
     if (!sendCmdFmt_("whmi-wri %lu,%lu,0", (unsigned long)imageSize, (unsigned long)UploadBaud)) {
+        uploadFailure_ = "tft_uart_whmi_command_failed";
         delete[] packet;
         return false;
     }
     cfg_.serial->flush();
     cfg_.serial->updateBaudRate(UploadBaud);
     if (!waitUploadAck_(2000U)) {
+        uploadFailure_ = "tft_uart_initial_ack_timeout";
         cfg_.serial->updateBaudRate(cfg_.baud);
         delete[] packet;
         return false;
@@ -294,15 +300,18 @@ bool NextionDriver::uploadFirmware(size_t imageSize, HmiFirmwareReadCallback rea
                                      ? imageSize - offset
                                      : UploadPacketSize;
         if (offset > 0U && !read(readCtx, packet, chunkSize, 10000U)) {
+            uploadFailure_ = "tft_uart_packet_read_failed";
             ok = false;
             break;
         }
         if (cfg_.serial->write(packet, chunkSize) != chunkSize) {
+            uploadFailure_ = "tft_uart_packet_write_failed";
             ok = false;
             break;
         }
         cfg_.serial->flush();
         if (!waitUploadAck_(5000U)) {
+            uploadFailure_ = "tft_uart_packet_ack_timeout";
             ok = false;
             break;
         }
@@ -319,6 +328,7 @@ bool NextionDriver::uploadFirmware(size_t imageSize, HmiFirmwareReadCallback rea
     communicationDetected_ = false;
     pageReady_ = false;
     currentPageKnown_ = false;
+    if (ok) uploadFailure_ = nullptr;
     return ok;
 }
 
