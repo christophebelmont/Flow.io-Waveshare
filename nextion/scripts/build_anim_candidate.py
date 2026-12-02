@@ -177,7 +177,7 @@ def replace_geometry(path: Path, picture: str) -> None:
                         f'x = {x}\ny = {y}\nw = {w}\nh = {h}\n')
     modified.extend([
         '[[component]]\nname = "tmAnimDose"\ntype = "timer"\ntim = 300\nen = 1\n',
-        '[[component]]\nname = "vaAnimDoseFrame"\ntype = "variable"\nval = 0\n',
+        '[[component]]\nname = "vaDoseFrmAn"\ntype = "variable"\nval = 0\n',
         '[[component]]\nname = "vaAnimPHPrev"\ntype = "variable"\nval = -1\n',
         '[[component]]\nname = "vaAnimORPPrev"\ntype = "variable"\nval = -1\n',
     ])
@@ -275,14 +275,14 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
                "\n" + gauges + "\n", s, count=1)
     dose = (
         "on tmAnimDose.timer:\n"
-        "  vaAnimDoseFrame.val+=1\n"
-        "  vaAnimDoseFrame.val%=4\n"
+        "  vaDoseFrmAn.val+=1\n"
+        "  vaDoseFrmAn.val%=4\n"
         "  sys1=globals.vaStates.val/2\n"
         "  sys1%=2\n"
         "  sys0=0\n"
         "  if(sys1==1)\n"
         "  {\n"
-        "    sys0=vaAnimDoseFrame.val\n"
+        "    sys0=vaDoseFrmAn.val\n"
         "    sys0+=1\n"
         "  }\n"
         "  sys0*=78\n"
@@ -292,7 +292,7 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
         "  sys0=0\n"
         "  if(sys1==1)\n"
         "  {\n"
-        "    sys0=vaAnimDoseFrame.val\n"
+        "    sys0=vaDoseFrmAn.val\n"
         "    sys0+=1\n"
         "  }\n"
         "  sys0*=78\n"
