@@ -1,4 +1,4 @@
-# Nextion skins — Origin and Anime
+# Nextion skins — Origin and Anim
 
 This directory records the **additive** skin work for the 5" and 7" Nextion
 Intelligent displays. The current 7.0.0 build still publishes the existing
@@ -9,14 +9,14 @@ change the OTA manifest.
 
 - **Origin** is Christophe's existing 800 x 480 HMI and the sole *functional*
   authority: `nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.HMI`.
-- **Anime** is a **derived graphics/layout variant** of the same 800 x 480
-  nxwright decomposition. It must not fork serial commands, configuration
+- **Anim** is a **derived graphics/layout variant** of the same 800 x 480
+  nxwright decomposition. It must never replace or overwrite Christophe's Origin HMI, and must not fork serial commands, configuration
   names, runtime state semantics, or page navigation.
 - The 5" and 7" share the 800 x 480 layout, but require separately compiled
   TFTs with their respective **embedded device IDs**. Never rename one TFT to
   masquerade as the other.
 - The existing 3.5" project is an *artistic and animation reference only*.
-  It is not to be edited by Anime work.
+  It is not to be edited by Anim work.
 
 ## Verified source references (dev, 7.0.0)
 
@@ -40,11 +40,11 @@ change the OTA manifest.
 ## Home page interaction contract
 
 The native **Origin** button events below are the functional contract that
-Anime's visual touch regions must preserve. Retain the release-time
+Anim's visual touch regions must preserve. Retain the release-time
 refresh/reconciliation logic after touch; do not treat a native dual-state
 button's optimistic toggle as confirmation from Flow.io.
 
-| Anime touch region | Origin handler | UART command |
+| Anim touch region | Origin handler | UART command |
 | --- | --- | --- |
 | Central animated filtration pump | `btPump.down` | `23 03 60 09 01` |
 | Animated pH dosing pump | `btPHPump.down` | `23 03 60 07 01` |
@@ -74,7 +74,7 @@ introducing a new touch handler; do not invent a serial command for it.
 - Retain native dynamic widgets for `tWaterTemp`, `tAirTemp`, `tDate`,
   `tTime`, `tpH`, `tORP`, alarms and existing navigation semantics.
 
-## Agreed Anime home direction (not yet implemented)
+## Agreed Anim home direction (not yet implemented)
 
 - Solid dark/navy background, consistent with the approved 3.5" artwork.
 - Header: **official Flow.io wave logo + “flow.io”**; date, time,
@@ -94,8 +94,8 @@ introducing a new touch handler; do not invent a serial command for it.
 
 ## Delivery gate
 
-Before the first Anime TFT is published:
-1. Build an isolated Anime source by extracting the official Origin HMI;
+Before the first Anim TFT is published:
+1. Build an isolated Anim source by extracting the official Origin HMI;
    never overwrite that HMI or the versioned 3.5" HMI.
 2. Produce an authentic nxwright/Nextion `pageHome` preview at 800 x 480
    for visual approval; validate all animated frames and tap hitboxes.
@@ -105,5 +105,5 @@ Before the first Anime TFT is published:
 5. Only then extend OTA manifest, skin selection and versioned filenames
    without blocking existing clone/pull/push workflows.
 
-**Current status:** source and animation audit completed; no Anime HMI/TFT
+**Current status:** source and animation audit completed; no Anim HMI/TFT
 generated yet. This file is the implementation contract, not a released skin.
