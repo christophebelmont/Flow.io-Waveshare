@@ -2,9 +2,9 @@ name: RemoteDisplay ESP32 integration
 on:
   push:
     branches: [feature/nextion-remote-display-integration]
-    paths: ['data/webinterface/app.js', 'src/Modules/Network/WebInterfaceModule/RemoteNextionOta.*', 'src/Modules/Network/WebInterfaceModule/LegacyRemoteOta.*', 'src/Modules/Network/WebInterfaceModule/WebInterfaceServer.cpp', 'scripts/tests/test_remote_nextion_auto_pull.js', 'scripts/tests/test_remote_ota_browser.js', 'scripts/tests/test_upgrade_page_auto_check.js', 'scripts/tests/test_remote_ota_network_light.py', 'NextionRemoteDisplay/**', 'shared/hmi/**', 'shared/core/**', 'shared/build/**', 'shared/network/**', 'src/Core/**', 'scripts/generate_datamodel.py', 'scripts/tests/test_shared_core_contract.py', 'scripts/tests/test_shared_lot1_contract.py', 'scripts/tests/test_hmi_boot_autodetect.py', 'src/Modules/Network/WifiModule/**', 'scripts/generate_runtimeui_manifest.py', 'src/Core/Services/IHmi.h', 'src/Modules/HMIModule/**', 'src/Modules/Network/MQTTModule/**', 'src/Modules/Network/HAModule/**', 'scripts/tests/test_remote_display_mqtt_ha.py', 'scripts/tests/test_ha_discovery_topics.py', 'platformio.ini', 'scripts/export_binaries.py', 'scripts/tests/test_remote_catalog_selection.py', 'scripts/tests/test_nextion_active_transport_browser.js', 'scripts/tests/test_platformio_all_target.py', '.github/workflows/hmi-config-hierarchy.yml', '.github/workflows/remote-display-integration.yml']
+    paths: ['data/webinterface/app.js', 'src/Modules/Network/WebInterfaceModule/RemoteNextionOta.*', 'src/Modules/Network/WebInterfaceModule/LegacyRemoteOta.*', 'src/Modules/Network/WebInterfaceModule/WebInterfaceServer.cpp', 'scripts/tests/test_remote_nextion_auto_pull.js', 'scripts/tests/test_remote_ota_browser.js', 'scripts/tests/test_upgrade_page_auto_check.js', 'scripts/tests/test_remote_ota_network_light.py', 'NextionRemoteDisplay/**', 'shared/hmi/**', 'shared/core/**', 'shared/build/**', 'shared/network/**', 'src/Core/**', 'scripts/generate_datamodel.py', 'scripts/tests/test_shared_core_contract.py', 'scripts/tests/test_shared_lot1_contract.py', 'scripts/tests/test_hmi_boot_autodetect.py', 'src/Modules/Network/WifiModule/**', 'scripts/generate_runtimeui_manifest.py', 'src/Core/Services/IHmi.h', 'src/Modules/HMIModule/**', 'src/Modules/Network/FirmwareUpdateModule/**', 'src/Modules/Network/MQTTModule/**', 'src/Modules/Network/HAModule/**', 'scripts/tests/test_remote_display_mqtt_ha.py', 'scripts/tests/test_ha_discovery_topics.py', 'platformio.ini', 'scripts/export_binaries.py', 'scripts/tests/test_remote_catalog_selection.py', 'scripts/tests/test_nextion_active_transport_browser.js', 'scripts/tests/test_platformio_all_target.py', '.github/workflows/hmi-config-hierarchy.yml', '.github/workflows/remote-display-integration.yml']
   pull_request:
-    paths: ['NextionRemoteDisplay/**', 'shared/hmi/**', 'shared/core/**', 'shared/build/**', 'shared/network/**', 'src/Core/**', 'scripts/generate_datamodel.py', 'scripts/tests/test_shared_core_contract.py', 'scripts/tests/test_shared_lot1_contract.py', 'scripts/tests/test_hmi_boot_autodetect.py', 'src/Modules/Network/WifiModule/**', 'scripts/generate_runtimeui_manifest.py', 'src/Core/Services/IHmi.h', 'src/Modules/HMIModule/**', 'src/Modules/Network/MQTTModule/**', 'src/Modules/Network/HAModule/**', 'scripts/tests/test_remote_display_mqtt_ha.py', 'scripts/tests/test_ha_discovery_topics.py', 'scripts/tests/test_shared_hmi_contract.py', 'scripts/tests/test_platformio_build_matrix.py', 'scripts/tests/test_ota_manifest_completeness.py', 'scripts/tests/test_remote_ota_network_light.py', 'scripts/tests/test_remote_ota_browser.js', 'scripts/tests/test_upgrade_page_auto_check.js', 'scripts/tests/test_nextion_active_transport_browser.js', 'data/webinterface/app.js', 'src/Modules/Network/WebInterfaceModule/RemoteNextionOta.*', 'src/Modules/Network/WebInterfaceModule/LegacyRemoteOta.*', 'src/Modules/Network/WebInterfaceModule/WebInterfaceServer.cpp', 'scripts/tests/test_remote_nextion_auto_pull.js', 'scripts/verify_release_manifests.py', 'scripts/export_binaries.py', 'scripts/tests/test_remote_catalog_selection.py', 'platformio.ini', '.github/workflows/remote-display-integration.yml']
+    paths: ['NextionRemoteDisplay/**', 'shared/hmi/**', 'shared/core/**', 'shared/build/**', 'shared/network/**', 'src/Core/**', 'scripts/generate_datamodel.py', 'scripts/tests/test_shared_core_contract.py', 'scripts/tests/test_shared_lot1_contract.py', 'scripts/tests/test_hmi_boot_autodetect.py', 'src/Modules/Network/WifiModule/**', 'scripts/generate_runtimeui_manifest.py', 'src/Core/Services/IHmi.h', 'src/Modules/HMIModule/**', 'src/Modules/Network/FirmwareUpdateModule/**', 'src/Modules/Network/MQTTModule/**', 'src/Modules/Network/HAModule/**', 'scripts/tests/test_remote_display_mqtt_ha.py', 'scripts/tests/test_ha_discovery_topics.py', 'scripts/tests/test_shared_hmi_contract.py', 'scripts/tests/test_platformio_build_matrix.py', 'scripts/tests/test_ota_manifest_completeness.py', 'scripts/tests/test_remote_ota_network_light.py', 'scripts/tests/test_remote_ota_browser.js', 'scripts/tests/test_upgrade_page_auto_check.js', 'scripts/tests/test_nextion_active_transport_browser.js', 'data/webinterface/app.js', 'src/Modules/Network/WebInterfaceModule/RemoteNextionOta.*', 'src/Modules/Network/WebInterfaceModule/LegacyRemoteOta.*', 'src/Modules/Network/WebInterfaceModule/WebInterfaceServer.cpp', 'scripts/tests/test_remote_nextion_auto_pull.js', 'scripts/verify_release_manifests.py', 'scripts/export_binaries.py', 'scripts/tests/test_remote_catalog_selection.py', 'platformio.ini', '.github/workflows/remote-display-integration.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -94,6 +94,33 @@ jobs:
           # previously processed environment; OTA uses the exported firmware.
           test -s NextionRemoteDisplay/binary/FlowIO_RemoteDisplay_ESP32-2026.12.1.bin
           python -c "import hashlib,json,pathlib; r=pathlib.Path('NextionRemoteDisplay/binary'); m=json.loads((r/'manifest.json').read_text()); p=r/m['firmware']['file']; assert m['version']=='2026.12.1'; assert p.name=='FlowIO_RemoteDisplay_ESP32-2026.12.1.bin'; assert p.stat().st_size==m['firmware']['size']; assert hashlib.sha256(p.read_bytes()).hexdigest()==m['firmware']['sha256']"
+
+  ota-nextion-recovery:
+    # Independent from manifest and MQTT/HA guards: OTA screen regressions
+    # must be tested even if unrelated integration checks fail.
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Validate OTA screen lifecycle for both ESP32 firmwares
+        run: python scripts/tests/test_esp32_ota_nextion_overlay.py
+      - name: Simulate Nextion OTA screen drawing on the host
+        run: |
+          c++ -std=c++17 -Wall -Wextra -Werror test/host/nextion_esp32_ota_overlay.cpp -o /tmp/nextion_esp32_ota_overlay
+          /tmp/nextion_esp32_ota_overlay
+      - name: Install PlatformIO with ArduinoJson test dependencies
+        run: |
+          python -m pip install 'pioarduino==6.2.0'
+          pio pkg install -e Flowio-waveshare-esp32-s3
+      - name: Simulate UART boot and OTA Home restoration
+        run: python scripts/tests/test_nextion_page_events.py
+      - name: Compile Flow.io ESP32-S3 firmware
+        run: pio run -e Flowio-waveshare-esp32-s3 -t buildprog
+      - name: Compile RemoteDisplay ESP32 firmware
+        run: pio run -e NextionRemoteDisplay -t buildprog
 
   controller-s3:
     runs-on: ubuntu-latest
