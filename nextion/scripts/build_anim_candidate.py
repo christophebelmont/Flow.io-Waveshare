@@ -16,6 +16,7 @@ import shutil
 import tomllib
 
 from PIL import Image, ImageDraw, ImageFont
+from font_compat import load_font
 
 ROOT = Path(__file__).resolve().parents[2]
 MASTER = ROOT / "nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.HMI"
@@ -39,8 +40,7 @@ FOOTER = (
 
 
 def font(size: int, bold: bool = True) -> ImageFont.FreeTypeFont:
-    name = "/usr/share/fonts/truetype/dejavu/DejaVuSans" + ("-Bold" if bold else "") + ".ttf"
-    return ImageFont.truetype(name, size)
+    return load_font(size, bold=bold)
 
 
 def put_center(d: ImageDraw.ImageDraw, text: str, x: int, y: int, size: int,
@@ -166,7 +166,6 @@ def replace_geometry(path: Path, picture: str) -> None:
         ("animTraitement", (632, 305, 78, 75)),
         ("animMode", (327, 352, 146, 50)),
         ("animEclairage", (30, 412, 140, 60)),
-        ("animChauffage", (180, 412, 140, 60)),
         ("animAlertes", (330, 412, 140, 60)),
         ("animRobot", (480, 412, 140, 60)),
         ("animReglages", (630, 412, 140, 60)),
@@ -203,7 +202,7 @@ def gauge_code(field: str, prev: str, name: str, x: int, y: int,
         "      sys2=0",
         "    }",
         "    sys2+=7",
-        "    sys2/=14",
+        "    sys2=sys2/14",
     ]
     for i in range(21):
         theta = math.pi + i * math.pi / 20
