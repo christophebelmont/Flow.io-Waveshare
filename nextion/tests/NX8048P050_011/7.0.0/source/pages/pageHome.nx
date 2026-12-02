@@ -318,7 +318,3 @@ on tmAlarmBlink.timer:
 
 on tAlerts.up:
   page pageAlarms
-
-on tRegulation.down:
-
-on t4.down:
