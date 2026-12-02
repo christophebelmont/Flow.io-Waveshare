@@ -55,8 +55,17 @@ def make_background(reference: Image.Image) -> Image.Image:
     d.rectangle((0, 0, 799, 55), fill=(7, 32, 58))
     d.line((10, 55, 790, 55), fill=(11, 155, 201), width=2)
     # Copy the user-approved wave-logo + 'flow.io' unchanged from 3.5 artwork.
-    bg.paste(reference.crop((8, 198, 116, 227)).resize((153, 41), Image.Resampling.LANCZOS),
-             (17, 7))
+    # The approved 3.5-inch wordmark comes from an opaque HMI atlas.
+    # Convert only the navy matte to alpha, avoiding a black logo rectangle.
+    wordmark = reference.crop((8, 198, 116, 227)).convert("RGB")
+    keyed = Image.new("RGBA", wordmark.size)
+    for yy in range(wordmark.height):
+        for xx in range(wordmark.width):
+            rgb = wordmark.getpixel((xx, yy))
+            delta = max(abs(rgb[i] - NAVY[i]) for i in range(3))
+            keyed.putpixel((xx, yy), (*rgb, min(255, delta * 8)))
+    keyed = keyed.resize((153, 41), Image.Resampling.LANCZOS)
+    bg.paste(keyed, (17, 7), keyed)
     # Header native text fields are drawn dynamically by Nextion (no sample values).
     for kind, x, y in GAUGES:
         left = 0 if kind == "pH" else 190
@@ -68,11 +77,16 @@ def make_background(reference: Image.Image) -> Image.Image:
     # Pool thermometer icon from the approved 3.5-inch Home, not a reconstruction.
     pool_icon = reference.crop((215, 234, 264, 263))
     bg.paste(pool_icon.resize((79, 47), Image.Resampling.LANCZOS), (334, 67))
+    # Permanent resting pump artwork is important on P-series displays:
+    # dynamic xpic frames alone can disappear after native redraw / wake.
+    for srcx, x, y in ((0, 90, 305), (300, 632, 305)):
+        tile = reference.crop((srcx, 618, srcx + 60, 676))
+        bg.paste(tile.resize(DOSER_SIZE, Image.Resampling.LANCZOS), (x, y))
     d = ImageDraw.Draw(bg)
     put_center(d, "Filtration", 400, 323, 19)
     put_center(d, "Mode", 400, 357, 16, (138, 202, 235))
-    put_center(d, "Regulation", 134, 392, 15)
-    put_center(d, "Traitement", 671, 392, 15)
+    put_center(d, "Regulation", 213, 389, 15)
+    put_center(d, "Traitement", 576, 389, 15)
     for label, x, variant in FOOTER:
         y0, y1 = 412, 472
         c0 = (5, 65, 123) if variant == "blue" else (5, 103, 55)
@@ -134,11 +148,11 @@ def replace_geometry(path: Path, picture: str) -> None:
     boxes = {
         "tTime": (226, 9, 94, 37), "tDate": (324, 10, 142, 35),
         "tWifiState": (573, 5, 40, 40), "tAirTemp": (690, 7, 100, 40),
-        "tWaterTemp": (419, 81, 146, 40),
+        "tWaterTemp": (419, 81, 146, 40), "t1": (642, 6, 40, 40),
         "tpH": (92, 250, 96, 37), "tORP": (611, 250, 104, 37),
         "tMode": (327, 367, 146, 35),
-        "tRegulation": (58, 366, 153, 29),
-        "tTraitement": (596, 366, 153, 29),
+        "tRegulation": (175, 332, 110, 31),
+        "tTraitement": (515, 332, 110, 31),
         "tErrorMessage": (237, 56, 326, 28),
     }
     by_name = {}
@@ -229,7 +243,7 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
         "vapHPercent", "vaOrpPercent", "btPump", "btPHPump", "btCHLPump",
         "btRobot", "btLight", "btFill", "btAlarms", "bMenu", "btWaterTemp",
         "btFiltAuto", "btElectro", "t11", "t12", "t14", "t15", "t16",
-        "t0", "t4", "t6", "t7", "t8", "t9", "t10", "t17", "t18",
+        "t0", "t3", "t4", "t6", "t7", "t8", "t9", "t10", "t17", "t18", "tAlerts",
     )
     # We keep all Original native IDs, event handlers, state and page variables.
     pre = "".join(f"  vis {name},0\n" for name in hide)
@@ -263,6 +277,19 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
     if marker not in s:
         raise RuntimeError("filtration state marker missing in Origin HMI")
     s = s.replace(marker, marker + needle_off, 1)
+    # The Origin RSSI xpic slot (x430) overwrites the new date on Anim.
+    # Redirect both the restore and live RSSI sprite to the new header slot.
+    original_rssi = (
+        "    xpic 430,6,40,40,430,6,@pic(picture-0000)\n"
+        "    xpic 430,6,40,40,sys1,0,@pic(picture-0014)"
+    )
+    anim_rssi = (
+        f"    xpic 573,6,40,40,573,6,@pic({background})\n"
+        "    xpic 573,6,40,40,sys1,0,@pic(picture-0014)"
+    )
+    if original_rssi not in s:
+        raise RuntimeError("Origin Wi-Fi refresh commands differ; reconcile HMI")
+    s = s.replace(original_rssi, anim_rssi, 1)
     gauges = (
         gauge_code("vapHPercent", "vaAnimPHPrev", "tpH", *GAUGES[0][1:], background)
         + gauge_code("vaOrpPercent", "vaAnimORPPrev", "tORP", *GAUGES[1][1:], background)
