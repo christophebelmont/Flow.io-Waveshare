@@ -3196,6 +3196,15 @@ void HMIModule::loop()
 
         if (driverReady_ && driver_ == static_cast<IHmiDriver*>(&remoteUdp_) &&
             remoteUdpServer_ && remoteUdpServer_->consumeFullRefreshRequested()) {
+            // Pairing can complete after the Nextion has already reported its
+            // initial Home page. If that one-shot event is missed, Home remains
+            // invisible forever and flushHomePublish_() silently drops all
+            // measurements. FullRefresh is an explicit request to resync the
+            // remote display; recover Home when no other page is active.
+            if (!homePageVisible_ && !configMenuActive_ && !alarmPageActive_) {
+                homePageVisible_ = true;
+                LOGI("HMI remote Home restored by FullRefresh");
+            }
             resetClockPublishStamps_();
             queueHomePublish_(kHomePublishAll);
             lastHomePeriodicRefreshMs_ = millis();

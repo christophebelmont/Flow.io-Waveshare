@@ -646,6 +646,21 @@ void FlowConnectDisplayUdpClientModule::handlePacket_(const HmiUdpHeader& header
                     lastIdentityReportMs_ = 0U;
                     (void)sendDisplayIdentity_();
                     if (!nextionSleeping) {
+                        // Reannounce the already-known page on each new UDP link.
+                        // A Nextion page report is edge-triggered and the Home
+                        // event may have been consumed before pairing completed.
+                        uint8_t page = 0xFFU;
+                        if (nextion_.isHomePage() && nextion_.currentPage(page)) {
+                            HmiEvent home{};
+                            home.type = HmiEventType::Home;
+                            home.pageId = page;
+                            if (!enqueueEvent_(home)) {
+                                LOGW("FCD Home reannouncement queue full");
+                            } else {
+                                LOGI("FCD reannounced active Home page=%u after Welcome",
+                                     (unsigned)page);
+                            }
+                        }
                         requestFullRefresh_("welcome");
                     }
                 }
@@ -665,7 +680,9 @@ void FlowConnectDisplayUdpClientModule::handlePacket_(const HmiUdpHeader& header
             }
             if (header.len != sizeof(HmiUdpHomeTextPayload) || !payload) return;
             const auto* p = reinterpret_cast<const HmiUdpHomeTextPayload*>(payload);
-            (void)nextion_.publishHomeText((HmiHomeTextField)p->field, p->text);
+            const bool sent = nextion_.publishHomeText((HmiHomeTextField)p->field, p->text);
+            if (!sent) LOGW("FCD Nextion HomeText UART send failed field=%u", (unsigned)p->field);
+            else LOGD("FCD Nextion HomeText UART sent field=%u", (unsigned)p->field);
             break;
         }
         case HmiUdpMsgType::HomeGauge: {
@@ -675,7 +692,9 @@ void FlowConnectDisplayUdpClientModule::handlePacket_(const HmiUdpHeader& header
             }
             if (header.len != sizeof(HmiUdpHomeGaugePayload) || !payload) return;
             const auto* p = reinterpret_cast<const HmiUdpHomeGaugePayload*>(payload);
-            (void)nextion_.publishHomeGaugePercent((HmiHomeGaugeField)p->field, p->percent);
+            const bool sent = nextion_.publishHomeGaugePercent((HmiHomeGaugeField)p->field, p->percent);
+            if (!sent) LOGW("FCD Nextion HomeGauge UART send failed field=%u", (unsigned)p->field);
+            else LOGD("FCD Nextion HomeGauge UART sent field=%u", (unsigned)p->field);
             break;
         }
         case HmiUdpMsgType::HomeV2Needles: {
