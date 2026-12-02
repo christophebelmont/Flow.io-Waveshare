@@ -13,6 +13,7 @@
 #include "Core/ServiceBinding.h"
 #include "Core/Services/Services.h"
 #include "Modules/HMIModule/Drivers/NextionDriver.h"
+#include "../../../../../shared/hmi/NextionVerifiedIdentitySession.h"
 
 class FlowConnectDisplayUdpClientModule : public Module {
 public:
@@ -88,6 +89,10 @@ private:
     IPAddress flowIp_{};
     uint16_t flowPort_ = HMI_UDP_PORT;
     bool started_ = false;
+    // UART-verified physical model is valid for this ESP32 boot only.
+    // Kept separately from the driver's mutable TFT runtime/parser state.
+    portMUX_TYPE verifiedIdentityMux_ = portMUX_INITIALIZER_UNLOCKED;
+    NextionVerifiedIdentitySession verifiedIdentity_{};
     bool cachedDisplayIdentityLoaded_ = false;
     bool cachedDisplayIdentityKnown_ = false;
     bool identityRefreshPending_ = false;

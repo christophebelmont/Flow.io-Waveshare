@@ -139,21 +139,99 @@ int main() {
         start = self.client.index("bool FlowConnectDisplayUdpClientModule::getNextionDisplayIdentity_")
         end = self.client.index("bool FlowConnectDisplayUdpClientModule::uploadNextionFirmware_", start)
         preflight = self.client[start:end]
+        header = (ROOT / "shared/hmi/NextionVerifiedIdentitySession.h").read_text(
+            encoding="utf-8")
+        driver = (ROOT / "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp").read_text(
+            encoding="utf-8")
+        # A fresh UART observation is recorded in this-boot RAM, NOT NVS.
+        capture = self.client[self.client.index('void FlowConnectDisplayUdpClientModule::rememberDetectedDisplayIdentity_'):
+                              self.client.index('void FlowConnectDisplayUdpClientModule::probeNextionVersion_')]
+        self.assertIn('verifiedIdentity_.rememberPhysical(physical)', capture)
+        self.assertIn('portENTER_CRITICAL(&verifiedIdentityMux_);', capture)
+        self.assertIn('portEXIT_CRITICAL(&verifiedIdentityMux_);', capture)
+        self.assertIn('NextionVerifiedIdentitySession verifiedIdentity_{};', self.header)
+        self.assertIn('portMUX_TYPE verifiedIdentityMux_ = portMUX_INITIALIZER_UNLOCKED;', self.header)
+        self.assertIn('HmiDisplayIdentity identity_{};', header)
+        self.assertIn('bool known_ = false;', header)
+        self.assertIn('bool read(HmiDisplayIdentity& out) const', header)
+        self.assertIn('bool rememberPhysical(const HmiDisplayIdentity& observed)', header)
+        # Repeated TFT flash after UART verification succeeds without
+        # fresh probes, even if the driver resets its transient identity.
+        self.assertIn('const bool previouslyVerified = verifiedIdentity_.read(*out);', preflight)
+        self.assertIn('if (previouslyVerified) {', preflight)
+        self.assertLess(preflight.index('if (previouslyVerified) {'),
+                        preflight.index('xSemaphoreTake(nextionMutex_'))
+        self.assertIn('source=this_boot_uart_session', preflight)
         self.assertIn('bool verified = nextion_.hasDisplayIdentity();', preflight)
-        self.assertIn('if (!verified) {', preflight)
-        self.assertGreater(
-            preflight.index('nextion_.detectDisplayIdentity(1200U, true)'),
-            preflight.index('if (!verified) {'))
+        self.assertIn('nextion_.detectDisplayIdentity(1200U, true)', preflight)
         self.assertIn('for (uint8_t attempt = 0U; attempt < 3U && !verified; ++attempt)', preflight)
-        self.assertIn('*out = nextion_.displayIdentity();', preflight)
-        self.assertIn('return verified;', preflight)
+        self.assertIn('const bool accepted = verifiedIdentity_.read(*out);', preflight)
+        self.assertIn('return accepted;', preflight)
         self.assertNotIn('cachedDisplayIdentityKnown_', preflight)
         self.assertNotIn('cachedDisplayIdentity_', preflight)
         self.assertIn('no physical UART identity detected this boot', preflight)
+        self.assertIn('identityDetected_ = false;', driver[driver.index('bool NextionDriver::uploadFirmware('):
+                                                    driver.index('bool NextionDriver::waitUploadAck_(')])
         self.assertIn('getLocalDisplayIdentity(hmiSvc_->ctx, &physical)', self.portal)
         self.assertIn('isNextionDisplayCompatible(physical, requestedModel)', self.portal)
         self.assertIn('getLocalDisplayIdentity(hmiSvc_->ctx, &connectedDisplay)', self.portal)
         self.assertIn('isNextionDisplayCompatible(connectedDisplay, targetModel)', self.portal)
+
+    def test_verified_identity_session_native(self):
+        compiler = shutil.which("g++") or shutil.which("clang++")
+        if compiler is None:
+            self.skipTest("C++ compiler unavailable")
+        code = r"""
+#include <cassert>
+#include <cstring>
+#include "shared/hmi/NextionVerifiedIdentitySession.h"
+#include "shared/hmi/NextionDisplayIdentity.h"
+int main() {
+    NextionVerifiedIdentitySession thisBoot;
+    HmiDisplayIdentity received{};
+    // NVS may have a last-known 7-inch model, but a new ESP32 boot must
+    // NOT accept it without a physical UART connect in this same boot.
+    HmiDisplayIdentity nvsHint{};
+    assert(parseNextionDisplayModel("NX8048P070_011", nvsHint));
+    assert(!thisBoot.read(received));
+    HmiDisplayIdentity incomplete{};
+    assert(!thisBoot.rememberPhysical(incomplete));
+    assert(!thisBoot.read(received));
+    // The real 7-inch screen answered UART connect during this boot.
+    HmiDisplayIdentity physical{};
+    assert(parseNextionDisplayModel("NX8048P070_011", physical));
+    assert(thisBoot.rememberPhysical(physical));
+    assert(thisBoot.read(received));
+    assert(isNextionDisplayCompatible(received, "NX8048P070_011"));
+    assert(!isNextionDisplayCompatible(received, "NX8048P050_011"));
+    // A .tft reflash clears the driver's volatile parser, but NOT the
+    // physically verified identity of the attached panel during this boot.
+    physical = HmiDisplayIdentity{};
+    assert(thisBoot.read(received));
+    assert(std::strcmp(received.model, "NX8048P070_011") == 0);
+    // A real newly confirmed identity (unusual during one boot) supersedes
+    // the old one; an NVS hint never does.
+    HmiDisplayIdentity newPhysical{};
+    assert(parseNextionDisplayModel("NX4832K035_011", newPhysical));
+    assert(thisBoot.rememberPhysical(newPhysical));
+    assert(thisBoot.read(received));
+    assert(isNextionDisplayCompatible(received, "NX4832K035_011"));
+    assert(!isNextionDisplayCompatible(received, "NX8048P070_011"));
+    // A fresh object simulates a RemoteDisplay ESP32 reboot.
+    NextionVerifiedIdentitySession anotherBoot;
+    assert(!anotherBoot.read(received));
+}
+"""
+        with tempfile.TemporaryDirectory() as path:
+            src = Path(path) / "nextion_identity_session.cpp"
+            output = Path(path) / "nextion_identity_session"
+            src.write_text(code, encoding="utf-8")
+            subprocess.run([compiler, "-std=c++17", "-Wall", "-Wextra", "-Werror",
+                            "-I", str(ROOT), str(src),
+                            str(ROOT / "shared/hmi/NextionDisplayIdentity.cpp"),
+                            "-o", str(output)],
+                           check=True, capture_output=True, text=True)
+            subprocess.run([str(output)], check=True, capture_output=True, text=True)
 
     def test_manual_nextion_restart_is_uart_only_and_ota_safe(self):
         html = (ROOT / "NextionRemoteDisplay/data/webinterface/light.html").read_text(

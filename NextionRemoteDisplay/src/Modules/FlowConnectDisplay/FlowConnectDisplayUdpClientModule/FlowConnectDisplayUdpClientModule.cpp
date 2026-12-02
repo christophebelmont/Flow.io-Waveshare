@@ -325,20 +325,34 @@ bool FlowConnectDisplayUdpClientModule::setFirmwareUpdateScreen_(bool active)
 
 bool FlowConnectDisplayUdpClientModule::getNextionDisplayIdentity_(HmiDisplayIdentity* out)
 {
-    if (!out || !nextionMutex_ ||
+    if (!out) return false;
+
+    // Model identity describes the physical Nextion, not the TFT software.
+    // Once "connect" confirms a model during THIS ESP32 boot, a TFT update
+    // can clear the driver's parser/version state without erasing that fact.
+    // Avoid grabbing the busy UART mutex just to read the verified record.
+    // The persistent NVS/UDP identity is NEVER an OTA authorization source.
+    portENTER_CRITICAL(&verifiedIdentityMux_);
+    const bool previouslyVerified = verifiedIdentity_.read(*out);
+    portEXIT_CRITICAL(&verifiedIdentityMux_);
+    if (previouslyVerified) {
+        LOGI("FCD Nextion OTA preflight model=%s source=this_boot_uart_session",
+             out->model);
+        return true;
+    }
+
+    if (!nextionMutex_ ||
         xSemaphoreTake(nextionMutex_, pdMS_TO_TICKS(1200)) != pdTRUE) {
-        LOGW("FCD Nextion OTA identity unavailable: UART mutex busy");
+        LOGW("FCD Nextion OTA preflight deferred: UART mutex busy; no this-boot identity yet");
         return false;
     }
-    // A Nextion cannot be physically exchanged without rebooting this
-    // RemoteDisplay. A UART identification from THIS boot remains authoritative
-    // while the screen sleeps: re-querying it on every OTA was causing 503.
-    // The persistent NVS cache is only a UI hint and is NEVER OTA permission.
+
+    // No successful physical UART identity has been recorded this boot.
+    // Probe the actual screen, not an old model from NVS or Flow.io.
     bool verified = nextion_.hasDisplayIdentity();
-    if (!verified) {
-        // Initial boot UART detection may have been delayed by Nextion sleep
-        // or UART activity. Only then attempt a bounded fresh hardware probe;
-        // never accept a model from the NVS or UDP cache on failure.
+    if (verified) {
+        rememberDetectedDisplayIdentity_();
+    } else {
         for (uint8_t attempt = 0U; attempt < 3U && !verified; ++attempt) {
             const bool wakeSent = nextion_.wakeFromSleep();
             if (wakeSent) {
@@ -357,22 +371,27 @@ bool FlowConnectDisplayUdpClientModule::getNextionDisplayIdentity_(HmiDisplayIde
             identityReportPending_ = true;
             identityPendingSeq_ = 0U;
             lastIdentityReportMs_ = 0U;
-        } else {
-            identityRefreshPending_ = true;
-            lastIdentityProbeMs_ = 0U;
-            LOGW("FCD Nextion OTA denied: no physical UART identity detected this boot (rx=%d tx=%d baud=%lu responded=%u hmi_version=%s)",
-                 (int)Board::SerialMap::hmiRxPin(), (int)Board::SerialMap::hmiTxPin(),
-                 (unsigned long)Board::SerialMap::hmiBaud(),
-                 nextion_.hasResponded() ? 1U : 0U,
-                 nextion_.hasDisplayVersion() ? nextion_.displayVersion() : "unknown");
         }
     }
-    if (verified) {
-        *out = nextion_.displayIdentity();
-        LOGI("FCD Nextion OTA using this-boot UART identity model=%s", out->model);
+
+    // Only the independently tracked identity, validated against supported
+    // physical models by rememberDetectedDisplayIdentity_(), permits an OTA.
+    portENTER_CRITICAL(&verifiedIdentityMux_);
+    const bool accepted = verifiedIdentity_.read(*out);
+    portEXIT_CRITICAL(&verifiedIdentityMux_);
+    if (!accepted) {
+        identityRefreshPending_ = true;
+        lastIdentityProbeMs_ = 0U;
+        LOGW("FCD Nextion OTA denied: no physical UART identity detected this boot (rx=%d tx=%d baud=%lu responded=%u hmi_version=%s)",
+             (int)Board::SerialMap::hmiRxPin(), (int)Board::SerialMap::hmiTxPin(),
+             (unsigned long)Board::SerialMap::hmiBaud(),
+             nextion_.hasResponded() ? 1U : 0U,
+             nextion_.hasDisplayVersion() ? nextion_.displayVersion() : "unknown");
+    } else {
+        LOGI("FCD Nextion OTA preflight model=%s source=fresh_uart", out->model);
     }
     xSemaphoreGive(nextionMutex_);
-    return verified;
+    return accepted;
 }
 
 bool FlowConnectDisplayUdpClientModule::uploadNextionFirmware_(size_t imageSize,
@@ -523,6 +542,11 @@ void FlowConnectDisplayUdpClientModule::rememberDetectedDisplayIdentity_()
         strcmp(physical.compatibility, "NX8048P050_011") == 0 ||
         strcmp(physical.compatibility, "NX8048P070_011") == 0;
     if (!supported) return;
+    // A real UART "connect" result is authoritative until THIS ESP32 reboots,
+    // including across TFT uploads that reset the Nextion driver's parser.
+    portENTER_CRITICAL(&verifiedIdentityMux_);
+    (void)verifiedIdentity_.rememberPhysical(physical);
+    portEXIT_CRITICAL(&verifiedIdentityMux_);
     const bool changed = !cachedDisplayIdentityKnown_ ||
         strcmp(cachedDisplayIdentity_.model, physical.model) != 0;
     cachedDisplayIdentity_ = physical;
