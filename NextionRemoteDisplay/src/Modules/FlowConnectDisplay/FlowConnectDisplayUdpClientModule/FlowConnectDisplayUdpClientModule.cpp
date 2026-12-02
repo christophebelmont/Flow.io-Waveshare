@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "Board/BoardSerialMap.h"
+#include "Core/Hmi/HmiWifiRssi.h"
 #include "Core/FirmwareVersion.h"
 
 #include <WiFi.h>
@@ -774,16 +775,25 @@ void FlowConnectDisplayUdpClientModule::handlePacket_(const HmiUdpHeader& header
                     (void)sendAck_(header.seq);
                 break;
             }
-            const bool applied = nextion_.publishHomeStateBits(p->stateBits);
+            // The screen is physically attached to this ESP32: show this
+            // Wi-Fi station's RSSI, not the RSSI measured on distant Flow.io.
+            // Override ONLY bits 16..18; all actions/modes/MQTT state retain
+            // their original Flow.io meanings and UDP v7 stays unchanged.
+            const bool localWifiConnected = wifiConnected_();
+            const uint32_t displayBits = HmiWifiRssi::withRssi(
+                p->stateBits, localWifiConnected,
+                localWifiConnected ? (int32_t)WiFi.RSSI() : -127);
+            const bool applied = nextion_.publishHomeStateBits(displayBits);
             if (!applied) {
                 // Keep the reliable sender's packet pending. A retry will
                 // restore the running motor once the UART is responsive.
                 LOGW("FCD HomeStateBits UART apply failed, requesting UDP retry bits=0x%08lX",
-                     (unsigned long)p->stateBits);
+                     (unsigned long)displayBits);
                 break;
             }
-            LOGD("FCD apply HomeStateBits stateBits=0x%08lX",
-                 (unsigned long)p->stateBits);
+            LOGD("FCD apply HomeStateBits local_wifi_rssi=%ld displayBits=0x%08lX",
+                 (long)(localWifiConnected ? WiFi.RSSI() : -127),
+                 (unsigned long)displayBits);
             if ((header.flags & HMI_UDP_FLAG_ACK_REQUIRED) != 0U)
                 (void)sendAck_(header.seq);
             break;

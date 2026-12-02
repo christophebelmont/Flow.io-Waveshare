@@ -13,6 +13,7 @@
 #include "Core/AlarmIds.h"
 #include "Core/Generated/RuntimeUiAlarmText_Generated.h"
 #include "Core/Hmi/HmiHomeModeDetails.h"
+#include "Core/Hmi/HmiWifiRssi.h"
 #include "Core/SystemLimits.h"
 #include "Core/Values/DataValueView.h"
 #include "Domain/Pool/PoolIds.h"
@@ -102,18 +103,8 @@ static constexpr uint32_t kHomePublishAll = kHomePublishWaterTemp |
                                             kHomePublishErrorMessage |
                                             kHomePublishPsi;
 static constexpr uint32_t kClockPublishCheckMs = 1000U;
-// The standard Home state bitmap already crosses the ESP32/Nextion boundary.
-// Bits 16..18 are unused by existing HMI screens; old screens ignore them.
-// New NX4832K035 7.0.0: 0=offline, 1=weak, 2=fair, 3=good, 4=excellent.
-static constexpr uint8_t kHomeWifiRssiLevelShift = 16U;
-static uint8_t wifiRssiLevel_(int32_t rssi)
-{
-    if (rssi <= -127) return 0U;
-    if (rssi <= -85) return 1U;
-    if (rssi <= -76) return 2U;
-    if (rssi <= -68) return 3U;
-    return 4U;
-}
+// Bits 16..18 encode local Flow.io Wi-Fi RSSI; RemoteDisplay substitutes its
+// own station RSSI at the UART boundary while preserving all other bits.
 static constexpr uint32_t kHomePeriodicRefreshPeriodMs = 10000U;
 static constexpr uint32_t kNextionPageProbeInitialPeriodMs = 1000U;
 static constexpr uint8_t kNextionPageProbeInitialAttempts = 10U;
@@ -1301,8 +1292,8 @@ uint32_t HMIModule::buildHomeStateBits_() const
         // RSSI represents the actual ESP32 station signal, never Ethernet.
         if (wifiSvc_ && wifiSvc_->isConnected &&
             wifiSvc_->isConnected(wifiSvc_->ctx) && wifiSvc_->getRssi) {
-            const uint8_t level = wifiRssiLevel_(wifiSvc_->getRssi(wifiSvc_->ctx));
-            bits |= ((uint32_t)level << kHomeWifiRssiLevelShift);
+            const uint8_t level = HmiWifiRssi::levelFromRssi(wifiSvc_->getRssi(wifiSvc_->ctx));
+            bits = HmiWifiRssi::withLevel(bits, level);
         }
     }
 

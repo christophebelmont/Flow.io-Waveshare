@@ -5,6 +5,9 @@ These checks are runnable on a host without hardware. Physical UART/OTA tests
 still have to be performed on the ESP32 and its attached Nextion.
 """
 from pathlib import Path
+import shutil
+import subprocess
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -20,6 +23,67 @@ class IdentityCacheContract(unittest.TestCase):
         cls.portal = PORTAL.read_text(encoding="utf-8")
         cls.server = (ROOT / "src/Modules/Network/HmiUdpServerModule/"
                       "HmiUdpServerModule.cpp").read_text(encoding="utf-8")
+
+    def test_remote_nextion_uses_remote_wifi_rssi_without_changing_other_state(self):
+        hmi = (ROOT / "src/Modules/HMIModule/HMIModule.cpp").read_text(
+            encoding="utf-8")
+        shared = (ROOT / "shared/hmi/HmiWifiRssi.h").read_text(encoding="utf-8")
+        self.assertIn('#include "Core/Hmi/HmiWifiRssi.h"', hmi)
+        self.assertIn('HmiWifiRssi::levelFromRssi(wifiSvc_->getRssi(wifiSvc_->ctx))', hmi)
+        self.assertIn('HmiWifiRssi::withLevel(bits, level)', hmi)
+        self.assertIn('#include "Core/Hmi/HmiWifiRssi.h"', self.client)
+        bits_handler = self.client[self.client.index('case HmiUdpMsgType::HomeStateBits:'):
+                                   self.client.index('case HmiUdpMsgType::HomeAlarmBits:')]
+        self.assertIn('const bool localWifiConnected = wifiConnected_();', bits_handler)
+        self.assertIn('HmiWifiRssi::withRssi(', bits_handler)
+        self.assertIn('localWifiConnected ? (int32_t)WiFi.RSSI() : -127', bits_handler)
+        self.assertIn('nextion_.publishHomeStateBits(displayBits)', bits_handler)
+        self.assertNotIn('nextion_.publishHomeStateBits(p->stateBits)', bits_handler)
+        self.assertIn('if ((header.flags & HMI_UDP_FLAG_ACK_REQUIRED) != 0U)', bits_handler)
+        self.assertIn('(void)sendAck_(header.seq)', bits_handler)
+        self.assertIn('LevelShift = 16U', shared)
+        self.assertIn('stateBits & ~LevelMask', shared)
+
+    def test_wifi_rssi_levels_and_state_preservation_native(self):
+        compiler = shutil.which("g++") or shutil.which("clang++")
+        if compiler is None:
+            self.skipTest("C++ compiler unavailable")
+        code = r"""
+#include <cassert>
+#include <cstdint>
+#include "shared/hmi/HmiWifiRssi.h"
+int main() {
+    using namespace HmiWifiRssi;
+    assert(levelFromRssi(-127) == 0);
+    assert(levelFromRssi(-90) == 1);
+    assert(levelFromRssi(-85) == 1);
+    assert(levelFromRssi(-84) == 2);
+    assert(levelFromRssi(-82) == 2);
+    assert(levelFromRssi(-76) == 2);
+    assert(levelFromRssi(-75) == 3);
+    assert(levelFromRssi(-68) == 3);
+    assert(levelFromRssi(-67) == 4);
+    assert(levelFromRssi(-30) == 4);
+    const uint32_t sourceBits = 0xD5A5FF5AU;
+    for (int32_t rssi = -100; rssi <= -30; rssi++) {
+        const uint32_t out = withRssi(sourceBits, true, rssi);
+        assert((out & ~LevelMask) == (sourceBits & ~LevelMask));
+        assert(((out & LevelMask) >> LevelShift) == levelFromRssi(rssi));
+    }
+    const uint32_t offline = withRssi(sourceBits, false, -30);
+    assert((offline & LevelMask) == 0U);
+    assert((offline & ~LevelMask) == (sourceBits & ~LevelMask));
+    return 0;
+}
+"""
+        with tempfile.TemporaryDirectory() as path:
+            src = Path(path) / "wifi_rssi_test.cpp"
+            output = Path(path) / "wifi_rssi_test"
+            src.write_text(code, encoding="utf-8")
+            subprocess.run([compiler, "-std=c++17", "-Wall", "-Wextra", "-Werror",
+                            "-I", str(ROOT), str(src), "-o", str(output)],
+                           check=True, capture_output=True, text=True)
+            subprocess.run([str(output)], check=True, capture_output=True, text=True)
 
     def test_initial_cache_only_from_real_uart_identity(self):
         self.assertIn('if (nextion_.hasDisplayIdentity()) rememberDetectedDisplayIdentity_();', self.client)
