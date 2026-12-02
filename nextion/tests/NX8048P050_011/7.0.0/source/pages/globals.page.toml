@@ -100,7 +100,7 @@ x = 0
 y = 0
 w = 100
 h = 30
-font = "Montserrat_20"
+font = "Intert_20_medium"
 
 [[component]]
 name = "x0"
@@ -109,4 +109,4 @@ x = 1
 y = 29
 w = 114
 h = 30
-font = "Montserrat_20"
+font = "Intert_20_medium"
