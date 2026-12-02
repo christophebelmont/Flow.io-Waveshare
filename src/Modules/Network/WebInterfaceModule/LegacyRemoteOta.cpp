@@ -338,9 +338,6 @@ bool legacyRemoteOtaStart(const char* url, const char* filename, const char* pee
     if (hmi->getRemoteDisplayBootGeneration) {
         job->previousBootGeneration = hmi->getRemoteDisplayBootGeneration(hmi->ctx);
     }
-    LOGI("RemoteDisplay OTA confirmation baseline version=%s boot_generation=%lu",
-         job->previousFirmwareVersion,
-         (unsigned long)job->previousBootGeneration);
     portENTER_CRITICAL(&gMux);
     const bool busy = gBusy;
     if (!busy) { gBusy = true; gStatus = Status{}; gStatus.stage = "downloading"; gStatus.total = (uint32_t)size; }
