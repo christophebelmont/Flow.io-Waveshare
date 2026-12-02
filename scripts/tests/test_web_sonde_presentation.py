@@ -129,7 +129,7 @@ class WebSondePresentationTests(unittest.TestCase):
         self.assertNotIn("height:160px;", CSS)
         self.assertIn(".dash-domain .status-sonde-slot::before{", CSS)
         self.assertIn("border-left:4px solid var(--sonde-color,var(--primary));", CSS)
-        self.assertIn("position:absolute;z-index:1;left:15px;right:6px;top:32px;", CSS)
+        self.assertIn("position:absolute;z-index:1;left:15px;right:6px;top:21px;", CSS)
         self.assertIn("color:#111;", CSS)
         self.assertIn("background:var(--sonde-color,var(--primary));", CSS)
         self.assertIn("stroke:var(--sonde-color,var(--primary));", CSS)
@@ -141,6 +141,19 @@ class WebSondePresentationTests(unittest.TestCase):
         self.assertIn("const d = 'M 15 85 A 65 65 0 0 1 145 85';", UI)
         self.assertNotIn("svg.setAttribute('viewBox', '0 12 160 93');", UI)
         self.assertIn("position:relative;width:min(100%,128px);margin:-12px auto 0;", CSS)
+
+    def test_dial_text_and_scale_labels_align_without_changing_arc(self):
+        # The approved compact gauge keeps the original arc/viewBox. The
+        # title/value and min/max share its bottom endpoint baseline.
+        self.assertIn("svg.setAttribute('viewBox', '0 0 160 105');", UI)
+        self.assertIn("const d = 'M 15 85 A 65 65 0 0 1 145 85';", UI)
+        self.assertIn("position:absolute;z-index:1;left:15px;right:6px;top:21px;", CSS)
+        self.assertIn("margin-top:-28px;font-size:10px;", CSS)
+        self.assertNotIn("top:32px;\n  width:auto;display:flex;flex-direction:column;align-items:center;", CSS)
+        # No background tag or altered gauge stroke: black text on the original
+        # neutral card, with the selected colour confined to the arc.
+        self.assertIn("color:#111;", CSS)
+        self.assertIn("stroke:var(--sonde-color,var(--primary));", CSS)
 
     def test_intrinsic_sizing_prevents_truncated_sensor_labels(self):
         self.assertIn("function sizePoolSondeCards(grid) {", UI)
