@@ -2061,22 +2061,26 @@ select.runtime-setpoint-input { width: auto; max-width: 120px; text-align: left;
 .dash-domain .status-sonde-slot.is-bar .status-sonde-slot-range{flex:0 0 7px;}
 .dash-domain .status-sonde-slot.is-dial{
   display:block;min-height:0;justify-items:unset;
+  /* The trimmed SVG has a 3px painted gap to the bottom card border. */
+  padding-bottom:7px;
 }
 .dash-domain .status-sonde-slot.is-dial .status-sonde-slot-head{
   /* The label and reading share the original arc-end baseline with its limits. */
-  position:absolute;z-index:1;left:15px;right:6px;top:21px;
+  position:absolute;z-index:1;left:15px;right:6px;top:17px;
   width:auto;display:flex;flex-direction:column;align-items:center;
   gap:2px;min-width:0;text-align:center;pointer-events:none;
 }
 .dash-domain .status-sonde-slot.is-dial .status-sonde-slot-title{font-size:13px;}
 .dash-domain .status-sonde-slot.is-dial .status-sonde-slot-value{font-size:20px;}
 .dash-domain .status-sonde-slot.is-dial .status-sonde-slot-dial{
-  position:relative;width:min(100%,128px);margin:-12px auto 0;
+  /* Lift the unchanged arc until its painted top is 3px below the border. */
+  position:relative;width:min(100%,128px);margin:-16px auto 0;
 }
 .dash-domain .status-sonde-slot.is-dial .status-sonde-slot-dial svg{width:100%;height:auto;}
 .dash-domain .status-sonde-slot.is-dial .status-sonde-slot-dial-ends{
   /* Lift the scale labels to the arc-end baseline, removing 10px of dead height. */
-  margin-top:-28px;font-size:10px;
+  /* SVG is cropped by 12px at the bottom; preserve the scale-label baseline. */
+  margin-top:-16px;font-size:10px;
 }
 :root[data-theme="dark"] .dash-domain .status-sonde-slot :is(
   .status-sonde-slot-title,.status-sonde-slot-value,.status-sonde-slot-unit,

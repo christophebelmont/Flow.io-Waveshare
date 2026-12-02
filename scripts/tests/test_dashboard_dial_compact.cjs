@@ -47,8 +47,16 @@ async function main() {
       point.x = 15; point.y = 85; // Original SVG's arc endpoint.
       const end = point.matrixTransform(path.getScreenCTM());
       const rect = selector => gauge.querySelector(selector).getBoundingClientRect();
+      const card = gauge.getBoundingClientRect();
+      const svgRect = path.ownerSVGElement.getBoundingClientRect();
+      const svgScale = svgRect.width / 160;
+      // Original path is y=20..85; its 10-unit stroke extends 5 units.
+      const paintedTop = svgRect.top + (20 - 5) * svgScale;
+      const paintedBottom = svgRect.top + (85 + 5) * svgScale;
       return {
         baseline: end.y,
+        topGap: paintedTop - card.top,
+        bottomGap: card.bottom - paintedBottom,
         metric: rect('.status-sonde-slot-metric').bottom,
         min: rect('.status-sonde-slot-dial-ends span:first-child').bottom,
         max: rect('.status-sonde-slot-dial-ends span:last-child').bottom,
@@ -60,13 +68,15 @@ async function main() {
         metricBg: getComputedStyle(gauge.querySelector('.status-sonde-slot-metric')).backgroundColor
       };
     });
-    assert.equal(geometry.viewBox, '0 0 160 105');
+    assert.equal(geometry.viewBox, '0 0 160 90');
     assert.equal(geometry.curve, 'M 15 85 A 65 65 0 0 1 145 85');
     for (const [label, y] of [['metric', geometry.metric], ['minimum', geometry.min], ['maximum', geometry.max]]) {
       assert(Math.abs(y - geometry.baseline) <= 3,
         label + ' bottom is ' + (y - geometry.baseline) + 'px from arc base');
     }
-    assert(geometry.heights[0] <= 74, 'compact dial should be shorter than its former 79px height');
+    assert(Math.abs(geometry.topGap - 3) <= 1, 'painted arc must have 3px top clearance');
+    assert(Math.abs(geometry.bottomGap - 3) <= 1, 'painted arc must have 3px bottom clearance');
+    assert(geometry.heights[0] <= 67, 'compact dial should naturally be about 66px tall');
     assert(geometry.heights.every(v => Math.abs(v - geometry.heights[0]) < 1),
       'cards retain one common height');
     assert(geometry.widths.every(v => Math.abs(v - geometry.widths[0]) < 1),

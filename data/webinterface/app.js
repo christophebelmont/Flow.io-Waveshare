@@ -8998,9 +8998,10 @@
           if (available && Number.isFinite(numericValue)) dial.setAttribute('aria-valuenow', String(numericValue));
           const svgNS = 'http://www.w3.org/2000/svg';
           const svg = document.createElementNS(svgNS, 'svg');
-          // Keep the original arc geometry and viewBox. The empty area above
-          // the arc is removed by positioning its wrapper in CSS, not zooming it.
-          svg.setAttribute('viewBox', '0 0 160 105');
+          // Keep the exact original path and width. Crop only 15 SVG units
+          // of empty space BELOW the arc (12px at the standard 128px width):
+          // its curve is not zoomed or reshaped, but card height stays tight.
+          svg.setAttribute('viewBox', '0 0 160 90');
           svg.setAttribute('aria-hidden', 'true');
           const path = document.createElementNS(svgNS, 'path');
           const d = 'M 15 85 A 65 65 0 0 1 145 85';
