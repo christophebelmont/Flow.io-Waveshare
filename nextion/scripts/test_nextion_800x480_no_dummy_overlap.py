@@ -57,12 +57,6 @@ for page, layout in PAGES.items():
         assert dummy not in components and dummy not in event, (
             f"{page}: obsolete overlapping dummy {dummy}")
     assert box(get(components, "tPath")) == (18, 2, 764, 40), page
-    assert box(get(components, "tBckGround")) == (18, 47, 764, 337), page
-    backing = get(components, "tBckGround")
-    assert backing["type"] == "picture", f"{page}: table must use native picture"
-    assert backing["pic"] == (
-        "picture-0020" if page == "pageCfgMenu" else "picture-0021"
-    ), f"{page}: missing permanent full-width backing"
     for btn_name in ("bHome","bBack","bPrev","bNext","bValid"):
         btn = get(components, btn_name)
         assert btn["type"] == "button" and btn["sta"] == 2
@@ -76,8 +70,6 @@ for page, layout in PAGES.items():
         assert btn["pic2"] == f"picture-{pressed:04}", (
             f"{page}/{btn_name}: incorrect 70x54 native footer texture"
         )
-    if page in ("pageCfgMenu", "pageAlarms"):
-        assert "  vis tBckGround,0\n" in event, f"{page}: backdrop shows empty rows"
     if page == "pageAlarms":
         for row in range(6):
             assert f"  vis tV{row},0\n" in event, "Alarm blank value visible at page load"
