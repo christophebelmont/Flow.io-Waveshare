@@ -44,7 +44,11 @@ class NextionEsp32OtaOverlayContract(unittest.TestCase):
             # boot and Home restoration must select the real visible page.
             start = driver[driver.index('bool NextionDriver::begin()'):
                            driver.index('void NextionDriver::')]
-            self.assertIn('(void)sendCmd_("page pageHome");', start)
+            self.assertIn('(void)requestHomePage();', start)
+            self.assertIn('bool NextionDriver::requestHomePage()', driver)
+            self.assertIn('sendCmd_("page pageHome")', driver)
+            self.assertIn('currentPageKnown_ = false;', driver)
+            self.assertIn('bool requestHomePage();', header)
             self.assertIn('firmwareUpdateScreenActive_ = false;', driver)
             self.assertIn('bool showFirmwareUpdateScreen(bool remoteDisplay);', header)
             self.assertIn('bool restoreFirmwareUpdateScreen();', header)
@@ -63,6 +67,25 @@ class NextionEsp32OtaOverlayContract(unittest.TestCase):
         self.assertIn('target != FirmwareUpdateTarget::Nextion', firmware)
         self.assertIn('setEsp32FirmwareScreen_(false);', firmware)
         self.assertIn('setHmiOtaCondition_(otaActive);', firmware)
+        status = firmware[firmware.index('void FirmwareUpdateModule::setStatus_('):
+                          firmware.index('void FirmwareUpdateModule::setOtaStage_(')]
+        self.assertIn('const bool screenActive = state == UpdateState::Queued ||', status)
+        self.assertIn('state == UpdateState::Downloading ||', status)
+        self.assertIn('state == UpdateState::Flashing;', status)
+        self.assertIn('setEsp32FirmwareScreen_(screenActive && target != FirmwareUpdateTarget::Nextion);', status)
+        self.assertNotIn('setEsp32FirmwareScreen_(otaActive &&', status)
+        # Rebooting keeps the general OTA status, but MUST release the
+        # independent display before the ESP32 reset, including ZIP releases.
+        self.assertIn('setHmiOtaCondition_(otaActive);', status)
+        self.assertIn('setStatus_(UpdateState::Rebooting,', firmware)
+        self.assertIn('localRelease_.rebootPending = true;', firmware)
+        self.assertIn('if (localReleaseRebootDue) {', firmware)
+        self.assertIn('ESP.restart();', firmware)
+        self.assertIn('nextionBootHomePending_', hmi)
+        self.assertIn('nextion_.requestHomePage()', hmi)
+        self.assertIn('HmiCommandId::HomeSyncRequest', hmi)
+        self.assertIn('HMI Nextion boot Home confirmed', hmi)
+        self.assertIn('HMI Nextion boot Home unconfirmed after 8 retries', hmi)
 
     def test_remote_display_ota_pull_and_upload_screen_restored_on_failures(self):
         portal = source("NextionRemoteDisplay/src/Modules/Network/WifiProvisioningModule/WifiProvisioningModule.cpp")
@@ -79,9 +102,27 @@ class NextionEsp32OtaOverlayContract(unittest.TestCase):
         self.assertIn('setEsp32OtaScreen_(true);', pull)
         self.assertIn('setEsp32OtaScreen_(false);', pull)
         self.assertIn('schedulePortalReboot_(1500U)', pull)
+        self.assertGreaterEqual(pull.count('setEsp32OtaScreen_(false);'), 2)
+        self.assertLess(pull.rfind('setEsp32OtaScreen_(false);'),
+                        pull.rfind('schedulePortalReboot_(1500U)'))
         self.assertIn('setEsp32OtaScreen_(true);', direct)
-        self.assertEqual(direct.count('setEsp32OtaScreen_(false);'), 3)
+        self.assertEqual(direct.count('setEsp32OtaScreen_(false);'), 4)
+        self.assertLess(direct.rfind('setEsp32OtaScreen_(false);'),
+                        direct.rfind('schedulePortalReboot_(1500U)'))
         self.assertIn('schedulePortalReboot_(1500U)', direct)
+
+    def test_hmi7_home_script_acknowledges_post_ota_restoration(self):
+        for model in ("NX4832K035_011", "NX8048P050_011"):
+            page = source(f"nextion/tests/{model}/7.0.0/source/pages/pageHome.nx")
+            self.assertIn("on pageHome.load:", page)
+            self.assertIn("printh 23 02 50 00", page)
+            self.assertIn("printh 23 03 60 03 00", page)
+        # globals is not the visible Home page, despite legacy state code 0.
+        for model in ("NX4832K035_011", "NX8048P050_011"):
+            self.assertIn('name = "globals"',
+                          source(f"nextion/tests/{model}/7.0.0/source/pages/globals.page.toml"))
+            self.assertIn('name = "pageHome"',
+                          source(f"nextion/tests/{model}/7.0.0/source/pages/pageHome.page.toml"))
 
     def test_only_esp32_ota_alters_display_and_firmware_path_stays_intact(self):
         portal = source("NextionRemoteDisplay/src/Modules/Network/WifiProvisioningModule/WifiProvisioningModule.cpp")

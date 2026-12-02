@@ -124,6 +124,11 @@ private:
     bool driverReady_ = false;
     // Selected once during boot. A remote UDP reconnection never changes transport.
     bool bootTransportSelected_ = false;
+    // HMI 7.0.0 Home announces HomeSync from its load script. Retry the
+    // post-ESP32-reboot page restoration until that event is received.
+    bool nextionBootHomePending_ = false;
+    uint8_t nextionBootHomeAttempts_ = 0U;
+    uint32_t nextionBootHomeLastAttemptMs_ = 0U;
     bool displayDisabledByVersion_ = false;
     bool homePageVisible_ = false;
     bool menuSessionActive_ = false;

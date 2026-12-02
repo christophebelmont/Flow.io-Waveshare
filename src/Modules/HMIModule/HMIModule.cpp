@@ -522,6 +522,18 @@ void HMIModule::selectBootTransport_()
                 }
             }
             localDetected = nextion_.hasDisplayIdentity() || nextion_.hasDisplayVersion();
+            if (localDetected && !nextion_.hasDisplayVersion()) {
+                // A physical Nextion may still be on the noninteractive OTA
+                // globals page. A single missed UART version reply must not
+                // permanently disable the HMI after an ESP32-only reboot.
+                for (uint8_t attempt = 0U;
+                     attempt < 3U && !nextion_.hasDisplayVersion(); ++attempt) {
+                    (void)nextion_.wakeFromSleep();
+                    (void)nextion_.requestHomePage();
+                    vTaskDelay(pdMS_TO_TICKS(120));
+                    (void)nextion_.detectDisplayVersion(450U, true);
+                }
+            }
         }
     }
 
@@ -557,6 +569,13 @@ void HMIModule::selectBootTransport_()
              choice == HmiBootTransport::LocalUart ? "local" :
              choice == HmiBootTransport::RemoteUdp ? "remote" : "none");
     driverReady_ = false;
+    // The HMI 7.0.0 emits HomeSyncRequest from its actual pageHome.load;
+    // UART TX success alone does not prove that the black OTA page exited.
+    nextionBootHomePending_ = choice == HmiBootTransport::LocalUart &&
+                              nextion_.hasDisplayVersion() &&
+                              strcmp(nextion_.displayVersion(), "7.0.0") == 0;
+    nextionBootHomeAttempts_ = 0U;
+    nextionBootHomeLastAttemptMs_ = 0U;
     nextionVersionDetected_ = false;
     nextionVersion_[0] = '\0';
     homePageVisible_ = false;
@@ -809,6 +828,9 @@ void HMIModule::init(ConfigStore& cfg, ServiceRegistry& services)
     firmwareUpdateScreenDrawn_ = false;
     firmwareUpdateScreenDrawAttemptMs_ = 0U;
     firmwareUpdateScreenWakeMs_ = 0U;
+    nextionBootHomePending_ = false;
+    nextionBootHomeAttempts_ = 0U;
+    nextionBootHomeLastAttemptMs_ = 0U;
     hmiSvc_.setFirmwareUpdateScreen =
         ServiceBinding::bind<&HMIModule::setFirmwareUpdateScreen_>;
     hmiSvc_.getRemoteDisplayBootGeneration =
@@ -2114,6 +2136,18 @@ void HMIModule::handleDriverEvent_(const HmiEvent& e)
                                   e.type == HmiEventType::RowEdit;
 
     if (e.type == HmiEventType::Command) {
+        if (e.command == HmiCommandId::HomeSyncRequest &&
+            driver_ == static_cast<IHmiDriver*>(&nextion_) &&
+            nextionBootHomePending_) {
+            nextionBootHomePending_ = false;
+            LOGI("HMI Nextion boot Home confirmed by physical pageHome load after attempts=%u",
+                 (unsigned)nextionBootHomeAttempts_);
+            if (!homePageVisible_ && !configMenuActive_ && !alarmPageActive_) {
+                homePageVisible_ = true;
+                resetClockPublishStamps_();
+                queueHomePublish_(kHomePublishAll);
+            }
+        }
         if (e.command == HmiCommandId::HomeConfigOpen) {
             return;
         }
@@ -3261,6 +3295,30 @@ void HMIModule::loop()
         HmiEvent ev{};
         while (driver_->pollEvent(ev)) {
             handleDriverEvent_(ev);
+        }
+        // HMI 7 page 0 is globals, whereas legacy virtual Home events
+        // also use page ID 0. Only pageHome's explicit HomeSyncRequest is a
+        // physical confirmation. Repeat a lost boot UART page command with
+        // a bounded budget; never interfere with the config/alarm pages.
+        if (nextionBootHomePending_ &&
+            driverReady_ &&
+            driver_ == static_cast<IHmiDriver*>(&nextion_) &&
+            !nextion_.isSleeping() &&
+            !configMenuActive_ && !alarmPageActive_) {
+            const uint32_t recoveryNow = millis();
+            if (nextionBootHomeAttempts_ < 8U &&
+                (nextionBootHomeAttempts_ == 0U ||
+                 (uint32_t)(recoveryNow - nextionBootHomeLastAttemptMs_) >= 1500U)) {
+                ++nextionBootHomeAttempts_;
+                nextionBootHomeLastAttemptMs_ = recoveryNow;
+                const bool sent = nextion_.requestHomePage();
+                LOGI("HMI Nextion boot Home recovery attempt=%u/8 sent=%u",
+                     (unsigned)nextionBootHomeAttempts_, sent ? 1U : 0U);
+            } else if (nextionBootHomeAttempts_ >= 8U &&
+                       (uint32_t)(recoveryNow - nextionBootHomeLastAttemptMs_) >= 1500U) {
+                nextionBootHomePending_ = false;
+                LOGW("HMI Nextion boot Home unconfirmed after 8 retries (check UART RX/pageHome)");
+            }
         }
     } else {
         driverReady_ = false;

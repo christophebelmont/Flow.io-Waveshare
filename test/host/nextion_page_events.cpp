@@ -138,10 +138,22 @@ void test_ota_restores_home_by_name_and_other_pages_by_id()
     // numeric fallback was 0 (globals on the 7.0.0 HMIs).
     assert(f.driver.showFirmwareUpdateScreen(false));
     assert(f.sent("page 0"));  // Dedicated nonanimated OTA status page.
+    // The overlay owns UART drawing until the firmware has been committed:
+    // startup recovery must not overwrite the warning mid-Flash.
+    assert(!f.driver.requestHomePage());
     f.serial.transmitted.clear();
     assert(f.driver.restoreFirmwareUpdateScreen());
     assert(f.sent("page pageHome"));
     assert(!f.sent("page 0"));
+    // Simulate an ESP32 reboot whose first page command was lost. Reissuing
+    // the symbolic Home command is safe; the real 7.0.0 pageHome.load sends
+    // an explicit HomeSyncRequest, unlike a misleading native page-0 report.
+    f.serial.transmitted.clear();
+    assert(f.driver.requestHomePage());
+    assert(f.sent("page pageHome"));
+    const HmiEvent sync = f.receive({'#', 3, 0x60, 3, 0});
+    assert(sync.type == HmiEventType::Command);
+    assert(sync.command == HmiCommandId::HomeSyncRequest);
 
     // Recognized page 1 (the actual 7.0.0 Home) must also restore by name.
     assert(f.page(1).type == HmiEventType::Home);

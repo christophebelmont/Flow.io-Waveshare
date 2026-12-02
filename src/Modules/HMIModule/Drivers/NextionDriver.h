@@ -60,6 +60,9 @@ public:
     bool refreshSleepState(uint16_t timeoutMs = 0U);
     bool isSleeping() const { return sleeping_; }
     bool wakeFromSleep();
+    // Explicit, repeatable Home restoration after an ESP32 reboot/OTA.
+    // Transmission is not proof of execution; caller waits for HomeSync.
+    bool requestHomePage();
     // Temporary black screen during THIS ESP32's OTA (not a Nextion TFT OTA).
     bool showFirmwareUpdateScreen(bool remoteDisplay);
     bool restoreFirmwareUpdateScreen();

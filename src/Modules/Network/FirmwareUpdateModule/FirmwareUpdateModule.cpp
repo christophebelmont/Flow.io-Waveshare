@@ -615,7 +615,13 @@ void FirmwareUpdateModule::setStatus_(UpdateState state,
                            state == UpdateState::Rebooting;
     // Do not display an ESP32 update overlay while writing a Nextion .tft:
     // that transfer needs exclusive access to the exact same UART.
-    setEsp32FirmwareScreen_(otaActive && target != FirmwareUpdateTarget::Nextion);
+    // The Nextion keeps its own page across an ESP32 software reboot.
+    // Restore the HMI as soon as the release is committed: leaving the
+    // black OTA page active in Rebooting can strand it after restart.
+    const bool screenActive = state == UpdateState::Queued ||
+                              state == UpdateState::Downloading ||
+                              state == UpdateState::Flashing;
+    setEsp32FirmwareScreen_(screenActive && target != FirmwareUpdateTarget::Nextion);
     setHmiOtaCondition_(otaActive);
 }
 

@@ -1556,6 +1556,9 @@ void WifiProvisioningModule::handleFirmwarePull_(WiFiClient& client, size_t cont
     client.printf("{\"phase\":\"accepted\",\"sent\":%lu,\"total\":%lu}\n",
                   (unsigned long)written, (unsigned long)expectedSize);
     client.flush();
+    // ESP32 reboot does not reboot the independent Nextion. Restore the
+    // previously active HMI page while this process still owns its UART.
+    setEsp32OtaScreen_(false);
     schedulePortalReboot_(1500U);
 }
 
@@ -1649,6 +1652,7 @@ void WifiProvisioningModule::handleFirmwareUpload_(WiFiClient& client, size_t co
     LOGI("Web firmware update complete size=%lu; reboot scheduled",
          (unsigned long)received);
     sendJson_(client, "202 Accepted", "{\"ok\":true,\"reboot_scheduled\":true}");
+    setEsp32OtaScreen_(false);
     schedulePortalReboot_(1500U);
 }
 

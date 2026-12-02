@@ -158,7 +158,19 @@ bool NextionDriver::begin()
     // No .tft data is written and no HMI assets are changed.
     // The HMI 7.0.0 page 0 is "globals", not the visible Home page.
     // Always use its symbolic name: the numeric ID differs across HMIs.
-    (void)sendCmd_("page pageHome");
+    (void)requestHomePage();
+    return true;
+}
+
+bool NextionDriver::requestHomePage()
+{
+    if (!started_ || !cfg_.serial || firmwareUpdateScreenActive_) return false;
+    if (sleeping_ && !wakeFromSleep()) return false;
+    if (!sendCmd_("page pageHome")) return false;
+    // Force pageHome's real load event to be observed, even if a stale
+    // native page-0 report previously described the technical globals page.
+    currentPageKnown_ = false;
+    pageReady_ = false;
     return true;
 }
 
