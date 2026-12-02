@@ -31,7 +31,7 @@ assert "if (m.readOnly) continue;" in config_store
 assert 'if (m.readOnly)' in config_store
 assert "moduleName === 'hmi/nextion' && key === 'transport'" in config_ui
 assert 'strcmp(module, "hmi/nextion") == 0 && strcmp(key, "transport") == 0' in nextion_menu
-assert '"token", "hmi/nextion_udp"' in udp_header
+assert '"token", "hmi/nextion"' in udp_header
 assert "cfg.registerVar(nextionEnabledVar_)" not in module
 assert "cfg.registerVar(remoteUdpEnabledVar_)" not in module
 assert 'ConfigPersistence::Runtime, sizeof(transportText_)' in module_header
