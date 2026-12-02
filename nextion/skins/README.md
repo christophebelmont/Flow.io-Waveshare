@@ -10,8 +10,9 @@ change the OTA manifest.
 - **Origin** is Christophe's existing 800 x 480 **.HMI master**, the sole
   functional and graphical source of truth: `nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.HMI`.
 - **Anim** is a **derived graphics/layout variant** of the same 800 x 480
-  nxwright decomposition. It must never replace or overwrite Christophe's Origin HMI, and must not fork serial commands, configuration
-  names, runtime state semantics, or page navigation.
+  nxwright decomposition. It must never replace or overwrite Christophe's Origin HMI; neither
+  serial commands, configuration names, runtime state semantics nor page
+  navigation may diverge from Origin.
 - The 5" and 7" share the 800 x 480 layout, but require separately compiled
   TFTs with their respective **embedded device IDs**. Never rename one TFT to
   masquerade as the other.
@@ -105,5 +106,6 @@ Before the first Anim TFT is published:
 5. Only then extend OTA manifest, skin selection and versioned filenames
    without blocking existing clone/pull/push workflows.
 
-**Current status:** source and animation audit completed; no Anim HMI/TFT
-generated yet. This file is the implementation contract, not a released skin.
+**Current status:** isolated Anim candidate generator, Origin-parity test and
+GitHub Actions validation workflow committed. No native preview has yet been
+reviewed and no Anim HMI/TFT has been promoted. This is not a released skin.
