@@ -78,6 +78,17 @@ jobs:
             .pio/anim-candidate/FlowIO_Nextion_NX8048P050_011-Anim-7.0.0.HMI \
             .pio/anim-candidate/anim-reextracted
           "$nx" check .pio/anim-candidate/anim-reextracted
+          "$py" - <<'PY'
+          from pathlib import Path
+          import difflib
+          base=Path(".pio/anim-candidate")
+          for rel in ("pages/pageHome.nx", "pages/pageHome.page.toml"):
+              a=(base/"anim-source"/rel).read_text(encoding="utf-8").splitlines(keepends=True)
+              b=(base/"anim-reextracted"/rel).read_text(encoding="utf-8").splitlines(keepends=True)
+              diff=list(difflib.unified_diff(a,b,fromfile=f"staged/{rel}",tofile=f"readback/{rel}"))
+              print(f"[ANIM DIFF] {rel}: {len(diff)} diff lines")
+              print("".join(diff[:160]))
+          PY
           "$py" nextion/scripts/hmi_reference_preview.py compare \
             .pio/anim-candidate/anim-source .pio/anim-candidate/anim-reextracted
 
