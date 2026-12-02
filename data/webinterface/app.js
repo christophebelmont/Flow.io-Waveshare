@@ -1003,6 +1003,10 @@
     }
 
     function shouldDeferWebAssetReloadForOta() {
+      // The remote Nextion TFT update uses a separate monitor and does not
+      // create a local upgradeUiSession. Reloading web assets mid-transfer
+      // would destroy that monitor even though the device is still flashing.
+      if (remoteOtaMonitor && !remoteOtaMonitor.finished) return true;
       const current = readUpgradeUiSession();
       if (!current || !upgradeUsesReconnect(current.target)) return false;
       const phase = String(current.phase || 'idle');

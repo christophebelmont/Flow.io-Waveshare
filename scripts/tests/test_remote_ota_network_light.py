@@ -54,6 +54,11 @@ assert "hmi->getRemoteDisplayBootGeneration" in legacy
 assert "++remoteBootGeneration_" in controller_hmi
 assert "header.ack == 0U" in controller_hmi
 assert "hmi->getRemoteDisplayFirmwareVersion(" in legacy
+# A web asset update during remote TFT OTA must not reload the browser and
+# silently dispose the monitor. The local OTA session guard alone misses it.
+assert "if (remoteOtaMonitor && !remoteOtaMonitor.finished) return true;" in controller
+assert "shouldDeferWebAssetReloadForOta()" in controller
+
 # A temporarily missed UDP heartbeat must not make the selected Remote
 # Display disappear from the catalog during a TFT HTTP stream. The update
 # action remains disabled until its authenticated peer is online again.
