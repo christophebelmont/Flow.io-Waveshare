@@ -1,7 +1,9 @@
 #include "Modules/Network/HmiUdpServerModule/HmiUdpServerModule.h"
 #include "Core/Hmi/HmiUdpConfigTitle.h"
+#include "Modules/HMIModule/Drivers/NextionDisplayIdentity.h"
 
 #include <string.h>
+#include <stdio.h>
 #include <WiFi.h>
 #include "Modules/Network/WifiModule/WifiRuntime.h"
 
@@ -45,6 +47,8 @@ bool HmiUdpServerModule::begin()
             started_ = false;
             LOGW("HMI UDP socket stopped because network is offline");
         }
+        // Do not retain a stale authenticated IP / OTA endpoint across network loss.
+        if (displayOnline_) markDisplayOffline_("network-offline", true);
         return false;
     }
     if (started_) return true;
@@ -61,6 +65,14 @@ bool HmiUdpServerModule::begin()
 void HmiUdpServerModule::tick(uint32_t nowMs)
 {
     if (!begin()) return;
+    // The RemoteDisplay periodically broadcasts Hello until paired.
+    // Wait passively on our already bound UDP port, with bounded idle work;
+    // after pairing poll normally for responsive buttons and OTA messages.
+    if (!displayOnline_) {
+        if (lastUnpairedListenMs_ != 0U &&
+            (uint32_t)(nowMs - lastUnpairedListenMs_) < UnpairedListenPeriodMs) return;
+        lastUnpairedListenMs_ = nowMs;
+    }
     readUdp_(nowMs);
     serviceReliableTx_(nowMs);
     const uint32_t offlineTimeout = displaySleeping_ ? SleepOfflineTimeoutMs : OfflineTimeoutMs;
@@ -452,6 +464,45 @@ void HmiUdpServerModule::clearReliableQueue_(bool clearPending)
     }
 }
 
+bool HmiUdpServerModule::copyAuthenticatedRemoteIp(char* out, size_t outLen) const
+{
+    if (!out || outLen == 0U) return false;
+    out[0] = '\0';
+    if (!displayOnline_ || !started_ || !wifiConnected_()
+        || authenticatedRemoteIp_[0] == 0U) return false;
+    // Do not publish a stale accepted address if any subsequent UDP peer
+    // has replaced the current packet source.
+    for (uint8_t i = 0U; i < 4U; ++i) {
+        if (remoteIp_[i] != authenticatedRemoteIp_[i]) return false;
+    }
+    const int n = snprintf(out, outLen, "%u.%u.%u.%u",
+                           (unsigned)authenticatedRemoteIp_[0],
+                           (unsigned)authenticatedRemoteIp_[1],
+                           (unsigned)authenticatedRemoteIp_[2],
+                           (unsigned)authenticatedRemoteIp_[3]);
+    return n > 0 && (size_t)n < outLen;
+}
+
+bool HmiUdpServerModule::copyRemoteDisplayIdentity(HmiDisplayIdentity* out) const
+{
+    if (!out || !displayOnline_ || !started_ || !wifiConnected_()
+        || !remoteDisplayIdentityDetected_ || authenticatedRemoteIp_[0] == 0U
+        || remoteIp_ != authenticatedRemoteIp_) return false;
+    *out = remoteDisplayIdentity_;
+    return true;
+}
+
+bool HmiUdpServerModule::copyRemoteFirmwareVersion(char* out, size_t outLen) const
+{
+    if (!out || outLen == 0U) return false;
+    out[0] = '\0';
+    char authenticatedIp[16]{};
+    if (!remoteFirmwareDetected_ ||
+        !copyAuthenticatedRemoteIp(authenticatedIp, sizeof(authenticatedIp))) return false;
+    const int n = snprintf(out, outLen, "%s", remoteFirmwareVersion_);
+    return n > 0 && (size_t)n < outLen;
+}
+
 void HmiUdpServerModule::markDisplayOffline_(const char* reason, bool clearPending)
 {
     const bool wasOnline = displayOnline_;
@@ -459,6 +510,11 @@ void HmiUdpServerModule::markDisplayOffline_(const char* reason, bool clearPendi
     displaySleeping_ = false;
     displayVersionDetected_ = false;
     displayVersion_[0] = '\0';
+    authenticatedRemoteIp_ = IPAddress();
+    remoteFirmwareDetected_ = false;
+    remoteFirmwareVersion_[0] = '\0';
+    remoteDisplayIdentity_ = HmiDisplayIdentity{};
+    remoteDisplayIdentityDetected_ = false;
     clearReliableQueue_(clearPending);
     if (wasOnline) {
         LOGI("HMI UDP display offline reason=%s", reason && reason[0] ? reason : "unknown");
@@ -584,11 +640,61 @@ void HmiUdpServerModule::handlePacket_(const HmiUdpHeader& header, const uint8_t
     // HmiEvent is acknowledged only after it is safely queued (or recognized as
     // a replay). Otherwise a full application queue could make the sender drop
     // an action that Flow.io never accepted.
-    if ((header.flags & HMI_UDP_FLAG_ACK_REQUIRED) != 0U && type != HmiUdpMsgType::HmiEvent) {
+    // A Nextion identity is ACKed only after passing model and pairing
+    // validation below. An ACK to an unknown/invalid model would cause
+    // RemoteDisplay to stop retrying and leave the OTA selector at Unknown.
+    if ((header.flags & HMI_UDP_FLAG_ACK_REQUIRED) != 0U &&
+        type != HmiUdpMsgType::HmiEvent &&
+        type != HmiUdpMsgType::DisplayIdentity) {
         (void)sendAck_(header.seq);
     }
 
     switch (type) {
+        case HmiUdpMsgType::FirmwareInfo: {
+            // Metadata only; a sender cannot establish or redirect the OTA peer.
+            if (!sessionWasOnline || authenticatedRemoteIp_[0] == 0U ||
+                udp_.remoteIP() != authenticatedRemoteIp_ ||
+                header.len != sizeof(HmiUdpFirmwareInfoPayload) || !payload) return;
+            const auto* info = reinterpret_cast<const HmiUdpFirmwareInfoPayload*>(payload);
+            if (!memchr(info->version, '\0', sizeof(info->version)) || !info->version[0]) return;
+            // Keep the advertised version safe and bounded for display in JSON.
+            for (size_t i = 0U; i < sizeof(info->version) && info->version[i]; ++i) {
+                const char c = info->version[i];
+                if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') ||
+                      (c >= 'A' && c <= 'Z') || c == '.' || c == '-' ||
+                      c == '+' || c == '_')) return;
+            }
+            copyText_(remoteFirmwareVersion_, sizeof(remoteFirmwareVersion_), info->version);
+            remoteFirmwareDetected_ = true;
+            return;
+        }
+        case HmiUdpMsgType::DisplayIdentity: {
+            if (header.len != sizeof(HmiUdpDisplayIdentityPayload) || !payload
+                || !displayOnline_ || authenticatedRemoteIp_[0] == 0U
+                || udp_.remoteIP() != authenticatedRemoteIp_) return;
+            const auto* report = reinterpret_cast<const HmiUdpDisplayIdentityPayload*>(payload);
+            // Never trust unterminated or unknown model names when selecting a TFT.
+            if (!memchr(report->model, '\0', sizeof(report->model)) ||
+                !memchr(report->compatibility, '\0', sizeof(report->compatibility))) return;
+            HmiDisplayIdentity identity{};
+            if (!parseNextionDisplayModel(report->model, identity)
+                || strcmp(identity.compatibility, report->compatibility) != 0) return;
+            const bool supported =
+                strcmp(identity.compatibility, "NX4832K035_011") == 0 ||
+                strcmp(identity.compatibility, "NX8048P050_011") == 0 ||
+                strcmp(identity.compatibility, "NX8048P070_011") == 0;
+            if (!supported) return;
+            identity.deviceFirmwareVersion = report->deviceFirmwareVersion;
+            if (report->touchType <= static_cast<uint8_t>(HmiDisplayTouchType::Capacitive))
+                identity.touchType = static_cast<HmiDisplayTouchType>(report->touchType);
+            remoteDisplayIdentity_ = identity;
+            remoteDisplayIdentityDetected_ = true;
+            if ((header.flags & HMI_UDP_FLAG_ACK_REQUIRED) != 0U) {
+                (void)sendAck_(header.seq);
+            }
+            LOGI("HMI UDP remote Nextion identity=%s compatibility=%s", identity.model, identity.compatibility);
+            return;
+        }
         case HmiUdpMsgType::Hello: {
             if (header.len != sizeof(HmiUdpHelloPayload)) return;
             const auto* hello = reinterpret_cast<const HmiUdpHelloPayload*>(payload);
@@ -607,6 +713,9 @@ void HmiUdpServerModule::handlePacket_(const HmiUdpHeader& header, const uint8_t
                  (unsigned)udp_.remotePort(),
                  (unsigned)welcome.accepted);
             if (welcome.accepted == 0U) {
+                authenticatedRemoteIp_ = IPAddress();
+                remoteFirmwareDetected_ = false;
+                remoteFirmwareVersion_[0] = '\0';
                 (void)sendPacket_(HmiUdpMsgType::Welcome, &welcome, sizeof(welcome));
                 displayOnline_ = false;
                 displaySleeping_ = false;
@@ -614,6 +723,26 @@ void HmiUdpServerModule::handlePacket_(const HmiUdpHeader& header, const uint8_t
                 displayVersion_[0] = '\0';
                 return;
             }
+            // A different accepted remote requires a new physical identity.
+            if (authenticatedRemoteIp_ != sourceIp) {
+                remoteFirmwareDetected_ = false;
+                remoteFirmwareVersion_[0] = '\0';
+                remoteDisplayIdentity_ = HmiDisplayIdentity{};
+                remoteDisplayIdentityDetected_ = false;
+            }
+            // A RemoteDisplay that has just restarted sends its first Hello
+            // with ack=0. Clear any old model even when the sequence heuristic
+            // misses a rapid same-IP reboot (e.g. seq=1 before and after).
+            // Once it receives Welcome, the still-running process uses a
+            // nonzero ACK and reannounces its this-boot UART-verified model.
+            if (header.ack == 0U && remoteDisplayIdentityDetected_) {
+                remoteDisplayIdentity_ = HmiDisplayIdentity{};
+                remoteDisplayIdentityDetected_ = false;
+                LOGI("HMI UDP remote Nextion identity cleared: fresh Hello without ACK");
+            }
+            // Only the accepted Hello establishes the peer's OTA HTTP address.
+            // An arbitrary UDP packet must never redirect browser upgrades.
+            authenticatedRemoteIp_ = sourceIp;
             const bool haveDisplayVersion = hello &&
                                             (hello->flags & HMI_UDP_HELLO_FLAG_NEXTION_VERSION_VALID) != 0U;
             const bool nextionSleeping = hello &&
@@ -627,12 +756,24 @@ void HmiUdpServerModule::handlePacket_(const HmiUdpHeader& header, const uint8_t
                 ((!wasOnline && !hasLastEventSeq_) || inboundSequenceRestarted);
             const bool freshDisplaySession = !wasOnline || newDisplayProcess;
             if (freshDisplaySession) {
+                remoteFirmwareDetected_ = false;
+                remoteFirmwareVersion_[0] = '\0';
                 // Discard display-bound data from the old link. The full refresh
                 // below rebuilds the screen from authoritative Flow.io state.
                 clearReliableQueue_(true);
                 LOGI("HMI UDP display link resynchronized");
             }
             if (newDisplayProcess) {
+                // A fresh RemoteDisplay process has a new physical identity
+                // verification lifetime. The previous model may be retained
+                // as a UI hint remotely, but is no longer OTA authorization
+                // until this boot reports a fresh UART-verified identity.
+                remoteDisplayIdentity_ = HmiDisplayIdentity{};
+                remoteDisplayIdentityDetected_ = false;
+                ++remoteBootGeneration_;
+                if (remoteBootGeneration_ == 0U) ++remoteBootGeneration_;
+                LOGI("HMI UDP authenticated RemoteDisplay boot generation=%lu",
+                     (unsigned long)remoteBootGeneration_);
                 // A process restart resets the display sequence space. A mere
                 // link outage does not: retain the deduplication window so an
                 // event whose ACK was lost cannot execute twice after reconnect.
@@ -739,6 +880,9 @@ void HmiUdpServerModule::handlePacket_(const HmiUdpHeader& header, const uint8_t
                          (unsigned)event.row,
                          (unsigned)event.value);
                 } else {
+                    if (event.type == HmiEventType::Command)
+                        LOGI("HMI UDP touch command accepted seq=%u command=%u value=%u",
+                             (unsigned)header.seq, (unsigned)event.command, (unsigned)event.value);
                     LOGD("HMI UDP event queued seq=%u type=%u command=%u value=%u row=%u",
                          (unsigned)header.seq,
                          (unsigned)event.type,
@@ -786,6 +930,8 @@ bool HmiUdpServerModule::isValidInboundMessage_(const HmiUdpHeader& header) cons
     const HmiUdpMsgType type = (HmiUdpMsgType)header.type;
     switch (type) {
         case HmiUdpMsgType::Hello: return header.len == sizeof(HmiUdpHelloPayload);
+        case HmiUdpMsgType::DisplayIdentity: return header.len == sizeof(HmiUdpDisplayIdentityPayload);
+        case HmiUdpMsgType::FirmwareInfo: return header.len == sizeof(HmiUdpFirmwareInfoPayload);
         case HmiUdpMsgType::Ping:
         case HmiUdpMsgType::Pong:
         case HmiUdpMsgType::Ack:

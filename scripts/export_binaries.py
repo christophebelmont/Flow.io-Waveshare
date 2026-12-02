@@ -6,7 +6,6 @@ from pathlib import Path
 import re
 import shutil
 import struct
-import subprocess
 import sys
 import zipfile
 
@@ -302,6 +301,14 @@ def _classify_artifact(software, ext, filename):
             "kind": "esp32-firmware",
             "route": "/fwupdate/waveshare",
         }
+    # This firmware runs on a separate classic ESP32, never on Waveshare.
+    if norm == "flowio_remotedisplay_esp32" and ext == "bin":
+        return {
+            "category": "remote-display",
+            "target": "remote-display",
+            "kind": "esp32-firmware",
+            "route": "/api/system/firmware",
+        }
 
     return None
 
@@ -309,28 +316,46 @@ def _classify_artifact(software, ext, filename):
 def _local_manifest_path():
     """Ignored diagnostics catalogue for an ordinary ESP32/SPIFFS build.
 
-    The checked-in binary/manifest.json is the *published* release catalogue.
-    Regenerating it whenever firmware.bin is rebuilt dirties the checkout and
-    prevents git pull even though no Nextion release was changed.
+    The HTTP catalogue binary/manifest.json is generated and Git-ignored.
+    .pio/local-release/manifest.json is an identical diagnostic mirror.
+    The tracked Nextion publication snapshot lives separately under nextion/.
     """
     return _project_dir() / ".pio" / "local-release" / "manifest.json"
 
 
-def _update_manifest(*, destination=None, nextion_only=False):
-    """Update an explicit local catalogue, or a Nextion-only published release.
+def _mirror_live_manifest(manifest_path: Path):
+    """Keep ignored diagnostics byte-identical with the HTTP catalogue."""
+    local = _local_manifest_path()
+    if local == manifest_path:
+        return
+    data = manifest_path.read_bytes()
+    if local.is_file() and local.read_bytes() == data:
+        return
+    local.parent.mkdir(parents=True, exist_ok=True)
+    temporary = local.with_name("manifest.json.tmp")
+    try:
+        temporary.write_bytes(data)
+        temporary.replace(local)
+    finally:
+        temporary.unlink(missing_ok=True)
 
-    Normal ESP32/SPIFFS builds pass destination=_local_manifest_path() and
-    cannot rewrite the Git-tracked binary/manifest.json. An explicit Nextion
-    build may update the published catalogue, but must preserve unrelated
-    firmware/SPIFFS entries even when their local binaries differ.
+
+def _update_manifest(*, destination=None, nextion_only=False, publish_full=False):
+    """Regenerate the live HTTP OTA catalogue from actual local artifacts.
+
+    binary/manifest.json is intentionally untracked, so every firmware build
+    can publish fresh SHA-256 metadata without blocking git pull. An optional
+    destination remains available for isolated tests and release snapshots.
     """
     out_dir = _binary_dir()
-    published_manifest = out_dir / "manifest.json"
-    manifest_path = Path(destination) if destination is not None else published_manifest
+    live_manifest = out_dir / "manifest.json"
+    manifest_path = Path(destination) if destination is not None else live_manifest
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
-    # Seed local diagnostics with the published build dates for unchanged blobs.
-    # Subsequent local builds read their own generated catalogue instead.
-    previous_source = manifest_path if manifest_path.is_file() else published_manifest
+    # Preserve build dates for unchanged artifacts, including clean checkouts
+    # where only the versioned Nextion publication snapshot is present.
+    previous_source = (manifest_path if manifest_path.is_file() else
+                       live_manifest if live_manifest.is_file() else
+                       _project_dir() / "nextion" / "ota-published-manifest.json")
     previous = {}
     try:
         raw_previous = previous_source.read_bytes()
@@ -413,6 +438,61 @@ def _update_manifest(*, destination=None, nextion_only=False):
             entry["display_compatibility"] = spec["display_compatibility"]
         artifacts.setdefault(spec["category"], []).append(entry)
 
+    if not (nextion_only and previous.get("schema") == "flowio.firmware-manifest.v2"):
+        # A Flow.io/SPIFFS-only build must remain independent of RemoteDisplay.
+        # An old NextionRemoteDisplay/binary/manifest.json may survive from a
+        # previous 0.7.2 build even when binary/ contains no RemoteDisplay image.
+        # In that case do NOT advertise the stale release or fail the S3 build.
+        # The RemoteDisplay exporter validates/re-publishes the correct image when
+        # its own environment is built; the final -e all verifies both manifests.
+        remote_entries = artifacts.get("remote-display", [])
+        remote_descriptor = _project_dir() / "NextionRemoteDisplay" / "binary" / "manifest.json"
+        if remote_entries and remote_descriptor.is_file():
+            descriptor = json.loads(remote_descriptor.read_text(encoding="utf-8"))
+            fw = descriptor.get("firmware", {})
+            version = descriptor.get("version")
+            expected_name = f"FlowIO_RemoteDisplay_ESP32-{version}.bin"
+            if (descriptor.get("schema") != "flowio.remote-display.firmware.v1"
+                    or not isinstance(version, str)
+                    or re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version) is None
+                    or not isinstance(fw, dict)
+                    or fw.get("file") != expected_name
+                    or not isinstance(fw.get("size"), int)
+                    or not isinstance(fw.get("sha256"), str)):
+                raise RuntimeError("[export_binaries] invalid active RemoteDisplay manifest")
+            named = [entry for entry in remote_entries if entry["path"] == expected_name]
+            if not named:
+                # The S3 is built first by -e all. Keep any unrelated, older or
+                # newer .bin on disk but do not expose it as a valid OTA choice.
+                print(f"[export_binaries] RemoteDisplay {version} not yet published "
+                      f"to binary/; omit remote-display until its own build")
+                artifacts.pop("remote-display", None)
+            else:
+                current = [entry for entry in named
+                           if (entry["version"] == version
+                               and entry["size"] == fw["size"]
+                               and entry["sha256"] == fw["sha256"])]
+                if len(current) != 1:
+                    # The named file exists, but does NOT match its descriptor:
+                    # never silently publish corrupted or mismatched firmware.
+                    raise RuntimeError(
+                        "[export_binaries] active RemoteDisplay SHA/size mismatch: "
+                        + expected_name)
+                if len(remote_entries) != 1:
+                    print(f"[export_binaries] selected active RemoteDisplay {version}; "
+                          f"ignored {len(remote_entries) - 1} archived firmware version(s)")
+                artifacts["remote-display"] = current
+        elif not remote_entries:
+            # A stale standalone manifest without the shared firmware is normal
+            # on Windows, a fresh checkout, and an independent Flow.io-only build.
+            if remote_descriptor.is_file():
+                print("[export_binaries] RemoteDisplay not built yet: "
+                      "skipping stale standalone manifest (no binary/ firmware)")
+        elif len(remote_entries) > 1:
+            raise RuntimeError(
+                "[export_binaries] multiple RemoteDisplay binaries without an active "
+                "RemoteDisplay/binary/manifest.json: cannot select OTA image safely")
+
     seen_nextion = set()
     for entry in artifacts.get("nextion", []):
         key = (entry["display_compatibility"], entry["version"])
@@ -442,6 +522,8 @@ def _update_manifest(*, destination=None, nextion_only=False):
             and previous.get("artifacts") == artifacts
             and previous.get("generated_at") and previous.get("release")):
         print("[export_binaries] manifest unchanged")
+        if manifest_path == live_manifest:
+            _mirror_live_manifest(manifest_path)
         return
 
     manifest = {
@@ -457,6 +539,8 @@ def _update_manifest(*, destination=None, nextion_only=False):
         temporary.replace(manifest_path)
     finally:
         temporary.unlink(missing_ok=True)
+    if manifest_path == live_manifest:
+        _mirror_live_manifest(manifest_path)
     rel_manifest = manifest_path.relative_to(_project_dir())
     print(f"[export_binaries] manifest updated -> {rel_manifest}")
 
@@ -468,23 +552,7 @@ def _copy_if_exists(src_path, dst_name, *, manifest_destination=None):
     dst = _binary_dir() / dst_name
     shutil.copy2(src, dst)
     print(f"[export_binaries] copied {src.name} -> {dst.relative_to(_project_dir())}")
-    _update_manifest(destination=manifest_destination)
-
-
-def _compile_nextion_for_firmware(source, target, env):
-    """Separate default build target, also run on incremental 'pio run'.
-
-    Reuses the pinned isolated nxwright pipeline. A failed Nextion compile
-    must fail the overall PlatformIO invocation, not publish stale images.
-    The runner compiles first and only then publishes TFT + manifest.
-    """
-    runner = _project_dir() / "nextion" / "scripts" / "run_nextion.py"
-    print("[export_binaries] compiling Nextion HMI/TFT for combined build", flush=True)
-    subprocess.run(
-        [sys.executable, str(runner), "compile"],
-        cwd=str(_project_dir()),
-        check=True,
-    )
+    # The caller generates the catalogue after the complete OTA package is ready.
 
 
 def _export_nextion_release(*, manifest_destination=None):
@@ -547,9 +615,45 @@ def _export_nextion_release(*, manifest_destination=None):
         if _sha256(dst) != source_hash:
             raise RuntimeError(f"Nextion TFT SHA mismatch: {src.name}")
         print(f"[export_binaries] verified {src.name} -> {dst.relative_to(_project_dir())}")
-    _update_manifest(destination=manifest_destination,
-                     nextion_only=manifest_destination is None)
+    _update_manifest(destination=manifest_destination)
 
+
+
+def _ensure_missing_nextion_tfts():
+    """Publish checked-in TFT releases when building Flow.io alone, no TFT compile.
+
+    A native Nextion build replaces the 3.5-inch TFT afterwards. Existing local
+    TFTs are preserved, so an incremental S3 build cannot downgrade them.
+    """
+    version = _resolve_define_version("TFT_FIRMW")
+    release = _project_dir() / "nextion" / "releases" / version
+    binary = _binary_dir()
+    required_models = ("NX4832K035_011", "NX8048P050_011", "NX8048P070_011")
+    missing = []
+    for model in required_models:
+        name = f"FlowIO_Nextion_{model}-{version}.tft"
+        dst = binary / name
+        if not dst.is_file() or dst.stat().st_size == 0:
+            missing.append(name)
+    if not missing:
+        return
+    if not release.is_dir():
+        raise RuntimeError(f"[export_binaries] cannot complete OTA manifest: missing Nextion release {release}")
+    # Reuse existing validation for TFT model IDs and size, but do not replace
+    # a local nxwright-generated image already present in binary/.
+    for name in missing:
+        src = release / name
+        if not src.is_file() or not 4096 <= src.stat().st_size <= 6 * 1024 * 1024:
+            raise RuntimeError(f"[export_binaries] missing or invalid TFT release: {name}")
+        tmp = (binary / name).with_suffix(".tft.nextion-tmp")
+        try:
+            shutil.copyfile(src, tmp)
+            tmp.replace(binary / name)
+        finally:
+            tmp.unlink(missing_ok=True)
+        if _sha256(binary / name) != _sha256(src):
+            raise RuntimeError(f"[export_binaries] copied TFT hash mismatch: {name}")
+        print(f"[export_binaries] reused checked-in Nextion TFT: {name}")
 
 def _export_program_bin(source, target, env):
     build_dir = Path(env.subst("$BUILD_DIR"))
@@ -557,13 +661,12 @@ def _export_program_bin(source, target, env):
     fw_version = _resolve_firmware_version()
 
     if env_name == _WAVESHARE_ENV:
-        _copy_if_exists(build_dir / "firmware.bin", f"flowios3-{fw_version}.bin",
-                        manifest_destination=_local_manifest_path())
+        _copy_if_exists(build_dir / "firmware.bin", f"flowios3-{fw_version}.bin")
         _write_release_package(fw_version)
         _assert_complete_release(fw_version)
         # A standalone firmware build still needs a complete, verified
         # three-model Nextion manifest; never rebuild Nextion as a side effect.
-        _export_nextion_release(manifest_destination=_local_manifest_path())
+        _export_nextion_release()
 
 
 def _export_spiffs_bin(source, target, env):
@@ -571,9 +674,9 @@ def _export_spiffs_bin(source, target, env):
     env_name = env.subst("$PIOENV")
     fw_version = _resolve_firmware_version()
     if env_name == _WAVESHARE_ENV:
-        _copy_if_exists(build_dir / "spiffs.bin", f"flowios3-spiffs-{fw_version}.bin",
-                        manifest_destination=_local_manifest_path())
+        _copy_if_exists(build_dir / "spiffs.bin", f"flowios3-spiffs-{fw_version}.bin")
         _write_release_package(fw_version)
+        _update_manifest()
         return
 
 
@@ -590,19 +693,5 @@ if env.subst("$PIOENV") == _WAVESHARE_ENV:
         raise RuntimeError("SPIFFS staging signature missing")
     env.Depends(release_filesystem, env.Value(content_hash))
     env.Depends("$BUILD_DIR/${PROGNAME}.bin", release_filesystem)
-
-    # platformio.ini defaults to 'buildprog, nextion'. A separate target
-    # avoids skipping HMI changes when firmware.bin itself is up to date.
-    # An explicit dependency makes the HTTP-release manifest publish last.
-    env.AddCustomTarget(
-        name="nextion",
-        # Ensure firmware/SPIFFS export completes before the final
-        # Nextion manifest is published (also when SCons is parallel).
-        dependencies="$BUILD_DIR/${PROGNAME}.bin",
-        actions=_compile_nextion_for_firmware,
-        title="Nextion HMI + TFT + manifest",
-        description="Build the 3.5in Nextion and publish TFT + manifest into binary/",
-        always_build=True,
-    )
 
 env.AddPostAction("$BUILD_DIR/spiffs.bin", _export_spiffs_bin)

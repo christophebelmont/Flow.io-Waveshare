@@ -9,6 +9,7 @@
 
 #include "Core/Actor.h"
 #include "Core/Module.h"
+#include "Core/ConfigTypes.h"
 #include "Core/ServiceBinding.h"
 #include "Core/Services/Services.h"
 #include "Core/Services/ILogger.h"
@@ -93,6 +94,7 @@ private:
     // Server and network integration
     void startServer_();
     void startLocalRuntime_();
+    bool ensureWebSensorSelection_();
     void handleUpdateRequest_(AsyncWebServerRequest* request, FirmwareUpdateTarget target);
     void authGate_(AsyncWebServerRequest* request, ArMiddlewareNext next);
     bool isWebReachable_() const;
@@ -199,6 +201,16 @@ private:
     const IOServiceV2* ioSvc_ = nullptr;
     DataStore* dataStore_ = nullptr;
     ConfigStore* cfgStore_ = nullptr;
+    // Web dashboard sensor selection is independent of TFT S3 slots.
+    // Stored in ConfigStore as hmi/web/sondes.runtime_ui_ids (NVS hmiwbsns).
+    char webSensorSelection_[512] = {}; // 64 x 5-digit RuntimeUiIds plus commas and terminator
+    ConfigVariable<char, 0> webSensorSelectionVar_{};
+    // Compact JSON tuples: [runtimeUiId, friendlyName, #RRGGBB, a|r|v|c, min?, max?].
+    // Blob-backed NVS field supports 64 named cards without the 4 KB NVS string limit.
+    // The existing runtime_ui_ids field remains the independent ordered selection.
+    char webSensorPresentation_[12288] = {};
+    ConfigVariable<char, 0> webSensorPresentationVar_{};
+    std::atomic<bool> webSensorSelectionReady_{false};
     EventBus* eventBus_ = nullptr;
     const UserService* userSvc_ = nullptr;
     bool started_ = false;

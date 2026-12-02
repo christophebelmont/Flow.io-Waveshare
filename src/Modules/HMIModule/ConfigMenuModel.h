@@ -12,69 +12,11 @@
 #include "Core/SystemLimits.h"
 #include "Core/Services/IConfig.h"
 
-enum class ConfigMenuWidget : uint8_t {
-    Text = 0,
-    Switch = 1,
-    Select = 2,
-    Slider = 3
-};
-
-enum class ConfigMenuValueType : uint8_t {
-    Unknown = 0,
-    Bool = 1,
-    Int = 2,
-    Float = 3,
-    Text = 4
-};
-
-enum class ConfigMenuMode : uint8_t {
-    Browse = 0,
-    Edit = 1
-};
-
-struct ConfigMenuConstraints {
-    ConfigMenuWidget widget = ConfigMenuWidget::Text;
-    bool editable = true;
-    float minValue = 0.0f;
-    float maxValue = 100.0f;
-    float step = 1.0f;
-    const char* optionsCsv = nullptr; // "auto|manual|winter"
-};
-
-struct ConfigMenuHint {
-    const char* module = nullptr; // exact module name (ex: "poollogic"), nullptr for wildcard
-    const char* key = nullptr;    // exact key name
-    ConfigMenuConstraints constraints{};
-};
-
-struct ConfigMenuRowView {
-    bool visible = false;
-    bool valueVisible = false;
-    bool editable = false;
-    bool dirty = false;
-    bool canEnter = false;
-    bool canEdit = false;
-    ConfigMenuWidget widget = ConfigMenuWidget::Text;
-    uint8_t editType = 0; // 0=text, 1=int, 2=float, 3=bool
-    char key[64]{};
-    char label[28]{};
-    char value[40]{};
-};
-
-struct ConfigMenuView {
-    char breadcrumb[96]{};
-    uint32_t contextRef = 0U;
-    uint8_t pageIndex = 0;
-    uint8_t pageCount = 1;
-    uint8_t rowCountOnPage = 0;
-    ConfigMenuMode mode = ConfigMenuMode::Browse;
-    ConfigMenuRowView rows[6]{};
-
-    bool canHome = true;
-    bool canBack = false;
-    bool canValidate = false;
-    bool isHome = true;
-};
+// Shared view definitions with 64-byte key capacity on this target.
+#include "../../../shared/hmi/HmiViews/ConfigMenuView.h"
+using ConfigMenuRowView = ConfigMenuRowViewTemplate<64>;
+using ConfigMenuView = ConfigMenuViewTemplate<64>;
+static_assert(sizeof(((ConfigMenuRowView*)nullptr)->key) == 64, "ConfigMenu key capacity changed");
 
 class ConfigMenuModel {
 public:

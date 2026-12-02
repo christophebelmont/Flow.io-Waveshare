@@ -39,7 +39,7 @@ enum : PhysicalPortId {
     PortIna226ShuntMv = 138, // INA226: tension shunt (mV).
     PortIna226BusV = 139, // INA226: tension bus (V).
     PortIna226CurrentMa = 140, // INA226: courant (mA).
-    PortIna226PowerMw = 141, // INA226: puissance (mW).
+    PortIna226PowerMw = 141, // INA226: puissance (W), identifiant de port historique conserve.
     PortIna226LoadV = 142, // INA226: tension charge (V).
     PortGpio5Input = 201,
     PortGpio6Input = 202,
@@ -95,19 +95,21 @@ inline constexpr IOBindingPortSpec kBindingPorts[] = {
     {PortAdsExternal1, IO_PORT_KIND_ADS_EXTERNAL_DIFF, 1, 0, "ADS EXT A2-A3"},
     {PortOneWireWater, IO_PORT_KIND_DS18_WATER, 20, 0, "GPIO20 (OneWire)"},
     {PortOneWireAir, IO_PORT_KIND_DS18_AIR, 19, 0, "GPIO19 (OneWire)"},
-    {PortSht40Temp, IO_PORT_KIND_SHT40, 0, 0, "SHT40 Temperature"},
-    {PortSht40Humidity, IO_PORT_KIND_SHT40, 1, 0, "SHT40 Humidity"},
-    {PortBmp280Temp, IO_PORT_KIND_BMP280, 0, 0, "BMP280 Temperature"},
-    {PortBmp280Pressure, IO_PORT_KIND_BMP280, 1, 0, "BMP280 Pressure"},
+    // Present I2C analog ports in the same family order as a06..a16.
+    // Keep every physical port ID and driver channel unchanged.
+    {PortIna226CurrentMa, IO_PORT_KIND_INA226, 2, 0, "INA226 Current"},
+    {PortIna226BusV, IO_PORT_KIND_INA226, 1, 0, "INA226 Bus Voltage"},
+    {PortIna226PowerMw, IO_PORT_KIND_INA226, 3, 0, "INA226 Power"},
+    {PortIna226ShuntMv, IO_PORT_KIND_INA226, 0, 0, "INA226 Shunt"},
+    {PortIna226LoadV, IO_PORT_KIND_INA226, 4, 0, "INA226 Load Voltage"},
     {PortBme688Temp, IO_PORT_KIND_BME680, 0, 0, "BME688 Temperature"},
     {PortBme688Humidity, IO_PORT_KIND_BME680, 1, 0, "BME688 Humidity"},
     {PortBme688Pressure, IO_PORT_KIND_BME680, 2, 0, "BME688 Pressure"},
     {PortBme688Gas, IO_PORT_KIND_BME680, 3, 0, "BME688 Gas"},
-    {PortIna226ShuntMv, IO_PORT_KIND_INA226, 0, 0, "INA226 Shunt"},
-    {PortIna226BusV, IO_PORT_KIND_INA226, 1, 0, "INA226 Bus Voltage"},
-    {PortIna226CurrentMa, IO_PORT_KIND_INA226, 2, 0, "INA226 Current"},
-    {PortIna226PowerMw, IO_PORT_KIND_INA226, 3, 0, "INA226 Power"},
-    {PortIna226LoadV, IO_PORT_KIND_INA226, 4, 0, "INA226 Load Voltage"},
+    {PortBmp280Temp, IO_PORT_KIND_BMP280, 0, 0, "BMP280 Temperature"},
+    {PortBmp280Pressure, IO_PORT_KIND_BMP280, 1, 0, "BMP280 Pressure"},
+    {PortSht40Temp, IO_PORT_KIND_SHT40, 0, 0, "SHT40 Temperature"},
+    {PortSht40Humidity, IO_PORT_KIND_SHT40, 1, 0, "SHT40 Humidity"},
     {PortGpio5Input, IO_PORT_KIND_GPIO_INPUT, 5, 0, "GPIO05"},
     {PortGpio6Input, IO_PORT_KIND_GPIO_INPUT, 6, 0, "GPIO06"},
     {PortGpio7Input, IO_PORT_KIND_GPIO_INPUT, 7, 0, "GPIO07"},
@@ -177,12 +179,21 @@ inline constexpr AnalogSlotDefault kAnalogSlotDefaults[] = {
     // {ioSlot, name, bindingPort, c0, c1, precision, unit}
     {analogInputSlot(0), "ORP", PortAdsExternal0, Calib::Orp::ExternalC0, Calib::Orp::ExternalC1, FLOW_WIRDEF_IO_A0P, "mV", PortAdsInternal0, Calib::Orp::InternalC0, Calib::Orp::InternalC1, {PortAdsInternal0, FLOW_WIRDEF_IO_A00, FLOW_WIRDEF_IO_A01}},
     {analogInputSlot(1), "pH", PortAdsExternal1, Calib::Ph::ExternalC0, Calib::Ph::ExternalC1, FLOW_WIRDEF_IO_A1P, "", PortAdsInternal1, Calib::Ph::InternalC0, Calib::Ph::InternalC1, {PortAdsInternal1, FLOW_WIRDEF_IO_A10, FLOW_WIRDEF_IO_A11}},
-    {analogInputSlot(2), "PSI", PortAdsInternal2, FLOW_WIRDEF_IO_A20, FLOW_WIRDEF_IO_A21, FLOW_WIRDEF_IO_A2P, "PSI"},
+    {analogInputSlot(2), "Water Pressure", PortAdsInternal2, FLOW_WIRDEF_IO_A20, FLOW_WIRDEF_IO_A21, FLOW_WIRDEF_IO_A2P, "bar"},
     {analogInputSlot(3), "Spare", PortAdsInternal3, FLOW_WIRDEF_IO_A30, FLOW_WIRDEF_IO_A31, FLOW_WIRDEF_IO_A3P, ""},
     {analogInputSlot(4), "Water Temperature", PortOneWireWater, FLOW_WIRDEF_IO_A40, FLOW_WIRDEF_IO_A41, FLOW_WIRDEF_IO_A4P, "\xC2\xB0""C"},
     {analogInputSlot(5), "Air Temperature", PortOneWireAir, FLOW_WIRDEF_IO_A50, FLOW_WIRDEF_IO_A51, FLOW_WIRDEF_IO_A5P, "\xC2\xB0""C"},
-    {analogInputSlot(6), "Current", PortIna226CurrentMa, 1.0f, 0.0f, 2, "mA"},
-    {analogInputSlot(7), "Voltage", PortIna226BusV, 1.0f, 0.0f, 2, "V"},
+    {analogInputSlot(6), "INA226 Current", PortIna226CurrentMa, 1.0f, 0.0f, 2, "mA"},
+    {analogInputSlot(7), "INA226 Voltage", PortIna226BusV, 1.0f, 0.0f, 2, "V"},
+    {analogInputSlot(8), "INA226 Power", PortIna226PowerMw, 1.0f, 0.0f, 2, "W"},
+    {analogInputSlot(9), "BME688 Temperature", PortBme688Temp, 1.0f, 0.0f, 2, "\xC2\xB0""C"},
+    {analogInputSlot(10), "BME688 Humidity", PortBme688Humidity, 1.0f, 0.0f, 2, "%"},
+    {analogInputSlot(11), "BME688 Pressure", PortBme688Pressure, 1.0f, 0.0f, 2, "hPa"},
+    {analogInputSlot(12), "BME688 Gas", PortBme688Gas, 1.0f, 0.0f, 2, "kΩ"},
+    {analogInputSlot(13), "BMP280 Temperature", PortBmp280Temp, 1.0f, 0.0f, 2, "\xC2\xB0""C"},
+    {analogInputSlot(14), "BMP280 Pressure", PortBmp280Pressure, 1.0f, 0.0f, 2, "hPa"},
+    {analogInputSlot(15), "SHT40 Temperature", PortSht40Temp, 1.0f, 0.0f, 2, "\xC2\xB0""C"},
+    {analogInputSlot(16), "SHT40 Humidity", PortSht40Humidity, 1.0f, 0.0f, 2, "%"},
 };
 
 struct DigitalInputRoleDefault {

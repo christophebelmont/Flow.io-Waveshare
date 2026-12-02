@@ -4,6 +4,7 @@
  */
 
 #include "Modules/HMIModule/Drivers/NextionDriver.h"
+#include "../../../../shared/hmi/NextionFirmwareUpdateOverlay.h"
 #include "Modules/HMIModule/Drivers/NextionDisplayIdentity.h"
 
 #include <stdarg.h>
@@ -136,6 +137,8 @@ bool NextionDriver::begin()
     displayIdentity_ = HmiDisplayIdentity{};
     lastRenderMs_ = 0;
     sleeping_ = false;
+    firmwareUpdateScreenActive_ = false;
+    firmwareUpdateRestorePage_ = cfg_.homePageId;
     customFrameActive_ = false;
     customExpectedLen_ = 0;
     customLen_ = 0;
@@ -149,6 +152,25 @@ bool NextionDriver::begin()
     (void)refreshSleepState();
     (void)detectDisplayIdentity();
     (void)detectDisplayVersion();
+    // ESP32 OTA leaves the independent Nextion running, including any
+    // pixel-only black update overlay. A page reload after ESP32 reboot
+    // is required to recover all of the existing HMI components.
+    // No .tft data is written and no HMI assets are changed.
+    // The HMI 7.0.0 page 0 is "globals", not the visible Home page.
+    // Always use its symbolic name: the numeric ID differs across HMIs.
+    (void)requestHomePage();
+    return true;
+}
+
+bool NextionDriver::requestHomePage()
+{
+    if (!started_ || !cfg_.serial || firmwareUpdateScreenActive_) return false;
+    if (sleeping_ && !wakeFromSleep()) return false;
+    if (!sendCmd_("page pageHome")) return false;
+    // Force pageHome's real load event to be observed, even if a stale
+    // native page-0 report previously described the technical globals page.
+    currentPageKnown_ = false;
+    pageReady_ = false;
     return true;
 }
 
@@ -158,6 +180,7 @@ void NextionDriver::end()
     started_ = false;
     pageReady_ = false;
     currentPageKnown_ = false;
+    firmwareUpdateScreenActive_ = false;
 }
 
 void NextionDriver::tick(uint32_t)
@@ -667,6 +690,52 @@ bool NextionDriver::refreshSleepState(uint16_t timeoutMs)
     if (!readNumber_("sleep", value, effectiveTimeout)) return false;
     sleeping_ = value != 0U;
     return true;
+}
+
+// HMI pages report logical IDs (Home=0, Config=10, Alarms=11) that are
+// NOT their physical Nextion page numbers. Select stable symbolic names.
+bool NextionDriver::restoreSavedPage_(uint8_t logicalPageId)
+{
+    if (isHomePageId_(logicalPageId)) return sendCmd_("page pageHome");
+    if (isConfigPageId_(logicalPageId)) return sendCmd_("page pageCfgMenu");
+    if (isAlarmPageId_(logicalPageId)) return sendCmd_("page pageAlarms");
+    // A keyboard/other transient screen cannot be reconstructed from its
+    // virtual ID; Home is a safe and supported recovery destination.
+    return sendCmd_("page pageHome");
+}
+
+bool NextionDriver::showFirmwareUpdateScreen(bool remoteDisplay)
+{
+    if (!started_ || !cfg_.serial) return false;
+    if (firmwareUpdateScreenActive_) return true;
+    const uint8_t previousPage = currentPageKnown_ ? currentPage_ : cfg_.homePageId;
+    if (!wakeFromSleep()) return false;
+    delay(80U);
+    const bool ok = NextionFirmwareUpdateOverlay::draw(
+        displayIdentity_.compatibility, remoteDisplay,
+        [this](const char* command) { return sendCmd_(command); });
+    if (ok) {
+        firmwareUpdateRestorePage_ = previousPage;
+        firmwareUpdateScreenActive_ = true;
+    } else {
+        // A partial UART draw must never leave the old interface blank.
+        (void)restoreSavedPage_(previousPage);
+        currentPageKnown_ = false;
+        pageReady_ = false;
+    }
+    return ok;
+}
+
+bool NextionDriver::restoreFirmwareUpdateScreen()
+{
+    if (!firmwareUpdateScreenActive_) return true;
+    // Restore the logical Home/Config/Alarms destination by HMI page name:
+    // reported logical codes are not Nextion physical page numbers.
+    const bool ok = restoreSavedPage_(firmwareUpdateRestorePage_);
+    firmwareUpdateScreenActive_ = false;
+    currentPageKnown_ = false;
+    pageReady_ = false;
+    return ok;
 }
 
 bool NextionDriver::wakeFromSleep()

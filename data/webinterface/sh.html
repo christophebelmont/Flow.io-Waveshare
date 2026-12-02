@@ -17,6 +17,7 @@
         <button class="menu-item" data-page="page-activity-log" title="Activité" data-i18n-title="menu.activity"><span class="ico icon-activity" aria-hidden="true"></span><span class="label" data-i18n="menu.activity">Activité</span></button>
         <button class="menu-item" data-page="page-system" data-admin-only hidden title="Mises à Jour" data-i18n-title="menu.updates"><span class="ico icon-system" aria-hidden="true"></span><span class="label" data-i18n="menu.updates">Mises à Jour</span></button>
         <button class="menu-item" data-page="page-control" data-admin-only hidden title="Configuration" data-i18n-title="menu.config"><span class="ico icon-flowcfg" aria-hidden="true"></span><span class="label" data-i18n="menu.config">Configuration</span></button>
+        <button class="menu-item" data-page="page-remote-display" data-admin-only hidden title="Remote Display"><span class="ico icon-remote-display" aria-hidden="true"></span><span class="label">Remote Display</span></button>
         <button class="menu-item" data-page="page-info" title="Informations" data-i18n-title="menu.info"><span class="ico icon-info" aria-hidden="true"></span><span class="label" data-i18n="menu.info">Informations</span></button>
         <button class="menu-item" data-page="page-users" data-admin-only hidden title="Comptes" data-i18n-title="menu.users"><span class="ico icon-users" aria-hidden="true"></span><span class="label" data-i18n="menu.users">Comptes</span></button>
       </nav>
@@ -509,6 +510,7 @@
                     <div id="flowCfgCurrentPath" class="control-current-path" data-i18n="config.root">Racine</div>
                     <div id="flowCfgPathMeta" class="control-current-caption" data-i18n="config.selectBranch">Sélectionnez une branche dans l'arborescence.</div>
                   </div>
+                  <button id="flowCfgReset" class="btn-tonal btn-icon-only" type="button" aria-label="Réinitialiser les valeurs d'usine de cette entrée" title="Réinitialiser les valeurs d'usine de cette entrée" hidden><span class="ui-msr" aria-hidden="true">restart_alt</span></button>
                   <button id="flowCfgRefresh" class="btn-tonal btn-icon-only btn-refresh-icon" aria-label="Rafraîchir la configuration" title="Rafraîchir la configuration" data-i18n-aria-label="config.refresh" data-i18n-title="config.refresh"><span class="refresh-icon-glyph" aria-hidden="true"></span></button>
                 </div>
                 <div class="control-divider"></div>
@@ -528,6 +530,9 @@
         </div>
       </section>
 
+      <section id="page-remote-display" class="page" data-admin-only hidden>
+        <iframe id="remoteDisplayFrame" class="remote-display-frame" title="Remote Display" referrerpolicy="no-referrer"></iframe>
+      </section>
       <section id="page-info" class="page">
         <div class="topbar">
           <h1 class="ui-heading-inline"><span class="ui-msr" aria-hidden="true">info</span><span data-i18n="info.systemTitle">Informations système</span></h1>

@@ -99,6 +99,26 @@ l'état complet en file d'envoi après 120 secondes sans publication réussie,
 même si le switch est resté dans le même état. Le délai de livraison dépend
 de la file et du transport MQTT.
 
+### RemoteDisplay distant (`rt/remotedisplay/*`)
+
+Les quatre valeurs ci-dessous proviennent du pairage HMI UDP avec le RemoteDisplay
+actif ; leur publication est MQTT QoS 1, retained, avec contrôle toutes les 3
+secondes et **envoi seulement si la valeur a changé** :
+
+- `rt/remotedisplay/ip` : IP de l'ESP32 distant, ou `-` hors ligne ;
+- `rt/remotedisplay/connected` : `True` ou `False` ;
+- `rt/remotedisplay/firmware_version` : version firmware de l'ESP32 RemoteDisplay
+  (ex. `1.0.1+20261130.211056`), ou `-` hors ligne ;
+- `rt/remotedisplay/nextion_version` : version du projet TFT actuellement
+  exécuté par le Nextion branché au RemoteDisplay (ex. `7.0.0`), ou
+  `-` si absente/inconnue/hors ligne. Elle ne représente **ni** la version
+  du firmware ESP32 **ni** le numéro de modèle physique Nextion.
+
+Home Assistant expose également `remotedisplay_nextion_version` comme capteur
+diagnostic sur le même appareil Flow.io ; la valeur `-` rend l'entité
+indisponible. Aucun sondage UART ni HTTP n'est déclenché par la publication :
+la dernière version validée par la couche HMI est lue en mémoire.
+
 ### Config (`cfg/*`) module-owned
 
 La publication config est pilotée par producteurs locaux (modules).

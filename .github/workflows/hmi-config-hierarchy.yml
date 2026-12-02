@@ -6,8 +6,13 @@ on:
     paths:
       - '.github/workflows/hmi-config-hierarchy.yml'
       - 'scripts/tests/test_hmi_config_hierarchy.py'
-      - 'scripts/tests/test_hmi_udp_remote_compat.py'
-      - 'scripts/tests/apply_remote_display_menu_patch.py'
+      - 'scripts/tests/test_shared_hmi_contract.py'
+      - 'shared/hmi/**'
+      - 'shared/core/**'
+      - 'shared/build/**'
+      - 'scripts/generate_datamodel.py'
+      - 'scripts/tests/test_shared_core_contract.py'
+      - 'NextionRemoteDisplay/**'
       - 'src/Core/Hmi/HmiUdpConfigTitle.h'
       - 'src/Modules/Network/HmiUdpServerModule/HmiUdpServerModule.cpp'
       - 'src/Modules/HMIModule/HMIModule.cpp'
@@ -36,29 +41,23 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: Validate shared Core and source-root isolation
+        run: python scripts/tests/test_shared_core_contract.py
       - name: Generate the Web tree once and validate Nextion C++/MQTT/HA parity
         run: python scripts/tests/test_hmi_config_hierarchy.py
       - name: Install PlatformIO with pinned firmware environment
-        run: python -m pip install 'platformio>=6.2,<7'
+        run: python -m pip install 'pioarduino==6.2.0'
       - name: Compile real Flow.io ESP32-S3 firmware
         run: pio run -e Flowio-waveshare-esp32-s3
       - name: Confirm compiled firmware exists
         run: test -s .pio/build/Flowio-waveshare-esp32-s3/firmware.bin
-      - name: Checkout the real RemoteDisplay repository (without writing to it)
-        uses: actions/checkout@v4
-        with:
-          repository: stephdust/Flow.io-RemoteDisplay
-          ref: main
-          path: remote-display
-          persist-credentials: false
-      - name: Assert UDP protocol and native C++ title formatting match both firmwares
-        run: python scripts/tests/test_hmi_udp_remote_compat.py --remote-root remote-display
-      - name: Apply proposed compatibility patch to temporary RemoteDisplay checkout
-        run: python scripts/tests/apply_remote_display_menu_patch.py --remote-root remote-display --apply
-      - name: Verify the patched Nextion 6.0.0/7.0.0 UART renderer and context events
-        run: python scripts/tests/test_hmi_udp_remote_compat.py --remote-root remote-display --patched
-      - name: Compile real FlowConnectDisplay ESP32 firmware (temporary checkout)
-        working-directory: remote-display
-        run: pio run -e FlowConnectDisplay
-      - name: Confirm compiled remote-display firmware exists
-        run: test -s remote-display/.pio/build/FlowConnectDisplay/firmware.bin
+      - name: Validate shared ESP32/ESP32-S3 HMI and Nextion wire contract
+        run: python scripts/tests/test_shared_hmi_contract.py
+      - name: Verify the integrated Nextion 6.0.0/7.0.0 UART renderer
+        run: python NextionRemoteDisplay/scripts/tests/test_nextion_udp_menu_compat.py
+      - name: Compile integrated RemoteDisplay ESP32 firmware
+        run: pio run -e NextionRemoteDisplay
+      - name: Confirm independent RemoteDisplay binary and manifest
+        run: |
+          test -s .pio/build/NextionRemoteDisplay/firmware.bin
+          test -s NextionRemoteDisplay/binary/manifest.json

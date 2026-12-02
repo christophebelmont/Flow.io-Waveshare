@@ -2,6 +2,8 @@
 """Fast, fully portable guard tests for the HMI-authoritative pipeline."""
 from pathlib import Path
 import tempfile
+import runpy
+import sys
 import unittest
 from unittest import mock
 
@@ -9,6 +11,27 @@ import hmi_reference as hmi
 
 
 class AuthorityTests(unittest.TestCase):
+    def test_platformio_no_publish_uses_existing_cli(self):
+        targets = {}
+        project = Path(__file__).resolve().parents[2]
+
+        class FakeEnv:
+            def subst(self, value):
+                return str(project)
+
+            def AddCustomTarget(self, **kwargs):
+                targets[kwargs["name"]] = kwargs["actions"]
+
+        runpy.run_path(str(Path(__file__).with_name("pio_nextion_targets.py")),
+                       init_globals={"Import": lambda _: None, "env": FakeEnv()})
+        with mock.patch("subprocess.run", return_value=mock.Mock(returncode=0)) as run:
+            self.assertEqual(targets["no-publish"](None, None, None), 0)
+            run.assert_called_once_with(
+                [sys.executable, str(project / "nextion/scripts/hmi_reference.py"),
+                 "compile", "--no-publish"], cwd=str(project), check=False)
+        with mock.patch("subprocess.run", return_value=mock.Mock(returncode=7)):
+            self.assertEqual(targets["no-publish"](None, None, None), 7)
+
     def test_local_validation_never_publishes(self):
         for unchanged in (True, False):
             with self.subTest(unchanged=unchanged), \

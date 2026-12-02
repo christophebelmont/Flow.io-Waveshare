@@ -909,7 +909,8 @@ uint16_t HAModule::entityCount_() const
            (uint16_t)switchCount_ +
            (uint16_t)numberCount_ +
            (uint16_t)selectCount_ +
-           (uint16_t)buttonCount_;
+           (uint16_t)buttonCount_ +
+           LegacyNextionDiscoveryCount;
 }
 
 bool HAModule::isPending_(uint16_t messageId) const
@@ -1140,11 +1141,45 @@ bool HAModule::buildEntityMessage_(uint16_t messageId, MqttBuildContext& buildCt
     return true;
 }
 
+bool HAModule::buildLegacyNextionTombstone_(uint16_t offset, MqttBuildContext& buildCtx)
+{
+    // Match the exact discovery topic format of the previous release.
+    // MQTT requires an empty RETAINED payload to remove old HA entities.
+    // Publish through the normal HA producer with retries, not from init().
+    struct Retired {
+        const char* component;
+        const char* suffix;
+    };
+    static constexpr Retired kOldDiscovery[LegacyNextionDiscoveryCount] = {
+        {"sensor", "remotedisplay_ip"},
+        {"sensor", "remotedisplay_firmware_version"},
+        {"sensor", "remotedisplay_nextion_version"},
+        {"binary_sensor", "remotedisplay_connected"}
+    };
+    if (offset >= LegacyNextionDiscoveryCount ||
+        !buildCtx.topic || buildCtx.topicCapacity == 0U ||
+        !buildCtx.payload || buildCtx.payloadCapacity == 0U) return false;
+    const Retired& old = kOldDiscovery[offset];
+    if (!buildObjectId(old.suffix, objectIdBuf_, sizeof(objectIdBuf_))) return false;
+    if (!formatChecked(buildCtx.topic, buildCtx.topicCapacity,
+                       "%s/%s/%s/%s/config",
+                       cfgData_.discoveryPrefix,
+                       old.component,
+                       nodeTopicId_,
+                       objectIdBuf_)) return false;
+    buildCtx.topicLen = (uint16_t)strnlen(buildCtx.topic, buildCtx.topicCapacity);
+    buildCtx.payload[0] = '\0';
+    buildCtx.payloadLen = 0U;
+    buildCtx.allowEmptyPayload = true;
+    buildCtx.retain = true;
+    buildCtx.qos = 1U;
+    return true;
+}
+
 MqttBuildResult HAModule::buildMessage_(uint16_t messageId, MqttBuildContext& buildCtx)
 {
     if (oneShotCompleted_) return MqttBuildResult::NoLongerNeeded;
     if (!startupReady_) return MqttBuildResult::RetryLater;
-    if (!cfgData_.enabled) return MqttBuildResult::NoLongerNeeded;
     if (!mqttSvc_ || !mqttSvc_->formatTopic) return MqttBuildResult::PermanentError;
     if (!dsSvc_ || !dsSvc_->store) return MqttBuildResult::RetryLater;
     if (!networkReady(*dsSvc_->store)) return MqttBuildResult::RetryLater;
@@ -1160,6 +1195,14 @@ MqttBuildResult HAModule::buildMessage_(uint16_t messageId, MqttBuildContext& bu
                     (unsigned)messageId,
                     (unsigned)entityCount);
     if (messageId >= entityCount) return MqttBuildResult::NoLongerNeeded;
+    // Cleanup runs even when HA discovery was later disabled, to prevent
+    // retained stale entities from remaining in the broker's registry.
+    const uint16_t realCount = (uint16_t)(entityCount - LegacyNextionDiscoveryCount);
+    if (messageId >= realCount) {
+        return buildLegacyNextionTombstone_(messageId - realCount, buildCtx)
+            ? MqttBuildResult::Ready : deferEntityBuild_(messageId);
+    }
+    if (!cfgData_.enabled) return MqttBuildResult::NoLongerNeeded;
     // Registration precedes acquisition. Gate catalogue discovery here, after startup,
     // rather than treating every not-yet-sampled value as unavailable at registration.
     const ValueId id = messageId < sensorCount_ ? sensors_[messageId].dataValueId :
@@ -1335,6 +1378,42 @@ void HAModule::init(ConfigStore& cfg, ServiceRegistry& services)
 
     if (!services.add(ServiceId::Ha, &haSvc_)) {
         LOGE("service registration failed: %s", toString(ServiceId::Ha));
+    }
+
+    // One Nextion device in HA, regardless of the boot-selected transport.
+    // The remote subtree describes ONLY the optional ESP32 gateway.
+    static constexpr const char* kPeerAvailability =
+        "{{ 'online' if value not in ['-', '', 'unavailable'] else 'offline' }}";
+    const HASensorEntry nextionTransport = {
+        "hmi", "nextion_transport", "Transport Nextion",
+        "rt/nextion/transport", "{{ value }}", "diagnostic",
+        "mdi:monitor-share", nullptr, false, nullptr, true
+    };
+    const HASensorEntry nextionFirmwareVersion = {
+        "hmi", "nextion_firmware_version", "Version firmware Nextion",
+        "rt/nextion/firmware_version", "{{ value }}", "diagnostic",
+        "mdi:monitor", nullptr, false, kPeerAvailability, true
+    };
+    const HASensorEntry remoteIp = {
+        "hmi", "nextion_remote_ip", "IP ESP32 Remote Display",
+        "rt/nextion/remote/ip", "{{ value }}", "diagnostic",
+        "mdi:ip-network", nullptr, false, kPeerAvailability, true
+    };
+    const HASensorEntry remoteEsp32Firmware = {
+        "hmi", "nextion_remote_esp32_firmware_version", "Firmware ESP32 Remote Display",
+        "rt/nextion/remote/esp32_firmware_version", "{{ value }}", "diagnostic",
+        "mdi:chip", nullptr, false, kPeerAvailability, true
+    };
+    const HABinarySensorEntry nextionConnected = {
+        "hmi", "nextion_connected", "Nextion connecté",
+        "rt/nextion/connected", "{{ value }}",
+        "connectivity", "diagnostic", "mdi:monitor-check"
+    };
+    if (!addSensorEntry(nextionTransport) ||
+        !addSensorEntry(nextionFirmwareVersion) ||
+        !addSensorEntry(remoteIp) || !addSensorEntry(remoteEsp32Firmware) ||
+        !addBinarySensorEntry(nextionConnected)) {
+        LOGW("Nextion Home Assistant discovery registration incomplete");
     }
 
     producer_.producerId = ProducerId;

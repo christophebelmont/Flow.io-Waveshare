@@ -8,6 +8,7 @@
 #include "Core/SpiRamObject.h"
 
 #include "Core/Hmi/HmiUdpProtocol.h"
+#include "Core/Hmi/HmiUdpTiming.h"
 #include "Core/Module.h"
 #include "Core/NvsKeys.h"
 #include "Core/Services/Services.h"
@@ -30,6 +31,11 @@ public:
     void tick(uint32_t nowMs);
 
     bool isDisplayOnline() const { return displayOnline_; }
+    // IP from an accepted RemoteDisplay Hello, not a local Waveshare address.
+    bool copyAuthenticatedRemoteIp(char* out, size_t outLen) const;
+    bool copyRemoteFirmwareVersion(char* out, size_t outLen) const;
+    uint32_t remoteBootGeneration() const { return remoteBootGeneration_; }
+    bool copyRemoteDisplayIdentity(HmiDisplayIdentity* out) const;
     bool isDisplaySleeping() const { return displaySleeping_; }
     bool hasDisplayVersion() const { return displayVersionDetected_; }
     const char* displayVersion() const { return displayVersion_; }
@@ -59,11 +65,12 @@ private:
     static constexpr uint8_t HMI_UDP_OUT_QUEUE_SIZE = 12;
     static constexpr uint8_t HMI_UDP_OUT_PAYLOAD_MAX = 64;
     static constexpr size_t HMI_UDP_LARGE_PAYLOAD_MAX = HMI_UDP_MAX_PACKET - sizeof(HmiUdpHeader);
-    // Three missed 2 s heartbeats, matching Flow Connect Display's 6 s lease.
-    static constexpr uint32_t OfflineTimeoutMs = 6000U;
-    // Flow Connect Display may suspend heartbeats while its Nextion is asleep.
-    // Keep the remote ESP session visible through the existing sleep grace.
-    static constexpr uint32_t SleepOfflineTimeoutMs = 120000U;
+    // Nextion sleep does not suspend the ESP32 UDP heartbeat.
+    static constexpr uint32_t OfflineTimeoutMs = HmiUdpTiming::LinkTimeoutMs;
+    static constexpr uint32_t SleepOfflineTimeoutMs = HmiUdpTiming::LinkTimeoutMs;
+    // Without a paired peer, check the existing socket only four times/s.
+    // RemoteDisplay itself announces its presence; no active discovery scan.
+    static constexpr uint32_t UnpairedListenPeriodMs = 250U;
     static constexpr uint32_t ReliableRetryMs = 150U;
     // Retry for the lifetime of the current session. UDP has no delivery
     // guarantee; a finite retry budget can permanently lose a UI snapshot.
@@ -80,7 +87,7 @@ private:
     } cfgData_{};
 
     ConfigVariable<char,0> tokenVar_{
-        NVS_KEY(NvsKeys::Hmi::FlowConnectUdpToken), "token", "hmi/nextion_udp",
+        NVS_KEY(NvsKeys::Hmi::FlowConnectUdpToken), "token", "hmi/nextion",
         ConfigType::CharArray, cfgData_.token, ConfigPersistence::Persistent, sizeof(cfgData_.token)
     };
 
@@ -97,6 +104,12 @@ private:
     SpiRamPtr<PacketBuffers> buffers_;
 
     IPAddress remoteIp_{};
+    IPAddress authenticatedRemoteIp_{};
+    bool remoteFirmwareDetected_ = false;
+    char remoteFirmwareVersion_[HMI_UDP_REMOTE_FW_VERSION_MAX]{};
+    // Retained across temporary UDP disconnects; a new authenticated
+    // process Hello, not a mere heartbeat, increments this generation.
+    uint32_t remoteBootGeneration_ = 0U;
     uint16_t remotePort_ = HMI_UDP_PORT;
     bool started_ = false;
     bool displayOnline_ = false;
@@ -105,12 +118,15 @@ private:
     bool displayVersionChangedPending_ = false;
     bool displayVersionDetected_ = false;
     char displayVersion_[HMI_DISPLAY_VERSION_TEXT_MAX]{};
+    HmiDisplayIdentity remoteDisplayIdentity_{};
+    bool remoteDisplayIdentityDetected_ = false;
     uint16_t txSeq_ = 1;
     uint16_t lastRxSeq_ = 0;
     bool hasLastRxSeq_ = false;
     uint16_t lastEventSeq_ = 0;
     bool hasLastEventSeq_ = false;
     uint32_t lastSeenMs_ = 0;
+    uint32_t lastUnpairedListenMs_ = 0;
     bool rtcResponseReady_ = false;
     bool rtcReadInProgress_ = false;
     HmiRtcDateTime rtcResponse_{};

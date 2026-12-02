@@ -8,6 +8,9 @@
 #include "WebInterfaceModule.h"
 #include "WebMemoryDiagnostics.h"
 #include "WebModbusRoutes.h"
+#include "LegacyRemoteOta.h"
+#include "RemoteNextionOta.h"
+#include "../../../../shared/hmi/NextionTftRecovery.h"
 #include "RuntimeActionArguments.h"
 
 #include "Board/BoardSpec.h"
@@ -2449,6 +2452,93 @@ struct WaveshareDashboardRuntimeValue : DataValuePresentation {
 };
 
 constexpr uint8_t kWaveshareDashboardSensorSlotCount = 10U;
+constexpr size_t kWebDashboardMaxSensorSelections = 64U;
+constexpr const char* kWebSensorSelectionNvsKey = "hmiwbsns";
+constexpr const char* kWebSensorPresentationNvsKey = "hmiwbprs"; // Legacy 32-card NVS string
+constexpr const char* kWebSensorPresentationBlobNvsKey = "hmiwbprb"; // Full 64-card NVS blob
+
+// Optional compact JSON [id, name, color, mode] tuples. Selected IDs and
+// ordering remain authoritative in the already-persisted runtime_ui_ids.
+bool webValidatePresentationEntries_(JsonArrayConst entries, const RuntimeUiId* ids, size_t count)
+{
+    if (entries.size() > kWebDashboardMaxSensorSelections) return false;
+    RuntimeUiId seen[kWebDashboardMaxSensorSelections] = {};
+    size_t seenCount = 0U;
+    for (JsonVariantConst entry : entries) {
+        if (!entry.is<JsonArrayConst>()) return false;
+        JsonArrayConst item = entry.as<JsonArrayConst>();
+        if ((item.size() != 4U && item.size() != 6U) || (!item[0].is<unsigned>() && !item[0].is<int>()) ||
+            !item[1].is<const char*>() || !item[2].is<const char*>() ||
+            !item[3].is<const char*>()) return false;
+        const long rawId = item[0].as<long>();
+        if (rawId <= 0 || rawId > 65535) return false;
+        const RuntimeUiId id = (RuntimeUiId)rawId;
+        const char* name = item[1].as<const char*>();
+        const char* color = item[2].as<const char*>();
+        const char* mode = item[3].as<const char*>();
+        if (!name || strlen(name) > 48U || !color || strlen(color) != 7U ||
+            color[0] != '#' || !mode || strlen(mode) != 1U ||
+            (mode[0] != 'a' && mode[0] != 'r' && mode[0] != 'v' && mode[0] != 'c')) return false;
+        if (item.size() == 6U) {
+            if ((!item[4].is<float>() && !item[4].is<double>() && !item[4].is<int>() && !item[4].is<long>()) ||
+                (!item[5].is<float>() && !item[5].is<double>() && !item[5].is<int>() && !item[5].is<long>())) return false;
+            const double lower = item[4].as<double>();
+            const double upper = item[5].as<double>();
+            if (!isfinite(lower) || !isfinite(upper) || !(upper > lower)) return false;
+        }
+        for (size_t i = 1U; i < 7U; ++i) {
+            if (!isxdigit((unsigned char)color[i])) return false;
+        }
+        bool selected = ids == nullptr;
+        for (size_t i = 0U; ids && i < count; ++i) {
+            if (ids[i] == id) { selected = true; break; }
+        }
+        if (!selected) return false;
+        for (size_t i = 0U; i < seenCount; ++i) if (seen[i] == id) return false;
+        seen[seenCount++] = id;
+    }
+    return true;
+}
+
+bool webValidateSensorPresentation_(const char* json, const RuntimeUiId* ids, size_t count)
+{
+    if (!json || json[0] == '\0') return true;
+    SpiRamJsonDocument doc(16384);
+    if (doc.capacity() < 16384 || deserializeJson(doc, json) || !doc.is<JsonArrayConst>()) return false;
+    return webValidatePresentationEntries_(doc.as<JsonArrayConst>(), ids, count);
+}
+
+bool webValidatePresentationConfigText_(const char* json)
+{
+    return json && strlen(json) < 12288U &&
+        webValidateSensorPresentation_(json, nullptr, 0U);
+}
+
+// The independent Web selection is a compact comma-separated list of RuntimeUiIds.
+// '-' denotes a deliberately empty list; a missing NVS key triggers a one-time TFT copy.
+bool webParseSensorSelection_(const char* csv, RuntimeUiId* ids, size_t capacity, size_t& count)
+{
+    count = 0U;
+    if (!csv || !ids || capacity == 0U) return false;
+    if (csv[0] == '\0' || strcmp(csv, "-") == 0) return true;
+    const char* cursor = csv;
+    while (*cursor != '\0') {
+        char* end = nullptr;
+        const unsigned long parsed = strtoul(cursor, &end, 10);
+        if (!end || end == cursor || parsed == 0UL || parsed > 65535UL ||
+            (*end != ',' && *end != '\0') || count >= capacity) return false;
+        const RuntimeUiId id = (RuntimeUiId)parsed;
+        for (size_t i = 0U; i < count; ++i) {
+            if (ids[i] == id) return false;
+        }
+        ids[count++] = id;
+        if (*end == '\0') break;
+        cursor = end + 1;
+        if (*cursor == '\0') return false;
+    }
+    return true;
+}
+
 constexpr uint8_t kWaveshareAlarmDashboardSlotCount = 8U;
 constexpr uint8_t kWaveshareDashboardDefaultEnabledSlots = 8U;
 constexpr RuntimeUiId kWaveshareDashboardDefaultRuntimeUiIds[kWaveshareDashboardSensorSlotCount] = {
@@ -2471,7 +2561,7 @@ constexpr const char* kWaveshareDashboardDefaultLabels[kWaveshareDashboardSensor
     "Compteur",
     "BME680",
     "BMP280",
-    "PSI",
+    "Water Pressure",
     "Mesure 9",
     "Mesure 10",
 };
@@ -2508,8 +2598,8 @@ constexpr bool kWaveshareAlarmDashboardDefaultEnabled[kWaveshareAlarmDashboardSl
     false,
 };
 constexpr const char* kWaveshareAlarmDashboardDefaultLabels[kWaveshareAlarmDashboardSlotCount] = {
-    "PSI bas",
-    "PSI haut",
+    "Pression basse",
+    "Pression haute",
     "pH vide",
     "Chlore vide",
     "pH uptime",
@@ -2547,8 +2637,8 @@ const char* waveshareDashboardColorHex_(uint8_t colorId, uint8_t slot)
 const char* waveshareAlarmDashboardLabel_(uint16_t alarmId)
 {
     switch ((AlarmId)alarmId) {
-        case AlarmId::PoolPsiLow: return "PSI bas";
-        case AlarmId::PoolPsiHigh: return "PSI haut";
+        case AlarmId::PoolPsiLow: return "Pression basse";
+        case AlarmId::PoolPsiHigh: return "Pression haute";
         case AlarmId::PoolPhTankLow: return "pH vide";
         case AlarmId::PoolChlorineTankLow: return "Chlore vide";
         case AlarmId::PoolPhPumpMaxUptime: return "pH uptime";
@@ -3361,6 +3451,36 @@ void wavesharePrintPoolDeviceJson_(Print& response, const WaveshareIoSummaryStat
     response.print("}");
 }
 
+// Cablage IOSlots enumerates real IO endpoints, not just PoolDomain bindings.
+// Walk the stable logical ranges in ConfigStore order, preserving all IoIds.
+template <typename Visit>
+void waveshareForEachIoEndpoint_(const IOServiceV2* ioSvc, Visit visit)
+{
+    if (!ioSvc || !ioSvc->meta) return;
+    struct Family { IoId base; uint8_t count; const char* kind; };
+    const Family families[] = {
+        {IO_ID_AI_BASE, (uint8_t)Limits::Io::MaxAnalogEndpoints, "analog_in"},
+        {IO_ID_DI_BASE, (uint8_t)Limits::Io::MaxDigitalInputs, "digital_in"},
+        {IO_ID_DO_BASE, (uint8_t)Limits::Io::MaxDigitalOutputs, "digital_out"},
+    };
+    for (const Family& family : families) {
+        for (uint8_t slot = 0U; slot < family.count; ++slot) {
+            const IoId ioId = (IoId)(family.base + slot);
+            IoEndpointMeta meta{};
+            if (ioSvc->meta(ioSvc->ctx, ioId, &meta) != IO_OK) continue;
+            visit(ioId, slot, family.kind, meta);
+        }
+    }
+}
+
+DomainSlotId waveshareDomainForIoEndpoint_(IoId ioId)
+{
+    for (const DomainIoSlotBinding& binding : PoolDomain::kDomainIoSlots) {
+        if (ioIdFromSlot(binding.ioSlot) == ioId) return binding.domainSlot;
+    }
+    return DOMAIN_SLOT_INVALID;
+}
+
 struct WaveshareIoResponseSnapshot {
     static constexpr size_t kBindingPortCount =
         sizeof(Profiles::Waveshare::IoLayout::kBindingPorts) /
@@ -3374,6 +3494,7 @@ struct WaveshareIoResponseSnapshot {
     uint16_t bindingManuallyDisabled = 0U;
     uint16_t bindingError = 0U;
     uint16_t bindingHidden = 0U;
+    uint16_t ioTotal = 0U;
     uint16_t ioActive = 0U;
     uint16_t ioManuallyDisabled = 0U;
     uint16_t ioError = 0U;
@@ -3411,37 +3532,27 @@ void waveshareCollectIoResponseSnapshot_(const IOServiceV2* ioSvc,
         else ++snapshot.domainSummary.sleeping;
     }
 
-    for (const DomainIoSlotBinding& binding : PoolDomain::kDomainIoSlots) {
-        const WaveshareIoSummaryState* state =
-            waveshareFindIoSummaryState_(snapshot.domainStates,
-                                         WaveshareIoResponseSnapshot::kDomainSlotCount,
-                                         binding.domainSlot);
-        if (!state) continue;
-        if (state->active) {
+    // Count all exposed endpoints, including i08-i15 and a06-a23.
+    waveshareForEachIoEndpoint_(ioSvc, [&](IoId ioId, uint8_t, const char*, const IoEndpointMeta& meta) {
+        ++snapshot.ioTotal;
+        IoRuntimeStatus runtime{};
+        if (!ioSvc->runtimeStatus ||
+            ioSvc->runtimeStatus(ioSvc->ctx, ioId, &runtime) != IO_OK) return;
+        const uint8_t backend = meta.backend;
+        if (runtime.state == IO_RUNTIME_ACTIVE) {
             ++snapshot.ioActive;
-            if (state->hasMeta && state->meta.backend < 11U) {
-                ++snapshot.driverActive[state->meta.backend];
-            }
-        }
-        if (state->manuallyDisabled) {
+            if (backend < 11U) ++snapshot.driverActive[backend];
+        } else if (runtime.state == IO_RUNTIME_MANUALLY_DISABLED) {
             ++snapshot.ioManuallyDisabled;
-            if (state->hasMeta && state->meta.backend < 11U) {
-                ++snapshot.driverManuallyDisabled[state->meta.backend];
-            }
-        }
-        if (state->hidden) {
+            if (backend < 11U) ++snapshot.driverManuallyDisabled[backend];
+        } else if (runtime.state == IO_RUNTIME_HIDDEN) {
             ++snapshot.ioHidden;
-            if (state->hasMeta && state->meta.backend < 11U) {
-                ++snapshot.driverHidden[state->meta.backend];
-            }
-        }
-        if (state->errorState) {
+            if (backend < 11U) ++snapshot.driverHidden[backend];
+        } else if (runtime.state == IO_RUNTIME_ERROR) {
             ++snapshot.ioError;
-            if (state->hasMeta && state->meta.backend < 11U) {
-                ++snapshot.driverError[state->meta.backend];
-            }
+            if (backend < 11U) ++snapshot.driverError[backend];
         }
-    }
+    });
 }
 
 void wavesharePrintBindingResolutionJson_(Print& response, const IoEndpointMeta& meta)
@@ -3537,7 +3648,8 @@ void wavesharePrintIoSlotRuntimeJson_(Print& response,
 
 void buildWaveshareIoTopologyResponse_(Print& response,
                                        const WaveshareIoResponseSnapshot& snapshot,
-                                       uint32_t revision)
+                                       uint32_t revision,
+                                       const IOServiceV2* ioSvc)
 {
     using namespace Profiles::Waveshare::IoLayout;
     response.print("{\"ok\":true,\"schema\":4,\"revision\":");
@@ -3568,19 +3680,40 @@ void buildWaveshareIoTopologyResponse_(Print& response,
 
     response.print("],\"io_slots\":[");
     first = true;
-    for (const DomainIoSlotBinding& binding : PoolDomain::kDomainIoSlots) {
-        const WaveshareIoSummaryState* state =
-            waveshareFindIoSummaryState_(snapshot.domainStates,
-                                         WaveshareIoResponseSnapshot::kDomainSlotCount,
-                                         binding.domainSlot);
-        if (!state) continue;
+    waveshareForEachIoEndpoint_(ioSvc, [&](IoId ioId, uint8_t slot, const char* kind, const IoEndpointMeta& meta) {
         if (!first) response.print(',');
-        wavesharePrintIoSlotTopologyJson_(response,
-                                          *state,
-                                          binding,
-                                          waveshareFindDomainSlotPreset_(binding.domainSlot));
         first = false;
-    }
+        const DomainSlotId domainId = waveshareDomainForIoEndpoint_(ioId);
+        const DomainSlotPreset* preset = domainId == DOMAIN_SLOT_INVALID
+            ? nullptr : waveshareFindDomainSlotPreset_(domainId);
+        const IOBindingPortSpec* port = waveshareFindPortForMeta_(meta);
+        uint8_t backend = IO_BACKEND_GPIO;
+        uint8_t channel = 0U;
+        const bool hasPort = port && waveshareIoPortBackendChannel_(*port, backend, channel);
+        response.print("{\"io_slot\":");
+        printJsonEscaped_(response, kind);
+        response.print(",\"io_slot_index\":");
+        response.print((unsigned)slot);
+        response.print(",\"io_id\":");
+        response.print((unsigned)ioId);
+        response.print(",\"domain_slot_id\":");
+        response.print((unsigned)domainId);
+        response.print(",\"kind\":");
+        printJsonEscaped_(response, kind);
+        response.print(",\"driver\":");
+        printJsonEscaped_(response, hasPort ? waveshareIoBackendLabel_(backend) : "");
+        response.print(",\"channel\":");
+        if (hasPort) response.print((unsigned)channel);
+        else response.print("null");
+        response.print(",\"binding_port\":");
+        response.print(port ? (unsigned)port->portId : 0U);
+        wavesharePrintBindingResolutionJson_(response, meta);
+        response.print(",\"label\":");
+        printJsonEscaped_(response, preset && preset->displayName ? preset->displayName : "");
+        response.print(",\"config_name\":");
+        printJsonEscaped_(response, meta.name);
+        response.print("}");
+    });
 
     response.print("],\"domain_slots\":[");
     first = true;
@@ -3612,7 +3745,8 @@ void buildWaveshareIoTopologyResponse_(Print& response,
 
 void buildWaveshareIoRuntimeResponse_(Print& response,
                                       const WaveshareIoResponseSnapshot& snapshot,
-                                      uint32_t topologyRevision)
+                                      uint32_t topologyRevision,
+                                      const IOServiceV2* ioSvc)
 {
     using namespace Profiles::Waveshare::IoLayout;
     response.print("{\"ok\":true,\"schema\":4,\"topology_revision\":");
@@ -3629,7 +3763,7 @@ void buildWaveshareIoRuntimeResponse_(Print& response,
     response.print(",\"binding_ports_error\":");
     response.print((unsigned)snapshot.bindingError);
     response.print(",\"io_slots_total\":");
-    response.print((unsigned)(sizeof(PoolDomain::kDomainIoSlots) / sizeof(PoolDomain::kDomainIoSlots[0])));
+    response.print((unsigned)snapshot.ioTotal);
     response.print(",\"io_slots_active\":");
     response.print((unsigned)snapshot.ioActive);
     response.print(",\"io_slots_manually_disabled\":");
@@ -3698,16 +3832,39 @@ void buildWaveshareIoRuntimeResponse_(Print& response,
 
     response.print("],\"io_slots\":[");
     first = true;
-    for (const DomainIoSlotBinding& binding : PoolDomain::kDomainIoSlots) {
-        const WaveshareIoSummaryState* state =
-            waveshareFindIoSummaryState_(snapshot.domainStates,
-                                         WaveshareIoResponseSnapshot::kDomainSlotCount,
-                                         binding.domainSlot);
-        if (!state) continue;
+    waveshareForEachIoEndpoint_(ioSvc, [&](IoId ioId, uint8_t slot, const char* kind, const IoEndpointMeta& meta) {
         if (!first) response.print(',');
-        wavesharePrintIoSlotRuntimeJson_(response, *state, binding);
         first = false;
-    }
+        IoRuntimeStatus runtime{};
+        const bool hasRuntime = ioSvc->runtimeStatus &&
+            ioSvc->runtimeStatus(ioSvc->ctx, ioId, &runtime) == IO_OK;
+        IoValue value{};
+        const bool hasValue = hasRuntime && runtime.state == IO_RUNTIME_ACTIVE &&
+            ioSvc->readValue && ioSvc->readValue(ioSvc->ctx, ioId, &value) == IO_OK && value.valid;
+        char valueText[32]{};
+        if (hasValue) waveshareFormatIoValue_(meta, value, valueText, sizeof(valueText));
+        response.print("{\"io_id\":");
+        response.print((unsigned)ioId);
+        response.print(",\"domain_slot_id\":");
+        response.print((unsigned)waveshareDomainForIoEndpoint_(ioId));
+        response.print(",\"io_slot\":");
+        printJsonEscaped_(response, kind);
+        response.print(",\"io_slot_index\":");
+        response.print((unsigned)slot);
+        wavesharePrintBindingResolutionJson_(response, meta);
+        response.print(",\"state\":");
+        printJsonEscaped_(response, hasRuntime ? ioRuntimeStateName(runtime.state) : "sleeping");
+        response.print(",\"reason\":");
+        printJsonEscaped_(response, hasRuntime ? ioRuntimeReasonName(runtime.reason) : "not_ready");
+        response.print(",\"last_value\":");
+        printJsonEscaped_(response, hasValue ? valueText : "-");
+        response.print(",\"ts_ms\":");
+        response.print(hasValue ? (unsigned long)value.tsMs : 0UL);
+        response.print(",\"error\":");
+        printJsonEscaped_(response, hasRuntime && runtime.state == IO_RUNTIME_ERROR
+            ? ioRuntimeReasonName(runtime.reason) : "");
+        response.print("}");
+    });
 
     response.print("],\"domain_slots\":[");
     first = true;
@@ -3786,14 +3943,40 @@ void sendWaveshareDashboardSlotsResponse_(AsyncResponseStream& response,
                                          ConfigStore* cfgStore,
                                          const AlarmService* alarmSvc,
                                          const IOServiceV2* ioSvc,
-                                        const PoolConfigurationService* poolCfgSvc)
+                                         const PoolConfigurationService* poolCfgSvc,
+                                         const char* webSelectionCsv,
+                                         const char* webPresentationJson)
 {
+    // Existing installations without per-item styling need no JSON pool.
+    const bool hasPresentation = webPresentationJson && webPresentationJson[0] != '\0';
+    SpiRamJsonDocument presentationDoc(hasPresentation ? 16384 : 0U);
+    const bool presentationOk = hasPresentation && presentationDoc.capacity() >= 16384 &&
+        !deserializeJson(presentationDoc, webPresentationJson) &&
+        presentationDoc.is<JsonArrayConst>() &&
+        webValidatePresentationEntries_(presentationDoc.as<JsonArrayConst>(), nullptr, 0U);
+    JsonArrayConst presentations = presentationOk
+        ? presentationDoc.as<JsonArrayConst>() : JsonArrayConst();
+    RuntimeUiId selected[kWebDashboardMaxSensorSelections] = {};
+    size_t selectedCount = 0U;
+    if (!webParseSensorSelection_(webSelectionCsv, selected,
+                                  kWebDashboardMaxSensorSelections, selectedCount)) return;
     WaveshareRuntimeContext ctx{};
-    for (uint8_t i = 0U; i < kWaveshareDashboardSensorSlotCount; ++i) {
+    for (size_t i = 0U; i < selectedCount; ++i) {
         WaveshareDashboardSlotConfig slot{};
-        waveshareLoadDashboardSlotConfig_(cfgStore, i, slot);
+        slot.enabled = true;
+        slot.runtimeUiId = selected[i];
+        slot.colorId = (uint8_t)(i % (sizeof(kWaveshareDashboardColorHex) / sizeof(kWaveshareDashboardColorHex[0])));
+        // Preserve the familiar labels and colours for the original TFT defaults.
+        // Never consult live TFT slot settings after the Web selection was cloned.
+        for (uint8_t legacy = 0U; legacy < kWaveshareDashboardSensorSlotCount; ++legacy) {
+            if (kWaveshareDashboardDefaultRuntimeUiIds[legacy] == slot.runtimeUiId) {
+                snprintf(slot.label, sizeof(slot.label), "%s", kWaveshareDashboardDefaultLabels[legacy]);
+                slot.colorId = kWaveshareDashboardDefaultColorIds[legacy];
+                break;
+            }
+        }
 
-        char label[32] = {0};
+        char label[64] = {0};
         snprintf(label, sizeof(label), "%s", slot.label);
         if (label[0] == '\0' && runtimeDataValueId(slot.runtimeUiId) != VALUE_INVALID) {
             ValueSnapshot value{}; ValueMetadata metadata{};
@@ -3812,6 +3995,34 @@ void sendWaveshareDashboardSlotsResponse_(AsyncResponseStream& response,
             }
         }
         if (label[0] == '\0') waveshareDashboardFallbackLabel_(slot.runtimeUiId, label, sizeof(label));
+
+        const char* tileColor = waveshareDashboardColorHex_(slot.colorId, (uint8_t)i);
+        char tileMode = 'a'; // a=automatic, r=bar, c=semicircular dial, v=value only
+        bool customRange = false;
+        double customMin = 0.0, customMax = 0.0;
+        for (JsonVariantConst entry : presentations) {
+            JsonArrayConst item = entry.as<JsonArrayConst>();
+            if (item.isNull() || item[0].as<unsigned>() != (unsigned)slot.runtimeUiId) continue;
+            const char* friendly = item[1].as<const char*>();
+            const char* color = item[2].as<const char*>();
+            const char* mode = item[3].as<const char*>();
+            // Legacy Web card labels remain in NVS after an update. Upgrade
+            // only the previous factory label for this one pressure metric.
+            if (friendly && friendly[0]) {
+                const char* visibleName =
+                    slot.runtimeUiId == makeRuntimeUiId(ModuleId::Io, 6) &&
+                    strcmp(friendly, "PSI") == 0 ? "Water Pressure" : friendly;
+                snprintf(label, sizeof(label), "%s", visibleName);
+            }
+            if (color && color[0]) tileColor = color;
+            if (mode && mode[0]) tileMode = mode[0];
+            if (item.size() == 6U) {
+                customMin = item[4].as<double>();
+                customMax = item[5].as<double>();
+                customRange = true;
+            }
+            break;
+        }
 
         WaveshareDashboardRuntimeValue runtimeValue{};
         const bool available = slot.enabled &&
@@ -3848,7 +4059,16 @@ void sendWaveshareDashboardSlotsResponse_(AsyncResponseStream& response,
         response.print(",\"unit\":");
         printJsonEscaped_(response, unitText);
         response.print(",\"bg_color\":");
-        printJsonEscaped_(response, waveshareDashboardColorHex_(slot.colorId, i));
+        printJsonEscaped_(response, tileColor);
+        response.print(",\"display_mode\":");
+        char modeText[] = {tileMode, '\0'};
+        printJsonEscaped_(response, modeText);
+        if (customRange) {
+            response.print(",\"range_min\":");
+            response.print(customMin, 6);
+            response.print(",\"range_max\":");
+            response.print(customMax, 6);
+        }
         response.print(",\"available\":");
         response.print(available ? "true" : "false");
         response.print("}");
@@ -4628,8 +4848,8 @@ void WebInterfaceModule::refreshIoResponseCaches_()
     constexpr uint32_t kRuntimeRefreshMs = 1000U;
     constexpr uint32_t kTopologySafetyRefreshMs = 60000U;
     constexpr uint32_t kRetryDelayMs = 250U;
-    constexpr size_t kTopologyCapacity = 32U * 1024U;
-    constexpr size_t kRuntimeCapacity = 24U * 1024U;
+    constexpr size_t kTopologyCapacity = 48U * 1024U;
+    constexpr size_t kRuntimeCapacity = 36U * 1024U;
 
     const uint32_t nowMs = millis();
     if ((uint32_t)(nowMs - ioLastResponseBuildAttemptMs_) < kRetryDelayMs) return;
@@ -4677,7 +4897,7 @@ void WebInterfaceModule::refreshIoResponseCaches_()
         const uint32_t nextRevision = ioTopologyRevision_ + 1U;
         auto next = std::make_shared<WebJsonBuffer>(kTopologyCapacity);
         if (next && next->valid()) {
-            buildWaveshareIoTopologyResponse_(*next, *snapshot, nextRevision);
+            buildWaveshareIoTopologyResponse_(*next, *snapshot, nextRevision, ioSvc_);
         }
         if (next && next->finish()) {
             std::shared_ptr<WebJsonBuffer> previous;
@@ -4710,7 +4930,7 @@ void WebInterfaceModule::refreshIoResponseCaches_()
         if (next) next->reset();
         else next = std::make_shared<WebJsonBuffer>(kRuntimeCapacity);
         if (next && next->valid()) {
-            buildWaveshareIoRuntimeResponse_(*next, *snapshot, publishedRevision);
+            buildWaveshareIoRuntimeResponse_(*next, *snapshot, publishedRevision, ioSvc_);
         }
         if (next && next->finish()) {
             std::shared_ptr<WebJsonBuffer> previous;
@@ -5325,6 +5545,24 @@ void WebInterfaceModule::init(ConfigStore& cfg, ServiceRegistry& services)
 {
     WebMemoryDiagnostics::sample("init_enter");
     cfgStore_ = &cfg;
+    webSensorSelectionVar_.nvsKey = kWebSensorSelectionNvsKey;
+    webSensorSelectionVar_.jsonName = "runtime_ui_ids";
+    webSensorSelectionVar_.moduleName = "hmi/web/sondes";
+    webSensorSelectionVar_.type = ConfigType::CharArray;
+    webSensorSelectionVar_.value = webSensorSelection_;
+    webSensorSelectionVar_.persistence = ConfigPersistence::Persistent;
+    webSensorSelectionVar_.size = sizeof(webSensorSelection_);
+    cfg.registerVar(webSensorSelectionVar_);
+    webSensorPresentationVar_.nvsKey = kWebSensorPresentationBlobNvsKey;
+    webSensorPresentationVar_.jsonName = "presentation";
+    webSensorPresentationVar_.moduleName = "hmi/web/sondes";
+    webSensorPresentationVar_.type = ConfigType::CharArray;
+    webSensorPresentationVar_.value = webSensorPresentation_;
+    webSensorPresentationVar_.persistence = ConfigPersistence::Persistent;
+    webSensorPresentationVar_.blobString = true;
+    webSensorPresentationVar_.size = sizeof(webSensorPresentation_);
+    webSensorPresentationVar_.validateText = webValidatePresentationConfigText_;
+    cfg.registerVar(webSensorPresentationVar_);
 
     services_ = &services;
     logHub_ = services.get<LogHubService>(ServiceId::LogHub);
@@ -5378,8 +5616,76 @@ void WebInterfaceModule::init(ConfigStore& cfg, ServiceRegistry& services)
     LOGI("WebInterface local runtime deferred (server deferred)");
 }
 
+bool WebInterfaceModule::ensureWebSensorSelection_()
+{
+    if (webSensorSelectionReady_.load(std::memory_order_acquire)) return true;
+    if (!cfgStore_) return false;
+    bool stored = false;
+    if (!cfgStore_->persistentKeyExists(kWebSensorSelectionNvsKey, stored)) return false;
+    if (stored && webSensorSelection_[0] != '\0') {
+        webSensorSelectionReady_.store(true, std::memory_order_release);
+        return true;
+    }
+
+    // First use only (or legacy blank value): copy the enabled TFT slots
+    // in their configured order. '-' remains an intentional empty selection.
+    // The Web selection is persisted independently and never synchronises back to TFT.
+    RuntimeUiId selected[kWaveshareDashboardSensorSlotCount] = {};
+    size_t count = 0U;
+    char csv[sizeof(webSensorSelection_)] = {};
+    size_t used = 0U;
+    for (uint8_t i = 0U; i < kWaveshareDashboardSensorSlotCount; ++i) {
+        WaveshareDashboardSlotConfig slot{};
+        waveshareLoadDashboardSlotConfig_(cfgStore_, i, slot);
+        if (!slot.enabled || slot.runtimeUiId == 0U) continue;
+        bool duplicate = false;
+        for (size_t j = 0U; j < count; ++j) {
+            if (selected[j] == slot.runtimeUiId) { duplicate = true; break; }
+        }
+        if (duplicate) continue;
+        const int written = snprintf(csv + used, sizeof(csv) - used,
+                                     "%s%u", count ? "," : "", (unsigned)slot.runtimeUiId);
+        if (written <= 0 || (size_t)written >= sizeof(csv) - used) return false;
+        used += (size_t)written;
+        selected[count++] = slot.runtimeUiId;
+    }
+    if (!count) snprintf(csv, sizeof(csv), "-");
+    if (!cfgStore_->set(webSensorSelectionVar_, csv)) return false;
+    webSensorSelectionReady_.store(true, std::memory_order_release);
+    LOGI("Web sensor selection initialized from TFT entries=%u", (unsigned)count);
+    return true;
+}
+
 void WebInterfaceModule::onStart(ConfigStore&, ServiceRegistry&)
 {
+    // At this lifecycle stage every ConfigStore module has been loaded.
+    // On first boot after upgrading from 32 to 64 cards, migrate the old
+    // presentation NVS string to a larger blob without changing JSON or ids.
+    // Keep the legacy key untouched so an interrupted migration is retryable.
+    if (cfgStore_) {
+        bool blobStored = false;
+        if (cfgStore_->persistentKeyExists(kWebSensorPresentationBlobNvsKey, blobStored) &&
+            !blobStored &&
+            cfgStore_->readRuntimeString(kWebSensorPresentationNvsKey,
+                                         webSensorPresentation_,
+                                         sizeof(webSensorPresentation_))) {
+            if (webValidateSensorPresentation_(webSensorPresentation_, nullptr, 0U)) {
+                if (!cfgStore_->writeRuntimeBlob(kWebSensorPresentationBlobNvsKey,
+                                                webSensorPresentation_,
+                                                strlen(webSensorPresentation_) + 1U)) {
+                    LOGW("Unable to migrate Web sensor presentation to NVS blob");
+                }
+            } else {
+                webSensorPresentation_[0] = '\0';
+                LOGW("Invalid legacy Web sensor presentation; migration skipped");
+            }
+        }
+    }
+    // Initialise the Web-only list before the user opens ConfigStore, so
+    // hmi/web/sondes already shows the copied TFT selection on first boot.
+    if (!ensureWebSensorSelection_()) {
+        LOGW("Unable to initialise persistent Web dashboard sensor selection");
+    }
     WebMemoryDiagnostics::sample("local_enter");
     startLocalRuntime_();
     WebMemoryDiagnostics::sample("local_ready");
@@ -6215,7 +6521,7 @@ void WebInterfaceModule::startServer_()
     });
     server_.on("/api/web/meta", HTTP_GET, [this](AsyncWebServerRequest* request) {
         HttpLatencyScope latency(request, "/api/web/meta");
-        StaticJsonDocument<1536> doc;
+        StaticJsonDocument<1664> doc;
         NetworkAccessMode mode = NetworkAccessMode::None;
         if (!netAccessSvc_ && services_) {
             netAccessSvc_ = services_->get<NetworkAccessService>(ServiceId::NetworkAccess);
@@ -6255,15 +6561,16 @@ void WebInterfaceModule::startServer_()
         const bool nextionVersionCompatible =
             nextionVersionDetected && strcmp(nextionDisplayVersion, TFT_FIRMW) == 0;
         const bool nextionDisplayDetected =
-            hmiSvc_ && hmiSvc_->getLocalDisplayIdentity &&
-            hmiSvc_->getLocalDisplayIdentity(hmiSvc_->ctx, &nextionIdentity);
+            hmiSvc_ && hmiSvc_->getActiveDisplayIdentity &&
+            hmiSvc_->getActiveDisplayIdentity(hmiSvc_->ctx, &nextionIdentity);
         bool remoteNextionConnected = false;
         bool remoteNextionEnabled = false;
         uint8_t remoteNextionProtocol = 0U;
         const bool remoteNextionStatusAvailable = hmiSvc_ && hmiSvc_->getRemoteDisplayStatus &&
             hmiSvc_->getRemoteDisplayStatus(hmiSvc_->ctx, &remoteNextionEnabled, &remoteNextionConnected, &remoteNextionProtocol);
-        doc["nextion_display_detected"] = nextionDisplayDetected || remoteNextionConnected;
-        doc["nextion_display_remote"] = remoteNextionConnected;
+        // A live UDP link is not proof of a physical Nextion model.
+        doc["nextion_display_detected"] = nextionDisplayDetected;
+        doc["nextion_display_remote"] = remoteNextionEnabled;
         if (nextionDisplayDetected) {
             doc["nextion_display_model"] = nextionIdentity.model;
             doc["nextion_display_compatibility"] = nextionIdentity.compatibility;
@@ -6279,6 +6586,23 @@ void WebInterfaceModule::startServer_()
         doc["remote_nextion_status_available"] = remoteNextionStatusAvailable;
         doc["remote_nextion_enabled"] = remoteNextionStatusAvailable && remoteNextionEnabled;
         doc["remote_nextion_connected"] = remoteNextionStatusAvailable && remoteNextionConnected;
+        // Publish the IP learned from the authenticated UDP Hello, only while
+        // the RemoteDisplay is enabled and connected. This is NOT WiFi.localIP().
+        char remoteDisplayIp[16]{};
+        if (remoteNextionStatusAvailable && remoteNextionEnabled && remoteNextionConnected &&
+            hmiSvc_ && hmiSvc_->getRemoteDisplayIp &&
+            hmiSvc_->getRemoteDisplayIp(hmiSvc_->ctx, remoteDisplayIp, sizeof(remoteDisplayIp))) {
+            doc["remote_nextion_ip"] = remoteDisplayIp;
+        }
+        // Metadata comes from the authenticated UDP session; no additional
+        // HTTP traffic to the remote ESP32 while OTA operations run.
+        char remoteDisplayFirmware[40]{};
+        if (remoteNextionStatusAvailable && remoteNextionEnabled && remoteNextionConnected &&
+            hmiSvc_ && hmiSvc_->getRemoteDisplayFirmwareVersion &&
+            hmiSvc_->getRemoteDisplayFirmwareVersion(hmiSvc_->ctx, remoteDisplayFirmware,
+                                                      sizeof(remoteDisplayFirmware))) {
+            doc["remote_nextion_firmware_version"] = remoteDisplayFirmware;
+        }
         if (remoteNextionStatusAvailable) {
             char remoteNextionProtocolText[24] = {0};
             snprintf(remoteNextionProtocolText, sizeof(remoteNextionProtocolText), "UDP v%u", (unsigned)remoteNextionProtocol);
@@ -6487,6 +6811,270 @@ void WebInterfaceModule::startServer_()
     });
     server_.on("/ncsi.txt", HTTP_GET, [webInterfaceLandingUrl](AsyncWebServerRequest* request) {
         request->redirect(webInterfaceLandingUrl());
+    });
+
+    // Legacy RemoteDisplay 0.7.1 (dual-slot build) and 0.7.2 support
+    // raw HTTP firmware POST but not iframe/postMessage or pull.
+    // The release host is taken from Flow.io's existing OTA configuration,
+    // never from a browser-supplied arbitrary URL. No CORS/server changes.
+    server_.on("/api/upgrade/remote-legacy/start", HTTP_POST, [this](AsyncWebServerRequest* request) {
+        HttpLatencyScope latency(request, "/api/upgrade/remote-legacy/start");
+        if (!fwUpdateSvc_ && services_) {
+            fwUpdateSvc_ = services_->get<FirmwareUpdateService>(ServiceId::FirmwareUpdate);
+        }
+        if (!hmiSvc_ && services_) hmiSvc_ = services_->get<HmiService>(ServiceId::Hmi);
+        bool enabled = false, connected = false;
+        char peerIp[16]{};
+        if (!hmiSvc_ || !hmiSvc_->getRemoteDisplayStatus ||
+            !hmiSvc_->getRemoteDisplayStatus(hmiSvc_->ctx, &enabled, &connected, nullptr) ||
+            !enabled || !connected || !hmiSvc_->getRemoteDisplayIp ||
+            !hmiSvc_->getRemoteDisplayIp(hmiSvc_->ctx, peerIp, sizeof(peerIp))) {
+            request->send(503, "application/json",
+                          "{\"ok\":false,\"error\":\"remote_udp_peer_unavailable\"}");
+            return;
+        }
+        if (!fwUpdateSvc_ || !fwUpdateSvc_->configJson ||
+            remoteNextionOtaBusy() ||
+            (fwUpdateSvc_->isBusy && fwUpdateSvc_->isBusy(fwUpdateSvc_->ctx))) {
+            request->send(409, "application/json",
+                          "{\"ok\":false,\"error\":\"flowio_ota_busy_or_unavailable\"}");
+            return;
+        }
+        char filename[96]{}, sha[65]{}, sizeText[16]{};
+        if (!copyRequestParamValue_(request, "filename", true, filename, sizeof(filename)) ||
+            !copyRequestParamValue_(request, "sha256", true, sha, sizeof(sha)) ||
+            !copyRequestParamValue_(request, "size", true, sizeText, sizeof(sizeText))) {
+            request->send(400, "application/json",
+                          "{\"ok\":false,\"error\":\"migration_metadata_invalid\"}");
+            return;
+        }
+        char* sizeEnd = nullptr;
+        const unsigned long size = strtoul(sizeText, &sizeEnd, 10);
+        if (!sizeText[0] || !sizeEnd || *sizeEnd != '\0' ||
+            size < 4096UL || size > 0x180000UL) {
+            request->send(400, "application/json",
+                          "{\"ok\":false,\"error\":\"migration_image_size_invalid\"}");
+            return;
+        }
+
+        char config[256]{};
+        if (!fwUpdateSvc_->configJson(fwUpdateSvc_->ctx, config, sizeof(config))) {
+            request->send(503, "application/json",
+                          "{\"ok\":false,\"error\":\"release_host_unavailable\"}");
+            return;
+        }
+        StaticJsonDocument<256> cfg;
+        if (deserializeJson(cfg, config)) {
+            request->send(503, "application/json",
+                          "{\"ok\":false,\"error\":\"release_config_invalid\"}");
+            return;
+        }
+        String host = String(cfg["update_host"] | "");
+        String path = String(cfg["update_path"] | "/binary");
+        host.trim();
+        path.trim();
+        if (!host.startsWith("http://")) host = "http://" + host;
+        while (host.endsWith("/")) host.remove(host.length() - 1);
+        while (path.endsWith("/") && path.length() > 1U) path.remove(path.length() - 1);
+        if (!path.startsWith("/")) path = "/" + path;
+        // Only the configured private IPv4 release host and canonical /binary
+        // directory are eligible. No DNS/redirects/credentials/arbitrary URLs.
+        String authority = host.startsWith("http://") ? host.substring(7) : "";
+        const int colon = authority.indexOf(':');
+        String ipText = colon < 0 ? authority : authority.substring(0, colon);
+        IPAddress releaseIp;
+        const bool privateLan =
+            releaseIp.fromString(ipText) &&
+            (releaseIp[0] == 10U ||
+             (releaseIp[0] == 172U && releaseIp[1] >= 16U && releaseIp[1] <= 31U) ||
+             (releaseIp[0] == 192U && releaseIp[1] == 168U));
+        bool portValid = true;
+        if (colon >= 0) {
+            const String portText = authority.substring(colon + 1);
+            const long port = portText.toInt();
+            portValid = !portText.isEmpty() && port >= 1 && port <= 65535;
+            for (size_t i = 0U; i < portText.length(); ++i)
+                if (portText[i] < '0' || portText[i] > '9') portValid = false;
+        }
+        if (!privateLan || !portValid || path != "/binary") {
+            request->send(400, "application/json",
+                          "{\"ok\":false,\"error\":\"release_host_not_private_lan\"}");
+            return;
+        }
+        const String source = host + path + "/" + filename;
+        if (source.length() >= 256U) {
+            request->send(400, "application/json",
+                          "{\"ok\":false,\"error\":\"release_url_too_long\"}");
+            return;
+        }
+        char error[96]{};
+        if (!legacyRemoteOtaStart(source.c_str(), filename, peerIp, (size_t)size,
+                                  sha, hmiSvc_, error, sizeof(error))) {
+            // Fixed internal error identifiers: safe as a JSON string.
+            char response[160]{};
+            snprintf(response, sizeof(response), "{\"ok\":false,\"error\":\"%s\"}", error);
+            request->send(409, "application/json", response);
+            return;
+        }
+        request->send(202, "application/json",
+                      "{\"ok\":true,\"state\":\"queued\"}");
+    });
+
+    server_.on("/api/upgrade/remote-legacy/status", HTTP_GET, [](AsyncWebServerRequest* request) {
+        char status[224]{};
+        if (!legacyRemoteOtaStatus(status, sizeof(status))) {
+            request->send(500, "application/json",
+                          "{\"ok\":false,\"error\":\"migration_status_unavailable\"}");
+            return;
+        }
+        request->send(200, "application/json", status);
+    });
+
+    // Nextion is physically attached to RemoteDisplay, not the Waveshare.
+    // Avoid the browser-origin/UDP-origin mismatch entirely: Flow.io's
+    // worker connects from the actual UDP-paired S3 IP to the RemoteDisplay
+    // and watches ONE streaming HTTP response. The RemoteDisplay performs
+    // preverified TFT pull + acknowledged UART writes; no CORS, local .tft
+    // file selection, or modifications to the HTTP release server.
+    server_.on("/api/upgrade/remote-nextion/start", HTTP_POST, [this](AsyncWebServerRequest* request) {
+        HttpLatencyScope latency(request, "/api/upgrade/remote-nextion/start");
+        if (!hmiSvc_ && services_) hmiSvc_ = services_->get<HmiService>(ServiceId::Hmi);
+        if (!fwUpdateSvc_ && services_) {
+            fwUpdateSvc_ = services_->get<FirmwareUpdateService>(ServiceId::FirmwareUpdate);
+        }
+        bool enabled = false, connected = false;
+        char peerIp[16]{};
+        HmiDisplayIdentity physical{};
+        if (!hmiSvc_ || !hmiSvc_->getRemoteDisplayStatus ||
+            !hmiSvc_->getRemoteDisplayStatus(hmiSvc_->ctx, &enabled, &connected, nullptr) ||
+            !enabled || !connected || !hmiSvc_->getRemoteDisplayIp ||
+            !hmiSvc_->getRemoteDisplayIp(hmiSvc_->ctx, peerIp, sizeof(peerIp))) {
+            request->send(503, "application/json",
+                          "{\"ok\":false,\"error\":\"remote_nextion_udp_identity_unavailable\"}");
+            return;
+        }
+        if (!fwUpdateSvc_ || !fwUpdateSvc_->configJson || legacyRemoteOtaBusy() ||
+            (fwUpdateSvc_->isBusy && fwUpdateSvc_->isBusy(fwUpdateSvc_->ctx))) {
+            request->send(409, "application/json",
+                          "{\"ok\":false,\"error\":\"remote_or_flowio_ota_busy\"}");
+            return;
+        }
+        char filename[96]{}, sha[65]{}, sizeText[16]{};
+        char recoveryModel[HMI_DISPLAY_MODEL_TEXT_MAX]{};
+        const bool recoveryRequested = request->hasParam("recovery_model", true);
+        if (recoveryRequested &&
+            (!copyRequestParamValue_(request, "recovery_model", true,
+                                     recoveryModel, sizeof(recoveryModel)) ||
+             !NextionTftRecovery::supportedModel(recoveryModel))) {
+            request->send(400, "application/json",
+                          "{\"ok\":false,\"error\":\"invalid_nextion_recovery_model\"}");
+            return;
+        }
+        // Never allow an explicit selection to override a real UART model.
+        const bool detected = hmiSvc_->getActiveDisplayIdentity &&
+            hmiSvc_->getActiveDisplayIdentity(hmiSvc_->ctx, &physical) &&
+            physical.compatibility[0];
+        if (!detected && !recoveryRequested) {
+            request->send(503, "application/json",
+                          "{\"ok\":false,\"error\":\"remote_nextion_udp_identity_unavailable\"}");
+            return;
+        }
+        if (detected && recoveryRequested &&
+            !isNextionDisplayCompatible(physical, recoveryModel)) {
+            request->send(409, "application/json",
+                          "{\"ok\":false,\"error\":\"tft_recovery_model_mismatch\"}");
+            return;
+        }
+        const char* selectedModel = recoveryRequested ? recoveryModel : physical.compatibility;
+        if (!NextionTftRecovery::supportedModel(selectedModel)) {
+            request->send(400, "application/json",
+                          "{\"ok\":false,\"error\":\"unsupported_nextion_recovery_model\"}");
+            return;
+        }
+        if (!copyRequestParamValue_(request, "filename", true, filename, sizeof(filename)) ||
+            !copyRequestParamValue_(request, "sha256", true, sha, sizeof(sha)) ||
+            !copyRequestParamValue_(request, "size", true, sizeText, sizeof(sizeText))) {
+            request->send(400, "application/json",
+                          "{\"ok\":false,\"error\":\"invalid_remote_nextion_tft_metadata\"}");
+            return;
+        }
+        char* sizeEnd = nullptr;
+        const unsigned long size = strtoul(sizeText, &sizeEnd, 10);
+        if (!sizeText[0] || !sizeEnd || *sizeEnd != '\0' ||
+            size < 256UL || size > 8UL * 1024UL * 1024UL) {
+            request->send(400, "application/json",
+                          "{\"ok\":false,\"error\":\"invalid_remote_nextion_tft_size\"}");
+            return;
+        }
+        char config[256]{};
+        if (!fwUpdateSvc_->configJson(fwUpdateSvc_->ctx, config, sizeof(config))) {
+            request->send(503, "application/json",
+                          "{\"ok\":false,\"error\":\"release_host_unavailable\"}");
+            return;
+        }
+        StaticJsonDocument<256> cfg;
+        if (deserializeJson(cfg, config)) {
+            request->send(503, "application/json",
+                          "{\"ok\":false,\"error\":\"release_config_invalid\"}");
+            return;
+        }
+        String host = String(cfg["update_host"] | "");
+        String path = String(cfg["update_path"] | "/binary");
+        host.trim();
+        path.trim();
+        if (!host.startsWith("http://")) host = "http://" + host;
+        while (host.endsWith("/")) host.remove(host.length() - 1);
+        while (path.endsWith("/") && path.length() > 1U) path.remove(path.length() - 1);
+        if (!path.startsWith("/")) path = "/" + path;
+
+        const String authority = host.startsWith("http://") ? host.substring(7) : "";
+        const int colon = authority.indexOf(':');
+        const String hostIpText = colon < 0 ? authority : authority.substring(0, colon);
+        IPAddress releaseIp;
+        const bool privateLan =
+            releaseIp.fromString(hostIpText) &&
+            (releaseIp[0] == 10U ||
+             (releaseIp[0] == 172U && releaseIp[1] >= 16U && releaseIp[1] <= 31U) ||
+             (releaseIp[0] == 192U && releaseIp[1] == 168U));
+        bool portValid = true;
+        if (colon >= 0) {
+            const String portText = authority.substring(colon + 1);
+            const long port = portText.toInt();
+            portValid = !portText.isEmpty() && port >= 1 && port <= 65535;
+            for (size_t i = 0U; i < portText.length(); ++i)
+                if (portText[i] < '0' || portText[i] > '9') portValid = false;
+        }
+        if (!privateLan || !portValid || path != "/binary") {
+            request->send(400, "application/json",
+                          "{\"ok\":false,\"error\":\"release_host_not_private_lan\"}");
+            return;
+        }
+        const String source = host + path + "/" + filename;
+        if (source.length() >= 256U) {
+            request->send(400, "application/json",
+                          "{\"ok\":false,\"error\":\"release_url_too_long\"}");
+            return;
+        }
+        char error[96]{};
+        if (!remoteNextionOtaStart(source.c_str(), filename, peerIp, (size_t)size,
+                                   sha, recoveryRequested ? selectedModel : nullptr,
+                                   hmiSvc_, error, sizeof(error))) {
+            char response[160]{};
+            snprintf(response, sizeof(response), "{\"ok\":false,\"error\":\"%s\"}", error);
+            request->send(409, "application/json", response);
+            return;
+        }
+        request->send(202, "application/json", "{\"ok\":true,\"state\":\"queued\"}");
+    });
+
+    server_.on("/api/upgrade/remote-nextion/status", HTTP_GET, [](AsyncWebServerRequest* request) {
+        char status[224]{};
+        if (!remoteNextionOtaStatus(status, sizeof(status))) {
+            request->send(500, "application/json",
+                          "{\"ok\":false,\"error\":\"remote_nextion_status_unavailable\"}");
+            return;
+        }
+        request->send(200, "application/json", status);
     });
 
     auto fwStatusHandler = [this](AsyncWebServerRequest* request) {
@@ -7746,9 +8334,118 @@ void WebInterfaceModule::startServer_()
         request->send(response);
     });
 
+    server_.on("/api/runtime/web_sondes", HTTP_GET, [this](AsyncWebServerRequest* request) {
+        HttpLatencyScope latency(request, "/api/runtime/web_sondes");
+        if (!ensureWebSensorSelection_()) {
+            request->send(503, "application/json", "{\"ok\":false,\"err\":{\"code\":\"WebSensorConfigUnavailable\"}}");
+            return;
+        }
+        RuntimeUiId selected[kWebDashboardMaxSensorSelections] = {};
+        size_t count = 0U;
+        if (!webParseSensorSelection_(webSensorSelection_, selected, kWebDashboardMaxSensorSelections, count)) {
+            request->send(500, "application/json", "{\"ok\":false,\"err\":{\"code\":\"WebSensorConfigInvalid\"}}");
+            return;
+        }
+        AsyncResponseStream* response = request->beginResponseStream("application/json");
+        addNoCacheHeaders_(response);
+        response->print("{\"ok\":true,\"max\":");
+        response->print((unsigned)kWebDashboardMaxSensorSelections);
+        response->print(",\"ids\":[");
+        for (size_t i = 0U; i < count; ++i) {
+            if (i) response->print(',');
+            response->print((unsigned)selected[i]);
+        }
+        response->print("],\"presentation\":");
+        if (webValidateSensorPresentation_(webSensorPresentation_, nullptr, 0U) &&
+            webSensorPresentation_[0] != '\0') {
+            response->print(webSensorPresentation_);
+        } else {
+            response->print("[]");
+        }
+        response->print("}");
+        request->send(response);
+    });
+
+    server_.on("/api/runtime/web_sondes", HTTP_POST, [this](AsyncWebServerRequest* request) {
+        HttpLatencyScope latency(request, "/api/runtime/web_sondes");
+        if (!cfgStore_) {
+            request->send(503, "application/json", "{\"ok\":false,\"err\":{\"code\":\"NotReady\"}}");
+            return;
+        }
+        char requested[sizeof(webSensorSelection_)] = {};
+        if (!copyRequestParamValue_(request, "ids", true, requested, sizeof(requested), "")) {
+            request->send(400, "application/json", "{\"ok\":false,\"err\":{\"code\":\"MissingIds\"}}");
+            return;
+        }
+        const AsyncWebParameter* rawSelectionParam = request->getParam("ids", true);
+        if (!rawSelectionParam || rawSelectionParam->value().length() >= sizeof(requested)) {
+            request->send(413, "application/json", "{\"ok\":false,\"err\":{\"code\":\"SelectionTooLong\"}}");
+            return;
+        }
+        RuntimeUiId selected[kWebDashboardMaxSensorSelections] = {};
+        size_t count = 0U;
+        if (!webParseSensorSelection_(requested, selected, kWebDashboardMaxSensorSelections, count)) {
+            request->send(400, "application/json", "{\"ok\":false,\"err\":{\"code\":\"InvalidSensorSelection\"}}");
+            return;
+        }
+        // Only known runtime measurement IDs can be saved through this endpoint.
+        for (size_t i = 0U; i < count; ++i) {
+            if (!findRuntimeUiManifestItem(selected[i])) {
+                request->send(400, "application/json", "{\"ok\":false,\"err\":{\"code\":\"UnknownSensorId\"}}");
+                return;
+            }
+        }
+        const bool hasPresentation = request->hasParam("presentation", true);
+        const AsyncWebParameter* rawPresentation = hasPresentation
+            ? request->getParam("presentation", true) : nullptr;
+        // Never allocate an NVS presentation buffer on the AsyncTCP task's small stack.
+        const char* presentation = rawPresentation
+            ? rawPresentation->value().c_str() : nullptr;
+        if (hasPresentation) {
+            if (!rawPresentation ||
+                rawPresentation->value().length() >= sizeof(webSensorPresentation_)) {
+                request->send(413, "application/json", "{\"ok\":false,\"err\":{\"code\":\"PresentationTooLong\"}}");
+                return;
+            }
+            if (!webValidateSensorPresentation_(presentation, selected, count)) {
+                request->send(400, "application/json", "{\"ok\":false,\"err\":{\"code\":\"InvalidPresentation\"}}");
+                return;
+            }
+        }
+        char normalized[sizeof(webSensorSelection_)] = {};
+        size_t used = 0U;
+        if (!count) snprintf(normalized, sizeof(normalized), "-");
+        for (size_t i = 0U; i < count; ++i) {
+            const int written = snprintf(normalized + used, sizeof(normalized) - used,
+                                         "%s%u", i ? "," : "", (unsigned)selected[i]);
+            if (written <= 0 || (size_t)written >= sizeof(normalized) - used) {
+                request->send(400, "application/json", "{\"ok\":false,\"err\":{\"code\":\"SelectionTooLong\"}}");
+                return;
+            }
+            used += (size_t)written;
+        }
+        if (hasPresentation && !cfgStore_->set(webSensorPresentationVar_,
+                                               presentation[0] ? presentation : "[]")) {
+            request->send(500, "application/json", "{\"ok\":false,\"err\":{\"code\":\"PresentationSaveFailed\"}}");
+            return;
+        }
+        if (!cfgStore_->set(webSensorSelectionVar_, normalized)) {
+            request->send(500, "application/json", "{\"ok\":false,\"err\":{\"code\":\"SaveFailed\"}}");
+            return;
+        }
+        Actor actor{};
+        resolveRequestActor_(request, actor);
+        emitConfigActivity_("Sondes Web", "hmi/web/sondes", (uint16_t)count, actor);
+        request->send(200, "application/json", "{\"ok\":true}");
+    });
+
     server_.on("/api/runtime/dashboard_slots", HTTP_GET, [this](AsyncWebServerRequest* request) {
         HttpLatencyScope latency(request, "/api/runtime/dashboard_slots");
         LOGD("runtime.call route=/api/runtime/dashboard_slots");
+        if (!ensureWebSensorSelection_()) {
+            request->send(503, "application/json", "{\"ok\":false,\"err\":{\"code\":\"WebSensorConfigUnavailable\"}}");
+            return;
+        }
         AsyncResponseStream* response = request->beginResponseStream("application/json");
         addNoCacheHeaders_(response);
         response->print("{\"ok\":true,\"slots\":[");
@@ -7758,7 +8455,7 @@ void WebInterfaceModule::startServer_()
         }
         {
             const AlarmService* alarmSvc = services_ ? services_->get<AlarmService>(ServiceId::Alarm) : nullptr;
-            sendWaveshareDashboardSlotsResponse_(*response, first, dataStore_, cfgStore_, alarmSvc, ioSvc_, services_ ? services_->get<PoolConfigurationService>(ServiceId::PoolConfiguration) : nullptr);
+            sendWaveshareDashboardSlotsResponse_(*response, first, dataStore_, cfgStore_, alarmSvc, ioSvc_, services_ ? services_->get<PoolConfigurationService>(ServiceId::PoolConfiguration) : nullptr, webSensorSelection_, webSensorPresentation_);
         }
         response->print("],\"alarm_slots\":[");
         bool firstAlarmSlot = true;
@@ -7998,6 +8695,180 @@ void WebInterfaceModule::startServer_()
         emitConfigPatchActivity_("Config flow.io", patchStr.data, actor);
         request->send(200, "application/json", "{\"ok\":true}");
         return;
+    });
+
+    // Restore only the selected Waveshare analog input to compiled factory defaults.
+    // No other input (notably i00..i07 or a00..a05) is modified.
+    server_.on("/api/flowcfg/analog/reset", HTTP_POST, [this](AsyncWebServerRequest* request) {
+        HttpLatencyScope latency(request, "/api/flowcfg/analog/reset",
+                                 kHttpLatencyFlowCfgInfoMs, kHttpLatencyFlowCfgWarnMs);
+        if (!cfgStore_) {
+            request->send(503, "application/json",
+                          "{\"ok\":false,\"err\":{\"code\":\"NotReady\"}}");
+            return;
+        }
+        char slotText[8] = {};
+        copyRequestParamValue_(request, "slot", true, slotText, sizeof(slotText), "");
+        if (slotText[0] == '\0' || strlen(slotText) > 2U ||
+            strspn(slotText, "0123456789") != strlen(slotText)) {
+            request->send(400, "application/json",
+                          "{\"ok\":false,\"err\":{\"code\":\"InvalidSlot\"}}");
+            return;
+        }
+        const unsigned slot = (unsigned)strtoul(slotText, nullptr, 10);
+        if (slot >= Limits::Io::MaxAnalogEndpoints) {
+            request->send(400, "application/json",
+                          "{\"ok\":false,\"err\":{\"code\":\"InvalidSlot\"}}");
+            return;
+        }
+        const auto* defaults = Profiles::Waveshare::IoLayout::analogDefaultForIoSlot(
+            analogInputSlot((uint8_t)slot));
+        // Unassigned analog inputs (a17..a20) retain the generic initial
+        // definition: aNN name, no binding, unity coefficients and blank unit.
+        char genericName[8] = {};
+        snprintf(genericName, sizeof(genericName), "a%02u", slot);
+        const char* factoryName = defaults ? defaults->name : genericName;
+        const PhysicalPortId primaryPort = defaults ? defaults->bindingPort : IO_PORT_INVALID;
+        const PhysicalPortId secondaryPort = defaults ? defaults->secondaryPort : IO_PORT_INVALID;
+        const float primaryC0 = defaults ? defaults->c0 : 1.0f;
+        const float primaryC1 = defaults ? defaults->c1 : 0.0f;
+        const float secondaryC0 = defaults ? defaults->secondaryC0 : 1.0f;
+        const float secondaryC1 = defaults ? defaults->secondaryC1 : 0.0f;
+        const int32_t precision = defaults ? defaults->precision : 1;
+        const char* factoryUnit = defaults ? defaults->unit : "";
+        char module[24] = {};
+        char key[24] = {};
+        snprintf(module, sizeof(module), "io/input/a%02u", slot);
+        StaticJsonDocument<768> patch;
+        JsonObject fields = patch.createNestedObject(module);
+        snprintf(key, sizeof(key), "a%02u_name", slot);
+        fields[key] = factoryName;
+        fields["binding_port"] = primaryPort;
+        fields["secondary_binding_port"] = secondaryPort;
+        snprintf(key, sizeof(key), "a%02u_c0", slot);
+        fields[key] = primaryC0;
+        snprintf(key, sizeof(key), "a%02u_c1", slot);
+        fields[key] = primaryC1;
+        fields["secondary_c0"] = secondaryC0;
+        fields["secondary_c1"] = secondaryC1;
+        snprintf(key, sizeof(key), "a%02u_prec", slot);
+        fields[key] = precision;
+        snprintf(key, sizeof(key), "a%02u_unit", slot);
+        fields[key] = factoryUnit;
+        char json[768] = {};
+        if (serializeJson(patch, json, sizeof(json)) == 0U || patch.overflowed() ||
+            !cfgStore_->applyJson(json)) {
+            request->send(409, "application/json",
+                          "{\"ok\":false,\"err\":{\"code\":\"ResetRejected\"}}");
+            return;
+        }
+        Actor actor{};
+        resolveRequestActor_(request, actor);
+        emitConfigPatchActivity_("Reset entree analogique", json, actor);
+        request->send(200, "application/json", "{\"ok\":true}");
+    });
+
+    // Factory reset a single digital input. Existing i00..i07 initial values
+    // are intentionally preserved: this endpoint changes them only on request.
+    server_.on("/api/flowcfg/digital/reset", HTTP_POST, [this](AsyncWebServerRequest* request) {
+        HttpLatencyScope latency(request, "/api/flowcfg/digital/reset",
+                                 kHttpLatencyFlowCfgInfoMs, kHttpLatencyFlowCfgWarnMs);
+        if (!cfgStore_) {
+            request->send(503, "application/json", "{\"ok\":false,\"err\":{\"code\":\"NotReady\"}}");
+            return;
+        }
+        char slotText[8] = {};
+        copyRequestParamValue_(request, "slot", true, slotText, sizeof(slotText), "");
+        if (slotText[0] == '\0' || strlen(slotText) > 2U ||
+            strspn(slotText, "0123456789") != strlen(slotText)) {
+            request->send(400, "application/json", "{\"ok\":false,\"err\":{\"code\":\"InvalidSlot\"}}");
+            return;
+        }
+        const unsigned slot = (unsigned)strtoul(slotText, nullptr, 10);
+        if (slot >= Limits::Io::MaxDigitalInputs) {
+            request->send(400, "application/json", "{\"ok\":false,\"err\":{\"code\":\"InvalidSlot\"}}");
+            return;
+        }
+
+        // Mirrors WaveshareIoAssembly.cpp's existing defaults for i00..i07,
+        // followed by MCP23017 i08..i14 and the unbound spare i15.
+        constexpr const char* names[] = {
+            "Factory Reset", "Water Meter", "Pool Level", "Chlorine Level",
+            "pH Level", "Flow Meter", "GPIO10", "PIR",
+            "MCP23017 GPA0", "MCP23017 GPA1", "MCP23017 GPA2",
+            "MCP23017 GPA3", "MCP23017 GPA4", "MCP23017 GPA5",
+            "MCP23017 GPA6", "Spare"
+        };
+        constexpr PhysicalPortId ports[] = {
+            IO_PORT_INVALID,
+            Profiles::Waveshare::IoLayout::PortGpio5Input,
+            Profiles::Waveshare::IoLayout::PortGpio6Input,
+            Profiles::Waveshare::IoLayout::PortGpio7Input,
+            Profiles::Waveshare::IoLayout::PortGpio8Input,
+            Profiles::Waveshare::IoLayout::PortGpio9Input,
+            Profiles::Waveshare::IoLayout::PortGpio10Input,
+            Profiles::Waveshare::IoLayout::PortGpio11Input,
+            Profiles::Waveshare::IoLayout::PortMcpInGpa0,
+            Profiles::Waveshare::IoLayout::PortMcpInGpa1,
+            Profiles::Waveshare::IoLayout::PortMcpInGpa2,
+            Profiles::Waveshare::IoLayout::PortMcpInGpa3,
+            Profiles::Waveshare::IoLayout::PortMcpInGpa4,
+            Profiles::Waveshare::IoLayout::PortMcpInGpa5,
+            Profiles::Waveshare::IoLayout::PortMcpInGpa6,
+            IO_PORT_INVALID
+        };
+        static_assert(sizeof(names) / sizeof(names[0]) == sizeof(ports) / sizeof(ports[0]),
+                      "digital input defaults out of sync");
+        if (slot >= sizeof(ports) / sizeof(ports[0])) {
+            request->send(404, "application/json", "{\"ok\":false,\"err\":{\"code\":\"NoFactoryDefaults\"}}");
+            return;
+        }
+        const bool domainState = slot == PoolInputSlots::PoolLevel ||
+                                 slot == PoolInputSlots::ChlorineLevel ||
+                                 slot == PoolInputSlots::PhLevel ||
+                                 slot == PoolInputSlots::Pir;
+        const bool isFlow = slot == PoolInputSlots::FlowMeter;
+        const bool isCounter = slot == PoolInputSlots::WaterMeter;
+        const bool activeHigh = domainState || isFlow;
+        const uint8_t pullMode =
+            (slot == PoolInputSlots::FactoryReset || slot == PoolInputSlots::Spare ||
+             slot == PoolInputSlots::Pir) ? IO_PULL_UP : IO_PULL_NONE;
+        const uint8_t mode = isFlow ? IO_DIGITAL_INPUT_PULSES_PER_MINUTE :
+                             (isCounter ? IO_DIGITAL_INPUT_COUNTER : IO_DIGITAL_INPUT_STATE);
+        const int32_t debounce = isCounter ? 1000 : (isFlow ? 100 : 0);
+
+        char module[24] = {};
+        char key[28] = {};
+        snprintf(module, sizeof(module), "io/input/i%02u", slot);
+        StaticJsonDocument<1024> patch;
+        JsonObject fields = patch.createNestedObject(module);
+        snprintf(key, sizeof(key), "i%02u_name", slot);
+        fields[key] = names[slot];
+        fields["binding_port"] = ports[slot];
+        fields["secondary_binding_port"] = IO_PORT_INVALID;
+        snprintf(key, sizeof(key), "i%02u_active_high", slot);
+        fields[key] = activeHigh;
+        snprintf(key, sizeof(key), "i%02u_pull_mode", slot);
+        fields[key] = pullMode;
+        fields["mode"] = mode;
+        fields["edge_mode"] = IO_EDGE_RISING;
+        fields["counter_debounce_us"] = debounce;
+        snprintf(key, sizeof(key), "i%02u_c0", slot);
+        fields[key] = isFlow ? 23.0f : 1.0f;
+        snprintf(key, sizeof(key), "i%02u_prec", slot);
+        fields[key] = 0;
+        fields["flow_unit"] = IO_FLOW_LITERS_PER_MINUTE;
+        // Never reset the live counter/reset token from a configuration reset.
+        char json[1024] = {};
+        if (serializeJson(patch, json, sizeof(json)) == 0U || patch.overflowed() ||
+            !cfgStore_->applyJson(json)) {
+            request->send(409, "application/json", "{\"ok\":false,\"err\":{\"code\":\"ResetRejected\"}}");
+            return;
+        }
+        Actor actor{};
+        resolveRequestActor_(request, actor);
+        emitConfigPatchActivity_("Reset entree digitale", json, actor);
+        request->send(200, "application/json", "{\"ok\":true}");
     });
 
     // Refresh all Home Assistant discovery entities. During the one-shot
@@ -8998,9 +9869,9 @@ void WebInterfaceModule::handleUpdateRequest_(AsyncWebServerRequest* request, Fi
         bool remoteConnected = false;
         uint8_t remoteProtocol = 0U;
         if (hmiSvc_->getRemoteDisplayStatus(hmiSvc_->ctx, &remoteEnabled, &remoteConnected, &remoteProtocol) &&
-            remoteEnabled && remoteConnected) {
+            remoteEnabled) {
             request->send(409, "application/json",
-                          "{\"ok\":false,\"err\":{\"code\":\"RemoteDisplayUpdateUnsupported\",\"where\":\"fwupdate.nextion\"}}");
+                          "{\"ok\":false,\"err\":{\"code\":\"RemoteNextionDirectOnly\",\"where\":\"fwupdate.nextion\"}}");
             return;
         }
     }

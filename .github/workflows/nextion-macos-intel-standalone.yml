@@ -1,0 +1,91 @@
+name: Nextion macOS Intel standalone validation
+
+on:
+  push:
+    branches:
+      - feature/nextion-remote-display-integration
+    paths:
+      - '.github/workflows/nextion-macos-intel-standalone.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+# Independent of the original macos-latest ARM runner pool.
+# Keep the original three-model nxwright build and all validations unchanged.
+jobs:
+  macos-intel:
+    runs-on: macos-15-intel
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Confirm real macOS Intel host and Python
+        run: |
+          uname -a
+          python --version
+          python -c "import platform; assert platform.system() == 'Darwin' and platform.machine() == 'x86_64', platform.platform()"
+      - name: Install same Nextion toolchain as Linux and Windows
+        run: python -m pip install 'pioarduino==6.2.0' -r nextion/scripts/requirements-render.txt
+      - name: Validate native font fallback and Unicode captions
+        run: python nextion/scripts/test_nextion_font_portability.py
+      - name: Validate Pillow 13 compatibility
+        run: python nextion/scripts/test_nextion_pillow_compat.py
+      - name: Regression of cross-OS HMI/TFT and PNG comparison
+        run: python scripts/tests/test_nextion_os_parity.py
+      - name: Compile nxwright HMI/TFT for all three models and compare real previews
+        run: pio run -e nextion
+      - name: Inspect produced HMI/TFT and collect nxwright PNG previews
+        run: python scripts/verify_nextion_os_parity.py collect --os macos-latest --output .pio/nextion-os-parity
+      - name: Upload real macOS HMI/TFT metadata and PNG previews
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextion-os-macos-intel-standalone
+          path: .pio/nextion-os-parity/
+          if-no-files-found: error
+          retention-days: 7
+
+  parity-existing-results:
+    needs: macos-intel
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install same Pillow used in nxwright builds
+        run: python -m pip install -r nextion/scripts/requirements-render.txt
+      - name: Fetch previously validated Linux and Windows outputs
+        uses: actions/download-artifact@v4
+        with:
+          run-id: 46466813240
+          github-token: ${{ github.token }}
+          pattern: nextion-os-*
+          path: .pio/nextion-os-parity
+          merge-multiple: true
+      - name: Fetch actual macOS Intel results from this workflow
+        uses: actions/download-artifact@v4
+        with:
+          name: nextion-os-macos-intel-standalone
+          path: .pio/nextion-os-parity
+      - name: Verify the three OS reports exist
+        run: |
+          for os in ubuntu-latest windows-latest macos-latest; do
+            test -f ".pio/nextion-os-parity/$os/report.json" || exit 1
+          done
+      - name: Compare embedded TFT identities, sizes and real simulated PNGs
+        run: python scripts/verify_nextion_os_parity.py compare --input .pio/nextion-os-parity --os ubuntu-latest windows-latest macos-latest
+      - name: Upload three-OS comparison report even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextion-macos-intel-three-os-parity
+          path: |
+            .pio/nextion-os-parity/parity-report.json
+            .pio/nextion-os-parity/parity-report.md
+          if-no-files-found: warn
+          retention-days: 14

@@ -253,6 +253,42 @@
       "topic": "rt/io/input/a20"
     },
     {
+      "id": 21,
+      "reference": "a21",
+      "label": "Entrée A21",
+      "group": "Entrées analogiques",
+      "unit": "",
+      "kind": "analog",
+      "slot": 21,
+      "ha_default": true,
+      "ha_suffix": "io_a21",
+      "topic": "rt/io/input/a21"
+    },
+    {
+      "id": 22,
+      "reference": "a22",
+      "label": "Entrée A22",
+      "group": "Entrées analogiques",
+      "unit": "",
+      "kind": "analog",
+      "slot": 22,
+      "ha_default": true,
+      "ha_suffix": "io_a22",
+      "topic": "rt/io/input/a22"
+    },
+    {
+      "id": 23,
+      "reference": "a23",
+      "label": "Entrée A23",
+      "group": "Entrées analogiques",
+      "unit": "",
+      "kind": "analog",
+      "slot": 23,
+      "ha_default": true,
+      "ha_suffix": "io_a23",
+      "topic": "rt/io/input/a23"
+    },
+    {
       "id": 32,
       "reference": "i00.count",
       "label": "I00 · Impulsions",
@@ -407,6 +443,42 @@
       "ha_default": true,
       "ha_suffix": "data_44",
       "topic": "rt/value/44"
+    },
+    {
+      "id": 45,
+      "reference": "i13.count",
+      "label": "I13 · Impulsions",
+      "group": "Compteurs",
+      "unit": "pulse",
+      "kind": "counter",
+      "slot": 13,
+      "ha_default": true,
+      "ha_suffix": "data_45",
+      "topic": "rt/value/45"
+    },
+    {
+      "id": 46,
+      "reference": "i14.count",
+      "label": "I14 · Impulsions",
+      "group": "Compteurs",
+      "unit": "pulse",
+      "kind": "counter",
+      "slot": 14,
+      "ha_default": true,
+      "ha_suffix": "data_46",
+      "topic": "rt/value/46"
+    },
+    {
+      "id": 47,
+      "reference": "i15.count",
+      "label": "I15 · Impulsions",
+      "group": "Compteurs",
+      "unit": "pulse",
+      "kind": "counter",
+      "slot": 15,
+      "ha_default": true,
+      "ha_suffix": "data_47",
+      "topic": "rt/value/47"
     },
     {
       "id": 48,
@@ -565,6 +637,42 @@
       "topic": "rt/value/60"
     },
     {
+      "id": 61,
+      "reference": "i13.rate",
+      "label": "I13 · Fréquence",
+      "group": "Compteurs",
+      "unit": "pulse/m",
+      "kind": "counter",
+      "slot": 13,
+      "ha_default": true,
+      "ha_suffix": "data_61",
+      "topic": "rt/value/61"
+    },
+    {
+      "id": 62,
+      "reference": "i14.rate",
+      "label": "I14 · Fréquence",
+      "group": "Compteurs",
+      "unit": "pulse/m",
+      "kind": "counter",
+      "slot": 14,
+      "ha_default": true,
+      "ha_suffix": "data_62",
+      "topic": "rt/value/62"
+    },
+    {
+      "id": 63,
+      "reference": "i15.rate",
+      "label": "I15 · Fréquence",
+      "group": "Compteurs",
+      "unit": "pulse/m",
+      "kind": "counter",
+      "slot": 15,
+      "ha_default": true,
+      "ha_suffix": "data_63",
+      "topic": "rt/value/63"
+    },
+    {
       "id": 64,
       "reference": "i00.total",
       "label": "I00 · Total converti",
@@ -721,6 +829,42 @@
       "topic": "rt/value/76"
     },
     {
+      "id": 77,
+      "reference": "i13.total",
+      "label": "I13 · Total converti",
+      "group": "Compteurs",
+      "unit": "",
+      "kind": "counter",
+      "slot": 13,
+      "ha_default": false,
+      "ha_suffix": "data_77",
+      "topic": "rt/value/77"
+    },
+    {
+      "id": 78,
+      "reference": "i14.total",
+      "label": "I14 · Total converti",
+      "group": "Compteurs",
+      "unit": "",
+      "kind": "counter",
+      "slot": 14,
+      "ha_default": false,
+      "ha_suffix": "data_78",
+      "topic": "rt/value/78"
+    },
+    {
+      "id": 79,
+      "reference": "i15.total",
+      "label": "I15 · Total converti",
+      "group": "Compteurs",
+      "unit": "",
+      "kind": "counter",
+      "slot": 15,
+      "ha_default": false,
+      "ha_suffix": "data_79",
+      "topic": "rt/value/79"
+    },
+    {
       "id": 80,
       "reference": "i00.flow",
       "label": "I00 · Débit converti",
@@ -875,6 +1019,42 @@
       "ha_default": true,
       "ha_suffix": "data_92",
       "topic": "rt/value/92"
+    },
+    {
+      "id": 93,
+      "reference": "i13.flow",
+      "label": "I13 · Débit converti",
+      "group": "Compteurs",
+      "unit": "",
+      "kind": "counter",
+      "slot": 13,
+      "ha_default": true,
+      "ha_suffix": "data_93",
+      "topic": "rt/value/93"
+    },
+    {
+      "id": 94,
+      "reference": "i14.flow",
+      "label": "I14 · Débit converti",
+      "group": "Compteurs",
+      "unit": "",
+      "kind": "counter",
+      "slot": 14,
+      "ha_default": true,
+      "ha_suffix": "data_94",
+      "topic": "rt/value/94"
+    },
+    {
+      "id": 95,
+      "reference": "i15.flow",
+      "label": "I15 · Débit converti",
+      "group": "Compteurs",
+      "unit": "",
+      "kind": "counter",
+      "slot": 15,
+      "ha_default": true,
+      "ha_suffix": "data_95",
+      "topic": "rt/value/95"
     },
     {
       "id": 96,
@@ -1667,6 +1847,42 @@
       "ha_default": false,
       "ha_suffix": "data_172",
       "topic": "rt/value/172"
+    },
+    {
+      "id": 173,
+      "reference": "i13.state",
+      "label": "MCP GPA5",
+      "group": "Entrées digitales",
+      "unit": "",
+      "kind": "digital",
+      "slot": 13,
+      "ha_default": false,
+      "ha_suffix": "data_173",
+      "topic": "rt/value/173"
+    },
+    {
+      "id": 174,
+      "reference": "i14.state",
+      "label": "MCP GPA6",
+      "group": "Entrées digitales",
+      "unit": "",
+      "kind": "digital",
+      "slot": 14,
+      "ha_default": false,
+      "ha_suffix": "data_174",
+      "topic": "rt/value/174"
+    },
+    {
+      "id": 175,
+      "reference": "i15.state",
+      "label": "Spare",
+      "group": "Entrées digitales",
+      "unit": "",
+      "kind": "digital",
+      "slot": 15,
+      "ha_default": false,
+      "ha_suffix": "data_175",
+      "topic": "rt/value/175"
     }
   ]
 }

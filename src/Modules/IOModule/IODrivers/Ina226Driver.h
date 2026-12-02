@@ -35,5 +35,7 @@ private:
     bool valid_ = false;
     uint32_t lastPollMs_ = 0;
     uint32_t seq_ = 0;
+    bool powerMismatchLogged_ = false;
+    uint32_t lastPowerMismatchLogMs_ = 0;
     float values_[5] = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
 };

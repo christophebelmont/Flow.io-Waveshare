@@ -13,11 +13,13 @@
 #include "Core/AlarmIds.h"
 #include "Core/Generated/RuntimeUiAlarmText_Generated.h"
 #include "Core/Hmi/HmiHomeModeDetails.h"
+#include "Core/Hmi/HmiWifiRssi.h"
 #include "Core/SystemLimits.h"
 #include "Core/Values/DataValueView.h"
 #include "Domain/Pool/PoolIds.h"
 #include "Domain/Pool/PoolDefaults.h"
 #include "Modules/IOModule/IORuntime.h"
+#include "Modules/HMIModule/HmiBootTransport.h"
 #include "Modules/Network/MQTTModule/MQTTRuntime.h"
 #include "Modules/Network/TimeModule/TimeRuntime.h"
 #include "Modules/Network/WifiModule/WifiRuntime.h"
@@ -101,18 +103,8 @@ static constexpr uint32_t kHomePublishAll = kHomePublishWaterTemp |
                                             kHomePublishErrorMessage |
                                             kHomePublishPsi;
 static constexpr uint32_t kClockPublishCheckMs = 1000U;
-// The standard Home state bitmap already crosses the ESP32/Nextion boundary.
-// Bits 16..18 are unused by existing HMI screens; old screens ignore them.
-// New NX4832K035 7.0.0: 0=offline, 1=weak, 2=fair, 3=good, 4=excellent.
-static constexpr uint8_t kHomeWifiRssiLevelShift = 16U;
-static uint8_t wifiRssiLevel_(int32_t rssi)
-{
-    if (rssi <= -127) return 0U;
-    if (rssi <= -85) return 1U;
-    if (rssi <= -76) return 2U;
-    if (rssi <= -68) return 3U;
-    return 4U;
-}
+// Bits 16..18 encode local Flow.io Wi-Fi RSSI; RemoteDisplay substitutes its
+// own station RSSI at the UART boundary while preserving all other bits.
 static constexpr uint32_t kHomePeriodicRefreshPeriodMs = 10000U;
 static constexpr uint32_t kNextionPageProbeInitialPeriodMs = 1000U;
 static constexpr uint8_t kNextionPageProbeInitialAttempts = 10U;
@@ -482,29 +474,14 @@ static const ConfigMenuHint kHints[] = {
 
 void HMIModule::applyOutputConfig_()
 {
-    IHmiDriver* wantedDriver = nullptr;
-    const bool nextionUartConfigured = (Board::SerialMap::hmiRxPin() >= 0) && (Board::SerialMap::hmiTxPin() >= 0);
-    const bool hmiUartBlockedByNativeUsb = Board::SerialMap::hmiUartBlockedByNativeUsb();
-    if (cfgData_.nextionEnabled && !cfgData_.remoteUdpEnabled && hmiUartBlockedByNativeUsb) {
-        LOGW("Nextion disabled: HMI UART pins overlap native USB CDC (set FLOW_ALLOW_HMI_ON_NATIVE_USB_PINS=1 to override)");
-    } else if (cfgData_.nextionEnabled && !cfgData_.remoteUdpEnabled && !nextionUartConfigured) {
-        LOGW("Nextion disabled: no local HMI UART configured on active board");
-    }
-    if (!displayDisabledByVersion_) {
-        if (cfgData_.remoteUdpEnabled) {
-            wantedDriver = static_cast<IHmiDriver*>(&remoteUdp_);
-        } else if (cfgData_.nextionEnabled && nextionUartConfigured) {
-            wantedDriver = static_cast<IHmiDriver*>(&nextion_);
-        }
-    }
-    if (driver_ != wantedDriver) {
-        driver_ = wantedDriver;
+    // Transport is selected once at boot, never by old NVS switches or by
+    // a transient UDP disconnect. Legacy enabled keys are ignored.
+    if (displayDisabledByVersion_ && driver_) {
+        LOGW("HMI display deactivated: unsupported or undetected Nextion version");
+        driver_ = nullptr;
         driverReady_ = false;
-        if (!driver_) {
-            configMenuActive_ = false;
-            alarmPageActive_ = false;
-        }
-        if (driver_) viewDirty_ = true;
+        configMenuActive_ = false;
+        alarmPageActive_ = false;
     }
 
     TfaVeniceRf433Config veniceCfg{};
@@ -515,6 +492,99 @@ void HMIModule::applyOutputConfig_()
 
     (void)ws2812StatusLed_.setEnabled(cfgData_.waveshareLedEnabled);
     ledMaskValid_ = false;
+}
+
+void HMIModule::selectBootTransport_()
+{
+    if (bootTransportSelected_) return;
+    bootTransportSelected_ = true;
+
+    // Autodetection always runs; legacy NVS enable flags are ignored.
+    const bool uartConfigured =
+        Board::SerialMap::hmiRxPin() >= 0 && Board::SerialMap::hmiTxPin() >= 0;
+    const bool uartBlocked = Board::SerialMap::hmiUartBlockedByNativeUsb();
+    const bool uartUsable = uartConfigured && !uartBlocked;
+    bool localDetected = false;
+
+    if (uartUsable) {
+        // NextionDriver::begin() already probes the physical identity and
+        // HMI version using bounded UART response timeouts.
+        if (nextion_.begin()) {
+            // A Nextion may boot asleep or still be loading its HMI.
+            // Reprobe any identity or version that is still missing, once.
+            if (!nextion_.hasDisplayIdentity() || !nextion_.hasDisplayVersion()) {
+                (void)nextion_.wakeFromSleep();
+                if (!nextion_.hasDisplayIdentity()) {
+                    (void)nextion_.detectDisplayIdentity(350U, true);
+                }
+                if (!nextion_.hasDisplayVersion()) {
+                    (void)nextion_.detectDisplayVersion(300U, true);
+                }
+            }
+            localDetected = nextion_.hasDisplayIdentity() || nextion_.hasDisplayVersion();
+            if (localDetected && !nextion_.hasDisplayVersion()) {
+                // A physical Nextion may still be on the noninteractive OTA
+                // globals page. A single missed UART version reply must not
+                // permanently disable the HMI after an ESP32-only reboot.
+                for (uint8_t attempt = 0U;
+                     attempt < 3U && !nextion_.hasDisplayVersion(); ++attempt) {
+                    (void)nextion_.wakeFromSleep();
+                    (void)nextion_.requestHomePage();
+                    vTaskDelay(pdMS_TO_TICKS(120));
+                    (void)nextion_.detectDisplayVersion(450U, true);
+                }
+            }
+        }
+    }
+
+    const HmiBootTransport choice =
+        selectHmiBootTransport(true, uartUsable, localDetected);
+    switch (choice) {
+        case HmiBootTransport::LocalUart:
+            driver_ = static_cast<IHmiDriver*>(&nextion_);
+            LOGI("HMI boot transport: local Nextion UART detected; RemoteDisplay output inactive");
+            break;
+        case HmiBootTransport::RemoteUdp:
+            // No local screen: release the UART and listen for an authenticated
+            // RemoteDisplay Hello. Do not select or enable a different transport
+            // if the network is unavailable at boot or the peer reconnects later.
+            nextion_.end();
+            driver_ = static_cast<IHmiDriver*>(&remoteUdp_);
+            LOGI("HMI boot transport: no local Nextion; RemoteDisplay UDP selected (waiting for pairing)");
+            break;
+        case HmiBootTransport::Disabled:
+        default:
+            if (uartBlocked && uartConfigured) {
+                LOGW("HMI UART unavailable: pins overlap native USB CDC");
+            }
+            nextion_.end();
+            driver_ = nullptr;
+            LOGI("HMI boot transport: none selected");
+            break;
+    }
+
+    // The exported ConfigStore status records the boot-selected transport.
+    // The UDP peer may be offline without changing the selected transport.
+    snprintf(transportText_, sizeof(transportText_), "%s",
+             choice == HmiBootTransport::LocalUart ? "local" :
+             choice == HmiBootTransport::RemoteUdp ? "remote" : "none");
+    driverReady_ = false;
+    // The HMI 7.0.0 emits HomeSyncRequest from its actual pageHome.load;
+    // UART TX success alone does not prove that the black OTA page exited.
+    nextionBootHomePending_ = choice == HmiBootTransport::LocalUart &&
+                              nextion_.hasDisplayVersion() &&
+                              strcmp(nextion_.displayVersion(), "7.0.0") == 0;
+    nextionBootHomeAttempts_ = 0U;
+    nextionBootHomeLastAttemptMs_ = 0U;
+    nextionVersionDetected_ = false;
+    nextionVersion_[0] = '\0';
+    homePageVisible_ = false;
+    menuPageVisible_ = false;
+    menuSessionActive_ = false;
+    configMenuActive_ = false;
+    alarmPageActive_ = false;
+    viewDirty_ = true;
+    queueHomePublish_(kHomePublishAll);
 }
 
 void HMIModule::setRemoteUdpServer(HmiUdpServerModule* server)
@@ -652,7 +722,14 @@ bool HMIModule::setLedBrightness_(uint8_t brightness)
 
 bool HMIModule::getDisplayVersion_(char* out, size_t outLen) const
 {
-    if (!out || outLen == 0U || !nextionVersionDetected_) return false;
+    if (!out || outLen == 0U) return false;
+    out[0] = '\0';
+    // The local Nextion version is cached after its UART handshake. The remote
+    // version must not remain advertised after the authenticated UDP peer is
+    // disconnected; it will be reported again when that peer reconnects.
+    if (!nextionVersionDetected_ || !driver_) return false;
+    if (driver_ == static_cast<const IHmiDriver*>(&remoteUdp_) &&
+        (!remoteUdpServer_ || !remoteUdpServer_->isDisplayOnline())) return false;
     strncpy(out, nextionVersion_, outLen - 1U);
     out[outLen - 1U] = '\0';
     return true;
@@ -660,12 +737,23 @@ bool HMIModule::getDisplayVersion_(char* out, size_t outLen) const
 
 bool HMIModule::getLocalDisplayIdentity_(HmiDisplayIdentity* out) const
 {
-    if (!out || !nextion_.hasDisplayIdentity()) return false;
+    if (!out || driver_ != static_cast<const IHmiDriver*>(&nextion_) ||
+        !nextion_.hasDisplayIdentity()) return false;
     *out = nextion_.displayIdentity();
     if (nextion_.hasDisplayVersion()) {
         strncpy(out->applicationVersion, nextion_.displayVersion(), sizeof(out->applicationVersion) - 1U);
         out->applicationVersion[sizeof(out->applicationVersion) - 1U] = '\0';
     }
+    return true;
+}
+
+bool HMIModule::setFirmwareUpdateScreen_(bool active)
+{
+    // Called by the Flash worker, never write directly to the HMI UART from
+    // this callback: the HMI module task is the sole local Nextion owner.
+    portENTER_CRITICAL(&localDisplayUpdateMux_);
+    firmwareUpdateScreenRequested_ = active;
+    portEXIT_CRITICAL(&localDisplayUpdateMux_);
     return true;
 }
 
@@ -735,12 +823,23 @@ void HMIModule::init(ConfigStore& cfg, ServiceRegistry& services)
     portENTER_CRITICAL(&localDisplayUpdateMux_);
     localDisplayUpdateRequested_ = false;
     localDisplayUpdateActive_ = false;
+    firmwareUpdateScreenRequested_ = false;
     portEXIT_CRITICAL(&localDisplayUpdateMux_);
+    firmwareUpdateScreenDrawn_ = false;
+    firmwareUpdateScreenDrawAttemptMs_ = 0U;
+    firmwareUpdateScreenWakeMs_ = 0U;
+    nextionBootHomePending_ = false;
+    nextionBootHomeAttempts_ = 0U;
+    nextionBootHomeLastAttemptMs_ = 0U;
+    hmiSvc_.setFirmwareUpdateScreen =
+        ServiceBinding::bind<&HMIModule::setFirmwareUpdateScreen_>;
+    hmiSvc_.getRemoteDisplayBootGeneration =
+        ServiceBinding::bind<&HMIModule::getRemoteDisplayBootGeneration_>;
     cfg.registerVar(ledsEnabledVar_);
     cfg.registerVar(waveshareLedEnabledVar_);
-    cfg.registerVar(nextionEnabledVar_);
+    transportVar_.readOnly = true;
+    cfg.registerVar(transportVar_);
     cfg.registerVar(nextionMotionIoIdVar_);
-    cfg.registerVar(remoteUdpEnabledVar_);
     cfg.registerVar(veniceEnabledVar_);
     cfg.registerVar(veniceTxGpioVar_);
 
@@ -798,6 +897,7 @@ void HMIModule::init(ConfigStore& cfg, ServiceRegistry& services)
     dcfg.alarmPageId = kNextionAlarmPagePrimary;
     dcfg.alarmPageAliasId = kNextionAlarmPageAlias;
     nextion_.setConfig(dcfg);
+    bootTransportSelected_ = false;
     applyOutputConfig_();
     Ws2812StatusLedDriver::Config wsCfg{};
     wsCfg.enabled = kWs2812StatusLedDefaultEnabled;
@@ -1214,8 +1314,8 @@ uint32_t HMIModule::buildHomeStateBits_() const
         // RSSI represents the actual ESP32 station signal, never Ethernet.
         if (wifiSvc_ && wifiSvc_->isConnected &&
             wifiSvc_->isConnected(wifiSvc_->ctx) && wifiSvc_->getRssi) {
-            const uint8_t level = wifiRssiLevel_(wifiSvc_->getRssi(wifiSvc_->ctx));
-            bits |= ((uint32_t)level << kHomeWifiRssiLevelShift);
+            const uint8_t level = HmiWifiRssi::levelFromRssi(wifiSvc_->getRssi(wifiSvc_->ctx));
+            bits = HmiWifiRssi::withLevel(bits, level);
         }
     }
 
@@ -1935,9 +2035,7 @@ void HMIModule::handleEvent_(const Event& e)
             applyOutputConfig_();
             applyFrontLedPanelConfig_();
             ledDirty = cfgData_.ledsEnabled;
-            if (cfgData_.nextionEnabled || cfgData_.remoteUdpEnabled) {
-                homePublishMask |= kHomePublishAll;
-            }
+            homePublishMask |= kHomePublishAll;
         }
         if ((p->module[0] && strcmp(p->module, "mqtt") == 0) ||
             strcmp(p->nvsKey, NvsKeys::Mqtt::Enabled) == 0) {
@@ -2038,12 +2136,27 @@ void HMIModule::handleDriverEvent_(const HmiEvent& e)
                                   e.type == HmiEventType::RowEdit;
 
     if (e.type == HmiEventType::Command) {
+        if (e.command == HmiCommandId::HomeSyncRequest &&
+            driver_ == static_cast<IHmiDriver*>(&nextion_) &&
+            nextionBootHomePending_) {
+            nextionBootHomePending_ = false;
+            LOGI("HMI Nextion boot Home confirmed by physical pageHome load after attempts=%u",
+                 (unsigned)nextionBootHomeAttempts_);
+            if (!homePageVisible_ && !configMenuActive_ && !alarmPageActive_) {
+                homePageVisible_ = true;
+                resetClockPublishStamps_();
+                queueHomePublish_(kHomePublishAll);
+            }
+        }
         if (e.command == HmiCommandId::HomeConfigOpen) {
             return;
         }
-        if (executeHmiCommand_(e.command, e.value)) {
-            setHomeErrorMessage_("", true);
-        }
+        LOGI("HMI touch command received command=%u value=%u",
+             (unsigned)e.command, (unsigned)e.value);
+        const bool ok = executeHmiCommand_(e.command, e.value);
+        if (ok) setHomeErrorMessage_("", true);
+        else LOGW("HMI touch command rejected command=%u value=%u",
+                  (unsigned)e.command, (unsigned)e.value);
         return;
     }
 
@@ -2773,14 +2886,72 @@ bool HMIModule::isDisplaySleeping_() const
 
 bool HMIModule::getRemoteDisplayStatus_(bool* enabled, bool* connected, uint8_t* protocolVersion) const
 {
-    if (enabled) *enabled = cfgData_.remoteUdpEnabled;
-    if (connected) *connected = false;
-    if (protocolVersion) *protocolVersion = 0U;
-    if (cfgData_.remoteUdpEnabled && driver_ == static_cast<const IHmiDriver*>(&remoteUdp_) && remoteUdpServer_ && connected) {
-        *connected = remoteUdpServer_->isDisplayOnline();
-    }
-    if (cfgData_.remoteUdpEnabled && protocolVersion) *protocolVersion = HMI_UDP_VERSION;
+    const bool selectedRemote = bootTransportSelected_ &&
+        driver_ == static_cast<const IHmiDriver*>(&remoteUdp_) && remoteUdpServer_;
+    if (enabled) *enabled = selectedRemote;
+    if (connected) *connected = selectedRemote && remoteUdpServer_->isDisplayOnline();
+    if (protocolVersion) *protocolVersion = selectedRemote ? HMI_UDP_VERSION : 0U;
     return true;
+}
+
+bool HMIModule::getActiveDisplayIdentity_(HmiDisplayIdentity* out) const
+{
+    if (!out) return false;
+    *out = HmiDisplayIdentity{};
+    // The active transport is the boot-selected driver, not a persisted flag.
+    // Never inspect or advertise an inactive UART or UDP screen for OTA.
+    if (driver_ == static_cast<const IHmiDriver*>(&remoteUdp_)) {
+        return remoteUdpServer_ && remoteUdpServer_->copyRemoteDisplayIdentity(out);
+    }
+    return driver_ == static_cast<const IHmiDriver*>(&nextion_) &&
+           getLocalDisplayIdentity_(out);
+}
+
+bool HMIModule::getRemoteDisplayIp_(char* out, size_t outLen) const
+{
+    if (!out || outLen == 0U) return false;
+    out[0] = '\0';
+    // Never use the Waveshare's own IP as the remote ESP32 update destination.
+    if (driver_ != static_cast<const IHmiDriver*>(&remoteUdp_) || !remoteUdpServer_) return false;
+    return remoteUdpServer_->copyAuthenticatedRemoteIp(out, outLen);
+}
+
+bool HMIModule::getRemoteDisplayFirmwareVersion_(char* out, size_t outLen) const
+{
+    if (!out || outLen == 0U) return false;
+    out[0] = '\0';
+    if (driver_ != static_cast<const IHmiDriver*>(&remoteUdp_) || !remoteUdpServer_) return false;
+    return remoteUdpServer_->copyRemoteFirmwareVersion(out, outLen);
+}
+
+uint32_t HMIModule::getRemoteDisplayBootGeneration_() const
+{
+    if (driver_ != static_cast<const IHmiDriver*>(&remoteUdp_) || !remoteUdpServer_) return 0U;
+    return remoteUdpServer_->remoteBootGeneration();
+}
+
+bool HMIModule::getDisplayTransport_(char* out, size_t outLen) const
+{
+    if (!out || outLen == 0U) return false;
+    const int n = snprintf(out, outLen, "%s", transportText_);
+    return n >= 0 && static_cast<size_t>(n) < outLen;
+}
+
+bool HMIModule::getDisplayConnected_() const
+{
+    if (!bootTransportSelected_ || !driver_ || displayDisabledByVersion_) return false;
+    if (driver_ == static_cast<const IHmiDriver*>(&nextion_)) {
+        // UART was physically identified at boot and its HMI was validated.
+        // No extra UART polling in MQTT and no hot failover to RemoteDisplay.
+        return driverReady_ && nextion_.hasDisplayVersion();
+    }
+    if (driver_ == static_cast<const IHmiDriver*>(&remoteUdp_)) {
+        // An online ESP32 is not sufficient: the TFT must also have
+        // advertised its application version over the paired UDP session.
+        return remoteUdpServer_ && remoteUdpServer_->isDisplayOnline() &&
+               remoteUdpServer_->hasDisplayVersion();
+    }
+    return false;
 }
 
 void HMIModule::updateNextionMotionWake_(uint32_t nowMs)
@@ -3023,6 +3194,7 @@ void HMIModule::loop()
         return;
     }
 
+    selectBootTransport_();
     if (driver_) {
         if (!driverReady_) {
             driverReady_ = driver_->begin();
@@ -3060,6 +3232,15 @@ void HMIModule::loop()
 
         if (driverReady_ && driver_ == static_cast<IHmiDriver*>(&remoteUdp_) &&
             remoteUdpServer_ && remoteUdpServer_->consumeFullRefreshRequested()) {
+            // Pairing can complete after the Nextion has already reported its
+            // initial Home page. If that one-shot event is missed, Home remains
+            // invisible forever and flushHomePublish_() silently drops all
+            // measurements. FullRefresh is an explicit request to resync the
+            // remote display; recover Home when no other page is active.
+            if (!homePageVisible_ && !configMenuActive_ && !alarmPageActive_) {
+                homePageVisible_ = true;
+                LOGI("HMI remote Home restored by FullRefresh");
+            }
             resetClockPublishStamps_();
             queueHomePublish_(kHomePublishAll);
             lastHomePeriodicRefreshMs_ = millis();
@@ -3068,9 +3249,76 @@ void HMIModule::loop()
             viewDirty_ = true;
         }
 
+        // Keep the 3.5/5/7-inch Nextion on its temporary black OTA screen
+        // while the ESP32-S3 is being updated. Do not mix normal UART
+        // rendering, page probes or serial event polling into this overlay.
+        // FirmwareUpdateModule requests this ONLY for Waveshare/SPIFFS OTA;
+        // never for a .tft upgrade, which owns the UART separately.
+        bool firmwareScreenRequested = false;
+        portENTER_CRITICAL(&localDisplayUpdateMux_);
+        firmwareScreenRequested = firmwareUpdateScreenRequested_;
+        portEXIT_CRITICAL(&localDisplayUpdateMux_);
+        if (driverReady_ && driver_ == static_cast<IHmiDriver*>(&nextion_)) {
+            if (firmwareScreenRequested) {
+                const uint32_t overlayNow = millis();
+                if (!firmwareUpdateScreenDrawn_ &&
+                    (firmwareUpdateScreenDrawAttemptMs_ == 0U ||
+                     (uint32_t)(overlayNow - firmwareUpdateScreenDrawAttemptMs_) >= 2000U)) {
+                    firmwareUpdateScreenDrawAttemptMs_ = overlayNow;
+                    firmwareUpdateScreenDrawn_ = nextion_.showFirmwareUpdateScreen(false);
+                    firmwareUpdateScreenWakeMs_ = millis();
+                    LOGI("HMI local ESP32 OTA overlay started ok=%u",
+                         firmwareUpdateScreenDrawn_ ? 1U : 0U);
+                }
+                if (firmwareUpdateScreenDrawn_ &&
+                    (uint32_t)(overlayNow - firmwareUpdateScreenWakeMs_) >= 15000U) {
+                    firmwareUpdateScreenWakeMs_ = overlayNow;
+                    (void)nextion_.wakeFromSleep();
+                }
+                venice_.tick(millis(), ioSvc_, waterTempIoId_);
+                delayNextCycle(pdMS_TO_TICKS(40));
+                return;
+            }
+            if (firmwareUpdateScreenDrawn_) {
+                const bool restored = nextion_.restoreFirmwareUpdateScreen();
+                firmwareUpdateScreenDrawn_ = false;
+                firmwareUpdateScreenDrawAttemptMs_ = 0U;
+                firmwareUpdateScreenWakeMs_ = 0U;
+                viewDirty_ = true;
+                resetClockPublishStamps_();
+                queueHomePublish_(kHomePublishAll);
+                lastNextionPageProbeMs_ = 0U;
+                LOGI("HMI local ESP32 OTA overlay restored ok=%u",
+                     restored ? 1U : 0U);
+            }
+        }
         HmiEvent ev{};
         while (driver_->pollEvent(ev)) {
             handleDriverEvent_(ev);
+        }
+        // HMI 7 page 0 is globals, whereas legacy virtual Home events
+        // also use page ID 0. Only pageHome's explicit HomeSyncRequest is a
+        // physical confirmation. Repeat a lost boot UART page command with
+        // a bounded budget; never interfere with the config/alarm pages.
+        if (nextionBootHomePending_ &&
+            driverReady_ &&
+            driver_ == static_cast<IHmiDriver*>(&nextion_) &&
+            !nextion_.isSleeping() &&
+            !configMenuActive_ && !alarmPageActive_) {
+            const uint32_t recoveryNow = millis();
+            if (nextionBootHomeAttempts_ < 8U &&
+                (nextionBootHomeAttempts_ == 0U ||
+                 (uint32_t)(recoveryNow - nextionBootHomeLastAttemptMs_) >= 1500U)) {
+                ++nextionBootHomeAttempts_;
+                nextionBootHomeLastAttemptMs_ = recoveryNow;
+                const bool sent = nextion_.requestHomePage();
+                LOGI("HMI Nextion boot Home recovery attempt=%u/8 sent=%u",
+                     (unsigned)nextionBootHomeAttempts_, sent ? 1U : 0U);
+            } else if (nextionBootHomeAttempts_ >= 8U &&
+                       (uint32_t)(recoveryNow - nextionBootHomeLastAttemptMs_) >= 1500U) {
+                nextionBootHomePending_ = false;
+                LOGW("HMI Nextion boot Home unconfirmed after 8 retries (check UART RX/pageHome)");
+            }
         }
     } else {
         driverReady_ = false;

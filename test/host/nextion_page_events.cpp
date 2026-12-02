@@ -1,7 +1,9 @@
 #include "Modules/HMIModule/Drivers/NextionDriver.h"
 
 #include <cassert>
+#include <algorithm>
 #include <initializer_list>
+#include <string>
 
 uint32_t testNowMs = 0;
 
@@ -17,7 +19,16 @@ struct Fixture {
         config.alarmPageAliasId = 3U;
         driver.setConfig(config);
         assert(driver.begin());
+        // Regression: page 0 is the globals page on 7.0.0; the Nextion
+        // must not be sent there after it briefly boots into pageHome.
+        assert(sent("page pageHome"));
+        assert(!sent("page 0"));
         serial.transmitted.clear();
+    }
+
+    bool sent(const char* command) const {
+        const std::string bytes(serial.transmitted.begin(), serial.transmitted.end());
+        return bytes.find(command) != std::string::npos;
     }
 
     HmiEvent receive(std::initializer_list<uint8_t> bytes) {
@@ -120,8 +131,71 @@ void test_native_and_custom_reports_agree()
     assert(f.page(1).type == HmiEventType::Home);
 }
 
+void test_ota_restores_home_by_name_and_other_pages_by_id()
+{
+    Fixture f;
+    // At boot the page report may still be unknown, and the old Home
+    // numeric fallback was 0 (globals on the 7.0.0 HMIs).
+    assert(f.driver.showFirmwareUpdateScreen(false));
+    assert(f.sent("page 0"));  // Dedicated nonanimated OTA status page.
+    // The overlay owns UART drawing until the firmware has been committed:
+    // startup recovery must not overwrite the warning mid-Flash.
+    assert(!f.driver.requestHomePage());
+    f.serial.transmitted.clear();
+    assert(f.driver.restoreFirmwareUpdateScreen());
+    assert(f.sent("page pageHome"));
+    assert(!f.sent("page 0"));
+    // Simulate an ESP32 reboot whose first page command was lost. Reissuing
+    // the symbolic Home command is safe; the real 7.0.0 pageHome.load sends
+    // an explicit HomeSyncRequest, unlike a misleading native page-0 report.
+    f.serial.transmitted.clear();
+    assert(f.driver.requestHomePage());
+    assert(f.sent("page pageHome"));
+    const HmiEvent sync = f.receive({'#', 3, 0x60, 3, 0});
+    assert(sync.type == HmiEventType::Command);
+    assert(sync.command == HmiCommandId::HomeSyncRequest);
+
+    // Recognized page 1 (the actual 7.0.0 Home) must also restore by name.
+    assert(f.page(1).type == HmiEventType::Home);
+    f.serial.transmitted.clear();
+    assert(f.driver.showFirmwareUpdateScreen(false));
+    f.serial.transmitted.clear();
+    assert(f.driver.restoreFirmwareUpdateScreen());
+    assert(f.sent("page pageHome"));
+
+    // The HMI sends logical page ID 10 for Config, but its physical Nextion
+    // number is model/order-dependent. Always restore by symbolic name.
+    assert(f.page(10).type == HmiEventType::ConfigEnter);
+    f.serial.transmitted.clear();
+    assert(f.driver.showFirmwareUpdateScreen(false));
+    f.serial.transmitted.clear();
+    assert(f.driver.restoreFirmwareUpdateScreen());
+    assert(f.sent("page pageCfgMenu"));
+    assert(!f.sent("page 10"));
+    assert(!f.sent("page pageHome"));
+
+    // Logical 11 is the alarm page, not necessarily physical page 11.
+    (void)f.page(11);
+    f.serial.transmitted.clear();
+    assert(f.driver.showFirmwareUpdateScreen(false));
+    f.serial.transmitted.clear();
+    assert(f.driver.restoreFirmwareUpdateScreen());
+    assert(f.sent("page pageAlarms"));
+    assert(!f.sent("page 11"));
+
+    // Unknown/transient page IDs fall back to visible Home, never globals.
+    (void)f.page(12);
+    f.serial.transmitted.clear();
+    assert(f.driver.showFirmwareUpdateScreen(false));
+    f.serial.transmitted.clear();
+    assert(f.driver.restoreFirmwareUpdateScreen());
+    assert(f.sent("page pageHome"));
+    assert(!f.sent("page 12"));
+}
+
 int main()
 {
+    test_ota_restores_home_by_name_and_other_pages_by_id();
     test_home_after_explicit_menu_exit();
     test_page_reports_preserve_navigation_types();
     test_context_is_restored_only_on_menu_pages();

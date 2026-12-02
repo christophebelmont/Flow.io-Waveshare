@@ -2,7 +2,7 @@ name: Nextion PlatformIO native-only targets (no ESP32)
 on:
   workflow_dispatch:
   push:
-    branches: [dev]
+    branches: [dev, feature/nextion-remote-display-integration]
     paths:
       - '.github/workflows/nextion-platformio-fast.yml'
       - 'platformio.ini'
@@ -50,6 +50,7 @@ jobs:
           release = Path("nextion/releases/7.0.0") / name
           exported = Path("binary") / name
           manifest = json.loads(Path("binary/manifest.json").read_text(encoding="utf-8"))
+          assert Path("binary/manifest.json").read_bytes() == Path(".pio/local-release/manifest.json").read_bytes()
           # Archived V6 TFTs may coexist in the manifest. Validate the
           # three V7 model-specific artifacts, not every historical release.
           entries = [e for e in manifest["artifacts"]["nextion"]
@@ -84,6 +85,8 @@ jobs:
           PY
       - name: Verify manifest-only mode did not rewrite HMI or nxwright sources
         run: |
-          # Explicit -t manifest is allowed to update manifest build_date.
+          # The live HTTP catalogue changes; the tracked clone seed remains clean.
+          test "$(git ls-files -v binary/manifest.json | cut -c1)" = "S"
+          git diff --exit-code -- binary/manifest.json
           git diff --exit-code -- nextion/tests nextion/releases
           git diff --exit-code -- 'binary/*.tft'

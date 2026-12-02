@@ -365,6 +365,7 @@
     }
   },
   "meta": {
+    "cfg_tree_hidden_branches": ["io/drivers/expander02", "io/drivers/expander03"],
     "cfg_tree_aliases": [
       {
         "display": "io/input/analog/a00",

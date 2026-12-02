@@ -954,7 +954,11 @@ bool IOModule::writeAnalogProviderRuntimeValue_(RuntimeUiId runtimeId,
     if (!provider->readSample(channel, sample)) {
         return writer.writeUnavailable(runtimeId);
     }
-    return writer.writeF32(runtimeId, sample.value);
+    // The BME688 driver exposes resistance in raw ohms. The direct runtime
+    // gas metric is published in kΩ, consistently with the a12 analog value.
+    const float published = (source == IO_SRC_BME680 && channel == 3U)
+        ? sample.value / 1000.0f : sample.value;
+    return writer.writeF32(runtimeId, published);
 }
 
 bool IOModule::writeRuntimeUiValue(uint8_t valueId, IRuntimeUiWriter& writer) const
@@ -1148,7 +1152,14 @@ bool IOModule::buildEndpointSnapshot_(IOEndpoint* ep, char* out, size_t len, uin
         ValueSnapshot measurementSample{};
         ValueMetadata measurementMetadata{};
         const ValueId measurementValue = ValueIds::Analog + analogIdx;
-        if (dataStore_ && dataStore_->values.read(measurementValue, measurementSample, &measurementMetadata) &&
+        const bool hasMeasurement = dataStore_ &&
+            dataStore_->values.read(measurementValue, measurementSample, &measurementMetadata);
+        // Keep MQTT runtime sensor metadata aligned with the value registry
+        // used by Home Assistant discovery (including INA226 a08 in W).
+        if (hasMeasurement && measurementMetadata.displayUnit[0] != '\0') {
+            doc["unit"] = measurementMetadata.displayUnit;
+        }
+        if (hasMeasurement &&
             measurementMetadata.hasDisplayRange &&
             validDisplayRange(measurementMetadata.displayMin, measurementMetadata.displayMax)) {
             doc["min"] = measurementMetadata.displayMin;
@@ -1672,6 +1683,13 @@ bool IOModule::processAnalogDefinition_(uint8_t idx, uint32_t nowMs)
 
     float filtered = internal ? raw : slot.median.update(raw);
     float calibrated = internal ? raw : (slot.def.c0 * filtered) + slot.def.c1;
+    // Keep hardware samples and C0/C1 calibration in their original ohm
+    // scale. Convert only kΩ-configured BME688 gas outputs, after calibration
+    // and before rounding/publication to Web, MQTT, HA and derived values.
+    if (!internal && slot.source == IO_SRC_BME680 && slot.channel == 3U &&
+        idx < ANALOG_CFG_SLOTS && strcmp(analogCfg_[idx].unit, "kΩ") == 0) {
+        calibrated /= 1000.0f;
+    }
     float rounded = ioRoundToPrecision(calibrated, slot.def.precision);
 
     // Trace pH/ORP/PSI calculation chain with configurable periodic ticker.
@@ -4044,6 +4062,7 @@ void IOModule::init(ConfigStore& cfg, ServiceRegistry& services)
         cfg.registerVar(vars.secondaryC0Var, kCfgModuleId, branch);
         cfg.registerVar(vars.secondaryC1Var, kCfgModuleId, branch);
         cfg.registerVar(vars.precisionVar, kCfgModuleId, branch);
+        cfg.registerVar(vars.unitVar, kCfgModuleId, branch);
     }
 
     for (uint8_t i = 0; i < DIGITAL_INPUT_CFG_SLOTS; ++i) {
@@ -4104,6 +4123,86 @@ void IOModule::onConfigLoaded(ConfigStore& cfg, ServiceRegistry& services)
     }
     cfgStore_ = &cfg;
     cfgSvc_ = services.get<ConfigStoreService>(ServiceId::ConfigStore);
+
+    // The historical a02 factory metadata said PSI, but its calibration and
+    // PoolLogic safety thresholds already use bar. Correct only legacy factory
+    // labels and units, without changing C0/C1 or any measured values.
+    if (ANALOG_CFG_SLOTS > 2U && analogSlots_ && configDescriptors_ &&
+        analogSlots_[2].used && analogCfg_[2].sourceValue == VALUE_INVALID) {
+        auto& pressure = analogCfg_[2];
+        const auto& factory = analogSlots_[2].def;
+        if (pressure.binding.primaryPort == factory.binding.primaryPort) {
+            if (strcmp(pressure.name, "PSI") == 0) {
+                snprintf(pressure.name, sizeof(pressure.name), "%s", factory.id);
+                if (!cfg.persistRegisteredValue(pressure.name))
+                    LOGW("Unable to persist legacy a02 Water Pressure name");
+            }
+            if (strcmp(pressure.unit, "PSI") == 0 &&
+                !cfg.set(configDescriptors_->analog[2].unitVar, "bar")) {
+                LOGW("Unable to persist legacy a02 pressure unit bar");
+            }
+        }
+    }
+
+    // The BME688 gas driver still reports raw ohms. The a12 factory
+    // presentation now uses kΩ; migrate only the former factory unit on
+    // the original BME688 gas binding. Do not edit coefficients, offsets,
+    // personalized units, names or alternate sensor bindings.
+    if (ANALOG_CFG_SLOTS > 12U && configDescriptors_ && analogSlots_ &&
+        analogSlots_[12].used &&
+        analogCfg_[12].binding.primaryPort == analogSlots_[12].def.binding.primaryPort &&
+        analogCfg_[12].sourceValue == VALUE_INVALID &&
+        strcmp(analogCfg_[12].unit, "Ohm") == 0) {
+        if (cfg.set(configDescriptors_->analog[12].unitVar, "kΩ")) {
+            LOGI("BME688 gas a12 unit migrated from Ohm to kΩ");
+        } else {
+            LOGW("Unable to persist BME688 gas a12 unit migration");
+        }
+    }
+
+    // Adopt the new INA226 factory labels on existing devices only when the
+    // stored name still matches the previous factory default. Preserve all
+    // custom names, calibrations, bindings and analog slots a00..a05.
+    struct Ina226NameUpgrade {
+        uint8_t slot;
+        const char* oldName;
+    };
+    constexpr Ina226NameUpgrade ina226NameUpgrades[] = {
+        {6, "Current"},
+        {7, "Voltage"},
+        {8, "a08"},
+    };
+    for (const auto& upgrade : ina226NameUpgrades) {
+        if (upgrade.slot >= ANALOG_CFG_SLOTS || !analogSlots_ ||
+            !analogSlots_[upgrade.slot].used) continue;
+        auto& slot = analogCfg_[upgrade.slot];
+        const auto& factory = analogSlots_[upgrade.slot].def;
+        if (strcmp(slot.name, upgrade.oldName) != 0) continue;
+        // Leave customized bindings and names untouched.
+        if (slot.binding.primaryPort != factory.binding.primaryPort) continue;
+        snprintf(slot.name, sizeof(slot.name), "%s", factory.id);
+        if (!cfg.persistRegisteredValue(slot.name)) {
+            LOGW("Unable to persist INA226 input name upgrade a%02u", (unsigned)upgrade.slot);
+        }
+    }
+
+    // One-time unit upgrade for the INA226 power input. The older firmware
+    // stored a08's power in mW; the driver now produces W. Update only the
+    // legacy INA226 binding and exact legacy unit, before DataStore metadata
+    // and one-shot HA discovery are created. Preserve custom units, labels,
+    // calibration coefficients, other bindings and all other analog inputs.
+    if (ANALOG_CFG_SLOTS > 8U && configDescriptors_ && analogSlots_ &&
+        analogSlots_[8].used &&
+        analogCfg_[8].binding.primaryPort == analogSlots_[8].def.binding.primaryPort &&
+        analogCfg_[8].sourceValue == VALUE_INVALID &&
+        strcmp(analogCfg_[8].unit, "mW") == 0) {
+        if (cfg.set(configDescriptors_->analog[8].unitVar, "W")) {
+            LOGI("INA226 a08 unit migrated from mW to W (MQTT/HA metadata)");
+        } else {
+            LOGW("Unable to persist INA226 a08 unit migration; data may have an obsolete unit");
+        }
+    }
+
     for (uint8_t i = 0; i < ANALOG_CFG_SLOTS; ++i) {
         analogCfg_[i].binding.primaryPort = normalizeConfiguredBindingPort(analogCfg_[i].binding.primaryPort);
         analogCfg_[i].binding.secondaryPort = normalizeConfiguredBindingPort(analogCfg_[i].binding.secondaryPort);

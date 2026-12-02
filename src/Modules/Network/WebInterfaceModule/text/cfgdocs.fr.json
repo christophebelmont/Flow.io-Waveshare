@@ -4,5 +4,16 @@
     "locale": "fr",
     "version": 1
   },
-  "docs": {}
+  "docs": {
+    "hmi/web/sondes/runtime_ui_ids": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.hmi.web.sondes.runtime_ui_ids.label",
+      "help_t": "cfgdocs.hmi.web.sondes.runtime_ui_ids.help"
+    },
+    "hmi/web/sondes/presentation": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.hmi.web.sondes.presentation.label",
+      "help_t": "cfgdocs.hmi.web.sondes.presentation.help"
+    }
+  }
 }

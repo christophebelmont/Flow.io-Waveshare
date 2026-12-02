@@ -201,6 +201,7 @@ private:
     bool nextionRebootQueued_ = false;
     bool busy_ = false;
     bool hmiOtaActive_ = false;
+    bool firmwareUpdateScreenRequested_ = false;
     uint32_t activeTotalBytes_ = 0;
     uint32_t activeSentBytes_ = 0;
     const char* hardwareName_ = nullptr;
@@ -366,6 +367,7 @@ private:
                          uint32_t operationId,
                          FirmwareUpdateReceiptState state);
     void setHmiOtaCondition_(bool active);
+    void setEsp32FirmwareScreen_(bool active);
     void onProgressChunk_(uint32_t chunkBytes);
     void attachWebInterfaceSvcIfNeeded_();
     static const char* stateStr_(UpdateState s);

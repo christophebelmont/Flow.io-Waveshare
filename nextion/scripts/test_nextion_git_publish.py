@@ -57,6 +57,9 @@ class GitHubPublicationTests(unittest.TestCase):
         unrelated.mkdir()
         (unrelated / "firmware.cpp").write_text("// original firmware\n", encoding="utf-8")
         git(self.root, "add", "-A")
+        # A fresh git clone ships a versioned initial manifest. Rebuilds
+        # refresh it locally without committing its changing SHA-256 hashes.
+        git(self.root, "add", "-f", "--", "binary/manifest.json")
         git(self.root, "commit", "-m", "initial baseline")
         git(self.root, "remote", "add", "origin", str(self.remote))
         git(self.root, "push", "-u", "origin", "dev")
@@ -221,13 +224,13 @@ class GitHubPublicationTests(unittest.TestCase):
             self.assertIsNone(pub.publish(self.root))
         self.assertEqual(git(self.root, "rev-parse", "HEAD"), head)
 
-    def test_nextion_manifest_hash_change_is_detected(self):
+    def test_nextion_manifest_hash_change_does_not_trigger_git_commit(self):
         pub.publish(self.root)
         manifest = self.root / "binary/manifest.json"
         payload = json.loads(manifest.read_text(encoding="utf-8"))
         payload["artifacts"]["nextion"][0]["sha256"] = "different-nextion"
         manifest.write_text(json.dumps(payload), encoding="utf-8")
-        self.assertTrue(pub._unpublished_nextion_changes(
+        self.assertFalse(pub._unpublished_nextion_changes(
             self.root, "dev", pub._artifact_paths("7.0.0"), "7.0.0"))
 
     def test_remote_only_nextion_commit_does_not_trigger_a_push(self):
@@ -327,23 +330,23 @@ class GitHubPublicationTests(unittest.TestCase):
                                side_effect=AssertionError("unexpected network probe")):
             self.assertIsNone(pub.publish(self.root))
 
-    def test_mixed_nextion_and_esp32_manifest_blocks_unsafe_auto_commit(self):
+    def test_mixed_live_manifest_still_publishes_only_nextion_files(self):
         pub.publish(self.root)
         self._change_checked_files()
         manifest = self.root / "binary/manifest.json"
         payload = json.loads(manifest.read_text(encoding="utf-8"))
         payload["artifacts"]["flowios3"] = [{
-            "path": "flowios3-2026.11.1.bin", "sha256": "unpublished-esp32-hash",
+            "path": "flowios3-2026.11.1.bin",
+            "sha256": "unpublished-esp32-hash",
         }]
         manifest.write_text(json.dumps(payload), encoding="utf-8")
-        head = git(self.root, "rev-parse", "HEAD")
-        status = git(self.root, "status", "--porcelain", "--untracked-files=all")
-        with mock.patch.object(pub, "_git", wraps=pub._git) as calls:
-            self.assertIsNone(pub.publish(self.root))
-            self.assertFalse(any(call.args[1] in ("add", "commit", "push")
-                                 for call in calls.call_args_list))
-        self.assertEqual(git(self.root, "rev-parse", "HEAD"), head)
-        self.assertEqual(git(self.root, "status", "--porcelain", "--untracked-files=all"), status)
+        self.assertTrue(pub.publish(self.root))
+        committed = git(self.root, "show", "--format=", "--name-only", "HEAD")
+        self.assertNotIn("binary/manifest.json", committed)
+        self.assertIn("FlowIO_Nextion_", committed)
+        self.assertIn("binary/manifest.json", git(
+            self.root, "status", "--short", "--", "binary/manifest.json"))
+
 
     def test_only_checked_nextion_files_are_pushed(self):
         self._change_checked_files()
@@ -358,7 +361,7 @@ class GitHubPublicationTests(unittest.TestCase):
         self.assertTrue(any(x.endswith("pageHome.nx") for x in files))
         self.assertTrue(any(x.endswith("editor-sync.json") for x in files))
         self.assertNotIn("src/firmware.cpp", files)
-        self.assertIn("binary/manifest.json", files)
+        self.assertNotIn("binary/manifest.json", files)
         for model in pub.MODELS:
             self.assertIn(f"binary/FlowIO_Nextion_{model}-7.0.0.tft", files)
         self.assertEqual(git(self.root, "rev-parse", "origin/dev"),

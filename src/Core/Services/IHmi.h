@@ -6,24 +6,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
-
-static constexpr size_t HMI_DISPLAY_VERSION_TEXT_MAX = 9U; // "99.99.99" + NUL.
-static constexpr size_t HMI_DISPLAY_MODEL_TEXT_MAX = 40U;
-
-enum class HmiDisplayTouchType : uint8_t {
-    Unknown = 0,
-    None,
-    Resistive,
-    Capacitive
-};
-
-struct HmiDisplayIdentity {
-    char model[HMI_DISPLAY_MODEL_TEXT_MAX]{};
-    char compatibility[HMI_DISPLAY_MODEL_TEXT_MAX]{};
-    char applicationVersion[HMI_DISPLAY_VERSION_TEXT_MAX]{};
-    uint16_t deviceFirmwareVersion = 0U;
-    HmiDisplayTouchType touchType = HmiDisplayTouchType::Unknown;
-};
+#include "../../../shared/hmi/HmiDisplayIdentity.h"
 
 enum class HmiLedCondition : uint8_t {
     AlarmActive = 0,
@@ -96,5 +79,18 @@ struct HmiService {
     bool (*writeRtc)(void* ctx, const HmiRtcDateTime* value);
     bool (*isDisplaySleeping)(void* ctx);
     bool (*getRemoteDisplayStatus)(void* ctx, bool* enabled, bool* connected, uint8_t* protocolVersion);
+    bool (*getRemoteDisplayIp)(void* ctx, char* out, size_t outLen);
+    // Identity of the ONE selected display: local UART OR connected RemoteDisplay.
+    bool (*getActiveDisplayIdentity)(void* ctx, HmiDisplayIdentity* out);
+    bool (*getRemoteDisplayFirmwareVersion)(void* ctx, char* out, size_t outLen);
+    // Boot-selected transport: "local", "remote", or "none". Read-only.
+    bool (*getDisplayTransport)(void* ctx, char* out, size_t outLen);
+    // Selected Nextion display is ready (local UART or paired remote TFT).
+    bool (*getDisplayConnected)(void* ctx);
     void* ctx;
+    // Optional: display a temporary black/white UART overlay for this
+    // ESP32 firmware OTA (never for a Nextion .tft update).
+    bool (*setFirmwareUpdateScreen)(void* ctx, bool active) = nullptr;
+    // Observed authenticated RemoteDisplay process restarts (0 means unknown).
+    uint32_t (*getRemoteDisplayBootGeneration)(void* ctx) = nullptr;
 };

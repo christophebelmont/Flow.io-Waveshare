@@ -38,16 +38,43 @@ class DashboardSensorSlotsTest(unittest.TestCase):
         sensor = WEB.split("void sendWaveshareDashboardSlotsResponse_(", 1)[1].split(
             "void sendWaveshareAlarmDashboardSlotsResponse_", 1
         )[0]
-        self.assertIn("i < kWaveshareDashboardSensorSlotCount", sensor)
+        self.assertIn("i < selectedCount", sensor)
+        self.assertIn("legacy < kWaveshareDashboardSensorSlotCount", sensor)
 
     def test_web_filters_inactive_and_keeps_slot_order(self):
         fetch = UI.split("async function fetchPoolSondeSlots()", 1)[1].split(
             "function poolSondeRangeFromEntry", 1
         )[0]
         self.assertIn("slot.enabled === true", fetch)
-        self.assertIn("slot.slot < 10", fetch)
+        self.assertIn("slot.slot < 32", fetch)
         self.assertIn(".sort((a, b) => a.slot - b.slot)", fetch)
         self.assertNotIn(".slice(0, 8)", fetch)
+
+    def test_web_selection_is_persistent_and_decoupled(self):
+        module = (ROOT / "src/Modules/Network/WebInterfaceModule/WebInterfaceModule.h").read_text(encoding="utf-8")
+        self.assertIn('webSensorSelection_', module)
+        self.assertIn('webSensorSelectionVar_', module)
+        self.assertIn('webSensorSelectionVar_.moduleName = "hmi/web/sondes"', WEB)
+        self.assertIn('webSensorSelectionVar_.jsonName = "runtime_ui_ids"', WEB)
+        self.assertIn('webSensorSelectionVar_.persistence = ConfigPersistence::Persistent', WEB)
+        self.assertIn('persistentKeyExists(kWebSensorSelectionNvsKey, stored)', WEB)
+        self.assertIn('waveshareLoadDashboardSlotConfig_(cfgStore_, i, slot)', WEB)
+        self.assertIn('cfgStore_->set(webSensorSelectionVar_, csv)', WEB)
+        self.assertIn('if (!count) snprintf(csv, sizeof(csv), "-")', WEB)
+        self.assertIn('server_.on("/api/runtime/web_sondes", HTTP_GET', WEB)
+        self.assertIn('server_.on("/api/runtime/web_sondes", HTTP_POST', WEB)
+        self.assertIn('webSensorSelection_', WEB)
+        # TFT hardware still retains its own independent module registration.
+        self.assertIn('cfg.registerVar(uiStorage_->dashboardEnabledVars[i]', TFT_CPP)
+        self.assertIn('cfg.registerVar(uiStorage_->dashboardRuntimeIdVars[i]', TFT_CPP)
+
+    def test_manage_button_uses_independent_web_selection(self):
+        self.assertIn('openWebSondeManagementDialog', UI)
+        self.assertIn("runtimeMeasureEntriesForDomain('sondes', false)", UI)
+        self.assertIn("createFormPostOptions({", UI)
+        self.assertIn("ids: ids.join(',')", UI)
+        self.assertIn("opts.domainKey === 'sondes'", UI)
+        self.assertIn("manageButton.textContent = tr('dashboard.action.manage', 'Gérer')", UI)
 
     def test_grid_renders_enabled_entries_not_eight_placeholders(self):
         grid = UI.split("function buildPoolSondeSlotsGrid(slots)", 1)[1].split(
@@ -55,7 +82,7 @@ class DashboardSensorSlotsTest(unittest.TestCase):
         )[0]
         self.assertIn("slot.enabled === true", grid)
         self.assertIn("for (const slot of activeSlots)", grid)
-        self.assertIn("Aucune sonde activée", grid)
+        self.assertIn("Aucune sonde sélectionnée", grid)
         self.assertNotIn("Array(8)", grid)
         self.assertNotIn("i < 8", grid)
 

@@ -55,7 +55,7 @@ inline constexpr uint32_t kWaveshareESP32S3InterlinkI2cHz = 400000U;
  *   Not stored in NVS. These are compile-time sizing limits, so the compiled
  *   values always apply.
  */
-inline constexpr IoCapacitySpec kWaveshareESP32S3IoCapacity{21, 13, 16, 21, 13, 16};
+inline constexpr IoCapacitySpec kWaveshareESP32S3IoCapacity{24, 16, 16, 24, 16, 16};
 
 /*
  * MQTT task and queue capacities.
@@ -73,7 +73,7 @@ inline constexpr IoCapacitySpec kWaveshareESP32S3IoCapacity{21, 13, 16, 21, 13, 
  *   settings such as broker host, port, credentials, base topic, and enabled
  *   state are separate module config values stored in NVS.
  */
-inline constexpr MqttCapacitySpec kWaveshareESP32S3MqttCapacity{8192, 8, 8, 48, 24, 16, 2, 240, 80, 80, 192};
+inline constexpr MqttCapacitySpec kWaveshareESP32S3MqttCapacity{8192, 8, 12, 48, 24, 16, 2, 240, 80, 80, 192};
 
 /*
  * MQTT string/payload buffer sizes in bytes.

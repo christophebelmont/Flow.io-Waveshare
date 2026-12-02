@@ -1,11 +1,3 @@
 #pragma once
-/**
- * @file II2cBus.h
- * @brief Service exposing the process-wide primary I2C bus.
- */
-
-class I2CBus;
-
-struct I2cBusService {
-    I2CBus* bus;
-};
+// Thin compatibility include: shared/core is the single source of truth.
+#include "../../../shared/core/Services/II2cBus.h"

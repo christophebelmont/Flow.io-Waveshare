@@ -73,6 +73,7 @@
       'icon-activity': 'list_alt',
       'icon-system': 'system_update_alt',
       'icon-flowcfg': 'settings',
+      'icon-remote-display': 'cast',
       'icon-info': 'info',
       'icon-users': 'group'
     };
@@ -90,6 +91,11 @@
     let nextionDisplayDetected = false;
     let nextionDisplayRemote = false;
     let remoteNextionConnected = false;
+    let remoteNextionEnabled = false;
+    let remoteNextionIp = '';
+    let remoteDisplayPageUrl = '';
+    let remoteNextionFirmwareVersion = '';
+    let remoteNextionProtocol = '';
     let nextionDisplayModel = '';
     let nextionDisplayCompatibility = '';
     let localUptimeMs = 0;
@@ -264,7 +270,7 @@
         syncMobileTopbarTitle(getActivePageId());
         updateInfoLoadButtonsText();
         updateThemeToggleUi(currentThemePreference());
-        refreshCfgDocLocaleRuntime(false).catch(() => {});
+
         ensureWebUiLocaleBundle(normalized, false).then((loaded) => {
           if (!loaded || webUiLocale !== normalized) return;
           applyStaticTranslations();
@@ -280,7 +286,7 @@
           if (getActivePageId() === 'page-dashboard' && poolConfigLoadedOnce) {
             loadPoolConfig(true).catch(() => {});
           }
-          refreshCfgDocLocaleRuntime(false).catch(() => {});
+
         }).catch(() => {});
         return;
       }
@@ -997,6 +1003,10 @@
     }
 
     function shouldDeferWebAssetReloadForOta() {
+      // The remote Nextion TFT update uses a separate monitor and does not
+      // create a local upgradeUiSession. Reloading web assets mid-transfer
+      // would destroy that monitor even though the device is still flashing.
+      if (remoteOtaMonitor && !remoteOtaMonitor.finished) return true;
       const current = readUpgradeUiSession();
       if (!current || !upgradeUsesReconnect(current.target)) return false;
       const phase = String(current.phase || 'idle');
@@ -1064,9 +1074,17 @@
         nextionDisplayVersion = rawNextionVersion && rawNextionVersion !== '0' ? rawNextionVersion : '';
         nextionDisplayPresent = data.nextion_display_detected === true;
         nextionDisplayRemote = data.nextion_display_remote === true;
-        nextionDisplayDetected = nextionDisplayPresent || nextionDisplayRemote
-          || data.nextion_display_version_detected === true;
+        // A live UDP transport is not proof of a physical model.
+        nextionDisplayDetected = nextionDisplayPresent;
         remoteNextionConnected = data.remote_nextion_connected === true;
+        remoteNextionEnabled = data.remote_nextion_enabled === true;
+        remoteNextionIp = remoteNextionEnabled && remoteNextionConnected
+          ? String(data.remote_nextion_ip || '').trim() : '';
+        remoteNextionFirmwareVersion = remoteNextionEnabled && remoteNextionConnected
+          ? String(data.remote_nextion_firmware_version || '').trim() : '';
+        remoteNextionProtocol = remoteNextionEnabled && remoteNextionConnected
+          ? String(data.remote_nextion_protocol || '').trim() : '';
+        syncRemoteDisplayPage(data);
         nextionDisplayModel = String(data.nextion_display_model || '').trim();
         nextionDisplayCompatibility = String(data.nextion_display_compatibility || '').trim();
         localUptimeMs = Number(data.upms) || 0;
@@ -1260,6 +1278,7 @@
         if (!res.ok) throw new Error('hello_http_' + res.status);
         const data = await res.json().catch(() => null);
         if (!data || data.ok !== true) throw new Error('hello_payload');
+        syncRemoteDisplayPage(data);
       } finally {
         if (timeoutId) clearTimeout(timeoutId);
       }
@@ -2172,7 +2191,8 @@
     });
 
     function showPage(pageId, options) {
-      if (isAdminOnlyPage(pageId) && !isAdminSession()) {
+      if ((pageId === 'page-remote-display' && !remoteDisplayPageUrl) ||
+          (isAdminOnlyPage(pageId) && !isAdminSession())) {
         pageId = 'page-dashboard';
       }
       const opts = options || {};
@@ -2195,6 +2215,7 @@
       }
       pages.forEach((el) => el.classList.toggle('active', el.id === pageId));
       menuItems.forEach((el) => el.classList.toggle('active', el.dataset.page === pageId));
+      syncRemoteDisplayPage();
       syncMobileTopbarTitle(pageId);
       if (!logsOverlayOpen) setWsStatusText(tr('terminal.inactive', 'inactif'));
       if (pageId === 'page-history') {
@@ -2407,6 +2428,11 @@
     const dashGauges = document.getElementById('dashGauges');
     const dashEquip = document.getElementById('dashEquip');
     const dashSondes = document.getElementById('dashSondes');
+    // Scope the tighter spacing to the Sondes panel only.
+    if (dashSondes) {
+      const sondesPanel = dashSondes.closest('.dash-panel');
+      if (sondesPanel) sondesPanel.classList.add('dash-panel-sondes');
+    }
     const dashSecurity = document.getElementById('dashSecurity');
     const dashDisinfection = document.getElementById('dashDisinfection');
     const dashFilWindow = document.getElementById('dashFilWindow');
@@ -2447,6 +2473,7 @@
     const calibrationStatus = document.getElementById('calibrationStatus');
     const calibrationStatusChip = document.getElementById('calibrationStatusChip');
     const flowCfgRefreshBtn = document.getElementById('flowCfgRefresh');
+    const flowCfgResetBtn = document.getElementById('flowCfgReset');
     const flowCfgExportBtn = document.getElementById('flowCfgExport');
     const flowCfgImportBtn = document.getElementById('flowCfgImport');
     const flowCfgImportFileInput = document.getElementById('flowCfgImportFile');
@@ -2499,11 +2526,24 @@
     let calibrationContext = null;
     let calibrationComputed = null;
     let upgradeManifestState = { manifest: null, manifestUrl: '', baseUrl: '', nextion: null };
+    // Shared by automatic page-entry checks and the manual "Vérifier" button.
+    // Avoid two simultaneous manifest downloads even on rapid navigation.
+    let upgradeCheckPromise = null;
+    let upgradePageVisitId = 0;
     let cfgTreeAliases = [];
     let cfgTreeVirtualBranches = [];
+    let cfgTreeHiddenBranches = [];
     let cfgTreeNodeTextNames = {};
     let cfgTreeNodeTextNamePending = new Set();
+    // Visible nodes only; updates individual labels rather than rebuilding the tree.
+    const cfgTreeVisibleNameLabels = new Map();
+    const cfgTreeNameMaxConcurrentReads = 3;
+    const cfgTreeNameWaiters = [];
+    let cfgTreeNameActiveReads = 0;
+    let cfgTreeNameGeneration = 0;
     const poolLogicDeviceIoOutputNames = {};
+    // Display labels only: these never replace the persisted Nextion motion IoIds.
+    const nextionMotionInputNames = new Map();
     const ioOutputPdmLabels = Object.freeze({
       0: 'Filtration',
       1: 'Pompe pH',
@@ -2527,6 +2567,11 @@
     let ioSummaryReqSeq = 0;
     let ioSummaryLoadedOnce = false;
     let ioTopologyCache = null;
+    let ioTopologyLoadPromise = null;
+    let ioSummaryRefreshPromise = null;
+    let ioSummaryCardRenderIndex = 0;
+    // Keep table DOM and cell signatures across 10-second runtime updates.
+    const ioSummaryTableViews = new Map();
     fieldApplyCheckIcon = iconCheckText();
     const flowCfgBackupFormat = 'flowio-configstore-backup';
     const flowCfgBackupVersion = 2;
@@ -2557,7 +2602,7 @@
       },
       psi: {
         key: 'psi',
-        label: 'Pression PSI',
+        label: 'Pression eau (bar)',
         mode: 'two',
         poollogicKey: 'psi_io_id',
         ioSlot: 2,
@@ -2645,6 +2690,7 @@
       sondes: createRuntimeDomainState(),
       alarm: createRuntimeDomainState()
     };
+    let dashboardValueCatalogPromise = null;
     let runtimeActionBusyKey = '';
     let runtimeActionDialog = null;
     let runtimeActionDialogRefresh = null;
@@ -2733,6 +2779,13 @@
         subtitle: 'Unknown',
         icon: 'display_settings',
         tone: 'orange'
+      },
+      {
+        key: 'remote-display',
+        title: 'Remote Display',
+        subtitle: 'ESP32 distant',
+        icon: 'devices',
+        tone: 'green'
       }
     ];
 
@@ -4450,7 +4503,11 @@
     }
 
     function normalizeFirmwareVersionForCompare(value) {
-      return String(value || '').trim().split('+')[0].replace(/^v/i, '');
+      // Early Remote Display builds accidentally included C++ string-literal
+      // quotes inside the announced firmware version (e.g. ""0.7.2"+date).
+      // Strip only surrounding quote characters; preserve the real version.
+      return String(value || '').trim().split('+')[0]
+        .replace(/^["']+|["']+$/g, '').replace(/^v/i, '');
     }
 
     function compareFirmwareVersions(a, b) {
@@ -4527,6 +4584,9 @@
     function manifestCategoryVisibleForProfile(category) {
       const key = String(category || '').trim().toLowerCase();
       if (!key) return false;
+      // Do not expose the distant ESP32 artifact unless that very ESP32 is
+      // paired online and its source IP has passed the UDP Hello checks.
+      if (key === 'remote-display') return remoteDisplayReady();
       if (isWaveshareProfile()) {
         return key === 'flowios3' || key === 'esp32s3' || key === 'waveshare'
           || key === 'nextion';
@@ -4615,7 +4675,11 @@
     function splitUpgradeVersionStamp(rawVersion, fallbackBuildDate) {
       const raw = String(rawVersion || '').trim();
       const plusIndex = raw.indexOf('+');
-      const main = (plusIndex >= 0 ? raw.slice(0, plusIndex) : raw).trim();
+      // Legacy Remote Display 0.7.2 advertises a double-quoted C++ version
+      // instead of plain 0.7.2. Otherwise the guarded migration rejects it
+      // as an unknown peer before downloading the first firmware byte.
+      const main = (plusIndex >= 0 ? raw.slice(0, plusIndex) : raw)
+        .trim().replace(/^["']+|["']+$/g, '');
       const plusBuild = plusIndex >= 0 ? raw.slice(plusIndex + 1).trim() : '';
       return {
         version: main || '-',
@@ -4720,7 +4784,8 @@
       const baseUrl = manifestBaseUrl(manifestUrl);
       const latestByCompatibility = new Map();
       manifestArtifactList(manifest, 'nextion')
-        .filter((artifact) => String(artifact.display_compatibility || '').trim())
+        .filter((artifact) => ['NX4832K035_011', 'NX8048P050_011', 'NX8048P070_011']
+          .includes(String(artifact.display_compatibility || '').trim()))
         .filter((artifact) => joinManifestArtifactUrl(baseUrl, artifact))
         .forEach((artifact) => {
           const entry = buildUpgradeEntry('nextion', artifact, baseUrl);
@@ -4753,17 +4818,126 @@
       if (key === 'nextion') {
         return splitUpgradeVersionStamp(formatDetectedNextionVersion(nextionDisplayVersion), '');
       }
+      if (key === 'remote-display') {
+        return splitUpgradeVersionStamp(remoteNextionFirmwareVersion || '-', '');
+      }
       const localFw = String(localFirmwareVersion || '').trim();
       const flow = String(window.__flowIoFirmwareVersion || '').trim();
       const firmware = localFw && localFw !== '-' ? localFw : flow;
       return splitUpgradeVersionStamp(firmware && firmware !== '-' ? firmware : '-', '');
     }
 
+    // The remote ESP32 has its OWN HTTP server. Do not send its binary to
+    // Flow.io's /fwupdate/* endpoints or attempt a cross-origin XHR upload.
+    // The remote portal performs the OTA via same-origin POST on its own IP.
+    function remoteDisplayOtaUrl(ip) {
+      const raw = String(ip || '').trim();
+      if (!/^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$/.test(raw)) return '';
+      const parts = raw.split('.').map((part) => Number(part));
+      if (parts.some((n, i) => !Number.isInteger(n) || n > 255 || String(n) !== raw.split('.')[i])
+          || parts[0] === 0 || parts[0] === 127 || parts[0] >= 224) return '';
+      return 'http://' + parts.join('.') + '/';
+    }
+
+    function remoteDisplayReady() {
+      return remoteNextionEnabled && remoteNextionConnected &&
+        !!remoteDisplayOtaUrl(remoteNextionIp);
+    }
+
+    // Use the existing Flow.io metadata/reachability probe, never poll the remote HTTP server.
+    function syncRemoteDisplayPage(data) {
+      if (data) {
+        remoteDisplayPageUrl = data.remote_nextion_enabled === true &&
+          data.remote_nextion_connected === true ? remoteDisplayOtaUrl(data.remote_nextion_ip) : '';
+      }
+      const menu = document.querySelector('[data-page="page-remote-display"]');
+      const frame = document.getElementById('remoteDisplayFrame');
+      const available = isAdminSession() && !!remoteDisplayPageUrl;
+      if (menu) menu.hidden = !available;
+      if (!available && getActivePageId() === 'page-remote-display') {
+        showPage('page-dashboard');
+      }
+      if (!frame) return;
+      if (available && getActivePageId() === 'page-remote-display') {
+        if (frame.getAttribute('src') !== remoteDisplayPageUrl) {
+          frame.setAttribute('src', remoteDisplayPageUrl);
+        }
+      } else if (frame.hasAttribute('src')) {
+        frame.removeAttribute('src');
+      }
+    }
+
+    function verifiedRemoteFirmwareEntry(manifest, manifestUrl) {
+      const entry = latestUpgradeEntryForComponent('remote-display', manifest, manifestUrl);
+      if (!entry || !entry.artifact || !entry.url || !manifestUrl) return null;
+      const artifact = entry.artifact;
+      const name = 'FlowIO_RemoteDisplay_ESP32-' + entry.version + '.bin';
+      const size = Number(artifact.size);
+      const digest = String(artifact.sha256 || '').trim().toLowerCase();
+      if (!/^FlowIO_RemoteDisplay_ESP32-\d+\.\d+\.\d+\.bin$/.test(name) ||
+          artifact.path !== name || artifact.target !== 'remote-display' ||
+          artifact.kind !== 'esp32-firmware' ||
+          artifact.route !== '/api/system/firmware' ||
+          !Number.isSafeInteger(size) || size < 4096 || size > 4194304 ||
+          !/^[0-9a-f]{64}$/.test(digest)) return null;
+      try {
+        const image = new URL(entry.url, window.location.href);
+        const catalog = new URL(manifestUrl, window.location.href);
+        // The firmware must come from the same update host that served the
+        // checked manifest. Never use a manifest entry as a remote OTA redirect.
+        if (!['http:', 'https:'].includes(image.protocol) ||
+            image.origin !== catalog.origin || image.username || image.password ||
+            image.pathname.split('/').pop() !== name ||
+            image.search || image.hash) return null;
+      } catch (_) {
+        return null;
+      }
+      return entry;
+    }
+
     function buildUpgradeComponentRows() {
       const manifest = upgradeManifestState && upgradeManifestState.manifest;
       const manifestUrl = upgradeManifestState && upgradeManifestState.manifestUrl;
       const hasManifest = !!(manifest && typeof manifest === 'object');
-      return upgradeComponentDefs.map((def) => {
+      return upgradeComponentDefs
+        // Keep the selected RemoteDisplay visible even during a temporary
+        // UDP lease lapse under TFT HTTP traffic. A missing lease disables the
+        // OTA action (portalUrl/latest stay empty), but must not make the
+        // hardware row vanish or conceal ongoing transfer diagnostics.
+        .filter((def) => def.key !== 'remote-display' || remoteNextionEnabled)
+        .map((def) => {
+        if (def.key === 'remote-display') {
+          // This row is present only for the authenticated, connected
+          // Remote Display; a selected but offline UDP transport is not enough.
+          // A manifest artifact by itself must never make this row appear.
+          const portalUrl = remoteDisplayReady() ? remoteDisplayOtaUrl(remoteNextionIp) : '';
+          const latest = portalUrl ? verifiedRemoteFirmwareEntry(manifest, manifestUrl) : null;
+          const current = portalUrl
+            ? currentUpgradeVersionForComponent('remote-display')
+            : { version: '-', build: '-' };
+          const available = latest
+            ? splitUpgradeVersionStamp(latest.version, latest.buildDate)
+            : { version: '-', build: '-' };
+          const updateAvailable = !!latest && current.version !== '-' &&
+            compareFirmwareVersions(available.version, current.version) > 0;
+          return Object.assign({}, def, {
+            subtitle: tr('updates.remote.subtitle', 'ESP32 distant · IP {ip}')
+              .replace('{ip}', portalUrl ? remoteNextionIp : '-'),
+            current: current,
+            available: available,
+            updateAvailable: updateAvailable,
+            statusKnown: true,
+            statusMessage: !portalUrl
+              ? tr('updates.remote.offline', 'En attente de connexion du Remote Display')
+              : latest
+                ? tr('updates.remote.ready', 'Connecté · {protocol}').replace('{protocol}', remoteNextionProtocol || 'UDP')
+                : tr('updates.remote.noManifest', 'Firmware distant absent du manifeste vérifié'),
+            unavailable: !latest,
+            actionDisabled: !latest,
+            remotePortalUrl: portalUrl,
+            entry: latest
+          });
+        }
         const current = currentUpgradeVersionForComponent(def.key);
         const latest = latestUpgradeEntryForComponent(def.key, manifest, manifestUrl);
         // A responsive HMI or a readable application version is NOT proof
@@ -4774,8 +4948,18 @@
         const backendNextion = upgradeManifestState && upgradeManifestState.nextion;
         const nextionIdentityKnown = !!(backendNextion
           && backendNextion.display_detected === true
-          && String(backendNextion.compatibility || '').trim());
-        const recoveryRequired = def.key === 'nextion' && hasManifest && !nextionIdentityKnown;
+          && String(backendNextion.compatibility || '').trim()
+          // The manifest check may predate a display change/reconnection.
+          // Never reuse a previous TFT selection for a new physical model.
+          && String(backendNextion.compatibility || '').trim() === nextionDisplayCompatibility);
+        const remoteNextion = def.key === 'nextion' && remoteNextionEnabled;
+        const remoteNextionPortal = remoteNextion && remoteNextionConnected
+          ? remoteDisplayOtaUrl(remoteNextionIp) : '';
+        // DATA ERROR and first installation can prevent a UART "connect"
+        // response. Offer the same explicit manifest-model recovery selector
+        // for local AND remote screens. Backend refuses a physical mismatch.
+        const recoveryRequired = def.key === 'nextion' && hasManifest
+          && !nextionIdentityKnown;
         const recoveryEntries = recoveryRequired
           ? nextionRecoveryEntries(manifest, manifestUrl)
           : [];
@@ -4786,24 +4970,24 @@
         const missingRecoveryArtifacts = recoveryRequired && recoveryEntries.length === 0;
         const comparableCurrent = current.version && current.version !== '-';
         const comparableAvailable = available.version && available.version !== '-';
-        const remoteNextionUpdateBlocked = def.key === 'nextion' && nextionDisplayRemote;
-        const updateAvailable = !remoteNextionUpdateBlocked && !recoveryRequired && !nextionUnavailable
-          && comparableAvailable
+        const updateAvailable = !recoveryRequired && !nextionUnavailable && comparableAvailable
           && (!comparableCurrent || compareFirmwareVersions(available.version, current.version) > 0);
         const unavailableMessage = nextionDisplayDetected
           ? tr('updates.nextion.noCompatibleArtifact', 'Aucun firmware Nextion compatible')
           : tr('updates.nextion.notDetected', 'Nextion non détecté');
-        const statusMessage = remoteNextionUpdateBlocked
-          ? tr('updates.nextion.remoteUpdateDisabled', 'Mise à jour indisponible pour un écran déporté')
+        const statusMessage = remoteNextion && !remoteNextionPortal
+          ? tr('updates.nextion.remoteOffline', 'Remote Display déconnecté : TFT indisponible')
           : (missingRecoveryArtifacts
             ? tr('updates.nextion.noTftInManifest', 'Aucun fichier TFT Nextion dans le manifeste')
             : (recoveryRequired
-              ? tr('updates.nextion.manualSelection', 'Modèle Nextion non identifié : sélectionnez son modèle')
+              ? tr('updates.nextion.manualSelection',
+                  'Modèle Nextion non identifié : sélectionnez son modèle pour récupération (DATA ERROR)')
               : (nextionUnavailable ? unavailableMessage : '')));
-        const statusKnown = remoteNextionUpdateBlocked || recoveryRequired || hasManifest;
+        const statusKnown = remoteNextion || recoveryRequired || hasManifest;
         return Object.assign({}, def, {
           subtitle: def.key === 'nextion'
-            ? (remoteNextionUpdateBlocked ? tr('updates.nextion.remote', 'Remote') : (nextionDisplayCompatibility || def.subtitle))
+            ? (nextionIdentityKnown ? nextionDisplayCompatibility : def.subtitle)
+              + (remoteNextion ? ' · Remote Display ' + (remoteNextionIp || '-') : ' · UART')
             : def.subtitle,
           current: current,
           available: available,
@@ -4818,7 +5002,11 @@
           // An unavailable firmware with a KNOWN physical identity cannot
           // be forced through the recovery selector. Do not silently repeat
           // the manifest check when the user presses the Update button.
-          actionDisabled: remoteNextionUpdateBlocked || nextionUnavailable || missingRecoveryArtifacts,
+          actionDisabled: (remoteNextion && (!remoteNextionPortal ||
+            (!recoveryRequired && (!nextionIdentityKnown || !latest))))
+            || nextionUnavailable || missingRecoveryArtifacts,
+          remoteNextion: remoteNextion,
+          remoteNextionPortal: remoteNextionPortal,
           recoveryEntries: recoveryEntries,
           entry: recoveryRequired ? null : latest
         });
@@ -4859,7 +5047,9 @@
     function createUpgradeStatusBadge(row) {
       if (!row || !row.statusKnown) return null;
       const badge = document.createElement('span');
-      badge.className = 'update-status-badge ' + (row.statusMessage
+      badge.className = 'update-status-badge ' + (row.key === 'remote-display'
+        ? (row.entry ? 'is-available' : 'is-unavailable')
+        : row.statusMessage
         ? 'is-unavailable'
         : (row.unavailable
         ? 'is-unavailable'
@@ -4871,6 +5061,37 @@
     function createUpgradeActionControl(row) {
       const control = document.createElement('div');
       control.className = 'update-action-control';
+      // All firmware bytes go directly from the browser into the remote ESP32.
+      // An embedded same-origin remote portal relays display-only progress via
+      // postMessage, without adding network polling during the OTA upload.
+      if (row && row.key === 'remote-display') {
+        const ready = remoteDisplayReady() && !!row.remotePortalUrl && !!row.entry;
+        const action = document.createElement('button');
+        action.type = 'button';
+        action.className = 'update-action-btn';
+        action.disabled = !ready;
+        const icon = document.createElement('span');
+        icon.className = 'ui-msr';
+        icon.setAttribute('aria-hidden', 'true');
+        icon.textContent = 'system_update_alt';
+        const label = document.createElement('span');
+        label.textContent = tr('updates.remote.update', 'Mettre à jour Remote Display');
+        action.appendChild(icon);
+        action.appendChild(label);
+        action.title = ready
+          ? tr('updates.remote.updateHint', 'Installer le firmware du manifeste sur {ip}')
+              .replace('{ip}', remoteNextionIp)
+          : tr('updates.remote.noManifest', 'Firmware distant absent du manifeste vérifié');
+        if (ready) bindClickAction(action, () => {
+          if (!remoteDisplayReady() || !verifiedRemoteFirmwareEntry(
+              upgradeManifestState.manifest, upgradeManifestState.manifestUrl)) return;
+          if (!confirmUpgradeLaunch(row.entry)) return;
+          openRemoteDisplayOtaMonitor(row.remotePortalUrl,
+            { mode: 'firmware', entry: row.entry });
+        });
+        control.appendChild(action);
+        return control;
+      }
       let selectedEntry = row && row.entry;
 
       if (row && row.recoveryRequired && row.recoveryEntries.length > 0) {
@@ -4911,6 +5132,26 @@
       button.disabled = !!(row && row.actionDisabled) || (!isNextion && (!!(row && row.unavailable) || !(selectedEntry && selectedEntry.endpoint && selectedEntry.url)));
       button.title = tr('updates.updateButton', 'Mettre à jour');
       bindClickAction(button, () => {
+        // A single logical Nextion: the same update action follows the active
+        // transport. Never send a remote TFT to Waveshare's local UART.
+        if (row && row.key === 'nextion' && row.remoteNextion) {
+          const recoveryChosen = !!(row.recoveryRequired && selectedEntry &&
+            row.recoveryEntries.some((entry) => entry === selectedEntry &&
+              entry.compatibility === entry.artifact.display_compatibility));
+          if (!row.remoteNextionPortal || !selectedEntry || !selectedEntry.url ||
+              (row.recoveryRequired ? !recoveryChosen
+                : selectedEntry.artifact.display_compatibility !== nextionDisplayCompatibility)) {
+            setUpgradeMessage(row.recoveryRequired
+              ? tr('updates.nextion.selectModelRequired',
+                  'Sélectionnez le modèle exact du Nextion pour la récupération.')
+              : tr('updates.nextion.remoteIdentityPending',
+                  'Lecture du modèle Nextion via Remote Display en attente'));
+            return;
+          }
+          if (!confirmUpgradeLaunch(selectedEntry)) return;
+          return openRemoteDisplayOtaMonitor(row.remoteNextionPortal,
+            { mode: 'nextion', entry: selectedEntry });
+        }
         if (!selectedEntry || !selectedEntry.endpoint || !selectedEntry.url) {
           if (row && row.recoveryRequired && row.recoveryEntries.length > 0) {
             setUpgradeMessage(tr('updates.nextion.selectModelRequired', 'Sélectionnez le modèle Nextion avant de continuer.'));
@@ -4978,7 +5219,646 @@
       });
     }
 
+    // The browser only sends metadata to the paired Remote Display iframe.
+    // The remote ESP32 downloads the image itself and returns real Flash
+    // progress over one same-origin streaming HTTP response; no status polls.
+    let remoteOtaMonitor = null;
+
+    function remoteOtaNonce() {
+      const bytes = new Uint8Array(16);
+      window.crypto.getRandomValues(bytes);
+      return Array.from(bytes, (part) => part.toString(16).padStart(2, '0')).join('');
+    }
+
+    function remoteOtaSha256Hex(buffer) {
+      const bytes = new Uint8Array(buffer);
+      const K = [
+        0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+        0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+        0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+        0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+        0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+        0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+        0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+        0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+      ];
+      const h = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,
+                 0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+      const paddedSize = Math.ceil((bytes.length + 9) / 64) * 64;
+      const padded = new Uint8Array(paddedSize);
+      padded.set(bytes);
+      padded[bytes.length] = 0x80;
+      const data = new DataView(padded.buffer);
+      data.setUint32(paddedSize - 8, Math.floor(bytes.length * 8 / 0x100000000), false);
+      data.setUint32(paddedSize - 4, (bytes.length * 8) >>> 0, false);
+      const w = new Uint32Array(64);
+      const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+      for (let offset = 0; offset < paddedSize; offset += 64) {
+        for (let i = 0; i < 16; ++i) w[i] = data.getUint32(offset + i * 4, false);
+        for (let i = 16; i < 64; ++i) {
+          const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+          const s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+          w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+        }
+        let [a,b,c,d,e,f,g,hh] = h;
+        for (let i = 0; i < 64; ++i) {
+          const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+          const ch = (e & f) ^ (~e & g);
+          const t1 = (hh + S1 + ch + K[i] + w[i]) >>> 0;
+          const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+          const maj = (a & b) ^ (a & c) ^ (b & c);
+          const t2 = (S0 + maj) >>> 0;
+          hh = g; g = f; f = e; e = (d + t1) >>> 0;
+          d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+        }
+        [a,b,c,d,e,f,g,hh].forEach((value,i) => { h[i] = (h[i] + value) >>> 0; });
+      }
+      return h.map((n) => n.toString(16).padStart(8, '0')).join('');
+    }
+
+    async function remoteOtaFirmwareDigest(buffer) {
+      if (window.crypto && window.crypto.subtle) {
+        const hash = await window.crypto.subtle.digest('SHA-256', buffer);
+        return Array.from(new Uint8Array(hash), (n) => n.toString(16).padStart(2, '0')).join('');
+      }
+      return remoteOtaSha256Hex(buffer);
+    }
+
+    // Remote Display 0.7.1/0.7.2 cannot pull HTTP or respond to the
+    // iframe bridge. The 0.7.1 device must already use dual OTA partitions;
+    // the earliest single-slot 0.7.1 cannot update via its HTTP firmware API.
+    // Flow.io relays the image from its existing release host to the
+    // authenticated UDP peer. Firmware is first staged in
+    // Flow.io PSRAM and SHA-256 verified BEFORE its legacy HTTP POST.
+    // No browser file selection, no CORS, and no release-server changes.
+    async function startLegacyRemoteFirmwareTransfer(monitor) {
+      if (!monitor || remoteOtaMonitor !== monitor || monitor.downloadStarted) return;
+      monitor.downloadStarted = true;
+      monitor.close.disabled = true;
+      try {
+        const release = verifiedRemoteFirmwareEntry(
+          upgradeManifestState.manifest, upgradeManifestState.manifestUrl);
+        const current = currentUpgradeVersionForComponent('remote-display').version;
+        if (!release || !monitor.entry || release.url !== monitor.entry.url ||
+            !remoteDisplayReady() ||
+            new URL(remoteDisplayOtaUrl(remoteNextionIp)).origin !== monitor.origin) {
+          throw new Error('Remote Display déconnecté ou manifeste modifié');
+        }
+        // Support 0.7.1 devices with dual OTA slots, retain 0.7.2 migration,
+        // and recover 0.7.3+ peers only BEFORE a native firmware upload.
+        // Protect against downgrades; the S3 additionally verifies SHA-256
+        // and checks the authenticated UDP peer before any HTTP firmware POST.
+        if (current && current !== '-' &&
+            (!/^\d+\.\d+\.\d+$/.test(current) ||
+             compareFirmwareVersions(current, '0.7.1') < 0 ||
+             compareFirmwareVersions(String(release.version), current) < 0)) {
+          throw new Error('Relais OTA refusé : firmware distant non reconnu ou destination plus ancienne (' + current + ')');
+        }
+        monitor.status.textContent =
+          'Relais OTA par Flow.io : téléchargement HTTP puis vérification SHA-256' +
+          (monitor.fallbackReason ? ' (canal natif : ' + String(monitor.fallbackReason).slice(0, 100) + ')' : '') + '…';
+        const params = new URLSearchParams({
+          filename: String(release.artifact.path),
+          size: String(release.artifact.size),
+          sha256: String(release.artifact.sha256).toLowerCase()
+        });
+        const response = await fetch('/api/upgrade/remote-legacy/start', {
+          method: 'POST',
+          cache: 'no-store',
+          body: params
+        });
+        const started = await response.json().catch(() => null);
+        if (!response.ok || !started || started.ok !== true) {
+          throw new Error(started && started.error ||
+            'Serveur Flow.io incompatible avec la migration automatique (HTTP ' + response.status + ')');
+        }
+
+        // Tiny same-origin status reads only. Neither Remote Display nor the
+        // release server is polled, and no status call occurs inside Flash.
+        for (let attempt = 0; attempt < 400; ++attempt) {
+          await new Promise((resolve) => setTimeout(resolve, 2000));
+          if (remoteOtaMonitor !== monitor) return;
+          const stateResponse = await fetch('/api/upgrade/remote-legacy/status', {
+            cache: 'no-store'
+          });
+          if (!stateResponse.ok) continue;
+          const state = await stateResponse.json();
+          if (!state || state.ok !== true) continue;
+          const sent = Number(state.sent);
+          const total = Number(state.total);
+          const frac = Number.isFinite(sent) && Number.isFinite(total) &&
+            total > 0 && sent >= 0 && sent <= total ? sent / total : 0;
+          const phase = String(state.stage || '');
+          let percent = 0;
+          if (phase === 'downloading') {
+            percent = Math.floor(frac * 45);
+            monitor.status.textContent =
+              'Flow.io télécharge le firmware depuis le serveur HTTP : ' + sent + ' / ' + total + ' octets';
+          } else if (phase === 'verifying') {
+            percent = 47;
+            monitor.status.textContent = 'Vérification SHA-256 du firmware en PSRAM…';
+          } else if (phase === 'waiting_peer') {
+            percent = 47;
+            monitor.status.textContent =
+              'Firmware SHA-256 vérifié. Réauthentification UDP du Remote Display (' +
+              remoteNextionIp + ') avant transfert HTTP…';
+          } else if (phase === 'uploading') {
+            percent = 50 + Math.floor(frac * 45);
+            monitor.status.textContent =
+              'Envoi direct de Flow.io vers Remote Display (' + remoteNextionIp +
+              ') : ' + sent + ' / ' + total + ' octets';
+          } else if (phase === 'confirming') {
+            percent = 97;
+            monitor.status.textContent =
+              'Firmware transféré. Attente du redémarrage et de la confirmation UDP…';
+          } else if (phase === 'done') {
+            monitor.meter.value = 100;
+            monitor.percent.textContent = '100%';
+            monitor.status.textContent =
+              'Remote Display ' + String(monitor.entry.version) +
+              ' confirmé par UDP. Mise à jour terminée.';
+            monitor.close.disabled = false;
+            monitor.finished = true;
+            return;
+          } else if (phase === 'error') {
+            throw new Error(String(state.error || 'Échec de la migration'));
+          }
+          monitor.meter.value = Math.max(monitor.meter.value, percent);
+          monitor.percent.textContent = monitor.meter.value + '%';
+        }
+        throw new Error('Délai de confirmation dépassé ; vérifier la version du Remote Display');
+      } catch (error) {
+        if (remoteOtaMonitor !== monitor) return;
+        const reason = String(error && error.message || error);
+        monitor.status.textContent = 'Mise à jour interrompue : ' +
+          (reason === 'udp_peer_reconnect_timeout'
+            ? 'liaison UDP non rétablie avec le Remote Display initial après 15 s'
+            : reason === 'udp_peer_changed'
+              ? 'l’adresse IP du Remote Display authentifié a changé ; transfert annulé'
+              : reason);
+        monitor.close.disabled = false;
+        monitor.finished = true;
+      }
+    }
+
+    function startRemoteFirmwareUpload(monitor) {
+      try {
+        const release = verifiedRemoteFirmwareEntry(
+          upgradeManifestState.manifest, upgradeManifestState.manifestUrl);
+        if (!release || release.url !== monitor.entry.url ||
+            !remoteDisplayReady() ||
+            new URL(remoteDisplayOtaUrl(remoteNextionIp)).origin !== monitor.origin ||
+            !monitor.frame.contentWindow) {
+          throw new Error('Remote Display déconnecté ou manifeste modifié');
+        }
+        // Older firmware has no /api/system/firmware/pull handler. Do not retry
+        // a CORS-rejected browser download or claim a stalled 0% is active.
+        if (!monitor.pullSupported) {
+          // A peer with an older optional bridge may emit "ready" without
+          // supporting pull; onStatus reserved the flag before dispatch.
+          monitor.downloadStarted = false;
+          void startLegacyRemoteFirmwareTransfer(monitor);
+          return;
+        }
+        const image = new URL(release.url, window.location.href);
+        if (image.protocol !== 'http:' ||
+            !/^\d{1,3}(?:\.\d{1,3}){3}$/.test(image.hostname) ||
+            image.search || image.hash || image.username || image.password ||
+            image.pathname !== '/binary/' + release.artifact.path ||
+            Number(release.artifact.size) > 0x180000) {
+          throw new Error('URL du firmware invalide pour le téléchargement HTTP direct sur le LAN');
+        }
+        monitor.status.textContent = tr('updates.remote.directPull',
+          'Téléchargement HTTP direct sur Remote Display, puis écriture Flash par blocs de 256 octets…');
+        // Only a short manifest-validated control message travels through the
+        // parent iframe. The firmware never passes through Flow.io or browser.
+        monitor.frame.contentWindow.postMessage({
+          protocol: 'flowio-remote-ota-v1',
+          channel: monitor.channel, mode: 'firmware', command: 'pull-url',
+          filename: String(release.artifact.path),
+          url: image.href,
+          size: Number(release.artifact.size),
+          sha256: String(release.artifact.sha256).toLowerCase()
+        }, monitor.origin);
+      } catch (error) {
+        if (remoteOtaMonitor !== monitor) return;
+        monitor.status.textContent = tr('updates.remote.downloadFailed',
+          'Mise à jour Remote Display indisponible : {reason}')
+          .replace('{reason}', String(error && error.message || error));
+        monitor.close.disabled = false;
+        monitor.finished = true;
+      }
+    }
+
+    // The TFT selection comes from the same signed/validated release catalog
+    // and UART identity as the ordinary local-Nextion update. For a remote
+    // Nextion, send ONLY this bounded metadata to the paired Remote Display.
+    // It directly fetches the image via HTTP and programs its own UART.
+    // The parent browser's URL can be a hostname, HTTPS proxy or alternate
+    // port even when the UDP peer is correctly paired to Flow.io's LAN IP.
+    // Avoid browser-origin trust altogether for the remote TFT path: a
+    // same-origin command to the S3 starts a dedicated worker; the remote
+    // authorizes the incoming HTTP peer by its ACTUAL UDP-paired source IP.
+    async function startRemoteNextionFirmwareTransfer(monitor) {
+      if (!monitor || remoteOtaMonitor !== monitor || monitor.mode !== 'nextion' ||
+          monitor.downloadStarted || monitor.finished) return;
+      monitor.downloadStarted = true;
+      monitor.close.disabled = true;
+      try {
+        const tft = monitor.entry;
+        const artifact = tft && tft.artifact;
+        const isRecovery = !!(tft && tft.recovery === true);
+        const release = isRecovery
+          ? nextionRecoveryEntries(upgradeManifestState.manifest, upgradeManifestState.manifestUrl)
+            .find((entry) => entry.compatibility === tft.compatibility &&
+              entry.url === tft.url && entry.artifact.path === artifact.path &&
+              entry.artifact.sha256 === artifact.sha256 &&
+              Number(entry.artifact.size) === Number(artifact.size))
+          : latestUpgradeEntryForComponent('nextion',
+            upgradeManifestState.manifest, upgradeManifestState.manifestUrl);
+        const selectedModel = isRecovery ? String(tft.compatibility || '') : nextionDisplayCompatibility;
+        if (!release || !tft || release.url !== tft.url ||
+            !artifact || release.artifact.path !== artifact.path ||
+            !remoteDisplayReady() || !selectedModel ||
+            String(artifact.display_compatibility || '') !== selectedModel ||
+            (isRecovery && nextionDisplayDetected && nextionDisplayCompatibility &&
+              nextionDisplayCompatibility !== selectedModel)) {
+          throw new Error('Modèle Nextion, Remote Display ou manifeste modifié');
+        }
+        const name = String(artifact.path || '');
+        const size = Number(artifact.size);
+        const sha256 = String(artifact.sha256 || '').trim().toLowerCase();
+        if (!/^FlowIO_Nextion_NX[A-Za-z0-9_-]+-\d+\.\d+\.\d+\.tft$/.test(name) ||
+            !name.startsWith('FlowIO_Nextion_' + selectedModel + '-') ||
+            !Number.isSafeInteger(size) || size < 256 ||
+            size > 8 * 1024 * 1024 || !/^[0-9a-f]{64}$/.test(sha256)) {
+          throw new Error('Fichier TFT incompatible avec le manifeste vérifié');
+        }
+        monitor.status.textContent =
+          (isRecovery ? 'Récupération du Nextion ' : 'Démarrage OTA du Nextion ') +
+          selectedModel + ' depuis Flow.io vers le Remote Display appairé…';
+        const params = new URLSearchParams({
+          filename: name, size: String(size), sha256
+        });
+        if (isRecovery) params.set('recovery_model', selectedModel);
+        const response = await fetch('/api/upgrade/remote-nextion/start', {
+          method: 'POST', cache: 'no-store', body: params
+        });
+        const started = await response.json().catch(() => null);
+        if (!response.ok || !started || started.ok !== true) {
+          throw new Error(started && started.error ||
+            'Démarrage TFT refusé par Flow.io : HTTP ' + response.status);
+        }
+        // Progress uses tiny same-origin reads on Flow.io. The S3 never
+        // polls the remote: it reads the SAME HTTP connection that started
+        // the TFT operation, and its status reflects the real UART ACKs.
+        for (let attempt = 0; attempt < 600; ++attempt) {
+          await new Promise((resolve) => setTimeout(resolve, 1500));
+          if (remoteOtaMonitor !== monitor) return;
+          const stateResponse = await fetch('/api/upgrade/remote-nextion/status', {
+            cache: 'no-store'
+          });
+          if (!stateResponse.ok) continue;
+          const state = await stateResponse.json().catch(() => null);
+          if (!state || state.ok !== true) continue;
+          const phase = String(state.phase || '');
+          const sent = Number(state.sent);
+          const total = Number(state.total);
+          const fraction = Number.isSafeInteger(sent) &&
+            total === size && sent >= 0 && sent <= total ? sent / total : 0;
+          let percent = 0;
+          if (phase === 'connecting') {
+            monitor.status.textContent =
+              'Connexion HTTP sécurisée de Flow.io vers le Remote Display appairé…';
+          } else if (phase === 'verifying') {
+            percent = Math.floor(fraction * 30);
+            monitor.status.textContent =
+              'Téléchargement et vérification SHA-256 du TFT : ' +
+              sent.toLocaleString() + ' / ' + total.toLocaleString() + ' octets';
+          } else if (phase === 'verified') {
+            percent = 30;
+            monitor.status.textContent =
+              'TFT vérifié. Transfert UART vers Nextion en cours…';
+          } else if (phase === 'uploading') {
+            percent = 30 + Math.floor(fraction * 65);
+            monitor.status.textContent =
+              'Transfert UART Nextion acquitté : ' +
+              sent.toLocaleString() + ' / ' + total.toLocaleString() + ' octets';
+          } else if (phase === 'done') {
+            monitor.meter.value = 100;
+            monitor.percent.textContent = '100%';
+            monitor.status.textContent =
+              'TFT ' + name + ' programmé et acquitté par le Nextion.';
+            monitor.close.disabled = false;
+            monitor.finished = true;
+            return;
+          } else if (phase === 'error') {
+            throw new Error(String(state.error || 'Erreur pendant la mise à jour TFT'));
+          }
+          monitor.meter.value = Math.max(monitor.meter.value, percent);
+          monitor.percent.textContent = monitor.meter.value + '%';
+        }
+        throw new Error('Délai de programmation TFT dépassé. Vérifiez le Nextion avant de réessayer.');
+      } catch (error) {
+        if (remoteOtaMonitor !== monitor) return;
+        monitor.status.textContent = 'Mise à jour TFT interrompue : ' +
+          String(error && error.message || error);
+        monitor.close.disabled = false;
+        monitor.finished = true;
+      }
+    }
+
+    // Do not wait indefinitely if an embedded firmware iframe is blocked.
+    // A validated S3 relay can recover BEFORE the remote Flash transfer
+    // starts; never auto-retry a partial or failed native transfer.
+    function handleRemoteOtaHandshakeTimeout(monitor) {
+      if (!monitor || monitor.mode !== 'firmware' ||
+          remoteOtaMonitor !== monitor || monitor.downloadStarted ||
+          monitor.handshakeFailed) return;
+      monitor.handshakeTimer = null;
+      if (!remoteDisplayReady() ||
+          new URL(remoteDisplayOtaUrl(remoteNextionIp)).origin !== monitor.origin) {
+        monitor.status.textContent = tr('updates.remote.peerLost',
+          'Remote Display déconnecté : mise à jour annulée avant transfert.');
+        monitor.close.disabled = false;
+        monitor.finished = true;
+        return;
+      }
+      monitor.handshakeFailed = true;
+      // The S3 uses the UDP-authenticated peer IP and validates the OTA hash.
+      monitor.fallbackReason = 'delai_de_connexion_canal_natif';
+      void startLegacyRemoteFirmwareTransfer(monitor);
+    }
+
+    function onRemoteOtaProgressMessage(event) {
+      const monitor = remoteOtaMonitor;
+      if (!monitor || !monitor.frame || event.source !== monitor.frame.contentWindow
+          || event.origin !== monitor.origin) return;
+      const data = event.data;
+      if (!data || data.protocol !== 'flowio-remote-ota-v1'
+          || data.channel !== monitor.channel
+          || (data.mode && data.mode !== monitor.mode)) return;
+      const phase = String(data.phase || '');
+      if (!['ready', 'verify', 'verified', 'upload', 'accepted', 'reconnect', 'complete', 'unverified', 'error'].includes(phase)) return;
+      if (phase === 'ready' || phase === 'error') {
+        if (monitor.handshakeTimer !== null) {
+          clearTimeout(monitor.handshakeTimer);
+          monitor.handshakeTimer = null;
+        }
+        // A late "ready" must never overwrite active transfer status or
+        // start another flashing operation after legacy migration began.
+        if (phase === 'ready' && monitor.downloadStarted) return;
+        if (phase === 'error' && !monitor.downloadStarted) {
+          monitor.handshakeFailed = true;
+          // The remote denied the embedded HTTP bridge before any native
+          // pull request, so no Flash write started. Fall back only if the
+          // authenticated UDP peer is still the exact same Remote Display.
+          // An error AFTER the native pull begins must NEVER auto-retry.
+          if (monitor.mode === 'firmware' && remoteDisplayReady() &&
+              new URL(remoteDisplayOtaUrl(remoteNextionIp)).origin === monitor.origin) {
+            monitor.fallbackReason = typeof data.error === 'string' && data.error
+              ? data.error.slice(0, 100) : 'canal_http_refuse_avant_transfert';
+            void startLegacyRemoteFirmwareTransfer(monitor);
+            return;
+          }
+        }
+      }
+      if (phase === 'verify' || phase === 'upload') {
+        const sent = Number(data.sent);
+        const total = Number(data.total);
+        if (!Number.isFinite(sent) || !Number.isFinite(total)
+            || sent < 0 || total <= 0 || sent > total) return;
+        if (phase === 'verify' && monitor.mode !== 'nextion') return;
+        const percent = monitor.mode === 'nextion'
+          ? (phase === 'verify' ? Math.floor(30 * sent / total)
+              : 30 + Math.floor(65 * sent / total))
+          : Math.floor(sent * 100 / total);
+        monitor.meter.value = Math.max(monitor.meter.value, percent);
+        monitor.percent.textContent = monitor.meter.value + '%';
+        monitor.status.textContent = (phase === 'verify'
+          ? 'Vérification SHA-256 du TFT : {sent} / {total} octets'
+          : monitor.mode === 'nextion'
+            ? 'Transfert UART Nextion acquitté : {sent} / {total} octets'
+            : tr('updates.remote.uploading', 'Transfert réel : {sent} / {total} octets'))
+          .replace('{sent}', sent.toLocaleString())
+          .replace('{total}', total.toLocaleString());
+      } else if (phase === 'verified' && monitor.mode === 'nextion') {
+        monitor.meter.value = Math.max(monitor.meter.value, 30);
+        monitor.percent.textContent = monitor.meter.value + '%';
+        monitor.status.textContent =
+          'SHA-256 vérifié. Programmation UART du Nextion en cours ; ne coupez pas l’alimentation.';
+      } else {
+        const labels = {
+          ready: tr('updates.remote.manifestReady', 'Firmware du manifeste sélectionné : téléchargement automatique en préparation…'),
+          accepted: tr('updates.remote.accepted', 'Firmware accepté par le Remote Display. Redémarrage en cours.'),
+          reconnect: tr('updates.remote.reconnect', 'Attente du nouveau démarrage de l’ESP32 distant.'),
+          complete: tr('updates.remote.complete', 'Redémarrage du Remote Display confirmé.'),
+          unverified: tr('updates.remote.unverified',
+            'Le firmware a été accepté, mais le nouveau démarrage n’a pas pu être confirmé.'),
+          error: tr('updates.remote.failed', 'Mise à jour distante interrompue ou refusée.')
+        };
+        const nextionLabels = {
+          ready: tr('updates.nextion.remoteChooseFile',
+            'Téléchargez le TFT compatible ci-dessous, puis sélectionnez-le dans le formulaire distant.'),
+          accepted: tr('updates.nextion.remoteAccepted',
+            'Firmware TFT reçu et validé par le Remote Display.'),
+          reconnect: tr('updates.nextion.remoteFlashing', 'Programmation UART du Nextion en cours.'),
+          complete: tr('updates.nextion.remoteComplete',
+            'Transfert UART du TFT terminé et acquitté. Vérifiez le redémarrage de l’écran.'),
+          unverified: tr('updates.nextion.remoteUnverified',
+            'TFT envoyé, mais l’état final de l’écran reste à vérifier.'),
+          error: tr('updates.nextion.remoteFailed',
+            'Mise à jour TFT refusée ou interrompue ; vérifiez le modèle et la connexion.')
+        };
+        monitor.status.textContent = (monitor.mode === 'nextion' ? nextionLabels : labels)[phase];
+        if (phase === 'error' &&
+            typeof data.error === 'string' && data.error.length) {
+          monitor.status.textContent += ' · ' + data.error.slice(0, 120);
+        }
+        if (phase === 'accepted' || phase === 'reconnect') {
+          monitor.meter.value = Math.max(monitor.meter.value, 100);
+          monitor.percent.textContent = tr('updates.remote.sent', '100 % transféré');
+        }
+        if (phase === 'complete' || phase === 'unverified' || phase === 'error') {
+          monitor.close.disabled = false;
+          monitor.finished = true;
+        }
+      }
+      if (phase === 'verify' || phase === 'verified' || phase === 'upload' ||
+          phase === 'accepted' || phase === 'reconnect') {
+        monitor.close.disabled = true; // never close an active OTA accidentally
+      }
+      // The Nextion route is driven only by Flow.io's same-origin HTTP API.
+      // Ignore unsolicited iframe "ready" messages for a TFT; no browser
+      // cross-IP privilege is necessary or permitted for this action.
+      if (phase === 'ready' && monitor.mode === 'firmware' &&
+          monitor.entry && !monitor.downloadStarted && !monitor.handshakeFailed) {
+        monitor.pullSupported = data.auto_pull_v1 === true;
+        monitor.bridgeSupported = data.auto_upload_v1 === true;
+        monitor.downloadStarted = true;
+        monitor.close.disabled = true;
+        void startRemoteFirmwareUpload(monitor);
+      }
+    }
+
+    function openRemoteDisplayOtaMonitor(remoteUrl, options) {
+      const mode = options && options.mode === 'nextion' ? 'nextion' : 'firmware';
+      const tft = mode === 'nextion' && options ? options.entry : null;
+      const remoteFw = mode === 'firmware' && options ? options.entry : null;
+      // The ESP32 firmware path is manifest-only; the Nextion keeps its
+      // existing separate, model-checked recovery path.
+      if (mode === 'firmware' && (!remoteDisplayReady() || !remoteFw ||
+          !verifiedRemoteFirmwareEntry(upgradeManifestState.manifest,
+                                       upgradeManifestState.manifestUrl))) return;
+      if (mode === 'nextion' && (!tft || !tft.artifact || !tft.url
+          || (tft.recovery
+            ? !nextionRecoveryEntries(upgradeManifestState.manifest,
+                upgradeManifestState.manifestUrl)
+              .some((entry) => entry.compatibility === tft.compatibility &&
+                entry.url === tft.url && entry.artifact.sha256 === tft.artifact.sha256 &&
+                entry.artifact.path === tft.artifact.path &&
+                Number(entry.artifact.size) === Number(tft.artifact.size))
+            : tft.artifact.display_compatibility !== nextionDisplayCompatibility)
+          || !/^FlowIO_Nextion_NX[A-Za-z0-9_-]+-\d+\.\d+\.\d+\.tft$/.test(String(tft.artifact.path || '')))) return;
+      const url = new URL(remoteUrl, window.location.href);
+      if (url.protocol !== 'http:' || url.username || url.password
+          || !remoteDisplayOtaUrl(url.hostname)
+          || url.origin === window.location.origin) return;
+      if (remoteOtaMonitor && remoteOtaMonitor.frame.isConnected) {
+        if (!remoteOtaMonitor.finished &&
+            remoteOtaMonitor.mode === mode &&
+            (mode !== 'firmware' ||
+             (remoteOtaMonitor.entry && remoteFw &&
+              remoteOtaMonitor.entry.version === remoteFw.version))) {
+          (mode === 'firmware' ? remoteOtaMonitor.panel : remoteOtaMonitor.frame)
+            .scrollIntoView({ block: 'center', behavior: 'smooth' });
+          return;
+        }
+        // Never dispose an uploader that may still be writing Flash.
+        if (remoteOtaMonitor.close.disabled) return;
+        remoteOtaMonitor.close.click();
+      }
+      if (!upgradeTableBody) return;
+      const table = upgradeTableBody.closest('table');
+      if (!table || !table.parentElement) return;
+      const panel = document.createElement('section');
+      panel.className = 'remote-ota-monitor';
+      const header = document.createElement('div');
+      header.className = 'remote-ota-monitor-head';
+      const heading = document.createElement('strong');
+      heading.textContent = (mode === 'nextion'
+        ? tr('updates.nextion.remoteHeading', 'Mise à jour Nextion via Remote Display · {ip}')
+        : tr('updates.remote.heading', 'Mise à jour du Remote Display · {ip}'))
+        .replace('{ip}', url.hostname);
+      const close = document.createElement('button');
+      close.type = 'button';
+      close.className = 'btn-tonal';
+      close.textContent = tr('updates.dismiss', 'Fermer');
+      header.appendChild(heading);
+      header.appendChild(close);
+      const status = document.createElement('p');
+      status.setAttribute('role', 'status');
+      status.textContent = mode === 'nextion'
+        ? 'Firmware TFT ' + String(tft.version) + ' sélectionné depuis le manifeste. Vérification du modèle et du SHA-256…'
+        : tr('updates.remote.manifestSelection', 'Firmware {version} sélectionné automatiquement depuis le manifeste.')
+          .replace('{version}', remoteFw.version);
+      const progressWrap = document.createElement('div');
+      progressWrap.className = 'remote-ota-meter';
+      const meter = document.createElement('progress');
+      meter.max = 100;
+      meter.value = 0;
+      const percent = document.createElement('span');
+      percent.textContent = '0%';
+      progressWrap.appendChild(meter);
+      progressWrap.appendChild(percent);
+      const note = document.createElement('p');
+      note.className = 'remote-ota-note';
+      note.textContent = mode === 'nextion'
+        ? 'Le Remote Display télécharge et vérifie le TFT par SHA-256, puis le programme par UART avec acquittement. Progression lue uniquement depuis Flow.io, sans sondage HTTP du Remote Display.'
+        : tr('updates.remote.note',
+          'Progression réelle des octets téléchargés et écrits dans la partition OTA. Aucun sondage pendant le transfert.');
+      const frame = document.createElement('iframe');
+      frame.className = 'remote-ota-iframe';
+      frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-modals');
+      frame.setAttribute('referrerpolicy', 'no-referrer');
+      frame.title = mode === 'nextion'
+        ? tr('updates.nextion.remotePortalTitle', 'Mise à jour du Nextion derrière Remote Display')
+        : tr('updates.remote.portalTitle', 'Canal OTA du Remote Display');
+      if (mode === 'firmware' || mode === 'nextion') {
+        // A display:none iframe may be deferred by browsers. Keep the remote
+        // upload bridge instantiated and eager, but invisible to the user.
+        // Never expose the Remote Display configuration portal in Flow.io.
+        frame.setAttribute('loading', 'eager');
+        frame.style.position = 'absolute';
+        frame.style.width = '1px';
+        frame.style.height = '1px';
+        frame.style.left = '-10000px';
+        frame.style.top = '-10000px';
+        frame.style.opacity = '0';
+        frame.style.border = '0';
+        frame.style.pointerEvents = 'none';
+        frame.setAttribute('aria-hidden', 'true');
+        frame.setAttribute('tabindex', '-1');
+      }
+      panel.appendChild(header);
+      panel.appendChild(status);
+      panel.appendChild(progressWrap);
+      panel.appendChild(note);
+      // The selected TFT is downloaded directly by the Remote Display.
+      // Do not expose a manual file chooser or its configuration portal in Flow.io.
+      panel.appendChild(frame);
+      table.insertAdjacentElement('afterend', panel);
+      const channel = remoteOtaNonce();
+      remoteOtaMonitor = {
+        panel, frame, origin: url.origin, channel, meter, percent, status, close,
+        mode, entry: mode === 'nextion' ? tft : remoteFw,
+        downloadStarted: false, bridgeSupported: false,
+        handshakeTimer: null, handshakeFailed: false, finished: false,
+        fallbackReason: ''
+      };
+      close.addEventListener('click', () => {
+        if (close.disabled) return;
+        if (remoteOtaMonitor && remoteOtaMonitor.panel === panel &&
+            remoteOtaMonitor.handshakeTimer !== null) {
+          clearTimeout(remoteOtaMonitor.handshakeTimer);
+          remoteOtaMonitor.handshakeTimer = null;
+        }
+        frame.src = 'about:blank';
+        panel.remove();
+        if (remoteOtaMonitor && remoteOtaMonitor.panel === panel) remoteOtaMonitor = null;
+      });
+      if (mode === 'nextion') {
+        // No iframe or browser cross-origin privilege check. Only the paired
+        // Flow.io ESP32-S3 may POST to the remote TFT endpoint.
+        void startRemoteNextionFirmwareTransfer(remoteOtaMonitor);
+      } else {
+        const target = new URL(url.href);
+        target.searchParams.set('flowio_ota_embed', '1');
+        target.hash = new URLSearchParams({
+          parent_origin: window.location.origin,
+          channel
+        }).toString();
+        frame.src = target.href;
+        remoteOtaMonitor.status.textContent =
+          tr('updates.remote.waitingForBridge', 'Connexion au canal OTA distant…');
+        const pendingMonitor = remoteOtaMonitor;
+        pendingMonitor.handshakeTimer = setTimeout(
+          () => handleRemoteOtaHandshakeTimeout(pendingMonitor), 12000
+        );
+      }
+      panel.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+
+    window.addEventListener('message', onRemoteOtaProgressMessage);
+
     function renderUpgradeCatalog(options) {
+      // Remove any idle, previously opened remote updater if the paired ESP32
+      // disappears. Never close an upload that may still be writing Flash.
+      if (!remoteDisplayReady() && remoteOtaMonitor &&
+          remoteOtaMonitor.mode === 'firmware' &&
+          !remoteOtaMonitor.close.disabled) {
+        remoteOtaMonitor.close.click();
+      }
       const rows = buildUpgradeComponentRows();
       renderUpgradeTable(rows);
       if (options && options.error) {
@@ -5029,9 +5909,7 @@
         nextion: nextion
       };
       if (nextion) {
-        nextionDisplayDetected = nextionDisplayDetected
-          || nextion.display_detected === true
-          || remoteNextionConnected;
+        nextionDisplayDetected = nextion.display_detected === true;
         const detectedModel = String(nextion.model || '').trim();
         const detectedCompatibility = String(nextion.compatibility || '').trim();
         if (detectedModel) nextionDisplayModel = detectedModel;
@@ -5060,6 +5938,17 @@
     }
 
     async function checkFirmwareUpdates() {
+      if (upgradeCheckPromise) return upgradeCheckPromise;
+      const check = runFirmwareUpdatesCheck();
+      upgradeCheckPromise = check;
+      try {
+        return await check;
+      } finally {
+        if (upgradeCheckPromise === check) upgradeCheckPromise = null;
+      }
+    }
+
+    async function runFirmwareUpdatesCheck() {
       if (checkUpdatesBtn) {
         checkUpdatesBtn.disabled = true;
         checkUpdatesBtn.classList.add('is-pending');
@@ -5110,7 +5999,9 @@
 
     async function refreshUpgradeStatus() {
       try {
-        updateUpgradeView(await fetchOkJson('/api/fwupdate/status', { cache: 'no-store' }, 'échec lecture état'));
+        const status = await fetchOkJson('/api/fwupdate/status', { cache: 'no-store' }, 'échec lecture état');
+        updateUpgradeView(status);
+        return status;
       } catch (err) {
         const current = readUpgradeUiSession();
         const phase = String(current && current.phase ? current.phase : 'idle');
@@ -5492,7 +6383,11 @@
       }
       try {
         await ensureFlowCfgLoaded(false);
-        await refreshCfgDocLocaleRuntime(true);
+        // Module loading already resolves docs and renders the current fields.
+        // Only retry translations if they were unavailable (or locale changed).
+        if (flowCfgDocsLoaded && flowCfgDocI18nLocale !== normalizeWebUiLocale(webUiLocale)) {
+          await refreshCfgDocLocaleRuntime(false);
+        }
       } finally {
         if (shouldShowInitialTreeSkeleton) {
           endFlowCfgLoading({ tree: true, detail: false });
@@ -6534,7 +7429,11 @@
     function ioSummarySlotLabel(row) {
       const kind = ioSummaryText(row && row.io_slot, '');
       const idx = Number(row && row.io_slot_index);
+      const prefixes = { analog_in: 'a', digital_in: 'i', digital_out: 'd' };
       if (!kind) return '-';
+      if (Number.isInteger(idx) && idx >= 0 && Object.prototype.hasOwnProperty.call(prefixes, kind)) {
+        return prefixes[kind] + String(idx).padStart(2, '0');
+      }
       return Number.isFinite(idx) ? (kind + ' #' + idx) : kind;
     }
 
@@ -6577,9 +7476,25 @@
 
     function appendIoSummaryCard(title, value, summary, state) {
       if (!ioSummaryCards) return;
+      const index = ioSummaryCardRenderIndex++;
+      const existing = ioSummaryCards.children[index];
+      const nextStateClass = 'io-summary-card-value ' + ioSummaryStateClass(state);
+      const nextValue = String(value);
+      if (existing && !existing.classList.contains('status-card-skeleton')) {
+        const heading = existing.querySelector('h3');
+        const detail = existing.querySelector('.status-card-summary');
+        const metric = existing.querySelector('.io-summary-card-value');
+        if (heading && detail && metric) {
+          if (heading.textContent !== title) heading.textContent = title;
+          if (detail.textContent !== summary) detail.textContent = summary;
+          if (metric.textContent !== nextValue) metric.textContent = nextValue;
+          if (metric.className !== nextStateClass) metric.className = nextStateClass;
+          return;
+        }
+      }
+
       const card = document.createElement('div');
       card.className = 'status-card io-summary-card';
-
       const head = document.createElement('div');
       head.className = 'status-card-head';
       const copy = document.createElement('div');
@@ -6590,14 +7505,14 @@
       p.textContent = summary;
       copy.appendChild(h3);
       copy.appendChild(p);
-
       const metric = document.createElement('span');
-      metric.className = 'io-summary-card-value ' + ioSummaryStateClass(state);
-      metric.textContent = String(value);
+      metric.className = nextStateClass;
+      metric.textContent = nextValue;
       head.appendChild(copy);
       head.appendChild(metric);
       card.appendChild(head);
-      ioSummaryCards.appendChild(card);
+      if (existing) ioSummaryCards.replaceChild(card, existing);
+      else ioSummaryCards.appendChild(card);
     }
 
     function appendIoSummarySkeletonCard(title, summary) {
@@ -6673,10 +7588,37 @@
       return label ? (value + ' [' + label + ']') : value;
     }
 
-    function createIoCompactTable(title, columns, rows) {
+    // Re-render rows only when their input data changed, preserving all columns,
+    // statuses, live readings and localized titles without rebuilding the table.
+    function createIoCompactTable(title, columns, rows, cacheKey) {
+      const rowList = Array.isArray(rows) ? rows : [];
+      const headerSignature = JSON.stringify([
+        title, webUiLocale, columns.map((col) => [col.key, col.label])
+      ]);
+      const cached = cacheKey ? ioSummaryTableViews.get(cacheKey) : null;
+      if (cached && cached.headerSignature === headerSignature &&
+          cached.rows.length === rowList.length) {
+        rowList.forEach((row, rowIndex) => {
+          const signature = JSON.stringify(row);
+          if (cached.signatures[rowIndex] === signature) return;
+          const cells = cached.rows[rowIndex];
+          columns.forEach((column, columnIndex) => {
+            const td = cells[columnIndex];
+            const rendered = typeof column.render === 'function' ? column.render(row) : row[column.key];
+            if (rendered instanceof Node) {
+              td.replaceChildren(rendered);
+            } else {
+              const display = ioSummaryText(rendered, '-');
+              if (td.textContent !== display) td.textContent = display;
+            }
+          });
+          cached.signatures[rowIndex] = signature;
+        });
+        return cached.section;
+      }
+
       const section = document.createElement('section');
       section.className = 'io-table-section';
-
       const heading = document.createElement('div');
       heading.className = 'control-section-title ui-heading-inline';
       const icon = document.createElement('span');
@@ -6693,7 +7635,6 @@
       shell.className = 'io-table-shell';
       const table = document.createElement('table');
       table.className = 'io-compact-table';
-
       const thead = document.createElement('thead');
       const headRow = document.createElement('tr');
       columns.forEach((column) => {
@@ -6706,8 +7647,11 @@
       table.appendChild(thead);
 
       const tbody = document.createElement('tbody');
-      (rows || []).forEach((row) => {
+      const rowCells = [];
+      const signatures = [];
+      rowList.forEach((row) => {
         const trEl = document.createElement('tr');
+        const cells = [];
         columns.forEach((column) => {
           const td = document.createElement('td');
           const rendered = typeof column.render === 'function' ? column.render(row) : row[column.key];
@@ -6717,10 +7661,13 @@
             td.textContent = ioSummaryText(rendered, '-');
           }
           trEl.appendChild(td);
+          cells.push(td);
         });
         tbody.appendChild(trEl);
+        rowCells.push(cells);
+        signatures.push(JSON.stringify(row));
       });
-      if (!rows || !rows.length) {
+      if (!rowList.length) {
         const trEl = document.createElement('tr');
         const td = document.createElement('td');
         td.colSpan = columns.length;
@@ -6732,6 +7679,9 @@
       table.appendChild(tbody);
       shell.appendChild(table);
       section.appendChild(shell);
+      if (cacheKey) ioSummaryTableViews.set(cacheKey, {
+        section, headerSignature, rows: rowCells, signatures
+      });
       return section;
     }
 
@@ -6747,6 +7697,7 @@
     }
 
     function renderIoSummarySkeleton() {
+      ioSummaryTableViews.clear();
       if (ioSummaryCards) {
         ioSummaryCards.innerHTML = '';
         appendIoSummarySkeletonCard(
@@ -6801,8 +7752,9 @@
           [
             tr('io.col.slot', 'Slot'),
             tr('io.col.configName', 'Nom config'),
-            tr('io.col.kind', 'Type'),
+            tr('io.col.resolvedPort', 'Port'),
             tr('io.col.driver', 'Driver'),
+            tr('io.col.channel', 'Canal interne'),
             tr('io.col.state', 'Etat'),
             tr('io.col.lastValue', 'Dernière valeur'),
             tr('io.col.error', 'Erreur')
@@ -6832,7 +7784,7 @@
       const errors = Array.isArray(data && data.error_slots) ? data.error_slots : [];
 
       if (ioSummaryCards) {
-        ioSummaryCards.innerHTML = '';
+        ioSummaryCardRenderIndex = 0;
         appendIoSummaryCard(
           tr('io.cards.bindingPorts', 'BindingPorts'),
           ioSummaryNumber(summary.binding_ports_active) + '/' + ioSummaryNumber(summary.binding_ports_total),
@@ -6869,11 +7821,14 @@
           errors.length ? errors.map((slot) => ioSummaryText(slot.label, slot.io_slot)).slice(0, 3).join(', ') : tr('io.cards.errors.none', 'aucune erreur active'),
           errors.length ? 'error' : 'active'
         );
+        while (ioSummaryCards.children.length > ioSummaryCardRenderIndex) {
+          ioSummaryCards.lastElementChild.remove();
+        }
       }
 
       if (ioSummaryTables) {
-        ioSummaryTables.innerHTML = '';
-        ioSummaryTables.appendChild(createIoCompactTable(
+        const sections = [];
+        sections.push(createIoCompactTable(
           tr('io.table.drivers', 'Affectations par driver'),
           [
             { key: 'driver', label: tr('io.col.driver', 'Driver') },
@@ -6882,9 +7837,10 @@
             { key: 'hidden_slots', label: tr('io.col.hidden', 'Masquées') },
             { key: 'error_slots', label: tr('io.col.errors', 'Erreurs') }
           ],
-          drivers
+          drivers,
+          'drivers'
         ));
-        ioSummaryTables.appendChild(createIoCompactTable(
+        sections.push(createIoCompactTable(
           tr('io.table.bindingPorts', 'BindingPorts'),
           [
             { key: 'port_id', label: tr('io.col.port', 'Port') },
@@ -6896,27 +7852,25 @@
             { key: 'last_value', label: tr('io.col.lastValue', 'Dernière valeur') },
             { key: 'io_id', label: tr('io.col.ioId', 'IoId'), render: (row) => ioSummaryIoIdLabel(row) }
           ],
-          bindingPorts
+          bindingPorts,
+          'binding-ports'
         ));
-        ioSummaryTables.appendChild(createIoCompactTable(
+        sections.push(createIoCompactTable(
           tr('io.table.ioSlots', 'IOSlots'),
           [
             { key: 'io_slot', label: tr('io.col.slot', 'Slot'), render: (row) => ioSummarySlotLabel(row) },
             { key: 'config_name', label: tr('io.col.configName', 'Nom config'), render: (row) => ioSummaryText(row.config_name, '-') },
-            { key: 'primary_binding_port', label: tr('io.col.primaryPort', 'Port primaire') },
-            { key: 'secondary_binding_port', label: tr('io.col.secondaryPort', 'Port secondaire') },
-            { key: 'resolved_binding_port', label: tr('io.col.resolvedPort', 'Port retenu au boot') },
-            { key: 'binding_reason', label: tr('io.col.bindingReason', 'Sélection au démarrage'), render: (row) => ioBindingResolutionLabel(row) },
-            { key: 'kind', label: tr('io.col.kind', 'Type') },
+            { key: 'resolved_binding_port', label: tr('io.col.resolvedPort', 'Port') },
             { key: 'driver', label: tr('io.col.driver', 'Driver'), render: (row) => createIoOptionalCell(row.driver) },
             { key: 'channel', label: tr('io.col.channel', 'Canal interne'), render: (row) => createIoOptionalCell(row.channel) },
             { key: 'state', label: tr('io.col.state', 'Etat'), render: (row) => createIoDeviceStateBadge(row) },
             { key: 'last_value', label: tr('io.col.lastValue', 'Dernière valeur'), render: (row) => ioDeviceLastValueLabel(row) },
             { key: 'error', label: tr('io.col.error', 'Erreur') }
           ],
-          ioSlots
+          ioSlots,
+          'io-slots'
         ));
-        ioSummaryTables.appendChild(createIoCompactTable(
+        sections.push(createIoCompactTable(
           tr('io.table.domainSlots', 'DomainSlots'),
           [
             { key: 'display_name', label: tr('io.col.domainSlot', 'Domaine') },
@@ -6925,9 +7879,31 @@
             { key: 'state', label: tr('io.col.state', 'Etat'), render: (row) => createIoDeviceStateBadge(row) },
             { key: 'last_value', label: tr('io.col.lastValue', 'Dernière valeur'), render: (row) => ioDeviceLastValueLabel(row) }
           ],
-          domainSlots
+          domainSlots,
+          'domain-slots'
         ));
+        sections.forEach((section, index) => {
+          if (ioSummaryTables.children[index] !== section) {
+            ioSummaryTables.insertBefore(section, ioSummaryTables.children[index] || null);
+          }
+        });
+        while (ioSummaryTables.children.length > sections.length) {
+          ioSummaryTables.lastElementChild.remove();
+        }
       }
+    }
+
+    // Keep IOSlots and DomainSlots aligned with the Config Store ranges:
+    // analog a00..a23, input i00..i15, then outputs d00..d15.
+    function ioCablageSlotCompare(a, b) {
+      const rank = { analog_in: 0, digital_in: 1, digital_out: 2 };
+      const ak = Object.prototype.hasOwnProperty.call(rank, a && a.io_slot) ? rank[a.io_slot] : 3;
+      const bk = Object.prototype.hasOwnProperty.call(rank, b && b.io_slot) ? rank[b.io_slot] : 3;
+      if (ak !== bk) return ak - bk;
+      const ai = Number(a && a.io_slot_index);
+      const bi = Number(b && b.io_slot_index);
+      if (Number.isFinite(ai) && Number.isFinite(bi) && ai !== bi) return ai - bi;
+      return Number(a && a.io_id) - Number(b && b.io_id);
     }
 
     function mergeIoTopologyAndRuntime(topology, runtime) {
@@ -6935,9 +7911,11 @@
         (Array.isArray(runtime && runtime.binding_ports) ? runtime.binding_ports : [])
           .map((row) => [Number(row && row.port_id), row])
       );
+      // Generic IOSlots are keyed by stable IoId. Several slots have no
+      // Pool DomainSlot, so domain_slot_id cannot be used as a merge key.
       const ioRuntime = new Map(
         (Array.isArray(runtime && runtime.io_slots) ? runtime.io_slots : [])
-          .map((row) => [Number(row && row.domain_slot_id), row])
+          .map((row) => [Number(row && row.io_id), row])
       );
       const domainRuntime = new Map(
         (Array.isArray(runtime && runtime.domain_slots) ? runtime.domain_slots : [])
@@ -6951,22 +7929,29 @@
         binding_ports: (Array.isArray(topology && topology.binding_ports) ? topology.binding_ports : [])
           .map((row) => Object.assign({}, row, bindingRuntime.get(Number(row && row.port_id)) || {})),
         io_slots: (Array.isArray(topology && topology.io_slots) ? topology.io_slots : [])
-          .map((row) => Object.assign({}, row, ioRuntime.get(Number(row && row.domain_slot_id)) || {})),
+          .map((row) => Object.assign({}, row, ioRuntime.get(Number(row && row.io_id)) || {}))
+          .sort(ioCablageSlotCompare),
         domain_slots: (Array.isArray(topology && topology.domain_slots) ? topology.domain_slots : [])
-          .map((row) => Object.assign({}, row, domainRuntime.get(Number(row && row.domain_slot_id)) || {})),
+          .map((row) => Object.assign({}, row, domainRuntime.get(Number(row && row.domain_slot_id)) || {}))
+          .sort(ioCablageSlotCompare),
         error_slots: Array.isArray(runtime && runtime.error_slots) ? runtime.error_slots : []
       };
     }
 
     async function fetchIoTopology(forceRefresh) {
       if (!forceRefresh && ioTopologyCache) return ioTopologyCache;
-      const data = await fetchOkJson(
+      if (ioTopologyLoadPromise) return ioTopologyLoadPromise;
+      ioTopologyLoadPromise = fetchOkJson(
         '/api/io/topology',
         { cache: 'no-store' },
         'topologie entrées/sorties indisponible'
-      );
-      ioTopologyCache = data;
-      return data;
+      ).then((data) => {
+        ioTopologyCache = data;
+        return data;
+      }).finally(() => {
+        ioTopologyLoadPromise = null;
+      });
+      return ioTopologyLoadPromise;
     }
 
     async function fetchIoRuntime() {
@@ -6994,23 +7979,32 @@
       return mergeIoTopologyAndRuntime(topology, runtime);
     }
 
-    async function refreshIoSummary(forceRefresh) {
+    function refreshIoSummary(forceRefresh) {
+      // Navigation and the 10-second timer can overlap: share a single read.
+      if (ioSummaryRefreshPromise) return ioSummaryRefreshPromise;
       const reqSeq = ++ioSummaryReqSeq;
       if (forceRefresh || !ioSummaryLoadedOnce) renderIoSummarySkeleton();
-      try {
-        const data = await fetchIoSummary(forceRefresh || !ioTopologyCache);
-        if (reqSeq !== ioSummaryReqSeq) return;
-        ioSummaryLoadedOnce = true;
-        renderIoSummary(data);
-      } catch (err) {
-        if (reqSeq !== ioSummaryReqSeq) return;
-        if (ioSummaryTables) ioSummaryTables.innerHTML = '';
-      }
+      ioSummaryRefreshPromise = (async () => {
+        try {
+          const data = await fetchIoSummary(forceRefresh || !ioTopologyCache);
+          if (reqSeq !== ioSummaryReqSeq) return;
+          ioSummaryLoadedOnce = true;
+          renderIoSummary(data);
+        } catch (err) {
+          if (reqSeq !== ioSummaryReqSeq) return;
+          // Keep the last complete snapshot instead of clearing all tables
+          // when one transient HTTP request fails.
+          if (!ioSummaryLoadedOnce && ioSummaryTables) ioSummaryTables.innerHTML = '';
+        }
+      })().finally(() => {
+        ioSummaryRefreshPromise = null;
+      });
+      return ioSummaryRefreshPromise;
     }
 
     async function onIoSummaryPageShown() {
       startIoSummaryTimer();
-      await refreshIoSummary(!ioSummaryLoadedOnce);
+      await refreshIoSummary(!ioSummaryLoadedOnce && !ioTopologyCache);
     }
 
     function createDashboardLiveUpdates(options) {
@@ -7418,12 +8412,367 @@
             value: String(slot && slot.value ? slot.value : '').trim(),
             unit: String(slot && slot.unit ? slot.unit : '').trim(),
             bgColor: String(slot && slot.bg_color ? slot.bg_color : '').trim(),
+            displayMode: String(slot && slot.display_mode ? slot.display_mode : 'a'),
+            rangeMin: slot && slot.range_min !== undefined ? Number(slot.range_min) : null,
+            rangeMax: slot && slot.range_max !== undefined ? Number(slot.range_max) : null,
             enabled: slot && slot.enabled !== false,
             available: !!(slot && slot.available)
           };
         })
-        .filter((slot) => Number.isInteger(slot.slot) && slot.slot >= 0 && slot.slot < 10)
+        .filter((slot) => Number.isInteger(slot.slot) && slot.slot >= 0 && slot.slot < 64)
         .sort((a, b) => a.slot - b.slot);
+    }
+
+    // Only the Web dashboard uses hmi/web/sondes. The TFT keeps its own slots.
+    async function openWebSondeManagementDialog(trigger) {
+      const dialog = document.createElement('dialog');
+      dialog.className = 'runtime-action-dialog web-sonde-management-dialog';
+      dialog.setAttribute('aria-labelledby', 'webSondeManagementTitle');
+      const heading = document.createElement('h2');
+      heading.id = 'webSondeManagementTitle';
+      heading.textContent = tr('dashboard.sondes.manageTitle', 'Gérer les sondes du tableau de bord');
+      const description = document.createElement('p');
+      description.textContent = tr('dashboard.sondes.manageDescription',
+        'Choisissez les mesures et leur ordre, leur nom, leur affichage et leur couleur. Le TFT reste indépendant.');
+      const count = document.createElement('p');
+      count.className = 'web-sonde-management-count';
+      count.textContent = tr('dashboard.sondes.loading', 'Chargement des sondes…');
+
+      const addRow = document.createElement('div');
+      addRow.className = 'web-sonde-management-add';
+      const available = document.createElement('select');
+      available.className = 'control-input';
+      available.setAttribute('aria-label', tr('dashboard.sondes.available', 'Sonde à ajouter'));
+      const add = document.createElement('button');
+      add.type = 'button';
+      add.className = 'secondary';
+      add.textContent = tr('dashboard.sondes.add', 'Ajouter');
+      add.disabled = true;
+      addRow.append(available, add);
+
+      const list = document.createElement('div');
+      list.className = 'web-sonde-management-grid';
+      const feedback = document.createElement('p');
+      feedback.className = 'runtime-action-dialog-feedback';
+      feedback.setAttribute('role', 'status');
+      const actions = document.createElement('div');
+      actions.className = 'web-sonde-management-actions';
+      const selectAll = document.createElement('button');
+      selectAll.type = 'button';
+      selectAll.className = 'secondary';
+      selectAll.textContent = tr('dashboard.sondes.selectAll', 'Tout sélectionner');
+      selectAll.disabled = true;
+      const selectNone = document.createElement('button');
+      selectNone.type = 'button';
+      selectNone.className = 'secondary';
+      selectNone.textContent = tr('dashboard.sondes.selectNone', 'Tout désélectionner');
+      selectNone.disabled = true;
+      const close = document.createElement('button');
+      close.type = 'button';
+      close.className = 'secondary web-sonde-management-close';
+      close.appendChild(buildRuntimeActionIcon('close'));
+      close.setAttribute('aria-label', tr('action.close', 'Fermer'));
+      close.title = tr('action.close', 'Fermer');
+      const save = document.createElement('button');
+      save.type = 'button';
+      save.className = 'btn-primary';
+      save.textContent = tr('action.save', 'Enregistrer');
+      save.disabled = true;
+
+      // Same layout as the equipment management dialog: actions in the header,
+      // with the icon-only close control at the far right (no footer buttons).
+      const header = document.createElement('div');
+      header.className = 'runtime-management-header web-sonde-management-header';
+      const headerHeading = document.createElement('div');
+      headerHeading.className = 'runtime-management-heading web-sonde-management-heading';
+      headerHeading.append(heading, count);
+      actions.append(selectAll, selectNone, save, close);
+      header.append(headerHeading, actions);
+      dialog.append(header, description, addRow, list, feedback);
+      document.body.appendChild(dialog);
+      dialog.addEventListener('close', () => dialog.remove(), { once: true });
+      close.addEventListener('click', () => dialog.close());
+      dialog.showModal();
+
+      const selected = []; // Preserves the exact user-defined display order.
+      const known = new Map();
+      const colors = ['#4A90E2','#20C5D8','#54C27A','#A97CF4','#27B7C8',
+        '#39B8F2','#79C7F2','#F29B6B','#E96AAE','#F3A65A'];
+      let maxSelections = 64;
+      let busy = false;
+
+      const makeButton = (label, title, action, disabled) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'secondary web-sonde-management-icon-button';
+        button.textContent = label;
+        button.title = title;
+        button.setAttribute('aria-label', title);
+        button.disabled = !!disabled;
+        button.addEventListener('click', action);
+        return button;
+      };
+      const redraw = () => {
+        count.textContent = selected.length + ' / ' + maxSelections +
+          ' ' + tr('dashboard.sondes.selected', 'sondes sélectionnées');
+        list.replaceChildren();
+        const activeIds = new Set(selected.map((item) => item.id));
+        const oldChoice = Number(available.value);
+        available.replaceChildren();
+        const choices = [...known.entries()]
+          .filter(([id]) => !activeIds.has(id))
+          .sort((a, b) => a[1].localeCompare(b[1], 'fr', { sensitivity: 'base' }));
+        for (const [id, label] of choices) {
+          const option = document.createElement('option');
+          option.value = String(id);
+          option.textContent = label + ' (' + id + ')';
+          available.appendChild(option);
+        }
+        if (choices.some(([id]) => id === oldChoice)) available.value = String(oldChoice);
+        available.disabled = busy || !choices.length || selected.length >= maxSelections;
+        add.disabled = available.disabled;
+        selectAll.disabled = busy || !choices.length || selected.length >= maxSelections;
+        selectNone.disabled = busy || !selected.length;
+        save.disabled = busy || selected.length > maxSelections;
+
+        if (!selected.length) {
+          const empty = document.createElement('p');
+          empty.className = 'status-card-summary';
+          empty.textContent = tr('dashboard.sondes.noneSelected', 'Aucune sonde. Ajoutez une mesure ci-dessus.');
+          list.appendChild(empty);
+        }
+        selected.forEach((item, index) => {
+          const row = document.createElement('div');
+          row.className = 'web-sonde-management-item';
+          const header = document.createElement('div');
+          header.className = 'web-sonde-management-item-header';
+          const reference = document.createElement('strong');
+          reference.textContent = (index + 1) + '. ' + (known.get(item.id) || 'Mesure ' + item.id);
+          const controls = document.createElement('div');
+          controls.className = 'web-sonde-management-order';
+          controls.appendChild(makeButton('↑', 'Monter ' + reference.textContent, () => {
+            [selected[index - 1], selected[index]] = [selected[index], selected[index - 1]];
+            redraw();
+          }, index === 0 || busy));
+          controls.appendChild(makeButton('↓', 'Descendre ' + reference.textContent, () => {
+            [selected[index], selected[index + 1]] = [selected[index + 1], selected[index]];
+            redraw();
+          }, index === selected.length - 1 || busy));
+          controls.appendChild(makeButton('×', 'Retirer ' + reference.textContent, () => {
+            selected.splice(index, 1);
+            redraw();
+          }, busy));
+          header.append(reference, controls);
+
+          const editor = document.createElement('div');
+          editor.className = 'web-sonde-management-editor';
+          const nameBox = document.createElement('label');
+          nameBox.textContent = 'Nom affiché';
+          const name = document.createElement('input');
+          name.type = 'text';
+          name.className = 'control-input';
+          name.maxLength = 48;
+          name.value = item.name;
+          name.disabled = busy;
+          name.addEventListener('input', () => { item.name = name.value; });
+          nameBox.appendChild(name);
+
+          const modeBox = document.createElement('label');
+          modeBox.textContent = 'Affichage';
+          const mode = document.createElement('select');
+          mode.className = 'control-input';
+          for (const [value, label] of [
+            ['a', 'Automatique (jauge si plage disponible)'],
+            ['r', 'Barre horizontale'],
+            ['c', 'Cadran semi-circulaire'],
+            ['v', 'Valeur seule']
+          ]) {
+            const opt = document.createElement('option');
+            opt.value = value;
+            opt.textContent = label;
+            mode.appendChild(opt);
+          }
+          mode.value = item.mode;
+          mode.disabled = busy;
+          const rangeBox = document.createElement('div');
+          rangeBox.className = 'web-sonde-management-bounds';
+          const makeBound = (caption, key) => {
+            const box = document.createElement('label');
+            box.textContent = caption;
+            const input = document.createElement('input');
+            input.type = 'number';
+            input.step = 'any';
+            input.className = 'control-input';
+            input.placeholder = 'Auto';
+            input.value = item[key] === null || item[key] === undefined ? '' : String(item[key]);
+            input.disabled = busy;
+            input.addEventListener('input', () => { item[key] = input.value.trim() === '' ? null : Number(input.value); });
+            box.appendChild(input);
+            return box;
+          };
+          rangeBox.append(makeBound('Minimum', 'min'), makeBound('Maximum', 'max'));
+          const updateRangeVisibility = () => {
+            rangeBox.hidden = mode.value === 'v';
+          };
+          mode.addEventListener('change', () => {
+            item.mode = mode.value;
+            updateRangeVisibility();
+          });
+          modeBox.appendChild(mode);
+          updateRangeVisibility();
+
+          const colorBox = document.createElement('label');
+          colorBox.textContent = 'Couleur';
+          const color = document.createElement('input');
+          color.type = 'color';
+          color.className = 'web-sonde-management-color';
+          color.value = item.color;
+          color.disabled = busy;
+          color.setAttribute('aria-label', 'Couleur de ' + reference.textContent);
+          color.addEventListener('input', () => { item.color = color.value; });
+          colorBox.appendChild(color);
+          editor.append(nameBox, modeBox, rangeBox, colorBox);
+          row.append(header, editor);
+          list.appendChild(row);
+        });
+      };
+      const appendSelected = (id) => {
+        if (!known.has(id) || selected.some((item) => item.id === id) || selected.length >= maxSelections) return;
+        const slot = ((poolMeasureDomainState.sondes.sondeSlots || []).find((item) =>
+          Number(item.runtimeUiId) === id)) || null;
+        selected.push({
+          id,
+          name: String(slot && slot.label ? slot.label : known.get(id)).slice(0, 48),
+          color: slot && isValidHexColor(slot.bgColor) ? slot.bgColor : colors[selected.length % colors.length],
+          mode: 'a',
+          min: null,
+          max: null
+        });
+      };
+      add.addEventListener('click', () => {
+        appendSelected(Number(available.value));
+        redraw();
+      });
+      selectAll.addEventListener('click', () => {
+        [...known.keys()].forEach(appendSelected);
+        redraw();
+      });
+      selectNone.addEventListener('click', () => {
+        selected.length = 0;
+        redraw();
+      });
+
+      try {
+        const [settings, entries, dashboard] = await Promise.all([
+          fetchOkJson('/api/runtime/web_sondes', { cache: 'no-store' },
+            'lecture des sondes Web indisponible'),
+          runtimeMeasureEntriesForDomain('sondes', false),
+          fetchPoolDashboardSlots().catch(() => ({ slots: [] }))
+        ]);
+        await loadDataValueCatalog().catch(() => {});
+        maxSelections = Number.isInteger(Number(settings.max)) ? Number(settings.max) : 64;
+        // Prefer DataStore friendly names when present; unit remains
+        // a separate value on the dashboard and must not enter the name.
+        (dataValueCatalog || []).forEach((item) => {
+          if (!item || item.available !== true || item.usable !== true ||
+              !Array.isArray(item.runtime_ids)) return;
+          item.runtime_ids.forEach((value) => {
+            const id = Number(value);
+            if (!Number.isInteger(id) || id <= 0 || id > 65535 || known.has(id)) return;
+            known.set(id, String(item.name || item.reference || ('Mesure ' + id)));
+          });
+        });
+        (entries || []).forEach((entry) => {
+          const id = Number(entry && entry.id);
+          if (!Number.isInteger(id) || id <= 0 || known.has(id)) return;
+          known.set(id, runtimeMeasureDisplayLabel(entry));
+        });
+        const currentSlots = Array.isArray(dashboard.slots) ? dashboard.slots : [];
+        const byId = new Map(currentSlots.map((slot) => [Number(slot.runtime_ui_id), slot]));
+        const savedIds = Array.isArray(settings.ids)
+          ? settings.ids.map(Number).filter((id) => Number.isInteger(id) && id > 0) : [];
+        savedIds.forEach((id) => {
+          if (!known.has(id)) {
+            const slot = byId.get(id);
+            known.set(id, slot && slot.label ? String(slot.label) : 'Runtime ID ' + id);
+          }
+          appendSelected(id);
+          const selectedItem = selected[selected.length - 1];
+          const slot = byId.get(id);
+          if (selectedItem && slot && selectedItem.id === id) {
+            if (slot.label) selectedItem.name = String(slot.label);
+            if (isValidHexColor(slot.bg_color)) selectedItem.color = slot.bg_color;
+          }
+        });
+        const presentation = Array.isArray(settings.presentation) ? settings.presentation : [];
+        presentation.forEach((item) => {
+          if (!Array.isArray(item) || (item.length !== 4 && item.length !== 6)) return;
+          const selectedItem = selected.find((entry) => entry.id === Number(item[0]));
+          if (!selectedItem) return;
+          // Correct only the saved legacy default label. Leave all other
+          // personalized sensor-card names and saved selections untouched.
+          const savedName = String(item[1] || selectedItem.name);
+          selectedItem.name = (selectedItem.id === 2206 && savedName === 'PSI'
+            ? 'Water Pressure' : savedName).slice(0, 48);
+          if (isValidHexColor(item[2])) selectedItem.color = item[2];
+          if (['a', 'r', 'v', 'c'].includes(item[3])) selectedItem.mode = item[3];
+          if (item.length === 6 && Number.isFinite(item[4]) && Number.isFinite(item[5]) && item[5] > item[4]) {
+            selectedItem.min = item[4];
+            selectedItem.max = item[5];
+          }
+        });
+        redraw();
+
+        save.addEventListener('click', async () => {
+          if (busy || selected.length > maxSelections) return;
+          const encoding = new TextEncoder();
+          for (const item of selected) {
+            const name = item.name.trim();
+            if (encoding.encode(name).length > 48) {
+              feedback.textContent = 'Nom trop long (48 octets maximum) : ' + name;
+              feedback.classList.add('is-error');
+              return;
+            }
+            item.name = name;
+            const both = item.min !== null && item.max !== null;
+            if ((item.min === null) !== (item.max === null) || (both && (!Number.isFinite(item.min) || !Number.isFinite(item.max) || item.max <= item.min))) {
+              feedback.textContent = 'Plage invalide pour ' + name + ' : renseignez Min et Max, avec Max > Min.';
+              feedback.classList.add('is-error');
+              return;
+            }
+          }
+          busy = true;
+          feedback.classList.remove('is-error');
+          feedback.textContent = tr('dashboard.sondes.saving', 'Enregistrement…');
+          close.disabled = true;
+          redraw();
+          try {
+            const ids = selected.map((item) => item.id);
+            const presentationJson = JSON.stringify(selected.map((item) =>
+              item.min !== null && item.max !== null
+                ? [item.id, item.name, item.color, item.mode, item.min, item.max]
+                : [item.id, item.name, item.color, item.mode]));
+            await fetchOkJson('/api/runtime/web_sondes', createFormPostOptions({
+              ids: ids.join(','),
+              presentation: presentationJson
+            }), 'enregistrement des sondes Web impossible');
+            invalidatePoolDashboardSlots();
+            await loadPoolMeasureDomain('sondes', true);
+            dialog.close();
+          } catch (err) {
+            feedback.textContent = String(err);
+            feedback.classList.add('is-error');
+          } finally {
+            busy = false;
+            close.disabled = false;
+            redraw();
+          }
+        });
+      } catch (err) {
+        count.textContent = '';
+        feedback.textContent = String(err);
+        feedback.classList.add('is-error');
+      }
     }
 
     function poolSondeRangeFromEntry(entry) {
@@ -7449,8 +8798,19 @@
       return (slots || []).map((slot) => {
         const entry = entriesById.get(Number(slot && slot.runtimeUiId));
         const next = Object.assign({}, slot, { key: entry ? String(entry.key || '') : '' });
-        const range = entry ? poolSondeRangeFromEntry(entry) : null;
-        return range ? Object.assign(next, { rangeMin: range.min, rangeMax: range.max }) : next;
+        let range = entry ? poolSondeRangeFromEntry(entry) : null;
+        if (!range) {
+          const value = dataValueCatalog.find((item) => Array.isArray(item.runtime_ids) &&
+            item.runtime_ids.some((id) => Number(id) === Number(slot && slot.runtimeUiId)));
+          if (value && value.has_display_range === true &&
+              Number.isFinite(Number(value.display_min)) &&
+              Number.isFinite(Number(value.display_max)) &&
+              Number(value.display_max) > Number(value.display_min)) {
+            range = { min: Number(value.display_min), max: Number(value.display_max) };
+          }
+        }
+        return next.rangeMin !== null && next.rangeMax !== null && next.rangeMax > next.rangeMin
+          ? next : (range ? Object.assign(next, { rangeMin: range.min, rangeMax: range.max }) : next);
       });
     }
 
@@ -7515,10 +8875,98 @@
       return { value: valueRaw, unit: unit };
     }
 
+    // Reuse a single observer: the dashboard replaces its grid during refreshes.
+    let activeSondeGridObserver = null;
+    let activeSondeGrid = null;
+    let activeSondeGridWidth = 0;
+    function observePoolSondeGrid(grid) {
+      if (typeof ResizeObserver !== 'function') return;
+      if (!activeSondeGridObserver) {
+        activeSondeGridObserver = new ResizeObserver((entries) => {
+          for (const entry of entries) {
+            if (entry.target !== activeSondeGrid || !entry.target.isConnected) continue;
+            const width = entry.contentRect.width;
+            if (!(width > 0) || Math.abs(width - activeSondeGridWidth) < 1) continue;
+            activeSondeGridWidth = width;
+            // Width changes can wrap a title on mobile; measure the tallest
+            // natural card again without carrying over the previous fixed row.
+            entry.target.style.removeProperty('--sonde-card-height');
+            requestAnimationFrame(() => sizePoolSondeCards(entry.target));
+          }
+        });
+      }
+      activeSondeGridObserver.disconnect();
+      activeSondeGrid = grid;
+      activeSondeGridWidth = grid.clientWidth;
+      activeSondeGridObserver.observe(grid);
+    }
+
+    // One shared size for every visible Web sonde. Measure the complete (unclipped)
+    // labels and metrics, rather than the ellipsized card width.
+    function sizePoolSondeCards(grid) {
+      if (!grid || !grid.isConnected || typeof getComputedStyle !== 'function') return;
+      const cards = Array.from(grid.querySelectorAll('.status-sonde-slot'));
+      if (!cards.length) return;
+      const canvas = document.createElement('canvas');
+      const context = canvas.getContext('2d');
+      if (!context) return;
+      const measure = (node) => {
+        if (!node) return 0;
+        const style = getComputedStyle(node);
+        context.font = style.font || [style.fontStyle, style.fontWeight, style.fontSize, style.fontFamily].join(' ');
+        const label = String(node.textContent || '');
+        const spacing = parseFloat(style.letterSpacing);
+        return context.measureText(label).width +
+          (Number.isFinite(spacing) ? Math.max(0, label.length - 1) * spacing : 0);
+      };
+      let commonWidth = 164; // Floor only; long names and values still determine the real width.
+      for (const card of cards) {
+        const name = card.querySelector('.status-sonde-slot-title');
+        const number = card.querySelector('.status-sonde-slot-value');
+        const unit = card.querySelector('.status-sonde-slot-unit');
+        const metric = measure(number) + (unit ? measure(unit) + 3 : 0);
+        const title = measure(name);
+        const style = getComputedStyle(card);
+        const chrome = (parseFloat(style.paddingLeft) || 0) +
+          (parseFloat(style.paddingRight) || 0) + 2;
+        // A dial stacks name and value; bar and value cards keep them side by side.
+        const content = card.classList.contains('is-dial')
+          ? Math.max(142, title + 5, metric + 5)
+          : title + metric + 6;
+        commonWidth = Math.max(commonWidth, Math.ceil(content + chrome + 3));
+        const limits = card.querySelectorAll('.status-sonde-slot-range-values span, .status-sonde-slot-dial-ends span');
+        if (limits.length === 2) {
+          commonWidth = Math.max(commonWidth,
+            Math.ceil(measure(limits[0]) + measure(limits[1]) + chrome + 12));
+        }
+      }
+      grid.style.setProperty('--sonde-card-width', commonWidth + 'px');
+
+      // Always release the previous shared height before reading intrinsic sizes.
+      // Otherwise a previously tall card can keep every tile unnecessarily tall
+      // when a value or its friendly name becomes shorter.
+      grid.style.removeProperty('--sonde-card-height');
+      // Reflow once at the shared width, then take the tallest natural card.
+      // This also accounts for names that wrap when the parent becomes narrow.
+      let commonHeight = 0;
+      for (const card of cards) {
+        const rect = card.getBoundingClientRect();
+        const style = getComputedStyle(card);
+        const bottomPadding = parseFloat(style.paddingBottom) || 0;
+        let bottom = 0;
+        for (const child of card.children) {
+          bottom = Math.max(bottom, child.getBoundingClientRect().bottom - rect.top);
+        }
+        commonHeight = Math.max(commonHeight,
+          card.scrollHeight, Math.ceil(bottom + bottomPadding));
+      }
+      grid.style.setProperty('--sonde-card-height', Math.ceil(Math.max(58, commonHeight)) + 'px');
+    }
+
     function buildPoolSondeSlotsGrid(slots) {
       const activeSlots = Array.isArray(slots)
         ? slots.filter((slot) => slot && slot.enabled === true &&
-            Number.isInteger(Number(slot.slot)) && Number(slot.slot) >= 0 && Number(slot.slot) < 10)
+            Number.isInteger(Number(slot.slot)) && Number(slot.slot) >= 0 && Number(slot.slot) < 64)
           .sort((a, b) => Number(a.slot) - Number(b.slot))
         : [];
       const grid = document.createElement('div');
@@ -7527,7 +8975,7 @@
       if (!activeSlots.length) {
         const empty = document.createElement('p');
         empty.className = 'status-card-summary';
-        empty.textContent = tr('dashboard.sondes.noneEnabled', 'Aucune sonde activée dans TFT S3.');
+        empty.textContent = tr('dashboard.sondes.noneEnabled', 'Aucune sonde sélectionnée. Utilisez « Gérer » pour choisir les mesures.');
         grid.appendChild(empty);
         return grid;
       }
@@ -7539,10 +8987,11 @@
         if (!available) tile.classList.add('is-empty');
 
         const color = slot && isValidHexColor(slot.bgColor) ? slot.bgColor : '';
+        if (color) tile.style.setProperty('--sonde-color', color);
         const display = splitPoolSondeValue(slot);
-        const numericValue = Number(display.value);
-        const rangeMin = Number(slot && slot.rangeMin);
-        const rangeMax = Number(slot && slot.rangeMax);
+        const numericValue = Number(String(display.value).replace(',', '.'));
+        const rangeMin = slot && slot.rangeMin !== null && slot.rangeMin !== undefined ? Number(slot.rangeMin) : NaN;
+        const rangeMax = slot && slot.rangeMax !== null && slot.rangeMax !== undefined ? Number(slot.rangeMax) : NaN;
         const hasRange = Number.isFinite(rangeMin) && Number.isFinite(rangeMax) && rangeMax > rangeMin;
         const unitSuffix = display.unit ? ' ' + display.unit : '';
 
@@ -7567,6 +9016,47 @@
         head.appendChild(metric);
         tile.appendChild(head);
 
+        if (hasRange && slot.displayMode !== 'v') {
+        if (slot.displayMode === 'c') {
+          tile.classList.add('is-dial');
+          const dial = document.createElement('div');
+          dial.className = 'status-sonde-slot-dial';
+          dial.setAttribute('role', 'progressbar');
+          dial.setAttribute('aria-label', title.textContent);
+          dial.setAttribute('aria-valuemin', String(rangeMin));
+          dial.setAttribute('aria-valuemax', String(rangeMax));
+          const progress = available && Number.isFinite(numericValue)
+            ? Math.max(0, Math.min(1, (numericValue - rangeMin) / (rangeMax - rangeMin))) : 0;
+          if (available && Number.isFinite(numericValue)) dial.setAttribute('aria-valuenow', String(numericValue));
+          const svgNS = 'http://www.w3.org/2000/svg';
+          const svg = document.createElementNS(svgNS, 'svg');
+          // Keep the exact original path and width. Crop only 15 SVG units
+          // of empty space BELOW the arc (12px at the standard 128px width):
+          // its curve is not zoomed or reshaped, but card height stays tight.
+          svg.setAttribute('viewBox', '0 0 160 90');
+          svg.setAttribute('aria-hidden', 'true');
+          const path = document.createElementNS(svgNS, 'path');
+          const d = 'M 15 85 A 65 65 0 0 1 145 85';
+          path.setAttribute('d', d);
+          path.setAttribute('class', 'status-sonde-slot-dial-track');
+          const filled = document.createElementNS(svgNS, 'path');
+          filled.setAttribute('d', d);
+          filled.setAttribute('class', 'status-sonde-slot-dial-fill');
+          filled.setAttribute('pathLength', '100');
+          filled.setAttribute('stroke-dasharray', (progress * 100).toFixed(2) + ' 100');
+          svg.append(path, filled);
+          dial.appendChild(svg);
+          const ends = document.createElement('div');
+          ends.className = 'status-sonde-slot-dial-ends';
+          const minEl = document.createElement('span');
+          const maxEl = document.createElement('span');
+          minEl.textContent = formatRuntimeFloatValue(rangeMin, null);
+          maxEl.textContent = formatRuntimeFloatValue(rangeMax, null);
+          ends.append(minEl, maxEl);
+          dial.appendChild(ends);
+          tile.appendChild(dial);
+        } else {
+        tile.classList.add('is-bar');
         const range = document.createElement('div');
         range.className = 'status-sonde-slot-range';
         range.setAttribute('role', 'progressbar');
@@ -7585,9 +9075,6 @@
         } else {
           fill.style.width = '0%';
         }
-        if (color) {
-          fill.style.background = 'linear-gradient(90deg,color-mix(in srgb,' + color + ' 82%,#000000) 0%,color-mix(in srgb,' + color + ' 68%,#ffffff) 100%)';
-        }
         range.appendChild(fill);
         tile.appendChild(range);
 
@@ -7604,9 +9091,28 @@
           rangeValues.appendChild(maxEl);
           tile.appendChild(rangeValues);
         }
+        }
+        } else {
+          // Values without a usable range keep their compact one-line layout.
+          tile.classList.add('is-value');
+        } // Gauge only when a configured range exists; no empty bar for simple values.
         grid.appendChild(tile);
       }
 
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => {
+          if (!grid.isConnected) return;
+          sizePoolSondeCards(grid);
+          observePoolSondeGrid(grid);
+          // A Web font may arrive after the initial paint. Recalculate once it
+          // is ready, so the complete friendly names remain visible.
+          if (document.fonts && document.fonts.ready) {
+            document.fonts.ready.then(() => {
+              if (grid.isConnected) sizePoolSondeCards(grid);
+            });
+          }
+        });
+      }
       return grid;
     }
 
@@ -7759,6 +9265,7 @@
           feedback: actionKey ? runtimeActionFeedback.get(actionKey) : null,
           control: runtimeValue && runtimeValue.control,
           iconKind: runtimeBooleanIconKind(entry),
+          switchOnly: !!opts.switchOnly,
           onOpen: opts.onOpen,
           openLabel: opts.openLabel,
           onAction: action
@@ -9136,7 +10643,8 @@
     function buildDashboardDualStateTile(label, value, options) {
       let currentOptions = options || {};
       const separateActions = typeof currentOptions.onOpen === 'function';
-      const tile = document.createElement(!separateActions && currentOptions.action ? 'label' : 'div');
+      const switchOnly = !!currentOptions.switchOnly;
+      const tile = document.createElement(!separateActions && !switchOnly && currentOptions.action ? 'label' : 'div');
       const openButton = separateActions ? buildDashboardManagementButton(
         (trigger) => currentOptions.onOpen(trigger), currentOptions.openLabel || label) : null;
       const icon = document.createElement('span');
@@ -9163,7 +10671,7 @@
       body.append(title, meta);
       tile.append(icon, body);
       const switchView = buildFlowSwitch({
-        host: separateActions ? undefined : tile,
+        host: separateActions || switchOnly ? undefined : tile,
         interactive: !!currentOptions.action,
         checked: value === true,
         onChange: (requested) => {
@@ -9171,9 +10679,10 @@
           if (typeof currentOptions.onAction === 'function') currentOptions.onAction(requested, switchView.input);
         }
       });
-      if (separateActions) {
+      if (separateActions || switchOnly) {
         switchView.element.classList.add('dashboard-tile-switch');
-        tile.append(openButton, switchView.element);
+        if (openButton) tile.appendChild(openButton);
+        tile.appendChild(switchView.element);
       }
       const view = { label, value, options: currentOptions, iconKind: '', update: (nextLabel, nextValue, nextOptions) => {
         currentOptions = nextOptions || {};
@@ -9622,7 +11131,8 @@
         }
         group.entries.push(entry);
       });
-      if (sondeSlots.length && !groups.some((group) => String(group.domainKey).toLowerCase() === 'sondes')) {
+      if ((sondeSlots.length || opts.domainKey === 'sondes') &&
+          !groups.some((group) => String(group.domainKey).toLowerCase() === 'sondes')) {
         groups.push({ name: formatRuntimeDomainLabel('sondes'), domainKey: 'sondes', groupKey: 'Sondes', entries: [] });
       }
       if (alarmSlots.length && !groups.some((group) => String(group.domainKey).toLowerCase() === 'alarm')) {
@@ -9649,7 +11159,8 @@
           openLabel: managementConfig.buttonText
         } : {};
         const groupDisplayOptions = {
-          ...management,
+          ...(isPoolEquipmentGroup ? {} : management),
+          switchOnly: isPoolEquipmentGroup,
           displayLabelResolver: (entry) => runtimeMeasureDisplayLabel(entry),
           booleanTexts: isPoolEquipmentGroup
             ? {
@@ -9667,6 +11178,18 @@
         card.appendChild(buildDashboardMeasureCardHeader(group.domainKey, group.name));
 
         if (isPoolSondesGroup) {
+          const actionFooter = document.createElement('div');
+          actionFooter.className = 'runtime-card-actions';
+          const manageButton = document.createElement('button');
+          manageButton.type = 'button';
+          manageButton.className = 'secondary runtime-action-dialog-trigger';
+          manageButton.textContent = tr('dashboard.action.manage', 'Gérer');
+          manageButton.setAttribute('aria-haspopup', 'dialog');
+          manageButton.addEventListener('click', () => {
+            runAsyncTaskSafely(() => openWebSondeManagementDialog(manageButton));
+          });
+          actionFooter.appendChild(manageButton);
+          card.querySelector('.dashboard-measure-card-head').appendChild(actionFooter);
           card.appendChild(buildPoolSondeSlotsGrid(sondeSlots));
           fragment.appendChild(card);
           return;
@@ -9777,6 +11300,25 @@
 
     function renderMeasureDomainTabs() {
       if (!poolMeasuresDomains) return;
+      const tabs = Array.from(poolMeasuresDomains.children);
+      if (tabs.length === runtimeMeasureDomainKeys.length &&
+          tabs.every((tab, index) => tab.dataset.domain === runtimeMeasureDomainKeys[index])) {
+        runtimeMeasureDomainKeys.forEach((domainKey, index) => {
+          const tab = tabs[index];
+          const selected = domainKey === selectedMobileMeasureDomain;
+          const state = poolMeasureDomainState[domainKey];
+          tab.classList.toggle('is-selected', selected);
+          tab.classList.toggle('is-loading', !!state.loading);
+          tab.setAttribute('aria-selected', selected ? 'true' : 'false');
+          tab.tabIndex = selected ? 0 : -1;
+          const shortText = formatRuntimeDomainTabLabel(domainKey);
+          if (tab.textContent !== shortText) tab.textContent = shortText;
+          const fullText = formatRuntimeDomainLabel(domainKey);
+          if (tab.title !== fullText) tab.title = fullText;
+          if (tab.getAttribute('aria-label') !== fullText) tab.setAttribute('aria-label', fullText);
+        });
+        return;
+      }
       poolMeasuresDomains.innerHTML = '';
       runtimeMeasureDomainKeys.forEach((domainKey, index) => {
         const state = poolMeasureDomainState[domainKey];
@@ -9819,7 +11361,12 @@
       if (!cleanDomain) return;
       selectedMobileMeasureDomain = cleanDomain;
       renderMeasureDomainTabs();
-      renderPoolMeasuresGrid();
+      Object.entries(dashboardDomainContainers()).forEach(([containerDomain, container]) => {
+        if (!container) return;
+        Array.from(container.children).forEach((card) => {
+          card.classList.toggle('is-mobile-selected', containerDomain === cleanDomain);
+        });
+      });
     }
 
     function poolMeasureDomainHasRenderableData(domainKey, state) {
@@ -9880,7 +11427,7 @@
         fragment.appendChild(card);
         return fragment;
       }
-      if (!state.entries.length && !hasRenderableData) {
+      if (!state.entries.length && !hasRenderableData && domainKey !== 'sondes') {
         const card = document.createElement('div');
         card.className = 'status-card';
         decorateDashboardMeasureCard(card, domainKey);
@@ -9897,6 +11444,7 @@
         return fragment;
       }
       fragment.appendChild(buildPoolMeasureCards(state.entries, state.values, {
+        domainKey: domainKey,
         sondeSlots: state.sondeSlots,
         alarmSlots: state.alarmSlots
       }));
@@ -9952,13 +11500,16 @@
       return card;
     }
 
-    function renderPoolMeasuresGrid() {
+    function renderPoolMeasuresGrid(changedDomain) {
+      // Only repaint the domain whose runtime snapshot changed. Full redraws
+      // remain available for locale/theme changes and explicit UI updates.
+      const domain = normalizeRuntimeMeasureDomainKey(changedDomain);
       Object.entries(dashboardDomainContainers()).forEach(([domainKey, container]) => {
-        if (!container) return;
+        if (!container || (domain && domainKey !== domain)) return;
         reconcileDashboardMeasureCards(container, buildDashboardDomainFragment(domainKey));
       });
-      renderDashboardGauges();
-      renderDashboardModeControl();
+      if (!domain || domain === 'sondes') renderDashboardGauges();
+      if (!domain || domain === 'mode') renderDashboardModeControl();
     }
 
     // The header and ConfigStore select share one atomic operating-mode value.
@@ -10012,6 +11563,7 @@
 
       const wrap = document.createElement('div');
       wrap.className = 'dash-gauge-wrap';
+      wrap.dataset.gaugeKey = slot.key;
       if (!slot.available) wrap.classList.add('is-unavailable');
 
       const ring = document.createElement('div');
@@ -10080,93 +11632,174 @@
       };
     }
 
+
+    // Four stable gauge nodes: change values, ranges and availability directly.
+    function updateDashboardGaugeNode(wrap, slot) {
+      const ring = wrap.querySelector('.dash-gauge');
+      const value = wrap.querySelector('.dash-gauge-val');
+      const inner = wrap.querySelector('.dash-gauge-in');
+      const name = wrap.querySelector('.dash-gauge-name');
+      if (!ring || !value || !inner || !name) return false;
+      const parts = splitPoolSondeValue(slot);
+      const numeric = Number(String(parts.value).replace(',', '.'));
+      const hasRange = Number.isFinite(slot.rangeMin) && Number.isFinite(slot.rangeMax) &&
+        slot.rangeMax > slot.rangeMin;
+      let deg = 0;
+      if (hasRange && Number.isFinite(numeric)) {
+        const ratio = Math.max(0, Math.min(1, (numeric - slot.rangeMin) / (slot.rangeMax - slot.rangeMin)));
+        deg = Math.round(ratio * 270);
+      }
+      const degrees = deg + 'deg';
+      if (ring.style.getPropertyValue('--dash-gauge-deg') !== degrees) {
+        ring.style.setProperty('--dash-gauge-deg', degrees);
+      }
+      wrap.classList.toggle('is-unavailable', !slot.available);
+      if (value.textContent !== parts.value) value.textContent = parts.value;
+      const oldUnit = inner.querySelector('.dash-gauge-unit');
+      if (parts.unit) {
+        if (oldUnit) {
+          if (oldUnit.textContent !== parts.unit) oldUnit.textContent = parts.unit;
+        } else {
+          const unit = document.createElement('span');
+          unit.className = 'dash-gauge-unit';
+          unit.textContent = parts.unit;
+          inner.appendChild(unit);
+        }
+      } else if (oldUnit) {
+        oldUnit.remove();
+      }
+      const nextName = String(slot.label || '').trim();
+      if (name.textContent !== nextName) name.textContent = nextName;
+      return true;
+    }
+
     function renderDashboardGauges() {
       if (!dashGauges) return;
       const state = poolMeasureDomainState.sondes;
-      dashGauges.replaceChildren();
-      dashboardGaugeDefs.forEach((def) => {
-        dashGauges.appendChild(buildDashboardGauge(resolveDashboardGauge(def, state), def.accent));
+      dashboardGaugeDefs.forEach((def, index) => {
+        const slot = resolveDashboardGauge(def, state);
+        const previous = dashGauges.children[index];
+        if (previous && previous.dataset.gaugeKey === def.key &&
+            updateDashboardGaugeNode(previous, slot)) return;
+        const gauge = buildDashboardGauge(slot, def.accent);
+        if (previous) dashGauges.replaceChild(gauge, previous);
+        else dashGauges.appendChild(gauge);
       });
+      while (dashGauges.children.length > dashboardGaugeDefs.length) {
+        dashGauges.lastElementChild.remove();
+      }
       dashGauges.hidden = false;
     }
 
-    function refreshPoolMeasuresView() {
+    function refreshPoolMeasuresView(changedDomain) {
       renderMeasureDomainTabs();
-      renderPoolMeasuresGrid();
+      renderPoolMeasuresGrid(changedDomain);
+    }
+
+    // Each dashboard refresh needs a fresh catalog, but simultaneous domains
+    // must share that single network read (not four identical requests).
+    async function loadDashboardValueCatalog() {
+      if (dashboardValueCatalogPromise) return dashboardValueCatalogPromise;
+      const promise = (async () => {
+        let lastError;
+        for (const delay of [0, 250, 600]) {
+          if (delay) await waitMs(delay);
+          try {
+            return await loadDataValueCatalog();
+          } catch (err) {
+            lastError = err;
+          }
+        }
+        throw lastError;
+      })();
+      dashboardValueCatalogPromise = promise;
+      try {
+        return await promise;
+      } finally {
+        if (dashboardValueCatalogPromise === promise) dashboardValueCatalogPromise = null;
+      }
     }
 
     async function loadPoolMeasureDomain(domainKey, forceRefresh) {
       const cleanDomain = normalizeRuntimeMeasureDomainKey(domainKey);
       if (!cleanDomain) return;
       const state = poolMeasureDomainState[cleanDomain];
-      const hadRenderableData = poolMeasureDomainHasRenderableData(cleanDomain, state);
-      const requestSeq = state.requestSeq + 1;
-      state.requestSeq = requestSeq;
-      state.loading = true;
-      state.error = '';
-      if (hadRenderableData) {
-        renderMeasureDomainTabs();
-      } else {
-        refreshPoolMeasuresView();
-      }
-
-      try {
-        await loadDataValueCatalog();
-        const allEntries = await runtimeMeasureEntriesForDomain(cleanDomain, !!forceRefresh);
-        const entries = cleanDomain === 'sondes'
-          ? allEntries.filter((entry) => !isPoolDashboardGroupEntry(entry))
-          : allEntries;
-        const gaugeEntries = cleanDomain === 'sondes'
-          ? allEntries.filter((entry) => dashboardGaugeDefs.some((def) => def.key === entry.key))
-          : [];
-        const ids = entries.map((entry) => Number(entry.id)).filter((id) => Number.isFinite(id));
-        // Keep the normal domain query within its existing size limit; the
-        // four fixed hero sensors use an independent small runtime request.
-        const [values, gaugeValues] = await Promise.all([
-          ids.length ? fetchRuntimeValues(ids) : Promise.resolve([]),
-          cleanDomain === 'sondes'
-            ? fetchRuntimeValues(dashboardGaugeDefs.map((def) => def.id)).catch(() => [])
-            : Promise.resolve([])
-        ]);
-        const sondeSlots = cleanDomain === 'sondes'
-          ? enrichPoolSondeSlotsWithRanges(await fetchPoolSondeSlots().catch(() => []), allEntries)
-          : [];
-        const alarmSlots = cleanDomain === 'alarm'
-          ? await fetchPoolAlarmSlots()
-          : [];
-        if (state.requestSeq !== requestSeq) return;
-        state.entries = entries;
-        state.gaugeEntries = gaugeEntries;
-        state.values = values;
-        state.gaugeValues = gaugeValues;
-        state.sondeSlots = sondeSlots;
-        state.alarmSlots = alarmSlots;
+      if (!forceRefresh && state.loadPromise) return state.loadPromise;
+      const task = (async () => {
+        const hadRenderableData = poolMeasureDomainHasRenderableData(cleanDomain, state);
+        const requestSeq = state.requestSeq + 1;
+        state.requestSeq = requestSeq;
+        state.loading = true;
         state.error = '';
-        if (cleanDomain === 'alarm' && poolConfigModulesCache) {
-          poolConfigRenderHero(poolConfigModulesCache, alarmSlots);
+        if (hadRenderableData) {
+          renderMeasureDomainTabs();
+        } else {
+          refreshPoolMeasuresView(cleanDomain);
         }
-      } catch (err) {
-        if (state.requestSeq !== requestSeq) return;
-        if (!hadRenderableData) {
-          state.entries = [];
-          state.gaugeEntries = [];
-          state.values = [];
-          state.gaugeValues = [];
-          state.sondeSlots = [];
-          state.alarmSlots = [];
+
+        try {
+          await loadDashboardValueCatalog();
+          const allEntries = await runtimeMeasureEntriesForDomain(cleanDomain, !!forceRefresh);
+          const entries = cleanDomain === 'sondes'
+            ? allEntries.filter((entry) => !isPoolDashboardGroupEntry(entry))
+            : allEntries;
+          const gaugeEntries = cleanDomain === 'sondes'
+            ? allEntries.filter((entry) => dashboardGaugeDefs.some((def) => def.key === entry.key))
+            : [];
+          const ids = entries.map((entry) => Number(entry.id)).filter((id) => Number.isFinite(id));
+          // Keep the normal domain query within its existing size limit; the
+          // four fixed hero sensors use an independent small runtime request.
+          const [values, gaugeValues] = await Promise.all([
+            ids.length ? fetchRuntimeValues(ids) : Promise.resolve([]),
+            cleanDomain === 'sondes'
+              ? fetchRuntimeValues(dashboardGaugeDefs.map((def) => def.id)).catch(() => [])
+              : Promise.resolve([])
+          ]);
+          const sondeSlots = cleanDomain === 'sondes'
+            ? enrichPoolSondeSlotsWithRanges(await fetchPoolSondeSlots().catch(() => []), allEntries)
+            : [];
+          const alarmSlots = cleanDomain === 'alarm'
+            ? await fetchPoolAlarmSlots()
+            : [];
+          if (state.requestSeq !== requestSeq) return;
+          state.entries = entries;
+          state.gaugeEntries = gaugeEntries;
+          state.values = values;
+          state.gaugeValues = gaugeValues;
+          state.sondeSlots = sondeSlots;
+          state.alarmSlots = alarmSlots;
+          state.error = '';
+          if (cleanDomain === 'alarm' && poolConfigModulesCache) {
+            poolConfigRenderHero(poolConfigModulesCache, alarmSlots);
+          }
+        } catch (err) {
+          if (state.requestSeq !== requestSeq) return;
+          if (!hadRenderableData) {
+            state.entries = [];
+            state.gaugeEntries = [];
+            state.values = [];
+            state.gaugeValues = [];
+            state.sondeSlots = [];
+            state.alarmSlots = [];
+          }
+          state.error = 'Chargement ' + formatRuntimeDomainLabel(cleanDomain) + ' echoue: ' + err;
+        } finally {
+          if (state.requestSeq === requestSeq) {
+            state.loading = false;
+          }
+          refreshPoolMeasuresView(cleanDomain);
         }
-        state.error = 'Chargement ' + formatRuntimeDomainLabel(cleanDomain) + ' echoue: ' + err;
+      })();
+      state.loadPromise = task;
+      try {
+        return await task;
       } finally {
-        if (state.requestSeq === requestSeq) {
-          state.loading = false;
-        }
-        refreshPoolMeasuresView();
+        if (state.loadPromise === task) state.loadPromise = null;
       }
     }
 
     async function refreshDashboardMeasureDomains(forceRefresh) {
       if (forceRefresh) invalidatePoolDashboardSlots();
-      await loadDataValueCatalog().catch(() => {});
       await Promise.allSettled(
         dashboardMeasureDomainKeys().map((domainKey) => loadPoolMeasureDomain(domainKey, !!forceRefresh))
       );
@@ -10351,9 +11984,14 @@
       const modules = poolConfigModuleDefs.map((def) => def.module)
         .concat(poolDisinfectionModeDefs.map((def) => def.module));
       await ensureCfgDocsForModule('');
-      for (const moduleName of modules) {
-        await ensureCfgDocsForModule(moduleName).catch(() => {});
-      }
+      // Documentation is static for this SPIFFS release; keep the same set of
+      // modules but resolve two in parallel rather than eleven serially.
+      const workers = Math.min(2, modules.length);
+      await Promise.all(Array.from({ length: workers }, async (_, worker) => {
+        for (let index = worker; index < modules.length; index += workers) {
+          await ensureCfgDocsForModule(modules[index]).catch(() => {});
+        }
+      }));
     }
 
     function poolConfigHeroSummary(modules, start, stop) {
@@ -10411,15 +12049,23 @@
       const start = poolConfigFormatHour(startValue);
       const stop = poolConfigFormatHour(stopValue);
       if (poolHeroState) {
+        const status = alarms.length ? 'alert' : 'ok';
+        const wantedBadgeClass = 'dash-state-badge is-' + status;
         poolHeroState.className = 'pool-hero-state ' + (alarms.length ? 'is-alert' : 'is-ok');
         poolHeroState.removeAttribute('aria-busy');
-        poolHeroState.innerHTML = '';
-        poolHeroState.appendChild(buildDashboardStateBadge(alarms.length ? 'alert' : 'ok'));
-        const label = document.createElement('span');
-        label.textContent = alarms.length
+        const badge = poolHeroState.firstElementChild;
+        const label = poolHeroState.lastElementChild;
+        if (!badge || badge.className !== wantedBadgeClass || !label || label === badge ||
+            label.tagName !== 'SPAN') {
+          poolHeroState.replaceChildren(buildDashboardStateBadge(status));
+          poolHeroState.appendChild(document.createElement('span'));
+        }
+        const nextLabel = alarms.length
           ? tr('pool.state.alarmNamed', 'Alarme - {alarm}').replace('{alarm}', alarms[0].label)
           : tr('pool.state.normalStatus', 'État normal');
-        poolHeroState.appendChild(label);
+        if (poolHeroState.lastElementChild.textContent !== nextLabel) {
+          poolHeroState.lastElementChild.textContent = nextLabel;
+        }
       }
       if (poolConfigSummary) {
         poolConfigSummary.classList.remove('is-loading');
@@ -10851,11 +12497,18 @@
         await poolConfigEnsureDocs().catch(() => {});
         const modules = {};
         const allDefs = poolConfigModuleDefs.concat(poolDisinfectionModeDefs);
-        for (const def of allDefs) {
-          const payload = await poolConfigFetchModule(def.module);
-          if (reqSeq !== poolConfigReqSeq) return;
-          modules[payload.module] = payload.data;
-        }
+        // Read independent ConfigStore modules with at most two workers, never
+        // dropping a module. This reduces first-paint time without flooding the ESP32.
+        const workers = Math.min(2, allDefs.length);
+        await Promise.all(Array.from({ length: workers }, async (_, worker) => {
+          for (let index = worker; index < allDefs.length; index += workers) {
+            if (reqSeq !== poolConfigReqSeq) return;
+            const payload = await poolConfigFetchModule(allDefs[index].module);
+            if (reqSeq !== poolConfigReqSeq) return;
+            modules[payload.module] = payload.data;
+          }
+        }));
+        if (reqSeq !== poolConfigReqSeq) return;
         const alarmSlots = await fetchPoolAlarmSlots();
         if (reqSeq !== poolConfigReqSeq) return;
         poolConfigModulesCache = modules;
@@ -11022,13 +12675,75 @@
       ]);
     }
 
+    // Only check automatically when opening the Updates page, and only if
+    // an HTTP release host is actually configured. Never start a manifest
+    // check while a Flow.io, Remote Display or Nextion OTA is in progress.
+    // All status reads below are local to the Waveshare ESP32-S3: there is
+    // no extra traffic to the remote ESP32 during its firmware/TFT transfer.
+    function upgradeAutoCheckIsIdle(status) {
+      if (!status || status.ok !== true || status.busy !== false ||
+          status.pending === true ||
+          !['idle', 'done', 'error'].includes(String(status.state || ''))) {
+        return false;
+      }
+      const session = readUpgradeUiSession();
+      if (session && (session.awaitingReconnect ||
+          !['idle', 'done', 'error'].includes(String(session.phase || 'idle')))) {
+        return false;
+      }
+      if (remoteOtaMonitor && !remoteOtaMonitor.finished) return false;
+      return !upgradeCheckPromise;
+    }
+
+    async function autoCheckFirmwareUpdatesOnPageOpen(status, visitId) {
+      const stillOnPage = () => visitId === upgradePageVisitId &&
+        !document.hidden && getActivePageId() === 'page-system';
+      if (!stillOnPage() || !upgradeAutoCheckIsIdle(status)) return;
+      try {
+        // The user can leave update_host empty to disable all automatic
+        // checks. update_path may legitimately be empty (server root).
+        const config = await fetchOkJson('/api/fwupdate/config',
+          { cache: 'no-store' }, 'configuration OTA indisponible');
+        const host = String(config && config.update_host || '').trim();
+        if (!config || config.ok !== true || !host ||
+            /^https?:\/\/$/i.test(host) || !stillOnPage()) return;
+
+        // Both workers have lightweight status snapshots on Flow.io itself.
+        // Do not probe/poll the Remote Display across the network.
+        const workers = await Promise.all([
+          fetchOkJson('/api/upgrade/remote-legacy/status', { cache: 'no-store' },
+            'état OTA Remote Display indisponible'),
+          fetchOkJson('/api/upgrade/remote-nextion/status', { cache: 'no-store' },
+            'état OTA Nextion distant indisponible')
+        ]);
+        if (!stillOnPage() || workers.some((worker) => {
+          const phase = String(worker && (worker.stage || worker.phase) || '');
+          return !worker || worker.ok !== true ||
+            !['idle', 'done', 'error'].includes(phase);
+        })) return;
+
+        // A firmware OTA may have started while config was being read.
+        // Confirm admission a final time before the existing POST /check.
+        const latest = await fetchOkJson('/api/fwupdate/status',
+          { cache: 'no-store' }, 'état OTA indisponible');
+        if (stillOnPage() && upgradeAutoCheckIsIdle(latest)) {
+          await checkFirmwareUpdates(); // exactly the same flow as manual click
+        }
+      } catch (_) {
+        // This is optional on-entry work: keep any existing catalog and
+        // the manual "Vérifier les mises à jour" action usable.
+      }
+    }
+
     async function onUpgradePageShown() {
+      const visitId = ++upgradePageVisitId;
       renderUpgradeJourney(readUpgradeUiSession() || { phase: 'idle', target: '', detail: tr('updates.none', 'Aucune opération en cours.') });
       renderUpgradeCatalog();
       resumeUpgradeReconnectFlow();
       await loadWebMeta().catch(() => {});
-      await refreshUpgradeStatus();
+      const status = await refreshUpgradeStatus();
       startUpgradeStatusPolling();
+      await autoCheckFirmwareUpdatesOnPageOpen(status, visitId);
     }
 
     function calibrationNormalizeSensorKey(rawKey) {
@@ -11837,34 +13552,69 @@
       return null;
     }
 
+    // Avoid flooding the ESP32 web server when a large IO subtree is expanded.
+    async function acquireCfgTreeNameReadSlot() {
+      if (cfgTreeNameActiveReads < cfgTreeNameMaxConcurrentReads) {
+        cfgTreeNameActiveReads += 1;
+        return;
+      }
+      await new Promise((resolve) => cfgTreeNameWaiters.push(resolve));
+    }
+
+    function releaseCfgTreeNameReadSlot() {
+      const next = cfgTreeNameWaiters.shift();
+      if (next) next(); // Transfer the occupied slot to the next reader.
+      else cfgTreeNameActiveReads = Math.max(0, cfgTreeNameActiveReads - 1);
+    }
+
     async function fetchCfgTreeNodeTextName(pathValue) {
       const cleanPath = nettoyerNomFlowCfg(pathValue);
       const info = cfgTreeNodeRefInfo(cleanPath);
       if (!info || info.type !== 'io') return;
-      const existing = cfgTreeNodeTextNames[cleanPath];
-      if (typeof existing !== 'undefined') return;
+      if (typeof cfgTreeNodeTextNames[cleanPath] !== 'undefined') return;
       if (cfgTreeNodeTextNamePending.has(cleanPath)) return;
 
       cfgTreeNodeTextNamePending.add(cleanPath);
+      const generation = cfgTreeNameGeneration;
+      await acquireCfgTreeNameReadSlot();
       try {
+        // Ignore queued or in-flight results from before a configuration update.
+        if (generation !== cfgTreeNameGeneration) return;
         const storePath = cfgStorePathFromDisplayPath(cleanPath) || info.modulePath;
         if (!storePath) return;
         const url = '/api/flowcfg/module?name=' + encodeURIComponent(storePath);
         const res = await fetchWithBusyRetry(url, { cache: 'no-store' });
         const data = await res.json().catch(() => null);
+        if (generation !== cfgTreeNameGeneration) return;
         if (!res.ok || !data || data.ok !== true || typeof data.data !== 'object') {
           cfgTreeNodeTextNames[cleanPath] = '';
           return;
         }
         const raw = data.data[info.nameKey];
-        const textName = (typeof raw === 'string') ? raw.trim() : '';
-        cfgTreeNodeTextNames[cleanPath] = textName;
+        cfgTreeNodeTextNames[cleanPath] = (typeof raw === 'string') ? raw.trim() : '';
       } catch (err) {
-        cfgTreeNodeTextNames[cleanPath] = '';
+        if (generation === cfgTreeNameGeneration) cfgTreeNodeTextNames[cleanPath] = '';
       } finally {
-        cfgTreeNodeTextNamePending.delete(cleanPath);
-        renderFlowCfgTree();
+        releaseCfgTreeNameReadSlot();
+        if (generation === cfgTreeNameGeneration) {
+          cfgTreeNodeTextNamePending.delete(cleanPath);
+          updateCfgTreeVisibleNodeLabel(cleanPath);
+        }
       }
+    }
+
+    function updateCfgTreeVisibleNodeLabel(pathValue) {
+      const current = cfgTreeVisibleNameLabels.get(pathValue);
+      if (!current) return; // Hidden / collapsed: cached label applies on expansion.
+      const cached = cfgTreeNodeTextNames[pathValue];
+      if (typeof cached === 'undefined') return;
+      const info = cfgTreeNodeRefInfo(pathValue);
+      if (!info) return;
+      const label = typeof cached === 'string' && cached.length > 0
+        ? (info.ref + ' [' + cached + ']') : info.ref;
+      current.label.textContent = label;
+      current.toggle.setAttribute('aria-label',
+        current.toggle.disabled ? (label + ' sans sous-branche') : ('Afficher ' + label));
     }
 
     function cfgTreeDecoratedNodeLabel(pathValue, baseLabel) {
@@ -11884,6 +13634,7 @@
     }
 
     function clearCfgTreeNodeTextNameCache() {
+      cfgTreeNameGeneration += 1;
       cfgTreeNodeTextNames = {};
       cfgTreeNodeTextNamePending = new Set();
     }
@@ -12022,6 +13773,12 @@
       flowCfgPathLabel.textContent = cleanPath ? (sourceLabel + ' / ' + flowCfgTitreDepuisChemin(cleanPath)) : sourceLabel;
       flowCfgPathLabel.setAttribute('aria-label', cleanPath ? (tr('config.branch', 'Branche') + ' ' + cleanPath) : sourceLabel);
       flowCfgApplyBtn.textContent = tr('config.apply', 'Appliquer');
+      if (flowCfgResetBtn) {
+        const pathToCheck = String(cfgStorePathFromDisplayPath(cleanPath) || cleanPath);
+        flowCfgResetBtn.hidden =
+          !/^io\/input\/(?:a(?:0[0-9]|1[0-9]|2[0-3])|i(?:0[0-9]|1[0-5]))$/i.test(pathToCheck) &&
+          !/^io\/input\/(?:analog\/a(?:0[0-9]|1[0-9]|2[0-3])|digital\/i(?:0[0-9]|1[0-5]))$/i.test(cleanPath);
+      }
 
       if (!cleanPath) {
         flowCfgPathMeta.textContent = childCount > 0
@@ -12098,6 +13855,9 @@
       const nodeLabel = document.createElement('span');
       nodeLabel.className = 'cfg-tree-node-label';
       nodeLabel.textContent = label;
+      if (cfgTreeNodeRefInfo(cleanPath)) {
+        cfgTreeVisibleNameLabels.set(cleanPath, { label: nodeLabel, toggle: toggle });
+      }
       nodeBtn.appendChild(nodeLabel);
       row.appendChild(nodeBtn);
       item.appendChild(row);
@@ -12168,6 +13928,7 @@
 
     function renderFlowCfgTree() {
       const savedScrollTop = flowCfgTree.scrollTop;
+      cfgTreeVisibleNameLabels.clear();
       flowCfgTree.innerHTML = '';
       const children = cfgFilteredChildren('');
 
@@ -12181,6 +13942,7 @@
 
     function renderFlowCfgTreeSkeleton() {
       const savedScrollTop = flowCfgTree.scrollTop;
+      cfgTreeVisibleNameLabels.clear();
       flowCfgTree.innerHTML = '';
       const skeleton = document.createElement('div');
       skeleton.className = 'cfg-tree-skeleton';
@@ -12315,6 +14077,7 @@
       }
       if (loadTree || loadDetail) {
         flowCfgRefreshBtn.disabled = true;
+        if (flowCfgResetBtn) flowCfgResetBtn.disabled = true;
       }
       if (statusText) {
         flowCfgStatus.textContent = statusText;
@@ -12340,6 +14103,7 @@
       }
       if (flowCfgTreeLoadingDepth === 0 && flowCfgDetailLoadingDepth === 0) {
         flowCfgRefreshBtn.disabled = false;
+        if (flowCfgResetBtn) flowCfgResetBtn.disabled = false;
       }
     }
 
@@ -12571,6 +14335,7 @@
         cfgDocSources = [];
         cfgTreeAliases = [];
         cfgTreeVirtualBranches = [];
+        cfgTreeHiddenBranches = [];
       }
     }
 
@@ -12586,12 +14351,19 @@
     function chargerCfgTreeMetaDepuisDocs() {
       const aliases = [];
       const virtualBranches = [];
+      const hiddenBranches = new Set();
       const seenAliasKeys = new Set();
       const seenBranchKeys = new Set();
 
       for (const src of cfgDocSources) {
         const normalized = normalizeDocSource(src);
         if (!normalized || !normalized.meta) continue;
+        const hidden = Array.isArray(normalized.meta.cfg_tree_hidden_branches)
+          ? normalized.meta.cfg_tree_hidden_branches : [];
+        hidden.forEach((value) => {
+          const path = nettoyerNomFlowCfg(value);
+          if (path) hiddenBranches.add(path);
+        });
 
         const aliasEntries = Array.isArray(normalized.meta.cfg_tree_aliases)
           ? normalized.meta.cfg_tree_aliases
@@ -12622,6 +14394,7 @@
 
       cfgTreeAliases = aliases;
       cfgTreeVirtualBranches = virtualBranches;
+      cfgTreeHiddenBranches = Array.from(hiddenBranches);
     }
 
     function resolveEnumOptions(enumSetName, sources) {
@@ -14170,12 +15943,55 @@
       }
     }
 
+    function dynamicNextionMotionInputOptions(enumOptions) {
+      // ConfigStore's motion_io_id is a stable IoId (i00=64, i07=71).
+      // Show the actual configured digital input name, not a raw module path.
+      return enumOptions.map((entry) => {
+        if (!entry || typeof entry !== 'object') return entry;
+        const ioId = Number(entry.value);
+        if (!Number.isInteger(ioId) || ioId < 64 || ioId >= 80) return entry;
+        const ref = 'i' + String(ioId - 64).padStart(2, '0');
+        const name = String(nextionMotionInputNames.get(ioId) ||
+          cfgTreeNodeTextNames['io/input/' + ref] || '').trim();
+        if (!name || name.toLowerCase() === ref) return entry;
+        // Keeping iXX in the visible label avoids ambiguity if two inputs
+        // have the same friendly name. option.value remains unchanged.
+        return Object.assign({}, entry, { label: name + ' (' + ref + ')' });
+      });
+    }
+
+    async function loadNextionMotionInputNames() {
+      nextionMotionInputNames.clear();
+      try {
+        // One already-supported topology request instead of 16 ConfigStore
+        // module reads. The topology exposes the same configured IO names.
+        const topology = await fetchIoTopology(true);
+        const slots = Array.isArray(topology && topology.io_slots) ? topology.io_slots : [];
+        slots.forEach((slot) => {
+          const ioId = Number(slot && slot.io_id);
+          const index = Number(slot && slot.io_slot_index);
+          if (!Number.isInteger(ioId) || !Number.isInteger(index) ||
+              index < 0 || index >= 16 || ioId !== 64 + index ||
+              String(slot.kind || '').toLowerCase() !== 'digital_in') return;
+          const name = String(slot.config_name || '').trim();
+          if (name) nextionMotionInputNames.set(ioId, name);
+        });
+      } catch (error) {
+        // A temporary topology outage must not prevent editing Nextion
+        // settings: retain the existing safe numeric enum labels.
+      }
+    }
+
     function configEnumOptionsForField(moduleName, key, doc) {
       if (/^network\/modbus-tcp\/(?:502|503|504)$/.test(String(moduleName || '').toLowerCase()) &&
           key === 'device_id' && Array.isArray(modbusDeviceOptions) &&
           modbusDeviceOptions.length > 0) return modbusDeviceOptions;
       const options = (doc && Array.isArray(doc._enumOptions)) ? doc._enumOptions : null;
       if (!options) return null;
+      if (String(moduleName || '').toLowerCase() === 'hmi/nextion' && key === 'motion_io_id' &&
+          String(doc.enum_set || '') === 'flowio_logical_input_digital') {
+        return dynamicNextionMotionInputOptions(options);
+      }
       if (isWaveshareProfile() && isPoolLogicDeviceSlotField(moduleName, key, doc)) {
         return dynamicPoolLogicDeviceSlotOptions(options);
       }
@@ -14787,6 +16603,11 @@
     }
 
     function isConfigPathHidden(pathValue) {
+      // Same metadata is used by the Nextion generator.
+      const displayPath = nettoyerNomFlowCfg(pathValue);
+      const storePath = String(cfgStorePathFromDisplayPath(displayPath) || '');
+      if (cfgTreeHiddenBranches.some((hidden) =>
+        [displayPath, storePath].some((path) => cfgPathHasPrefix(path, hidden)))) return true;
       const meta = configPathMeta(pathValue);
       return !!(meta && meta.hidden === true);
     }
@@ -14906,7 +16727,7 @@
       if (locked) {
         closeAnchoredPopover();
       }
-      const nodes = page.querySelectorAll('.cfg-tree button,.control-fields input,.control-fields select,.control-fields textarea,.dependency-mask-trigger,.control-field-apply,.ha-discovery-refresh,#flowCfgApply,#flowCfgRefresh');
+      const nodes = page.querySelectorAll('.cfg-tree button,.control-fields input,.control-fields select,.control-fields textarea,.dependency-mask-trigger,.control-field-apply,.ha-discovery-refresh,#flowCfgApply,#flowCfgRefresh,#flowCfgReset');
       nodes.forEach((node) => {
         if (!node) return;
         if (locked) {
@@ -15368,7 +17189,15 @@
         const valueWrap = document.createElement('div');
         valueWrap.className = 'control-value-wrap';
 
-        if (doc && doc.widget === 'action' && doc.action) {
+        // This is a live status, not a configurable value. Display text only,
+        // with no input, dirty tracking, or per-field Apply control.
+        if (moduleName === 'hmi/nextion' && key === 'transport') {
+          const status = document.createElement('span');
+          status.className = 'control-value-readonly';
+          status.textContent = String(value == null ? 'none' : value);
+          status.setAttribute('aria-readonly', 'true');
+          valueWrap.appendChild(status);
+        } else if (doc && doc.widget === 'action' && doc.action) {
           valueWrap.appendChild(buildConfigAction(doc));
         } else if (doc && doc.widget === 'pool-driver') {
           const editor = buildPoolDriverEditor(value);
@@ -15884,6 +17713,9 @@
         }
         if (isWaveshareProfile() && m === 'poollogic/devices') {
           await loadPoolLogicDeviceSlotLabels(true);
+        }
+        if (m === 'hmi/nextion') {
+          await loadNextionMotionInputNames();
         }
         flowCfgCurrentModule = m;
         flowCfgCurrentData = data.data;
@@ -16798,8 +18630,62 @@
       });
     }
 
+    async function resetFlowCfgInput() {
+      // Parse the visible leaf directly: do not depend on asynchronously
+      // loaded aliases. Native confirmation runs synchronously on the click.
+      const display = nettoyerNomFlowCfg(currentCfgTreePath());
+      const match = display.match(/^io\/input\/(?:analog\/)?a(0[0-9]|1[0-9]|2[0-3])$/i) ||
+                    display.match(/^io\/input\/(?:digital\/)?i(0[0-9]|1[0-5])$/i);
+      if (!match) {
+        if (flowCfgStatus) flowCfgStatus.textContent =
+          'Reset impossible : sélectionnez une entrée analogique ou digitale.';
+        return;
+      }
+      const isAnalog = /(?:^|\/)a\d{2}$/i.test(display);
+      const slot = Number(match[1]);
+      const label = (isAnalog ? 'a' : 'i') + match[1];
+      if (flowCfgLocalApplyBusyDepth > 0) {
+        if (flowCfgStatus) flowCfgStatus.textContent =
+          'Une application de configuration est déjà en cours.';
+        return;
+      }
+      if (!window.confirm('Restaurer les valeurs d\'usine de ' + label +
+                          ' ? Les réglages personnalisés de cette entrée seront remplacés.')) return;
+      const moduleName = 'io/input/' + label;
+      setFlowCfgLocalApplyBusy(true, 'Réinitialisation de ' + label + '...');
+      try {
+        const body = new URLSearchParams();
+        body.set('slot', String(slot));
+        const response = await fetchWithBusyRetry('/api/flowcfg/' +
+          (isAnalog ? 'analog' : 'digital') + '/reset', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+          body: body.toString()
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok || payload.ok !== true) {
+          const code = payload && payload.err && payload.err.code;
+          throw new Error(code || 'Reset refusé (HTTP ' + response.status + ')');
+        }
+        clearCfgTreeNodeTextNameCache();
+        await chargerFlowCfgModule(moduleName);
+        renderFlowCfgTree();
+        if (flowCfgStatus) flowCfgStatus.textContent =
+          label + ' : valeurs d\'usine restaurées.';
+      } catch (error) {
+        if (flowCfgStatus) flowCfgStatus.textContent =
+          'Reset de ' + label + ' échoué : ' + String(error);
+      } finally {
+        setFlowCfgLocalApplyBusy(false);
+      }
+    }
+
     function initConfigBindings() {
       bindClickAction(flowCfgRefreshBtn, () => ensureFlowCfgLoaded(true));
+      // Do not defer the native confirmation through runAsyncTaskSafely().
+      if (flowCfgResetBtn) {
+        flowCfgResetBtn.addEventListener('click', () => { void resetFlowCfgInput(); });
+      }
       bindClickAction(flowCfgApplyBtn, () => appliquerPrimaryCfg());
       bindClickAction(flowCfgExportBtn, () => exportFlowCfgBackup());
       bindClickAction(flowCfgImportBtn, () => {
@@ -16926,6 +18812,7 @@
       document.querySelectorAll('[data-admin-only]').forEach((el) => {
         el.hidden = authSession.role !== 'admin';
       });
+      syncRemoteDisplayPage();
       syncFactoryResetAction();
 
       document.querySelectorAll('[data-admin-only-action]').forEach((el) => {

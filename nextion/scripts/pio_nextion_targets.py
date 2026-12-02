@@ -17,11 +17,14 @@ project_dir = Path(env.subst("$PROJECT_DIR")).resolve()
 runner = project_dir / "nextion" / "scripts" / "run_nextion.py"
 
 
-def _invoke(mode):
+def _invoke(mode, *, publish=True):
     def action(source, target, env):
         print(f"[NEXTION] mode={mode}; ESP32/SPIFFS build disabled")
+        command = [sys.executable, str(runner), mode] if publish else [
+            sys.executable, str(runner.with_name("hmi_reference.py")), mode, "--no-publish"
+        ]
         result = subprocess.run(
-            [sys.executable, str(runner), mode],
+            command,
             cwd=str(project_dir),
             check=False,
         )
@@ -63,4 +66,12 @@ env.AddCustomTarget(
     actions=_invoke("force"),
     title="Nextion force",
     description="Force recompile 3 native TFTs from the two official HMI projects",
+)
+
+env.AddCustomTarget(
+    name="no-publish",
+    dependencies=None,
+    actions=_invoke("compile", publish=False),
+    title="Nextion no-publish",
+    description="Validate and compile HMI/TFT locally without Git commit or push",
 )

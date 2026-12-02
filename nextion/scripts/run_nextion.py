@@ -1029,8 +1029,11 @@ def main() -> None:
     # should remain in binary/ after either PlatformIO Nextion target.
     cleanup_legacy_previews()
     (ROOT / ".pio").mkdir(exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="nextion-manifest-", dir=ROOT / ".pio") as folder:
-        export_local(Path(folder), require_local=False)
+    # Manifest-only refreshes the real HTTP catalogue from checked-in TFTs.
+    # It cannot dirty Git because binary/manifest.json is untracked.
+    execute(sys.executable,
+            str(ROOT / "nextion/scripts/refresh_nextion_manifest.py"),
+            "--local-only")
 
 
 if __name__ == "__main__":

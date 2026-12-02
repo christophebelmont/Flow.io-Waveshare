@@ -9,6 +9,7 @@
 #include "Core/EventBus/EventPayloads.h"
 #include "Core/MqttTopics.h"
 #include "Core/Runtime.h"
+#include "Core/Services/IHmi.h"
 #include "Modules/Network/MQTTModule/MQTTRuntime.h"
 
 #include <Arduino.h>
@@ -116,6 +117,22 @@ void MQTTModule::formatTopicSvc_(const char* suffix, char* out, size_t outLen) c
 
 void MQTTModule::setState_(MQTTState s)
 {
+    if (s == MQTTState::Connected && state_ != MQTTState::Connected) {
+        // Broker may have restarted or lost retained state. Publish a fresh
+        // snapshot once, without periodic duplicates afterwards.
+        remotePublishedIp_[0] = '\0';
+        nextionPublishedConnected_[0] = '\0';
+        remotePublishedEsp32Firmware_[0] = '\0';
+        hmiPublishedTransport_[0] = '\0';
+        hmiPublishedNextionVersion_[0] = '\0';
+        remotePendingIp_[0] = '\0';
+        nextionPendingConnected_[0] = '\0';
+        remotePendingEsp32Firmware_[0] = '\0';
+        hmiPendingTransport_[0] = '\0';
+        hmiPendingNextionVersion_[0] = '\0';
+        // All four legacy retained topics must be cleared on this broker.
+        legacyNextionCleanupPendingMask_.store((1U << LegacyNextionTopicCount) - 1U);
+    }
     state_ = s;
     stateTs_ = millis();
     if (dataStore_) {
@@ -474,6 +491,7 @@ void MQTTModule::init(ConfigStore& cfg, ServiceRegistry& services)
     statusProducerDesc_.producerId = ProducerIdStatus;
     statusProducerDesc_.ctx = this;
     statusProducerDesc_.buildMessage = MQTTModule::buildStatusStatic_;
+    statusProducerDesc_.onMessagePublished = MQTTModule::onStatusPublishedStatic_;
 
     runtimeProducerDesc_ = MqttPublishProducer{};
     runtimeProducerDesc_.producerId = ProducerIdRuntime;
@@ -548,6 +566,22 @@ void MQTTModule::onConfigLoaded(ConfigStore&, ServiceRegistry& services)
 void MQTTModule::onStart(ConfigStore&, ServiceRegistry& services)
 {
     systemHealth_ = services.get<SystemHealthService>(ServiceId::SystemHealth);
+    hmiSvc_ = services.get<HmiService>(ServiceId::Hmi);
+    // Poll in-memory pairing state every 3 s, publish only on change.
+    // MQTT topic builder always prefixes the configured base and device ID.
+    constexpr uint32_t kRemotePollMs = 3000U;
+    if (!addRuntimePublisher("rt/nextion/transport", kRemotePollMs, 1, true,
+                             &MQTTModule::buildHmiTransport_, true, true) ||
+        !addRuntimePublisher("rt/nextion/connected", kRemotePollMs, 1, true,
+                             &MQTTModule::buildNextionConnected_, true, true) ||
+        !addRuntimePublisher("rt/nextion/firmware_version", kRemotePollMs, 1, true,
+                             &MQTTModule::buildActiveNextionVersion_, true, true) ||
+        !addRuntimePublisher("rt/nextion/remote/ip", kRemotePollMs, 1, true,
+                             &MQTTModule::buildRemoteNextionIp_, true, true) ||
+        !addRuntimePublisher("rt/nextion/remote/esp32_firmware_version", kRemotePollMs, 1, true,
+                             &MQTTModule::buildRemoteEsp32Firmware_, true, true)) {
+        LOGW("Nextion MQTT runtime publisher registration incomplete");
+    }
     if (!txStorage_) return;
     (void)allocateScratchBuffers_();
     (void)allocateRxQueue_();
@@ -628,6 +662,20 @@ void MQTTModule::loop()
 
                 p.nextDueMs = now + p.periodMs;
                 (void)enqueue(ProducerIdStatus, p.messageId, MqttPublishPriority::Normal, 0);
+            }
+
+            // Low-cost cleanup retries only until all obsolete retained
+            // values are accepted, including when initial queues are full.
+            const uint8_t cleanup = legacyNextionCleanupPendingMask_.load();
+            if (cleanup != 0U &&
+                (lastLegacyNextionCleanupAttemptMs_ == 0U ||
+                 (uint32_t)(now - lastLegacyNextionCleanupAttemptMs_) >= LegacyNextionRetryMs)) {
+                lastLegacyNextionCleanupAttemptMs_ = now;
+                for (uint8_t i = 0U; i < LegacyNextionTopicCount; ++i) {
+                    if ((cleanup & (1U << i)) == 0U) continue;
+                    (void)enqueue(ProducerIdStatus, (uint16_t)(StatusMsgLegacyNextionBase + i),
+                                  MqttPublishPriority::Normal, 0);
+                }
             }
 
             processJobs_(now);

@@ -90,6 +90,8 @@ public:
     bool erasePersistent();
     /** @brief Read a small runtime blob guarded by the ConfigStore NVS exclusion. */
     bool readRuntimeBlob(const char* key, void* out, size_t outLen, size_t* actualLen = nullptr);
+    // Legacy NVS text migration (read-only; normal persisted strings unchanged).
+    bool readRuntimeString(const char* key, char* out, size_t outLen);
     /** @brief Write a small runtime blob guarded by the ConfigStore NVS exclusion. */
     bool writeRuntimeBlob(const char* key, const void* value, size_t len);
     /** @brief Remove one key guarded by the ConfigStore NVS exclusion. */
@@ -228,6 +230,8 @@ void ConfigStore::registerVar(ConfigVariable<T, H>& var)
     m.persistence = var.persistence;
     m.valuePtr    = (void*)var.value;
     m.validateText = var.validateText;
+    m.readOnly = var.readOnly;
+    m.blobString = var.blobString;
     m.size        = var.size;
     m.moduleId    = var.moduleId;
     m.localBranchId = var.localBranchId;
@@ -245,7 +249,7 @@ template<typename T, size_t H>
 bool ConfigStore::set(ConfigVariable<T, H>& var, const T& value)
 {
     MutationGuard mutation(mutationMutex_);
-    if (!var.value || !validateCandidate(ConfigCandidate(var.value, &value))) return false;
+    if (var.readOnly || !var.value || !validateCandidate(ConfigCandidate(var.value, &value))) return false;
 
     bool changed = false;
     T oldValue{};
@@ -333,7 +337,7 @@ template<size_t H>
 bool ConfigStore::set(ConfigVariable<char, H>& var, const char* str)
 {
     MutationGuard mutation(mutationMutex_);
-    if (!var.value || !str || var.size == 0) return false;
+    if (var.readOnly || !var.value || !str || var.size == 0) return false;
     if (var.validateText && (strlen(str) >= var.size || !var.validateText(str))) return false;
     if (!validateCandidate(ConfigCandidate(var.value, str))) return false;
 
@@ -350,10 +354,23 @@ bool ConfigStore::set(ConfigVariable<char, H>& var, const char* str)
     if (!changed) return true;
 
     if (var.persistence == ConfigPersistence::Persistent && var.nvsKey && _prefs) {
-        if (!putString_(var.nvsKey, var.value)) {
+        const bool persisted = var.blobString
+            ? putBytes_(var.nvsKey, var.value, len + 1U)
+            : putString_(var.nvsKey, var.value);
+        if (!persisted) {
             // Keep memory and NVS consistent when persistence fails.
             if (lockPrefs_()) {
-                _prefs->getString(var.nvsKey, var.value, var.size);
+                if (var.blobString) {
+                    const size_t storedLen = _prefs->getBytesLength(var.nvsKey);
+                    if (storedLen > 0U && storedLen <= var.size &&
+                        _prefs->getBytes(var.nvsKey, var.value, storedLen) == storedLen) {
+                        var.value[storedLen - 1U] = '\0';
+                    } else {
+                        var.value[0] = '\0';
+                    }
+                } else {
+                    _prefs->getString(var.nvsKey, var.value, var.size);
+                }
                 unlockPrefs_();
             }
             return false;
@@ -370,6 +387,14 @@ void ConfigStore::loadPersistentVar(ConfigVariable<char, H>& var)
 {
     if (!_prefs || !var.value || var.persistence != ConfigPersistence::Persistent || !var.nvsKey || var.size == 0) return;
     if (!lockPrefs_()) return;
-    _prefs->getString(var.nvsKey, var.value, var.size);
+    if (var.blobString) {
+        const size_t len = _prefs->getBytesLength(var.nvsKey);
+        if (len > 0U && len <= var.size &&
+            _prefs->getBytes(var.nvsKey, var.value, len) == len) {
+            var.value[len - 1U] = '\0';
+        }
+    } else {
+        _prefs->getString(var.nvsKey, var.value, var.size);
+    }
     unlockPrefs_();
 }

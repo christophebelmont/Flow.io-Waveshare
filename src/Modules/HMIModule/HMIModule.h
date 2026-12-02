@@ -64,15 +64,8 @@ private:
         bool ledsEnabled = true;
         bool waveshareLedEnabled =
             true;
-        bool nextionEnabled = true;
         IoId nextionMotionIoId =
             ioIdFromSlot(digitalInputSlot(PoolInputSlots::Pir));
-        bool remoteUdpEnabled =
-#ifdef FLOW_HMI_REMOTE_UDP
-            (FLOW_HMI_REMOTE_UDP != 0);
-#else
-            false;
-#endif
         bool veniceEnabled = false;
         int32_t veniceTxGpio = -1;
     } cfgData_{};
@@ -85,17 +78,16 @@ private:
         NVS_KEY(NvsKeys::Hmi::WaveshareLedEnabled), "waveshare_enabled", "hmi/leds",
         ConfigType::Bool, &cfgData_.waveshareLedEnabled, ConfigPersistence::Persistent, 0
     };
-    ConfigVariable<bool,0> nextionEnabledVar_{
-        NVS_KEY(NvsKeys::Hmi::NextionEnabled), "enabled", "hmi/nextion",
-        ConfigType::Bool, &cfgData_.nextionEnabled, ConfigPersistence::Persistent, 0
+    // Informational only: updated once when the boot transport is selected.
+    // No NVS key, no persistence, and API writes are rejected.
+    char transportText_[8] = "none";
+    ConfigVariable<char,0> transportVar_{
+        nullptr, "transport", "hmi/nextion",
+        ConfigType::CharArray, transportText_, ConfigPersistence::Runtime, sizeof(transportText_)
     };
     ConfigVariable<IoId,0> nextionMotionIoIdVar_{
         NVS_KEY(NvsKeys::Hmi::NextionMotionIoId), "motion_io_id", "hmi/nextion",
         ConfigType::UInt16, &cfgData_.nextionMotionIoId, ConfigPersistence::Persistent, 0
-    };
-    ConfigVariable<bool,0> remoteUdpEnabledVar_{
-        NVS_KEY(NvsKeys::Hmi::FlowConnectUdpEnabled), "enabled", "hmi/nextion_udp",
-        ConfigType::Bool, &cfgData_.remoteUdpEnabled, ConfigPersistence::Persistent, 0
     };
     ConfigVariable<bool,0> veniceEnabledVar_{
         NVS_KEY(NvsKeys::Hmi::VeniceEnabled), "enabled", "hmi/venice",
@@ -130,6 +122,13 @@ private:
     IHmiDriver* driver_ = nullptr;
 
     bool driverReady_ = false;
+    // Selected once during boot. A remote UDP reconnection never changes transport.
+    bool bootTransportSelected_ = false;
+    // HMI 7.0.0 Home announces HomeSync from its load script. Retry the
+    // post-ESP32-reboot page restoration until that event is received.
+    bool nextionBootHomePending_ = false;
+    uint8_t nextionBootHomeAttempts_ = 0U;
+    uint32_t nextionBootHomeLastAttemptMs_ = 0U;
     bool displayDisabledByVersion_ = false;
     bool homePageVisible_ = false;
     bool menuSessionActive_ = false;
@@ -160,6 +159,10 @@ private:
     portMUX_TYPE localDisplayUpdateMux_ = portMUX_INITIALIZER_UNLOCKED;
     bool localDisplayUpdateRequested_ = false;
     bool localDisplayUpdateActive_ = false;
+    bool firmwareUpdateScreenRequested_ = false;  // Under localDisplayUpdateMux_.
+    bool firmwareUpdateScreenDrawn_ = false;      // HMI task only.
+    uint32_t firmwareUpdateScreenDrawAttemptMs_ = 0U;
+    uint32_t firmwareUpdateScreenWakeMs_ = 0U;
     IoId phIoId_ = ioIdFromSlot(analogInputSlot(1));
     IoId orpIoId_ = ioIdFromSlot(analogInputSlot(0));
     IoId psiIoId_ = ioIdFromSlot(analogInputSlot(2));
@@ -242,6 +245,7 @@ private:
     bool getDisplayVersion_(char* out, size_t outLen) const;
     bool getLocalDisplayIdentity_(HmiDisplayIdentity* out) const;
     bool setLocalDisplayUpdateMode_(bool enabled, uint16_t timeoutMs);
+    bool setFirmwareUpdateScreen_(bool active);
     void synchronizeLocalDisplayUpdateMode_();
     bool readRtcSvc_(HmiRtcDateTime* out, uint16_t timeoutMs);
     bool writeRtcSvc_(const HmiRtcDateTime* value);
@@ -294,6 +298,12 @@ private:
     bool isAlarmPageId_(uint8_t pageId) const;
     bool isDisplaySleeping_() const;
     bool getRemoteDisplayStatus_(bool* enabled, bool* connected, uint8_t* protocolVersion) const;
+    bool getRemoteDisplayIp_(char* out, size_t outLen) const;
+    bool getRemoteDisplayFirmwareVersion_(char* out, size_t outLen) const;
+    uint32_t getRemoteDisplayBootGeneration_() const;
+    bool getActiveDisplayIdentity_(HmiDisplayIdentity* out) const;
+    bool getDisplayTransport_(char* out, size_t outLen) const;
+    bool getDisplayConnected_() const;
     void updateNextionMotionWake_(uint32_t nowMs);
     void refreshNetworkExpectations_();
     void applyWs2812AutoWifiProfile_();
@@ -303,6 +313,7 @@ private:
     void logHmiLedDebug_(uint32_t nowMs);
     static const char* hmiLedDisplayStateName_(HmiLedDisplayState state);
     void applyOutputConfig_();
+    void selectBootTransport_();
     void applyLedMask_(bool force = false);
 
     HmiService hmiSvc_{
@@ -328,6 +339,11 @@ private:
         ServiceBinding::bind<&HMIModule::writeRtcSvc_>,
         ServiceBinding::bind<&HMIModule::isDisplaySleeping_>,
         ServiceBinding::bind<&HMIModule::getRemoteDisplayStatus_>,
+        ServiceBinding::bind<&HMIModule::getRemoteDisplayIp_>,
+        ServiceBinding::bind<&HMIModule::getActiveDisplayIdentity_>,
+        ServiceBinding::bind<&HMIModule::getRemoteDisplayFirmwareVersion_>,
+        ServiceBinding::bind<&HMIModule::getDisplayTransport_>,
+        ServiceBinding::bind<&HMIModule::getDisplayConnected_>,
         this
     };
 };
