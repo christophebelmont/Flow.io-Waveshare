@@ -13,16 +13,18 @@ static void check(const char* model, bool remote, int width, int height)
         calls.emplace_back(command);
         return true;
     });
-    assert(ok && calls.size() == 5);
-    assert(calls[0] == "cls 0");
-    assert(calls[1].find("xstr 0,") == 0);
-    assert(calls[1].find("," + std::to_string(width) + ",") != std::string::npos);
-    assert(calls[1].find("MISE A JOUR") != std::string::npos);
-    assert(calls[2].find("EN COURS") != std::string::npos);
-    assert(calls[3].find(remote ? "REMOTE DISPLAY" : "FLOW.IO") != std::string::npos);
-    assert(calls[4].find("NE PAS ETEINDRE") != std::string::npos);
+    assert(ok && calls.size() == 6);
+    assert(calls[0] == "page 0");
+    assert(calls[1] == "cls 0");
+    assert(calls[2].find("xstr 0,") == 0);
+    assert(calls[2].find("," + std::to_string(width) + ",") != std::string::npos);
+    assert(calls[2].find(",1,65535,0,1,1,1,") != std::string::npos);
+    assert(calls[2].find("MISE A JOUR") != std::string::npos);
+    assert(calls[3].find("EN COURS") != std::string::npos);
+    assert(calls[4].find(remote ? "REMOTE DISPLAY" : "FLOW.IO") != std::string::npos);
+    assert(calls[5].find("NE PAS ETEINDRE") != std::string::npos);
     const auto y = std::to_string(height * 23 / 100);
-    assert(calls[1].find("xstr 0," + y + ",") == 0);
+    assert(calls[2].find("xstr 0," + y + ",") == 0);
     for (const auto& c : calls) assert(c.size() < 112);
 }
 

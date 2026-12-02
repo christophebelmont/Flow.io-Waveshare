@@ -13,14 +13,16 @@ def source(path):
 class NextionEsp32OtaOverlayContract(unittest.TestCase):
     def test_one_shared_allocation_free_renderer_for_all_nextion_models(self):
         shared = source("shared/hmi/NextionFirmwareUpdateOverlay.h")
+        self.assertIn('if (!send("page 0"))', shared)
         self.assertIn('if (!send("cls 0"))', shared)
+        self.assertLess(shared.index('if (!send("page 0"))'), shared.index('if (!send("cls 0"))'))
         self.assertIn('"MISE A JOUR"', shared)
         self.assertIn('"EN COURS"', shared)
         self.assertIn('"NE PAS ETEINDRE"', shared)
         self.assertIn('remoteDisplay ? "REMOTE DISPLAY" : "FLOW.IO"', shared)
         self.assertIn('return {800U, 480U}', shared)
         self.assertIn('return {480U, 320U}', shared)
-        self.assertIn('xstr 0,%u,%u,%u,0,65535,0,1,1,1,', shared)
+        self.assertIn('xstr 0,%u,%u,%u,1,65535,0,1,1,1,', shared)
         self.assertNotIn('new (', shared)
         self.assertNotIn('malloc', shared)
         self.assertNotIn('std::vector', shared)

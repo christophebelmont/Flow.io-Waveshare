@@ -22,8 +22,12 @@ template <typename Send>
 bool draw(const char* compatibility, bool remoteDisplay, Send send)
 {
     const Size size = displaySize(compatibility);
-    // Nextion color values: 0 = black, 65535 = white. Font 0 is present
-    // in the existing Flow.io HMIs; xstr paints directly on the current page.
+    // The Home page has autonomous timers (gauges, turbine, alarms) that can
+    // repaint over a pixel-only overlay. Page 0 ("globals") exists in every
+    // supported HMI 7.0.0, has no animations, and needs no TFT update.
+    // Font 1 is a readable text font on both 3.5-inch and 5/7-inch HMIs;
+    // font 0 differs by model and is often unsuitable for an OTA message.
+    if (!send("page 0")) return false;
     if (!send("cls 0")) return false;
     const char* lines[4] = {
         "MISE A JOUR",
@@ -37,7 +41,7 @@ bool draw(const char* compatibility, bool remoteDisplay, Send send)
         char cmd[112]{};
         const unsigned y = ((unsigned)size.height * positions[i]) / 100U;
         const int n = snprintf(cmd, sizeof(cmd),
-                               "xstr 0,%u,%u,%u,0,65535,0,1,1,1,\"%s\"",
+                               "xstr 0,%u,%u,%u,1,65535,0,1,1,1,\"%s\"",
                                y, (unsigned)size.width, (unsigned)height, lines[i]);
         if (n <= 0 || (size_t)n >= sizeof(cmd) || !send(cmd)) return false;
     }
