@@ -195,7 +195,9 @@ int main() {
         self.assertIn('identityDetected_ = false;', driver[driver.index('bool NextionDriver::uploadFirmware('):
                                                     driver.index('bool NextionDriver::waitUploadAck_(')])
         self.assertIn('getLocalDisplayIdentity(hmiSvc_->ctx, &physical)', self.portal)
-        self.assertIn('isNextionDisplayCompatible(physical, requestedModel)', self.portal)
+        self.assertIn('NextionTftRecovery::allowed(physicalKnown ? &physical : nullptr,', self.portal)
+        self.assertIn('tft_recovery_model_mismatch', self.portal)
+        self.assertIn('nextion_model_not_detected', self.portal)
         self.assertIn('getLocalDisplayIdentity(hmiSvc_->ctx, &connectedDisplay)', self.portal)
         self.assertIn('isNextionDisplayCompatible(connectedDisplay, targetModel)', self.portal)
 

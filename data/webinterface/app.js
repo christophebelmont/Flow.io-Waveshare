@@ -4784,7 +4784,8 @@
       const baseUrl = manifestBaseUrl(manifestUrl);
       const latestByCompatibility = new Map();
       manifestArtifactList(manifest, 'nextion')
-        .filter((artifact) => String(artifact.display_compatibility || '').trim())
+        .filter((artifact) => ['NX4832K035_011', 'NX8048P050_011', 'NX8048P070_011']
+          .includes(String(artifact.display_compatibility || '').trim()))
         .filter((artifact) => joinManifestArtifactUrl(baseUrl, artifact))
         .forEach((artifact) => {
           const entry = buildUpgradeEntry('nextion', artifact, baseUrl);
@@ -4954,10 +4955,11 @@
         const remoteNextion = def.key === 'nextion' && remoteNextionEnabled;
         const remoteNextionPortal = remoteNextion && remoteNextionConnected
           ? remoteDisplayOtaUrl(remoteNextionIp) : '';
-        // Recovery model override remains LOCAL ONLY. The remote ESP32 must
-        // detect the UART model before a TFT can be offered.
+        // DATA ERROR and first installation can prevent a UART "connect"
+        // response. Offer the same explicit manifest-model recovery selector
+        // for local AND remote screens. Backend refuses a physical mismatch.
         const recoveryRequired = def.key === 'nextion' && hasManifest
-          && !nextionIdentityKnown && !remoteNextion;
+          && !nextionIdentityKnown;
         const recoveryEntries = recoveryRequired
           ? nextionRecoveryEntries(manifest, manifestUrl)
           : [];
@@ -4975,13 +4977,12 @@
           : tr('updates.nextion.notDetected', 'Nextion non détecté');
         const statusMessage = remoteNextion && !remoteNextionPortal
           ? tr('updates.nextion.remoteOffline', 'Remote Display déconnecté : TFT indisponible')
-          : (remoteNextion && !nextionIdentityKnown
-            ? tr('updates.nextion.remoteIdentityPending', 'Lecture du modèle Nextion via Remote Display en attente')
-            : (missingRecoveryArtifacts
-              ? tr('updates.nextion.noTftInManifest', 'Aucun fichier TFT Nextion dans le manifeste')
-              : (recoveryRequired
-                ? tr('updates.nextion.manualSelection', 'Modèle Nextion non identifié : sélectionnez son modèle')
-                : (nextionUnavailable ? unavailableMessage : ''))));
+          : (missingRecoveryArtifacts
+            ? tr('updates.nextion.noTftInManifest', 'Aucun fichier TFT Nextion dans le manifeste')
+            : (recoveryRequired
+              ? tr('updates.nextion.manualSelection',
+                  'Modèle Nextion non identifié : sélectionnez son modèle pour récupération (DATA ERROR)')
+              : (nextionUnavailable ? unavailableMessage : '')));
         const statusKnown = remoteNextion || recoveryRequired || hasManifest;
         return Object.assign({}, def, {
           subtitle: def.key === 'nextion'
@@ -5001,7 +5002,8 @@
           // An unavailable firmware with a KNOWN physical identity cannot
           // be forced through the recovery selector. Do not silently repeat
           // the manifest check when the user presses the Update button.
-          actionDisabled: (remoteNextion && (!remoteNextionPortal || !nextionIdentityKnown || !latest))
+          actionDisabled: (remoteNextion && (!remoteNextionPortal ||
+            (!recoveryRequired && (!nextionIdentityKnown || !latest))))
             || nextionUnavailable || missingRecoveryArtifacts,
           remoteNextion: remoteNextion,
           remoteNextionPortal: remoteNextionPortal,
@@ -5133,10 +5135,17 @@
         // A single logical Nextion: the same update action follows the active
         // transport. Never send a remote TFT to Waveshare's local UART.
         if (row && row.key === 'nextion' && row.remoteNextion) {
-          if (!row.remoteNextionPortal || !selectedEntry || !selectedEntry.url
-              || selectedEntry.artifact.display_compatibility !== nextionDisplayCompatibility) {
-            setUpgradeMessage(tr('updates.nextion.remoteIdentityPending',
-              'Lecture du modèle Nextion via Remote Display en attente'));
+          const recoveryChosen = !!(row.recoveryRequired && selectedEntry &&
+            row.recoveryEntries.some((entry) => entry === selectedEntry &&
+              entry.compatibility === entry.artifact.display_compatibility));
+          if (!row.remoteNextionPortal || !selectedEntry || !selectedEntry.url ||
+              (row.recoveryRequired ? !recoveryChosen
+                : selectedEntry.artifact.display_compatibility !== nextionDisplayCompatibility)) {
+            setUpgradeMessage(row.recoveryRequired
+              ? tr('updates.nextion.selectModelRequired',
+                  'Sélectionnez le modèle exact du Nextion pour la récupération.')
+              : tr('updates.nextion.remoteIdentityPending',
+                  'Lecture du modèle Nextion via Remote Display en attente'));
             return;
           }
           if (!confirmUpgradeLaunch(selectedEntry)) return;
@@ -5456,31 +5465,42 @@
       monitor.downloadStarted = true;
       monitor.close.disabled = true;
       try {
-        const release = latestUpgradeEntryForComponent('nextion',
-          upgradeManifestState.manifest, upgradeManifestState.manifestUrl);
         const tft = monitor.entry;
         const artifact = tft && tft.artifact;
+        const isRecovery = !!(tft && tft.recovery === true);
+        const release = isRecovery
+          ? nextionRecoveryEntries(upgradeManifestState.manifest, upgradeManifestState.manifestUrl)
+            .find((entry) => entry.compatibility === tft.compatibility &&
+              entry.url === tft.url && entry.artifact.path === artifact.path &&
+              entry.artifact.sha256 === artifact.sha256 &&
+              Number(entry.artifact.size) === Number(artifact.size))
+          : latestUpgradeEntryForComponent('nextion',
+            upgradeManifestState.manifest, upgradeManifestState.manifestUrl);
+        const selectedModel = isRecovery ? String(tft.compatibility || '') : nextionDisplayCompatibility;
         if (!release || !tft || release.url !== tft.url ||
             !artifact || release.artifact.path !== artifact.path ||
-            !remoteDisplayReady() || !nextionDisplayCompatibility ||
-            String(artifact.display_compatibility || '') !== nextionDisplayCompatibility) {
+            !remoteDisplayReady() || !selectedModel ||
+            String(artifact.display_compatibility || '') !== selectedModel ||
+            (isRecovery && nextionDisplayDetected && nextionDisplayCompatibility &&
+              nextionDisplayCompatibility !== selectedModel)) {
           throw new Error('Modèle Nextion, Remote Display ou manifeste modifié');
         }
         const name = String(artifact.path || '');
         const size = Number(artifact.size);
         const sha256 = String(artifact.sha256 || '').trim().toLowerCase();
         if (!/^FlowIO_Nextion_NX[A-Za-z0-9_-]+-\d+\.\d+\.\d+\.tft$/.test(name) ||
-            !name.startsWith('FlowIO_Nextion_' + nextionDisplayCompatibility + '-') ||
+            !name.startsWith('FlowIO_Nextion_' + selectedModel + '-') ||
             !Number.isSafeInteger(size) || size < 256 ||
             size > 8 * 1024 * 1024 || !/^[0-9a-f]{64}$/.test(sha256)) {
           throw new Error('Fichier TFT incompatible avec le manifeste vérifié');
         }
         monitor.status.textContent =
-          'Démarrage OTA du Nextion ' + nextionDisplayCompatibility +
-          ' depuis Flow.io vers le Remote Display appairé…';
+          (isRecovery ? 'Récupération du Nextion ' : 'Démarrage OTA du Nextion ') +
+          selectedModel + ' depuis Flow.io vers le Remote Display appairé…';
         const params = new URLSearchParams({
           filename: name, size: String(size), sha256
         });
+        if (isRecovery) params.set('recovery_model', selectedModel);
         const response = await fetch('/api/upgrade/remote-nextion/start', {
           method: 'POST', cache: 'no-store', body: params
         });
@@ -5691,7 +5711,14 @@
           !verifiedRemoteFirmwareEntry(upgradeManifestState.manifest,
                                        upgradeManifestState.manifestUrl))) return;
       if (mode === 'nextion' && (!tft || !tft.artifact || !tft.url
-          || tft.artifact.display_compatibility !== nextionDisplayCompatibility
+          || (tft.recovery
+            ? !nextionRecoveryEntries(upgradeManifestState.manifest,
+                upgradeManifestState.manifestUrl)
+              .some((entry) => entry.compatibility === tft.compatibility &&
+                entry.url === tft.url && entry.artifact.sha256 === tft.artifact.sha256 &&
+                entry.artifact.path === tft.artifact.path &&
+                Number(entry.artifact.size) === Number(tft.artifact.size))
+            : tft.artifact.display_compatibility !== nextionDisplayCompatibility)
           || !/^FlowIO_Nextion_NX[A-Za-z0-9_-]+-\d+\.\d+\.\d+\.tft$/.test(String(tft.artifact.path || '')))) return;
       const url = new URL(remoteUrl, window.location.href);
       if (url.protocol !== 'http:' || url.username || url.password

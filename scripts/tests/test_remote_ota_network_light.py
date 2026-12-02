@@ -132,7 +132,9 @@ assert "remote_tft_result_unconfirmed" in tft_worker
 assert '"done"' in tft_worker
 assert "tft_preverify_sha256_mismatch" in remote_http
 assert "tft_second_pass_integrity_failed_after_uart" in remote_http
-assert 'isNextionDisplayCompatible(physical, requestedModel)' in remote_http
+assert 'NextionTftRecovery::allowed(physicalKnown ? &physical : nullptr,' in remote_http
+assert '"recovery_model"' in remote_http
+assert 'tft_recovery_model_mismatch' in remote_http
 assert 'report("accepted", imageSize)' in remote_http
 assert "/api/upgrade/remote-nextion/start" in controller
 assert "/api/upgrade/remote-nextion/status" in controller

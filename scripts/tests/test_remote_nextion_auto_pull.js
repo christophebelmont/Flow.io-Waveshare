@@ -37,6 +37,7 @@ const context=vm.createContext({
   nextionDisplayCompatibility:physicalModel,
   remoteDisplayReady:()=>true,
   latestUpgradeEntryForComponent:()=>release,
+  nextionRecoveryEntries:()=>[],
   upgradeManifestState:{manifest:{},manifestUrl:'http://192.168.1.200/binary/manifest.json'},
   URLSearchParams,Number,String,Promise,
   setTimeout:(f)=>{f();return 1},
@@ -75,6 +76,54 @@ vm.runInContext(code+'\nthis.start=startRemoteNextionFirmwareTransfer;',context)
   assert.equal(wrong.finished,true);
   console.log('PASS: no model mismatch, no flash of the wrong display');
 
+  // DATA ERROR: no physical UART model can be read. An explicit selection
+  // from the verified manifest must travel with the Flow.io -> RemoteDisplay
+  // HTTP request. Never silently guess a model or use a stale NVS value.
+  const recoveryEntry={...release, recovery:true, compatibility:'NX8048P070_011'};
+  const recovery=monitor();
+  recovery.entry=recoveryEntry;
+  context.remoteOtaMonitor=recovery;
+  context.nextionDisplayCompatibility='';
+  context.nextionDisplayDetected=false;
+  context.latestUpgradeEntryForComponent=()=>null;
+  context.nextionRecoveryEntries=()=>[recoveryEntry];
+  calls.length=0;
+  responseQueue=[{phase:'done',sent:release.artifact.size,total:release.artifact.size}];
+  await context.start(recovery);
+  assert.equal(recovery.finished,true);
+  assert.equal(recovery.meter.value,100);
+  assert.equal(calls[0].url,'/api/upgrade/remote-nextion/start');
+  assert.equal(calls[0].options.body.get('recovery_model'),'NX8048P070_011');
+  assert.equal(calls[0].options.body.get('filename'),name);
+  assert.equal(calls[0].options.body.get('sha256'),release.artifact.sha256);
+  console.log('PASS: explicit 7-inch recovery from DATA ERROR forwards the selected model');
+
+  const stale=recovery;
+  // A different physical model detected while the dialog is open must
+  // prevent an incompatible manual recovery from starting.
+  const mismatch=monitor();
+  mismatch.entry=recoveryEntry;
+  context.remoteOtaMonitor=mismatch;
+  context.nextionDisplayDetected=true;
+  context.nextionDisplayCompatibility='NX8048P050_011';
+  calls.length=0;
+  await context.start(mismatch);
+  assert.equal(calls.length,0);
+  assert.match(mismatch.status.textContent,/modifié/);
+  console.log('PASS: a new conflicting physical identity cancels manual recovery');
+
+  context.nextionRecoveryEntries=()=>[];
+  context.nextionDisplayDetected=false;
+  context.nextionDisplayCompatibility='';
+  const unlisted=monitor();
+  unlisted.entry=recoveryEntry;
+  context.remoteOtaMonitor=unlisted;
+  calls.length=0;
+  await context.start(unlisted);
+  assert.equal(calls.length,0,'recovery must require a currently published manifest artifact');
+  console.log('PASS: no recovery for an unlisted/expired manifest selection');
+
+  context.latestUpgradeEntryForComponent=()=>release;
   context.nextionDisplayCompatibility='NX8048P070_011';
   const failure=monitor();
   context.remoteOtaMonitor=failure;
@@ -104,6 +153,10 @@ vm.runInContext(code+'\nthis.start=startRemoteNextionFirmwareTransfer;',context)
   assert.match(worker,/remote_http_%d_%s/);
   assert.match(remote,/nextion_model_not_detected/);
   assert.match(worker,/remote_nextion_model_changed/);
+  assert.match(worker,/request\["recovery_model"\] = job\.model/);
+  assert.match(route,/recoveryRequested \? selectedModel : nullptr/);
+  assert.match(remote,/NextionTftRecovery::allowed\(physicalKnown \? &physical : nullptr/);
+  assert.match(remote,/tft_recovery_model_mismatch/);
   assert.match(worker,/remote_tft_result_unconfirmed/);
   assert.match(worker,/publish\("done", job\.size, job\.size\)/);
   assert.match(app,/if \(mode === 'nextion'\) \{\s*\/\/ No iframe/);

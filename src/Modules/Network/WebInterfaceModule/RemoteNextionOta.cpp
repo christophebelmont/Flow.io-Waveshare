@@ -142,7 +142,9 @@ void transfer(const Job& job) {
         publish("error", 0U, job.size, "remote_nextion_model_changed");
         return;
     }
-    StaticJsonDocument<512> request;
+    // Recovery adds one bounded model string; keep ample JSON capacity
+    // without changing the existing small HTTP control-message contract.
+    StaticJsonDocument<768> request;
     request["url"] = job.url;
     request["filename"] = job.name;
     request["size"] = (uint32_t)job.size;

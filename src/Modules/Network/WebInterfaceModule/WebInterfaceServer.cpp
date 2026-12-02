@@ -10,6 +10,7 @@
 #include "WebModbusRoutes.h"
 #include "LegacyRemoteOta.h"
 #include "RemoteNextionOta.h"
+#include "../../../../shared/hmi/NextionTftRecovery.h"
 #include "RuntimeActionArguments.h"
 
 #include "Board/BoardSpec.h"
@@ -6947,10 +6948,7 @@ void WebInterfaceModule::startServer_()
         if (!hmiSvc_ || !hmiSvc_->getRemoteDisplayStatus ||
             !hmiSvc_->getRemoteDisplayStatus(hmiSvc_->ctx, &enabled, &connected, nullptr) ||
             !enabled || !connected || !hmiSvc_->getRemoteDisplayIp ||
-            !hmiSvc_->getRemoteDisplayIp(hmiSvc_->ctx, peerIp, sizeof(peerIp)) ||
-            !hmiSvc_->getActiveDisplayIdentity ||
-            !hmiSvc_->getActiveDisplayIdentity(hmiSvc_->ctx, &physical) ||
-            !physical.compatibility[0]) {
+            !hmiSvc_->getRemoteDisplayIp(hmiSvc_->ctx, peerIp, sizeof(peerIp))) {
             request->send(503, "application/json",
                           "{\"ok\":false,\"error\":\"remote_nextion_udp_identity_unavailable\"}");
             return;
@@ -6962,6 +6960,37 @@ void WebInterfaceModule::startServer_()
             return;
         }
         char filename[96]{}, sha[65]{}, sizeText[16]{};
+        char recoveryModel[HMI_DISPLAY_MODEL_TEXT_MAX]{};
+        const bool recoveryRequested = request->hasParam("recovery_model", true);
+        if (recoveryRequested &&
+            (!copyRequestParamValue_(request, "recovery_model", true,
+                                     recoveryModel, sizeof(recoveryModel)) ||
+             !NextionTftRecovery::supportedModel(recoveryModel))) {
+            request->send(400, "application/json",
+                          "{\"ok\":false,\"error\":\"invalid_nextion_recovery_model\"}");
+            return;
+        }
+        // Never allow an explicit selection to override a real UART model.
+        const bool detected = hmiSvc_->getActiveDisplayIdentity &&
+            hmiSvc_->getActiveDisplayIdentity(hmiSvc_->ctx, &physical) &&
+            physical.compatibility[0];
+        if (!detected && !recoveryRequested) {
+            request->send(503, "application/json",
+                          "{\"ok\":false,\"error\":\"remote_nextion_udp_identity_unavailable\"}");
+            return;
+        }
+        if (detected && recoveryRequested &&
+            !isNextionDisplayCompatible(physical, recoveryModel)) {
+            request->send(409, "application/json",
+                          "{\"ok\":false,\"error\":\"tft_recovery_model_mismatch\"}");
+            return;
+        }
+        const char* selectedModel = recoveryRequested ? recoveryModel : physical.compatibility;
+        if (!NextionTftRecovery::supportedModel(selectedModel)) {
+            request->send(400, "application/json",
+                          "{\"ok\":false,\"error\":\"unsupported_nextion_recovery_model\"}");
+            return;
+        }
         if (!copyRequestParamValue_(request, "filename", true, filename, sizeof(filename)) ||
             !copyRequestParamValue_(request, "sha256", true, sha, sizeof(sha)) ||
             !copyRequestParamValue_(request, "size", true, sizeText, sizeof(sizeText))) {
@@ -7028,7 +7057,8 @@ void WebInterfaceModule::startServer_()
         }
         char error[96]{};
         if (!remoteNextionOtaStart(source.c_str(), filename, peerIp, (size_t)size,
-                                   sha, hmiSvc_, error, sizeof(error))) {
+                                   sha, recoveryRequested ? selectedModel : nullptr,
+                                   hmiSvc_, error, sizeof(error))) {
             char response[160]{};
             snprintf(response, sizeof(response), "{\"ok\":false,\"error\":\"%s\"}", error);
             request->send(409, "application/json", response);

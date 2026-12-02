@@ -8,6 +8,7 @@
 #include "App/BuildFlags.h"
 #include "Core/FirmwareVersion.h"
 #include "Modules/HMIModule/Drivers/NextionDisplayIdentity.h"
+#include "../../../../../shared/hmi/NextionTftRecovery.h"
 #if defined(FLOW_PROFILE_FLOW_CONNECT_DISPLAY)
 #include "Core/Generated/ProvisioningPortalAssets_Generated.h"
 #endif
@@ -1694,6 +1695,10 @@ void WifiProvisioningModule::handleNextionFirmwarePull_(WiFiClient& client, size
     const char* url = request["url"] | "";
     const char* filename = request["filename"] | "";
     const char* expectedSha = request["sha256"] | "";
+    // The remote recovery override is explicit and bound to the exact TFT
+    // model named in the selected, SHA-256-verified release artifact.
+    const char* recoveryModel = request["recovery_model"] | "";
+    const bool recoveryRequested = recoveryModel[0] != '\0';
     const size_t imageSize = request["size"].as<size_t>();
     if (!request["size"].is<uint32_t>() || imageSize < MinTftSize ||
         imageSize > MaxTftSize || strlen(url) >= 256U ||
@@ -1722,14 +1727,34 @@ void WifiProvisioningModule::handleNextionFirmwarePull_(WiFiClient& client, size
         return;
     }
     if (!hmiSvc_ || !hmiSvc_->uploadNextionFirmware ||
-        !hmiSvc_->getLocalDisplayIdentity ||
-        !hmiSvc_->getLocalDisplayIdentity(hmiSvc_->ctx, &physical)) {
-        sendJson_(client, "503 Service Unavailable", "{\"ok\":false,\"error\":\"nextion_model_not_detected\"}");
+        !hmiSvc_->getLocalDisplayIdentity) {
+        sendJson_(client, "503 Service Unavailable",
+                  "{\"ok\":false,\"error\":\"nextion_update_unavailable\"}");
         return;
     }
-    if (!isNextionDisplayCompatible(physical, requestedModel)) {
-        sendJson_(client, "409 Conflict", "{\"ok\":false,\"error\":\"tft_model_mismatch\"}");
+    if (!NextionTftRecovery::supportedModel(requestedModel) ||
+        (recoveryRequested && strcmp(recoveryModel, requestedModel) != 0)) {
+        sendJson_(client, "409 Conflict",
+                  "{\"ok\":false,\"error\":\"tft_recovery_model_mismatch\"}");
         return;
+    }
+    const bool physicalKnown = hmiSvc_->getLocalDisplayIdentity(hmiSvc_->ctx, &physical) &&
+                               physical.compatibility[0] != '\0';
+    if (!NextionTftRecovery::allowed(physicalKnown ? &physical : nullptr,
+                                    requestedModel, recoveryRequested)) {
+        if (physicalKnown) {
+            sendJson_(client, "409 Conflict",
+                      "{\"ok\":false,\"error\":\"tft_model_mismatch\"}");
+        } else {
+            sendJson_(client, "503 Service Unavailable",
+                      "{\"ok\":false,\"error\":\"nextion_model_not_detected\"}");
+        }
+        return;
+    }
+    if (!physicalKnown) {
+        LOGW("Remote Nextion TFT explicit recovery model=%s version=%s; "
+             "physical UART identity unavailable (DATA ERROR / first use)",
+             requestedModel, requestedVersion);
     }
 
     // Restrict HTTP fetches to /binary/ on a private IPv4 LAN server. Explicit
