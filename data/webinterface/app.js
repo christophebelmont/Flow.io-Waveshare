@@ -4895,10 +4895,11 @@
       const manifestUrl = upgradeManifestState && upgradeManifestState.manifestUrl;
       const hasManifest = !!(manifest && typeof manifest === 'object');
       return upgradeComponentDefs
-        // Choosing UDP at boot does not mean that an ESP32 Remote Display is
-        // connected. Do not offer its OTA component until the authenticated
-        // peer is online and has a usable IP address.
-        .filter((def) => def.key !== 'remote-display' || remoteDisplayReady())
+        // Keep the selected RemoteDisplay visible even during a temporary
+        // UDP lease lapse under TFT HTTP traffic. A missing lease disables the
+        // OTA action (portalUrl/latest stay empty), but must not make the
+        // hardware row vanish or conceal ongoing transfer diagnostics.
+        .filter((def) => def.key !== 'remote-display' || remoteNextionEnabled)
         .map((def) => {
         if (def.key === 'remote-display') {
           // This row is present only for the authenticated, connected

@@ -54,6 +54,13 @@ assert "hmi->getRemoteDisplayBootGeneration" in legacy
 assert "++remoteBootGeneration_" in controller_hmi
 assert "header.ack == 0U" in controller_hmi
 assert "hmi->getRemoteDisplayFirmwareVersion(" in legacy
+# A temporarily missed UDP heartbeat must not make the selected Remote
+# Display disappear from the catalog during a TFT HTTP stream. The update
+# action remains disabled until its authenticated peer is online again.
+assert ".filter((def) => def.key !== 'remote-display' || remoteNextionEnabled)" in controller
+assert "const portalUrl = remoteDisplayReady() ? remoteDisplayOtaUrl(remoteNextionIp) : '';" in controller
+assert "actionDisabled: !latest" in controller
+
 assert "xTaskCreatePinnedToCore" in legacy
 
 # A 4-second UDP lease may momentarily expire during a long release GET.
