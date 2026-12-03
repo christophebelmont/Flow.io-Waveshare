@@ -5,6 +5,7 @@ on:
     branches:
       - feature/nextion-anim-skin-20261202
       - testing/nextion-anime-pressure-025-20261203
+      - testing/nextion-anime-fill-valve-filter-20261203
       - testing/nextion-anim-visual-20261203
       - testing/nextion-anim-header-20261203
       - testing/nextion-anim-header-seamless-20261203
@@ -14,6 +15,10 @@ on:
       - "nextion/scripts/test_nextion_anim_candidate.py"
       - "nextion/scripts/test_nextion_anim_runtime.py"
       - "nextion/skins/**"
+      - "shared/hmi/HmiCommandIds.h"
+      - "src/Modules/HMIModule/Drivers/NextionDriver.cpp"
+      - "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp"
+      - "src/Modules/HMIModule/HMIModule.cpp"
       - ".github/workflows/nextion-dual-home-candidate.yml"
   workflow_dispatch:
 
