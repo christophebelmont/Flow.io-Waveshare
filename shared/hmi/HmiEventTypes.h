@@ -65,6 +65,7 @@ enum class HmiHomeTextField : uint8_t {
     FlowM3H = 14,
     FiltrationRpm = 15,
     PacSetpointC = 16,
+    WaterCounterIndex = 17,  // Mode-1 persistent counter index (pulses), not m3
 };
 
 enum class HmiHomeGaugeField : uint8_t {
