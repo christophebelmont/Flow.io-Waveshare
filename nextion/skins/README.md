@@ -115,3 +115,41 @@ and independent TFT compilation for both models. It exports a workflow artifact
 `Nextion-Anim-800x480-CANDIDATE` with HMI, both TFTs, hashes and native PNGs.
 This is a **hardware-untested candidate**, not an official release or OTA.
 Neither the Origin master, the 3.5-inch project, the OTA manifest nor `dev` is changed.
+
+
+## Dual-Home candidate — Origin + Anim in ONE HMI (2026-12-03)
+
+This branch supersedes the earlier idea of publishing two separately selectable OTA TFT
+skins. The 5-inch/7-inch HMI now **contains both Home pages** and shares all of
+the other menus and resource banks. The release manifest continues to need only **one TFT
+per hardware model**, not one per visual skin.
+
+Stable physical page indices in the 800x480 HMI:
+
+- 0..8: the nine historical Origin pages, with native page names,
+  scripts, components and existing picture/font IDs preserved in order.
+- 9: page09, an intentionally blank spare page for future extension.
+  Neither normal navigation nor the skin setting targets this page.
+- 10: pageHomeAnim, derived from the previously validated Anim candidate.
+  It preserves the logical Home event (23 02 50 00) and negotiates the
+  additional Anim telemetry (23 03 60 12 01).
+
+The generator nextion/scripts/build_dual_home_candidate.py extracts the
+canonical Origin HMI, appends the two new pages and Anim-only assets, and fails
+if any historical page scripts/components or resource IDs change.
+GitHub Actions workflow nextion-dual-home-candidate.yml builds one combined
+HMI and two **separate model-specific** TFTs, verifies SHA-256 and device IDs,
+and uploads native PNGs of all eleven pages.
+
+Flow.io persists hmi/nextion/home_skin with values origin (default) or
+anim. The existing UART / UDP HomeStateBits packet carries the choice in
+bit 23; the shared Nextion UART driver switches pages only while on Home.
+At boot, the driver probes globals.vaDualHome.val == 1 before ever
+opening pageHomeAnim; legacy HMI installations without the marker stay
+on Origin. Existing HMI menu buttons may still return to pageHome;
+the next Home state update applies the selected skin.
+
+**Delivery status:** GitHub Actions-generated HMI/TFT files are TEST
+CANDIDATES only. The existing Origin master, the 3.5-inch display,
+the OTA manifest, and the dev branches are not overwritten. Screen
+hardware validation and deliberate release promotion remain separate.
