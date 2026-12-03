@@ -298,15 +298,19 @@ def remove_water_meter_value_frames(background: Image.Image) -> None:
             old=original.getpixel((x,y))
             dst[x,y]=tuple(round(old[k]*(1-opacity)+color[k]*opacity)
                            for k in range(3))
-    # The cumulative m³ value floats on continuous navy, no boxed frame.
-    for y in range(290,324):
-        for x in range(677,776):
-            opacity=max(0.,min(1.,(x-677)/4,(775-x)/4,
-                               (y-290)/3,(324-y)/5))
+    # Erase the entire old lower-bezel stroke and the fuzzy baked label.
+    # Rebuild the label in place without an LCD plaque or cyan rectangle.
+    for y in range(276,323):
+        for x in range(675,777):
+            opacity=max(0.,min(1.,(x-675)/4,(776-x)/4,
+                               (y-276)/4,(323-y)/4))
             old=original.getpixel((x,y))
             navy=(2,24,49)
             dst[x,y]=tuple(round(old[k]*(1-opacity)+navy[k]*opacity)
                            for k in range(3))
+    draw=ImageDraw.Draw(background)
+    draw.text((724,282),"Volume cumulé",font=font(11,bold=False),
+              fill=(166,214,234),anchor="mm")
 
 
 def clear_duck_water_patch(background: Image.Image) -> None:
@@ -337,9 +341,9 @@ def restore_duck_without_halo(background: Image.Image,
             r,g,b=colors[x,y]
             if r>115 and g>68 and (r-b)>65 and (g-b)>40 and r>g*.95:
                 values[x,y]=255
-    alpha=alpha.filter(ImageFilter.MaxFilter(5))
-    alpha=alpha.filter(ImageFilter.GaussianBlur(radius=.55))
-    sharp=sprite.filter(ImageFilter.UnsharpMask(radius=1,percent=135,threshold=4))
+    alpha=alpha.filter(ImageFilter.MaxFilter(3))
+    alpha=alpha.filter(ImageFilter.GaussianBlur(radius=.4))
+    sharp=sprite.filter(ImageFilter.UnsharpMask(radius=.9,percent=175,threshold=3))
     background.paste(sharp,(x0,y0),alpha)
 
 
