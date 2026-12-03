@@ -150,6 +150,24 @@ Bits actuellement utilisés :
 - bit `5` : alarme PSI
 
 
+### Indication du mode sur Origin et Anim
+
+Le skin **Anim** reprend la sémantique du mode définie dans le HMI
+maître **Origin** : aucun nouvel identifiant ni message UDP n'est requis.
+Le champ natif `pageHome.tMode.txt` est visible et rafraîchi par
+`bUpdateBt` à partir de `globals.vaStates.val` :
+
+- `Manuel` : bit 3 = 0, bit 6 = 0 ;
+- `Auto` : bit 3 = 1, bit 6 = 0 ;
+- `Hiver` : bit 3 = 1, bit 6 = 1.
+
+Flow.io définit le bit 3 pour la filtration automatique en modes
+`Automatic` **et** `Winter` ; le bit 6 distingue `Winter`.
+Cette indication est **indépendante** du bit 0 (filtration réellement
+en marche). Le nom `tMode` et les événements de Christophe restent
+intacts. Le contrôle tactile `animMode`, distinct de celui de la pompe,
+réutilise l'action existante de cycle de mode `0x0A`.
+
 ### Extension opt-in skin Anim (Nextion 5"/7", 800 × 480)
 
 Cette extension **ne change pas UDP v7**, les opcodes, les payloads, les
