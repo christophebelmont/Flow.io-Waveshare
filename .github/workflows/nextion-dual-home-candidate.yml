@@ -9,6 +9,7 @@ on:
       - "nextion/scripts/build_dual_home_candidate.py"
       - "nextion/scripts/build_anim_candidate.py"
       - "nextion/scripts/test_nextion_anim_candidate.py"
+      - "nextion/scripts/test_nextion_anim_runtime.py"
       - "nextion/skins/**"
       - ".github/workflows/nextion-dual-home-candidate.yml"
   workflow_dispatch:
@@ -82,6 +83,14 @@ jobs:
             --origin-extracted "$out/origin" --verify-existing "$out/dual-reextracted"
           "$py" nextion/scripts/hmi_reference_preview.py preview \
             "$out/dual-reextracted" "$out/previews" --model NX8048P050_011
+
+      - name: Run real HMI states/timers in nxwright and save ON/OFF screenshots
+        run: |
+          set -euo pipefail
+          .pio/nextion-nxwright-venv/bin/python nextion/scripts/test_nextion_anim_runtime.py \
+            --source .pio/dual-home-candidate/dual-reextracted \
+            --out .pio/dual-home-candidate/runtime-previews
+          test -s .pio/dual-home-candidate/runtime-previews/runtime-report.json
 
       - name: Independently compile and validate 5 and 7 inch TFTs
         run: |
@@ -207,6 +216,7 @@ jobs:
           name: Nextion-Dual-Home-5in-7in-CANDIDATE
           path: |
             .pio/dual-home-candidate/previews/
+            .pio/dual-home-candidate/runtime-previews/
             .pio/dual-home-candidate/review-assets/
             .pio/dual-home-candidate/*.HMI
             .pio/dual-home-candidate/*.tft
