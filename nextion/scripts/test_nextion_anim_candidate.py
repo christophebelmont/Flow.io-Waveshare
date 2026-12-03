@@ -677,7 +677,7 @@ def verify(origin: Path, anim: Path) -> None:
     assert "btFill.val=sys1" in actual
     assert "sys1=globals.vaStates.val/4096" in actual
     assert actual.index("sys1=globals.vaStates.val/4096") > (
-        actual.index("sys1=globals.vaStates.val/8192"))
+        actual.index("sys1=sys1/8192"))
     assert "if(sys1!=vaValvePrev.val)" in actual
     assert "vaValvePrev.val=sys1" in actual
     assert "sys0=sys1*48" in actual
