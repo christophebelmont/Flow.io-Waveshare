@@ -67,6 +67,7 @@ static constexpr const char* DayText = "globals.vaDayText";
 static constexpr const char* MonthText = "globals.vaMonthText";
 static constexpr const char* AnimPressure = "globals.vaAnPrBar";
 static constexpr const char* AnimTotal = "globals.vaAnM3";
+static constexpr const char* AnimIndex = "globals.vaAnIdx";
 static constexpr const char* AnimPhLevel = "globals.vaAnPHpc";
 static constexpr const char* AnimTreatmentLevel = "globals.vaAnORpc";
 static constexpr const char* AnimWeather = "globals.vaAnWX";
@@ -382,6 +383,7 @@ const char* NextionDriver::homeTextObjectName_(HmiHomeTextField field) const
             return NextionObject::MonthText;
         case HmiHomeTextField::PressureBar: return NextionObject::AnimPressure;
         case HmiHomeTextField::WaterTotalM3: return NextionObject::AnimTotal;
+        case HmiHomeTextField::WaterCounterIndex: return NextionObject::AnimIndex;
         case HmiHomeTextField::TankPhPercent: return NextionObject::AnimPhLevel;
         case HmiHomeTextField::TankTreatmentPercent: return NextionObject::AnimTreatmentLevel;
         case HmiHomeTextField::WeatherCode: return NextionObject::AnimWeather;
