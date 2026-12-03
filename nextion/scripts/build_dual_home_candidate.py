@@ -45,8 +45,12 @@ def verify(origin: Path, combined: Path) -> None:
         raise AssertionError("page09 must be index 9 and pageHomeAnim index 10")
     if tuple(combined_app["pictures"][:len(origin_app["pictures"])]) != tuple(origin_app["pictures"]):
         raise AssertionError("Origin picture IDs shifted")
-    if tuple(combined_app["fonts"]) != tuple(origin_app["fonts"]):
-        raise AssertionError("Origin font IDs shifted")
+    if combined_app["fonts"] != origin_app["fonts"] + ["AnimFrench16"]:
+        raise AssertionError("Origin font IDs shifted or Anim font missing")
+    for font in origin_app["fonts"]:
+        path = Path("fonts") / (font + ".zi")
+        if (origin / path).read_bytes() != (combined / path).read_bytes():
+            raise AssertionError(f"Origin font bytes changed: {font}")
     if len(combined_app["pictures"]) != len(origin_app["pictures"]) + 2:
         raise AssertionError("Anim must append exactly two pictures")
 
@@ -91,8 +95,9 @@ def assemble(origin: Path, anim: Path, destination: Path) -> None:
     anim_app = tomllib.loads((anim / "app.toml").read_text(encoding="utf-8"))
     if tuple(origin_app["pages"]) != ORIGIN_PAGES:
         raise ValueError("Origin HMI no longer has the expected nine pages")
-    if anim_app["pages"] != origin_app["pages"] or anim_app["fonts"] != origin_app["fonts"]:
-        raise ValueError("Anim candidate must derive from exactly the same Origin HMI")
+    if (anim_app["pages"] != origin_app["pages"] or
+            anim_app["fonts"] != origin_app["fonts"] + ["AnimFrench16"]):
+        raise ValueError("Anim must preserve Origin and append one ISO French font")
     new_pics = tuple(p for p in anim_app["pictures"] if p not in origin_app["pictures"])
     if len(new_pics) != 2 or anim_app["pictures"] != origin_app["pictures"] + list(new_pics):
         raise ValueError("Anim candidate must append exactly two pictures")
@@ -103,6 +108,8 @@ def assemble(origin: Path, anim: Path, destination: Path) -> None:
         for picture in new_pics:
             shutil.copy2(anim / "pictures" / (picture + ".png"),
                          destination / "pictures" / (picture + ".png"))
+        shutil.copy2(anim / "fonts/AnimFrench16.zi",
+                     destination / "fonts/AnimFrench16.zi")
         global_page = destination / "pages" / "globals.page.toml"
         original_globals = global_page.read_text(encoding="utf-8")
         anim_globals = (anim / "pages" / "globals.page.toml").read_text(encoding="utf-8")
@@ -140,6 +147,7 @@ def assemble(origin: Path, anim: Path, destination: Path) -> None:
         text = app.read_text(encoding="utf-8")
         text = _append_toml_array(text, "pages", (RESERVED_PAGE, ANIM_PAGE))
         text = _append_toml_array(text, "pictures", new_pics)
+        text = _append_toml_array(text, "fonts", ("AnimFrench16",))
         app.write_text(text, encoding="utf-8")
         verify(origin, destination)
     except BaseException:
