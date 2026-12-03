@@ -30,6 +30,11 @@ WHITE = (245, 251, 255)
 OUT = (800, 480)
 GAUGES = (("pH", 109, 46), ("ORP", 540, 46))
 GAUGE_W = 160
+PRESSURE_MAX_BAR = 2.5
+PRESSURE_ORANGE_THRESHOLD_BAR = 1.2
+PRESSURE_CENTER_X, PRESSURE_CENTER_Y = 80, 250
+PRESSURE_START_DEG, PRESSURE_SWEEP_DEG = 160, 220
+PRESSURE_CARTOUCHE = (34, 277, 126, 308)  # centered at x=80, 4px lower
 PUMP_CORE_X, PUMP_CORE_Y, PUMP_CORE_SIZE = 370, 242, 60
 DOSERS = (("pH", 165, 214), ("ORP", 239, 214))
 DOSER_SIZE = (46, 62)
@@ -347,6 +352,96 @@ def restore_duck_without_halo(background: Image.Image,
     background.paste(sharp,(x0,y0),alpha)
 
 
+def redraw_pressure_scale(background: Image.Image) -> None:
+    """Replace artist's fixed 0..3.0 bar dial with a 0..2.5 bar dial.
+
+    Orange begins exactly at 1.2 bar; neither firmware telemetry nor the
+    global pressure sensor calibration is modified. Preserve the exterior
+    metal bezel from the approved original HMI. The 5/7-inch Anim picture is
+    the only modified resource. Existing pressure telemetry remains live.
+    """
+    source = background.copy()
+    src = source.load()
+    dst = background.load()
+    cx, cy = PRESSURE_CENTER_X, PRESSURE_CENTER_Y
+    # Erase the baked-in 0..3.0 numerals and sample needle inside the
+    # instrument without erasing any of the metallic outer rim.
+    for y in range(202, 276):
+        for x in range(28, 133):
+            dx, dy = x-cx, y-cy
+            radius = math.hypot(dx, dy)
+            if radius > 45.0 or y > 275:
+                continue
+            radial = max(0., 1.-abs(dx)/45.)
+            vertical = (y-202)/65
+            face = (round(2+4*radial),
+                    round(34+22*radial+4*(1-vertical)),
+                    round(72+36*radial+10*(1-vertical)))
+            blend = max(0.,min(1.,(45.-radius),275-y))
+            old = src[x,y]
+            dst[x,y] = tuple(round(old[k]*(1-blend)+face[k]*blend)
+                              for k in range(3))
+    # Color sectors are computed in physical BAR units, not a percent of
+    # the old 3.0-bar scale: [0,1.2) green, [1.2,2.5] orange.
+    for y in range(195,275):
+        for x in range(20,141):
+            dx,dy=x-cx,y-cy
+            radius=math.hypot(dx,dy)
+            angle=math.degrees(math.atan2(dy,dx))
+            if angle<PRESSURE_START_DEG:
+                angle+=360
+            if not (PRESSURE_START_DEG<=angle<=PRESSURE_START_DEG+PRESSURE_SWEEP_DEG):
+                continue
+            if not 40.5<=radius<=53.:
+                continue
+            bar=(angle-PRESSURE_START_DEG)/PRESSURE_SWEEP_DEG*PRESSURE_MAX_BAR
+            color=((27,214,78) if bar<PRESSURE_ORANGE_THRESHOLD_BAR
+                   else (255,132,22))
+            shimmer=.85+.12*max(0.,1.-(radius-48.5)**2/12.)
+            blend=max(0.,min(1.,(radius-40.5)/1.2,(53.-radius)/1.4))
+            old=src[x,y]
+            dst[x,y]=tuple(round(old[k]*(1-blend)+color[k]*shimmer*blend)
+                             for k in range(3))
+    pen=ImageDraw.Draw(background)
+    native_font=font(10)
+    labels=tuple(i*.5 for i in range(6))
+    assert labels[0]==0. and labels[-1]==PRESSURE_MAX_BAR
+    for i,bar in enumerate(labels):
+        degrees=PRESSURE_START_DEG+PRESSURE_SWEEP_DEG*bar/PRESSURE_MAX_BAR
+        theta=math.radians(degrees)
+        x1=round(cx+43*math.cos(theta))
+        y1=round(cy+43*math.sin(theta))
+        x2=round(cx+46*math.cos(theta))
+        y2=round(cy+46*math.sin(theta))
+        pen.line((x1,y1,x2,y2),fill=(191,227,243),width=1)
+        lx=round(cx+34*math.cos(theta))
+        ly=round(cy+34*math.sin(theta))-(5 if i in (0,5) else 0)
+        pen.text((lx,ly),f"{bar:.1f}",font=native_font,
+                 fill=(245,249,255),anchor="mm")
+    # Keep the original resting-needle indication near 1.2 bar. The numeric
+    # value is still a native live field controlled by Flow.io.
+    theta=math.radians(PRESSURE_START_DEG+PRESSURE_SWEEP_DEG*
+                       PRESSURE_ORANGE_THRESHOLD_BAR/PRESSURE_MAX_BAR)
+    needle_x=round(cx+32*math.cos(theta))
+    needle_y=round(cy+32*math.sin(theta))
+    pen.line((cx,cy,needle_x,needle_y),fill=(228,244,253),width=2)
+    pen.ellipse((cx-4,cy-4,cx+4,cy+4),
+                fill=(220,237,251),outline=(241,251,255))
+    pen.text((cx,267),"Pression",font=native_font,
+             fill=(245,249,255),anchor="mm")
+
+    # The former sample-value plaque was offset right. Cover it completely
+    # before redrawing one symmetrical cartouche 4 px lower. The text field
+    # is adjusted separately, keeping 'Pression' unobscured.
+    for y in range(273,309):
+        for x in range(38,128):
+            dst[x,y]=(3,22,44)
+    pen.rounded_rectangle(PRESSURE_CARTOUCHE,radius=7,
+                          fill=(4,32,63),outline=(35,147,198),width=1)
+    pen.text((104,293),"bar",font=native_font,
+             fill=(236,249,255),anchor="mm")
+
+
 def restore_pressure_caption(background: Image.Image,
                              reference: Image.Image) -> None:
     """Preserve the original unobscured Pression label and meter inset."""
@@ -405,6 +500,7 @@ def make_background(reference: Image.Image) -> Image.Image:
     clean_tank_wallpaper_labels(bg)
     remove_water_meter_value_frames(bg)
     restore_pressure_caption(bg, reference)
+    redraw_pressure_scale(bg)
     # The approved illustration contains two example needles. Remove ONLY
     # their thin shafts from the dial faces before installing native moving
     # needles; otherwise the real needle would appear alongside a fake one.
@@ -743,7 +839,7 @@ def replace_geometry(path: Path, picture: str) -> None:
     for name,x,y,w,h,f in (
         ("tAnIdx", 691, 241, 72, 22, "SegoeUI_16"),
         ("tAnM3", 693, 285, 68, 20, "SegoeUI_16"),
-        ("tAnPressure", 42, 280, 53, 18, "SegoeUI_16"),
+        ("tAnPressure", 39, 285, 53, 18, "SegoeUI_16"),
         ("tAnPHLevel", 139, 340, 49, 22, "SegoeUI_16"),
         ("tAnORLevel", 222, 340, 50, 22, "SegoeUI_16"),
         ("tAnRPM", 396, 328, 71, 18, "SegoeUI_16"),
