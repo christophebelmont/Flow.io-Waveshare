@@ -48,11 +48,11 @@
       "nextion_home_skin": [
         {
           "value": "origin",
-          "label": "Origin — Classique"
+          "label": "Origin"
         },
         {
           "value": "anim",
-          "label": "Anim — Nouvelle interface"
+          "label": "Anim"
         }
       ]
     }
