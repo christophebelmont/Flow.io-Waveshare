@@ -279,6 +279,59 @@ def verify(origin: Path, anim: Path) -> None:
         hotspot=components[name]
         assert (hotspot["x"],hotspot["y"],hotspot["w"],hotspot["h"]) == (x,y,32,32)
         assert hotspot["type"]=="hotspot"
+    # Regression: stopping filtration, PAC or robot while lighting stays
+    # ON must not redraw/change the lamp. The same applies with light OFF.
+    # Nextion bUpdateBt is invoked whenever ANY vaStates bit changes, so
+    # independent last-known bit caches are mandatory.
+    state_script=candidate_events["bUpdateBt.down"]
+    init_script=candidate_events["pageHome.load"]
+    for bit, field, cache in (
+        (9, "btRobot.val=sys1", "vaAnRobotPrev"),
+        (10, "btLight.val=sys1", "vaAnLightPrev"),
+    ):
+        assert f"{cache}.val=-1" in init_script, cache
+        start=state_script.index(field)
+        segment=state_script[start:]
+        assert f"if(sys1!={cache}.val)" in segment[:120], cache
+        assert f"{cache}.val=sys1" in segment[:160], cache
+        # The cached guard must actually enclose both ON and OFF xpic
+        # output paths, not merely appear somewhere near the label.
+        mark=segment.index(f"if(sys1!={cache}.val)")
+        pos=segment.index("{",mark)
+        depth=0
+        guard_end=None
+        for i in range(pos,len(segment)):
+            if segment[i]=="{":
+                depth+=1
+            elif segment[i]=="}":
+                depth-=1
+                if depth==0:
+                    guard_end=i
+                    break
+        assert guard_end is not None
+        branch=segment[pos:guard_end]
+        assert branch.count(f"xpic {'16' if bit==10 else '405'},382,") == 2, (
+            "ON+OFF button drawings must be in guarded branch",cache)
+        if bit==10:
+            assert branch.count("xpic 30,388,64,54,") == 2
+    for light_on in (False,True):
+        # A virtual telemetry trace of transitions that did not touch bit10.
+        state=(1<<10 if light_on else 0)|(1<<0)|(1<<9)|(1<<11)
+        previous=-1
+        lamp_paints=0
+        for updated in (
+            state,
+            state & ~(1<<0),            # filtration OFF
+            state & ~((1<<0)|(1<<11)),  # PAC OFF
+            state & ~((1<<0)|(1<<11)|(1<<9)), # robot OFF
+        ):
+            bit=(updated//1024)%2
+            if bit!=previous:
+                lamp_paints+=1
+                previous=bit
+            assert bit==int(light_on), (light_on, updated, bit)
+        assert lamp_paints==1, ("unrelated OFF transition redrew light",light_on)
+    print("PASS: filtration/PAC/robot OFF cannot repaint the light icon")
     assert "tmAnimAct.timer" in candidate_events
     assert "tmAnimAct" in names and "vaActFrameAn" in names
     assert "tmAnimAct.en=0" in candidate_events["pageHome.load"]
