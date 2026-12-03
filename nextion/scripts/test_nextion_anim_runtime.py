@@ -234,6 +234,27 @@ def main() -> None:
         report["ph-while-orp-only-motion"] = pixels_changed(orp_before, orp_after, DOSER_PH)
         assert report["orp-only-motion"] > 40, report
         assert report["ph-while-orp-only-motion"] == 0, report
+        # The three Flow.io operating modes are live telemetry, not inferred
+        # from whether filtration is running. Verify real native display text
+        # after each state update and retain a screenshot of each mode.
+        for bits, mode, label in (
+            (0, "Manuel", "23-mode-manuel"),
+            (1 << 3, "Auto", "24-mode-auto"),
+            ((1 << 3) | (1 << 6), "Hiver", "25-mode-hiver"),
+            ((1 << 3) | 1, "Auto", "26-mode-auto-filtration-on"),
+        ):
+            state(bits, label)
+            observed = sim.values(["tMode.txt"])["tMode.txt"]
+            assert observed == mode, (label, observed, mode)
+        # Filtration ON must not change the mode, even though its own state
+        # sprite changes (the old HMI mixed mode and equipment status).
+        mode_off = captures["24-mode-auto"]
+        mode_on = captures["26-mode-auto-filtration-on"]
+        assert pixels_changed(mode_off, mode_on, (347, 168, 453, 198)) == 0, (
+            "filtration changed the mode cartouche")
+        assert pixels_changed(mode_off, mode_on, (440, 275, 472, 307)) > 0, (
+            "filtration state icon does not react to real telemetry")
+        report["operating_modes_tested"] = 4
         (args.out / "runtime-report.json").write_text(
             json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         print("PASS: genuine nxwright runtime simulation, ON/OFF frames, "
