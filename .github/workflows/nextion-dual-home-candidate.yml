@@ -1,0 +1,108 @@
+name: Nextion dual Home, page09 spare, page10 Anim — candidate only
+
+on:
+  push:
+    branches:
+      - feature/nextion-dual-home-20261203
+    paths:
+      - "nextion/scripts/build_dual_home_candidate.py"
+      - "nextion/scripts/build_anim_candidate.py"
+      - "nextion/skins/**"
+      - ".github/workflows/nextion-dual-home-candidate.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nextion-dual-home-candidate
+  cancel-in-progress: true
+
+jobs:
+  combined:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout the protected Origin and Anim candidate sources
+        uses: actions/checkout@v4
+      - name: Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install EXACT pinned nxwright
+        run: |
+          set -euo pipefail
+          python -m py_compile nextion/scripts/build_dual_home_candidate.py nextion/scripts/build_anim_candidate.py
+          python -m venv .pio/nextion-nxwright-venv
+          .pio/nextion-nxwright-venv/bin/python -m pip install --upgrade pip
+          .pio/nextion-nxwright-venv/bin/python -m pip install --no-cache-dir 'git+https://github.com/nixiewright/nxwright.git@e9443a409cc9deb866db7486854fa962d382accc'
+          .pio/nextion-nxwright-venv/bin/nxwright --help
+
+      - name: Extract Original, prepare Anim and append page09 / pageHomeAnim
+        run: |
+          set -euo pipefail
+          nx=.pio/nextion-nxwright-venv/bin/nxwright
+          py=.pio/nextion-nxwright-venv/bin/python
+          out=.pio/dual-home-candidate
+          master=nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.HMI
+          mkdir -p "$out"
+          sha256sum "$master" | tee "$out/origin-before.sha"
+          "$nx" extract "$master" "$out/origin"
+          "$nx" check "$out/origin"
+          "$py" nextion/scripts/build_anim_candidate.py \
+            --origin-extracted "$out/origin" --out "$out/anim-source"
+          "$py" nextion/scripts/test_nextion_anim_candidate.py \
+            --origin "$out/origin" --anim "$out/anim-source"
+          "$py" nextion/scripts/build_dual_home_candidate.py \
+            --origin-extracted "$out/origin" \
+            --anim-source "$out/anim-source" \
+            --out "$out/dual-source"
+          "$nx" check "$out/dual-source"
+          sha256sum "$master" | tee "$out/origin-after.sha"
+          cmp "$out/origin-before.sha" "$out/origin-after.sha"
+          git diff --exit-code -- nextion/releases nextion/tests binary
+
+      - name: Build native combined HMI and inspect all eleven pages
+        run: |
+          set -euo pipefail
+          nx=.pio/nextion-nxwright-venv/bin/nxwright
+          py=.pio/nextion-nxwright-venv/bin/python
+          out=.pio/dual-home-candidate
+          "$nx" build "$out/dual-source" "$out/FlowIO_Nextion_NX8048P050_011-7.0.0.HMI"
+          "$nx" extract "$out/FlowIO_Nextion_NX8048P050_011-7.0.0.HMI" "$out/dual-reextracted"
+          "$nx" check "$out/dual-reextracted"
+          "$py" nextion/scripts/build_dual_home_candidate.py \
+            --origin-extracted "$out/origin" --verify-existing "$out/dual-reextracted"
+          "$py" nextion/scripts/hmi_reference_preview.py preview \
+            "$out/dual-reextracted" "$out/previews" --model NX8048P050_011
+
+      - name: Independently compile and validate 5 and 7 inch TFTs
+        run: |
+          set -euo pipefail
+          nx=.pio/nextion-nxwright-venv/bin/nxwright
+          out=.pio/dual-home-candidate
+          python nextion/scripts/build_nextion_800x480.py \
+            --source "$out/dual-reextracted" --nxwright "$nx" \
+            --version 7.0.0 --build --download --ignore-editor-sync
+          for model in NX8048P050_011 NX8048P070_011; do
+            name="FlowIO_Nextion_$model-7.0.0.tft"
+            cp ".pio/nextion-output/800x480/7.0.0/$name" "$out/$name"
+            "$nx" tft-read "$out/$name"
+          done
+          sha256sum "$out"/*.tft | tee "$out/tft-checksums.txt"
+          git diff --exit-code -- nextion/releases nextion/tests binary
+          echo "CANDIDATE ONLY: Origin master and OTA manifest untouched."
+
+      - name: Upload compiled HMI, two TFTs, hashes and native previews
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nextion-Dual-Home-5in-7in-CANDIDATE
+          path: |
+            .pio/dual-home-candidate/previews/
+            .pio/dual-home-candidate/*.HMI
+            .pio/dual-home-candidate/*.tft
+            .pio/dual-home-candidate/*.sha
+            .pio/dual-home-candidate/tft-checksums.txt
+          if-no-files-found: warn
+          retention-days: 14
