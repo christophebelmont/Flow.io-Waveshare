@@ -118,6 +118,24 @@ def verify(origin: Path, anim: Path) -> None:
     assert "tmAnimFan.en=sys1" in candidate_events["bUpdateBt.down"]
     assert "tmAnimFan.timer" in candidate_events
     assert "tmAnimFan" in names
+    # State-specific native footer artwork: green border ON, blue OFF.
+    live = candidate_events["bUpdateBt.down"]
+    for onscreen, width, atlas_x in ((16, 197, 0), (405, 184, 197)):
+        assert f"xpic {onscreen},382,{width},66,{atlas_x},296," in live
+        assert f"xpic {onscreen},382,{width},66,{onscreen},382," in live
+    atlas_path = anim / "pictures" / (anim_app["pictures"][-1] + ".png")
+    with Image.open(atlas_path) as atlas_png:
+        pixels = atlas_png.convert("RGB")
+        assert pixels.size == (800, 362)
+        green_alarm = pixels.crop((0, 230, 180, 296))
+        red_alarm = pixels.crop((180, 230, 360, 296))
+        assert green_alarm.tobytes() != red_alarm.tobytes()
+        assert sum(g > 150 and g > r * 1.4 for r,g,b in green_alarm.getdata()) > 300
+        assert sum(r > 140 and r > g * 1.4 for r,g,b in red_alarm.getdata()) > 300
+        for x, w in ((0, 197), (197, 184)):
+            tile = pixels.crop((x,296,x+w,362))
+            assert sum(g > 180 and g > r * 1.4 for r,g,b in tile.getdata()) > 100
+
     # Alarm footer must draw a fully colored live-state tile, not retain
     # the permanently red alert button from the artist's static wallpaper.
     alarm_event = candidate_events["bUpdateBt.down"]

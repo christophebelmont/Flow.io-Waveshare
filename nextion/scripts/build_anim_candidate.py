@@ -119,7 +119,7 @@ def animate_circle(base: Image.Image, cx: int, cy: int, radius: int,
 
 def make_atlas(reference: Image.Image) -> Image.Image:
     """Atlas from approved artwork: rotors, PAC fan, alarm button states."""
-    atlas = Image.new("RGB", (800, 296), NAVY)
+    atlas = Image.new("RGB", (800, 362), NAVY)
     motor = reference.crop((PUMP_CORE_X, PUMP_CORE_Y,
                             PUMP_CORE_X+60, PUMP_CORE_Y+60))
     for phase in range(11):
@@ -168,6 +168,20 @@ def make_atlas(reference: Image.Image) -> Image.Image:
         dr.text((113, 34), "Alertes", fill=(255, 255, 255, 255),
                 font=font(21), anchor="mm")
         atlas.paste(tile.convert("RGB"), (xpos, 230))
+    # ON-only tinted renderings of the existing Eclairage / Robot artwork.
+    # OFF is restored from the unchanged wallpaper, so their state is
+    # immediately obvious at normal viewing distance, not just in tiny text.
+    for left, width, atlas_left in ((16, 197, 0), (405, 184, 197)):
+        original = reference.crop((left, 382, left + width, 448)).convert("RGBA")
+        overlay = Image.new("RGBA", (width, 66), (0, 0, 0, 0))
+        dr = ImageDraw.Draw(overlay)
+        dr.rounded_rectangle((2, 3, width - 3, 63), radius=15,
+                             fill=(8, 82, 34, 75),
+                             outline=(35, 249, 112, 255), width=4)
+        dr.rounded_rectangle((7, 9, width - 8, 57), radius=10,
+                             outline=(20, 198, 83, 255), width=2)
+        atlas.paste(Image.alpha_composite(original, overlay).convert("RGB"),
+                    (atlas_left, 296))
     return atlas
 
 def split_components(path: Path) -> tuple[str, list[str]]:
@@ -455,17 +469,19 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
         raise RuntimeError("Origin fill state marker changed")
     s = s.replace(heater_marker, heater_marker + heater_state, 1)
     # Robot and lighting indicators follow live Flow.io bits 9 and 10 only.
-    for origin_line, target in (
-        ("    btRobot.val=sys1\n", "tAnRobot"),
-        ("    btLight.val=sys1\n", "tAnLight"),
+    for origin_line, target, sx, width, atlas_left in (
+        ("    btRobot.val=sys1\n", "tAnRobot", 405, 184, 197),
+        ("    btLight.val=sys1\n", "tAnLight", 16, 197, 0),
     ):
         extra = (
             "    if(sys1==1)\n"
             "    {\n"
+            f"      xpic {sx},382,{width},66,{atlas_left},296,@pic({animation})\n"
             f'      {target}.txt="ON"\n'
             f"      {target}.pco=2016\n"
             "    }else\n"
             "    {\n"
+            f"      xpic {sx},382,{width},66,{sx},382,@pic({background})\n"
             f'      {target}.txt="OFF"\n'
             f"      {target}.pco=50712\n"
             "    }\n"
