@@ -1,8 +1,9 @@
 # Anim 5″/7″ — visual and functional validation checklist (2026-12-03)
 
-This is the **test branch** record only. `feature/nextion-anim-skin-20261202`, `dev`,
-the original Origin HMI and official releases must remain unchanged until
-native preview comparison, all functional tests, and hardware sign-off.
+This is the **feature test branch** record. The derived 5″/7″ Origin+Anime
+candidate is SHA-pinned in `feature/nextion-anim-skin-20261202` for user testing.
+The original Origin HMI, `dev`, official releases and production OTA manifest
+remain unchanged pending physical testing and user sign-off.
 
 ## Source and build rules
 
@@ -44,7 +45,7 @@ without a visibly changed screenshot is no longer treated as acceptance.
       setpoint displays; only switch hotspots toggle equipment.
 - [x] pH and ORP rotors independently advance when actual injection bits
       are active; the other rotor remains still.
-- [x] Filtration is slower on Anim only (50ms Origin → 140ms Anim).
+- [x] Filtration now uses 12 frames × 5° at 50ms on Anime only, with a stationary hub and no backward alias.
 - [x] Robot uses its ORIGINAL silhouette, dances (small tilt and bounce)
       without turning its whole footer blue, and rest pixels are preserved.
 - [x] Pool LED is dark OFF, bright ON and actually pulses at +200ms.
@@ -61,16 +62,16 @@ without a visibly changed screenshot is no longer treated as acceptance.
 - [ ] pH tank → mini-doseuse pipe cosmetic routing requires final physical
       visual sign-off; its approved original path is preserved.
 - [ ] Physical centering and smoothness of both real dosing rotors, robot dance,
-      pool LED, slower filtration and PAC fan on the TFT glass.
+      pool LED, faster 12-frame filtration and PAC fan on the TFT glass.
 - [ ] PAC NotReady and other safety-interlock responses with real RS485
       hardware. This visual project does not bypass PoolLogic readiness.
 - [ ] Real sleep/wake, touch accuracy and UART-local / RemoteDisplay-UDP
       end-to-end trials. Serial command codes and existing protocol sources
       have not changed during this isolated visual repair.
-- [ ] Owner approval of corrected screenshots before promotion to
-      feature/nextion-anim-skin-20261202, dev or OTA.
+- [ ] Owner sign-off from the real screen before promotion to `dev`, upstream
+      or an official OTA release (the feature-branch TFTs are test candidates).
 
-**Latest passing CI:** https://github.com/stephdust/Flow.io-Waveshare/actions/runs/47157471664
+**Latest passing CI:** https://github.com/stephdust/Flow.io-Waveshare/actions/runs/47208194851
 (test candidate only; both model-specific TFTs and dynamic screenshots attached).
 
 ## Newly found functional regression: unrelated equipment changes lighting icon
@@ -103,4 +104,31 @@ original robot icon with dancing motion, pool LED icon instead of the
 cartoon bulb, filtration timer 50→140ms on Anim only.
 
 Current actual native runtime previews, dual HMI and model-specific TFT artifacts:
-https://github.com/stephdust/Flow.io-Waveshare/actions/runs/47157471664
+https://github.com/stephdust/Flow.io-Waveshare/actions/runs/47208194851
+
+
+## Final December 3 visual repair and larger filling valve (software validated)
+
+- Pool coping: preserve the rounded original contour, extend the cyan line,
+  remove the unwanted circular artwork and its residual rectangular repair mark.
+- Water counter: reduced to an 88px circular index-only dial below the coping;
+  the vertical PVC centreline remains at x=723 and the old cumulative plaque
+  is absent.
+- ORP: the centre glitch was repaired without modifying the live ORP needle.
+- Pressure: cyan steel bezel matches the pH/ORP style at **unchanged diameter**;
+  colored 0–2.5 bar scale inset from its edge, including the red end band.
+  The fake static needle was removed from the background.
+- Filtration: 12 native frames × 5° rotation at 50ms, static hub,
+  no 36° aliasing; only Flow.io-confirmed running state starts animation.
+- Filling valve: widened from 48×46 to **64×62 px** at (691,318), centred
+  exactly on the x=723 PVC, connected from the meter down to y=379. Two
+  distinct red lever images only: horizontal CLOSED and vertical OPEN.
+  The actual Flow.io filling bit12 drives the picture; touch action 0x13
+  remains a request, never an optimistic local state change.
+- The 5″ and 7″ HMI/TFT candidates were rebuilt with the pinned NXWright,
+  exact native screenshot comparison, Pillow compatibility and both model IDs
+  checked in GitHub Actions run 47208194851. The candidate check-in is
+  c4d2a7ce7aea833c1c27d7ac88d8316386cb2643.
+- All physical touchscreen, timing and UART/UDP end-to-end trials are still
+  pending actual 7″ user testing / 5″ Christophe testing. This is not an
+  official Origin replacement or production OTA release.
