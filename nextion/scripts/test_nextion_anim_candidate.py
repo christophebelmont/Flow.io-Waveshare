@@ -82,7 +82,7 @@ def verify(origin: Path, anim: Path) -> None:
                     "tpH", "tORP", "tMode", "tErrorMessage"}
         allowed = {"x", "y", "w", "h"} | ({"font"} if old["name"] in cosmetic else set())
         if old["name"] == "tErrorMessage":
-            allowed |= {"sta", "bco", "pco", "xcen"}
+            allowed |= {"pco"}
         assert differences <= allowed, (
             "native component properties mutated", old["name"], differences)
     names = [obj["name"] for obj in after]

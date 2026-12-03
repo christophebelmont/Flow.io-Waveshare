@@ -237,8 +237,10 @@ def replace_geometry(path: Path, picture: str) -> None:
         if name == "tErrorMessage":
             # Real NotReady errors must be readable, and not drawn as bright
             # red floating text over the pool. Hide the opaque strip when idle.
-            chunk = set_props(chunk, {"sta": 1, "bco": "#031c34",
-                                      "pco": "#ff8992", "xcen": 1})
+            # Scrolling-text objects do NOT support sta/xcen; nxwright
+            # strips those on build. Use its existing dark opaque bco and an
+            # exactly RGB565-representable red that survives HMI roundtrip.
+            chunk = set_props(chunk, {"pco": "#ff8a94"})
         # Make the existing native input widgets non-rendering; retain their IDs,
         # state variables and handlers, and add independent transparent hotspots.
         modified.append(chunk)
