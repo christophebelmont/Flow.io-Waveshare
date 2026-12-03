@@ -11,8 +11,6 @@ from PIL import Image
 
 ORIGIN_COMMANDS = {
     "animFiltration": "printh 23 03 60 09 01",
-    "animFiltSw": "printh 23 03 60 09 01",
-    "animChauffage": "printh 23 03 60 11 01",
     "animPACpower": "printh 23 03 60 11 01",
     "animPH": "printh 23 03 60 07 01",
     "animTraitement": "printh 23 03 60 08 01",
@@ -111,17 +109,24 @@ def verify(origin: Path, anim: Path) -> None:
         event = hotspot + ".down"
         assert event in candidate_events
         assert command in candidate_events[event], event
-        if hotspot not in ("animChauffage", "animPACpower"):
+        if hotspot != "animPACpower":
             assert command in (origin / "pages/pageHome.nx").read_text(
                 encoding="utf-8"), f"new unapproved serial action: {command}"
     for hotspot, target in (("animAlertes", "pageAlarms"),
                             ("animReglages", "pageCfgMenu")):
         assert f"page {target}" in candidate_events[hotspot + ".up"]
     assert "globals.vaStates.val/2048" in candidate_events["bUpdateBt.down"]
-    assert 'tAnHeatOn.txt="ON"' in candidate_events["bUpdateBt.down"]
-    assert 'tAnHeatOn.txt="OFF"' in candidate_events["bUpdateBt.down"]
-    assert 'tAnFiltOn.txt="ON"' in candidate_events["bUpdateBt.down"]
-    assert 'tAnFiltOn.txt="OFF"' in candidate_events["bUpdateBt.down"]
+    assert "tAnHeatOn" not in names and "tAnFiltOn" not in names
+    # All four buttons are colored from telemetry, not from click handlers.
+    state = candidate_events["bUpdateBt.down"]
+    for x, y, divisor in ((440,275,1), (174,277,2),
+                          (246,277,4), (608,275,2048)):
+        for offset in (0,32):
+            assert f"xpic {x},{y},32,32,{offset},470," in state
+    for cx in (315,511):
+        assert f"cirs {cx},348,7,2016" in state
+        assert f"cirs {cx},348,7,63488" in state
+    assert "globals.vaStates.val/2048" in state
     assert "tmAnimFan.en=sys1" in candidate_events["bUpdateBt.down"]
     assert "tmAnimFan.timer" in candidate_events
     assert "tmAnimFan" in names
@@ -192,7 +197,7 @@ def verify(origin: Path, anim: Path) -> None:
     atlas_path = anim / "pictures" / (anim_app["pictures"][-1] + ".png")
     with Image.open(atlas_path) as atlas_png:
         pixels = atlas_png.convert("RGB")
-        assert pixels.size == (800, 362)
+        assert pixels.size == (800, 502)
         green_alarm = pixels.crop((0, 230, 180, 296))
         red_alarm = pixels.crop((180, 230, 360, 296))
         assert green_alarm.tobytes() != red_alarm.tobytes()
@@ -231,11 +236,9 @@ def verify(origin: Path, anim: Path) -> None:
     # panels, not just their top-left points. This caught a field-unit
     # collision and truncated lower borders on the original Anim preview.
     safe_rectangles = {
-        "tAnRPM": (400, 325, 455, 348),
-        "tAnFlow": (400, 349, 454, 371),
-        "tAnPACsp": (606, 343, 651, 370),
-        "tAnFiltOn": (333, 344, 396, 370),
-        "tAnHeatOn": (533, 344, 598, 370),
+        "tAnRPM": (395, 325, 470, 349),
+        "tAnFlow": (395, 349, 470, 370),
+        "tAnPACsp": (535, 339, 640, 369),
         "tAnIdx": (688, 239, 765, 265),
         "tAnM3": (690, 283, 764, 306),
         "tAnPressure": (43, 270, 99, 298),
@@ -261,23 +264,40 @@ def verify(origin: Path, anim: Path) -> None:
             assert green >= 140 and blue >= 160, (
                 x, "control-frame bottom border was erased by a text mask",
                 (red, green, blue))
-    # Reading an RPM, flow or setpoint must NEVER toggle a physical relay.
-    # Touch is confined to the ON/OFF half of the visual frame.
-    for hotspot, value_fields in (
-        ("animFiltSw", ("tAnRPM", "tAnFlow")),
-        ("animChauffage", ("tAnPACsp",)),
-    ):
-        touch = components[hotspot]
-        for field in value_fields:
-            value = components[field]
-            assert touch["x"] + touch["w"] <= value["x"], (
-                "read-only measurement overlaps ON/OFF touch region", hotspot, field)
-    # The power symbol must have its OWN hotspot in addition to the actual
-    # heating ON/OFF segment. Both issue identical HomeHeaterToggle commands.
-    pac_power = components["animPACpower"]
-    assert (pac_power["x"], pac_power["y"], pac_power["w"], pac_power["h"]) == (599, 274, 49, 48)
-    heat = components["animChauffage"]
-    assert pac_power["y"]+pac_power["h"] <= heat["y"]
+    # Four uniform power buttons, no redundant touchable LCD or entire
+    # motor/pump tile. Read-only telemetry must never trigger equipment.
+    for name in ("animFiltSw", "animChauffage"):
+        assert name not in components and name+".down" not in candidate_events
+    for name, x, y in (("animFiltration", 440, 275),
+                        ("animPH", 174, 277),
+                        ("animTraitement", 246, 277),
+                        ("animPACpower", 608, 275)):
+        hotspot=components[name]
+        assert (hotspot["x"],hotspot["y"],hotspot["w"],hotspot["h"]) == (x,y,32,32)
+        assert hotspot["type"]=="hotspot"
+    assert "tmAnimAct.timer" in candidate_events
+    assert "tmAnimAct" in names and "vaActFrameAn" in names
+    assert "tmAnimAct.en=0" in candidate_events["pageHome.load"]
+    assert "tmAnimAct.en=1" in state and "tmAnimAct.en=0" in state
+    actions=candidate_events["tmAnimAct.timer"]
+    assert "globals.vaStates.val/512" in actions
+    assert "globals.vaStates.val/1024" in actions
+    assert "xpic 420,390,78,54,sys0,416," in actions
+    assert "xpic 30,388,64,54,sys0,362," in actions
+    assert "printh " not in actions
+    with Image.open(atlas_path) as atlas_src:
+        atlas=atlas_src.convert("RGB")
+        powers=[atlas.crop((x,470,x+32,502)) for x in (0,32)]
+        assert powers[0].tobytes() != powers[1].tobytes()
+        assert all(atlas.crop((i*78,416,(i+1)*78,470)).size==(78,54)
+                   for i in range(8))
+        robot_frames=[atlas.crop((i*78,416,(i+1)*78,470)).tobytes()
+                      for i in range(8)]
+        assert len(set(robot_frames)) >= 6, "robot did not rotate"
+        dark=atlas.crop((0,362,64,416))
+        on=atlas.crop((64,362,128,416))
+        assert on.tobytes() != dark.tobytes(), "lamp did not light"
+
     for state_name in ("tAnLight", "tAnRobot"):
         state = components[state_name]
         assert state["type"] == "text" and state["sta"] == 3
@@ -340,7 +360,7 @@ def verify(origin: Path, anim: Path) -> None:
     print("PASS: UART/UDP touch actions and separate filtration/mode controls")
     print("PASS: live Origin mode values Manuel / Auto / Hiver retained and visible on Anim")
     print("PASS: independent live water-counter index and cumulative m3, no dummy values")
-    print("PASS: live ON/OFF, RPM, flow and PAC setpoint inside complete frames")
+    print("PASS: real-state four common power switches, passive LCDs, robot spin and lamp glow")
     print("PASS: strict text bounds, bottom borders and no extra ORP mV")
     print("PASS: Anim-only heater action uses existing safe HomeHeaterToggle 0x11")
 
