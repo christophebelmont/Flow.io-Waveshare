@@ -287,35 +287,35 @@ def main() -> None:
                               (363,7,553,37)) == 0, (
             "Wi-Fi RSSI update unexpectedly overpainted the date")
         report["wifi_five_native_states_checked"] = True
-        # A tap sends a request only; never repaint until Flow.io publishes
-        # the physical-state bit. Simulate an acceptance and a rejected
-        # reversal, then confirm normal open-to-close transition.
+        # TWO images, no timer-based intermediate animation: tap requests a
+        # toggle, but only the confirmed Flow.io bit 13 can change the picture.
         closed=state(0,"32-valve-closed-confirmed")
         sim.send("click animValve,1")
         untouched=screenshot("33-valve-touched-awaiting-confirmation")
         assert pixels_changed(closed,untouched,VALVE)==0, (
-            "Touch incorrectly opened valve without Flow.io feedback")
-        state(1<<13,"34-valve-open-confirmed")
-        sim.wait(140)
-        halfway=screenshot("35-valve-opening-transition")
-        sim.wait(600)
-        open_state=screenshot("36-valve-open-stable")
-        assert pixels_changed(closed,open_state,VALVE)>75, (
-            "Confirmed filling bit did not open valve")
-        assert pixels_changed(halfway,open_state,VALVE)>12, (
-            "Valve jumped directly to open without animation")
+            "Touch incorrectly opened the valve without Flow.io feedback")
+        opened=state(1<<13,"34-valve-open-confirmed")
+        assert pixels_changed(closed,opened,VALVE)>75, (
+            "Confirmed filling bit did not redraw the red valve handle")
+        sim.wait(800)
+        opened_still=screenshot("35-valve-open-unchanged-after-timers")
+        assert pixels_changed(opened,opened_still,VALVE)==0, (
+            "More than two valve images or an unwanted transition/timer")
         # A refused closure request leaves the confirmed-open display open.
         sim.send("click animValve,1")
-        rejected=screenshot("37-valve-close-request-not-confirmed")
-        assert pixels_changed(open_state,rejected,VALVE)==0, (
-            "Rejected or pending close request changed valve glyph")
-        state(0,"38-valve-close-confirmed")
-        sim.wait(600)
-        closed_again=screenshot("39-valve-closed-stable")
+        rejected=screenshot("36-valve-close-request-not-confirmed")
+        assert pixels_changed(opened,rejected,VALVE)==0, (
+            "Rejected or pending close request changed the valve picture")
+        closed_again=state(0,"37-valve-close-confirmed")
         assert pixels_changed(closed,closed_again,VALVE)==0, (
-            "Confirmed off did not return valve to original closed frame")
+            "Confirmed off did not restore the original closed image")
+        sim.wait(800)
+        closed_still=screenshot("38-valve-closed-unchanged-after-timers")
+        assert pixels_changed(closed,closed_still,VALVE)==0, (
+            "Valve continued animating while closed; expected exactly 2 states")
         report["filling_valve_controlled_by_confirmed_state_bit13"]=True
         report["filling_valve_untouched_by_unconfirmed_taps"]=True
+        report["filling_valve_exactly_two_stable_red_lever_states"]=True
         start_filter=state(1,"40-filtration-rotor-start")
         sim.wait(140)
         moving_filter=screenshot("41-filtration-rotor-phase2")
