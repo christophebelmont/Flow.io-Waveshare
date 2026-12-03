@@ -479,11 +479,13 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
             f"      xpic {sx},382,{width},66,{atlas_left},296,@pic({animation})\n"
             f'      {target}.txt="ON"\n'
             f"      {target}.pco=2016\n"
+            f"      ref {target}\n"
             "    }else\n"
             "    {\n"
             f"      xpic {sx},382,{width},66,{sx},382,@pic({background})\n"
             f'      {target}.txt="OFF"\n'
             f"      {target}.pco=50712\n"
+            f"      ref {target}\n"
             "    }\n"
         )
         if s.count(origin_line) != 1:

@@ -150,6 +150,7 @@ def verify(origin: Path, anim: Path) -> None:
         assert f'{field}.txt="OFF"' in alarm_event
         assert f'{field}.pco=2016' in alarm_event
         assert f'{field}.pco=50712' in alarm_event
+        assert alarm_event.count(f"ref {field}") == 2
     assert "vis tErrorMessage,0" in candidate_events["pageHome.load"]
     assert "vis tErrorMessage,1" in candidate_events["bUpdateGauge.down"]
     assert "vis tErrorMessage,0" in candidate_events["bUpdateGauge.down"]
