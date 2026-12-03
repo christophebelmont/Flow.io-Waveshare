@@ -123,6 +123,17 @@ def verify(origin: Path, anim: Path) -> None:
     assert 296 <= components["tAnRPM"]["x"] <= 481
     assert 296 <= components["tAnFlow"]["x"] <= 481
     assert 493 <= components["tAnPACsp"]["x"] <= 677
+    # Reading an RPM, flow or setpoint must NEVER toggle a physical relay.
+    # Touch is confined to the ON/OFF half of the visual frame.
+    for hotspot, value_fields in (
+        ("animFiltSw", ("tAnRPM", "tAnFlow")),
+        ("animChauffage", ("tAnPACsp",)),
+    ):
+        touch = components[hotspot]
+        for field in value_fields:
+            value = components[field]
+            assert touch["x"] + touch["w"] <= value["x"], (
+                "read-only measurement overlaps ON/OFF touch region", hotspot, field)
     footer = [components[n] for n in ("animEclairage", "animAlertes",
                                        "animRobot", "animReglages")]
     assert len(footer) == 4 and all(obj["y"] == 382 for obj in footer)
