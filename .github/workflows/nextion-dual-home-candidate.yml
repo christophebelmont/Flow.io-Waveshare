@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/nextion-anim-skin-20261202
+      - testing/nextion-anime-visual-fan-20261203
       - testing/nextion-anime-pressure-025-20261203
       - testing/nextion-anime-fill-valve-filter-20261203
       - testing/nextion-anim-visual-20261203
