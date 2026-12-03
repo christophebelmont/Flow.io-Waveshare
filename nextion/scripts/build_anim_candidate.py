@@ -185,7 +185,7 @@ def clean_tank_wallpaper_labels(background: Image.Image) -> None:
     """
     original = background.copy()
     pixels = background.load()
-    for x1, y1, x2, y2 in ((146,323,184,359),(232,321,264,359)):
+    for x1, y1, x2, y2 in ((146,323,184,359),(232,321,270,359)):
         for y in range(y1, y2):
             left = original.getpixel((x1-1, y))
             right = original.getpixel((x2, y))
