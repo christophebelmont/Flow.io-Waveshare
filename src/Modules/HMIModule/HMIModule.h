@@ -64,6 +64,7 @@ private:
         bool ledsEnabled = true;
         bool waveshareLedEnabled =
             true;
+        char nextionHomeSkin[8] = "origin";
         IoId nextionMotionIoId =
             ioIdFromSlot(digitalInputSlot(PoolInputSlots::Pir));
         bool veniceEnabled = false;
@@ -84,6 +85,11 @@ private:
     ConfigVariable<char,0> transportVar_{
         nullptr, "transport", "hmi/nextion",
         ConfigType::CharArray, transportText_, ConfigPersistence::Runtime, sizeof(transportText_)
+    };
+    ConfigVariable<char,0> nextionHomeSkinVar_{
+        NVS_KEY(NvsKeys::Hmi::NextionHomeSkin), "home_skin", "hmi/nextion",
+        ConfigType::CharArray, cfgData_.nextionHomeSkin,
+        ConfigPersistence::Persistent, sizeof(cfgData_.nextionHomeSkin)
     };
     ConfigVariable<IoId,0> nextionMotionIoIdVar_{
         NVS_KEY(NvsKeys::Hmi::NextionMotionIoId), "motion_io_id", "hmi/nextion",
