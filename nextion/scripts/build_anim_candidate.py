@@ -193,8 +193,8 @@ def replace_geometry(path: Path, picture: str) -> None:
     # Their position corresponds to the approved right-side water meter.
     # Only the Anim candidate receives these two display fields.
     modified.extend([
-        '[[component]]\nname = "tAnIdx"\ntype = "text"\nx = 674\ny = 238\nw = 110\nh = 22\nsta = 3\nfont = "Montserrat_20"\npco = "#ffffff"\nxcen = 1\ntxt = "--"\ntxt_maxl = 24\n',
-        '[[component]]\nname = "tAnM3"\ntype = "text"\nx = 674\ny = 265\nw = 110\nh = 22\nsta = 3\nfont = "Montserrat_20"\npco = "#ffffff"\nxcen = 1\ntxt = "--"\ntxt_maxl = 24\n',
+        '[[component]]\nname = "tAnIdx"\ntype = "text"\nx = 674\ny = 238\nw = 110\nh = 22\nsta = 3\nfont = "Montserrat_20"\npco = "#ffffff"\ntxt = "--"\ntxt_maxl = 24\n',
+        '[[component]]\nname = "tAnM3"\ntype = "text"\nx = 674\ny = 265\nw = 110\nh = 22\nsta = 3\nfont = "Montserrat_20"\npco = "#ffffff"\ntxt = "--"\ntxt_maxl = 24\n',
         '[[component]]\nname = "tmAnimDose"\ntype = "timer"\ntim = 300\n',
         '[[component]]\nname = "vaDoseFrmAn"\ntype = "variable"\n',
         '[[component]]\nname = "vaAnimPHPrev"\ntype = "variable"\nval = -1\n',
