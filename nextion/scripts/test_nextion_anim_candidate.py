@@ -46,7 +46,14 @@ def verify(origin: Path, anim: Path) -> None:
     anim_app = tomllib.loads((anim / "app.toml").read_text(encoding="utf-8"))
     assert orig_app["screen"] == anim_app["screen"] == "NX8048P050"
     assert orig_app["pages"] == anim_app["pages"]
-    assert orig_app["fonts"] == anim_app["fonts"]
+    assert anim_app["fonts"] == orig_app["fonts"] + ["AnimFrench16"]
+    for existing in orig_app["fonts"]:
+        font_file = "fonts/" + existing + ".zi"
+        assert (origin / font_file).read_bytes() == (anim / font_file).read_bytes()
+    from nxwright.project.zi_font import decode_font
+    fr = decode_font((anim / "fonts/AnimFrench16.zi").read_bytes())
+    assert fr.encoding == "iso-8859-15"
+    assert not fr.lacking("Décembre Février Août".encode("iso-8859-15"))
     assert len(anim_app["pictures"]) == len(orig_app["pictures"]) + 2
     assert anim_app["pictures"][:len(orig_app["pictures"])] == orig_app["pictures"]
     for page in PAGES:
@@ -234,6 +241,7 @@ def verify(origin: Path, anim: Path) -> None:
     assert "vis tErrorMessage,0" in candidate_events["bUpdateGauge.down"]
     # Visual data stay inside their respective existing control frames.
     components = {obj["name"]: obj for obj in after}
+    assert components["tDate"]["font"] == "AnimFrench16"
     for name in ("tAnRPM", "tAnFlow", "tAnPACsp", "tAnPressure",
                  "tAnPHLevel", "tAnORLevel"):
         assert components[name]["type"] == "text"
