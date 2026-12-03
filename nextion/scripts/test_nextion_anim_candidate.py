@@ -406,8 +406,36 @@ def verify(origin: Path, anim: Path) -> None:
             source = artwork.convert("RGB")
             expected = source.crop((ROBOT_X, ROBOT_Y,
                                     ROBOT_X+ROBOT_W, ROBOT_Y+ROBOT_H))
-            assert robot_frames[0] == expected.tobytes(), (
-                "original blue robot artwork was replaced")
+            # Preserve the exact APPROVED robot pixels inside its silhouette
+            # while allowing the background to match the ON (green) footer.
+            # Comparing the entire 78x54 rectangle to the OFF artwork would
+            # reintroduce the blue-square regression the user reported.
+            from PIL import ImageDraw, ImageFilter
+            mask = Image.new("L", (ROBOT_W, ROBOT_H), 0)
+            ImageDraw.Draw(mask).polygon(
+                [(2,33),(6,25),(11,19),(17,11),(25,6),(37,5),
+                 (48,7),(56,14),(65,19),(73,24),(76,34),(75,43),
+                 (68,50),(56,53),(17,53),(5,47)],
+                fill=255)
+            mask = mask.filter(ImageFilter.GaussianBlur(radius=0.8))
+            robot0 = atlas.crop((0,416,ROBOT_W,470))
+            preserved = 0
+            for y in range(ROBOT_H):
+                for x in range(ROBOT_W):
+                    if mask.getpixel((x,y)) == 255:
+                        assert robot0.getpixel((x,y)) == expected.getpixel((x,y)), (
+                            "approved robot icon pixels changed",x,y)
+                        preserved += 1
+            assert preserved > 1000, "original robot silhouette was replaced"
+            robot_on_button = atlas.crop((197,296,381,362))
+            assert robot_on_button.crop((15,8,93,62)).tobytes() == robot0.tobytes(), (
+                "robot's first running frame has a different footer background")
+            for phase in range(1,8):
+                frame = atlas.crop((phase*ROBOT_W,416,
+                                    (phase+1)*ROBOT_W,470))
+                for pos in ((0,0),(0,15),(77,12),(77,25),(40,0)):
+                    assert frame.getpixel(pos) == robot0.getpixel(pos), (
+                        "robot dance paints a rectangular artifact",phase,pos)
             for family, (_name, px, py) in enumerate(DOSERS):
                 w, h = DOSER_SIZE
                 expected_doser = source.crop((px,py,px+w,py+h))
