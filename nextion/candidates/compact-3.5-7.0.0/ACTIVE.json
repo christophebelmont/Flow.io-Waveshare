@@ -1,0 +1,9 @@
+{
+  "mode": "compact-3.5-test-only",
+  "version": "7.0.0",
+  "model": "NX4832K035_011",
+  "hmi_sha256": "214ad6184cc04795cfb57b1f01480b81bce8e59f70153f8f279c4de44bc12255",
+  "tft_sha256": "6d35e1748992a612b1d7bf456f94153d98b44d27b9f0a05f3156d00f1320ad13",
+  "tft_size": 3766920,
+  "original_tft_sha256": "a0a23dea697aec4d053cbfb33f54a95eb827a20084b247ca267748803b54f2c8"
+}
