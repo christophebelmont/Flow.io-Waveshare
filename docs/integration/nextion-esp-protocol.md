@@ -171,7 +171,7 @@ réutilise l'action existante de cycle de mode `0x0A`.
 ### Extension opt-in skin Anim (Nextion 5"/7", 800 × 480)
 
 Cette extension **ne change pas UDP v7**, les opcodes, les payloads, les
-identifiants de Home existants ni le HMI maître **Origin**. Les huit
+identifiants de Home existants ni le HMI maître **Origin**. Les neuf
 `HmiHomeTextField` supplémentaires utilisent le message UDP `HomeText`
 existant (type 10, champ `field:uint8`, chaîne de 32 octets maximum).
 Le Remote Display doit disposer du décodeur de commandes Anim pour y accéder.
@@ -206,15 +206,28 @@ printh 23 03 60 03 00
 | 14 | `globals.vaAnFlow.txt` | Débit instantané | `12.60` (m³/h, 2 décimales) |
 | 15 | `globals.vaAnRPM.txt` | Vitesse mesurée de filtration | `1650` (tr/min) |
 | 16 | `globals.vaAnPACsp.txt` | Consigne demandée chauffage PAC | `28.0` (°C, 1 décimale) |
+| 17 | `globals.vaAnIdx.txt` | Index du compteur d'eau (mode 1) | `123456` (nombre entier d'impulsions, éditable dans Flow.io) |
 
 **Origine et validité des valeurs :**
 
 - Pression : entrée analogique `poollogic/sensors.psi_io_id`, convertie
   en bar uniquement si son unité déclarée est `bar` ou `psi`.
-- Compteur cumulé : `ValueIds::Total` de `water_counter_io_id`, seulement
-  si l'unité publiée est explicitement en litres ou m³. Les impulsions
-  brutes ne sont jamais présentées comme un volume. Le mode débit instantané
-  (mode 2) ne fournit pas nécessairement de cumul.
+- **Index compteur** : `ValueIds::Digital + i`, lecture `UInt64`
+  entière, valide, persistante dans le mode 1 (configurable via
+  `io.counter.set`). La donnée reçue est l'index d'impulsions, et non le
+  volume converti ; elle n'est jamais arrondie en `float`.
+- **Volume cumulé en m³** : `ValueIds::Total + i` du même
+  `water_counter_io_id`. En **mode 1**, `C0` est le coefficient
+  multiplicateur **litres par impulsion** ; `Total = index × C0`
+  en litres. L'afficheur divise ce total par 1000 pour présenter les
+  m³ avec trois décimales. Les valeurs sont acceptées seulement si la
+  source du total est bien ce compteur, si `C0` est strictement
+  positif et si la valeur est valide. La métadonnée du total affine
+  peut avoir une unité vide ; dans ce cas, la convention mode 1
+  `L/impulsion` documentée par Flow.io s'applique.
+- Le **mode 2** calcule uniquement un débit instantané : ni index
+  persistant ni total ne sont exposés. Les deux champs sont alors `--`,
+  sans créer de compteur fictif.
 - Débit instantané : `ValueIds::ConvertedRate` de
   `water_counter_io_id`, converti à l'affichage en m³/h à partir des
   unités configurées `l/min`, `l/h`, `m3/min`, `m3/h`. **Le binding
@@ -238,10 +251,12 @@ existants. L'écran n'anticipe pas l'état ON/OFF : il le relit via le
 bit 11 de `globals.vaStates`. Les valeurs des boutons pH, ORP et
 filtration restent inchangées.
 
-> Cette extension ne constitue pas un nouveau firmware Origin. Les huit
+> Cette extension ne constitue pas un nouveau firmware Origin. Les neuf
 > variables supplémentaires sont ajoutées exclusivement à la génération
-> dérivée du HMI Anim. Le rendu graphique des nouvelles valeurs doit
-> disposer de vrais champs texte Nextion, pas de chiffres figés dans le PNG.
+> dérivée du HMI Anim. Les deux valeurs du compteur disposent de
+> deux champs texte distincts `pageHome.tAnIdx` et
+> `pageHome.tAnM3`, actualisés depuis les variables globales. Ces
+> chiffres ne doivent jamais être figés dans le PNG.
 
 ### Page de configuration
 
