@@ -49,7 +49,8 @@ VALVE_X, VALVE_Y, VALVE_W, VALVE_H = 695, 325, 48, 46
 VALVE_ATLAS_Y, VALVE_FRAME_COUNT = 542, 2
 FILLING_STATE_DIVISOR = 4096  # HMI_HOME_STATE_FILLING_ON is bit 12
 FILTER_ROTOR_RADIUS = 26
-FILTER_STEP_DEGREES = 6  # ten steps make one exact 60-degree six-blade cycle
+FILTER_STEP_DEGREES = 5
+FILTER_ANIM_FRAMES = 12  # 12 x 5° gives a seamless 60° six-blade revolution
 DOSERS = (("pH", 165, 214), ("ORP", 239, 214))
 DOSER_SIZE = (46, 62)
 # The yellow rotor is centered 23 px from the left edge, 25 px from
@@ -63,7 +64,7 @@ DOSER_BANK_SIZE = DOSER_PHASES * DOSER_SIZE[0]
 DOSER_ATLAS_Y = 80
 # The original motor was stepping at 50ms, much too fast for the new skin.
 # Keep the original timer and states; change cadence only on pageHomeAnim.
-FILTRATION_TIMER_MS = 140
+FILTRATION_TIMER_MS = 50
 # Measured on the ACTUAL approved fan artwork: 6 blue blades converge at
 # source (561,268), NOT at the centre of the old 68x68 crop (559,266).
 # The old 25px mask left the outer 8px of every blade stationary, visibly
@@ -617,7 +618,10 @@ def make_background(reference: Image.Image) -> Image.Image:
                 px[x, y] = tuple(round(c0[k] * (1.0 - t) + c1[k] * t)
                                  for k in range(3))
     erase(lambda y: 189, 83, 130, 8, 173, 210)
-    erase(lambda y: round(630 - (y-80)*10/37), 80, 130, 10, 594, 647)
+    # ORP: the previous right donor x=647 sampled the white "mV" label.
+    # This produced the visible grey glitch across the dial's hub. Both
+    # donors now come from the uninterrupted blue face, away from text.
+    erase(lambda y: round(630 - (y-80)*10/37), 80, 130, 10, 600, 636)
     # Passive, matching LCDs replace the redundant Filtration/Chauffage
     # ON/OFF controls. Left: real RPM and m³/h; right: real PAC setpoint.
     # A small native red/green status light is driven by real Flow.io bits.
@@ -688,18 +692,19 @@ def make_atlas(reference: Image.Image, wallpaper: Image.Image,
     atlas = Image.new("RGB", (800, VALVE_ATLAS_Y + VALVE_H), NAVY)
     motor = reference.crop((PUMP_CORE_X, PUMP_CORE_Y,
                             PUMP_CORE_X+60, PUMP_CORE_Y+60))
-    for phase in range(11):
-        # Ten phase steps of 6 degrees match the six-blade symmetry (60 degrees).
-        # The former 36-degree steps alias to -24 degrees visually, making
-        # the fan appear to spin backwards; the hub is painted static.
-        frame=animate_circle(motor,30,30,FILTER_ROTOR_RADIUS,
-                             0 if phase==0 else (phase-1)*FILTER_STEP_DEGREES)
-        # A symmetrical stationary hub removes the false counter-rotation
-        # caused by rotating tiny highlights inside the motor spindle.
-        hub=ImageDraw.Draw(frame)
-        hub.ellipse((25,25,35,35),fill=(10,56,94),
-                    outline=(166,222,239),width=2)
-        hub.ellipse((28,28,32,32),fill=(196,240,251))
+    # Zero is the static/STOP frame. The twelve active frames are 0..55°
+    # in 5° steps, displayed at 50ms. All 13 sprites fit in the first
+    # native 800px atlas row: 13*60=780, no new picture resource.
+    hub_mask=Image.new("L", motor.size, 0)
+    ImageDraw.Draw(hub_mask).ellipse((24,24,36,36),fill=255)
+    hub_mask=hub_mask.filter(ImageFilter.GaussianBlur(radius=.35))
+    for phase in range(FILTER_ANIM_FRAMES+1):
+        angle=0 if phase==0 else (phase-1)*FILTER_STEP_DEGREES
+        frame=animate_circle(motor,30,30,FILTER_ROTOR_RADIUS,angle)
+        # Original metal spindle is constant in every phase. Repainting an
+        # artificial hub had caused an apparent opposite-direction motion.
+        if phase:
+            frame.paste(motor,(0,0),hub_mask)
         atlas.paste(frame,(phase*60,0))
     for family, (_name, px, py) in enumerate(DOSERS):
         dw, dh = DOSER_SIZE
@@ -1106,7 +1111,8 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
         "  sys0+=60\n"
         f"  xpic {PUMP_CORE_X},{PUMP_CORE_Y},60,60,sys0,0,@pic({animation})\n"
     )
-    s = s.replace("  varPROP00%=10\n", "  varPROP00%=10\n" + motor, 1)
+    s = s.replace("  varPROP00%=10\n",
+                  f"  varPROP00%={FILTER_ANIM_FRAMES}\n" + motor, 1)
     # Filtration STOP is rendered from real state, not from an optimistic toggle.
     needle_off = (
         "    if(sys1==0)\n"
