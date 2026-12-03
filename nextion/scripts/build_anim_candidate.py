@@ -45,7 +45,28 @@ def make_background(reference: Image.Image) -> Image.Image:
     """Approved 800x480 artwork, cleaned of fixed sample numbers."""
     if reference.size != OUT:
         raise ValueError(f"Anim wallpaper must be 800x480, got {reference.size}")
-    return reference.convert("RGB").copy()
+    bg = reference.convert("RGB").copy()
+    # The approved illustration contains two example needles. Remove ONLY
+    # their thin shafts from the dial faces before installing native moving
+    # needles; otherwise the real needle would appear alongside a fake one.
+    # This is a narrow background interpolation, not a redesign of the dials.
+    px = bg.load()
+    def erase(x_at_y, y0: int, y1: int, halfwidth: int,
+              left: int, right: int) -> None:
+        for y in range(y0, y1):
+            c0 = px[left, y]
+            c1 = px[right, y]
+            center = x_at_y(y)
+            for x in range(center - halfwidth, center + halfwidth + 1):
+                t = (x - left) / (right - left)
+                px[x, y] = tuple(round(c0[k] * (1.0 - t) + c1[k] * t)
+                                 for k in range(3))
+    erase(lambda y: 189, 83, 130, 8, 173, 210)
+    erase(lambda y: round(630 - (y-80)*10/37), 80, 130, 10, 594, 647)
+    # A few leftover white demo dashes under the Chauffage label would
+    # otherwise look like a second ON/OFF state above the real text object.
+    erase(lambda y: 557, 345, 352, 19, 526, 587)
+    return bg
 
 
 def animate_circle(base: Image.Image, cx: int, cy: int, radius: int,
@@ -209,7 +230,7 @@ def replace_geometry(path: Path, picture: str) -> None:
 
 def gauge_code(field: str, prev: str, name: str, x: int, y: int,
                bg: str) -> str:
-    cx, cy = x + 80, y + 110
+    cx, cy = x + 80, y + 70
     lines = [
         f"  if({field}.val!={prev}.val)",
         "  {",
@@ -229,8 +250,8 @@ def gauge_code(field: str, prev: str, name: str, x: int, y: int,
     ]
     for i in range(21):
         theta = math.pi + i * math.pi / 20
-        px = round(cx + 66 * math.cos(theta))
-        py = round(cy + 66 * math.sin(theta))
+        px = round(cx + 38 * math.cos(theta))
+        py = round(cy + 38 * math.sin(theta))
         lines += [f"    if(sys2=={i})", "    {",
                   f"      line {cx},{cy},{px},{py},63488",
                   f"      line {cx+1},{cy-1},{px+1},{py-1},65535",
