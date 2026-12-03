@@ -61,6 +61,21 @@ class HmiTreeConfigRegression(unittest.TestCase):
         self.assertIn("cfgmods.hmi.web.sondes.label", docs(WEB_FR)["translations"])
         self.assertIn("cfgmods.hmi.web.sondes.label", docs(WEB_EN)["translations"])
 
+    def test_motion_input_friendly_names_are_shared_by_nextion_and_tft(self):
+        app = content("data/webinterface/app.js")
+        self.assertIn("['hmi/nextion', 'tft/s3'].includes", app)
+        self.assertIn("m === 'hmi/nextion' || m === 'tft/s3'", app)
+        self.assertIn("await loadNextionMotionInputNames();", app)
+        self.assertIn("nextionMotionInputNames.get(ioId)", app)
+        self.assertIn("name + ' (' + ref + ')'", app)
+        self.assertIn("Object.assign({}, entry, { label:", app)
+        self.assertEqual(
+            docs("src/Modules/HMIModule/text/cfgdocs.fr.json")["docs"]
+                ["hmi/nextion/motion_io_id"]["enum_set"],
+            docs("src/Modules/TFTModuleS3/text/cfgdocs.fr.json")["docs"]
+                ["tft/s3/motion_io_id"]["enum_set"],
+        )
+
     def test_nextion_udp_token_uses_exact_same_nvs_key_and_buffer(self):
         header = content(UDP_H)
         cpp = content(UDP_CPP)

@@ -2542,7 +2542,7 @@
     let cfgTreeNameActiveReads = 0;
     let cfgTreeNameGeneration = 0;
     const poolLogicDeviceIoOutputNames = {};
-    // Display labels only: these never replace the persisted Nextion motion IoIds.
+    // Display labels only: these never replace the persisted Nextion/TFT motion IoIds.
     const nextionMotionInputNames = new Map();
     const ioOutputPdmLabels = Object.freeze({
       0: 'Filtration',
@@ -15988,7 +15988,7 @@
           modbusDeviceOptions.length > 0) return modbusDeviceOptions;
       const options = (doc && Array.isArray(doc._enumOptions)) ? doc._enumOptions : null;
       if (!options) return null;
-      if (String(moduleName || '').toLowerCase() === 'hmi/nextion' && key === 'motion_io_id' &&
+      if (['hmi/nextion', 'tft/s3'].includes(String(moduleName || '').toLowerCase()) && key === 'motion_io_id' &&
           String(doc.enum_set || '') === 'flowio_logical_input_digital') {
         return dynamicNextionMotionInputOptions(options);
       }
@@ -17714,7 +17714,7 @@
         if (isWaveshareProfile() && m === 'poollogic/devices') {
           await loadPoolLogicDeviceSlotLabels(true);
         }
-        if (m === 'hmi/nextion') {
+        if (m === 'hmi/nextion' || m === 'tft/s3') {
           await loadNextionMotionInputNames();
         }
         flowCfgCurrentModule = m;
