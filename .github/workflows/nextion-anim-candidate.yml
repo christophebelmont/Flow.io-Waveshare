@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/nextion-anim-skin-20261202
+      - testing/nextion-anime-pressure-025-20261203
       - testing/nextion-anim-header-20261203
       - testing/nextion-anim-header-seamless-20261203
     paths:
