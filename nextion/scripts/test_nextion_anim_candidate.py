@@ -250,6 +250,11 @@ def verify(origin: Path, anim: Path) -> None:
             components["tWifiState"]["w"], components["tWifiState"]["h"]) == (573, 0, 40, 40)
     assert "xpic 573,0,40,40,573,0," in candidate_events["bUpdateBt.down"]
     assert "xpic 573,0,40,40,sys1,0," in candidate_events["bUpdateBt.down"]
+    for name in ("tAnPHUnit", "tAnORUnit"):
+        # Native labels must be refreshed AFTER the gauge's full-dial xpic,
+        # not just rendered once at page load (which disappears immediately).
+        assert candidate_events["bUpdateGauge.down"].count(
+            f"ref {name}") == 1
     # Entire rendered text rectangles must fit INSIDE their real background
     # panels, not just their top-left points. This caught a field-unit
     # collision and truncated lower borders on the original Anim preview.
