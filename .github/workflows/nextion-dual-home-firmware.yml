@@ -1,0 +1,46 @@
+name: Nextion dual Home — Flow.io and RemoteDisplay compile
+
+on:
+  push:
+    branches:
+      - feature/nextion-dual-home-20261203
+    paths:
+      - "include/Core/NvsKeys.h"
+      - "shared/hmi/**"
+      - "src/Modules/HMIModule/**"
+      - "nextion/scripts/build_dual_home_candidate.py"
+      - ".github/workflows/nextion-dual-home-firmware.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Validate shared HMI and local/remote boot contract
+        run: |
+          python scripts/tests/test_shared_hmi_contract.py
+          python scripts/tests/test_hmi_boot_autodetect.py
+          python scripts/tests/test_platformio_build_matrix.py
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          docs=json.loads(Path("src/Modules/HMIModule/text/cfgdocs.fr.json").read_text())
+          entry=docs["docs"]["hmi/nextion/home_skin"]
+          assert entry["enum_set"] == "nextion_home_skin"
+          values=[x["value"] for x in docs["meta"]["enum_sets"]["nextion_home_skin"]]
+          assert values == ["origin", "anim"]
+          PY
+      - name: Install PlatformIO with pinned pioarduino Core
+        run: python -m pip install 'pioarduino==6.2.0'
+      - name: Compile RemoteDisplay with shared Nextion home-skin driver
+        run: pio run -e NextionRemoteDisplay
+      - name: Compile Flow.io S3 with persistent skin setting
+        run: pio run -e Flowio-waveshare-esp32-s3
