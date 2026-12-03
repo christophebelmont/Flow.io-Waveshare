@@ -131,6 +131,8 @@ private:
     uint32_t nextionBootHomeLastAttemptMs_ = 0U;
     bool displayDisabledByVersion_ = false;
     bool homePageVisible_ = false;
+    // Opt-in via Home action 0x12: Origin never receives unknown Anim fields.
+    bool animTelemetryEnabled_ = false;
     bool menuSessionActive_ = false;
     bool menuPageVisible_ = false;
     bool alarmPageActive_ = false;
