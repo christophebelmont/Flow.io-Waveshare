@@ -46,8 +46,23 @@ def verify(origin: Path, anim: Path) -> None:
             old = origin / "pages" / (page + ext)
             new = anim / "pages" / (page + ext)
             if old.exists():
-                assert new.exists() and old.read_bytes() == new.read_bytes(), (
-                    f"Anim modified Origin's functional page: {page}{ext}")
+                if page == "globals" and ext == ".page.toml":
+                    # Anim may append global telemetry variables, never alter Origin
+                    # names/IDs/default values or the original component order.
+                    original = component_list(old)
+                    derivative = component_list(new)
+                    assert derivative[:len(original)] == original, (
+                        "Anim changed Origin's global components")
+                    extra = derivative[len(original):]
+                    required = (
+                        "vaAnPrBar", "vaAnM3", "vaAnPHpc", "vaAnORpc",
+                        "vaAnWX", "vaAnFlow", "vaAnRPM", "vaAnPACsp")
+                    assert tuple(c["name"] for c in extra) == required
+                    assert all(c["type"] == "variable" and c["vscope"] == 1
+                               and c["sta"] == 1 for c in extra)
+                else:
+                    assert new.exists() and old.read_bytes() == new.read_bytes(), (
+                        f"Anim modified Origin's functional page: {page}{ext}")
     before = component_list(origin / "pages/pageHome.page.toml")
     after = component_list(anim / "pages/pageHome.page.toml")
     assert len(after) > len(before)
@@ -88,6 +103,10 @@ def verify(origin: Path, anim: Path) -> None:
     assert "globals.vaStates.val/4" in candidate_events["tmAnimDose.timer"]
     assert "tmPropeller.en=sys1" in candidate_events["bUpdateBt.down"]
     assert "tmPropeller" in names and "tmAnimDose" in names
+    # Capability handshake must be after PAGE=HOME and before SYNC.
+    home_load = candidate_events["pageHome.load"]
+    assert home_load.index("printh 23 02 50 00") < home_load.index("printh 23 03 60 12 01")
+    assert home_load.index("printh 23 03 60 12 01") < home_load.index("printh 23 03 60 03 00")
     # Candidate must never overwrite any existing native image.
     for name in orig_app["pictures"]:
         path = "pictures/" + name + ".png"
