@@ -188,7 +188,7 @@ def replace_geometry(path: Path, picture: str) -> None:
     # Filtration/PAC measurements live inside their ON/OFF frames.
     touch = [
         ("animFiltration", (367, 227, 70, 87)),
-        ("animFiltrationSwitch", (296, 319, 185, 56)),
+        ("animFiltSw", (296, 319, 185, 56)),
         ("animChauffage", (493, 319, 184, 57)),
         ("animPH", (165, 214, 46, 62)),
         ("animTraitement", (239, 214, 46, 62)),
@@ -360,7 +360,7 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
     dose = (
         "on animFiltration.down:\n"
         "  printh 23 03 60 09 01\n\n"
-        "on animFiltrationSwitch.down:\n"
+        "on animFiltSw.down:\n"
         "  printh 23 03 60 09 01\n\n"
         "on animChauffage.down:\n"
         "  printh 23 03 60 11 01\n\n"
