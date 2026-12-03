@@ -44,8 +44,30 @@ def inventory(root: Path) -> dict:
     return entries
 
 
-def compare(original: Path, rebuilt: Path) -> None:
+def _canonical_text_alignment_defaults(entries: dict) -> None:
+    """NXWright omits explicit xcen/ycen=1 when extracting native Editor HMI.
+
+    Nextion text's native default is centre alignment. Only the exact value 1
+    of these two fields may be normalized. All other fields and image pixels
+    retain byte/semantic identity checks, and this exception is opt-in.
+    """
+    for path, (kind, data) in entries.items():
+        if kind != "toml" or not path.endswith(".page.toml"):
+            continue
+        for component in data.get("component", []):
+            if component.get("type") != "text":
+                continue
+            for key in ("xcen", "ycen"):
+                if component.get(key) == 1:
+                    component.pop(key)
+
+
+def compare(original: Path, rebuilt: Path,
+            *, canonical_text_center_defaults: bool = False) -> None:
     a, b = inventory(original), inventory(rebuilt)
+    if canonical_text_center_defaults:
+        _canonical_text_alignment_defaults(a)
+        _canonical_text_alignment_defaults(b)
     missing = sorted(a.keys() ^ b.keys())
     changed = sorted(name for name in a.keys() & b.keys() if a[name] != b[name])
     if missing or changed:
@@ -94,13 +116,15 @@ def main():
     check = sub.add_parser("compare")
     check.add_argument("original", type=Path)
     check.add_argument("rebuilt", type=Path)
+    check.add_argument("--canonical-text-center-defaults", action="store_true")
     preview = sub.add_parser("preview")
     preview.add_argument("source", type=Path)
     preview.add_argument("output", type=Path)
     preview.add_argument("--model", required=True)
     args = parser.parse_args()
     if args.action == "compare":
-        compare(args.original, args.rebuilt)
+        compare(args.original, args.rebuilt,
+                canonical_text_center_defaults=args.canonical_text_center_defaults)
     else:
         render(args.source, args.output, args.model)
 
