@@ -639,31 +639,43 @@ def verify(origin: Path, anim: Path) -> None:
     assert "tAnM3.txt=" not in gauge_event
     # Flow.io still publishes the counter total as a global for other skins.
     assert "vaAnM3" in (c["name"] for c in component_list(anim / "pages/globals.page.toml"))
-    # Valve action 0x13 is a REQUEST, never an optimistic local bit change.
-    assert "animValve" in names and "tmAnimValve" in names
-    assert "vaValvePrev" in names and "vaValveStep" in names
+    # Valve is TWO complete pictures only (shut or open), with a RED
+    # quarter-turn lever modeled after the supplied reference image.
+    # Action 0x13 is a REQUEST, never an optimistic local state mutation.
+    from build_anim_candidate import VALVE_FRAME_COUNT, VALVE_W, VALVE_H
+    assert VALVE_FRAME_COUNT==2 and (VALVE_W,VALVE_H)==(48,46)
+    assert "animValve" in names and "vaValvePrev" in names
+    assert "tmAnimValve" not in names and "vaValveStep" not in names
+    assert "tmAnimValve.timer" not in candidate_events
     assert candidate_events["animValve.down"].strip() == "printh 23 03 60 13 01"
     assert "vaValvePrev.val" not in candidate_events["animValve.down"]
     assert "vaPrevStates.val=-1" in candidate_events["animValve.up"]
-    actual = candidate_events["bUpdateBt.down"]
+    actual=candidate_events["bUpdateBt.down"]
     assert "btFill.val=sys1" in actual
+    assert "if(sys1!=vaValvePrev.val)" in actual
     assert "vaValvePrev.val=sys1" in actual
-    assert "tmAnimValve.en=1" in actual
-    assert "vaValveStep.val=sys1*4" in actual
-    assert "vaValveStep.val+=1" in candidate_events["tmAnimValve.timer"]
-    assert "vaValveStep.val-=1" in candidate_events["tmAnimValve.timer"]
-    assert "xpic 695,325,48,46,sys0,542," in candidate_events["tmAnimValve.timer"]
+    assert "sys0=sys1*48" in actual
+    assert "xpic 695,325,48,46,sys0,542," in actual
     with Image.open(atlas_path) as atlas_png:
-        atlas = atlas_png.convert("RGB")
+        atlas=atlas_png.convert("RGB")
         closed=atlas.crop((0,542,48,588))
-        open_state=atlas.crop((4*48,542,5*48,588))
-        assert closed.tobytes()!=open_state.tobytes(), "Valve glyph remains static"
-        assert len(set(atlas.crop((i*48,542,(i+1)*48,588)).tobytes()
-                       for i in range(5)))==5, "Valve lacks opening animation"
-        for i in range(5):
-            tile=atlas.crop((i*48,542,(i+1)*48,588))
-            # Edge pixel must be genuine wallpaper, never opaque tile backing.
-            assert tile.getpixel((0,0)) == atlas.crop((0,542,48,588)).getpixel((0,0))
+        opened=atlas.crop((48,542,96,588))
+        assert closed.tobytes()!=opened.tobytes(), "Valve handle did not move"
+        assert opened.getpixel((0,0))==closed.getpixel((0,0)), (
+            "Open image has a different opaque background")
+        assert opened.getpixel((47,45))==closed.getpixel((47,45)), (
+            "Open image has an opaque rectangle behind the red handle")
+        def red_count(pic, box):
+            cropped=pic.crop(box)
+            return sum(r>150 and r>g*1.6 and r>b*1.45
+                       for r,g,b in rgb_pixels(cropped))
+        # Closed: a long HORIZONTAL red lever. Open: a long VERTICAL lever.
+        assert red_count(closed,(5,18,43,29))>40
+        assert red_count(opened,(18,3,31,43))>40
+        assert red_count(closed,(5,18,43,29)) > red_count(opened,(5,18,43,29))
+        assert red_count(opened,(18,3,31,43)) > red_count(closed,(18,3,31,43))
+        assert red_count(atlas.crop((96,542,144,588)),(0,0,48,46))==0, (
+            "More than the two authorized red-lever pictures were generated")
     with Image.open(anim / "pictures" / (anim_app["pictures"][-2]+".png")) as bg:
         wallpaper=bg.convert("RGB")
         inside=wallpaper.getpixel((723,251))
@@ -681,7 +693,7 @@ def verify(origin: Path, anim: Path) -> None:
             for xy in ((0,0),(59,0),(0,59),(59,59)):
                 assert frame.getpixel(xy)==motor[0].getpixel(xy), (
                     "Moving filtration motor frame instead of just blades",xy)
-    print("PASS: live valve touch/control 0x13, 5 animations; water index only; coherent filtration rotor")
+    print("PASS: red lever with exactly two valve states, touch 0x13 and no optimistic redraw")
     # The operating mode is a separate, live label driven by Flow.io state.
     # It must never be confused with the filtration ON/OFF state.
     mode = next(obj for obj in after if obj["name"] == "tMode")
