@@ -12,6 +12,7 @@ on:
       - "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/**"
       - "platformio.ini"
       - "scripts/tests/test_nextion_home_skin_shared.py"
+      - "scripts/tests/test_shared_hmi_contract.py"
       - "src/Modules/Network/WebInterfaceModule/WebInterfaceServer.cpp"
       - "data/webinterface/app.js"
       - "scripts/tests/test_hmi_web_sondes_nextion_token.py"
