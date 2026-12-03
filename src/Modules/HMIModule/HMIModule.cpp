@@ -16,6 +16,8 @@
 #include "Core/Hmi/HmiWifiRssi.h"
 #include "Core/SystemLimits.h"
 #include "Core/Values/DataValueView.h"
+#include "Core/Values/InternalAnalogSources.h"
+#include "Core/Values/SerialEquipmentValues.h"
 #include "Domain/Pool/PoolIds.h"
 #include "Domain/Pool/PoolDefaults.h"
 #include "Modules/IOModule/IORuntime.h"
@@ -58,12 +60,37 @@ static bool readSharedAnalogValue_(const DataStore* store, IoId ioId, float& out
     out = (float)presentation.f64Value;
     return true;
 }
+
+// Read existing DataStore values without caching or silently using stale data.
+static bool readAnimNumber_(const DataStore* store, ValueId id,
+                            double& out, ValueMetadata& meta)
+{
+    if (!store || id == VALUE_INVALID) return false;
+    DataValuePresentation presentation{};
+    if (!presentDataValueById(store->values, id, presentation, meta, false) ||
+        !presentation.available || presentation.wireType != RuntimeUiWireType::Float64 ||
+        !isfinite(presentation.f64Value)) return false;
+    out = presentation.f64Value;
+    return true;
+}
+
+static bool animFlowToM3h_(double raw, const char* unit, double& converted)
+{
+    if (!unit || !isfinite(raw) || raw < 0.0) return false;
+    if (strcmp(unit, "m3/h") == 0) converted = raw;
+    else if (strcmp(unit, "l/h") == 0) converted = raw / 1000.0;
+    else if (strcmp(unit, "m3/min") == 0) converted = raw * 60.0;
+    else if (strcmp(unit, "l/min") == 0) converted = raw * 0.06;
+    else return false;
+    return isfinite(converted);
+}
 static constexpr const char* kHmiModulePrefix = "hmi/";
 static constexpr const char* kPoolLogicSensorsModule = "poollogic/sensors";
 static constexpr const char* kPoolLogicDeviceModule = "poollogic/devices";
 static constexpr const char* kPoolLogicModesModule = "poollogic/modes";
 static constexpr const char* kPoolLogicPhModule = "poollogic/ph";
 static constexpr const char* kPoolLogicChlorineModule = "poollogic/chlorine";
+static constexpr const char* kPoolLogicHeaterModule = "poollogic/heater";
 static constexpr size_t kPoolLogicSensorsJsonBufSize = 480U;
 static constexpr size_t kPoolLogicDeviceJsonBufSize = 192U;
 static constexpr size_t kPoolLogicModeJsonBufSize = 256U;
@@ -90,6 +117,8 @@ static constexpr uint32_t kHomePublishDate = 1UL << 8;
 static constexpr uint32_t kHomePublishAlarmBits = 1UL << 9;
 static constexpr uint32_t kHomePublishErrorMessage = 1UL << 10;
 static constexpr uint32_t kHomePublishPsi = 1UL << 11;
+// Opt-in Anim text fields: pressure reuses bit 11; seven extras use 12..18.
+static constexpr uint32_t kHomePublishAnimFields = 0xFFUL << 11;
 static constexpr uint32_t kHomePublishAll = kHomePublishWaterTemp |
                                             kHomePublishAirTemp |
                                             kHomePublishPh |
@@ -101,7 +130,7 @@ static constexpr uint32_t kHomePublishAll = kHomePublishWaterTemp |
                                             kHomePublishDate |
                                             kHomePublishAlarmBits |
                                             kHomePublishErrorMessage |
-                                            kHomePublishPsi;
+                                            kHomePublishAnimFields;
 static constexpr uint32_t kClockPublishCheckMs = 1000U;
 // Bits 16..18 encode local Flow.io Wi-Fi RSSI; RemoteDisplay substitutes its
 // own station RSSI at the UART boundary while preserving all other bits.
@@ -1355,6 +1384,91 @@ bool HMIModule::publishHomeText_(HmiHomeTextField field)
 
     IoId ioId = IO_ID_INVALID;
     char value[32]{};
+    // Anim-only opt-in fields: numbers are authoritative, never sample art.
+    // Unknown, stale, unconfigured or ambiguous inputs remain "--".
+    if (field >= HmiHomeTextField::PressureBar &&
+        field <= HmiHomeTextField::PacSetpointC) {
+        snprintf(value, sizeof(value), "--");
+        const DataStore* store = dsSvc_ ? dsSvc_->store : nullptr;
+        double number = 0.0;
+        ValueMetadata metadata{};
+        switch (field) {
+            case HmiHomeTextField::PressureBar:
+                if (psiIoId_ >= IO_ID_AI_BASE && psiIoId_ < IO_ID_AO_BASE &&
+                    readAnimNumber_(store, ValueIds::Analog + (psiIoId_ - IO_ID_AI_BASE),
+                                    number, metadata)) {
+                    // A unitless sensor has no trustworthy pressure scale.
+                    if (strcmp(metadata.displayUnit, "bar") == 0) {
+                        snprintf(value, sizeof(value), "%.2f", number);
+                    } else if (strcmp(metadata.displayUnit, "psi") == 0 ||
+                               strcmp(metadata.displayUnit, "PSI") == 0) {
+                        snprintf(value, sizeof(value), "%.2f", number * 0.0689475729);
+                    }
+                }
+                break;
+            case HmiHomeTextField::WaterTotalM3:
+                if (waterCounterIoId_ >= IO_ID_DI_BASE &&
+                    waterCounterIoId_ < IO_ID_AI_BASE &&
+                    readAnimNumber_(store, ValueIds::Total + (waterCounterIoId_ - IO_ID_DI_BASE),
+                                    number, metadata)) {
+                    // Never relabel raw pulses as cubic metres.
+                    if (strcmp(metadata.displayUnit, "m3") == 0) {
+                        snprintf(value, sizeof(value), "%.3f", number);
+                    } else if (strcmp(metadata.displayUnit, "L") == 0 ||
+                               strcmp(metadata.displayUnit, "l") == 0) {
+                        snprintf(value, sizeof(value), "%.3f", number / 1000.0);
+                    }
+                }
+                break;
+            case HmiHomeTextField::TankPhPercent:
+            case HmiHomeTextField::TankTreatmentPercent: {
+                const uint8_t slot = field == HmiHomeTextField::TankPhPercent
+                    ? phPumpDeviceSlot_ : orpPumpDeviceSlot_;
+                if (readAnimNumber_(store, InternalAnalogSources::tankId(
+                        slot, InternalAnalogSources::TankMetric::FillPercent),
+                                    number, metadata) && number >= 0.0 && number <= 100.0)
+                    snprintf(value, sizeof(value), "%.0f", number);
+                break;
+            }
+            case HmiHomeTextField::WeatherCode:
+                // AiInsight weather is not currently an authoritative HMI field.
+                // Keep unavailable until an explicit, fresh weather-service binding exists.
+                break;
+            case HmiHomeTextField::FlowM3H:
+                if (waterCounterIoId_ >= IO_ID_DI_BASE &&
+                    waterCounterIoId_ < IO_ID_AI_BASE) {
+                    const ValueId id = ValueIds::ConvertedRate +
+                        (waterCounterIoId_ - IO_ID_DI_BASE);
+                    double flow = 0.0;
+                    if (readAnimNumber_(store, id, number, metadata) &&
+                        animFlowToM3h_(number, metadata.displayUnit, flow))
+                        snprintf(value, sizeof(value), "%.2f", flow);
+                }
+                break;
+            case HmiHomeTextField::FiltrationRpm:
+                if (readAnimNumber_(store, SerialEquipmentValues::id(
+                        filtrationDeviceSlot_, EquipmentMetric::Observed), number, metadata) &&
+                    strcmp(metadata.displayUnit, "rpm") == 0 && number >= 0.0)
+                    snprintf(value, sizeof(value), "%.0f", number);
+                break;
+            case HmiHomeTextField::PacSetpointC:
+                if (cfgSvc_ && cfgSvc_->toJsonModule) {
+                    char heaterJson[kPoolLogicModeJsonBufSize]{};
+                    bool truncated = false;
+                    float target = 0.0f;
+                    if (cfgSvc_->toJsonModule(cfgSvc_->ctx, kPoolLogicHeaterModule,
+                                              heaterJson, sizeof(heaterJson), &truncated) &&
+                        !truncated && findJsonFloat_(heaterJson, "heater_setpoint", target) &&
+                        isfinite(target))
+                        snprintf(value, sizeof(value), "%.1f", (double)target);
+                }
+                break;
+            default:
+                break;
+        }
+        return driver_->publishHomeText(field, value);
+    }
+
     if (field == HmiHomeTextField::ErrorMessage) {
         snprintf(value, sizeof(value), "%s", homeErrorMessage_);
         return driver_->publishHomeText(field, value);
@@ -1749,8 +1863,14 @@ void HMIModule::flushHomePublish_()
     if ((pending & kHomePublishErrorMessage) != 0U && publishHomeText_(HmiHomeTextField::ErrorMessage)) {
         sent |= kHomePublishErrorMessage;
     }
-    if ((pending & kHomePublishPsi) != 0U) {
-        sent |= kHomePublishPsi;
+    // Older Origin / 3.5 TFTs never negotiate Anim capabilities.
+    // Clear optional bits for them; only Anim 800x480 gets these field IDs.
+    for (uint8_t index = 0U; index < 8U; ++index) {
+        const uint32_t flag = kHomePublishPsi << index;
+        if ((pending & flag) == 0U) continue;
+        if (!animTelemetryEnabled_ ||
+            publishHomeText_((HmiHomeTextField)((uint8_t)HmiHomeTextField::PressureBar + index)))
+            sent |= flag;
     }
 
     if (sent == 0U) {
@@ -2069,7 +2189,7 @@ void HMIModule::handleEvent_(const Event& e)
                                kHomePublishOrp |
                                kHomePublishPhGauge |
                                kHomePublishOrpGauge |
-                               kHomePublishPsi |
+                               kHomePublishAnimFields |
                                kHomePublishAlarmBits;
         } else if (p->id == (DataKey)(DATAKEY_POOL_DEVICE_STATE_BASE + filtrationDeviceSlot_) ||
                    p->id == (DataKey)(DATAKEY_POOL_DEVICE_STATE_BASE + phPumpDeviceSlot_) ||
@@ -2136,6 +2256,13 @@ void HMIModule::handleDriverEvent_(const HmiEvent& e)
                                   e.type == HmiEventType::RowEdit;
 
     if (e.type == HmiEventType::Command) {
+        if (e.command == HmiCommandId::HomeAnimCapabilities) {
+            // Anim Home announces opt-in after PAGE=HOME. Origin does not.
+            animTelemetryEnabled_ = (e.value == 1U);
+            if (animTelemetryEnabled_) queueHomePublish_(kHomePublishAnimFields);
+            LOGI("HMI Anim telemetry %s", animTelemetryEnabled_ ? "enabled" : "disabled");
+            return;
+        }
         if (e.command == HmiCommandId::HomeSyncRequest &&
             driver_ == static_cast<IHmiDriver*>(&nextion_) &&
             nextionBootHomePending_) {
@@ -2176,6 +2303,7 @@ void HMIModule::handleDriverEvent_(const HmiEvent& e)
     }
 
     if (e.type == HmiEventType::Home) {
+        animTelemetryEnabled_ = false;  // Each page load must renegotiate.
         homePageVisible_ = true;
         menuSessionActive_ = false;
         menuPageVisible_ = false;
@@ -2541,6 +2669,17 @@ bool HMIModule::executeHmiCommand_(HmiCommandId command, uint8_t value)
         }
         case HmiCommandId::HomeWinterModeSelect:
             return executePoolOperatingMode_(PoolOperatingMode::Winter);
+
+        case HmiCommandId::HomeHeaterToggle:
+            if (!readPoolDeviceActualOn_(heaterDeviceSlot_, current)) {
+                setHomeErrorMessage_("ReadStateFailed", true);
+                return false;
+            }
+            // Existing pooldevice.write enforces PoolLogic interlocks.
+            return executePoolDeviceWrite_(heaterDeviceSlot_, !current);
+
+        case HmiCommandId::HomeAnimCapabilities:
+            return true;
 
         case HmiCommandId::HomeLightsToggle:
             if (!readPoolDeviceActualOn_(lightsDeviceSlot_, current)) {
