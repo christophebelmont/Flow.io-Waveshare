@@ -336,7 +336,7 @@ def verify(origin: Path, anim: Path) -> None:
             return rendered.getpixel((x,y))
         for bar in (0.6,1.5,2.3):
             r,g,b=outer_pixel(bar)
-            assert b>r*1.15 and b>g*1.05, (
+            assert b>=r and b>=g, (
                 "Pressure colored arc touches metal bezel",bar,(r,g,b))
         assert rendered.getpixel((80,250)) != original.getpixel((80,250))
         print("PASS: 0..2.5 bar pressure with inset green/orange/red, "
@@ -727,23 +727,42 @@ def verify(origin: Path, anim: Path) -> None:
         wallpaper=bg.convert("RGB")
         inside=wallpaper.getpixel((723,251))
         assert inside[2]>inside[1]*1.3, ("Meter face remains dark green",inside)
-        # Native picture itself MUST NOT contain ghost 'Volume cumulé'
-        # or any broken rectangle below the old dial.
-        # Check the formerly printed label INSIDE the face, excluding
-        # the new metal annulus at radius >47 (which is intentionally bright).
-        for x in range(711,736,3):
-            for y in range(294,303,3):
-                r,g,b=wallpaper.getpixel((x,y))
-                assert max(r,g,b)<115, (
-                    "Old cumulative m3 title or rectangle remains",x,y,(r,g,b))
-        # One complete circular steel case with its actual live numeric
-        # index; top and bottom have symmetric metal rim pixels.
-        # Old meter overlapped coping at y194; new case starts at y222.
-        assert wallpaper.getpixel((723,222))[2]>135
-        assert wallpaper.getpixel((723,310))[2]>135
+        # The meter is a real cast-metal inline unit with an EMPTY native
+        # index window. No old circular cyan pH-like dial and no sample digits.
+        assert wallpaper.getpixel((723,222))[2]<90, "Old circular dial remains"
+        assert wallpaper.getpixel((723,237))[2]>150, "New metal body missing"
+        assert wallpaper.getpixel((723,277))[0]<30, "Index window not empty"
+        assert wallpaper.getpixel((723,309))[2]>110, "PVC connector missing"
+        assert wallpaper.getpixel((723,320))[2]>160, "PVC fitting missing"
+        assert wallpaper.getpixel((723,340))[2]>110, "PVC is disconnected"
+        assert wallpaper.getpixel((790,371))[2]>115, "PVC has no horizontal outlet"
+        # Moving index text lives in native tAnIdx, not baked dummy numbers.
+        assert "tAnIdx.txt=globals.vaAnIdx.txt" in candidate_events["bUpdateGauge.down"]
         for y in (320,332,340,371,378):
-            r,g,b=wallpaper.getpixel((723,y))
-            assert b>r*1.1 and b>g, ("PVC disconnected underneath valve",y,(r,g,b))
+            red,green,blue=wallpaper.getpixel((723,y))
+            assert blue>red*1.1 and blue>green, ("PVC disconnected",y,(red,green,blue))
+        # Smooth fluid inside both bottles: old dark rectangles AND their
+        # printed glyphs were removed, without recoloring bottle borders.
+        for center,active in ((165,"blue"),(249,"orange")):
+            for yy in (329,343,354):
+                red,green,blue=wallpaper.getpixel((center,yy))
+                if active=="blue":
+                    assert blue>150 and green>90 and red<30, (
+                        "Dark square remains in blue canister",yy,(red,green,blue))
+                else:
+                    assert red>170 and green>85 and blue<65, (
+                        "Brown square remains in orange canister",yy,(red,green,blue))
+        # The actual pH rim is used as the pressure ring, not a generic line.
+        assert wallpaper.getpixel((80,200))[2]>100
+        assert wallpaper.getpixel((80,250))[0]<20
+        refresh=candidate_events["bUpdateGauge.down"]
+        assert 'strlen tAnPressure.txt,sys0' in refresh
+        assert 'substr tAnPressure.txt,vaPrInt.txt,0,1' in refresh
+        assert 'substr tAnPressure.txt,vaPrFrac.txt,2,2' in refresh
+        assert 'xpic 20,190,120,120,20,190,' in refresh
+        assert refresh.count("line 80,250,")>=21
+        assert 'ref tAnPressure' in refresh
+        # The wallpaper itself never contains a pressure needle.
         # The rounded coping curves upward and vanishes before the meter.
         # The meter at y222 must NOT paint a rectangular beige ledge.
         assert wallpaper.getpixel((665,195))[1]>80

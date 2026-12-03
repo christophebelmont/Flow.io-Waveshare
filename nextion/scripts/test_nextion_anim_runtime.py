@@ -171,6 +171,27 @@ def main() -> None:
             "opaque water-temperature plate persists in live rendering",
             bright_water,len(water_colors))
         report["synthetic_fields_verified"] = len(expected)
+        # Pressure needle is a native drawing, NOT part of the HMI backdrop.
+        # Move it using true reported bar text, and erase it on unknown input.
+        pressure_views = []
+        for val, label in (
+            ("0.25", "10a-pressure-low-real"),
+            ("2.25", "10b-pressure-high-real"),
+            ("--", "10c-pressure-unavailable"),
+        ):
+            sim.send(f'globals.vaAnPrBar.txt="{val}"')
+            sim.send("click bUpdateGauge,1")
+            assert sim.values(["tAnPressure.txt"])["tAnPressure.txt"]==val
+            pressure_views.append(screenshot(label))
+        needle_area=(41,210,119,259)
+        low, high, unavailable=pressure_views
+        report["pressure-low-to-high-needle-pixels"]=pixels_changed(low, high, needle_area)
+        report["pressure-high-to-unknown-needle-pixels"]=pixels_changed(high, unavailable, needle_area)
+        assert report["pressure-low-to-high-needle-pixels"]>28, report
+        assert report["pressure-high-to-unknown-needle-pixels"]>28, report
+        sim.send('globals.vaAnPrBar.txt="1.20"')
+        sim.send("click bUpdateGauge,1")
+        report["pressure_needle_dynamic_and_unavailable_safe"]=True
         # Months that previously rendered missing or broken glyphs must be
         # visible with the real converted ISO-8859-15 Nextion font.
         # Test all significant lengths and accents, not only December.

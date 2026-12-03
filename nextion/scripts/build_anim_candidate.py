@@ -19,6 +19,7 @@ import tomllib
 
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 from font_compat import load_font
+from anim_visual_fixes import clean_jars, meter, pressure
 
 ROOT = Path(__file__).resolve().parents[2]
 MASTER = ROOT / "nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.HMI"
@@ -39,7 +40,7 @@ PRESSURE_MAX_BAR = 2.5
 PRESSURE_ORANGE_THRESHOLD_BAR = 1.2
 PRESSURE_RED_THRESHOLD_BAR = 2.0
 PRESSURE_CENTER_X, PRESSURE_CENTER_Y = 80, 250
-PRESSURE_START_DEG, PRESSURE_SWEEP_DEG = 205, 130
+PRESSURE_START_DEG, PRESSURE_SWEEP_DEG = 180, 180
 PRESSURE_CARTOUCHE = (34, 277, 126, 308)  # centered at x=80, 4px lower
 PUMP_CORE_X, PUMP_CORE_Y, PUMP_CORE_SIZE = 370, 242, 60
 # The physical filling-water pipe rises into the water meter below the dial.
@@ -301,83 +302,13 @@ def move_pool_thermometer(background: Image.Image, reference: Image.Image) -> No
 
 
 def clean_tank_wallpaper_labels(background: Image.Image) -> None:
-    """Replace both square percentage plaques with continuous fluid."""
-    original = background.copy()
-    dst = background.load()
-    definitions = (
-        (140,191,312,365,(15,189,244),(0,128,215),(4,63,128)),
-        (225,276,311,365,(255,195,39),(235,133,18),(155,71,7)),
-    )
-    for x0,x1,y0,y1,top,middle,bottom in definitions:
-        for y in range(y0,y1):
-            t=(y-y0)/(y1-y0-1)
-            if t<.46:
-                factor=t/.46
-                color=tuple(top[k]*(1-factor)+middle[k]*factor for k in range(3))
-            else:
-                factor=(t-.46)/.54
-                color=tuple(middle[k]*(1-factor)+bottom[k]*factor for k in range(3))
-            for x in range(x0,x1):
-                opacity=max(0.,min(1.,(x-x0)/6,(x1-x-1)/6,
-                                   (y-y0)/6,(y1-y-1)/6))
-                shade=.92+.12*(1.-abs(x-(x0+x1)/2)/((x1-x0)/2))
-                tint=tuple(max(0,min(255,round(value*shade))) for value in color)
-                old=original.getpixel((x,y))
-                dst[x,y]=tuple(round(old[k]*(1-opacity)+tint[k]*opacity)
-                               for k in range(3))
+    """Restore curved bottle liquid without any rectangular overpaint."""
+    clean_jars(background)
 
 
 def remove_water_meter_value_frames(background: Image.Image) -> None:
-    """Smaller 800x480 water meter kept entirely BELOW the pool coping.
-
-    The old 112px meter started at y194 and swallowed the beige pool rim.
-    Restore that rim from an adjacent stretch of the SAME artist illustration,
-    erase the baked total and draw a single circular 88px live meter.
-    """
-    base=background.copy()
-    px=background.load()
-    # Reconstruct the coping using true nearby beige/stone pixels,
-    # progressively shifting the donor scanline upward towards the pool's
-    # rounded right end. This prevents a straight pasted beige rectangle.
-    for y in range(187,226):
-        for x in range(661,786):
-            t=(x-661)/124
-            donor_y=y+round(17*t)
-            donor_x=635+round(10*t)
-            sample=base.getpixel((donor_x,min(donor_y,225))) if donor_y<=210 else (2,24,49)
-            navy=(2,24,49)
-            repaired=tuple(round(sample[k]*(1-t*t)+navy[k]*t*t)
-                           for k in range(3))
-            seam=max(0.,min(1.,(x-661)/6.,(785-x)/7.))
-            native=base.getpixel((x,y))
-            px[x,y]=tuple(round(native[k]*(1-seam)+repaired[k]*seam)
-                          for k in range(3))
-    # Clear all oversized meter glass and the unwanted "Volume cumulé".
-    for y in range(221,329):
-        for x in range(663,785):
-            px[x,y]=(2,24,49)
-    dr=ImageDraw.Draw(background)
-    cx,cy=723,266
-    outer=44
-    # True connected water-pipe feed, not floating/misaligned artwork.
-    dr.rounded_rectangle((650,cy-6,cx-outer+5,cy+6),radius=4,
-                         fill=(54,105,143),outline=(172,210,229),width=2)
-    dr.line((652,cy-3,cx-outer+3,cy-3),fill=(34,71,107),width=2)
-    dr.rounded_rectangle((cx-7,cy+outer-2,cx+7,379),radius=4,
-                         fill=(66,126,153),outline=(183,213,231),width=2)
-    dr.line((cx-4,cy+outer,cx-4,378),fill=(43,83,110),width=2)
-    # Thin beveled cyan ring, echoing the existing pH and ORP instruments.
-    dr.ellipse((cx-outer,cy-outer,cx+outer,cy+outer),
-               fill=(50,103,143),outline=(35,205,245),width=2)
-    dr.ellipse((cx-outer+3,cy-outer+3,cx+outer-3,cy+outer-3),
-               fill=(7,39,75),outline=(190,229,242),width=2)
-    dr.ellipse((cx-outer+7,cy-outer+7,cx+outer-7,cy+outer-7),
-               fill=(3,29,60),outline=(32,113,168),width=1)
-    dr.text((cx,243),"Compteur",font=font(10),fill=(223,245,255),
-            anchor="mm")
-    dr.text((cx,254),"à eau",font=font(9),fill=(223,245,255),
-            anchor="mm")
-    dr.line((cx-27,289,cx+27,289),fill=(35,103,153),width=1)
+    """True inline counter and uninterrupted PVC: see canonical artwork helper."""
+    meter(background)
 
 
 def draw_filling_valve(background: Image.Image, open_state: bool) -> Image.Image:
@@ -502,79 +433,9 @@ def recolor_ph_scale(background: Image.Image) -> None:
             pixels[x,y]=(round(r*255),round(g*255),round(b*255))
 
 
-def redraw_pressure_scale(background: Image.Image) -> None:
-    """0..2.5 bar graduated gauge with a visible RED end zone and safe margins.
-
-    Green below 1.2, orange from 1.2 to 2.0 and red 2.0..2.5 bar.
-    Narrower 130-degree sweep leaves the legends and 'Pression' unobscured.
-    The entire old 3-bar painted arc is removed before the new arc is drawn,
-    so neither orange nor red remnants can touch the metallic bezel.
-    The physical live value remains a separate native Nextion component.
-    """
-    cx,cy=PRESSURE_CENTER_X,PRESSURE_CENTER_Y
-    px=background.load()
-    for y in range(cy-55,cy+55):
-        for x in range(cx-55,cx+55):
-            r=math.hypot(x-cx,y-cy)
-            if r>=54:
-                continue
-            if r<50:
-                shade=max(0.,1.-r/53)
-                color=(round(3+2*shade),round(38+14*shade),
-                       round(73+29*shade))
-            else:
-                t=(r-50)/4
-                color=(round(60+128*t),round(128+97*t),
-                       round(165+84*t))
-            px[x,y]=color
-    dr=ImageDraw.Draw(background)
-    # Same delicate cyan/steel concentric bezel as the pH / ORP dials,
-    # within the unchanged outer 108px manometer geometry (r <= 54).
-    dr.ellipse((cx-52,cy-52,cx+52,cy+52),
-               outline=(41,190,242),width=2)
-    dr.ellipse((cx-50,cy-50,cx+50,cy+50),
-               outline=(169,225,249),width=1)
-    # Seven radial pixels on a dedicated colored ring; the silver bezel is
-    # at radius 54+, leaving >=5 px between colored band and external edge.
-    for step in range(1001):
-        bar=PRESSURE_MAX_BAR*step/1000
-        th=math.radians(PRESSURE_START_DEG+
-                        PRESSURE_SWEEP_DEG*bar/PRESSURE_MAX_BAR)
-        if bar<PRESSURE_ORANGE_THRESHOLD_BAR:
-            color=(38,216,94)
-        elif bar<PRESSURE_RED_THRESHOLD_BAR:
-            color=(252,152,30)
-        else:
-            color=(246,55,61)
-        for radius in range(42,49):
-            x=round(cx+radius*math.cos(th))
-            y=round(cy+radius*math.sin(th))
-            dr.point((x,y),fill=color)
-    # The 0–2.5 scale is genuinely in bar units. Short needle does not cover
-    # the central numbers; tiny white ticks stay between digits and arc.
-    for i in range(6):
-        bar=i*.5
-        th=math.radians(PRESSURE_START_DEG+
-                        PRESSURE_SWEEP_DEG*bar/PRESSURE_MAX_BAR)
-        dr.line((round(cx+39*math.cos(th)),
-                 round(cy+39*math.sin(th)),
-                 round(cx+41*math.cos(th)),
-                 round(cy+41*math.sin(th))),
-                fill=(198,225,237),width=1)
-        lx=round(cx+32*math.cos(th))
-        ly=round(cy+32*math.sin(th))
-        dr.text((lx,ly),f"{bar:g}",font=font(8),
-                fill=(232,244,253),anchor="mm")
-    # No static needle or hub is EVER painted in this wallpaper:
-    # a real physical pressure value remains the native tAnPressure field.
-    # An unconnected reference needle previously suggested a fake reading.
-    dr.text((cx,268),"Pression",font=font(9),
-            fill=(231,246,255),anchor="mm")
-    # Value plaque centre is exactly X=80, below title and dial graduations.
-    dr.rounded_rectangle(PRESSURE_CARTOUCHE,radius=7,
-                         fill=(4,32,63),outline=(35,147,198),width=1)
-    dr.text((104,293),"bar",font=font(9),
-            fill=(236,249,255),anchor="mm")
+def redraw_pressure_scale(background: Image.Image, reference: Image.Image) -> None:
+    """Polished actual pH rim, real bar band, no static reference needle."""
+    pressure(background, reference)
 
 
 def restore_pressure_caption(background: Image.Image,
@@ -637,7 +498,7 @@ def make_background(reference: Image.Image) -> Image.Image:
     clean_tank_wallpaper_labels(bg)
     remove_water_meter_value_frames(bg)
     restore_pressure_caption(bg, reference)
-    redraw_pressure_scale(bg)
+    redraw_pressure_scale(bg, reference)
     recolor_ph_scale(bg)
     # The approved illustration contains two example needles. Remove ONLY
     # their thin shafts from the dial faces before installing native moving
@@ -1027,6 +888,8 @@ def replace_geometry(path: Path, picture: str) -> None:
         '[[component]]\nname = "vaActFrameAn"\ntype = "variable"\n',
         '[[component]]\nname = "vaFanFrmAn"\ntype = "variable"\n',
         '[[component]]\nname = "vaValvePrev"\ntype = "variable"\nval = -1\n',
+        '[[component]]\nname = "vaPrInt"\ntype = "variable"\nsta = 1\ntxt = "0"\ntxt_maxl = 8\n',
+        '[[component]]\nname = "vaPrFrac"\ntype = "variable"\nsta = 1\ntxt = "0"\ntxt_maxl = 8\n',
         '[[component]]\nname = "vaDoseFrmAn"\ntype = "variable"\n',
         '[[component]]\nname = "vaAnimPHPrev"\ntype = "variable"\nval = -1\n',
         '[[component]]\nname = "vaAnimORPPrev"\ntype = "variable"\nval = -1\n',
@@ -1352,8 +1215,53 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
         "  tAnFlow.txt=globals.vaAnFlow.txt\n"
         "  tAnPACsp.txt=globals.vaAnPACsp.txt\n"
     )
+    # Repaint the physical pressure needle only after Flow.io publishes
+    # a real %.2f bar reading. An unavailable reading never shows a fake angle.
+    # Pressure is constrained to 0..2.5 bar and quantized to 21 positions.
+    pressure_needle = (
+        f"  xpic 20,190,120,120,20,190,@pic({background})\n"
+        '  if(tAnPressure.txt!="--")\n'
+        '  {\n'
+        '    strlen tAnPressure.txt,sys0\n'
+        '    if(sys0==4)\n'
+        '    {\n'
+        '      substr tAnPressure.txt,vaPrInt.txt,0,1\n'
+        '      substr tAnPressure.txt,vaPrFrac.txt,2,2\n'
+        '      covx vaPrInt.txt,sys2,0,0\n'
+        '      sys2*=100\n'
+        '      covx vaPrFrac.txt,sys0,0,0\n'
+        '      sys2+=sys0\n'
+        '      if(sys2>250)\n'
+        '      {\n'
+        '        sys2=250\n'
+        '      }\n'
+        '      if(sys2<0)\n'
+        '      {\n'
+        '        sys2=0\n'
+        '      }\n'
+        '      sys2*=20\n'
+        '      sys2+=125\n'
+        '      sys2/=250\n'
+    )
+    for phase in range(21):
+        theta = math.pi + phase * math.pi / 20
+        px = round(PRESSURE_CENTER_X + 34 * math.cos(theta))
+        py = round(PRESSURE_CENTER_Y + 34 * math.sin(theta))
+        pressure_needle += (
+            f"      if(sys2=={phase})\n"
+            '      {\n'
+            f"        line 80,250,{px},{py},63488\n"
+            f"        line 81,249,{px+1},{py-1},65535\n"
+            '      }\n'
+        )
+    pressure_needle += (
+        '      cirs 80,250,4,65535\n'
+        '    }\n'
+        '  }\n'
+        '  ref tAnPressure\n'
+    )
     s = re.sub(pattern, lambda m: m.group(1) + m.group(2).rstrip("\n") +
-               "\n" + water_meter + gauges + "\n", s, count=1)
+               "\n" + water_meter + pressure_needle + gauges + "\n", s, count=1)
     # Append live RTC year after the localized month, never a hard-coded year.
     date_end = (
         "  vaTmpDateTime.txt+=globals.vaMonthText.txt\n"
