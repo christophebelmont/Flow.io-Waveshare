@@ -294,7 +294,12 @@ def main() -> None:
         untouched=screenshot("33-valve-touched-awaiting-confirmation")
         assert pixels_changed(closed,untouched,VALVE)==0, (
             "Touch incorrectly opened the valve without Flow.io feedback")
-        opened=state(1<<13,"34-valve-open-confirmed")
+        # The old Origin bit13 offset was incorrect: ensure that bit13
+        # alone NEVER opens the valve when Flow.io filling bit12 is off.
+        wrong=state(1<<13,"34-neighbor-bit13-not-filling")
+        assert pixels_changed(closed,wrong,VALVE)==0, (
+            "Nextion still uses legacy /8192 instead of filling bit12")
+        opened=state(1<<12,"34-valve-open-confirmed")
         assert pixels_changed(closed,opened,VALVE)>75, (
             "Confirmed filling bit did not redraw the red valve handle")
         sim.wait(800)
@@ -313,7 +318,7 @@ def main() -> None:
         closed_still=screenshot("38-valve-closed-unchanged-after-timers")
         assert pixels_changed(closed,closed_still,VALVE)==0, (
             "Valve continued animating while closed; expected exactly 2 states")
-        report["filling_valve_controlled_by_confirmed_state_bit13"]=True
+        report["filling_valve_controlled_by_confirmed_state_bit12"]=True
         report["filling_valve_untouched_by_unconfirmed_taps"]=True
         report["filling_valve_exactly_two_stable_red_lever_states"]=True
         start_filter=state(1,"40-filtration-rotor-start")
