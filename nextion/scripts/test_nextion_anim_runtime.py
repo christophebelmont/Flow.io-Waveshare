@@ -95,8 +95,13 @@ def main() -> None:
         active = state(full | 2 | 4, "06-all-animations-active")
         sim.wait(140)
         frame1 = screenshot("07-animations-tick-140ms")
-        sim.wait(600)
-        frame2 = screenshot("08-animations-tick-740ms")
+        sim.wait(60)
+        frame_mid = screenshot("08-animations-tick-200ms")
+        sim.wait(540)
+        frame2 = screenshot("09-animations-tick-740ms")
+        report["light-200ms-change"] = pixels_changed(frame1, frame_mid, LIGHT)
+        assert report["light-200ms-change"] > 50, (
+            "light ON has no independent visible pulse at 200ms", report)
         for label, box in LABELS.items():
             a = pixels_changed(active, frame1, box)
             b = pixels_changed(frame1, frame2, box)
