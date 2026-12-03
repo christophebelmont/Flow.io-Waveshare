@@ -320,6 +320,43 @@ def verify(origin: Path, anim: Path) -> None:
         assert r>g*1.35, ("Pressure >=1.2 bar not orange",(r,g,b))
         assert rendered.getpixel((80,250)) != original.getpixel((80,250))
         print("PASS: pressure dial 0..2.5bar, 1.2bar orange, centered value")
+        # The EXISTING pH dial is physically labelled 6.5..8.5, with
+        # 7.5 vertically above its centre. Derive tested pixels from that
+        # actual semicircle; do not accept a generic green/pH constant.
+        from build_anim_candidate import (
+            PH_MIN, PH_MAX, PH_GREEN_MIN, PH_GREEN_MAX,
+            PH_ARC_CENTER_X, PH_ARC_CENTER_Y, recolor_ph_scale
+        )
+        assert (PH_MIN, PH_MAX)==(6.5,8.5)
+        assert (PH_GREEN_MIN,PH_GREEN_MAX)==(7.0,7.6)
+        def ph_arc_pixel(value):
+            degrees=180+(value-PH_MIN)/(PH_MAX-PH_MIN)*180
+            angle=math.radians(degrees)
+            x=round(PH_ARC_CENTER_X+57*math.cos(angle))
+            y=round(PH_ARC_CENTER_Y+57*math.sin(angle))
+            return rendered.getpixel((x,y))
+        def looks_green(rgb):
+            r,g,b=rgb
+            return g>r*1.4 and g>b*1.35
+        for ph in (7.02,7.3,7.55):
+            assert looks_green(ph_arc_pixel(ph)), (
+                "pH arc must be green INSIDE 7.0..7.6",
+                ph,ph_arc_pixel(ph))
+        for ph in (6.8,6.95,7.65,7.85,8.3):
+            assert not looks_green(ph_arc_pixel(ph)), (
+                "pH arc still green OUTSIDE 7.0..7.6",
+                ph,ph_arc_pixel(ph))
+        # Verify the pigment update cannot disturb a single pixel of ORP
+        # or the rest of the approved artwork.
+        standalone=original.copy()
+        recolor_ph_scale(standalone)
+        assert standalone.crop((540,46,700,206)).tobytes()==(
+            original.crop((540,46,700,206)).tobytes()), (
+            "pH palette update accidentally changed the ORP gauge")
+        assert standalone.crop((109,46,269,206)).tobytes()!=(
+            original.crop((109,46,269,206)).tobytes()), (
+            "pH recolor has no visible pixel impact")
+        print("PASS: pH actual dial is green only from 7.0 to 7.6, ORP unaffected")
         # The original duck remains, with no dark rectangle underneath.
         assert sum(rendered.getpixel((x,126))[2]>165
                    for x in range(458,494))>26, (
