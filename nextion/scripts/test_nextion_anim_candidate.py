@@ -266,6 +266,25 @@ def verify(origin: Path, anim: Path) -> None:
             original = ref.convert("RGB")
         assert rendered.crop((20,5,80,34)).tobytes() != original.crop((20,5,80,34)).tobytes()
         assert rendered.crop((314,97,348,168)).tobytes() != original.crop((314,97,348,168)).tobytes()
+        # 'sta=3' alone cannot remove opaque dark rectangles already baked
+        # into the wallpaper. Require a *single* seamless actual background
+        # under time, date, outside temperature AND the Wi-Fi glyph.
+        # These pixel positions avoid all native text and decorative icons.
+        for y in (8, 12, 20, 30, 34):
+            cells = [rendered.getpixel((x, y))
+                     for x in (260, 408, 587, 730)]
+            for channel in range(3):
+                assert max(p[channel] for p in cells) - min(
+                    p[channel] for p in cells) <= 1, (
+                    "different opaque card backgrounds remain in header",
+                    y, cells)
+        # Reconstruct only the background, not the owner's approved logo
+        # or the original sun-and-cloud decoration.
+        weather = rendered.crop((645,4,691,36)).convert("RGB")
+        assert sum(max(rgb) > 125 for rgb in rgb_pixels(weather)) > 60, (
+            "decorative weather icon lost when removing its old card")
+        print("PASS: visually seamless header wallpaper under time/date/"
+              "outside temperature and all five Wi-Fi states")
     # Crisp dial labels are true centered native Nextion components.
     for name, value, bounds in (
         ("tAnPHUnit", "pH", (176, 127, 34, 20)),
