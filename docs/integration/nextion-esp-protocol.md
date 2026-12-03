@@ -149,6 +149,82 @@ Bits actuellement utilisés :
 - bit `4` : alarme temps max pompe ORP
 - bit `5` : alarme PSI
 
+
+### Extension opt-in skin Anim (Nextion 5"/7", 800 × 480)
+
+Cette extension **ne change pas UDP v7**, les opcodes, les payloads, les
+identifiants de Home existants ni le HMI maître **Origin**. Les huit
+`HmiHomeTextField` supplémentaires utilisent le message UDP `HomeText`
+existant (type 10, champ `field:uint8`, chaîne de 32 octets maximum).
+Le Remote Display doit disposer du décodeur de commandes Anim pour y accéder.
+
+**Négociation par page (obligatoire)** : `pageHome` du HMI **Anim**
+envoie dans cet ordre :
+
+```text
+printh 23 02 50 00
+printh 23 03 60 12 01
+printh 23 03 60 03 00
+```
+
+- `0x60/0x12` : `HomeAnimCapabilities`, version de capacités `1`
+  (pas une commande de pilotage).
+- Le premier événement `PAGE=HOME` invalide l'ancienne capacité.
+- Sans annonce explicite, **aucun champ additionnel** n'est envoyé :
+  Origin, le Nextion 3,5" et les TFT anciens conservent leur protocole.
+- Déconnexion / reconnexion Remote Display : le HMI Anim renégocie
+  l'extension lors de son entrée sur Home ; le rafraîchissement complet
+  est également redemandé au retour de session.
+- Les valeurs manquantes, périmées, non configurées ou ambiguës sont
+  la chaîne `--` : ne jamais afficher les valeurs fictives du dessin.
+
+| ID UDP HomeText | Variable globale Nextion | Donnée | Chaîne transmise (sans unité) |
+| --- | --- | --- | --- |
+| 9 | `globals.vaAnPrBar.txt` | Pression absolue eau | `1.40` (bar, 2 décimales) |
+| 10 | `globals.vaAnM3.txt` | Volume cumulé compteur | `1234.560` (m³, 3 décimales) |
+| 11 | `globals.vaAnPHpc.txt` | Bidon correcteur pH | `75` (% 0–100) |
+| 12 | `globals.vaAnORpc.txt` | Bidon traitement | `60` (% 0–100) |
+| 13 | `globals.vaAnWX.txt` | Code météo | `--` tant qu'aucun fournisseur vérifié n'est raccordé |
+| 14 | `globals.vaAnFlow.txt` | Débit instantané | `12.60` (m³/h, 2 décimales) |
+| 15 | `globals.vaAnRPM.txt` | Vitesse mesurée de filtration | `1650` (tr/min) |
+| 16 | `globals.vaAnPACsp.txt` | Consigne demandée chauffage PAC | `28.0` (°C, 1 décimale) |
+
+**Origine et validité des valeurs :**
+
+- Pression : entrée analogique `poollogic/sensors.psi_io_id`, convertie
+  en bar uniquement si son unité déclarée est `bar` ou `psi`.
+- Compteur cumulé : `ValueIds::Total` de `water_counter_io_id`, seulement
+  si l'unité publiée est explicitement en litres ou m³. Les impulsions
+  brutes ne sont jamais présentées comme un volume. Le mode débit instantané
+  (mode 2) ne fournit pas nécessairement de cumul.
+- Débit instantané : `ValueIds::ConvertedRate` de
+  `water_counter_io_id`, converti à l'affichage en m³/h à partir des
+  unités configurées `l/min`, `l/h`, `m3/min`, `m3/h`. **Le binding
+  du débitmètre séparé doit être configuré** si ce n'est pas le même capteur ;
+  on n'invente pas de correspondance.
+- Niveaux : `InternalAnalogSources::TankMetric::FillPercent` des slots
+  de doseuses, valeurs estimées à partir de la capacité déclarée et de
+  la consommation suivie ; pas une mesure de hauteur physique.
+- Filtration RPM : `SerialEquipmentValues::Observed` du périphérique
+  de filtration, uniquement lorsque la mesure est fraîche, valide et
+  déclarée en `rpm`. Aucun retour matériel = `--`.
+- Consigne PAC : `poollogic/heater.heater_setpoint` (consigne
+  *demandée*, pas la température effectivement mesurée par la PAC).
+- Météo : source encore non raccordée ; `--` jusqu'à publication
+  d'une observation météorologique valide et horodatée.
+
+**Action supplémentaire `HOME_ACTION`** : `printh 23 03 60 11 01`
+demande `HomeHeaterToggle`. Flow.io lit l'état réel du chauffage,
+appelle `pooldevice.write` et garde les sécurités/interverrouillages
+existants. L'écran n'anticipe pas l'état ON/OFF : il le relit via le
+bit 11 de `globals.vaStates`. Les valeurs des boutons pH, ORP et
+filtration restent inchangées.
+
+> Cette extension ne constitue pas un nouveau firmware Origin. Les huit
+> variables supplémentaires sont ajoutées exclusivement à la génération
+> dérivée du HMI Anim. Le rendu graphique des nouvelles valeurs doit
+> disposer de vrais champs texte Nextion, pas de chiffres figés dans le PNG.
+
 ### Page de configuration
 
 Le driver rend la configuration sur la page `pageCfgMenu` après réception
