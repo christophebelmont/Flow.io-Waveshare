@@ -316,14 +316,14 @@ def verify(origin: Path, anim: Path) -> None:
             assert branch.count("xpic 30,388,64,54,") == 2
     for light_on in (False,True):
         # A virtual telemetry trace of transitions that did not touch bit10.
-        state=(1<<10 if light_on else 0)|(1<<0)|(1<<9)|(1<<11)
+        start_mask=(1<<10 if light_on else 0)|(1<<0)|(1<<9)|(1<<11)
         previous=-1
         lamp_paints=0
         for updated in (
-            state,
-            state & ~(1<<0),            # filtration OFF
-            state & ~((1<<0)|(1<<11)),  # PAC OFF
-            state & ~((1<<0)|(1<<11)|(1<<9)), # robot OFF
+            start_mask,
+            start_mask & ~(1<<0),            # filtration OFF
+            start_mask & ~((1<<0)|(1<<11)),  # PAC OFF
+            start_mask & ~((1<<0)|(1<<11)|(1<<9)), # robot OFF
         ):
             bit=(updated//1024)%2
             if bit!=previous:
