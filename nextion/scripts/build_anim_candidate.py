@@ -920,7 +920,8 @@ def append_anim_date_font(source: Path) -> None:
     Convert glyphs losslessly from the pinned nxwright-decoded font; never
     modify the 10 original fonts, their indices or the Origin page.
     """
-    from nxwright.project.zi_font import converted_font, decode_font
+    from nxwright.project.zi_font import (converted_font, decode_font,
+                                          encode_font, Glyph)
 
     app_path = source / "app.toml"
     original = app_path.read_text(encoding="utf-8")
@@ -941,6 +942,17 @@ def append_anim_date_font(source: Path) -> None:
         raise RuntimeError(
             f"Converted Nextion font lacks required French glyphs: {missing}")
     new_name = "AnimFrench16"
+    # NXWright extracts font resources by their *internal* ZI name.
+    # Conversion alone retains "SegoeUI_16", so the additional font collides
+    # with Origin on HMI roundtrip. Re-encode with its own native resource
+    # name, preserving every converted glyph pixel and Origin's font bank.
+    glyphs = [Glyph(code, ch.advance, ch.left, ch.right, tuple(ch.coverages()))
+              for code, ch in sorted(native.characters.items())]
+    replacement = encode_font(new_name, native.encoding, native.height,
+                              native.rotation, glyphs, native.smoothed)
+    renamed = decode_font(replacement)
+    if renamed.name != new_name or renamed.encoding != "iso-8859-15":
+        raise RuntimeError("New native font name/encoding was not retained")
     destination = source / "fonts" / (new_name + ".zi")
     if destination.exists():
         raise FileExistsError(destination)
