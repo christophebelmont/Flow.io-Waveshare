@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/nextion-anim-skin-20261202
+      - testing/nextion-anim-header-20261203
     paths:
       - "nextion/scripts/build_anim_candidate.py"
       - "nextion/scripts/test_nextion_anim_candidate.py"
@@ -24,9 +25,9 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Checkout branch with official untouched HMIs
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
       - name: Python 3.11
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: "3.11"
       - name: Enforce Pillow 2027 compatibility
@@ -90,7 +91,7 @@ jobs:
               print("".join(diff[:160]))
           PY
           "$py" nextion/scripts/hmi_reference_preview.py compare \
-            .pio/anim-candidate/anim-source .pio/anim-candidate/anim-reextracted
+            .pio/anim-candidate/anim-source .pio/anim-candidate/anim-reextracted --canonical-text-center-defaults
 
       - name: Simulate every HMI page including true native pageHome
         run: |
@@ -119,7 +120,7 @@ jobs:
 
       - name: Upload native PNGs, validation outputs and derived test TFTs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: Nextion-Anim-800x480-CANDIDATE
           path: |
