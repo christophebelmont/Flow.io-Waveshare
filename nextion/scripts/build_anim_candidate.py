@@ -920,15 +920,15 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
                "\n" + water_meter + gauges + "\n", s, count=1)
     # Append live RTC year after the localized month, never a hard-coded year.
     date_end = (
-        "  vaTmpDateTime.txt+=globals.vaMonthText.txt\\n"
-        "  if(vaTmpDateTime.txt!=tDate.txt)\\n"
+        "  vaTmpDateTime.txt+=globals.vaMonthText.txt\n"
+        "  if(vaTmpDateTime.txt!=tDate.txt)\n"
     )
     date_with_year = (
-        "  vaTmpDateTime.txt+=globals.vaMonthText.txt\\n"
-        '  vaTmpDateTime.txt+=" "\\n'
-        "  covx rtc0,vaBuildDatTime.txt,4,0\\n"
-        "  vaTmpDateTime.txt+=vaBuildDatTime.txt\\n"
-        "  if(vaTmpDateTime.txt!=tDate.txt)\\n"
+        "  vaTmpDateTime.txt+=globals.vaMonthText.txt\n"
+        '  vaTmpDateTime.txt+=" "\n'
+        "  covx rtc0,vaBuildDatTime.txt,4,0\n"
+        "  vaTmpDateTime.txt+=vaBuildDatTime.txt\n"
+        "  if(vaTmpDateTime.txt!=tDate.txt)\n"
     )
     if s.count(date_end) != 1:
         raise RuntimeError("Origin date event changed; cannot add year")
@@ -1064,7 +1064,7 @@ def append_picture(app_path: Path) -> tuple[str, str]:
 def append_anim_date_font(source: Path) -> None:
     """Append a *one-byte* French date font, without changing Origin font IDs.
 
-    Origin's SegoeUI_16 is a UTF-8 ZI resource, although the HMI app itself
+    Origin's Montserrat_20 is a UTF-8 ZI resource, although the HMI app itself
     uses iso-8859-15. The native date builder concatenates a month sent by
     Flow.io in the app encoding, so accented months lose their glyph.
     Convert glyphs losslessly from the pinned nxwright-decoded font; never
@@ -1093,7 +1093,7 @@ def append_anim_date_font(source: Path) -> None:
             f"Converted Nextion font lacks required French glyphs: {missing}")
     new_name = "AnimFrench20"
     # NXWright extracts font resources by their *internal* ZI name.
-    # Conversion alone retains "SegoeUI_16", so the additional font collides
+    # Conversion alone retains "Montserrat_20", so the additional font collides
     # with Origin on HMI roundtrip. Re-encode with its own native resource
     # name, preserving every converted glyph pixel and Origin's font bank.
     glyphs = [Glyph(code, ch.advance, ch.left, ch.right, tuple(ch.coverages()))
