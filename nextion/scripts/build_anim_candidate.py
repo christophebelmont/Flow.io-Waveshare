@@ -182,6 +182,14 @@ def make_background(reference: Image.Image) -> Image.Image:
                         fill=(4, 33, 65), outline=(12, 144, 209), width=2)
     # Unlike transient xpic updates, this OFF LED survives a page/wake redraw.
     bg.paste(make_light_sprite(reference, 0), (LIGHT_X, LIGHT_Y))
+    # Status flags are in the same picture as their equipment icons. Text
+    # widgets remain as hidden telemetry mirrors: a ref() on an overlapping
+    # hotspot restores the background and erases the dynamic icon.
+    d = ImageDraw.Draw(bg)
+    d.text((178, 392), "OFF", font=font(11), fill=(157, 177, 201),
+           anchor="mm")
+    d.text((563, 392), "OFF", font=font(11), fill=(157, 177, 201),
+           anchor="mm")
     # No simulated ON/OFF, RPM, flow or temperature is drawn on this wallpaper;
     # all measured numbers and states are separate native text components.
     return bg
@@ -281,6 +289,9 @@ def make_atlas(reference: Image.Image) -> Image.Image:
                              outline=(35, 249, 112, 255), width=4)
         dr.rounded_rectangle((7, 9, width - 8, 57), radius=10,
                              outline=(20, 198, 83, 255), width=2)
+        # Native-sprite state label: must remain visible after repaint.
+        dr.text((width-35, 10), "ON", font=font(11),
+                fill=(57, 245, 112, 255), anchor="mm")
         button = Image.alpha_composite(original, overlay).convert("RGB")
         if left == 16:
             # The whole ON tile includes the new icon even if the secondary
@@ -562,6 +573,7 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
     pre += ("  vaAnimPHPrev.val=-1\n  vaAnimORPPrev.val=-1\n"
             "  vaAnAlarmPrev.val=-1\n  vis tErrorMessage,0\n"
             "  vaAnLightPrev.val=-1\n  vaAnRobotPrev.val=-1\n"
+            "  vis tAnLight,0\n  vis tAnRobot,0\n"
             "  tmAnimFan.en=0\n  vaFanFrmAn.val=0\n"
             "  tmAnimAct.en=0\n  vaActFrameAn.val=0\n")
     s = s.replace("\non pageHome.loadend:", pre + "\non pageHome.loadend:", 1)
@@ -699,7 +711,7 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
                f"        xpic {LIGHT_X},{LIGHT_Y},{LIGHT_W},{LIGHT_H},{LIGHT_W},{LIGHT_ATLAS_Y},@pic({animation})\n")
             + f'        {target}.txt="ON"\n'
             f"        {target}.pco=2016\n"
-            f"        ref {target}\n"
+            # Status is already in the sprite; do not ref over it.\n
             "      }else\n"
             "      {\n"
             f"        xpic {sx},382,{width},66,{sx},382,@pic({background})\n"
@@ -707,7 +719,7 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
                if target == "tAnLight" else "")
             + f'        {target}.txt="OFF"\n'
             f"        {target}.pco=50712\n"
-            f"        ref {target}\n"
+            # Status is already in the sprite; do not ref over it.\n
             "      }\n"
             "    }\n"
         )
