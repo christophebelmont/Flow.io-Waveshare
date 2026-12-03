@@ -51,9 +51,10 @@ def _canonical_text_alignment_defaults(entries: dict) -> None:
     of these two fields may be normalized. All other fields and image pixels
     retain byte/semantic identity checks, and this exception is opt-in.
     """
-    for path, (kind, data) in entries.items():
-        if kind != "toml" or not path.endswith(".page.toml"):
+    for path, entry in entries.items():
+        if entry[0] != "toml" or not path.endswith(".page.toml"):
             continue
+        data = entry[1]
         for component in data.get("component", []):
             if component.get("type") != "text":
                 continue
