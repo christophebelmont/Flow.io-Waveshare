@@ -189,7 +189,12 @@ def replace_geometry(path: Path, picture: str) -> None:
             raise RuntimeError(f"Anim hotspot name already exists: {name}")
         modified.append(f'[[component]]\nname = "{name}"\ntype = "hotspot"\n'
                         f'x = {x}\ny = {y}\nw = {w}\nh = {h}\n')
+    # These are real Nextion text objects, not digits embedded in a PNG.
+    # Their position corresponds to the approved right-side water meter.
+    # Only the Anim candidate receives these two display fields.
     modified.extend([
+        '[[component]]\nname = "tAnIdx"\ntype = "text"\nx = 674\ny = 238\nw = 110\nh = 22\nsta = 3\nfont = "Montserrat_20"\npco = "#ffffff"\nxcen = 1\ntxt = "--"\ntxt_maxl = 24\n',
+        '[[component]]\nname = "tAnM3"\ntype = "text"\nx = 674\ny = 265\nw = 110\nh = 22\nsta = 3\nfont = "Montserrat_20"\npco = "#ffffff"\nxcen = 1\ntxt = "--"\ntxt_maxl = 24\n',
         '[[component]]\nname = "tmAnimDose"\ntype = "timer"\ntim = 300\n',
         '[[component]]\nname = "vaDoseFrmAn"\ntype = "variable"\n',
         '[[component]]\nname = "vaAnimPHPrev"\ntype = "variable"\nval = -1\n',
@@ -304,8 +309,14 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
     pattern = r"(?ms)^(on bUpdateGauge\.down:\n)(.*?)(?=^on |\Z)"
     if len(re.findall(pattern, s)) != 1:
         raise RuntimeError("cannot find uniquely matched gauge event")
+    # Refresh the water-meter's index and total independently; neither value
+    # is painted into the background or guessed locally by the Nextion.
+    water_meter = (
+        "  tAnIdx.txt=globals.vaAnIdx.txt\n"
+        "  tAnM3.txt=globals.vaAnM3.txt\n"
+    )
     s = re.sub(pattern, lambda m: m.group(1) + m.group(2).rstrip("\n") +
-               "\n" + gauges + "\n", s, count=1)
+               "\n" + water_meter + gauges + "\n", s, count=1)
     # Keep events in nxwright's native COMPONENT order for byte-exact roundtrip.
     dose = (
         "on animFiltration.down:\n"
@@ -362,6 +373,7 @@ def append_anim_globals(globals_path: Path) -> None:
     fields = (
         "vaAnPrBar", "vaAnM3", "vaAnPHpc", "vaAnORpc",
         "vaAnWX", "vaAnFlow", "vaAnRPM", "vaAnPACsp",
+        "vaAnIdx",
     )
     for name in fields:
         if len(name) > 14 or f'name = "{name}"' in globals_text:
