@@ -21,7 +21,7 @@ DOSER_PH = (165, 214, 211, 276)
 DOSER_OR = (239, 214, 285, 276)
 FILTER = (370, 242, 430, 302)
 PAC_FAN = (522, 229, 598, 305)
-VALVE = (695, 325, 743, 371)
+VALVE = (691, 318, 755, 380)
 LABELS = {
     "light": LIGHT, "robot": ROBOT, "ph_doser": DOSER_PH,
     "orp_doser": DOSER_OR, "filtration": FILTER, "pac": PAC_FAN,

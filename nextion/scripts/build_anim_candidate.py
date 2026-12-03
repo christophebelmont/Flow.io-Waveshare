@@ -45,7 +45,9 @@ PUMP_CORE_X, PUMP_CORE_Y, PUMP_CORE_SIZE = 370, 242, 60
 # The physical filling-water pipe rises into the water meter below the dial.
 # The two atlas pictures are the complete confirmed states: closed / open.
 # NO intermediate lever frames and no optimistic touch-triggered redraw.
-VALVE_X, VALVE_Y, VALVE_W, VALVE_H = 695, 325, 48, 46
+VALVE_X, VALVE_Y, VALVE_W, VALVE_H = 691, 318, 64, 62
+# The valve shares the exact x=723 centreline of the vertical PVC and meter.
+# Its larger 64x62 tile ends at y=380, before the untouched footer.
 VALVE_ATLAS_Y, VALVE_FRAME_COUNT = 542, 2
 FILLING_STATE_DIVISOR = 4096  # HMI_HOME_STATE_FILLING_ON is bit 12
 FILTER_ROTOR_RADIUS = 26
@@ -62,8 +64,8 @@ DOSER_PHASES = 8
 DOSER_STEP_DEGREES = 15
 DOSER_BANK_SIZE = DOSER_PHASES * DOSER_SIZE[0]
 DOSER_ATLAS_Y = 80
-# The original motor was stepping at 50ms, much too fast for the new skin.
-# Keep the original timer and states; change cadence only on pageHomeAnim.
+# The 12-frame six-blade rotor now uses native 50ms ticks on Anim only.
+# Keep the original state ownership and restore the resting frame on STOP.
 FILTRATION_TIMER_MS = 50
 # Measured on the ACTUAL approved fan artwork: 6 blue blades converge at
 # source (561,268), NOT at the centre of the old 68x68 crop (559,266).
@@ -361,9 +363,9 @@ def remove_water_meter_value_frames(background: Image.Image) -> None:
     dr.rounded_rectangle((650,cy-6,cx-outer+5,cy+6),radius=4,
                          fill=(54,105,143),outline=(172,210,229),width=2)
     dr.line((652,cy-3,cx-outer+3,cy-3),fill=(34,71,107),width=2)
-    dr.rounded_rectangle((cx-7,cy+outer-2,cx+7,332),radius=4,
+    dr.rounded_rectangle((cx-7,cy+outer-2,cx+7,379),radius=4,
                          fill=(66,126,153),outline=(183,213,231),width=2)
-    dr.line((cx-4,cy+outer,cx-4,331),fill=(43,83,110),width=2)
+    dr.line((cx-4,cy+outer,cx-4,378),fill=(43,83,110),width=2)
     # Thin beveled cyan ring, echoing the existing pH and ORP instruments.
     dr.ellipse((cx-outer,cy-outer,cx+outer,cy+outer),
                fill=(50,103,143),outline=(35,205,245),width=2)
@@ -390,32 +392,30 @@ def draw_filling_valve(background: Image.Image, open_state: bool) -> Image.Image
                           VALVE_Y+VALVE_H)).convert("RGB")
     art=ImageDraw.Draw(tile)
     cx,cy=VALVE_W//2,VALVE_H//2
-    # Keep a visible uninterrupted vertical water pipe around the valve.
-    art.rounded_rectangle((cx-6,1,cx+6,VALVE_H-2),radius=4,
-                          fill=(65,109,138),outline=(194,226,240),width=2)
-    art.line((cx-3,1,cx-3,VALVE_H-2),fill=(19,63,94),width=2)
-    # The valve body and spindle are static in BOTH pictures.
-    art.rounded_rectangle((cx-13,cy-10,cx+13,cy+10),radius=6,
-                          fill=(43,94,124),outline=(196,231,247),width=2)
-    art.ellipse((cx-7,cy-7,cx+7,cy+7),fill=(22,63,95),
+    # Keep the actual PVC in the wallpaper: repainting it here would create
+    # a visible rectangular seam where the two valve-state pictures meet it.
+    # The enlarged body is concentric with the pipe and stays inside the tile.
+    art.rounded_rectangle((cx-17,cy-13,cx+17,cy+13),radius=7,
+                          fill=(43,94,124),outline=(196,231,247),width=3)
+    art.ellipse((cx-11,cy-11,cx+11,cy+11),fill=(22,63,95),
                 outline=(161,216,243),width=2)
-    # A red quarter-turn lever, not the former colored line.
-    # Dark edge and rich-red grip reproduce the compact hardware appearance.
+    # Only two confirmed states: prominent RED horizontal CLOSED lever and
+    # vertical OPEN lever. The larger grip is fully contained in the 64x62 tile.
     if open_state:
-        art.line((cx,cy-17,cx,cy+15),fill=(86,13,16),width=10)
-        art.line((cx,cy-17,cx,cy+15),fill=(211,34,32),width=7)
-        art.line((cx-2,cy-15,cx-2,cy+12),fill=(247,91,68),width=2)
-        art.rounded_rectangle((cx-6,cy-19,cx+6,cy-10),radius=4,
-                              fill=(232,42,38),outline=(89,17,19),width=1)
+        art.line((cx,cy-23,cx,cy+21),fill=(86,13,16),width=13)
+        art.line((cx,cy-23,cx,cy+21),fill=(211,34,32),width=10)
+        art.line((cx-3,cy-21,cx-3,cy+18),fill=(247,91,68),width=3)
+        art.rounded_rectangle((cx-8,cy-27,cx+8,cy-13),radius=5,
+                              fill=(232,42,38),outline=(89,17,19),width=2)
     else:
-        art.line((cx-16,cy,cx+16,cy),fill=(86,13,16),width=10)
-        art.line((cx-16,cy,cx+16,cy),fill=(211,34,32),width=7)
-        art.line((cx-14,cy-2,cx+12,cy-2),fill=(247,91,68),width=2)
-        art.rounded_rectangle((cx+9,cy-6,cx+19,cy+6),radius=4,
-                              fill=(232,42,38),outline=(89,17,19),width=1)
-    # The nickel spindle is visible in the very center in both positions.
-    art.ellipse((cx-4,cy-4,cx+4,cy+4),fill=(238,245,251),
-                outline=(63,126,160),width=1)
+        art.line((cx-23,cy,cx+22,cy),fill=(86,13,16),width=13)
+        art.line((cx-23,cy,cx+22,cy),fill=(211,34,32),width=10)
+        art.line((cx-20,cy-3,cx+20,cy-3),fill=(247,91,68),width=3)
+        art.rounded_rectangle((cx+15,cy-8,cx+27,cy+8),radius=5,
+                              fill=(232,42,38),outline=(89,17,19),width=2)
+    # Stationary bright nickel pivot is centred on the real pipe axis.
+    art.ellipse((cx-5,cy-5,cx+5,cy+5),fill=(238,245,251),
+                outline=(63,126,160),width=2)
     return tile
 
 

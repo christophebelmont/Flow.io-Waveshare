@@ -213,7 +213,7 @@ def verify(origin: Path, anim: Path) -> None:
     atlas_path = anim / "pictures" / (anim_app["pictures"][-1] + ".png")
     with Image.open(atlas_path) as atlas_png:
         pixels = atlas_png.convert("RGB")
-        assert pixels.size == (800, 588)
+        assert pixels.size == (800, 604)
         green_alarm = pixels.crop((0, 230, 180, 296))
         red_alarm = pixels.crop((180, 230, 360, 296))
         assert green_alarm.tobytes() != red_alarm.tobytes()
@@ -677,9 +677,15 @@ def verify(origin: Path, anim: Path) -> None:
     # Valve is TWO complete pictures only (shut or open), with a RED
     # quarter-turn lever modeled after the supplied reference image.
     # Action 0x13 is a REQUEST, never an optimistic local state mutation.
-    from build_anim_candidate import (VALVE_FRAME_COUNT, VALVE_W, VALVE_H,
+    from build_anim_candidate import (VALVE_X, VALVE_Y, VALVE_FRAME_COUNT,
+                                       VALVE_W, VALVE_H,
                                       FILLING_STATE_DIVISOR)
-    assert VALVE_FRAME_COUNT==2 and (VALVE_W,VALVE_H)==(48,46)
+    assert VALVE_FRAME_COUNT==2 and (VALVE_W,VALVE_H)==(64,62)
+    assert VALVE_X+VALVE_W//2==723, "Valve must share the water meter's PVC axis"
+    assert (VALVE_Y,VALVE_Y+VALVE_H)==(318,380)
+    assert (components["animValve"]["x"],components["animValve"]["y"],
+            components["animValve"]["w"],components["animValve"]["h"]) == (
+                VALVE_X,VALVE_Y,VALVE_W,VALVE_H)
     assert FILLING_STATE_DIVISOR==4096, (
         "Flow.io publishes HMI_HOME_STATE_FILLING_ON=12, not bit13")
     assert "animValve" in names and "vaValvePrev" in names
@@ -695,27 +701,27 @@ def verify(origin: Path, anim: Path) -> None:
         actual.index("sys1=sys1/8192"))
     assert "if(sys1!=vaValvePrev.val)" in actual
     assert "vaValvePrev.val=sys1" in actual
-    assert "sys0=sys1*48" in actual
-    assert "xpic 695,325,48,46,sys0,542," in actual
+    assert "sys0=sys1*64" in actual
+    assert "xpic 691,318,64,62,sys0,542," in actual
     with Image.open(atlas_path) as atlas_png:
         atlas=atlas_png.convert("RGB")
-        closed=atlas.crop((0,542,48,588))
-        opened=atlas.crop((48,542,96,588))
+        closed=atlas.crop((0,542,64,604))
+        opened=atlas.crop((64,542,128,604))
         assert closed.tobytes()!=opened.tobytes(), "Valve handle did not move"
         assert opened.getpixel((0,0))==closed.getpixel((0,0)), (
             "Open image has a different opaque background")
-        assert opened.getpixel((47,45))==closed.getpixel((47,45)), (
+        assert opened.getpixel((63,61))==closed.getpixel((63,61)), (
             "Open image has an opaque rectangle behind the red handle")
         def red_count(pic, box):
             cropped=pic.crop(box)
             return sum(r>150 and r>g*1.6 and r>b*1.45
                        for r,g,b in rgb_pixels(cropped))
         # Closed: a long HORIZONTAL red lever. Open: a long VERTICAL lever.
-        assert red_count(closed,(5,18,43,29))>40
-        assert red_count(opened,(18,3,31,43))>40
-        assert red_count(closed,(5,18,43,29)) > red_count(opened,(5,18,43,29))
-        assert red_count(opened,(18,3,31,43)) > red_count(closed,(18,3,31,43))
-        assert red_count(atlas.crop((96,542,144,588)),(0,0,48,46))==0, (
+        assert red_count(closed,(6,24,58,39))>120
+        assert red_count(opened,(25,3,39,59))>120
+        assert red_count(closed,(6,24,58,39)) > red_count(opened,(6,24,58,39))
+        assert red_count(opened,(25,3,39,59)) > red_count(closed,(25,3,39,59))
+        assert red_count(atlas.crop((128,542,192,604)),(0,0,64,62))==0, (
             "More than the two authorized red-lever pictures were generated")
     with Image.open(anim / "pictures" / (anim_app["pictures"][-2]+".png")) as bg:
         wallpaper=bg.convert("RGB")
@@ -735,6 +741,9 @@ def verify(origin: Path, anim: Path) -> None:
         # Old meter overlapped coping at y194; new case starts at y222.
         assert wallpaper.getpixel((723,222))[2]>135
         assert wallpaper.getpixel((723,310))[2]>135
+        for y in (320,332,340,371,378):
+            r,g,b=wallpaper.getpixel((723,y))
+            assert b>r*1.1 and b>g, ("PVC disconnected underneath valve",y,(r,g,b))
         # The rounded coping curves upward and vanishes before the meter.
         # The meter at y222 must NOT paint a rectangular beige ledge.
         assert wallpaper.getpixel((665,195))[1]>80
