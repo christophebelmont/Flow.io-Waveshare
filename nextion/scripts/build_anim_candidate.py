@@ -170,6 +170,12 @@ def make_background(reference: Image.Image) -> Image.Image:
     for rect in ((142, 148, 242, 183), (572, 149, 667, 183)):
         d.rounded_rectangle(rect, radius=8, fill=(5, 28, 57),
                             outline=(14, 147, 211), width=2)
+    # The artist's tiny pH/ORP lettering is part of the static illustration:
+    # displaying an additional native label without clearing it creates a
+    # blurry double exposure. Clear only the label-shaped regions, keeping
+    # gauge rings, tick labels, needles and readout rectangles untouched.
+    for rect in ((175, 126, 211, 147), (595, 127, 643, 148)):
+        d.rounded_rectangle(rect, radius=4, fill=(4, 27, 48))
     d.rounded_rectangle((347, 116, 500, 167), radius=13,
                         fill=(4, 33, 65), outline=(12, 144, 209), width=2)
     d.rounded_rectangle((348, 168, 453, 198), radius=11,
@@ -362,7 +368,7 @@ def replace_geometry(path: Path, picture: str) -> None:
     boxes = {
         "tTime": (245, 7, 107, 30),
         "tDate": (375, 7, 160, 30),
-        "tWifiState": (573, 5, 40, 40),
+        "tWifiState": (573, 0, 40, 40),
         "tAirTemp": (690, 7, 105, 30),
         "tWaterTemp": (350, 118, 148, 48),
         "t1": (646, 6, 40, 40),
@@ -417,11 +423,17 @@ def replace_geometry(path: Path, picture: str) -> None:
         # state variables and handlers, and add independent transparent hotspots.
         modified.append(chunk)
     def text_component(name: str, x: int, y: int, w: int, h: int,
-                       f: str = "SegoeUI_16") -> str:
-        # Never hard-code simulated numbers into text objects.
+                       f: str = "SegoeUI_16", text: str = "--",
+                       centered: bool = False) -> str:
+        # Telemetry remains live; fixed dial units are native HMI text, not
+        # low-resolution lettering baked into the decorative wallpaper.
+        if '"' in text or "\n" in text:
+            raise ValueError(f"Invalid native Nextion text: {text!r}")
+        alignment = 'xcen = 1\nycen = 1\n' if centered else ''
         return (f'[[component]]\nname = "{name}"\ntype = "text"\n'
                 f'x = {x}\ny = {y}\nw = {w}\nh = {h}\nsta = 3\n'
-                f'font = "{f}"\npco = "#ffffff"\ntxt = "--"\ntxt_maxl = 24\n')
+                f'font = "{f}"\npco = "#ffffff"\ntxt = "{text}"\n'
+                f'{alignment}txt_maxl = 24\n')
 
     for name,x,y,w,h,f in (
         ("tAnIdx", 691, 241, 72, 22, "SegoeUI_16"),
@@ -440,6 +452,16 @@ def replace_geometry(path: Path, picture: str) -> None:
         if name in by_name:
             raise RuntimeError(f"duplicate Anim field: {name}")
         modified.append(text_component(name,x,y,w,h,f))
+
+    # Crisp native labels; place below the needle hubs, never in the value LCDs.
+    for name, value, x, y, w in (
+        ("tAnPHUnit", "pH", 176, 127, 34),
+        ("tAnORUnit", "ORP", 598, 128, 42),
+    ):
+        if name in by_name:
+            raise RuntimeError(f"duplicate Anim native dial label: {name}")
+        modified.append(text_component(name, x, y, w, 20,
+                                       text=value, centered=True))
 
     modified.extend([
         '[[component]]\nname = "tmAnimDose"\ntype = "timer"\ntim = 200\n',
@@ -625,8 +647,8 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
         "    xpic 430,6,40,40,sys1,0,@pic(picture-0014)"
     )
     anim_rssi = (
-        f"    xpic 573,6,40,40,573,6,@pic({background})\n"
-        "    xpic 573,6,40,40,sys1,0,@pic(picture-0014)"
+        f"    xpic 573,0,40,40,573,0,@pic({background})\n"
+        "    xpic 573,0,40,40,sys1,0,@pic(picture-0014)"
     )
     if original_rssi not in s:
         raise RuntimeError("Origin Wi-Fi refresh commands differ; reconcile HMI")
