@@ -711,7 +711,7 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
                f"        xpic {LIGHT_X},{LIGHT_Y},{LIGHT_W},{LIGHT_H},{LIGHT_W},{LIGHT_ATLAS_Y},@pic({animation})\n")
             + f'        {target}.txt="ON"\n'
             f"        {target}.pco=2016\n"
-            # Status is already in the sprite; do not ref over it.\n
+            # The ON/OFF indicator is embedded in the native picture.
             "      }else\n"
             "      {\n"
             f"        xpic {sx},382,{width},66,{sx},382,@pic({background})\n"
@@ -719,7 +719,7 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
                if target == "tAnLight" else "")
             + f'        {target}.txt="OFF"\n'
             f"        {target}.pco=50712\n"
-            # Status is already in the sprite; do not ref over it.\n
+            # The ON/OFF indicator is embedded in the native picture.
             "      }\n"
             "    }\n"
         )
