@@ -334,12 +334,25 @@ def remove_water_meter_value_frames(background: Image.Image) -> None:
     """
     base=background.copy()
     px=background.load()
-    # Copy the real intact pool edge immediately to the left, per scanline.
-    # No synthetic patch, black tile or rectangular notch on the stone.
-    for y in range(187,221):
+    # The unoccluded pool edge curves UP toward the right-hand corner.
+    # Copy native stone/water texture from the same artwork, but taper the
+    # coping's lower edge along that curve instead of pasting a flat beige
+    # rectangular strip. The faded ends are outside the old meter circle.
+    for y in range(187,226):
         for x in range(661,786):
             donor_x=530+round((x-661)*.95)
-            px[x,y]=base.getpixel((donor_x,y))
+            donor=base.getpixel((donor_x,y))
+            # Stone/water transitions around y=221 on left and ~197 at right.
+            curve_y=221.-24.*((x-661)/124.)**1.6
+            stone_opacity=max(0.,min(1.,(curve_y-y)/3.5))
+            navy=(2,24,49)
+            repaired=tuple(round(donor[k]*stone_opacity
+                                  +navy[k]*(1-stone_opacity)) for k in range(3))
+            seam=max(0.,min(1.,(x-661)/13.,(785-x)/13.,
+                            (y-187)/5.))
+            native=base.getpixel((x,y))
+            px[x,y]=tuple(round(native[k]*(1-seam)+repaired[k]*seam)
+                          for k in range(3))
     # Clear all oversized meter glass and the unwanted "Volume cumulé".
     for y in range(221,329):
         for x in range(663,785):
