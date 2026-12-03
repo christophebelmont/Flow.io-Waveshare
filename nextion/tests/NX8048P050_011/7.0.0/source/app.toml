@@ -34,13 +34,12 @@ pictures = [
     "picture-0015",
     "picture-0016",
     "picture-0017",
-    "picture-0018",
 ]
 fonts = [
     "Title",
     "Intert_20_medium",
-    "Montserrat_20",
-    "Inter_40_bold",
+    "InterMedium_24",
+    "Inter_38_bold",
     "Home_Icons_40",
     "Keyboard_Text_50",
     "SegoeUI_59_Keypad",
@@ -48,5 +47,5 @@ fonts = [
     "SegoeUI_16",
     "Segoe_30_Keyboard",
     "Montserrat_32_Light",
-    "font-11",
+    "Montserrat_20",
 ]
