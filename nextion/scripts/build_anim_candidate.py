@@ -41,6 +41,13 @@ PRESSURE_CENTER_X, PRESSURE_CENTER_Y = 80, 250
 PRESSURE_START_DEG, PRESSURE_SWEEP_DEG = 160, 220
 PRESSURE_CARTOUCHE = (34, 277, 126, 308)  # centered at x=80, 4px lower
 PUMP_CORE_X, PUMP_CORE_Y, PUMP_CORE_SIZE = 370, 242, 60
+# The physical filling-water pipe rises into the water meter below the dial.
+# An independent non-touchable image atlas supplies five valve transition
+# phases, driven exclusively by confirmed Flow.io state bit 13.
+VALVE_X, VALVE_Y, VALVE_W, VALVE_H = 695, 325, 48, 46
+VALVE_ATLAS_Y, VALVE_FRAME_COUNT = 542, 5
+FILLING_STATE_DIVISOR = 8192
+FILTER_ROTOR_RADIUS = 26
 DOSERS = (("pH", 165, 214), ("ORP", 239, 214))
 DOSER_SIZE = (46, 62)
 # The yellow rotor is centered 23 px from the left edge, 25 px from
@@ -286,41 +293,77 @@ def clean_tank_wallpaper_labels(background: Image.Image) -> None:
 
 
 def remove_water_meter_value_frames(background: Image.Image) -> None:
-    """Remove LCD rectangles while retaining both live meter readings."""
-    original=background.copy()
-    dst=background.load()
-    # Make the native round dial's *lower face* continuous and legible.
-    # Preserve the white 'Compteur à eau' title above y=233.
-    for y in range(233,279):
-        for x in range(674,774):
-            t=(y-233)/46
-            if t<.28:
-                w=t/.28
-                top,bottom=(170,212,234),(8,52,81)
-            else:
-                w=(t-.28)/.72
-                top,bottom=(8,52,81),(3,24,51)
-            color=tuple(round(top[k]*(1-w)+bottom[k]*w) for k in range(3))
-            ry=(y-242)/64
-            radius=math.sqrt(max(0.,1-ry*ry))*51
-            margin=radius-abs(x-723)
-            opacity=max(0.,min(1.,margin/3,(y-233)/4,(279-y)/5))
-            old=original.getpixel((x,y))
-            dst[x,y]=tuple(round(old[k]*(1-opacity)+color[k]*opacity)
+    """Retain the live counter INDEX only; remove cumulative m³ and green inset.
+
+    Repaint only the inside of the round meter face. Leave its steel rim, the
+    'Compteur à eau' label and the pipe intact. The dark-green field used to
+    sit immediately below the label; this is now a smooth neutral blue dial.
+    """
+    base = background.copy()
+    dst = background.load()
+    cx, cy = 723, 243
+    for y in range(231, 279):
+        for x in range(672, 774):
+            rx,ry=x-cx,y-cy
+            radius=math.hypot(rx,ry)
+            if radius>46:
+                continue
+            weight=max(0.,min(1.,(46.-radius)/4))
+            t=(y-231)/(279-231)
+            face=(round(10+5*(1-t)), round(29+15*(1-t)),
+                  round(60+23*(1-t)))
+            original=base.getpixel((x,y))
+            dst[x,y]=tuple(round(original[k]*(1-weight)+face[k]*weight)
                            for k in range(3))
-    # Erase the entire old lower-bezel stroke and the fuzzy baked label.
-    # Rebuild the label in place without an LCD plaque or cyan rectangle.
-    for y in range(276,323):
+    # Erase the entire cumulative-value plaque, its label and cyan border.
+    # No hidden m³ widget is created in the derived Anim HMI.
+    for y in range(276,324):
         for x in range(675,777):
-            opacity=max(0.,min(1.,(x-675)/4,(776-x)/4,
-                               (y-276)/4,(323-y)/4))
-            old=original.getpixel((x,y))
+            fade=max(0.,min(1.,(x-675)/4,(776-x)/4,
+                            (y-276)/4,(324-y)/5))
+            original=base.getpixel((x,y))
             navy=(2,24,49)
-            dst[x,y]=tuple(round(old[k]*(1-opacity)+navy[k]*opacity)
+            dst[x,y]=tuple(round(original[k]*(1-fade)+navy[k]*fade)
                            for k in range(3))
-    draw=ImageDraw.Draw(background)
-    draw.text((724,282),"Volume cumulé",font=font(11,bold=False),
-              fill=(166,214,234),anchor="mm")
+
+
+def draw_filling_valve(background: Image.Image, opening: float) -> Image.Image:
+    """Draw a small metal shutoff valve ON the existing vertical water pipe.
+
+    0 = confirmed closed, 1 = confirmed open, intermediate values are native
+    Nextion timer frames; the command request never changes these frames.
+    The valve spindle and lever are one piece and rotate in one direction.
+    """
+    if not 0. <= opening <= 1.:
+        raise ValueError(f"Invalid filling valve phase {opening}")
+    tile=background.crop((VALVE_X,VALVE_Y,VALVE_X+VALVE_W,
+                          VALVE_Y+VALVE_H)).convert("RGB")
+    art=ImageDraw.Draw(tile)
+    cx,cy=VALVE_W//2,VALVE_H//2
+    # Inlet/outlet pipe is always a single continuous vertical connection.
+    art.rounded_rectangle((cx-6,1,cx+6,VALVE_H-2),radius=4,
+                          fill=(65,109,138),outline=(194,226,240),width=2)
+    art.line((cx-3,1,cx-3,VALVE_H-2),fill=(19,63,94),width=2)
+    # Symmetric body and polished spindle stay fixed across all five frames.
+    art.rounded_rectangle((cx-13,cy-10,cx+13,cy+10),radius=6,
+                          fill=(43,94,124),outline=(196,231,247),width=2)
+    art.ellipse((cx-7,cy-7,cx+7,cy+7),
+                fill=(22,63,95),outline=(161,216,243),width=2)
+    # Closed: lever perpendicular to water flow. Open: lever aligned to pipe.
+    # The handle turns continuously through 90 degrees and never flips.
+    angle=math.radians(90.*opening)
+    vx=12*math.cos(angle)
+    vy=-12*math.sin(angle)
+    art.line((round(cx-vx),round(cy-vy),round(cx+vx),round(cy+vy)),
+             fill=(67,221,243) if opening>=.75 else (255,171,81),
+             width=4)
+    art.ellipse((cx-4,cy-4,cx+4,cy+4),fill=(238,245,251),
+                outline=(63,126,160),width=1)
+    if opening>=.99:
+        art.ellipse((cx+14,cy+11,cx+18,cy+18),fill=(41,213,244))
+    elif opening<=.01:
+        art.ellipse((cx+14,cy+11,cx+18,cy+18),fill=(241,109,85))
+    return tile
 
 
 def clear_duck_water_patch(background: Image.Image) -> None:
@@ -640,12 +683,21 @@ def animate_circle(base: Image.Image, cx: int, cy: int, radius: int,
 def make_atlas(reference: Image.Image, wallpaper: Image.Image,
                wifi_icons: Image.Image) -> Image.Image:
     """All Anim sprites plus native-header Wi-Fi tiles."""
-    atlas = Image.new("RGB", (800, WIFI_ATLAS_Y + 40), NAVY)
+    atlas = Image.new("RGB", (800, VALVE_ATLAS_Y + VALVE_H), NAVY)
     motor = reference.crop((PUMP_CORE_X, PUMP_CORE_Y,
                             PUMP_CORE_X+60, PUMP_CORE_Y+60))
     for phase in range(11):
-        frame = animate_circle(motor, 30, 30, 21, 0 if phase == 0 else phase*36)
-        atlas.paste(frame, (phase*60, 0))
+        # One coherent rotation, across the full blade sweep. The original
+        # radius 21 clipped the blade tips: the inner blades looked reversed.
+        frame=animate_circle(motor,30,30,FILTER_ROTOR_RADIUS,
+                             0 if phase==0 else (phase-1)*36)
+        # A symmetrical stationary hub removes the false counter-rotation
+        # caused by rotating tiny highlights inside the motor spindle.
+        hub=ImageDraw.Draw(frame)
+        hub.ellipse((25,25,35,35),fill=(10,56,94),
+                    outline=(166,222,239),width=2)
+        hub.ellipse((28,28,32,32),fill=(196,240,251))
+        atlas.paste(frame,(phase*60,0))
     for family, (_name, px, py) in enumerate(DOSERS):
         dw, dh = DOSER_SIZE
         idle = reference.crop((px, py, px+dw, py+dh))
@@ -793,6 +845,13 @@ def make_atlas(reference: Image.Image, wallpaper: Image.Image,
         tile = clean.copy()
         tile.alpha_composite(icons.crop((level*40,0,level*40+40,40)))
         atlas.paste(tile.convert("RGB"),(level*40,WIFI_ATLAS_Y))
+    # Pre-composite each valve phase onto its own precise wallpaper crop.
+    # Nextion xpic is opaque: directly pasting an RGBA valve would instead
+    # show a rectangular artifact behind the metal and water pipe.
+    for phase in range(VALVE_FRAME_COUNT):
+        atlas.paste(draw_filling_valve(wallpaper,
+                    phase/(VALVE_FRAME_COUNT-1)),
+                    (phase*VALVE_W,VALVE_ATLAS_Y))
     return atlas
 
 
@@ -893,7 +952,6 @@ def replace_geometry(path: Path, picture: str) -> None:
 
     for name,x,y,w,h,f in (
         ("tAnIdx", 691, 241, 72, 22, "SegoeUI_16"),
-        ("tAnM3", 693, 285, 68, 20, "SegoeUI_16"),
         ("tAnPressure", 39, 285, 53, 18, "SegoeUI_16"),
         ("tAnPHLevel", 139, 340, 49, 22, "SegoeUI_16"),
         ("tAnORLevel", 222, 340, 50, 22, "SegoeUI_16"),
@@ -923,9 +981,12 @@ def replace_geometry(path: Path, picture: str) -> None:
     modified.extend([
         '[[component]]\nname = "tmAnimDose"\ntype = "timer"\ntim = 200\n',
         '[[component]]\nname = "tmAnimFan"\ntype = "timer"\ntim = 120\n',
+        '[[component]]\nname = "tmAnimValve"\ntype = "timer"\ntim = 120\nen = 0\n',
         '[[component]]\nname = "tmAnimAct"\ntype = "timer"\ntim = 150\n',
         '[[component]]\nname = "vaActFrameAn"\ntype = "variable"\n',
         '[[component]]\nname = "vaFanFrmAn"\ntype = "variable"\n',
+        '[[component]]\nname = "vaValveStep"\ntype = "variable"\nval = 0\n',
+        '[[component]]\nname = "vaValvePrev"\ntype = "variable"\nval = -1\n',
         '[[component]]\nname = "vaDoseFrmAn"\ntype = "variable"\n',
         '[[component]]\nname = "vaAnimPHPrev"\ntype = "variable"\nval = -1\n',
         '[[component]]\nname = "vaAnimORPPrev"\ntype = "variable"\nval = -1\n',
@@ -939,6 +1000,7 @@ def replace_geometry(path: Path, picture: str) -> None:
     # beneath PAC and filtration are never a redundant ON/OFF trigger.
     touch = [
         ("animFiltration", (440, 275, 32, 32)),
+        ("animValve", (VALVE_X,VALVE_Y,VALVE_W,VALVE_H)),
         ("animPACpower", (608, 275, 32, 32)),
         ("animPH", (174, 277, 32, 32)),
         ("animTraitement", (246, 277, 32, 32)),
@@ -1021,7 +1083,8 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
             "  vaAnLightPrev.val=-1\n  vaAnRobotPrev.val=-1\n"
             "  vis tAnLight,0\n  vis tAnRobot,0\n"
             "  tmAnimFan.en=0\n  vaFanFrmAn.val=0\n"
-            "  tmAnimAct.en=0\n  vaActFrameAn.val=0\n")
+            "  tmAnimAct.en=0\n  vaActFrameAn.val=0\n"
+            "  tmAnimValve.en=0\n  vaValvePrev.val=-1\n  vaValveStep.val=0\n")
     s = s.replace("\non pageHome.loadend:", pre + "\non pageHome.loadend:", 1)
     # The *actual* HMI picture is permanent page backing. Live sprite frames
     # are painted above it at page entry and on the two native tick pathways.
@@ -1033,6 +1096,7 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
         + "".join(f"  xpic {x},{y},32,32,0,{POWER_ATLAS_Y},@pic({animation})\n"
                   for _, x, y, _ in POWER_SWITCHES)
         + f"  xpic {LIGHT_X},{LIGHT_Y},{LIGHT_W},{LIGHT_H},0,{LIGHT_ATLAS_Y},@pic({animation})\n"
+        + f"  xpic {VALVE_X},{VALVE_Y},{VALVE_W},{VALVE_H},0,{VALVE_ATLAS_Y},@pic({animation})\n"
     )
     s = s.replace("on pageHome.loadend:\n",
                   "on pageHome.loadend:\n" + intro, 1)
@@ -1133,7 +1197,23 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
     heater_marker = "    btFill.val=sys1\n"
     if heater_marker not in s:
         raise RuntimeError("Origin fill state marker changed")
-    s = s.replace(heater_marker, heater_marker + heater_state, 1)
+    # Filling state is home bit 13, already updated by the Origin bUpdateBt.
+    # Only the confirmed bit drives the valve. Never switch on tap or on ACK.
+    fill_actual = (
+        "    if(vaValvePrev.val==-1)\n"
+        "    {\n"
+        "      vaValvePrev.val=sys1\n"
+        "      vaValveStep.val=sys1*4\n"
+        "      tmAnimValve.en=0\n"
+        "      sys0=vaValveStep.val*48\n"
+        f"      xpic {VALVE_X},{VALVE_Y},{VALVE_W},{VALVE_H},sys0,{VALVE_ATLAS_Y},@pic({animation})\n"
+        "    }else if(sys1!=vaValvePrev.val)\n"
+        "    {\n"
+        "      vaValvePrev.val=sys1\n"
+        "      tmAnimValve.en=1\n"
+        "    }\n"
+    )
+    s = s.replace(heater_marker, heater_marker + fill_actual + heater_state, 1)
     # Robot and lighting indicators follow live Flow.io bits 9 and 10 only.
     for origin_line, target, sx, width, atlas_left, state_cache in (
         ("    btRobot.val=sys1\n", "tAnRobot", 405, 184, 197, "vaAnRobotPrev"),
@@ -1218,7 +1298,6 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
     # is painted into the background or guessed locally by the Nextion.
     water_meter = (
         "  tAnIdx.txt=globals.vaAnIdx.txt\n"
-        "  tAnM3.txt=globals.vaAnM3.txt\n"
         "  tAnPressure.txt=globals.vaAnPrBar.txt\n"
         "  tAnPHLevel.txt=globals.vaAnPHpc.txt\n"
         "  if(tAnPHLevel.txt!=\"--\")\n"
@@ -1255,6 +1334,11 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
     dose = (
         "on animFiltration.down:\n"
         "  printh 23 03 60 09 01\n\n"
+        "on animValve.down:\n"
+        "  printh 23 03 60 13 01\n\n"
+        "on animValve.up:\n"
+        "  vaPrevStates.val=-1\n"
+        "  click bUpdateBt,1\n\n"
         "on animPACpower.down:\n"
         "  printh 23 03 60 11 01\n\n"
         "on animPH.down:\n"
@@ -1303,6 +1387,30 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
         f"  sys0*={PAC_FAN_SIZE}\n"
         f"  xpic {PAC_FAN_X},{PAC_FAN_Y},{PAC_FAN_SIZE},{PAC_FAN_SIZE},sys0,{PAC_FAN_ATLAS_Y},@pic({animation})\n"
     )
+    valve_timer = (
+        "on tmAnimValve.timer:\n"
+        "  if(vaValvePrev.val==1)\n"
+        "  {\n"
+        "    if(vaValveStep.val<4)\n"
+        "    {\n"
+        "      vaValveStep.val+=1\n"
+        "    }else\n"
+        "    {\n"
+        "      tmAnimValve.en=0\n"
+        "    }\n"
+        "  }else\n"
+        "  {\n"
+        "    if(vaValveStep.val>0)\n"
+        "    {\n"
+        "      vaValveStep.val-=1\n"
+        "    }else\n"
+        "    {\n"
+        "      tmAnimValve.en=0\n"
+        "    }\n"
+        "  }\n"
+        "  sys0=vaValveStep.val*48\n"
+        f"  xpic {VALVE_X},{VALVE_Y},{VALVE_W},{VALVE_H},sys0,{VALVE_ATLAS_Y},@pic({animation})\n"
+    )
     # When robot is ON, rotate only the robot icon. While lighting is
     # ON, pulse only the bulb and its rays. OFF is static and dim.
     actions = (
@@ -1334,7 +1442,7 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
     touch_events = dose[:timer_at].rstrip()
     dose_timer = dose[timer_at:].rstrip()
     s = (s.rstrip() + "\n\n" + dose_timer + "\n\n" +
-         fan.rstrip() + "\n\n" + actions.rstrip() + "\n\n" +
+         fan.rstrip() + "\n\n" + valve_timer.rstrip() + "\n\n" + actions.rstrip() + "\n\n" +
          touch_events + "\n")
     path.write_text(s, encoding="utf-8")
 
