@@ -17,7 +17,9 @@ from version_utils import normalize_config_string
 
 # Export and manifest-only workflows share a single, SHA-pinned candidate
 # selection. No branch-name heuristic: opt-in is the tracked ACTIVE.json.
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "nextion" / "scripts"))
+# SCons extra_scripts are evaluated via exec without __file__ in globals.
+# Use the project root supplied by PlatformIO (also works in runpy tests).
+sys.path.insert(0, str(Path(env.subst("$PROJECT_DIR")) / "nextion" / "scripts"))
 from nextion_tft_selection import active_candidate_sources
 
 Import("env")
