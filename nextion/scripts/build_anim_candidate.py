@@ -108,15 +108,30 @@ def replace_geometry(path: Path, picture: str) -> None:
     header = re.sub(r'(?m)^pic = "picture-\d+"$', f'pic = "{picture}"',
                     header, count=1)
     boxes = {
-        "tTime": (226, 9, 94, 37), "tDate": (324, 10, 142, 35),
-        "tWifiState": (573, 5, 40, 40), "tAirTemp": (690, 7, 100, 40),
-        "tWaterTemp": (419, 81, 146, 40), "t1": (642, 6, 40, 40),
-        "tpH": (92, 250, 96, 37), "tORP": (611, 250, 104, 37),
-        "tMode": (327, 367, 146, 35),
-        "tRegulation": (175, 332, 110, 31),
-        "tTraitement": (515, 332, 110, 31),
-        "tErrorMessage": (237, 56, 326, 28),
+        "tTime": (245, 7, 107, 30),
+        "tDate": (375, 7, 160, 30),
+        "tWifiState": (573, 5, 40, 40),
+        "tAirTemp": (690, 7, 105, 30),
+        "tWaterTemp": (350, 118, 148, 48),
+        "t1": (646, 6, 40, 40),
+        "tpH": (145, 149, 97, 35),
+        "tORP": (572, 150, 94, 34),
+        "tMode": (383, 171, 67, 25),
+        "tRegulation": (145, 210, 80, 24),
+        "tTraitement": (228, 210, 80, 24),
+        "tErrorMessage": (237, 57, 326, 28),
     }
+    # Derivative Anim typography only; Origin properties stay untouched.
+    compact_fonts = {
+        "tTime": "Montserrat_20",
+        "tDate": "SegoeUI_16",
+        "tAirTemp": "Montserrat_20",
+        "tWaterTemp": "Montserrat_40_bold",
+        "tpH": "SegoeB_28",
+        "tORP": "Montserrat_20",
+        "tMode": "SegoeUI_16",
+    }
+
     by_name = {}
     for chunk in chunks:
         match = re.search(r'(?m)^name = "([^"]+)"$', chunk)
@@ -133,35 +148,62 @@ def replace_geometry(path: Path, picture: str) -> None:
         if name in boxes:
             x, y, w, h = boxes[name]
             chunk = set_props(chunk, dict(x=x, y=y, w=w, h=h))
+        if name in compact_fonts:
+            chunk = set_props(chunk, {"font": compact_fonts[name]})
         # Make the existing native input widgets non-rendering; retain their IDs,
         # state variables and handlers, and add independent transparent hotspots.
         modified.append(chunk)
+    def text_component(name: str, x: int, y: int, w: int, h: int,
+                       f: str = "SegoeUI_16") -> str:
+        # Never hard-code simulated numbers into text objects.
+        return (f'[[component]]\nname = "{name}"\ntype = "text"\n'
+                f'x = {x}\ny = {y}\nw = {w}\nh = {h}\nsta = 3\n'
+                f'font = "{f}"\npco = "#ffffff"\ntxt = "--"\ntxt_maxl = 24\n')
+
+    for name,x,y,w,h,f in (
+        ("tAnIdx", 685, 241, 84, 25, "SegoeUI_16"),
+        ("tAnM3", 685, 285, 84, 24, "SegoeUI_16"),
+        ("tAnPressure", 44, 272, 60, 25, "SegoeUI_16"),
+        ("tAnPHLevel", 143, 339, 33, 22, "SegoeUI_16"),
+        ("tAnORLevel", 229, 339, 30, 22, "SegoeUI_16"),
+        ("tAnRPM", 405, 324, 54, 23, "SegoeUI_16"),
+        ("tAnFlow", 405, 350, 56, 23, "SegoeUI_16"),
+        ("tAnPACsp", 606, 343, 49, 25, "SegoeUI_16"),
+        ("tAnFiltOn", 340, 347, 55, 24, "SegoeUI_16"),
+        ("tAnHeatOn", 535, 348, 60, 24, "SegoeUI_16"),
+    ):
+        if name in by_name:
+            raise RuntimeError(f"duplicate Anim field: {name}")
+        modified.append(text_component(name,x,y,w,h,f))
+
+    modified.extend([
+        '[[component]]\nname = "tmAnimDose"\ntype = "timer"\ntim = 300\n',
+        '[[component]]\nname = "tmAnimFan"\ntype = "timer"\ntim = 160\n',
+        '[[component]]\nname = "vaFanFrmAn"\ntype = "variable"\n',
+        '[[component]]\nname = "vaDoseFrmAn"\ntype = "variable"\n',
+        '[[component]]\nname = "vaAnimPHPrev"\ntype = "variable"\nval = -1\n',
+        '[[component]]\nname = "vaAnimORPPrev"\ntype = "variable"\nval = -1\n',
+    ])
+    # Hotspots LAST in the page object stack: values never steal touches.
+    # Filtration/PAC measurements live inside their ON/OFF frames.
     touch = [
-        ("animFiltration", (341, 167, 118, 130)),
-        ("animPH", (90, 305, 78, 75)),
-        ("animTraitement", (632, 305, 78, 75)),
-        ("animMode", (327, 352, 146, 50)),
-        ("animEclairage", (30, 412, 140, 60)),
-        ("animAlertes", (330, 412, 140, 60)),
-        ("animRobot", (480, 412, 140, 60)),
-        ("animReglages", (630, 412, 140, 60)),
+        ("animFiltration", (367, 227, 70, 87)),
+        ("animFiltrationSwitch", (296, 319, 185, 56)),
+        ("animChauffage", (493, 319, 184, 57)),
+        ("animPH", (165, 214, 46, 62)),
+        ("animTraitement", (239, 214, 46, 62)),
+        ("animMode", (347, 168, 104, 29)),
+        ("animEclairage", (16, 382, 197, 66)),
+        ("animAlertes", (220, 382, 180, 66)),
+        ("animRobot", (405, 382, 184, 66)),
+        ("animReglages", (594, 382, 195, 66)),
     ]
     for name, (x, y, w, h) in touch:
         if name in by_name:
             raise RuntimeError(f"Anim hotspot name already exists: {name}")
         modified.append(f'[[component]]\nname = "{name}"\ntype = "hotspot"\n'
                         f'x = {x}\ny = {y}\nw = {w}\nh = {h}\n')
-    # These are real Nextion text objects, not digits embedded in a PNG.
-    # Their position corresponds to the approved right-side water meter.
-    # Only the Anim candidate receives these two display fields.
-    modified.extend([
-        '[[component]]\nname = "tAnIdx"\ntype = "text"\nx = 674\ny = 238\nw = 110\nh = 22\nsta = 3\nfont = "Montserrat_20"\npco = "#ffffff"\ntxt = "--"\ntxt_maxl = 24\n',
-        '[[component]]\nname = "tAnM3"\ntype = "text"\nx = 674\ny = 265\nw = 110\nh = 22\nsta = 3\nfont = "Montserrat_20"\npco = "#ffffff"\ntxt = "--"\ntxt_maxl = 24\n',
-        '[[component]]\nname = "tmAnimDose"\ntype = "timer"\ntim = 300\n',
-        '[[component]]\nname = "vaDoseFrmAn"\ntype = "variable"\n',
-        '[[component]]\nname = "vaAnimPHPrev"\ntype = "variable"\nval = -1\n',
-        '[[component]]\nname = "vaAnimORPPrev"\ntype = "variable"\nval = -1\n',
-    ])
+
     path.write_text(header + "\n" + "\n".join(modified), encoding="utf-8")
 
 
