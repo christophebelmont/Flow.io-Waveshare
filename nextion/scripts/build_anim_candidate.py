@@ -209,8 +209,8 @@ def replace_geometry(path: Path, picture: str) -> None:
     # Filtration/PAC measurements live inside their ON/OFF frames.
     touch = [
         ("animFiltration", (367, 227, 70, 87)),
-        ("animFiltSw", (296, 319, 185, 56)),
-        ("animChauffage", (493, 319, 184, 57)),
+        ("animFiltSw", (321, 342, 72, 32)),
+        ("animChauffage", (503, 339, 93, 35)),
         ("animPH", (165, 214, 46, 62)),
         ("animTraitement", (239, 214, 46, 62)),
         ("animMode", (347, 168, 104, 29)),
