@@ -118,7 +118,7 @@ static constexpr uint32_t kHomePublishAlarmBits = 1UL << 9;
 static constexpr uint32_t kHomePublishErrorMessage = 1UL << 10;
 static constexpr uint32_t kHomePublishPsi = 1UL << 11;
 // Opt-in Anim text fields: pressure reuses bit 11; seven extras use 12..18.
-static constexpr uint32_t kHomePublishAnimFields = 0xFFUL << 11;
+static constexpr uint32_t kHomePublishAnimFields = 0x1FFUL << 11; // 9 fields, IDs 9..17
 static constexpr uint32_t kHomePublishAll = kHomePublishWaterTemp |
                                             kHomePublishAirTemp |
                                             kHomePublishPh |
@@ -1387,7 +1387,7 @@ bool HMIModule::publishHomeText_(HmiHomeTextField field)
     // Anim-only opt-in fields: numbers are authoritative, never sample art.
     // Unknown, stale, unconfigured or ambiguous inputs remain "--".
     if (field >= HmiHomeTextField::PressureBar &&
-        field <= HmiHomeTextField::PacSetpointC) {
+        field <= HmiHomeTextField::WaterCounterIndex) {
         snprintf(value, sizeof(value), "--");
         const DataStore* store = dsSvc_ ? dsSvc_->store : nullptr;
         double number = 0.0;
@@ -1408,15 +1408,37 @@ bool HMIModule::publishHomeText_(HmiHomeTextField field)
                 break;
             case HmiHomeTextField::WaterTotalM3:
                 if (waterCounterIoId_ >= IO_ID_DI_BASE &&
-                    waterCounterIoId_ < IO_ID_AI_BASE &&
+                    waterCounterIoId_ < IO_ID_DI_BASE + (ValueIds::PulseRate - ValueIds::Digital) &&
                     readAnimNumber_(store, ValueIds::Total + (waterCounterIoId_ - IO_ID_DI_BASE),
-                                    number, metadata)) {
-                    // Never relabel raw pulses as cubic metres.
+                                    number, metadata) &&
+                    metadata.aggregation == AggregationMode::Counter &&
+                    metadata.source == ValueIds::Digital + (waterCounterIoId_ - IO_ID_DI_BASE) &&
+                    isfinite(metadata.scale) && metadata.scale > 0.0 && number >= 0.0) {
+                    // Mode 1's C0 is L/pulse: Total is in litres even though the
+                    // affine ValueRegistry metadata has no display unit set.
+                    // Never mistake Mode 2 (rate-only) for a cumulative reading.
                     if (strcmp(metadata.displayUnit, "m3") == 0) {
                         snprintf(value, sizeof(value), "%.3f", number);
-                    } else if (strcmp(metadata.displayUnit, "L") == 0 ||
+                    } else if (metadata.displayUnit[0] == '\0' ||
+                               strcmp(metadata.displayUnit, "L") == 0 ||
                                strcmp(metadata.displayUnit, "l") == 0) {
                         snprintf(value, sizeof(value), "%.3f", number / 1000.0);
+                    }
+                }
+                break;
+            case HmiHomeTextField::WaterCounterIndex:
+                if (waterCounterIoId_ >= IO_ID_DI_BASE &&
+                    waterCounterIoId_ < IO_ID_DI_BASE + (ValueIds::PulseRate - ValueIds::Digital) &&
+                    store) {
+                    const ValueId id = ValueIds::Digital + (waterCounterIoId_ - IO_ID_DI_BASE);
+                    DataValuePresentation reading{};
+                    if (presentDataValueById(store->values, id, reading, metadata, false) &&
+                        reading.available && reading.wireType == RuntimeUiWireType::String &&
+                        metadata.type == ValueType::UInt64 &&
+                        metadata.aggregation == AggregationMode::Counter) {
+                        // This is the editable and NVS-persisted Mode-1 index,
+                        // not the converted water volume.
+                        snprintf(value, sizeof(value), "%s", reading.stringValue);
                     }
                 }
                 break;
@@ -1885,7 +1907,7 @@ void HMIModule::flushHomePublish_()
     }
     // Older Origin / 3.5 TFTs never negotiate Anim capabilities.
     // Clear optional bits for them; only Anim 800x480 gets these field IDs.
-    for (uint8_t index = 0U; index < 8U; ++index) {
+    for (uint8_t index = 0U; index < 9U; ++index) {
         const uint32_t flag = kHomePublishPsi << index;
         if ((pending & flag) == 0U) continue;
         if (!animTelemetryEnabled_ ||
