@@ -884,11 +884,13 @@ def _auto_record_verified_pair() -> None:
 
 
 def _binary_manifest_current() -> bool:
-    """A validated unchanged release needs no new manifest timestamp.
+    """Return true only when the OTA catalogue uses the selected TFT sources.
 
-    Do not copy host-dependent recompilations (Windows Arial/Linux DejaVu)
-    into a release when neither the HMI nor its nxwright sources changed.
+    With ACTIVE.json present, an Origin-only 5/7 TIFF in binary/ is stale
+    even when its manifest SHA/size match. This prevents a false cache hit.
     """
+    from nextion_tft_selection import active_candidate_sources
+    active = active_candidate_sources(ROOT, VERSION)
     binary = ROOT / "binary"
     manifest = binary / "manifest.json"
     try:
@@ -910,6 +912,8 @@ def _binary_manifest_current() -> bool:
                     or path.stat().st_size < 4096
                     or item.get("size") != path.stat().st_size
                     or item.get("sha256") != _sha(path)):
+                return False
+            if model in active and _sha(path) != _sha(active[model]):
                 return False
         return True
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
