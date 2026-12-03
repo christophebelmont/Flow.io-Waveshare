@@ -1434,17 +1434,37 @@ bool HMIModule::publishHomeText_(HmiHomeTextField field)
                 // AiInsight weather is not currently an authoritative HMI field.
                 // Keep unavailable until an explicit, fresh weather-service binding exists.
                 break;
-            case HmiHomeTextField::FlowM3H:
-                if (waterCounterIoId_ >= IO_ID_DI_BASE &&
-                    waterCounterIoId_ < IO_ID_AI_BASE) {
-                    const ValueId id = ValueIds::ConvertedRate +
-                        (waterCounterIoId_ - IO_ID_DI_BASE);
+            case HmiHomeTextField::FlowM3H: {
+                // Prefer the known pool sensor, but allow a single independent
+                // mode-2 flow meter. Never choose arbitrarily among two meters.
+                const uint8_t preferred =
+                    waterCounterIoId_ >= IO_ID_DI_BASE &&
+                    waterCounterIoId_ < IO_ID_DI_BASE + 16U
+                    ? (uint8_t)(waterCounterIoId_ - IO_ID_DI_BASE) : 0xFFU;
+                bool selected = false;
+                double selectedFlow = 0.0;
+                for (uint8_t i = 0U; i < 16U; ++i) {
                     double flow = 0.0;
-                    if (readAnimNumber_(store, id, number, metadata) &&
-                        animFlowToM3h_(number, metadata.displayUnit, flow))
-                        snprintf(value, sizeof(value), "%.2f", flow);
+                    ValueMetadata flowMetadata{};
+                    if (!readAnimNumber_(store, ValueIds::ConvertedRate + i,
+                                         number, flowMetadata) ||
+                        !animFlowToM3h_(number, flowMetadata.displayUnit, flow))
+                        continue;
+                    if (i == preferred) {
+                        selected = true;
+                        selectedFlow = flow;
+                        break;
+                    }
+                    if (selected) {
+                        selected = false;  // Ambiguous: do not guess a sensor.
+                        break;
+                    }
+                    selected = true;
+                    selectedFlow = flow;
                 }
+                if (selected) snprintf(value, sizeof(value), "%.2f", selectedFlow);
                 break;
+            }
             case HmiHomeTextField::FiltrationRpm:
                 if (readAnimNumber_(store, SerialEquipmentValues::id(
                         filtrationDeviceSlot_, EquipmentMetric::Observed), number, metadata) &&
