@@ -19,6 +19,7 @@ on:
       - "nextion/scripts/refresh_nextion_manifest.py"
       - "nextion/scripts/hmi_reference.py"
       - "scripts/export_binaries.py"
+      - "src/Modules/PoolDeviceModule/PoolDeviceControl.cpp"
       - "scripts/tests/test_nextion_candidate_export.py"
       - "nextion/candidates/dual-home-7.0.0/ACTIVE.json"
       - "nextion/candidates/compact-3.5-7.0.0/ACTIVE.json"

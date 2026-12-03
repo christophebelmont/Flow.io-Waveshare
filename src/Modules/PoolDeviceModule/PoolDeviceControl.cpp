@@ -263,11 +263,24 @@ PoolDeviceSvcStatus PoolDeviceModule::setTarget_(uint8_t slot, const PoolDeviceT
     if (manual && poolConfigurationSvc_ && poolConfigurationSvc_->manualControlAllowed &&
         !poolConfigurationSvc_->manualControlAllowed(poolConfigurationSvc_->ctx, slot))
         return POOLDEV_SVC_ERR_INTERLOCK;
-    if (!lockState_()) return POOLDEV_SVC_ERR_NOT_READY;
+    if (!lockState_()) {
+        // A manual PAC command reaching this point already passed the HMI
+        // parser. Diagnose a lock failure separately from an offline driver.
+        if (manual) LOGW("PoolDevice manual NotReady: state lock slot=%u requestedOn=%u",
+                         (unsigned)slot, target->running ? 1U : 0U);
+        return POOLDEV_SVC_ERR_NOT_READY;
+    }
     auto finish = [this](PoolDeviceSvcStatus status) { unlockState_(); return status; };
     if (slot >= POOL_DEVICE_MAX || !slots_[slot].used) return finish(POOLDEV_SVC_ERR_UNKNOWN_SLOT);
     auto& s = slots_[slot];
-    if (!runtimeReady_ || !s.driverReady) return finish(POOLDEV_SVC_ERR_NOT_READY);
+    if (!runtimeReady_ || !s.driverReady) {
+        if (manual) {
+            LOGW("PoolDevice manual NotReady: slot=%u runtimeReady=%u driverReady=%u model=%u requestedOn=%u",
+                 (unsigned)slot, runtimeReady_ ? 1U : 0U, s.driverReady ? 1U : 0U,
+                 (unsigned)s.driverConfig.serial.model, target->running ? 1U : 0U);
+        }
+        return finish(POOLDEV_SVC_ERR_NOT_READY);
+    }
     if (!validatePoolTarget(s.driverConfig, *target)) return finish(POOLDEV_SVC_ERR_INVALID_ARG);
     if (target->running) {
         if (!s.def.enabled) return finish(POOLDEV_SVC_ERR_DISABLED);
