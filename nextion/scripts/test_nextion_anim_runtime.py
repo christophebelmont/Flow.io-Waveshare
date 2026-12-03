@@ -110,6 +110,43 @@ def main() -> None:
         # The actual simulator's 5/7-inch page must contain all four colored
         # state-based power sprites, and lights OFF must stay visibly dark.
         state(0, "09-all-off-after-animations")
+        # Synthetic readings are injected ONLY into the runtime simulator.
+        # They must not be baked into the wallpaper or the shipped HMI.
+        readings = {
+            "globals.vaWaterTemp.txt": "28.0°C",
+            "globals.vaAirTemp.txt": "-12.5°C",
+            "globals.vaPhValue.txt": "7.20",
+            "globals.vaOrpValue.txt": "700",
+            "globals.vaAnIdx.txt": "0123456",
+            "globals.vaAnM3.txt": "1234.56",
+            "globals.vaAnPrBar.txt": "1.20",
+            "globals.vaAnPHpc.txt": "85",
+            "globals.vaAnORpc.txt": "75",
+            "globals.vaAnRPM.txt": "2460",
+            "globals.vaAnFlow.txt": "12.4",
+            "globals.vaAnPACsp.txt": "28.0",
+            "globals.vaMonthText.txt": "Décembre",
+        }
+        for field, value in readings.items():
+            safe = value.replace("\\", "\\\\").replace('"', '\\"')
+            sim.send(f'{field}="{safe}"')
+        for field, value in {"rtc2": 3, "rtc3": 16, "rtc4": 34,
+                             "vapHPercent.val": 150, "vaOrpPercent.val": 110}.items():
+            sim.send(f"{field}={value}")
+        sim.send("click bUpdateGauge,1")
+        sim.send("click bDateTime,1")
+        expected = {
+            "tAnIdx.txt": "0123456", "tAnM3.txt": "1234.56",
+            "tAnPHLevel.txt": "85", "tAnORLevel.txt": "75",
+            "tAnRPM.txt": "2460", "tAnFlow.txt": "12.4",
+            "tAnPACsp.txt": "28.0", "tDate.txt": "03 Décembre",
+            "tTime.txt": "16:34", "tAirTemp.txt": "-12.5°C",
+        }
+        current = sim.values(list(expected))
+        for field, value in expected.items():
+            assert current[field] == value, (field, current[field], value)
+        screenshot("10-synthetic-data-december")
+        report["synthetic_fields_verified"] = len(expected)
         (args.out / "runtime-report.json").write_text(
             json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         print("PASS: genuine nxwright runtime simulation, ON/OFF frames, "
