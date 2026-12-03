@@ -501,7 +501,7 @@ def replace_geometry(path: Path, picture: str) -> None:
 
 
 def gauge_code(field: str, prev: str, name: str, x: int, y: int,
-               bg: str) -> str:
+               bg: str, native_label: str) -> str:
     cx, cy = x + 80, y + 70
     lines = [
         f"  if({field}.val!={prev}.val)",
@@ -528,7 +528,10 @@ def gauge_code(field: str, prev: str, name: str, x: int, y: int,
                   f"      line {cx},{cy},{px},{py},63488",
                   f"      line {cx+1},{cy-1},{px+1},{py-1},65535",
                   "    }"]
-    lines += [f"    cirs {cx},{cy},5,65535", f"    ref {name}", "  }"]
+    # Gauge xpic redraw erases all native text in the dial. Paint the
+    # sharp label AFTER the background and needle to keep it permanently visible.
+    lines += [f"    cirs {cx},{cy},5,65535", f"    ref {name}",
+              f"    ref {native_label}", "  }"]
     return "\n".join(lines) + "\n"
 
 
@@ -747,8 +750,8 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
         raise RuntimeError("Origin error update marker changed")
     s = s.replace(msg, msg + status, 1)
     gauges = (
-        gauge_code("vapHPercent", "vaAnimPHPrev", "tpH", *GAUGES[0][1:], background)
-        + gauge_code("vaOrpPercent", "vaAnimORPPrev", "tORP", *GAUGES[1][1:], background)
+        gauge_code("vapHPercent", "vaAnimPHPrev", "tpH", *GAUGES[0][1:], background, "tAnPHUnit")
+        + gauge_code("vaOrpPercent", "vaAnimORPPrev", "tORP", *GAUGES[1][1:], background, "tAnORUnit")
     )
     # Append to the original real-value event; no independent fake values.
     pattern = r"(?ms)^(on bUpdateGauge\.down:\n)(.*?)(?=^on |\Z)"
