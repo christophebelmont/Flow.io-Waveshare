@@ -37,8 +37,9 @@ PH_ARC_CENTER_X, PH_ARC_CENTER_Y = 189, 116
 PH_ARC_RADIUS_MIN, PH_ARC_RADIUS_MAX = 51.5, 61.5
 PRESSURE_MAX_BAR = 2.5
 PRESSURE_ORANGE_THRESHOLD_BAR = 1.2
+PRESSURE_RED_THRESHOLD_BAR = 2.0
 PRESSURE_CENTER_X, PRESSURE_CENTER_Y = 80, 250
-PRESSURE_START_DEG, PRESSURE_SWEEP_DEG = 160, 220
+PRESSURE_START_DEG, PRESSURE_SWEEP_DEG = 205, 130
 PRESSURE_CARTOUCHE = (34, 277, 126, 308)  # centered at x=80, 4px lower
 PUMP_CORE_X, PUMP_CORE_Y, PUMP_CORE_SIZE = 370, 242, 60
 # The physical filling-water pipe rises into the water meter below the dial.
@@ -293,38 +294,54 @@ def clean_tank_wallpaper_labels(background: Image.Image) -> None:
 
 
 def remove_water_meter_value_frames(background: Image.Image) -> None:
-    """Retain the live counter INDEX only; remove cumulative m³ and green inset.
+    """Draw ONE circular water counter: live index only, no old dark-green LCD.
 
-    Repaint only the inside of the round meter face. Leave its steel rim, the
-    'Compteur à eau' label and the pipe intact. The dark-green field used to
-    sit immediately below the label; this is now a smooth neutral blue dial.
+    The artist's original plaque includes 'Volume cumulé' inside the image;
+    hiding the HMI widget alone cannot remove it. Clean that entire picture,
+    then reconstruct a round steel meter with a deep-blue face, clean title,
+    and transparent Nextion index field. No dummy index is painted here.
     """
-    base = background.copy()
-    dst = background.load()
-    cx, cy = 723, 243
-    for y in range(231, 279):
-        for x in range(672, 774):
-            rx,ry=x-cx,y-cy
-            radius=math.hypot(rx,ry)
-            if radius>46:
+    base=background.copy()
+    px=background.load()
+    # Entire artist-baked square, old cumulative caption and broken cyan
+    # outline are erased BEFORE redrawing the meter. Keep the inlet pipe left.
+    for y in range(195,330):
+        for x in range(668,784):
+            if x<673 and y<285:
                 continue
-            weight=max(0.,min(1.,(46.-radius)/4))
-            t=(y-231)/(279-231)
-            face=(round(10+5*(1-t)), round(29+15*(1-t)),
-                  round(60+23*(1-t)))
-            original=base.getpixel((x,y))
-            dst[x,y]=tuple(round(original[k]*(1-weight)+face[k]*weight)
-                           for k in range(3))
-    # Erase the entire cumulative-value plaque, its label and cyan border.
-    # No hidden m³ widget is created in the derived Anim HMI.
-    for y in range(276,324):
-        for x in range(675,777):
-            fade=max(0.,min(1.,(x-675)/4,(776-x)/4,
-                            (y-276)/4,(324-y)/5))
-            original=base.getpixel((x,y))
-            navy=(2,24,49)
-            dst[x,y]=tuple(round(original[k]*(1-fade)+navy[k]*fade)
-                           for k in range(3))
+            px[x,y]=(2,24,49)
+    dr=ImageDraw.Draw(background)
+    cx,cy=723,250
+    # True continuous vertical feed above the user-selected valve position.
+    dr.rounded_rectangle((716,296,730,331),radius=4,
+                         fill=(66,126,153),outline=(183,213,231),width=2)
+    dr.line((719,302,719,329),fill=(43,83,110),width=2)
+    # Fully circular metallic case, not a cut-off ring with a rectangle.
+    for r in range(56,45,-1):
+        if r>=54:
+            color=(75+2*(56-r),133+2*(56-r),177+2*(56-r))
+        elif r>=51:
+            color=(185+(54-r)*8,211+(54-r)*6,231+(54-r)*5)
+        elif r>=49:
+            color=(78,123,159)
+        else:
+            color=(10,56,94)
+        dr.ellipse((cx-r,cy-r,cx+r,cy+r),fill=color)
+    # All one curved navy dial; no green segment and no LCD plaque.
+    for r in range(46,-1,-1):
+        t=r/46
+        color=(round(6+3*(1-t)),round(31+13*(1-t)),
+               round(66+23*(1-t)))
+        dr.ellipse((cx-r,cy-r,cx+r,cy+r),fill=color)
+    dr.ellipse((cx-47,cy-47,cx+47,cy+47),outline=(160,204,226),width=1)
+    # Rebuild these two native French title lines; the original black
+    # printed lettering was erased together with the original green plate.
+    dr.text((cx,222),"Compteur",font=font(10),fill=(219,245,255),
+            anchor="mm")
+    dr.text((cx,234),"à eau",font=font(9),fill=(219,245,255),
+            anchor="mm")
+    # Guide line below the numeric row only, never a boxed/cartouched area.
+    dr.line((691,265,755,265),fill=(33,96,134),width=1)
 
 
 def draw_filling_valve(background: Image.Image, open_state: bool) -> Image.Image:
@@ -452,93 +469,75 @@ def recolor_ph_scale(background: Image.Image) -> None:
 
 
 def redraw_pressure_scale(background: Image.Image) -> None:
-    """Replace artist's fixed 0..3.0 bar dial with a 0..2.5 bar dial.
+    """0..2.5 bar graduated gauge with a visible RED end zone and safe margins.
 
-    Orange begins exactly at 1.2 bar; neither firmware telemetry nor the
-    global pressure sensor calibration is modified. Preserve the exterior
-    metal bezel from the approved original HMI. The 5/7-inch Anim picture is
-    the only modified resource. Existing pressure telemetry remains live.
+    Green below 1.2, orange from 1.2 to 2.0 and red 2.0..2.5 bar.
+    Narrower 130-degree sweep leaves the legends and 'Pression' unobscured.
+    The entire old 3-bar painted arc is removed before the new arc is drawn,
+    so neither orange nor red remnants can touch the metallic bezel.
+    The physical live value remains a separate native Nextion component.
     """
-    source = background.copy()
-    src = source.load()
-    dst = background.load()
-    cx, cy = PRESSURE_CENTER_X, PRESSURE_CENTER_Y
-    # Erase the baked-in 0..3.0 numerals and sample needle inside the
-    # instrument without erasing any of the metallic outer rim.
-    for y in range(202, 276):
-        for x in range(28, 133):
-            dx, dy = x-cx, y-cy
-            radius = math.hypot(dx, dy)
-            if radius > 45.0 or y > 275:
+    cx,cy=PRESSURE_CENTER_X,PRESSURE_CENTER_Y
+    px=background.load()
+    for y in range(cy-55,cy+55):
+        for x in range(cx-55,cx+55):
+            r=math.hypot(x-cx,y-cy)
+            if r>=54:
                 continue
-            radial = max(0., 1.-abs(dx)/45.)
-            vertical = (y-202)/65
-            face = (round(2+4*radial),
-                    round(34+22*radial+4*(1-vertical)),
-                    round(72+36*radial+10*(1-vertical)))
-            blend = max(0.,min(1.,(45.-radius),275-y))
-            old = src[x,y]
-            dst[x,y] = tuple(round(old[k]*(1-blend)+face[k]*blend)
-                              for k in range(3))
-    # Color sectors are computed in physical BAR units, not a percent of
-    # the old 3.0-bar scale: [0,1.2) green, [1.2,2.5] orange.
-    for y in range(195,275):
-        for x in range(20,141):
-            dx,dy=x-cx,y-cy
-            radius=math.hypot(dx,dy)
-            angle=math.degrees(math.atan2(dy,dx))
-            if angle<PRESSURE_START_DEG:
-                angle+=360
-            if not (PRESSURE_START_DEG<=angle<=PRESSURE_START_DEG+PRESSURE_SWEEP_DEG):
-                continue
-            if not 40.5<=radius<=53.:
-                continue
-            bar=(angle-PRESSURE_START_DEG)/PRESSURE_SWEEP_DEG*PRESSURE_MAX_BAR
-            color=((27,214,78) if bar<PRESSURE_ORANGE_THRESHOLD_BAR
-                   else (255,132,22))
-            shimmer=.85+.12*max(0.,1.-(radius-48.5)**2/12.)
-            blend=max(0.,min(1.,(radius-40.5)/1.2,(53.-radius)/1.4))
-            old=src[x,y]
-            dst[x,y]=tuple(round(old[k]*(1-blend)+color[k]*shimmer*blend)
-                             for k in range(3))
-    pen=ImageDraw.Draw(background)
-    native_font=font(10)
-    labels=tuple(i*.5 for i in range(6))
-    assert labels[0]==0. and labels[-1]==PRESSURE_MAX_BAR
-    for i,bar in enumerate(labels):
-        degrees=PRESSURE_START_DEG+PRESSURE_SWEEP_DEG*bar/PRESSURE_MAX_BAR
-        theta=math.radians(degrees)
-        x1=round(cx+43*math.cos(theta))
-        y1=round(cy+43*math.sin(theta))
-        x2=round(cx+46*math.cos(theta))
-        y2=round(cy+46*math.sin(theta))
-        pen.line((x1,y1,x2,y2),fill=(191,227,243),width=1)
-        lx=round(cx+34*math.cos(theta))
-        ly=round(cy+34*math.sin(theta))-(5 if i in (0,5) else 0)
-        pen.text((lx,ly),f"{bar:.1f}",font=native_font,
-                 fill=(245,249,255),anchor="mm")
-    # Keep the original resting-needle indication near 1.2 bar. The numeric
-    # value is still a native live field controlled by Flow.io.
-    theta=math.radians(PRESSURE_START_DEG+PRESSURE_SWEEP_DEG*
-                       PRESSURE_ORANGE_THRESHOLD_BAR/PRESSURE_MAX_BAR)
-    needle_x=round(cx+32*math.cos(theta))
-    needle_y=round(cy+32*math.sin(theta))
-    pen.line((cx,cy,needle_x,needle_y),fill=(228,244,253),width=2)
-    pen.ellipse((cx-4,cy-4,cx+4,cy+4),
-                fill=(220,237,251),outline=(241,251,255))
-    pen.text((cx,267),"Pression",font=native_font,
-             fill=(245,249,255),anchor="mm")
-
-    # The former sample-value plaque was offset right. Cover it completely
-    # before redrawing one symmetrical cartouche 4 px lower. The text field
-    # is adjusted separately, keeping 'Pression' unobscured.
-    for y in range(273,309):
-        for x in range(38,128):
-            dst[x,y]=(3,22,44)
-    pen.rounded_rectangle(PRESSURE_CARTOUCHE,radius=7,
-                          fill=(4,32,63),outline=(35,147,198),width=1)
-    pen.text((104,293),"bar",font=native_font,
-             fill=(236,249,255),anchor="mm")
+            if r<50:
+                shade=max(0.,1.-r/53)
+                color=(round(3+2*shade),round(38+14*shade),
+                       round(73+29*shade))
+            else:
+                t=(r-50)/4
+                color=(round(60+128*t),round(128+97*t),
+                       round(165+84*t))
+            px[x,y]=color
+    dr=ImageDraw.Draw(background)
+    # Seven radial pixels on a dedicated colored ring; the silver bezel is
+    # at radius 54+, leaving >=5 px between colored band and external edge.
+    for step in range(1001):
+        bar=PRESSURE_MAX_BAR*step/1000
+        th=math.radians(PRESSURE_START_DEG+
+                        PRESSURE_SWEEP_DEG*bar/PRESSURE_MAX_BAR)
+        if bar<PRESSURE_ORANGE_THRESHOLD_BAR:
+            color=(38,216,94)
+        elif bar<PRESSURE_RED_THRESHOLD_BAR:
+            color=(252,152,30)
+        else:
+            color=(246,55,61)
+        for radius in range(42,49):
+            x=round(cx+radius*math.cos(th))
+            y=round(cy+radius*math.sin(th))
+            dr.point((x,y),fill=color)
+    # The 0–2.5 scale is genuinely in bar units. Short needle does not cover
+    # the central numbers; tiny white ticks stay between digits and arc.
+    for i in range(6):
+        bar=i*.5
+        th=math.radians(PRESSURE_START_DEG+
+                        PRESSURE_SWEEP_DEG*bar/PRESSURE_MAX_BAR)
+        dr.line((round(cx+36*math.cos(th)),
+                 round(cy+36*math.sin(th)),
+                 round(cx+39*math.cos(th)),
+                 round(cy+39*math.sin(th))),
+                fill=(198,225,237),width=1)
+        lx=round(cx+32*math.cos(th))
+        ly=round(cy+32*math.sin(th))
+        dr.text((lx,ly),f"{bar:.1f}",font=font(8),
+                fill=(232,244,253),anchor="mm")
+    th=math.radians(PRESSURE_START_DEG+
+                    PRESSURE_SWEEP_DEG*
+                    PRESSURE_ORANGE_THRESHOLD_BAR/PRESSURE_MAX_BAR)
+    dr.line((cx,cy,round(cx+19*math.cos(th)),
+             round(cy+19*math.sin(th))),fill=(228,244,253),width=2)
+    dr.ellipse((cx-3,cy-3,cx+3,cy+3),fill=(239,250,255))
+    dr.text((cx,268),"Pression",font=font(9),
+            fill=(231,246,255),anchor="mm")
+    # Value plaque centre is exactly X=80, below title and dial graduations.
+    dr.rounded_rectangle(PRESSURE_CARTOUCHE,radius=7,
+                         fill=(4,32,63),outline=(35,147,198),width=1)
+    dr.text((104,293),"bar",font=font(9),
+            fill=(236,249,255),anchor="mm")
 
 
 def restore_pressure_caption(background: Image.Image,
@@ -689,10 +688,11 @@ def make_atlas(reference: Image.Image, wallpaper: Image.Image,
     motor = reference.crop((PUMP_CORE_X, PUMP_CORE_Y,
                             PUMP_CORE_X+60, PUMP_CORE_Y+60))
     for phase in range(11):
-        # One coherent rotation, across the full blade sweep. The original
-        # radius 21 clipped the blade tips: the inner blades looked reversed.
+        # Ten phase steps of 6 degrees match the six-blade symmetry (60 degrees).
+        # The former 36-degree steps alias to -24 degrees visually, making
+        # the fan appear to spin backwards; the hub is painted static.
         frame=animate_circle(motor,30,30,FILTER_ROTOR_RADIUS,
-                             0 if phase==0 else (phase-1)*36)
+                             0 if phase==0 else (phase-1)*6)
         # A symmetrical stationary hub removes the false counter-rotation
         # caused by rotating tiny highlights inside the motor spindle.
         hub=ImageDraw.Draw(frame)
