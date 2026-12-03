@@ -153,3 +153,18 @@ the next Home state update applies the selected skin.
 CANDIDATES only. The existing Origin master, the 3.5-inch display,
 the OTA manifest, and the dev branches are not overwritten. Screen
 hardware validation and deliberate release promotion remain separate.
+
+## PAC fan animation correction (2026-12-03)
+
+The P-series Anim generator previously rotated a 68x68 crop around its
+geometric centre (559,266) with only a 25px inner radius, although the blue
+rotor hub in the source artwork is centred around (561,268) and the tips
+extend beyond that mask. This made the outer blades stick and the centre wobble.
+
+The generator now uses a 76x76 source crop, a rotor pivot at (561,268), a
+33px moving disk, a stable hub and unmoving casing; the eight generated frames
+advance by 15 degrees at 120ms per frame. The first frame remains precisely
+identical to the approved PAC artwork. Only actual heater state bit 11 enables
+the timer; OFF stops and resets it. Automated image tests verify the outer
+blade tips move while the casing and hub remain identical pixel by pixel.
+Hardware PAC/RS485 readiness and start interlocks are unchanged.

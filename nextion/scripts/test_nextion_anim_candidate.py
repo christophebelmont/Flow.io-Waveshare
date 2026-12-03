@@ -125,6 +125,65 @@ def verify(origin: Path, anim: Path) -> None:
     assert "tmAnimFan.en=sys1" in candidate_events["bUpdateBt.down"]
     assert "tmAnimFan.timer" in candidate_events
     assert "tmAnimFan" in names
+    # Pixel-level PAC regression. Old animation used an off-centre 68px
+    # crop and froze the outermost tips with a radius=25 circular mask.
+    # Require correct source alignment, fixed grille/rim, stationary hub,
+    # and moving pixels all the way through the outer blade annulus.
+    from build_anim_candidate import (
+        ARTWORK, PAC_FAN_X, PAC_FAN_Y, PAC_FAN_SIZE, PAC_FAN_CX,
+        PAC_FAN_CY, PAC_FAN_RADIUS, PAC_FAN_ATLAS_Y, PAC_FAN_FRAMES,
+        PAC_FAN_STEP_DEGREES,
+    )
+    from PIL import ImageDraw
+    assert (PAC_FAN_X, PAC_FAN_Y, PAC_FAN_SIZE) == (522, 229, 76)
+    assert (PAC_FAN_X + PAC_FAN_CX, PAC_FAN_Y + PAC_FAN_CY) == (561, 268)
+    assert PAC_FAN_RADIUS >= 32 and PAC_FAN_STEP_DEGREES <= 15
+    with Image.open(ARTWORK) as raw:
+        source_fan = raw.convert("RGB").crop((
+            PAC_FAN_X, PAC_FAN_Y,
+            PAC_FAN_X + PAC_FAN_SIZE, PAC_FAN_Y + PAC_FAN_SIZE))
+    with Image.open(anim / "pictures" / (anim_app["pictures"][-1] + ".png")) as atlas_png:
+        sprite_bank = atlas_png.convert("RGB")
+        assert PAC_FAN_FRAMES * PAC_FAN_SIZE <= sprite_bank.width
+        assert PAC_FAN_ATLAS_Y + PAC_FAN_SIZE <= 230
+        sprites = [
+            sprite_bank.crop((
+                i*PAC_FAN_SIZE, PAC_FAN_ATLAS_Y,
+                (i+1)*PAC_FAN_SIZE, PAC_FAN_ATLAS_Y+PAC_FAN_SIZE))
+            for i in range(PAC_FAN_FRAMES)
+        ]
+    assert sprites[0].tobytes() == source_fan.tobytes()
+    disk = Image.new("L", source_fan.size, 0)
+    ImageDraw.Draw(disk).ellipse((
+        PAC_FAN_CX-PAC_FAN_RADIUS, PAC_FAN_CY-PAC_FAN_RADIUS,
+        PAC_FAN_CX+PAC_FAN_RADIUS, PAC_FAN_CY+PAC_FAN_RADIUS), fill=255)
+    source_px = source_fan.load()
+    disk_px = disk.load()
+    for i, frame in enumerate(sprites[1:], 1):
+        fp=frame.load()
+        previous=sprites[i-1].load()
+        tip_changes=0
+        for y in range(PAC_FAN_SIZE):
+            for x in range(PAC_FAN_SIZE):
+                distance2=(x-PAC_FAN_CX)**2+(y-PAC_FAN_CY)**2
+                if disk_px[x,y] == 0:
+                    assert fp[x,y] == source_px[x,y], ("PAC casing moved",i,x,y)
+                if distance2 <= 5**2:
+                    assert fp[x,y] == source_px[x,y], ("PAC hub wobbles",i,x,y)
+                if 26**2 <= distance2 <= PAC_FAN_RADIUS**2 and fp[x,y]!=previous[x,y]:
+                    tip_changes+=1
+        assert tip_changes > 200, ("PAC blade tips are frozen",i,tip_changes)
+    fan_event=candidate_events["tmAnimFan.timer"]
+    assert f"vaFanFrmAn.val%={PAC_FAN_FRAMES}" in fan_event
+    assert f"sys0*={PAC_FAN_SIZE}" in fan_event
+    assert f"xpic {PAC_FAN_X},{PAC_FAN_Y},{PAC_FAN_SIZE},{PAC_FAN_SIZE},sys0,{PAC_FAN_ATLAS_Y}," in fan_event
+    state_event=candidate_events["bUpdateBt.down"]
+    assert "globals.vaStates.val/2048" in state_event
+    assert "tmAnimFan.en=sys1" in state_event
+    assert "vaFanFrmAn.val=0" in state_event
+    assert "tmAnimFan.en=0" in candidate_events["pageHome.load"]
+    assert "vaFanFrmAn.val=0" in candidate_events["pageHome.load"]
+    print("PASS: PAC fan true centred rotor, full blade tips, static grille and hub, conditional animation")
     # State-specific native footer artwork: green border ON, blue OFF.
     live = candidate_events["bUpdateBt.down"]
     for onscreen, width, atlas_x in ((16, 197, 0), (405, 184, 197)):

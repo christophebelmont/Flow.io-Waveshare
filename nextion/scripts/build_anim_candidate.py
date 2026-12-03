@@ -29,7 +29,16 @@ GAUGE_W = 160
 PUMP_CORE_X, PUMP_CORE_Y, PUMP_CORE_SIZE = 370, 242, 60
 DOSERS = (("pH", 165, 214), ("ORP", 239, 214))
 DOSER_SIZE = (46, 62)
-PAC_FAN_X, PAC_FAN_Y, PAC_FAN_SIZE = 525, 232, 68
+# Measured on the ACTUAL approved fan artwork: 6 blue blades converge at
+# source (561,268), NOT at the centre of the old 68x68 crop (559,266).
+# The old 25px mask left the outer 8px of every blade stationary, visibly
+# tearing the fan. A 76px crop + a 33px rotor fits fully within the picture
+# and keeps the stationary metallic rim/casing outside the animated disk.
+PAC_FAN_X, PAC_FAN_Y, PAC_FAN_SIZE = 522, 229, 76
+PAC_FAN_CX, PAC_FAN_CY, PAC_FAN_RADIUS = 39, 39, 33
+PAC_FAN_ATLAS_Y = 152
+PAC_FAN_FRAMES = 8
+PAC_FAN_STEP_DEGREES = 15
 
 
 def font(size: int, bold: bool = True) -> ImageFont.FreeTypeFont:
@@ -133,9 +142,20 @@ def make_atlas(reference: Image.Image) -> Image.Image:
             atlas.paste(frame, ((family*5+phase)*dw, 80))
     fan = reference.crop((PAC_FAN_X, PAC_FAN_Y,
                           PAC_FAN_X+PAC_FAN_SIZE, PAC_FAN_Y+PAC_FAN_SIZE))
-    for phase in range(8):
-        frame = animate_circle(fan, 34, 34, 25, phase*45)
-        atlas.paste(frame, (phase*PAC_FAN_SIZE, 152))
+    # Rotate the complete blade disk around the true illuminated hub, not
+    # the square sprite centre. Preserve the hub and fixed outer grille.
+    # Six blades repeat every 60 degrees; 15-degree phases provide smooth,
+    # forward-only motion without the old visually choppy 45-degree jumps.
+    hub_mask = Image.new("L", fan.size, 0)
+    ImageDraw.Draw(hub_mask).ellipse((PAC_FAN_CX-5, PAC_FAN_CY-5,
+                                      PAC_FAN_CX+5, PAC_FAN_CY+5), fill=255)
+    for phase in range(PAC_FAN_FRAMES):
+        frame = animate_circle(fan, PAC_FAN_CX, PAC_FAN_CY,
+                               PAC_FAN_RADIUS, phase * PAC_FAN_STEP_DEGREES)
+        if phase:
+            # Never rotate the illuminated centre, which otherwise wobbles.
+            frame.paste(fan, (0, 0), hub_mask)
+        atlas.paste(frame, (phase*PAC_FAN_SIZE, PAC_FAN_ATLAS_Y))
     # One dynamic Alarm tile per ACTUAL alarm state (0=normal green,
     # 1=active red). Keep the 5/7-inch HMI picture count unchanged by
     # appending both 180x66 tiles to the existing shared animation atlas.
@@ -289,7 +309,7 @@ def replace_geometry(path: Path, picture: str) -> None:
 
     modified.extend([
         '[[component]]\nname = "tmAnimDose"\ntype = "timer"\ntim = 300\n',
-        '[[component]]\nname = "tmAnimFan"\ntype = "timer"\ntim = 160\n',
+        '[[component]]\nname = "tmAnimFan"\ntype = "timer"\ntim = 120\n',
         '[[component]]\nname = "vaFanFrmAn"\ntype = "variable"\n',
         '[[component]]\nname = "vaDoseFrmAn"\ntype = "variable"\n',
         '[[component]]\nname = "vaAnimPHPrev"\ntype = "variable"\nval = -1\n',
@@ -380,7 +400,7 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
     pre = "".join(f"  vis {name},0\n" for name in hide)
     pre += ("  vaAnimPHPrev.val=-1\n  vaAnimORPPrev.val=-1\n"
             "  vaAnAlarmPrev.val=-1\n  vis tErrorMessage,0\n"
-            "  tmAnimFan.en=0\n")
+            "  tmAnimFan.en=0\n  vaFanFrmAn.val=0\n")
     s = s.replace("\non pageHome.loadend:", pre + "\non pageHome.loadend:", 1)
     # The *actual* HMI picture is permanent page backing. Live sprite frames
     # are painted above it at page entry and on the two native tick pathways.
@@ -388,7 +408,7 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
         f"  xpic {PUMP_CORE_X},{PUMP_CORE_Y},60,60,0,0,@pic({animation})\n"
         f"  xpic 165,214,46,62,0,80,@pic({animation})\n"
         f"  xpic 239,214,46,62,230,80,@pic({animation})\n"
-        f"  xpic {PAC_FAN_X},{PAC_FAN_Y},68,68,0,152,@pic({animation})\n"
+        f"  xpic {PAC_FAN_X},{PAC_FAN_Y},{PAC_FAN_SIZE},{PAC_FAN_SIZE},0,{PAC_FAN_ATLAS_Y},@pic({animation})\n"
     )
     s = s.replace("on pageHome.loadend:\n",
                   "on pageHome.loadend:\n" + intro, 1)
@@ -461,7 +481,8 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
         "    }else\n"
         "    {\n"
         '      tAnHeatOn.txt="OFF"\n'
-        f"      xpic {PAC_FAN_X},{PAC_FAN_Y},68,68,0,152,@pic({animation})\n"
+        f"      xpic {PAC_FAN_X},{PAC_FAN_Y},{PAC_FAN_SIZE},{PAC_FAN_SIZE},0,{PAC_FAN_ATLAS_Y},@pic({animation})\n"
+        "      vaFanFrmAn.val=0\n"
         "    }\n"
     )
     heater_marker = "    btFill.val=sys1\n"
@@ -583,10 +604,10 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
     fan = (
         "on tmAnimFan.timer:\n"
         "  vaFanFrmAn.val+=1\n"
-        "  vaFanFrmAn.val%=8\n"
+        f"  vaFanFrmAn.val%={PAC_FAN_FRAMES}\n"
         "  sys0=vaFanFrmAn.val\n"
-        "  sys0*=68\n"
-        f"  xpic {PAC_FAN_X},{PAC_FAN_Y},68,68,sys0,152,@pic({animation})\n"
+        f"  sys0*={PAC_FAN_SIZE}\n"
+        f"  xpic {PAC_FAN_X},{PAC_FAN_Y},{PAC_FAN_SIZE},{PAC_FAN_SIZE},sys0,{PAC_FAN_ATLAS_Y},@pic({animation})\n"
     )
     # nxwright serializes handlers in COMPONENT order on HMI roundtrip.
     # Timers come before the appended hotspots in this derived page.
