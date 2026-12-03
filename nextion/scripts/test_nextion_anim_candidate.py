@@ -9,7 +9,7 @@ import tomllib
 
 ORIGIN_COMMANDS = {
     "animFiltration": "printh 23 03 60 09 01",
-    "animFiltrationSwitch": "printh 23 03 60 09 01",
+    "animFiltSw": "printh 23 03 60 09 01",
     "animChauffage": "printh 23 03 60 11 01",
     "animPH": "printh 23 03 60 07 01",
     "animTraitement": "printh 23 03 60 08 01",
