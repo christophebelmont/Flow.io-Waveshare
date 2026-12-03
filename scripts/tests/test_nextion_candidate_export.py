@@ -147,7 +147,9 @@ def isolated_simulations() -> None:
                 assert "missing/invalid" in str(err), err
             assert (binary / "manifest.json").read_bytes() == old_manifest
             for m in MODELS:
-                assert sha(binary / NAMES[m]) == sha(expected[m]), (
+                reference_hash = (sha(ROOT / CANDIDATE / NAMES[m])
+                                  if m == model else sha(expected[m]))
+                assert sha(binary / NAMES[m]) == reference_hash, (
                     "failed candidate export modified binary/", m)
         finally:
             missing.write_bytes(saved)

@@ -48,7 +48,7 @@ def main() -> None:
     for name in APP["fonts"]:
         path = SRC / "fonts" / (name + ".zi")
         fonts.append(dict(name=name, size=path.stat().st_size,
-                          static_refs=len(re.findall(r"\\b" + re.escape(name) + r"\\b", code))))
+                          static_refs=len(re.findall(r"\b" + re.escape(name) + r"\b", code))))
     digest_to_items: dict[str, list[str]] = {}
     for item in report:
         digest_to_items.setdefault(item["pixel_digest"], []).append(item["name"])
@@ -60,8 +60,8 @@ def main() -> None:
         "font_file_total_bytes": sum(x["size"] for x in fonts),
         "picture_png_total_bytes": sum(x["png_bytes"] for x in report),
         "uniform_picture_ids": [x["name"] for x in report if x["uniform"]],
-        "not_statically_referenced": [x["name"] for x in report if not x["static_refs"]],
-        "not_statically_referenced_fonts": [x["name"] for x in fonts if not x["static_refs"]],
+        "without_literal_picture_reference": [x["name"] for x in report if not x["static_refs"]],
+        "without_literal_font_reference": [x["name"] for x in fonts if not x["static_refs"]],
         "exact_rgb_pixel_duplicate_groups": duplicate_groups,
         "pictures": sorted(report, key=lambda x: -x["rgb565_bytes"]),
         "fonts": sorted(fonts, key=lambda x: -x["size"]),
@@ -73,9 +73,11 @@ def main() -> None:
     print("images", result["picture_count"], "fonts", result["font_count"])
     print("source RGB565 pixels bytes", result["picture_rgb565_total_bytes"])
     print("font zi bytes", result["font_file_total_bytes"])
-    print("static-referenced pictures", len(report)-len(result["not_statically_referenced"]))
-    print("unused-by-static-audit pictures", result["not_statically_referenced"])
-    print("unused-by-static-audit fonts", result["not_statically_referenced_fonts"])
+    print("direct literal image references", len(report)-len(result["without_literal_picture_reference"]))
+    print("no literal image-name reference (may be used by numeric alias!)",
+          result["without_literal_picture_reference"])
+    print("no literal font-name reference (not proof of unused fonts)",
+          result["without_literal_font_reference"])
     print("pixel-identical picture groups", duplicate_groups)
     print("top 25 RGB565 estimates: ")
     for x in result["pictures"][:25]:
