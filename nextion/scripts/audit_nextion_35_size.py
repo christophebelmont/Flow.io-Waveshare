@@ -111,9 +111,13 @@ def main() -> None:
         print("  identical rows:", len(rows_same))
         print("  differing pixels:", unique_pixels, "of", 480*320)
         print("  diff bounding rectangle:", diff.getbbox())
-        print("  contiguous changed ranges:",
-              [(block[0], block[-1]) for block in
-               __import__("itertools").groupby(differences, key=lambda x, c=iter(range(320)): x-next(c))])
+        changed_ranges = []
+        for y in differences:
+            if not changed_ranges or y > changed_ranges[-1][1] + 1:
+                changed_ranges.append([y, y])
+            else:
+                changed_ranges[-1][1] = y
+        print("  contiguous changed ranges:", changed_ranges)
         result["settings_alarms_background_diff"] = {
             "first_different_row": top_first_difference,
             "differing_row_count": len(differences),
