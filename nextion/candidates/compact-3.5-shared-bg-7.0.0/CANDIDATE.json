@@ -1,0 +1,12 @@
+{
+  "status": "VISUAL-TEST-ONLY-NOT-ACTIVE",
+  "model": "NX4832K035_011",
+  "version": "7.0.0",
+  "hmi_sha256": "2e8ea79e8d34ab19a5be8c8f133b9f73849ad145b83ae7694c7bbcf6a45cf2f4",
+  "tft_sha256": "89ba57e08c18e4e06f99e96050e86f145020279874fe4e05d65b36edfc47166c",
+  "tft_size": 3506136,
+  "baseline_size": 4160064,
+  "unaffected_pages_exact": 7,
+  "alarms_footer_changed_pixels": 919,
+  "dynamic_counter_repaint": "PENDING-PHYSICAL-VALIDATION"
+}
