@@ -269,6 +269,24 @@ def main() -> None:
         assert pixels_changed(mode_off, mode_on, (440, 275, 472, 307)) > 0, (
             "filtration state icon does not react to real telemetry")
         report["operating_modes_tested"] = 4
+        # Five native RSSI states must change only the Wi-Fi glyph. An
+        # alpha-backed source PNG passed directly to Nextion xpic used to
+        # display a black rectangular tile, especially after level changes.
+        wifi_states = []
+        for strength in range(5):
+            frame = state(strength << 16, f"{27+strength:02d}-wifi-rssi-{strength}")
+            wifi_states.append(frame)
+            # Corners are native wallpaper, not the source sprite's black.
+            for xy in ((569,0),(608,0),(569,39),(608,39)):
+                assert frame.getpixel(xy) == wifi_states[0].getpixel(xy), (
+                    strength, xy, "RSSI repaint leaked opaque tile")
+        report["wifi-level0-to-level4-pixels"] = pixels_changed(
+            wifi_states[0],wifi_states[4],(569,0,609,40))
+        assert report["wifi-level0-to-level4-pixels"] > 30, report
+        assert pixels_changed(wifi_states[0],wifi_states[4],
+                              (363,7,553,37)) == 0, (
+            "Wi-Fi RSSI update unexpectedly overpainted the date")
+        report["wifi_five_native_states_checked"] = True
         (args.out / "runtime-report.json").write_text(
             json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         print("PASS: genuine nxwright runtime simulation, ON/OFF frames, "
