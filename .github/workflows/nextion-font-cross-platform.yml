@@ -34,8 +34,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 65
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - name: Install same Python tools on all operating systems
@@ -58,7 +58,7 @@ jobs:
       - name: Inspect produced HMI/TFT and collect nxwright PNG previews
         run: python scripts/verify_nextion_os_parity.py collect --os ${{ matrix.os }} --output .pio/nextion-os-parity
       - name: Upload built artifacts metadata and real screenshots
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: nextion-os-${{ matrix.os }}
           path: .pio/nextion-os-parity/
@@ -70,14 +70,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - name: Install same Pillow used in nxwright builds
         run: python -m pip install -r nextion/scripts/requirements-render.txt
       - name: Download all three OS results
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           pattern: nextion-os-*
           path: .pio/nextion-os-parity
@@ -86,7 +86,7 @@ jobs:
         run: python scripts/verify_nextion_os_parity.py compare --input .pio/nextion-os-parity --os ubuntu-latest windows-latest macos-latest
       - name: Preserve visual differences and validation report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: nextion-cross-os-parity-report
           path: |
