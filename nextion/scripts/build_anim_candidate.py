@@ -425,6 +425,10 @@ def replace_geometry(path: Path, picture: str) -> None:
         '[[component]]\nname = "vaAnimPHPrev"\ntype = "variable"\nval = -1\n',
         '[[component]]\nname = "vaAnimORPPrev"\ntype = "variable"\nval = -1\n',
         '[[component]]\nname = "vaAnAlarmPrev"\ntype = "variable"\nval = -1\n',
+        # Track each indicator separately. Unrelated equipment transitions
+        # must never redraw the lamp or the robot, including a refused stop.
+        '[[component]]\nname = "vaAnLightPrev"\ntype = "variable"\nval = -1\n',
+        '[[component]]\nname = "vaAnRobotPrev"\ntype = "variable"\nval = -1\n',
     ])
     # Only the four 32x32 power symbols are touchable; the passive LCDs
     # beneath PAC and filtration are never a redundant ON/OFF trigger.
@@ -506,6 +510,7 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
     pre = "".join(f"  vis {name},0\n" for name in hide)
     pre += ("  vaAnimPHPrev.val=-1\n  vaAnimORPPrev.val=-1\n"
             "  vaAnAlarmPrev.val=-1\n  vis tErrorMessage,0\n"
+            "  vaAnLightPrev.val=-1\n  vaAnRobotPrev.val=-1\n"
             "  tmAnimFan.en=0\n  vaFanFrmAn.val=0\n"
             "  tmAnimAct.en=0\n  vaActFrameAn.val=0\n")
     s = s.replace("\non pageHome.loadend:", pre + "\non pageHome.loadend:", 1)
@@ -622,28 +627,37 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
         raise RuntimeError("Origin fill state marker changed")
     s = s.replace(heater_marker, heater_marker + heater_state, 1)
     # Robot and lighting indicators follow live Flow.io bits 9 and 10 only.
-    for origin_line, target, sx, width, atlas_left in (
-        ("    btRobot.val=sys1\n", "tAnRobot", 405, 184, 197),
-        ("    btLight.val=sys1\n", "tAnLight", 16, 197, 0),
+    for origin_line, target, sx, width, atlas_left, state_cache in (
+        ("    btRobot.val=sys1\n", "tAnRobot", 405, 184, 197, "vaAnRobotPrev"),
+        ("    btLight.val=sys1\n", "tAnLight", 16, 197, 0, "vaAnLightPrev"),
     ):
+        # Origin bUpdateBt runs for ANY change to global vaStates. Repainting
+        # the lighting icon in that broad handler caused a visible jump every
+        # time the user stopped the pump, PAC or robot. Repaint only when THIS
+        # device's actual telemetry bit changes, and force one paint on page
+        # load by initializing the dedicated previous-value cache to -1.
         extra = (
-            "    if(sys1==1)\n"
+            f"    if(sys1!={state_cache}.val)\n"
             "    {\n"
-            f"      xpic {sx},382,{width},66,{atlas_left},296,@pic({animation})\n"
-            + (f"      xpic {ROBOT_X},{ROBOT_Y},{ROBOT_W},{ROBOT_H},0,{ROBOT_ATLAS_Y},@pic({animation})\n"
+            f"      {state_cache}.val=sys1\n"
+            "      if(sys1==1)\n"
+            "      {\n"
+            f"        xpic {sx},382,{width},66,{atlas_left},296,@pic({animation})\n"
+            + (f"        xpic {ROBOT_X},{ROBOT_Y},{ROBOT_W},{ROBOT_H},0,{ROBOT_ATLAS_Y},@pic({animation})\n"
                if target == "tAnRobot" else
-               f"      xpic {LIGHT_X},{LIGHT_Y},{LIGHT_W},{LIGHT_H},{LIGHT_W},{LIGHT_ATLAS_Y},@pic({animation})\n")
-            + f'      {target}.txt="ON"\n'
-            f"      {target}.pco=2016\n"
-            f"      ref {target}\n"
-            "    }else\n"
-            "    {\n"
-            f"      xpic {sx},382,{width},66,{sx},382,@pic({background})\n"
-            + (f"      xpic {LIGHT_X},{LIGHT_Y},{LIGHT_W},{LIGHT_H},0,{LIGHT_ATLAS_Y},@pic({animation})\n"
+               f"        xpic {LIGHT_X},{LIGHT_Y},{LIGHT_W},{LIGHT_H},{LIGHT_W},{LIGHT_ATLAS_Y},@pic({animation})\n")
+            + f'        {target}.txt="ON"\n'
+            f"        {target}.pco=2016\n"
+            f"        ref {target}\n"
+            "      }else\n"
+            "      {\n"
+            f"        xpic {sx},382,{width},66,{sx},382,@pic({background})\n"
+            + (f"        xpic {LIGHT_X},{LIGHT_Y},{LIGHT_W},{LIGHT_H},0,{LIGHT_ATLAS_Y},@pic({animation})\n"
                if target == "tAnLight" else "")
-            + f'      {target}.txt="OFF"\n'
-            f"      {target}.pco=50712\n"
-            f"      ref {target}\n"
+            + f'        {target}.txt="OFF"\n'
+            f"        {target}.pco=50712\n"
+            f"        ref {target}\n"
+            "      }\n"
             "    }\n"
         )
         if s.count(origin_line) != 1:
