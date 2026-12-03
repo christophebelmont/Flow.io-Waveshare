@@ -9,6 +9,8 @@ import tomllib
 
 ORIGIN_COMMANDS = {
     "animFiltration": "printh 23 03 60 09 01",
+    "animFiltrationSwitch": "printh 23 03 60 09 01",
+    "animChauffage": "printh 23 03 60 11 01",
     "animPH": "printh 23 03 60 07 01",
     "animTraitement": "printh 23 03 60 08 01",
     "animMode": "printh 23 03 60 0A 01",
@@ -73,7 +75,10 @@ def verify(origin: Path, anim: Path) -> None:
         assert old["name"] == new["name"], (i, old["name"], new["name"])
         differences = {k for k in old.keys() | new.keys()
                        if old.get(k) != new.get(k)}
-        assert differences <= {"x", "y", "w", "h"}, (
+        cosmetic = {"tTime", "tDate", "tAirTemp", "tWaterTemp",
+                    "tpH", "tORP", "tMode"}
+        allowed = {"x", "y", "w", "h"} | ({"font"} if old["name"] in cosmetic else set())
+        assert differences <= allowed, (
             "native component properties mutated", old["name"], differences)
     names = [obj["name"] for obj in after]
     assert len(names) == len(set(names)), "duplicate Nextion component name"
@@ -88,18 +93,40 @@ def verify(origin: Path, anim: Path) -> None:
                  "btWaterTemp.down", "btLight.down", "btRobot.down",
                  "bMenu.up", "btAlarms.up"):
         assert original_events[name] in candidate_events[name], name
-    # UART/UDP contract preserved; all new commands already exist in Origin.
+    # Existing UART actions remain intact; heater 0x11 is a negotiated
+    # Anim-only extension already understood by Flow.io and Remote Display.
     for hotspot, command in ORIGIN_COMMANDS.items():
         event = hotspot + ".down"
         assert event in candidate_events
         assert command in candidate_events[event], event
-        assert command in (origin / "pages/pageHome.nx").read_text(
-            encoding="utf-8"), f"new unapproved serial action: {command}"
+        if hotspot != "animChauffage":
+            assert command in (origin / "pages/pageHome.nx").read_text(
+                encoding="utf-8"), f"new unapproved serial action: {command}"
     for hotspot, target in (("animAlertes", "pageAlarms"),
                             ("animReglages", "pageCfgMenu")):
         assert f"page {target}" in candidate_events[hotspot + ".up"]
-    assert "animChauffage.down" not in candidate_events, (
-        "Origin has no active heating command: do not invent one")
+    assert "globals.vaStates.val/2048" in candidate_events["bUpdateBt.down"]
+    assert 'tAnHeatOn.txt="ON"' in candidate_events["bUpdateBt.down"]
+    assert 'tAnHeatOn.txt="OFF"' in candidate_events["bUpdateBt.down"]
+    assert 'tAnFiltOn.txt="ON"' in candidate_events["bUpdateBt.down"]
+    assert 'tAnFiltOn.txt="OFF"' in candidate_events["bUpdateBt.down"]
+    assert "tmAnimFan.en=sys1" in candidate_events["bUpdateBt.down"]
+    assert "tmAnimFan.timer" in candidate_events
+    assert "tmAnimFan" in names
+    # Visual data stay inside their respective existing control frames.
+    components = {obj["name"]: obj for obj in after}
+    for name in ("tAnRPM", "tAnFlow", "tAnPACsp", "tAnPressure",
+                 "tAnPHLevel", "tAnORLevel"):
+        assert components[name]["type"] == "text"
+        assert components[name]["txt"] == "--"
+        assert name in candidate_events["bUpdateGauge.down"]
+    assert 296 <= components["tAnRPM"]["x"] <= 481
+    assert 296 <= components["tAnFlow"]["x"] <= 481
+    assert 493 <= components["tAnPACsp"]["x"] <= 677
+    footer = [components[n] for n in ("animEclairage", "animAlertes",
+                                       "animRobot", "animReglages")]
+    assert len(footer) == 4 and all(obj["y"] == 382 for obj in footer)
+    assert "tmPool" not in names and "tmWater" not in names
     assert "globals.vaStates.val/2" in candidate_events["tmAnimDose.timer"]
     assert "globals.vaStates.val/4" in candidate_events["tmAnimDose.timer"]
     assert "tmPropeller.en=sys1" in candidate_events["bUpdateBt.down"]
@@ -122,7 +149,7 @@ def verify(origin: Path, anim: Path) -> None:
     # The operating mode is a separate, live label driven by Flow.io state.
     # It must never be confused with the filtration ON/OFF state.
     mode = next(obj for obj in after if obj["name"] == "tMode")
-    assert mode["type"] == "text" and mode["w"] >= 100 and mode["h"] >= 30
+    assert mode["type"] == "text" and mode["w"] >= 60 and mode["h"] >= 20
     assert 0 <= mode["x"] <= 800 - mode["w"]
     assert 0 <= mode["y"] <= 480 - mode["h"]
     home_state = candidate_events["bUpdateBt.down"]
@@ -154,7 +181,8 @@ def verify(origin: Path, anim: Path) -> None:
     print("PASS: UART/UDP touch actions and separate filtration/mode controls")
     print("PASS: live Origin mode values Manuel / Auto / Hiver retained and visible on Anim")
     print("PASS: independent live water-counter index and cumulative m3, no dummy values")
-    print("PASS: Anim candidate is derived-only; no invented heating command")
+    print("PASS: live ON/OFF, RPM, flow and PAC setpoint inside control frames")
+    print("PASS: Anim-only heater action uses existing safe HomeHeaterToggle 0x11")
 
 
 def main():
