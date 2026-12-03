@@ -15,6 +15,10 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
+# Even a fully cached pio run must repair stale binary/ when test candidates
+# are enabled; post-build hooks alone are not invoked on a SCons cache hit.
+assert "Reconcile the small OTA catalogue at construction time too" in (
+    ROOT / "scripts/export_binaries.py").read_text(encoding="utf-8")
 sys.path.insert(0, str(ROOT / "nextion" / "scripts"))
 from nextion_tft_selection import active_candidate_sources, CANDIDATE_DIR, DEVICE_IDS
 

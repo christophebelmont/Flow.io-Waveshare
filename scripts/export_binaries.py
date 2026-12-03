@@ -715,3 +715,14 @@ if env.subst("$PIOENV") == _WAVESHARE_ENV:
     env.Depends("$BUILD_DIR/${PROGNAME}.bin", release_filesystem)
 
 env.AddPostAction("$BUILD_DIR/spiffs.bin", _export_spiffs_bin)
+
+# On the dedicated dual-Home test branch, a bare 'pio run' can be a cache
+# hit: SCons will not execute firmware.bin PostActions if firmware.bin did
+# not change. Reconcile the small OTA catalogue at construction time too,
+# so switching branches or an old binary/ directory never leaves old Origin
+# TFTs advertised after an apparently successful no-op firmware command.
+# Normal dev/upstream builds have no ACTIVE.json and are completely unaffected.
+if (env.subst("$PIOENV") == _WAVESHARE_ENV and
+        (_project_dir() / "nextion/candidates/dual-home-7.0.0/ACTIVE.json").is_file()):
+    _export_nextion_release()
+
