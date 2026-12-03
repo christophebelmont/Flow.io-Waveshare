@@ -85,6 +85,42 @@ def main() -> None:
     print("font sizes:")
     for x in result["fonts"]:
         print(f'  {x["name"]} {x["size"]:,}B refs={x["static_refs"]}')
+
+    # Verify whether the two visually similar Settings/Alarms backgrounds
+    # really share pixel-identical rows. A shared full-size source + a
+    # cropped footer could save a large 480x320 RGB565 picture.
+    from PIL import ImageChops
+    with Image.open(SRC / "pictures/picture-0042.png") as settings_im, \
+         Image.open(SRC / "pictures/picture-0062.png") as alarms_im:
+        settings = settings_im.convert("RGB")
+        alarms = alarms_im.convert("RGB")
+        if settings.size != (480, 320) or alarms.size != (480, 320):
+            raise AssertionError("Unexpected 3.5 Settings/Alarms background size")
+        diff = ImageChops.difference(settings, alarms)
+        differences = [
+            y for y in range(320)
+            if ImageChops.difference(settings.crop((0, y, 480, y+1)),
+                                     alarms.crop((0, y, 480, y+1))).getbbox() is not None
+        ]
+        rows_same = [y for y in range(320) if y not in set(differences)]
+        top_first_difference = min(differences) if differences else None
+        unique_pixels = sum(1 for x, y in ((x, y) for y in range(320) for x in range(480))
+                            if settings.getpixel((x, y)) != alarms.getpixel((x, y)))
+        print("BACKGROUND_PIXEL_DIFF Settings=0042 vs Alarms=0062")
+        print("  differing rows:", len(differences), "first:", top_first_difference)
+        print("  identical rows:", len(rows_same))
+        print("  differing pixels:", unique_pixels, "of", 480*320)
+        print("  diff bounding rectangle:", diff.getbbox())
+        print("  contiguous changed ranges:",
+              [(block[0], block[-1]) for block in
+               __import__("itertools").groupby(differences, key=lambda x, c=iter(range(320)): x-next(c))])
+        result["settings_alarms_background_diff"] = {
+            "first_different_row": top_first_difference,
+            "differing_row_count": len(differences),
+            "differing_pixel_count": unique_pixels,
+            "diff_bounds": diff.getbbox(),
+        }
+        out.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print("REPORT", out)
 
 
