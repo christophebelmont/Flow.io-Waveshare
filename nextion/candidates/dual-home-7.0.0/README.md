@@ -13,8 +13,16 @@ an empty reserved `page09` (index 9) and the extra
 - `FlowIO_Nextion_NX8048P050_011-7.0.0.tft`: 5-inch hardware only.
 - `FlowIO_Nextion_NX8048P070_011-7.0.0.tft`: 7-inch hardware only.
 
-Source CI run: https://github.com/stephdust/Flow.io-Waveshare/actions/runs/47091167994
-Verified SHAs are checked by the GitHub Actions workflow before commit.
+Latest validated 5/7 build (Anim glitch fixes):
+https://github.com/stephdust/Flow.io-Waveshare/actions/runs/47124860096
+
+The checked-in `ACTIVE.json` pins the exact HMI SHA-256 and both model-specific
+TFT SHA-256 digests. Current test TFTs contain the green/red live Alarmes
+button, distinct green ON versus blue OFF Eclairage and Robot buttons, and
+the now-clickable power button on the PAC artwork. They also include the
+readout/background overlap corrections and a more readable error message.
+The heater command is still subject to the backend driver/runtime readiness
+and PoolLogic safety checks; `NotReady` is *not* overridden.
 
 The official `nextion/releases/7.0.0/` HMI and binaries remain the
 untouched Christophe Origin release. Do not copy test candidates
@@ -24,7 +32,9 @@ into the OTA manifest until the user validates the physical screens.
 
 The tracked `ACTIVE.json` deliberately enables SHA-pinned Origin+Anim
 5-inch and 7-inch TFTs as the source for `binary/` and the local OTA
-`manifest.json`. The 3.5-inch TFT remains the official release. Both
+`manifest.json`. On this feature branch the 3.5-inch TFT separately uses
+the compact 3.5 test candidate (not the official release). The still
+experimental shared-background 3.5 TFT is **not** active. Both
 `pio run -e Flowio-waveshare-esp32-s3` and `pio run -e nextion -t manifest`
 use the same source-selection module; a compiled Origin-only 5/7 image
 must not silently overwrite the candidate in `binary/`.
@@ -35,3 +45,9 @@ missing/wrong-model/corrupted candidate while ACTIVE is present **fails
 the build** rather than falling back to Origin. Automated regression
 tests compare SHA-256, Nextion model IDs, the preserved 3.5-inch release,
 and the live OTA manifest after repeated builds.
+
+These are still test candidates. After `git pull --ff-only`, run
+`pio run -e nextion -t manifest` and verify `binary/` against `ACTIVE.json`
+(SHA-256 and model), then **force** the TFT update because all candidates
+still carry version 7.0.0. Actual screen and PAC hardware behavior must be
+validated before any official OTA release promotion.
