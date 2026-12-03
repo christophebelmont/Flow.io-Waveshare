@@ -322,10 +322,15 @@ def main() -> None:
         report["filling_valve_untouched_by_unconfirmed_taps"]=True
         report["filling_valve_exactly_two_stable_red_lever_states"]=True
         start_filter=state(1,"40-filtration-rotor-start")
-        sim.wait(140)
-        moving_filter=screenshot("41-filtration-rotor-phase2")
+        sim.wait(60)
+        moving_filter=screenshot("41-filtration-rotor-after-60ms")
         assert pixels_changed(start_filter,moving_filter,FILTER)>25, (
-            "Filtration rotor is static")
+            "50ms rotor failed to advance within 60ms")
+        sim.wait(60)
+        moving_filter_twice=screenshot("42-filtration-rotor-after-120ms")
+        assert pixels_changed(moving_filter,moving_filter_twice,FILTER)>25, (
+            "Smooth fast rotor must advance at BOTH 50ms intervals")
+        report["filtration_frames_advance_every_50ms"]=True
         for xy in ((370,242),(429,242),(370,301),(429,301),(400,272)):
             assert start_filter.getpixel(xy)==moving_filter.getpixel(xy), (
                 "Filtration hub or casing moves against the blades",xy)
