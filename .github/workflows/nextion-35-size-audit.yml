@@ -1,0 +1,38 @@
+name: Audit Nextion 3.5 TFT resource footprint (read only)
+
+on:
+  push:
+    branches:
+      - feature/nextion-anim-skin-20261202
+    paths:
+      - "nextion/scripts/audit_nextion_35_size.py"
+      - ".github/workflows/nextion-35-size-audit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Audit every actual 3.5-inch picture and font
+        run: |
+          python -m pip install "Pillow>=10,<12"
+          python nextion/scripts/audit_nextion_35_size.py .pio/nextion-35-audit.json
+          python - <<'PY'
+          import json
+          p=json.load(open(".pio/nextion-35-audit.json"))
+          assert p["picture_count"]==64 and p["font_count"]==20
+          print("PASS: resource inventory complete; no files modified")
+          PY
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Nextion-3.5-Resource-Audit
+          path: .pio/nextion-35-audit.json
+          retention-days: 7
