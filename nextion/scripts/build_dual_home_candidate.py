@@ -45,7 +45,7 @@ def verify(origin: Path, combined: Path) -> None:
         raise AssertionError("page09 must be index 9 and pageHomeAnim index 10")
     if tuple(combined_app["pictures"][:len(origin_app["pictures"])]) != tuple(origin_app["pictures"]):
         raise AssertionError("Origin picture IDs shifted")
-    if combined_app["fonts"] != origin_app["fonts"] + ["AnimFrench16"]:
+    if combined_app["fonts"] != origin_app["fonts"] + ["AnimFrench20"]:
         raise AssertionError("Origin font IDs shifted or Anim font missing")
     for font in origin_app["fonts"]:
         path = Path("fonts") / (font + ".zi")
@@ -96,7 +96,7 @@ def assemble(origin: Path, anim: Path, destination: Path) -> None:
     if tuple(origin_app["pages"]) != ORIGIN_PAGES:
         raise ValueError("Origin HMI no longer has the expected nine pages")
     if (anim_app["pages"] != origin_app["pages"] or
-            anim_app["fonts"] != origin_app["fonts"] + ["AnimFrench16"]):
+            anim_app["fonts"] != origin_app["fonts"] + ["AnimFrench20"]):
         raise ValueError("Anim must preserve Origin and append one ISO French font")
     new_pics = tuple(p for p in anim_app["pictures"] if p not in origin_app["pictures"])
     if len(new_pics) != 2 or anim_app["pictures"] != origin_app["pictures"] + list(new_pics):
@@ -108,8 +108,8 @@ def assemble(origin: Path, anim: Path, destination: Path) -> None:
         for picture in new_pics:
             shutil.copy2(anim / "pictures" / (picture + ".png"),
                          destination / "pictures" / (picture + ".png"))
-        shutil.copy2(anim / "fonts/AnimFrench16.zi",
-                     destination / "fonts/AnimFrench16.zi")
+        shutil.copy2(anim / "fonts/AnimFrench20.zi",
+                     destination / "fonts/AnimFrench20.zi")
         global_page = destination / "pages" / "globals.page.toml"
         original_globals = global_page.read_text(encoding="utf-8")
         anim_globals = (anim / "pages" / "globals.page.toml").read_text(encoding="utf-8")
@@ -147,7 +147,7 @@ def assemble(origin: Path, anim: Path, destination: Path) -> None:
         text = app.read_text(encoding="utf-8")
         text = _append_toml_array(text, "pages", (RESERVED_PAGE, ANIM_PAGE))
         text = _append_toml_array(text, "pictures", new_pics)
-        text = _append_toml_array(text, "fonts", ("AnimFrench16",))
+        text = _append_toml_array(text, "fonts", ("AnimFrench20",))
         app.write_text(text, encoding="utf-8")
         verify(origin, destination)
     except BaseException:
