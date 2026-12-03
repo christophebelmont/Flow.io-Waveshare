@@ -735,8 +735,12 @@ def verify(origin: Path, anim: Path) -> None:
         # Old meter overlapped coping at y194; new case starts at y222.
         assert wallpaper.getpixel((723,222))[2]>135
         assert wallpaper.getpixel((723,310))[2]>135
-        assert wallpaper.getpixel((723,210))[1] > 45, (
-            "Meter redraw blanked the pool coping with a navy rectangle")
+        # The rounded coping curves upward and vanishes before the meter.
+        # The meter at y222 must NOT paint a rectangular beige ledge.
+        assert wallpaper.getpixel((665,195))[1]>80
+        assert wallpaper.getpixel((723,210))[1]<55, (
+            "Water-meter restoration left a rectangular coping extension")
+        assert wallpaper.getpixel((780,210))[1]<55
     # Filtration hub is static while the entire blade ring rotates in ONE
     # direction; the old mask radius 21 clipped the outer tips.
     from build_anim_candidate import (FILTER_ROTOR_RADIUS, FILTER_STEP_DEGREES,
