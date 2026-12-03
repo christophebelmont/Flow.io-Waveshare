@@ -32,6 +32,24 @@ events = read("shared/hmi/HmiEventTypes.h")
 assert '#include "HmiCommandIds.h"' in events
 assert "enum class HmiEventType" in events
 assert "HMI_HOME_STATE_WINTER_MODE = 6" in events
+assert "HMI_HOME_STATE_FILLING_ON = 12" in events
+command_ids = read("shared/hmi/HmiCommandIds.h")
+assert "HomeFillingToggle = 19" in command_ids
+for driver_path in (
+    "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+    "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+):
+    driver = read(driver_path)
+    assert "HOME_ACTION_FILLING_TOGGLE = 19" in driver, driver_path
+    assert "case HOME_ACTION_FILLING_TOGGLE:" in driver, driver_path
+    assert "out.command = HmiCommandId::HomeFillingToggle;" in driver, driver_path
+server = read("src/Modules/HMIModule/HMIModule.cpp")
+assert "case HmiCommandId::HomeFillingToggle:" in server
+assert 'executeCommandBool_("poollogic.fill_pump.write", !current)' in server
+assert "readPoolDeviceActualOn_(fillingDeviceSlot_, current)" in server
+assert "bits |= (1UL << HMI_HOME_STATE_FILLING_ON)" in server
+pl = read("src/Modules/PoolLogicModule/PoolLogicCommands.cpp")
+assert '"poollogic.fill_pump.write", "poollogic.fill_pump.toggle"' in pl
 assert "HMI_HOME_ALARM_PSI = 5" in events
 assert "struct HmiEvent" in events
 
