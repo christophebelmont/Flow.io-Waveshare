@@ -88,6 +88,10 @@ def verify(origin: Path, anim: Path) -> None:
         allowed = {"x", "y", "w", "h"} | ({"font"} if old["name"] in cosmetic else set())
         if old["name"] == "tErrorMessage":
             allowed |= {"pco"}
+        if old["name"] == "tmPropeller":
+            allowed |= {"tim"}
+            assert old["tim"] == 50 and new["tim"] == 140, (
+                "Filtration Anim must be slower than 50ms stock")
         assert differences <= allowed, (
             "native component properties mutated", old["name"], differences)
     names = [obj["name"] for obj in after]
@@ -293,7 +297,49 @@ def verify(origin: Path, anim: Path) -> None:
                    for i in range(8))
         robot_frames=[atlas.crop((i*78,416,(i+1)*78,470)).tobytes()
                       for i in range(8)]
-        assert len(set(robot_frames)) >= 6, "robot did not rotate"
+        assert len(set(robot_frames)) >= 6, "robot dance frames are static"
+        # Robot image MUST be taken from actual approved artwork, never
+        # replaced by a newly drawn tracked robot.
+        from build_anim_candidate import (ARTWORK, ROBOT_X, ROBOT_Y, ROBOT_W,
+                                           ROBOT_H, DOSERS, DOSER_SIZE,
+                                           DOSER_BANK_SIZE, DOSER_PHASES,
+                                           DOSER_PIVOT, DOSER_RADIUS)
+        with Image.open(ARTWORK) as artwork:
+            source = artwork.convert("RGB")
+            expected = source.crop((ROBOT_X, ROBOT_Y,
+                                    ROBOT_X+ROBOT_W, ROBOT_Y+ROBOT_H))
+            assert robot_frames[0] == expected.tobytes(), (
+                "original blue robot artwork was replaced")
+            for family, (_name, px, py) in enumerate(DOSERS):
+                w, h = DOSER_SIZE
+                expected_doser = source.crop((px,py,px+w,py+h))
+                frames = [
+                    atlas.crop((family*DOSER_BANK_SIZE+i*w,80,
+                                family*DOSER_BANK_SIZE+(i+1)*w,80+h))
+                    for i in range(DOSER_PHASES)
+                ]
+                assert frames[0].tobytes() == expected_doser.tobytes()
+                assert len(set(frame.tobytes() for frame in frames)) >= 6
+                for frame in frames[1:]:
+                    # Only the actual circular rotating doser rotor moves.
+                    for y in range(h):
+                        for x in range(w):
+                            if (x-DOSER_PIVOT[0])**2+(y-DOSER_PIVOT[1])**2 > (DOSER_RADIUS+1)**2:
+                                assert frame.getpixel((x,y)) == expected_doser.getpixel((x,y)), (
+                                    "Doser casing or label moved",family,x,y)
+        dose_event=candidate_events["tmAnimDose.timer"]
+        assert "vaDoseFrmAn.val%=8" in dose_event
+        assert "sys0+=368" in dose_event
+        assert "sys0+=1" not in dose_event
+        assert dose_event.count("sys0=vaDoseFrmAn.val") == 2
+        # The spotlight is OFF/dark in frame 0, and a distinct cyan/white
+        # pool LED with three rays when ON; no flickering background/frame.
+        off_led=atlas.crop((0,362,64,416))
+        on_led=atlas.crop((64,362,128,416))
+        assert off_led.tobytes() != on_led.tobytes()
+        assert sum(b>g and g>r*1.5 and b>150 for r,g,b in rgb_pixels(on_led)) > 30
+        print("PASS: original robot artwork dances; centred mini-dosers; "
+              "pool LED ON/OFF distinct; filtration 50->140ms")
         dark=atlas.crop((0,362,64,416))
         on=atlas.crop((64,362,128,416))
         assert on.tobytes() != dark.tobytes(), "lamp did not light"
@@ -360,7 +406,7 @@ def verify(origin: Path, anim: Path) -> None:
     print("PASS: UART/UDP touch actions and separate filtration/mode controls")
     print("PASS: live Origin mode values Manuel / Auto / Hiver retained and visible on Anim")
     print("PASS: independent live water-counter index and cumulative m3, no dummy values")
-    print("PASS: real-state four common power switches, passive LCDs, robot spin and lamp glow")
+    print("PASS: real-state four common power switches, passive LCDs, original robot dance and pool LED glow")
     print("PASS: strict text bounds, bottom borders and no extra ORP mV")
     print("PASS: Anim-only heater action uses existing safe HomeHeaterToggle 0x11")
 
