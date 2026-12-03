@@ -241,7 +241,7 @@ def verify(origin: Path, anim: Path) -> None:
         "tAnPACsp": (535, 339, 640, 369),
         "tAnIdx": (688, 239, 765, 265),
         "tAnM3": (690, 283, 764, 306),
-        "tAnPressure": (43, 270, 99, 298),
+        "tAnPressure": (40, 270, 99, 298),
         "tpH": (145, 149, 240, 182),
         "tORP": (572, 150, 664, 182),
     }
