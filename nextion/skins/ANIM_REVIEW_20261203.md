@@ -101,7 +101,7 @@ on the feature branch has NOT been replaced by this test version.
 
 Other test-only work: 3-vane mini-doseuses (centering and gradual steps),
 original robot icon with dancing motion, pool LED icon instead of the
-cartoon bulb, filtration timer 50→140ms on Anim only.
+cartoon bulb, and subsequently the smoother 12-frame filtration at 50ms.
 
 Current actual native runtime previews, dual HMI and model-specific TFT artifacts:
 https://github.com/stephdust/Flow.io-Waveshare/actions/runs/47208194851
