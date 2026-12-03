@@ -3,7 +3,7 @@ name: Nextion dual Home, page09 spare, page10 Anim — candidate only
 on:
   push:
     branches:
-      - feature/nextion-dual-home-20261203
+      - feature/nextion-anim-skin-20261202
     paths:
       - "nextion/scripts/build_dual_home_candidate.py"
       - "nextion/scripts/build_anim_candidate.py"

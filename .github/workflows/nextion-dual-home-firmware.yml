@@ -3,7 +3,7 @@ name: Nextion dual Home — Flow.io and RemoteDisplay compile
 on:
   push:
     branches:
-      - feature/nextion-dual-home-20261203
+      - feature/nextion-anim-skin-20261202
     paths:
       - "include/Core/NvsKeys.h"
       - "shared/hmi/**"
