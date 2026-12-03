@@ -236,6 +236,20 @@ def verify(origin: Path, anim: Path) -> None:
         assert components[name]["type"] == "text"
         assert components[name]["txt"] == "--"
         assert name in candidate_events["bUpdateGauge.down"]
+    # Crisp dial labels are true centered native Nextion components.
+    for name, value, bounds in (
+        ("tAnPHUnit", "pH", (176, 127, 34, 20)),
+        ("tAnORUnit", "ORP", (598, 128, 42, 20)),
+    ):
+        obj = components[name]
+        assert obj["type"] == "text" and obj["txt"] == value
+        assert (obj["x"], obj["y"], obj["w"], obj["h"]) == bounds
+        assert (obj["xcen"], obj["ycen"]) == (1, 1)
+        assert obj["sta"] == 3 and obj["font"] == "SegoeUI_16"
+    assert (components["tWifiState"]["x"], components["tWifiState"]["y"],
+            components["tWifiState"]["w"], components["tWifiState"]["h"]) == (573, 0, 40, 40)
+    assert "xpic 573,0,40,40,573,0," in candidate_events["bUpdateBt.down"]
+    assert "xpic 573,0,40,40,sys1,0," in candidate_events["bUpdateBt.down"]
     # Entire rendered text rectangles must fit INSIDE their real background
     # panels, not just their top-left points. This caught a field-unit
     # collision and truncated lower borders on the original Anim preview.
