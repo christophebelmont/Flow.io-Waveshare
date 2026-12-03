@@ -8,6 +8,12 @@ on:
       - "include/Core/NvsKeys.h"
       - "shared/hmi/**"
       - "src/Modules/HMIModule/**"
+      - "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/**"
+      - "platformio.ini"
+      - "scripts/tests/test_nextion_home_skin_shared.py"
+      - "src/Modules/Network/WebInterfaceModule/WebInterfaceServer.cpp"
+      - "data/webinterface/app.js"
+      - "scripts/tests/test_hmi_web_sondes_nextion_token.py"
       - "nextion/scripts/build_dual_home_candidate.py"
       - ".github/workflows/nextion-dual-home-firmware.yml"
   workflow_dispatch:
@@ -27,6 +33,8 @@ jobs:
       - name: Validate shared HMI and local/remote boot contract
         run: |
           python scripts/tests/test_shared_hmi_contract.py
+          python scripts/tests/test_nextion_home_skin_shared.py
+          python scripts/tests/test_hmi_web_sondes_nextion_token.py
           python scripts/tests/test_hmi_boot_autodetect.py
           python scripts/tests/test_platformio_build_matrix.py
           python - <<'PY'
