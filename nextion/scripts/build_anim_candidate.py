@@ -517,10 +517,10 @@ def redraw_pressure_scale(background: Image.Image) -> None:
         bar=i*.5
         th=math.radians(PRESSURE_START_DEG+
                         PRESSURE_SWEEP_DEG*bar/PRESSURE_MAX_BAR)
-        dr.line((round(cx+36*math.cos(th)),
-                 round(cy+36*math.sin(th)),
-                 round(cx+39*math.cos(th)),
-                 round(cy+39*math.sin(th))),
+        dr.line((round(cx+39*math.cos(th)),
+                 round(cy+39*math.sin(th)),
+                 round(cx+41*math.cos(th)),
+                 round(cy+41*math.sin(th))),
                 fill=(198,225,237),width=1)
         lx=round(cx+32*math.cos(th))
         ly=round(cy+32*math.sin(th))
