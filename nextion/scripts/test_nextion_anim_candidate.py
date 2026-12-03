@@ -103,6 +103,29 @@ def verify(origin: Path, anim: Path) -> None:
     assert "globals.vaStates.val/4" in candidate_events["tmAnimDose.timer"]
     assert "tmPropeller.en=sys1" in candidate_events["bUpdateBt.down"]
     assert "tmPropeller" in names and "tmAnimDose" in names
+    # The operating mode is a separate, live label driven by Flow.io state.
+    # It must never be confused with the filtration ON/OFF state.
+    mode = next(obj for obj in after if obj["name"] == "tMode")
+    assert mode["type"] == "text" and mode["w"] >= 100 and mode["h"] >= 30
+    assert 0 <= mode["x"] <= 800 - mode["w"]
+    assert 0 <= mode["y"] <= 480 - mode["h"]
+    home_state = candidate_events["bUpdateBt.down"]
+    for expression in (
+        "sys2=globals.vaStates.val/8",
+        'tMode.txt="Manuel"',
+        'tMode.txt="Auto"',
+        "sys1=globals.vaStates.val/64",
+        'tMode.txt="Hiver"',
+    ):
+        assert expression in home_state, f"Origin mode mapping missing: {expression}"
+    assert home_state.index('tMode.txt="Manuel"') < home_state.index('tMode.txt="Auto"')
+    assert home_state.index('tMode.txt="Auto"') < home_state.index('tMode.txt="Hiver"')
+    assert "vis tMode,0" not in candidate_events["pageHome.load"]
+    assert "vis tMode,0" not in candidate_events["pageHome.loadend"]
+    assert "vis tMode,0" not in home_state
+    assert "vaPrevStates.val=-1" in candidate_events["pageHome.load"]
+    assert "printh 23 03 60 0A 01" in candidate_events["animMode.down"]
+    assert "printh 23 03 60 09 01" not in candidate_events["animMode.down"]
     # Capability handshake must be after PAGE=HOME and before SYNC.
     home_load = candidate_events["pageHome.load"]
     assert home_load.index("printh 23 02 50 00") < home_load.index("printh 23 03 60 12 01")
@@ -112,7 +135,8 @@ def verify(origin: Path, anim: Path) -> None:
         path = "pictures/" + name + ".png"
         assert (origin / path).read_bytes() == (anim / path).read_bytes(), path
     print("PASS: Origin component IDs/order, original events, fonts, pages, native images")
-    print("PASS: UART/UDP touch actions, independent pH/ORP injection, mode and filtration")
+    print("PASS: UART/UDP touch actions and separate filtration/mode controls")
+    print("PASS: live Origin mode values Manuel / Auto / Hiver retained and visible on Anim")
     print("PASS: Anim candidate is derived-only; no invented heating command")
 
 
