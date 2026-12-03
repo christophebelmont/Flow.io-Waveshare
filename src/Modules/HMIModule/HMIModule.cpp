@@ -868,6 +868,10 @@ void HMIModule::init(ConfigStore& cfg, ServiceRegistry& services)
     cfg.registerVar(waveshareLedEnabledVar_);
     transportVar_.readOnly = true;
     cfg.registerVar(transportVar_);
+    nextionHomeSkinVar_.validateText = [](const char* value) {
+        return value && (strcmp(value, "origin") == 0 || strcmp(value, "anim") == 0);
+    };
+    cfg.registerVar(nextionHomeSkinVar_);
     cfg.registerVar(nextionMotionIoIdVar_);
     cfg.registerVar(veniceEnabledVar_);
     cfg.registerVar(veniceTxGpioVar_);
@@ -1312,6 +1316,11 @@ bool HMIModule::isWaterLevelLow_() const
 uint32_t HMIModule::buildHomeStateBits_() const
 {
     uint32_t bits = 0U;
+    // One persisted setting for UART and RemoteDisplay UDP. A TFT without
+    // both Home pages ignores this bit and remains on Christophe's Origin.
+    if (strcmp(cfgData_.nextionHomeSkin, "anim") == 0) {
+        bits |= (1UL << HMI_HOME_STATE_ANIM_SKIN);
+    }
     PoolOperatingConfiguration modes{};
 
     if (dsSvc_ && dsSvc_->store) {

@@ -149,6 +149,9 @@ bool NextionDriver::begin()
     lastRenderMs_ = 0;
     sleeping_ = false;
     firmwareUpdateScreenActive_ = false;
+    dualHomeAvailable_ = false;
+    preferredHomeAnim_ = false;
+    activeHomeAnim_ = false;
     firmwareUpdateRestorePage_ = cfg_.homePageId;
     customFrameActive_ = false;
     customExpectedLen_ = 0;
@@ -163,6 +166,13 @@ bool NextionDriver::begin()
     (void)refreshSleepState();
     (void)detectDisplayIdentity();
     (void)detectDisplayVersion();
+    // Page 10 exists ONLY in the combined Origin + Anim HMI. Check a native
+    // global marker before ever navigating to it; older 7.0.0 TFTs remain safe.
+    uint32_t dualHomeMarker = 0U;
+    dualHomeAvailable_ = versionDetected_ &&
+        strcmp(displayVersion_, "7.0.0") == 0 &&
+        readNumber_("globals.vaDualHome.val", dualHomeMarker, 140U) &&
+        dualHomeMarker == 1U;
     // ESP32 OTA leaves the independent Nextion running, including any
     // pixel-only black update overlay. A page reload after ESP32 reboot
     // is required to recover all of the existing HMI components.
@@ -177,7 +187,9 @@ bool NextionDriver::requestHomePage()
 {
     if (!started_ || !cfg_.serial || firmwareUpdateScreenActive_) return false;
     if (sleeping_ && !wakeFromSleep()) return false;
-    if (!sendCmd_("page pageHome")) return false;
+    const bool animate = dualHomeAvailable_ && preferredHomeAnim_;
+    if (!sendCmd_(animate ? "page pageHomeAnim" : "page pageHome")) return false;
+    activeHomeAnim_ = animate;
     // Force pageHome's real load event to be observed, even if a stale
     // native page-0 report previously described the technical globals page.
     currentPageKnown_ = false;
@@ -192,6 +204,9 @@ void NextionDriver::end()
     pageReady_ = false;
     currentPageKnown_ = false;
     firmwareUpdateScreenActive_ = false;
+    dualHomeAvailable_ = false;
+    preferredHomeAnim_ = false;
+    activeHomeAnim_ = false;
 }
 
 void NextionDriver::tick(uint32_t)
@@ -425,7 +440,16 @@ bool NextionDriver::publishHomeStateBits(uint32_t stateBits)
 {
     if (!started_) return false;
     if (sleeping_) return false;
-    return sendNum_(NextionObject::StateBits, stateBits);
+    // Existing 32-bit home-state packet carries skin choice through UART
+    // or RemoteDisplay UDP without changing the paired wire protocol.
+    preferredHomeAnim_ = (stateBits & (1UL << HMI_HOME_STATE_ANIM_SKIN)) != 0U;
+    if (!sendNum_(NextionObject::StateBits, stateBits)) return false;
+    if (dualHomeAvailable_ && currentPageKnown_ && isHomePageId_(currentPage_) &&
+        preferredHomeAnim_ != activeHomeAnim_) {
+        // Never redirect from Config, Alarms or during an OTA screen.
+        return requestHomePage();
+    }
+    return true;
 }
 
 bool NextionDriver::publishHomeAlarmBits(uint32_t alarmBits)
@@ -716,7 +740,8 @@ bool NextionDriver::refreshSleepState(uint16_t timeoutMs)
 // NOT their physical Nextion page numbers. Select stable symbolic names.
 bool NextionDriver::restoreSavedPage_(uint8_t logicalPageId)
 {
-    if (isHomePageId_(logicalPageId)) return sendCmd_("page pageHome");
+    if (isHomePageId_(logicalPageId)) return sendCmd_(
+        dualHomeAvailable_ && preferredHomeAnim_ ? "page pageHomeAnim" : "page pageHome");
     if (isConfigPageId_(logicalPageId)) return sendCmd_("page pageCfgMenu");
     if (isAlarmPageId_(logicalPageId)) return sendCmd_("page pageAlarms");
     // A keyboard/other transient screen cannot be reconstructed from its
@@ -1225,6 +1250,7 @@ bool NextionDriver::parseCustomFrame_(const uint8_t* frame, uint8_t len, HmiEven
                     out.command = HmiCommandId::HomeHeaterToggle;
                     return true;
                 case HOME_ACTION_ANIM_CAPABILITIES:
+                    activeHomeAnim_ = (out.value == 1U);
                     out.command = HmiCommandId::HomeAnimCapabilities;
                     return true;
                 case HOME_ACTION_DISPLAY_WIFI_FACTORY_RESET:
@@ -1248,6 +1274,11 @@ bool NextionDriver::handlePageId_(uint8_t pageId, bool emitEvents, HmiEvent& out
     currentPageKnown_ = true;
     currentPage_ = pageId;
     pageReady_ = isMenuPageId_(pageId);
+    // Existing menu/footer Home buttons deliberately still target Origin.
+    // Mark that route so the next state packet can select Anim again.
+    if (isHomePageId_(pageId) && wasKnown && !isHomePageId_(prevPage)) {
+        activeHomeAnim_ = false;
+    }
 
     if (!emitEvents) return false;
     const bool pageChanged = (!wasKnown || prevPage != pageId);
