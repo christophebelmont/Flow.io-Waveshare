@@ -242,6 +242,36 @@ def unify_header_backdrop(background: Image.Image) -> None:
     background.paste(weather, (weather_rect[0], weather_rect[1]), mask)
 
 
+def extend_header_rule_to_right_edge(background: Image.Image) -> None:
+    """The existing 1px cyan separator had stopped at the weather icon."""
+    for x in range(690,795):
+        t=(x-690)/104
+        background.putpixel((x,37),
+            (round(10-4*t),round(116-23*t),round(168-25*t)))
+        old=background.getpixel((x,36))
+        background.putpixel((x,36),tuple(
+            round(old[k]*.78+(4,45,92)[k]*.22) for k in range(3)))
+
+
+def remove_mode_backplate(background: Image.Image) -> None:
+    """Restore continuous pool water and coping under the old dark pill.
+
+    Retain the live Nextion tMode value and its real Flow.io state logic.
+    """
+    base=background.copy()
+    px=background.load()
+    for y in range(161,204):
+        for x in range(342,461):
+            donor_x=260+round((x-342)*.70)
+            original=base.getpixel((x,y))
+            water_or_coping=base.getpixel((donor_x,y))
+            opacity=max(0.,min(1.,(x-342)/6,(460-x)/6,
+                              (y-161)/5,(203-y)/6))
+            px[x,y]=tuple(round(original[k]*(1-opacity)
+                                   +water_or_coping[k]*opacity)
+                          for k in range(3))
+
+
 def replace_flowio_header_logo(background: Image.Image, reference: Image.Image) -> None:
     """Replace original Anim mark with the supplied Flow.io wave."""
     if not FLOWIO_WAVE.is_file():
@@ -591,7 +621,9 @@ def make_background(reference: Image.Image) -> Image.Image:
     clear_duck_water_patch(bg)
     restore_duck_without_halo(bg, reference)
     unify_header_backdrop(bg)
+    extend_header_rule_to_right_edge(bg)
     replace_flowio_header_logo(bg, reference)
+    remove_mode_backplate(bg)
     clean_tank_wallpaper_labels(bg)
     remove_water_meter_value_frames(bg)
     restore_pressure_caption(bg, reference)
@@ -648,8 +680,7 @@ def make_background(reference: Image.Image) -> Image.Image:
     # gauge rings, tick labels, needles and readout rectangles untouched.
     for rect in ((175, 126, 211, 147), (595, 127, 643, 148)):
         d.rounded_rectangle(rect, radius=4, fill=(4, 27, 48))
-    d.rounded_rectangle((348, 168, 453, 198), radius=11,
-                        fill=(4, 33, 65), outline=(12, 144, 209), width=2)
+    # No opaque mode cartouche. The native tMode stays live and transparent.
     # Unlike transient xpic updates, this OFF LED survives a page/wake redraw.
     bg.paste(make_light_sprite(reference, 0), (LIGHT_X, LIGHT_Y))
     # Status flags are in the same picture as their equipment icons. Text
