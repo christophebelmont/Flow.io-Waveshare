@@ -1,0 +1,101 @@
+name: Nextion 3.5 shared Settings/Alarms background — candidate
+
+on:
+  push:
+    branches:
+      - feature/nextion-anim-skin-20261202
+    paths:
+      - "nextion/scripts/build_shared_35_background_candidate.py"
+      - ".github/workflows/nextion-35-shared-background-candidate.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Install pinned nxwright and Pillow
+        run: |
+          python -m venv .pio/nextion-nxwright-venv
+          .pio/nextion-nxwright-venv/bin/python -m pip install --no-cache-dir 'git+https://github.com/nixiewright/nxwright.git@e9443a409cc9deb866db7486854fa962d382accc'
+      - name: Extract compact 3.5 candidate, share identical backgrounds
+        run: |
+          set -euo pipefail
+          nx=.pio/nextion-nxwright-venv/bin/nxwright
+          py=.pio/nextion-nxwright-venv/bin/python
+          out=.pio/compact-35-shared-bg
+          mkdir -p "$out"
+          "$nx" extract nextion/candidates/compact-3.5-7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0.HMI "$out/baseline"
+          "$nx" check "$out/baseline"
+          "$py" nextion/scripts/build_shared_35_background_candidate.py --origin "$out/baseline" --out "$out/shared-bg"
+          "$nx" check "$out/shared-bg"
+      - name: Compile real TFT baseline and optimized
+        run: |
+          set -euo pipefail
+          nx=.pio/nextion-nxwright-venv/bin/nxwright
+          out=.pio/compact-35-shared-bg
+          "$nx" compile "$out/baseline" "$out/base.tft" --download
+          "$nx" compile "$out/shared-bg" "$out/FlowIO_Nextion_NX4832K035_011-7.0.0.tft" --download
+          "$nx" tft-read "$out/FlowIO_Nextion_NX4832K035_011-7.0.0.tft"
+          "$nx" build "$out/shared-bg" "$out/FlowIO_Nextion_NX4832K035_011-7.0.0.HMI"
+          "$nx" extract "$out/FlowIO_Nextion_NX4832K035_011-7.0.0.HMI" "$out/reextracted"
+          "$nx" check "$out/reextracted"
+          "$nx" compile "$out/reextracted" "$out/recompiled.tft" --download
+          "$nx" tft-read "$out/recompiled.tft"
+          "$nx" check "$out/shared-bg"
+          python - <<'PY'
+          from pathlib import Path
+          o=Path(".pio/compact-35-shared-bg")
+          base=(o/"base.tft").stat().st_size
+          opt=(o/"FlowIO_Nextion_NX4832K035_011-7.0.0.tft").stat().st_size
+          print("COMPACT_BASELINE",base,"SHARED_BACKGROUND",opt,
+                "SAVING_BYTES",base-opt,
+                "SAVING_PERCENT",round(100*(base-opt)/base,2))
+          assert base==3766920,base
+          assert opt<base-200000,(base,opt)
+          assert (o/"recompiled.tft").stat().st_size==opt
+          PY
+      - name: Compare baseline and optimized native page screenshots
+        run: |
+          set -euo pipefail
+          py=.pio/nextion-nxwright-venv/bin/python
+          out=.pio/compact-35-shared-bg
+          "$py" nextion/scripts/hmi_reference_preview.py preview "$out/baseline" "$out/origin-preview" --model NX4832K035_011
+          "$py" nextion/scripts/hmi_reference_preview.py preview "$out/shared-bg" "$out/optimized-preview" --model NX4832K035_011
+          "$py" - <<'PY'
+          from pathlib import Path
+          from PIL import Image, ImageChops
+          root=Path(".pio/compact-35-shared-bg")
+          for p in ("globals","pageHome","pageKeyPad","pageKeyBoard","pageHomeSwtch","pageCfgMenu","pageReboot","pageAlarms"):
+              path="NX4832K035_011-"+p+".png"
+              with Image.open(root/"origin-preview"/path) as o, Image.open(root/"optimized-preview"/path) as n:
+                  diff=ImageChops.difference(o.convert("RGB"),n.convert("RGB"))
+                  bounds=diff.getbbox()
+                  print(p,"pixel_diff_bounds",bounds)
+                  if p!="pageAlarms":
+                      assert bounds is None, (p,bounds)
+                  else:
+                      # Headless preview exercises the overlay and transparent counters.
+                      assert bounds is None, (p,bounds)
+          print("PASS: all 8 actual page previews visually pixel-identical")
+          PY
+          git diff --exit-code -- nextion/releases/7.0.0 nextion/candidates/compact-3.5-7.0.0
+      - name: Preserve candidate and native preview diff evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: Nextion-3.5-SHARED-BG-TEST-CANDIDATE
+          path: |
+            .pio/compact-35-shared-bg/*.HMI
+            .pio/compact-35-shared-bg/*.tft
+            .pio/compact-35-shared-bg/origin-preview/*.png
+            .pio/compact-35-shared-bg/optimized-preview/*.png
+          if-no-files-found: warn
+          retention-days: 7
