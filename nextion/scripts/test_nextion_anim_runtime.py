@@ -140,7 +140,7 @@ def main() -> None:
         for field, value in readings.items():
             safe = value.replace("\\", "\\\\").replace('"', '\\"')
             sim.send(f'{field}="{safe}"')
-        for field, value in {"rtc2": 3, "rtc3": 16, "rtc4": 34,
+        for field, value in {"rtc0": 2026, "rtc2": 3, "rtc3": 16, "rtc4": 34,
                              "vapHPercent.val": 150, "vaOrpPercent.val": 110}.items():
             sim.send(f"{field}={value}")
         sim.send("click bUpdateGauge,1")
@@ -149,7 +149,7 @@ def main() -> None:
             "tAnIdx.txt": "0123456", "tAnM3.txt": "1234.56",
             "tAnPHLevel.txt": "85%", "tAnORLevel.txt": "75%",
             "tAnRPM.txt": "2460", "tAnFlow.txt": "12.4",
-            "tAnPACsp.txt": "28.0", "tDate.txt": "03 Décembre",
+            "tAnPACsp.txt": "28.0", "tDate.txt": "03 Décembre 2026",
             "tTime.txt": "16:34", "tAirTemp.txt": "-12.5°C",
         }
         current = sim.values(list(expected))
@@ -175,23 +175,37 @@ def main() -> None:
         # visible with the real converted ISO-8859-15 Nextion font.
         # Test all significant lengths and accents, not only December.
         from nxwright.project.zi_font import decode_font
-        native_date = decode_font((args.source / "fonts/AnimFrench16.zi").read_bytes())
+        native_date = decode_font((args.source / "fonts/AnimFrench20.zi").read_bytes())
         assert native_date.encoding == "iso-8859-15"
         for month, filename in (
             ("Septembre", "11-long-month-septembre"),
             ("Février", "12-accent-february"),
             ("Août", "13-accent-august"),
         ):
-            stamp = "03 " + month
+            stamp = "03 " + month + " 2026"
             glyphs = native_date.characters_of(stamp.encode("iso-8859-15"))
             assert not native_date.lacking(stamp.encode("iso-8859-15")), month
-            assert sum(g.advance for g in glyphs) < 154, (
-                "month cannot fit inside the centered 160px date field", month)
+            assert sum(g.advance for g in glyphs) < 190, (
+                "date and year cannot fit into the 190px header field", month)
             sim.send(f'globals.vaMonthText.txt="{month}"')
             sim.send("click bDateTime,1")
             assert sim.values(["tDate.txt"])["tDate.txt"] == stamp
             screenshot(filename)
         report["accented_months_tested"] = 4
+        # The full native header background must be stable when text updates.
+        # All three use the same Montserrat 20px appearance. The date font is
+        # a byte-encoding conversion of the actual time face, not Segoe.
+        import tomllib
+        page = tomllib.loads((args.source/"pages/pageHomeAnim.page.toml").read_text())
+        by_name = {c["name"]: c for c in page["component"]}
+        for name in ("tDate", "tTime", "tAirTemp"):
+            assert by_name[name]["sta"] == 3, (name, "opaque header background")
+        assert by_name["tTime"]["font"] == by_name["tAirTemp"]["font"] == "Montserrat_20"
+        assert by_name["tDate"]["font"] == "AnimFrench20"
+        # This sample must be visible after nxwright executed the date builder.
+        assert pixels_changed(captures["10-synthetic-data-december"],
+                              captures["12-accent-february"], (363,7,553,37)) > 50
+        report["header_year_and_font"] = True
 
         # Alarm state is independent of every equipment bit, and must visibly
         # switch the *whole* native footer tile green -> red -> green.
