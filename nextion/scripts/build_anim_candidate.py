@@ -11,6 +11,7 @@ import argparse
 import hashlib
 import math
 from pathlib import Path
+from random import Random
 import re
 import shutil
 import tomllib
@@ -118,11 +119,88 @@ def make_light_sprite(reference: Image.Image, phase: int) -> Image.Image:
     return tile
 
 
+def restore_pool_water_without_value_panel(reference: Image.Image) -> Image.Image:
+    """Replace the old opaque water-temperature wallpaper plate with WATER.
+
+    The artist's otherwise-approved wallpaper includes a large opaque plate.
+    Nextion text is transparent, but that plate still shows behind it. This
+    small deterministic exemplar fill borrows only existing blue-water pixels
+    from that very image, never fabricates sample telemetry or redraws
+    the basin/duck/thermometer or the separate operating-mode cartouche.
+    """
+    source = reference.convert("RGB")
+    result = source.copy()
+    # The entire old value plate and its shadow; do NOT erase mode (y>=169).
+    left, top, right, bottom = 347, 116, 501, 169
+    patch_w = patch_h = 8
+    donors = []
+    for y in range(84, 181, 4):
+        for x in range(256, 531, 4):
+            # Reject the old value plate, thermometer, duck and pool ladder.
+            if 311 < x < 508 and y >= 112:
+                continue
+            if 308 < x < 346 and y >= 95:
+                continue
+            if x > 442 and y < 132:
+                continue
+            if x > 508 and y < 160:
+                continue
+            pixels = [source.getpixel((xx, yy))
+                      for xx in range(x, x+patch_w, 2)
+                      for yy in range(y, y+patch_h, 2)]
+            water = sum(1 for r,g,b in pixels
+                        if 2*r < b and g > 100 and b > 175 and r < 110)
+            if water >= len(pixels) * .72:
+                donors.append((x, y))
+    if len(donors) < 100:
+        raise RuntimeError("Approved background lost its usable pool-water texture")
+    random = Random(42)
+    out = result.load()
+    for y in range(top, bottom, patch_h):
+        for x in range(left, right, patch_w):
+            w, h = min(patch_w, right-x), min(patch_h, bottom-y)
+            # Match the previously restored TOP and LEFT seam against actual
+            # approved water donor blocks, so neighboring patches join.
+            boundary = ([(x-1, yy, out[x-1, yy]) for yy in range(y,y+h)]
+                        + [(xx, y-1, out[xx, y-1]) for xx in range(x,x+w)])
+            scored = []
+            for sx, sy in donors:
+                score = 0
+                for xx, yy, expected in boundary:
+                    pixel = source.getpixel((sx+xx-x, sy+yy-y))
+                    score += sum((expected[i]-pixel[i])**2 for i in range(3))
+                scored.append((score+1500*random.random(), sx, sy))
+            _, sx, sy = min(scored)
+            for dy in range(h):
+                for dx in range(w):
+                    out[x+dx, y+dy] = source.getpixel((sx+dx, sy+dy))
+    return result
+
+
+def clean_tank_wallpaper_labels(background: Image.Image) -> None:
+    """Remove labels AND percent signs baked inside both tank interiors.
+
+    The live percentages are native Nextion components placed afterwards.
+    Never change the tank outline, cap, colored fluid edge or external hose.
+    """
+    original = background.copy()
+    pixels = background.load()
+    for x1, y1, x2, y2 in ((146,323,184,359),(232,321,264,359)):
+        for y in range(y1, y2):
+            left = original.getpixel((x1-1, y))
+            right = original.getpixel((x2, y))
+            for x in range(x1, x2):
+                mix = (x-x1+1)/(x2-x1+1)
+                pixels[x,y] = tuple(
+                    round(left[k]*(1-mix)+right[k]*mix) for k in range(3))
+
+
 def make_background(reference: Image.Image) -> Image.Image:
     """Approved 800x480 artwork, cleaned of fixed sample numbers."""
     if reference.size != OUT:
         raise ValueError(f"Anim wallpaper must be 800x480, got {reference.size}")
-    bg = reference.convert("RGB").copy()
+    bg = restore_pool_water_without_value_panel(reference)
+    clean_tank_wallpaper_labels(bg)
     # The approved illustration contains two example needles. Remove ONLY
     # their thin shafts from the dial faces before installing native moving
     # needles; otherwise the real needle would appear alongside a fake one.
@@ -176,8 +254,6 @@ def make_background(reference: Image.Image) -> Image.Image:
     # gauge rings, tick labels, needles and readout rectangles untouched.
     for rect in ((175, 126, 211, 147), (595, 127, 643, 148)):
         d.rounded_rectangle(rect, radius=4, fill=(4, 27, 48))
-    d.rounded_rectangle((347, 116, 500, 167), radius=13,
-                        fill=(4, 33, 65), outline=(12, 144, 209), width=2)
     d.rounded_rectangle((348, 168, 453, 198), radius=11,
                         fill=(4, 33, 65), outline=(12, 144, 209), width=2)
     # Unlike transient xpic updates, this OFF LED survives a page/wake redraw.
@@ -423,6 +499,8 @@ def replace_geometry(path: Path, picture: str) -> None:
             chunk = set_props(chunk, dict(x=x, y=y, w=w, h=h))
         if name in compact_fonts:
             chunk = set_props(chunk, {"font": compact_fonts[name]})
+        if name in ("tTime", "tDate"):
+            chunk = set_props(chunk, {"xcen": 1, "ycen": 1})
         if name == "tErrorMessage":
             # Real NotReady errors must be readable, and not drawn as bright
             # red floating text over the pool. Hide the opaque strip when idle.
@@ -450,8 +528,8 @@ def replace_geometry(path: Path, picture: str) -> None:
         ("tAnIdx", 691, 241, 72, 22, "SegoeUI_16"),
         ("tAnM3", 693, 285, 68, 20, "SegoeUI_16"),
         ("tAnPressure", 42, 274, 53, 19, "SegoeUI_16"),
-        ("tAnPHLevel", 143, 339, 29, 21, "SegoeUI_16"),
-        ("tAnORLevel", 229, 339, 27, 21, "SegoeUI_16"),
+        ("tAnPHLevel", 139, 340, 49, 22, "SegoeUI_16"),
+        ("tAnORLevel", 222, 340, 50, 22, "SegoeUI_16"),
         ("tAnRPM", 396, 328, 71, 18, "SegoeUI_16"),
         ("tAnFlow", 396, 351, 71, 18, "SegoeUI_16"),
         ("tAnPACsp", 555, 343, 78, 20, "SegoeUI_16"),
@@ -462,7 +540,8 @@ def replace_geometry(path: Path, picture: str) -> None:
     ):
         if name in by_name:
             raise RuntimeError(f"duplicate Anim field: {name}")
-        modified.append(text_component(name,x,y,w,h,f))
+        modified.append(text_component(name,x,y,w,h,f,
+                                       centered=name in ("tAnPHLevel", "tAnORLevel")))
 
     # Crisp native labels; place below the needle hubs, never in the value LCDs.
     for name, value, x, y, w in (
@@ -776,7 +855,15 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
         "  tAnM3.txt=globals.vaAnM3.txt\n"
         "  tAnPressure.txt=globals.vaAnPrBar.txt\n"
         "  tAnPHLevel.txt=globals.vaAnPHpc.txt\n"
+        "  if(tAnPHLevel.txt!=\"--\")\n"
+        "  {\n"
+        "    tAnPHLevel.txt+=\"%\"\n"
+        "  }\n"
         "  tAnORLevel.txt=globals.vaAnORpc.txt\n"
+        "  if(tAnORLevel.txt!=\"--\")\n"
+        "  {\n"
+        "    tAnORLevel.txt+=\"%\"\n"
+        "  }\n"
         "  tAnRPM.txt=globals.vaAnRPM.txt\n"
         "  tAnFlow.txt=globals.vaAnFlow.txt\n"
         "  tAnPACsp.txt=globals.vaAnPACsp.txt\n"
