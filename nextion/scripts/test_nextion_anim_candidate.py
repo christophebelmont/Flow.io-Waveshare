@@ -302,11 +302,12 @@ def verify(origin: Path, anim: Path) -> None:
         # 3.0-bar photo. Verify pixels on both sides of the 1.2-bar boundary.
         from build_anim_candidate import (
             PRESSURE_MAX_BAR, PRESSURE_ORANGE_THRESHOLD_BAR,
-            PRESSURE_CENTER_X, PRESSURE_CENTER_Y,
+            PRESSURE_RED_THRESHOLD_BAR, PRESSURE_CENTER_X, PRESSURE_CENTER_Y,
             PRESSURE_START_DEG, PRESSURE_SWEEP_DEG,
             PRESSURE_CARTOUCHE
         )
-        assert (PRESSURE_MAX_BAR, PRESSURE_ORANGE_THRESHOLD_BAR)==(2.5,1.2)
+        assert (PRESSURE_MAX_BAR, PRESSURE_ORANGE_THRESHOLD_BAR,
+                PRESSURE_RED_THRESHOLD_BAR)==(2.5,1.2,2.0)
         assert (PRESSURE_CARTOUCHE[0]+PRESSURE_CARTOUCHE[2])/2==PRESSURE_CENTER_X
         assert PRESSURE_CARTOUCHE[1]==277 and PRESSURE_CARTOUCHE[3]==308
         def arc_color(bar):
@@ -315,12 +316,31 @@ def verify(origin: Path, anim: Path) -> None:
             x=round(PRESSURE_CENTER_X+48*math.cos(a))
             y=round(PRESSURE_CENTER_Y+48*math.sin(a))
             return rendered.getpixel((x,y))
-        r,g,b=arc_color(1.0)
-        assert g>r*1.35, ("Pressure <1.2 bar not green",(r,g,b))
-        r,g,b=arc_color(1.4)
-        assert r>g*1.35, ("Pressure >=1.2 bar not orange",(r,g,b))
+        for bar in (0.25,1.0):
+            r,g,b=arc_color(bar)
+            assert g>r*1.35 and g>b*1.2, ("Green segment missing",bar,(r,g,b))
+        for bar in (1.35,1.7):
+            r,g,b=arc_color(bar)
+            assert r>g*1.2 and g>b*1.5, ("Orange >=1.2 bar missing",bar,(r,g,b))
+        for bar in (2.12,2.35):
+            r,g,b=arc_color(bar)
+            assert r>g*2.7 and r>b*2.7, (
+                "Red pressure graduation has disappeared",bar,(r,g,b))
+        # Strictly inset band: a 51px radius MUST NOT be a colored
+        # graduation, and the exterior photo's steel rim remains unchanged.
+        def outer_pixel(bar,radius=51):
+            a=math.radians(PRESSURE_START_DEG+PRESSURE_SWEEP_DEG*
+                           bar/PRESSURE_MAX_BAR)
+            x=round(PRESSURE_CENTER_X+radius*math.cos(a))
+            y=round(PRESSURE_CENTER_Y+radius*math.sin(a))
+            return rendered.getpixel((x,y))
+        for bar in (0.6,1.5,2.3):
+            r,g,b=outer_pixel(bar)
+            assert b>r*1.15 and b>g*1.05, (
+                "Pressure colored arc touches metal bezel",bar,(r,g,b))
         assert rendered.getpixel((80,250)) != original.getpixel((80,250))
-        print("PASS: pressure dial 0..2.5bar, 1.2bar orange, centered value")
+        print("PASS: 0..2.5 bar pressure with inset green/orange/red, "
+              "orange at 1.2, RED ending, centered value")
         # The EXISTING pH dial is physically labelled 6.5..8.5, with
         # 7.5 vertically above its centre. Derive tested pixels from that
         # actual semicircle; do not accept a generic green/pH constant.
@@ -680,10 +700,23 @@ def verify(origin: Path, anim: Path) -> None:
         wallpaper=bg.convert("RGB")
         inside=wallpaper.getpixel((723,251))
         assert inside[2]>inside[1]*1.3, ("Meter face remains dark green",inside)
+        # Native picture itself MUST NOT contain ghost 'Volume cumulé'
+        # or any broken rectangle below the old dial.
+        for x in range(697,712,3):
+            for y in range(285,303,3):
+                r,g,b=wallpaper.getpixel((x,y))
+                assert max(r,g,b)<115, (
+                    "Old cumulative m3 title or rectangle remains",x,y,(r,g,b))
+        # One complete circular steel case with its actual live numeric
+        # index; top and bottom have symmetric metal rim pixels.
+        assert wallpaper.getpixel((723,196))[2]>135
+        assert wallpaper.getpixel((723,304))[2]>135
     # Filtration hub is static while the entire blade ring rotates in ONE
     # direction; the old mask radius 21 clipped the outer tips.
-    from build_anim_candidate import FILTER_ROTOR_RADIUS
-    assert FILTER_ROTOR_RADIUS==26
+    from build_anim_candidate import FILTER_ROTOR_RADIUS, FILTER_STEP_DEGREES
+    assert FILTER_ROTOR_RADIUS==26 and FILTER_STEP_DEGREES==6
+    assert 10*FILTER_STEP_DEGREES==60, (
+        "Six-blade fan needs 60-degree seamless period, no 36-degree alias")
     with Image.open(atlas_path) as atlas_png:
         a=atlas_png.convert("RGB")
         motor=[a.crop((phase*60,0,(phase+1)*60,60)) for phase in range(11)]
