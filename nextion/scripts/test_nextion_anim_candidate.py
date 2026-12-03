@@ -7,6 +7,8 @@ from pathlib import Path
 import re
 import tomllib
 
+from PIL import Image
+
 ORIGIN_COMMANDS = {
     "animFiltration": "printh 23 03 60 09 01",
     "animFiltSw": "printh 23 03 60 09 01",
@@ -120,9 +122,40 @@ def verify(origin: Path, anim: Path) -> None:
         assert components[name]["type"] == "text"
         assert components[name]["txt"] == "--"
         assert name in candidate_events["bUpdateGauge.down"]
-    assert 296 <= components["tAnRPM"]["x"] <= 481
-    assert 296 <= components["tAnFlow"]["x"] <= 481
-    assert 493 <= components["tAnPACsp"]["x"] <= 677
+    # Entire rendered text rectangles must fit INSIDE their real background
+    # panels, not just their top-left points. This caught a field-unit
+    # collision and truncated lower borders on the original Anim preview.
+    safe_rectangles = {
+        "tAnRPM": (400, 325, 455, 348),
+        "tAnFlow": (400, 349, 454, 371),
+        "tAnPACsp": (606, 343, 651, 370),
+        "tAnFiltOn": (333, 344, 396, 370),
+        "tAnHeatOn": (533, 344, 598, 370),
+        "tAnIdx": (688, 239, 765, 265),
+        "tAnM3": (690, 283, 764, 306),
+        "tAnPressure": (43, 270, 99, 298),
+        "tpH": (145, 149, 240, 182),
+        "tORP": (572, 150, 664, 182),
+    }
+    for name, (left, top, right, bottom) in safe_rectangles.items():
+        obj = components[name]
+        assert left <= obj["x"] < obj["x"] + obj["w"] <= right, (
+            name, "text extends beyond its horizontal frame", obj)
+        assert top <= obj["y"] < obj["y"] + obj["h"] <= bottom, (
+            name, "text extends beyond its vertical frame", obj)
+    # The Origin t2 is a separate floating "mV" below the native ORP
+    # readout. Anim already includes the mV unit on its dial wallpaper.
+    # Hide the stray original to prevent it bleeding over the pool rim.
+    assert "vis t2,0" in candidate_events["pageHome.load"]
+    assert "vis tORP,0" not in candidate_events["pageHome.load"]
+    # Confirm the bottom borders are restored even beneath live values.
+    with Image.open(anim / "pictures" / (anim_app["pictures"][-2] + ".png")) as bg:
+        assert bg.size == (800, 480)
+        for x in (347, 442, 542, 641):
+            red, green, blue = bg.convert("RGB").getpixel((x, 373))
+            assert green >= 140 and blue >= 160, (
+                x, "control-frame bottom border was erased by a text mask",
+                (red, green, blue))
     # Reading an RPM, flow or setpoint must NEVER toggle a physical relay.
     # Touch is confined to the ON/OFF half of the visual frame.
     for hotspot, value_fields in (
@@ -192,7 +225,8 @@ def verify(origin: Path, anim: Path) -> None:
     print("PASS: UART/UDP touch actions and separate filtration/mode controls")
     print("PASS: live Origin mode values Manuel / Auto / Hiver retained and visible on Anim")
     print("PASS: independent live water-counter index and cumulative m3, no dummy values")
-    print("PASS: live ON/OFF, RPM, flow and PAC setpoint inside control frames")
+    print("PASS: live ON/OFF, RPM, flow and PAC setpoint inside complete frames")
+    print("PASS: strict text bounds, bottom borders and no extra ORP mV")
     print("PASS: Anim-only heater action uses existing safe HomeHeaterToggle 0x11")
 
 
