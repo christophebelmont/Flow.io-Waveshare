@@ -296,54 +296,46 @@ def clean_tank_wallpaper_labels(background: Image.Image) -> None:
 
 
 def remove_water_meter_value_frames(background: Image.Image) -> None:
-    """Draw ONE circular water counter: live index only, no old dark-green LCD.
+    """Smaller 800x480 water meter kept entirely BELOW the pool coping.
 
-    The artist's original plaque includes 'Volume cumulé' inside the image;
-    hiding the HMI widget alone cannot remove it. Clean that entire picture,
-    then reconstruct a round steel meter with a deep-blue face, clean title,
-    and transparent Nextion index field. No dummy index is painted here.
+    The old 112px meter started at y194 and swallowed the beige pool rim.
+    Restore that rim from an adjacent stretch of the SAME artist illustration,
+    erase the baked total and draw a single circular 88px live meter.
     """
     base=background.copy()
     px=background.load()
-    # Entire artist-baked square, old cumulative caption and broken cyan
-    # outline are erased BEFORE redrawing the meter. Keep the inlet pipe left.
-    for y in range(195,330):
-        for x in range(668,784):
-            if x<673 and y<285:
-                continue
+    # Copy the real intact pool edge immediately to the left, per scanline.
+    # No synthetic patch, black tile or rectangular notch on the stone.
+    for y in range(187,221):
+        for x in range(661,786):
+            donor_x=530+round((x-661)*.95)
+            px[x,y]=base.getpixel((donor_x,y))
+    # Clear all oversized meter glass and the unwanted "Volume cumulé".
+    for y in range(221,329):
+        for x in range(663,785):
             px[x,y]=(2,24,49)
     dr=ImageDraw.Draw(background)
-    cx,cy=723,250
-    # True continuous vertical feed above the user-selected valve position.
-    dr.rounded_rectangle((716,296,730,331),radius=4,
+    cx,cy=723,266
+    outer=44
+    # True connected water-pipe feed, not floating/misaligned artwork.
+    dr.rounded_rectangle((650,cy-6,cx-outer+5,cy+6),radius=4,
+                         fill=(54,105,143),outline=(172,210,229),width=2)
+    dr.line((652,cy-3,cx-outer+3,cy-3),fill=(34,71,107),width=2)
+    dr.rounded_rectangle((cx-7,cy+outer-2,cx+7,332),radius=4,
                          fill=(66,126,153),outline=(183,213,231),width=2)
-    dr.line((719,302,719,329),fill=(43,83,110),width=2)
-    # Fully circular metallic case, not a cut-off ring with a rectangle.
-    for r in range(56,45,-1):
-        if r>=54:
-            color=(75+2*(56-r),133+2*(56-r),177+2*(56-r))
-        elif r>=51:
-            color=(185+(54-r)*8,211+(54-r)*6,231+(54-r)*5)
-        elif r>=49:
-            color=(78,123,159)
-        else:
-            color=(10,56,94)
-        dr.ellipse((cx-r,cy-r,cx+r,cy+r),fill=color)
-    # All one curved navy dial; no green segment and no LCD plaque.
-    for r in range(46,-1,-1):
-        t=r/46
-        color=(round(6+3*(1-t)),round(31+13*(1-t)),
-               round(66+23*(1-t)))
-        dr.ellipse((cx-r,cy-r,cx+r,cy+r),fill=color)
-    dr.ellipse((cx-47,cy-47,cx+47,cy+47),outline=(160,204,226),width=1)
-    # Rebuild these two native French title lines; the original black
-    # printed lettering was erased together with the original green plate.
-    dr.text((cx,222),"Compteur",font=font(10),fill=(219,245,255),
+    dr.line((cx-4,cy+outer,cx-4,331),fill=(43,83,110),width=2)
+    # Thin beveled cyan ring, echoing the existing pH and ORP instruments.
+    dr.ellipse((cx-outer,cy-outer,cx+outer,cy+outer),
+               fill=(50,103,143),outline=(35,205,245),width=2)
+    dr.ellipse((cx-outer+3,cy-outer+3,cx+outer-3,cy+outer-3),
+               fill=(7,39,75),outline=(190,229,242),width=2)
+    dr.ellipse((cx-outer+7,cy-outer+7,cx+outer-7,cy+outer-7),
+               fill=(3,29,60),outline=(32,113,168),width=1)
+    dr.text((cx,243),"Compteur",font=font(10),fill=(223,245,255),
             anchor="mm")
-    dr.text((cx,234),"à eau",font=font(9),fill=(219,245,255),
+    dr.text((cx,254),"à eau",font=font(9),fill=(223,245,255),
             anchor="mm")
-    # Guide line below the numeric row only, never a boxed/cartouched area.
-    dr.line((691,265,755,265),fill=(33,96,134),width=1)
+    dr.line((cx-27,289,cx+27,289),fill=(35,103,153),width=1)
 
 
 def draw_filling_valve(background: Image.Image, open_state: bool) -> Image.Image:
@@ -957,7 +949,7 @@ def replace_geometry(path: Path, picture: str) -> None:
                 f'{alignment}txt_maxl = 24\n')
 
     for name,x,y,w,h,f in (
-        ("tAnIdx", 691, 241, 72, 22, "SegoeUI_16"),
+        ("tAnIdx", 692, 268, 62, 20, "SegoeUI_16"),
         ("tAnPressure", 39, 285, 53, 18, "SegoeUI_16"),
         ("tAnPHLevel", 139, 340, 49, 22, "SegoeUI_16"),
         ("tAnORLevel", 222, 340, 50, 22, "SegoeUI_16"),
