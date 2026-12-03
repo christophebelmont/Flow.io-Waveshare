@@ -2721,6 +2721,16 @@ bool HMIModule::executeHmiCommand_(HmiCommandId command, uint8_t value)
         case HmiCommandId::HomeWinterModeSelect:
             return executePoolOperatingMode_(PoolOperatingMode::Winter);
 
+        case HmiCommandId::HomeFillingToggle:
+            // Toggle from the ACTUAL physical device state; do not infer a
+            // successful transition from the Nextion touch action. The existing
+            // PoolLogic command applies operating-mode and equipment safety.
+            if (!readPoolDeviceActualOn_(fillingDeviceSlot_, current)) {
+                setHomeErrorMessage_("ReadStateFailed", true);
+                return false;
+            }
+            return executeCommandBool_("poollogic.fill_pump.write", !current);
+
         case HmiCommandId::HomeHeaterToggle:
             if (!readPoolDeviceActualOn_(heaterDeviceSlot_, current)) {
                 setHomeErrorMessage_("ReadStateFailed", true);
