@@ -209,7 +209,7 @@ def replace_geometry(path: Path, picture: str) -> None:
 
 def gauge_code(field: str, prev: str, name: str, x: int, y: int,
                bg: str) -> str:
-    cx, cy = x + 108, y + 110
+    cx, cy = x + 80, y + 110
     lines = [
         f"  if({field}.val!={prev}.val)",
         "  {",
@@ -229,8 +229,8 @@ def gauge_code(field: str, prev: str, name: str, x: int, y: int,
     ]
     for i in range(21):
         theta = math.pi + i * math.pi / 20
-        px = round(cx + 70 * math.cos(theta))
-        py = round(cy + 70 * math.sin(theta))
+        px = round(cx + 66 * math.cos(theta))
+        py = round(cy + 66 * math.sin(theta))
         lines += [f"    if(sys2=={i})", "    {",
                   f"      line {cx},{cy},{px},{py},63488",
                   f"      line {cx+1},{cy-1},{px+1},{py-1},65535",
@@ -259,17 +259,19 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
         "btRobot", "btLight", "btFill", "btAlarms", "bMenu", "btWaterTemp",
         "btFiltAuto", "btElectro", "t11", "t12", "t14", "t15", "t16",
         "t0", "t3", "t4", "t6", "t7", "t8", "t9", "t10", "t17", "t18", "tAlerts",
+        "tRegulation", "tTraitement", "tIconWT", "t1",
     )
     # We keep all Original native IDs, event handlers, state and page variables.
     pre = "".join(f"  vis {name},0\n" for name in hide)
-    pre += "  vaAnimPHPrev.val=-1\n  vaAnimORPPrev.val=-1\n"
+    pre += "  vaAnimPHPrev.val=-1\n  vaAnimORPPrev.val=-1\n  tmAnimFan.en=0\n"
     s = s.replace("\non pageHome.loadend:", pre + "\non pageHome.loadend:", 1)
     # The *actual* HMI picture is permanent page backing. Live sprite frames
     # are painted above it at page entry and on the two native tick pathways.
     intro = (
         f"  xpic {PUMP_CORE_X},{PUMP_CORE_Y},60,60,0,0,@pic({animation})\n"
-        f"  xpic 90,305,78,75,0,80,@pic({animation})\n"
-        f"  xpic 632,305,78,75,390,80,@pic({animation})\n"
+        f"  xpic 165,214,46,62,0,80,@pic({animation})\n"
+        f"  xpic 239,214,46,62,230,80,@pic({animation})\n"
+        f"  xpic {PAC_FAN_X},{PAC_FAN_Y},68,68,0,152,@pic({animation})\n"
     )
     s = s.replace("on pageHome.loadend:\n",
                   "on pageHome.loadend:\n" + intro, 1)
@@ -291,7 +293,16 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
     marker = "    tmPropeller.en=sys1\n"
     if marker not in s:
         raise RuntimeError("filtration state marker missing in Origin HMI")
-    s = s.replace(marker, marker + needle_off, 1)
+    motor_state = (
+        "    if(sys1==1)\n"
+        "    {\n"
+        '      tAnFiltOn.txt="ON"\n'
+        "    }else\n"
+        "    {\n"
+        '      tAnFiltOn.txt="OFF"\n'
+        "    }\n"
+    )
+    s = s.replace(marker, marker + needle_off + motor_state, 1)
     # The Origin RSSI xpic slot (x430) overwrites the new date on Anim.
     # Redirect both the restore and live RSSI sprite to the new header slot.
     original_rssi = (
@@ -305,6 +316,24 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
     if original_rssi not in s:
         raise RuntimeError("Origin Wi-Fi refresh commands differ; reconcile HMI")
     s = s.replace(original_rssi, anim_rssi, 1)
+    # Heating follows bit 11 from the actual PoolLogic runtime state.
+    heater_state = (
+        "    sys1=globals.vaStates.val/2048\n"
+        "    sys1%=2\n"
+        "    tmAnimFan.en=sys1\n"
+        "    if(sys1==1)\n"
+        "    {\n"
+        '      tAnHeatOn.txt="ON"\n'
+        "    }else\n"
+        "    {\n"
+        '      tAnHeatOn.txt="OFF"\n'
+        f"      xpic {PAC_FAN_X},{PAC_FAN_Y},68,68,0,152,@pic({animation})\n"
+        "    }\n"
+    )
+    heater_marker = "    btFill.val=sys1\n"
+    if heater_marker not in s:
+        raise RuntimeError("Origin fill state marker changed")
+    s = s.replace(heater_marker, heater_marker + heater_state, 1)
     gauges = (
         gauge_code("vapHPercent", "vaAnimPHPrev", "tpH", *GAUGES[0][1:], background)
         + gauge_code("vaOrpPercent", "vaAnimORPPrev", "tORP", *GAUGES[1][1:], background)
@@ -318,6 +347,12 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
     water_meter = (
         "  tAnIdx.txt=globals.vaAnIdx.txt\n"
         "  tAnM3.txt=globals.vaAnM3.txt\n"
+        "  tAnPressure.txt=globals.vaAnPrBar.txt\n"
+        "  tAnPHLevel.txt=globals.vaAnPHpc.txt\n"
+        "  tAnORLevel.txt=globals.vaAnORpc.txt\n"
+        "  tAnRPM.txt=globals.vaAnRPM.txt\n"
+        "  tAnFlow.txt=globals.vaAnFlow.txt\n"
+        "  tAnPACsp.txt=globals.vaAnPACsp.txt\n"
     )
     s = re.sub(pattern, lambda m: m.group(1) + m.group(2).rstrip("\n") +
                "\n" + water_meter + gauges + "\n", s, count=1)
@@ -325,6 +360,10 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
     dose = (
         "on animFiltration.down:\n"
         "  printh 23 03 60 09 01\n\n"
+        "on animFiltrationSwitch.down:\n"
+        "  printh 23 03 60 09 01\n\n"
+        "on animChauffage.down:\n"
+        "  printh 23 03 60 11 01\n\n"
         "on animPH.down:\n"
         "  printh 23 03 60 07 01\n\n"
         "on animTraitement.down:\n"
@@ -351,8 +390,8 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
         "    sys0=vaDoseFrmAn.val\n"
         "    sys0+=1\n"
         "  }\n"
-        "  sys0*=78\n"
-        f"  xpic 90,305,78,75,sys0,80,@pic({animation})\n"
+        "  sys0*=46\n"
+        f"  xpic 165,214,46,62,sys0,80,@pic({animation})\n"
         "  sys1=globals.vaStates.val/4\n"
         "  sys1%=2\n"
         "  sys0=0\n"
@@ -361,13 +400,19 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
         "    sys0=vaDoseFrmAn.val\n"
         "    sys0+=1\n"
         "  }\n"
-        "  sys0*=78\n"
-        "  sys0+=390\n"
-        f"  xpic 632,305,78,75,sys0,80,@pic({animation})\n"
+        "  sys0*=46\n"
+        "  sys0+=230\n"
+        f"  xpic 239,214,46,62,sys0,80,@pic({animation})\n"
     )
-    # Heating is a visible *status* placeholder: Origin's btFill.down does
-    # not implement heating, so do not invent a serial action.
-    s = s.rstrip() + "\n\n" + dose
+    fan = (
+        "on tmAnimFan.timer:\n"
+        "  vaFanFrmAn.val+=1\n"
+        "  vaFanFrmAn.val%=8\n"
+        "  sys0=vaFanFrmAn.val\n"
+        "  sys0*=68\n"
+        f"  xpic {PAC_FAN_X},{PAC_FAN_Y},68,68,sys0,152,@pic({animation})\n"
+    )
+    s = s.rstrip() + "\n\n" + dose + "\n" + fan
     path.write_text(s, encoding="utf-8")
 
 
