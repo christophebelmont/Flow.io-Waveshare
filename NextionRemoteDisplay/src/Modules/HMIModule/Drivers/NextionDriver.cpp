@@ -5,6 +5,7 @@
 
 #include "Modules/HMIModule/Drivers/NextionDriver.h"
 #include "../../../../../shared/hmi/NextionFirmwareUpdateOverlay.h"
+#include "../../../../../shared/hmi/NextionHomeSkin.h"
 #include "Modules/HMIModule/Drivers/NextionDisplayIdentity.h"
 
 #include <stdarg.h>
@@ -153,6 +154,9 @@ bool NextionDriver::begin()
     lastRenderMs_ = 0;
     sleeping_ = false;
     firmwareUpdateScreenActive_ = false;
+    dualHomeAvailable_ = false;
+    preferredHomeAnim_ = false;
+    activeHomeAnim_ = false;
     firmwareUpdateRestorePage_ = cfg_.homePageId;
     customFrameActive_ = false;
     customExpectedLen_ = 0;
@@ -169,6 +173,14 @@ bool NextionDriver::begin()
     (void)refreshSleepState();
     (void)detectDisplayIdentity();
     (void)detectDisplayVersion();
+    // Flow.io alone selects the skin using the existing UDP HomeStateBits.
+    // Probe the marker before attempting pageHomeAnim: old TFTs stay Origin.
+    uint32_t dualHomeMarker = 0U;
+    const bool markerRead = versionDetected_ &&
+        strcmp(displayVersion_, "7.0.0") == 0 &&
+        readNumber_(NextionHomeSkin::DualHomeProbe, dualHomeMarker, 140U);
+    dualHomeAvailable_ = NextionHomeSkin::supportsDualHome(
+        displayVersion_, markerRead, dualHomeMarker);
     // ESP32 OTA leaves the independent Nextion running, including any
     // pixel-only black update overlay. A page reload after ESP32 reboot
     // is required to recover all of the existing HMI components.
@@ -183,7 +195,9 @@ bool NextionDriver::requestHomePage()
 {
     if (!started_ || !cfg_.serial || firmwareUpdateScreenActive_) return false;
     if (sleeping_ && !wakeFromSleep()) return false;
-    if (!sendCmd_("page pageHome")) return false;
+    const bool animate = NextionHomeSkin::selectAnim(dualHomeAvailable_, preferredHomeAnim_);
+    if (!sendCmd_(NextionHomeSkin::pageCommand(dualHomeAvailable_, preferredHomeAnim_))) return false;
+    activeHomeAnim_ = animate;
     currentPageKnown_ = false;
     pageReady_ = false;
     return true;
@@ -528,6 +542,12 @@ bool NextionDriver::publishHomeStateBits(uint32_t stateBits)
     if (!sendNum_(NextionObject::StateBits, stateBits)) return false;
     homeStateBits_ = stateBits;
     homeStateKnown_ = true;
+    // This is the choice sent by Flow.io; no local RemoteDisplay skin setting.
+    preferredHomeAnim_ = NextionHomeSkin::wantsAnim(stateBits);
+    if (!firmwareUpdateScreenActive_ && currentPageKnown_ && isHomePageId_(currentPage_) &&
+        NextionHomeSkin::needsSwitch(dualHomeAvailable_, preferredHomeAnim_, activeHomeAnim_)) {
+        return requestHomePage();
+    }
     return true;
 }
 
@@ -864,12 +884,13 @@ bool NextionDriver::restartDisplay()
 // NOT their physical Nextion page numbers. Select stable symbolic names.
 bool NextionDriver::restoreSavedPage_(uint8_t logicalPageId)
 {
-    if (isHomePageId_(logicalPageId)) return sendCmd_("page pageHome");
+    if (isHomePageId_(logicalPageId)) return sendCmd_(
+        NextionHomeSkin::pageCommand(dualHomeAvailable_, preferredHomeAnim_));
     if (isConfigPageId_(logicalPageId)) return sendCmd_("page pageCfgMenu");
     if (isAlarmPageId_(logicalPageId)) return sendCmd_("page pageAlarms");
     // A keyboard/other transient screen cannot be reconstructed from its
     // virtual ID; Home is a safe and supported recovery destination.
-    return sendCmd_("page pageHome");
+    return sendCmd_(NextionHomeSkin::pageCommand(dualHomeAvailable_, preferredHomeAnim_));
 }
 
 bool NextionDriver::showFirmwareUpdateScreen(bool remoteDisplay)
@@ -1392,6 +1413,7 @@ bool NextionDriver::parseCustomFrame_(const uint8_t* frame, uint8_t len, HmiEven
                     out.command = HmiCommandId::HomeHeaterToggle;
                     return true;
                 case HOME_ACTION_ANIM_CAPABILITIES:
+                    activeHomeAnim_ = (out.value == 1U);
                     out.command = HmiCommandId::HomeAnimCapabilities;
                     return true;
                 case HOME_ACTION_DISPLAY_WIFI_FACTORY_RESET:
@@ -1415,6 +1437,11 @@ bool NextionDriver::handlePageId_(uint8_t pageId, bool emitEvents, HmiEvent& out
     currentPageKnown_ = true;
     currentPage_ = pageId;
     pageReady_ = isMenuPageId_(pageId);
+    // Existing footer/menu Home actions land on Origin. The next
+    // authoritative Flow.io state packet restores Anim when selected.
+    if (isHomePageId_(pageId) && wasKnown && !isHomePageId_(prevPage)) {
+        activeHomeAnim_ = false;
+    }
 
     if (!emitEvents) return false;
     const bool pageChanged = (!wasKnown || prevPage != pageId);

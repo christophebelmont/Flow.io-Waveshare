@@ -5,6 +5,7 @@
 
 #include "Modules/HMIModule/Drivers/NextionDriver.h"
 #include "../../../../shared/hmi/NextionFirmwareUpdateOverlay.h"
+#include "../../../../shared/hmi/NextionHomeSkin.h"
 #include "Modules/HMIModule/Drivers/NextionDisplayIdentity.h"
 
 #include <stdarg.h>
@@ -169,10 +170,11 @@ bool NextionDriver::begin()
     // Page 10 exists ONLY in the combined Origin + Anim HMI. Check a native
     // global marker before ever navigating to it; older 7.0.0 TFTs remain safe.
     uint32_t dualHomeMarker = 0U;
-    dualHomeAvailable_ = versionDetected_ &&
+    const bool markerRead = versionDetected_ &&
         strcmp(displayVersion_, "7.0.0") == 0 &&
-        readNumber_("globals.vaDualHome.val", dualHomeMarker, 140U) &&
-        dualHomeMarker == 1U;
+        readNumber_(NextionHomeSkin::DualHomeProbe, dualHomeMarker, 140U);
+    dualHomeAvailable_ = NextionHomeSkin::supportsDualHome(
+        displayVersion_, markerRead, dualHomeMarker);
     // ESP32 OTA leaves the independent Nextion running, including any
     // pixel-only black update overlay. A page reload after ESP32 reboot
     // is required to recover all of the existing HMI components.
@@ -187,8 +189,8 @@ bool NextionDriver::requestHomePage()
 {
     if (!started_ || !cfg_.serial || firmwareUpdateScreenActive_) return false;
     if (sleeping_ && !wakeFromSleep()) return false;
-    const bool animate = dualHomeAvailable_ && preferredHomeAnim_;
-    if (!sendCmd_(animate ? "page pageHomeAnim" : "page pageHome")) return false;
+    const bool animate = NextionHomeSkin::selectAnim(dualHomeAvailable_, preferredHomeAnim_);
+    if (!sendCmd_(NextionHomeSkin::pageCommand(dualHomeAvailable_, preferredHomeAnim_))) return false;
     activeHomeAnim_ = animate;
     // Force pageHome's real load event to be observed, even if a stale
     // native page-0 report previously described the technical globals page.
@@ -442,10 +444,10 @@ bool NextionDriver::publishHomeStateBits(uint32_t stateBits)
     if (sleeping_) return false;
     // Existing 32-bit home-state packet carries skin choice through UART
     // or RemoteDisplay UDP without changing the paired wire protocol.
-    preferredHomeAnim_ = (stateBits & (1UL << HMI_HOME_STATE_ANIM_SKIN)) != 0U;
+    preferredHomeAnim_ = NextionHomeSkin::wantsAnim(stateBits);
     if (!sendNum_(NextionObject::StateBits, stateBits)) return false;
-    if (dualHomeAvailable_ && currentPageKnown_ && isHomePageId_(currentPage_) &&
-        preferredHomeAnim_ != activeHomeAnim_) {
+    if (currentPageKnown_ && isHomePageId_(currentPage_) &&
+        NextionHomeSkin::needsSwitch(dualHomeAvailable_, preferredHomeAnim_, activeHomeAnim_)) {
         // Never redirect from Config, Alarms or during an OTA screen.
         return requestHomePage();
     }
@@ -741,12 +743,12 @@ bool NextionDriver::refreshSleepState(uint16_t timeoutMs)
 bool NextionDriver::restoreSavedPage_(uint8_t logicalPageId)
 {
     if (isHomePageId_(logicalPageId)) return sendCmd_(
-        dualHomeAvailable_ && preferredHomeAnim_ ? "page pageHomeAnim" : "page pageHome");
+        NextionHomeSkin::pageCommand(dualHomeAvailable_, preferredHomeAnim_));
     if (isConfigPageId_(logicalPageId)) return sendCmd_("page pageCfgMenu");
     if (isAlarmPageId_(logicalPageId)) return sendCmd_("page pageAlarms");
     // A keyboard/other transient screen cannot be reconstructed from its
     // virtual ID; Home is a safe and supported recovery destination.
-    return sendCmd_("page pageHome");
+    return sendCmd_(NextionHomeSkin::pageCommand(dualHomeAvailable_, preferredHomeAnim_));
 }
 
 bool NextionDriver::showFirmwareUpdateScreen(bool remoteDisplay)

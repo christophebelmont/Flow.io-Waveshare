@@ -108,6 +108,9 @@ private:
     uint32_t lastRenderMs_ = 0;
     bool sleeping_ = false;
     bool firmwareUpdateScreenActive_ = false;
+    bool dualHomeAvailable_ = false;
+    bool preferredHomeAnim_ = false;
+    bool activeHomeAnim_ = false;
     uint8_t firmwareUpdateRestorePage_ = 0U;
     const char* uploadFailure_ = "tft_uart_not_started";
     uint32_t lastUploadCommandBaud_ = 0U;
