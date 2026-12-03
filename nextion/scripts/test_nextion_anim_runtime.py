@@ -171,6 +171,69 @@ def main() -> None:
             "opaque water-temperature plate persists in live rendering",
             bright_water,len(water_colors))
         report["synthetic_fields_verified"] = len(expected)
+        # Months that previously rendered missing or broken glyphs must be
+        # visible with the real converted ISO-8859-15 Nextion font.
+        # Test all significant lengths and accents, not only December.
+        from nxwright.project.zi_font import decode_font
+        native_date = decode_font((args.source / "fonts/AnimFrench16.zi").read_bytes())
+        assert native_date.encoding == "iso-8859-15"
+        for month, filename in (
+            ("Septembre", "11-long-month-septembre"),
+            ("Février", "12-accent-february"),
+            ("Août", "13-accent-august"),
+        ):
+            stamp = "03 " + month
+            glyphs = native_date.characters_of(stamp.encode("iso-8859-15"))
+            assert not native_date.lacking(stamp.encode("iso-8859-15")), month
+            assert sum(g.advance for g in glyphs) < 154, (
+                "month cannot fit inside the centered 160px date field", month)
+            sim.send(f'globals.vaMonthText.txt="{month}"')
+            sim.send("click bDateTime,1")
+            assert sim.values(["tDate.txt"])["tDate.txt"] == stamp
+            screenshot(filename)
+        report["accented_months_tested"] = 4
+
+        # Alarm state is independent of every equipment bit, and must visibly
+        # switch the *whole* native footer tile green -> red -> green.
+        sim.send("globals.vaAlarms.val=0")
+        sim.send("click bUpdateBt,1")
+        alarm_ok = screenshot("14-alarms-clear-green")
+        sim.send("globals.vaAlarms.val=1")
+        sim.send("click bUpdateBt,1")
+        alarm_active = screenshot("15-alarms-active-red")
+        report["alarm-green-red-pixels"] = pixels_changed(
+            alarm_ok, alarm_active, (220,382,400,448))
+        assert report["alarm-green-red-pixels"] > 600, (
+            "alarm color does not follow the real alarm bitfield", report)
+        assert pixels_changed(alarm_ok, alarm_active, LIGHT) == 0, (
+            "changing alarms also repainted unrelated lighting")
+        sim.send("globals.vaAlarms.val=0")
+        sim.send("click bUpdateBt,1")
+        alarm_back = screenshot("16-alarms-restored-green")
+        assert pixels_changed(alarm_ok, alarm_back, (220,382,400,448)) == 0, (
+            "alarm green state does not restore when alarms clear")
+
+        # Injection is controlled independently by Flow.io state bits 1/2.
+        # Give each transition one timer tick to settle its previously drawn
+        # sprite, then require one rotor to move while the other stays put.
+        state(2, "17-ph-injection-only")
+        sim.wait(200)
+        ph_before = screenshot("18-ph-timer-settled")
+        sim.wait(200)
+        ph_after = screenshot("19-ph-timer-next")
+        report["ph-only-motion"] = pixels_changed(ph_before, ph_after, DOSER_PH)
+        report["orp-while-ph-only-motion"] = pixels_changed(ph_before, ph_after, DOSER_OR)
+        assert report["ph-only-motion"] > 40, report
+        assert report["orp-while-ph-only-motion"] == 0, report
+        state(4, "20-orp-injection-only")
+        sim.wait(200)
+        orp_before = screenshot("21-orp-timer-settled")
+        sim.wait(200)
+        orp_after = screenshot("22-orp-timer-next")
+        report["orp-only-motion"] = pixels_changed(orp_before, orp_after, DOSER_OR)
+        report["ph-while-orp-only-motion"] = pixels_changed(orp_before, orp_after, DOSER_PH)
+        assert report["orp-only-motion"] > 40, report
+        assert report["ph-while-orp-only-motion"] == 0, report
         (args.out / "runtime-report.json").write_text(
             json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         print("PASS: genuine nxwright runtime simulation, ON/OFF frames, "
