@@ -362,14 +362,12 @@ def replace_geometry(path: Path, picture: str) -> None:
     for name,x,y,w,h,f in (
         ("tAnIdx", 691, 241, 72, 22, "SegoeUI_16"),
         ("tAnM3", 693, 285, 68, 20, "SegoeUI_16"),
-        ("tAnPressure", 45, 272, 52, 23, "SegoeUI_16"),
+        ("tAnPressure", 42, 274, 53, 19, "SegoeUI_16"),
         ("tAnPHLevel", 143, 339, 29, 21, "SegoeUI_16"),
         ("tAnORLevel", 229, 339, 27, 21, "SegoeUI_16"),
-        ("tAnRPM", 403, 326, 50, 20, "SegoeUI_16"),
-        ("tAnFlow", 403, 350, 48, 20, "SegoeUI_16"),
-        ("tAnPACsp", 609, 345, 40, 22, "SegoeUI_16"),
-        ("tAnFiltOn", 338, 346, 57, 22, "SegoeUI_16"),
-        ("tAnHeatOn", 537, 346, 58, 22, "SegoeUI_16"),
+        ("tAnRPM", 396, 328, 71, 18, "SegoeUI_16"),
+        ("tAnFlow", 396, 351, 71, 18, "SegoeUI_16"),
+        ("tAnPACsp", 555, 343, 78, 20, "SegoeUI_16"),
         # Small high-contrast live ON/OFF flags in the corner of each footer
         # action. These do not replace the real button label or touch hotspot.
         ("tAnLight", 161, 386, 49, 19, "SegoeUI_16"),
@@ -382,23 +380,21 @@ def replace_geometry(path: Path, picture: str) -> None:
     modified.extend([
         '[[component]]\nname = "tmAnimDose"\ntype = "timer"\ntim = 300\n',
         '[[component]]\nname = "tmAnimFan"\ntype = "timer"\ntim = 120\n',
+        '[[component]]\nname = "tmAnimAct"\ntype = "timer"\ntim = 150\n',
+        '[[component]]\nname = "vaActFrameAn"\ntype = "variable"\n',
         '[[component]]\nname = "vaFanFrmAn"\ntype = "variable"\n',
         '[[component]]\nname = "vaDoseFrmAn"\ntype = "variable"\n',
         '[[component]]\nname = "vaAnimPHPrev"\ntype = "variable"\nval = -1\n',
         '[[component]]\nname = "vaAnimORPPrev"\ntype = "variable"\nval = -1\n',
         '[[component]]\nname = "vaAnAlarmPrev"\ntype = "variable"\nval = -1\n',
     ])
-    # Hotspots LAST in the page object stack: values never steal touches.
-    # Filtration/PAC measurements live inside their ON/OFF frames.
+    # Only the four 32x32 power symbols are touchable; the passive LCDs
+    # beneath PAC and filtration are never a redundant ON/OFF trigger.
     touch = [
-        ("animFiltration", (367, 227, 70, 87)),
-        ("animFiltSw", (321, 342, 72, 32)),
-        ("animChauffage", (503, 339, 93, 35)),
-        # The visible green PAC power symbol is ABOVE the Chauffage cartouche.
-        # Both regions trigger the same safe command; never cover the consigne.
-        ("animPACpower", (599, 274, 49, 48)),
-        ("animPH", (165, 214, 46, 62)),
-        ("animTraitement", (239, 214, 46, 62)),
+        ("animFiltration", (440, 275, 32, 32)),
+        ("animPACpower", (608, 275, 32, 32)),
+        ("animPH", (174, 277, 32, 32)),
+        ("animTraitement", (246, 277, 32, 32)),
         ("animMode", (347, 168, 104, 29)),
         ("animEclairage", (16, 382, 197, 66)),
         ("animAlertes", (220, 382, 180, 66)),
