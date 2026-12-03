@@ -19,3 +19,19 @@ Verified SHAs are checked by the GitHub Actions workflow before commit.
 The official `nextion/releases/7.0.0/` HMI and binaries remain the
 untouched Christophe Origin release. Do not copy test candidates
 into the OTA manifest until the user validates the physical screens.
+
+## Active candidate export for this dedicated branch
+
+The tracked `ACTIVE.json` deliberately enables SHA-pinned Origin+Anim
+5-inch and 7-inch TFTs as the source for `binary/` and the local OTA
+`manifest.json`. The 3.5-inch TFT remains the official release. Both
+`pio run -e Flowio-waveshare-esp32-s3` and `pio run -e nextion -t manifest`
+use the same source-selection module; a compiled Origin-only 5/7 image
+must not silently overwrite the candidate in `binary/`.
+
+This does not replace the authoritative HMI in `nextion/releases/7.0.0/`
+or change `dev`. Removing `ACTIVE.json` is an explicit opt-out. A
+missing/wrong-model/corrupted candidate while ACTIVE is present **fails
+the build** rather than falling back to Origin. Automated regression
+tests compare SHA-256, Nextion model IDs, the preserved 3.5-inch release,
+and the live OTA manifest after repeated builds.

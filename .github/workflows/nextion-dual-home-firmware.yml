@@ -15,6 +15,12 @@ on:
       - "data/webinterface/app.js"
       - "scripts/tests/test_hmi_web_sondes_nextion_token.py"
       - "nextion/scripts/build_dual_home_candidate.py"
+      - "nextion/scripts/nextion_tft_selection.py"
+      - "nextion/scripts/refresh_nextion_manifest.py"
+      - "nextion/scripts/hmi_reference.py"
+      - "scripts/export_binaries.py"
+      - "scripts/tests/test_nextion_candidate_export.py"
+      - "nextion/candidates/dual-home-7.0.0/ACTIVE.json"
       - ".github/workflows/nextion-dual-home-firmware.yml"
   workflow_dispatch:
 
@@ -34,6 +40,7 @@ jobs:
         run: |
           python scripts/tests/test_shared_hmi_contract.py
           python scripts/tests/test_nextion_home_skin_shared.py
+          python scripts/tests/test_nextion_candidate_export.py
           python scripts/tests/test_hmi_web_sondes_nextion_token.py
           python scripts/tests/test_hmi_boot_autodetect.py
           python scripts/tests/test_platformio_build_matrix.py
@@ -48,7 +55,20 @@ jobs:
           PY
       - name: Install PlatformIO with pinned pioarduino Core
         run: python -m pip install 'pioarduino==6.2.0'
+      - name: Test Nextion manifest-only export and candidate SHA consistency
+        run: |
+          pio run -e nextion -t manifest
+          python scripts/tests/test_nextion_candidate_export.py --check-live
       - name: Compile RemoteDisplay with shared Nextion home-skin driver
-        run: pio run -e NextionRemoteDisplay
+        run: |
+          pio run -e NextionRemoteDisplay
+          python scripts/tests/test_nextion_candidate_export.py --check-live
       - name: Compile Flow.io S3 with persistent skin setting
-        run: pio run -e Flowio-waveshare-esp32-s3
+        run: |
+          pio run -e Flowio-waveshare-esp32-s3
+          python scripts/tests/test_nextion_candidate_export.py --check-live
+          python scripts/verify_release_manifests.py --scope all --local
+      - name: Re-export manifest after both firmware builds (no TFT downgrade)
+        run: |
+          pio run -e nextion -t manifest
+          python scripts/tests/test_nextion_candidate_export.py --check-live

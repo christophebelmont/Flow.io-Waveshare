@@ -34,6 +34,7 @@ from typing import Optional
 import auto_nextion_sync as tracking
 import build_nextion_800x480 as large
 import run_nextion as legacy
+from nextion_tft_selection import active_candidate_sources
 
 ROOT = Path(__file__).resolve().parents[2]
 VERSION = tracking.VERSION
@@ -274,12 +275,20 @@ def _commit_success(candidates: dict[str, Candidate], folder: Path) -> None:
 
         # The user-approved HMI remains unchanged on normal compile. The
         # compiled TFTs are always derived from its native extracted pictures.
+        # On the dedicated Anim branch the official 5/7 Origin releases are
+        # protected: use the SHA-pinned candidate instead of publishing these
+        # separately compiled old-Home TFTs into nextion/releases/7.0.0.
+        active_large = active_candidate_sources(ROOT, VERSION)
         small = candidates[SMALL]
         for model, source in (
             (SMALL, small.tft),
             (BIG, large.output_dir(VERSION) / _asset_name(BIG, "tft")),
             (ALL_TFT[2], large.output_dir(VERSION) / _asset_name(ALL_TFT[2], "tft")),
         ):
+            if model in active_large:
+                print(f"[NEXTION HMI] {model}: preserve official Origin release; "
+                      "dual-Home candidate is active", flush=True)
+                continue
             legacy.publish_file(source, legacy.RELEASE / _asset_name(model, "tft"))
 
         for model, candidate in candidates.items():

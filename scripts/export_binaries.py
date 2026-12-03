@@ -15,6 +15,11 @@ if scripts_dir not in sys.path:
 
 from version_utils import normalize_config_string
 
+# Export and manifest-only workflows share a single, SHA-pinned candidate
+# selection. No branch-name heuristic: opt-in is the tracked ACTIVE.json.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "nextion" / "scripts"))
+from nextion_tft_selection import active_candidate_sources
+
 Import("env")
 
 
@@ -595,7 +600,19 @@ def _export_nextion_release(*, manifest_destination=None):
             if not 4096 <= src.stat().st_size <= 6 * 1024 * 1024:
                 raise RuntimeError(f"Nextion 7.0.0 TFT invalid/too large: {src.name}")
 
-    for src in tft_files:
+    # On the dedicated skin branch, the checked-in candidate is the OTA
+    # source for both 800x480 models. Keep the 3.5-inch official release.
+    # Check BOTH candidate files and their HMI before changing binary/.
+    active_sources = active_candidate_sources(_project_dir(), version)
+    selected_files = [
+        active_sources.get(_parse_nextion_filename(src.name)["display_compatibility"], src)
+        for src in tft_files
+    ]
+    if active_sources:
+        print("[export_binaries] TEST dual-Home Origin+Anim selected for 5/7-inch; "
+              "3.5-inch remains official", flush=True)
+
+    for src in selected_files:
         parsed = _parse_nextion_filename(src.name)
         if parsed["version"] != version:
             raise RuntimeError(
@@ -627,6 +644,9 @@ def _ensure_missing_nextion_tfts():
     """
     version = _resolve_define_version("TFT_FIRMW")
     release = _project_dir() / "nextion" / "releases" / version
+    # Fail closed even when a previous binary exists; validate the opt-in
+    # candidates so this fallback helper cannot mask a broken candidate.
+    active_sources = active_candidate_sources(_project_dir(), version)
     binary = _binary_dir()
     required_models = ("NX4832K035_011", "NX8048P050_011", "NX8048P070_011")
     missing = []
@@ -642,7 +662,7 @@ def _ensure_missing_nextion_tfts():
     # Reuse existing validation for TFT model IDs and size, but do not replace
     # a local nxwright-generated image already present in binary/.
     for name in missing:
-        src = release / name
+        src = active_sources.get(_parse_nextion_filename(name)["display_compatibility"], release / name)
         if not src.is_file() or not 4096 <= src.stat().st_size <= 6 * 1024 * 1024:
             raise RuntimeError(f"[export_binaries] missing or invalid TFT release: {name}")
         tmp = (binary / name).with_suffix(".tft.nextion-tmp")
