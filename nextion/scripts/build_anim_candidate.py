@@ -468,7 +468,8 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
     pre = "".join(f"  vis {name},0\n" for name in hide)
     pre += ("  vaAnimPHPrev.val=-1\n  vaAnimORPPrev.val=-1\n"
             "  vaAnAlarmPrev.val=-1\n  vis tErrorMessage,0\n"
-            "  tmAnimFan.en=0\n  vaFanFrmAn.val=0\n")
+            "  tmAnimFan.en=0\n  vaFanFrmAn.val=0\n"
+            "  tmAnimAct.en=0\n  vaActFrameAn.val=0\n")
     s = s.replace("\non pageHome.loadend:", pre + "\non pageHome.loadend:", 1)
     # The *actual* HMI picture is permanent page backing. Live sprite frames
     # are painted above it at page entry and on the two native tick pathways.
@@ -477,6 +478,9 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
         f"  xpic 165,214,46,62,0,80,@pic({animation})\n"
         f"  xpic 239,214,46,62,230,80,@pic({animation})\n"
         f"  xpic {PAC_FAN_X},{PAC_FAN_Y},{PAC_FAN_SIZE},{PAC_FAN_SIZE},0,{PAC_FAN_ATLAS_Y},@pic({animation})\n"
+        + "".join(f"  xpic {x},{y},32,32,0,{POWER_ATLAS_Y},@pic({animation})\n"
+                  for _, x, y, _ in POWER_SWITCHES)
+        + f"  xpic {LIGHT_X},{LIGHT_Y},{LIGHT_W},{LIGHT_H},0,{LIGHT_ATLAS_Y},@pic({animation})\n"
     )
     s = s.replace("on pageHome.loadend:\n",
                   "on pageHome.loadend:\n" + intro, 1)
@@ -501,13 +505,33 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
     motor_state = (
         "    if(sys1==1)\n"
         "    {\n"
-        '      tAnFiltOn.txt="ON"\n'
+        f"      xpic 440,275,32,32,32,{POWER_ATLAS_Y},@pic({animation})\n"
+        "      cirs 315,348,7,2016\n"
         "    }else\n"
         "    {\n"
-        '      tAnFiltOn.txt="OFF"\n'
+        f"      xpic 440,275,32,32,0,{POWER_ATLAS_Y},@pic({animation})\n"
+        "      cirs 315,348,7,63488\n"
         "    }\n"
     )
     s = s.replace(marker, marker + needle_off + motor_state, 1)
+    # Both mini-doseuses share the exact same 32px OFF/ON button sprites.
+    # Their state is authoritative (bits 1 and 2), never the tap result.
+    for marker_line, x, y in (
+        ("    btPHPump.val=sys1\n", 174, 277),
+        ("    btCHLPump.val=sys1\n", 246, 277),
+    ):
+        icon = (
+            "    if(sys1==1)\n"
+            "    {\n"
+            f"      xpic {x},{y},32,32,32,{POWER_ATLAS_Y},@pic({animation})\n"
+            "    }else\n"
+            "    {\n"
+            f"      xpic {x},{y},32,32,0,{POWER_ATLAS_Y},@pic({animation})\n"
+            "    }\n"
+        )
+        if s.count(marker_line) != 1:
+            raise RuntimeError(f"Origin dosing state assignment changed: {marker_line!r}")
+        s = s.replace(marker_line, marker_line + icon, 1)
     # The native Origin alarm blink only changes HIDDEN widgets in Anim.
     # An explicit state tile makes the entire footer action green when no
     # alarms are active and red otherwise, including an independently updated
@@ -545,10 +569,12 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
         "    tmAnimFan.en=sys1\n"
         "    if(sys1==1)\n"
         "    {\n"
-        '      tAnHeatOn.txt="ON"\n'
+        f"      xpic 608,275,32,32,32,{POWER_ATLAS_Y},@pic({animation})\n"
+        "      cirs 511,348,7,2016\n"
         "    }else\n"
         "    {\n"
-        '      tAnHeatOn.txt="OFF"\n'
+        f"      xpic 608,275,32,32,0,{POWER_ATLAS_Y},@pic({animation})\n"
+        "      cirs 511,348,7,63488\n"
         f"      xpic {PAC_FAN_X},{PAC_FAN_Y},{PAC_FAN_SIZE},{PAC_FAN_SIZE},0,{PAC_FAN_ATLAS_Y},@pic({animation})\n"
         "      vaFanFrmAn.val=0\n"
         "    }\n"
