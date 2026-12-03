@@ -39,6 +39,15 @@ PAC_FAN_CX, PAC_FAN_CY, PAC_FAN_RADIUS = 39, 39, 33
 PAC_FAN_ATLAS_Y = 152
 PAC_FAN_FRAMES = 8
 PAC_FAN_STEP_DEGREES = 15
+# Every equipment switch uses the SAME sprite dimensions and colors.
+POWER_SIZE = 32
+POWER_SWITCHES = (("filtration", 440, 275, 1),
+                  ("ph", 174, 277, 2),
+                  ("orp", 246, 277, 4),
+                  ("pac", 608, 275, 2048))
+LIGHT_X, LIGHT_Y, LIGHT_W, LIGHT_H = 30, 388, 64, 54
+ROBOT_X, ROBOT_Y, ROBOT_W, ROBOT_H = 420, 390, 78, 54
+LIGHT_ATLAS_Y, ROBOT_ATLAS_Y, POWER_ATLAS_Y = 362, 416, 470
 
 
 def font(size: int, bold: bool = True) -> ImageFont.FreeTypeFont:
@@ -72,28 +81,29 @@ def make_background(reference: Image.Image) -> Image.Image:
                                  for k in range(3))
     erase(lambda y: 189, 83, 130, 8, 173, 210)
     erase(lambda y: round(630 - (y-80)*10/37), 80, 130, 10, 594, 647)
-    # The approved artwork's Filtration/Chauffage rectangles contained
-    # sample values and dark covering patches overlapping their lower borders.
-    # Rebuild ONLY those two small name/control frames, inside the original
-    # dimensions. This preserves continuous borders with all live fields inside.
+    # Passive, matching LCDs replace the redundant Filtration/Chauffage
+    # ON/OFF controls. Left: real RPM and m³/h; right: real PAC setpoint.
+    # A small native red/green status light is driven by real Flow.io bits.
     d = ImageDraw.Draw(bg)
-    frame_color = (0, 192, 235)
-    panel = (2, 25, 51)
-    for x0, x1, divider in ((296, 483, 397), (492, 679, 603)):
+    for x0, x1 in ((296, 483), (492, 679)):
         d.rounded_rectangle((x0, 320, x1, 373), radius=11,
-                            fill=panel, outline=frame_color, width=2)
-        d.line((divider, 326, divider, 367), fill=(17, 86, 125), width=2)
-        d.line((x0 + 16, 323, x1 - 14, 323), fill=(43, 109, 155), width=1)
-    d.ellipse((306, 331, 323, 348), fill=(16, 195, 58),
-              outline=(72, 255, 158), width=1)
-    d.ellipse((501, 331, 518, 348), fill=(93, 144, 177),
-              outline=(157, 223, 248), width=1)
-    d.text((328, 324), "Filtration", font=font(13), fill=WHITE)
-    d.text((521, 324), "Chauffage", font=font(13), fill=WHITE)
-    d.text((607, 326), "Consigne", font=font(11), fill=WHITE)
-    d.text((457, 328), "RPM", font=font(10, bold=False), fill=WHITE)
-    d.text((453, 354), "m³/h", font=font(10, bold=False), fill=WHITE)
-    d.text((651, 348), "°C", font=font(11, bold=False), fill=WHITE)
+                            fill=(2, 25, 51), outline=(0, 192, 235), width=2)
+        d.rounded_rectangle((x0+5, 325, x1-5, 369), radius=7,
+                            fill=(1, 14, 29), outline=(11, 97, 129), width=1)
+        d.line((x0+31, 329, x0+31, 365),
+               fill=(15, 81, 113), width=1)
+    for cx in (315, 511):
+        d.ellipse((cx-9, 339, cx+9, 357),
+                  fill=(14, 37, 45), outline=(83, 129, 151), width=1)
+    d.text((336, 326), "RPM", font=font(11, bold=False), fill=(146, 207, 238))
+    d.text((332, 350), "m³/h", font=font(11, bold=False), fill=(146, 207, 238))
+    d.text((537, 326), "Consigne", font=font(11), fill=(146, 207, 238))
+    d.text((641, 347), "°C", font=font(12), fill=WHITE)
+    # The old value band extended too far RIGHT of the pressure dial.
+    # Centre it around gauge centre x=80, keeping both sides equidistant.
+    d.rounded_rectangle((36, 269, 124, 301), radius=9,
+                        fill=(2, 30, 56), outline=(30, 141, 181), width=2)
+    d.text((101, 278), "bar", font=font(11, bold=False), fill=WHITE)
     # The approved artist's wallpaper has broad bright glare/blue bars directly
     # beneath the live pH, ORP, water temperature and mode readouts. These were
     # identified on the real 7-inch panel. Draw clean uniform readout insets
@@ -128,7 +138,7 @@ def animate_circle(base: Image.Image, cx: int, cy: int, radius: int,
 
 def make_atlas(reference: Image.Image) -> Image.Image:
     """Atlas from approved artwork: rotors, PAC fan, alarm button states."""
-    atlas = Image.new("RGB", (800, 362), NAVY)
+    atlas = Image.new("RGB", (800, 502), NAVY)
     motor = reference.crop((PUMP_CORE_X, PUMP_CORE_Y,
                             PUMP_CORE_X+60, PUMP_CORE_Y+60))
     for phase in range(11):
