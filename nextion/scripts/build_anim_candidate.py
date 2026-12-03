@@ -524,7 +524,7 @@ def redraw_pressure_scale(background: Image.Image) -> None:
                 fill=(198,225,237),width=1)
         lx=round(cx+32*math.cos(th))
         ly=round(cy+32*math.sin(th))
-        dr.text((lx,ly),f"{bar:.1f}",font=font(8),
+        dr.text((lx,ly),f"{bar:g}",font=font(8),
                 fill=(232,244,253),anchor="mm")
     th=math.radians(PRESSURE_START_DEG+
                     PRESSURE_SWEEP_DEG*
