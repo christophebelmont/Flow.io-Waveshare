@@ -100,6 +100,9 @@ def main() -> None:
         sim.wait(540)
         frame2 = screenshot("09-animations-tick-740ms")
         report["light-200ms-change"] = pixels_changed(frame1, frame_mid, LIGHT)
+        report["robot-200ms-change"] = pixels_changed(frame1, frame_mid, ROBOT)
+        assert report["robot-200ms-change"] > 75, (
+            "robot does not move during its first active dance phase",report)
         assert report["light-200ms-change"] > 50, (
             "light ON has no independent visible pulse at 200ms", report)
         for label, box in LABELS.items():
@@ -108,7 +111,9 @@ def main() -> None:
             report[label + "-140ms-change"] = a
             report[label + "-740ms-change"] = b
         assert report["filtration-140ms-change"] > 0, report
-        assert report["robot-740ms-change"] > 0, report
+        # Robot phase 4 intentionally returns to its ORIGINAL upright pose;
+        # comparing only the 0 and 740ms frames misses the actual dance.
+        assert report["robot-200ms-change"] > 75, report
         assert report["ph_doser-740ms-change"] > 0, report
         assert report["orp_doser-740ms-change"] > 0, report
         assert report["pac-740ms-change"] > 0, report
