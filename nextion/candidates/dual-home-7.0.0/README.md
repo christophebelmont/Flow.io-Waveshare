@@ -13,8 +13,13 @@ an empty reserved `page09` (index 9) and the extra
 - `FlowIO_Nextion_NX8048P050_011-7.0.0.tft`: 5-inch hardware only.
 - `FlowIO_Nextion_NX8048P070_011-7.0.0.tft`: 7-inch hardware only.
 
-Latest validated 5/7 build (Anim glitch fixes):
-https://github.com/stephdust/Flow.io-Waveshare/actions/runs/47124860096
+Latest validated software 5″/7″ candidate (all December 3 visual fixes and enlarged valve):
+https://github.com/stephdust/Flow.io-Waveshare/actions/runs/47208194851
+
+The restored pool coping, smaller index-only water meter, corrected ORP and
+pressure art, fast 12×5°/50ms filtration, and 64×62 centred red filling valve
+are included. Native 5″/7″ HMI/TFT compilation and screenshot tests passed.
+Hardware approval remains pending; Origin and production releases are unchanged.
 
 The checked-in `ACTIVE.json` pins the exact HMI SHA-256 and both model-specific
 TFT SHA-256 digests. Current test TFTs contain the green/red live Alarmes
