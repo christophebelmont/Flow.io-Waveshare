@@ -353,28 +353,56 @@ def make_atlas(reference: Image.Image) -> Image.Image:
         dr.text((113, 34), "Alertes", fill=(255, 255, 255, 255),
                 font=font(21), anchor="mm")
         atlas.paste(tile.convert("RGB"), (xpos, 230))
-    # ON-only tinted renderings of the existing Eclairage / Robot artwork.
-    # OFF is restored from the unchanged wallpaper, so their state is
-    # immediately obvious at normal viewing distance, not just in tiny text.
+    # State-specific footer outlines preserve the ORIGINAL bright labels.
+    # An opaque overlay would grey out "Robot"/"Éclairage" and expose
+    # square blue patches when a moving robot frame is drawn over green.
+    source_robot = reference.crop((ROBOT_X, ROBOT_Y,
+                                   ROBOT_X+ROBOT_W, ROBOT_Y+ROBOT_H)).convert("RGBA")
+    robot_mask = Image.new("L", (ROBOT_W, ROBOT_H), 0)
+    ImageDraw.Draw(robot_mask).polygon(
+        [(2,33),(6,25),(11,19),(17,11),(25,6),(37,5),
+         (48,7),(56,14),(65,19),(73,24),(76,34),(75,43),
+         (68,50),(56,53),(17,53),(5,47)],
+        fill=255)
+    robot_mask = robot_mask.filter(ImageFilter.GaussianBlur(radius=0.8))
+    source_robot.putalpha(robot_mask)
+    on_robot_background = None
     for left, width, atlas_left in ((16, 197, 0), (405, 184, 197)):
         original = reference.crop((left, 382, left + width, 448)).convert("RGBA")
         overlay = Image.new("RGBA", (width, 66), (0, 0, 0, 0))
         dr = ImageDraw.Draw(overlay)
         dr.rounded_rectangle((2, 3, width - 3, 63), radius=15,
-                             fill=(8, 82, 34, 75),
                              outline=(35, 249, 112, 255), width=4)
         dr.rounded_rectangle((7, 9, width - 8, 57), radius=10,
                              outline=(20, 198, 83, 255), width=2)
-        # Native-sprite state label: must remain visible after repaint.
         dr.text((width-35, 10), "ON", font=font(11),
                 fill=(57, 245, 112, 255), anchor="mm")
         button = Image.alpha_composite(original, overlay).convert("RGB")
         if left == 16:
-            # The whole ON tile includes the new icon even if the secondary
-            # xpic is delayed or another native component refreshes this area.
+            # The complete ON button contains the LED, not the old bulb.
             button.paste(make_light_sprite(reference, 1),
                          (LIGHT_X-left, LIGHT_Y-382))
+        else:
+            # Clear ONLY the robot artwork from the moving region. The green
+            # footer remains fixed underneath on every animation frame.
+            clean = button.copy()
+            original_pixels, clean_pixels = button.load(), clean.load()
+            for yy in range(9, 61):
+                c0, c1 = original_pixels[17, yy], original_pixels[98, yy]
+                for xx in range(20, 93):
+                    mix = (xx-19)/75
+                    clean_pixels[xx, yy] = tuple(
+                        round(c0[k]*(1-mix)+c1[k]*mix) for k in range(3))
+            inset_x, inset_y = ROBOT_X-left, ROBOT_Y-382
+            on_robot_background = clean.crop((
+                inset_x, inset_y, inset_x+ROBOT_W, inset_y+ROBOT_H)).convert("RGBA")
+            icon_static = on_robot_background.copy()
+            icon_static.alpha_composite(source_robot)
+            button.paste(icon_static.convert("RGB"), (inset_x,inset_y))
         atlas.paste(button, (atlas_left, 296))
+    if on_robot_background is None:
+        raise RuntimeError("Robot ON background not generated")
+
     # One common 32x32 OFF/ON power symbol for PAC, motor and both dosers.
     for on, x, hue in ((False, 0, (244, 65, 77)),
                        (True, POWER_SIZE, (39, 242, 101))):
@@ -392,42 +420,17 @@ def make_atlas(reference: Image.Image) -> Image.Image:
     for phase in range(5):
         atlas.paste(make_light_sprite(reference, phase),
                     (phase*LIGHT_W, LIGHT_ATLAS_Y))
-    # DANCE the EXACT original pool-robot picture. The earlier placeholder
-    # drew a different robot and spun it 360 degrees, changing its identity.
-    # Instead extract the approved icon, tilt only +/-7 degrees and bounce
-    # a couple of pixels. Frame 0 is bit-identical to the source artwork.
-    source_robot = reference.crop((ROBOT_X, ROBOT_Y,
-                                   ROBOT_X+ROBOT_W, ROBOT_Y+ROBOT_H)).convert("RGB")
-    # Rebuild only the dark blue field BEHIND the icon, using the existing
-    # edge gradients. It will cover the stationary original when dancing.
-    background = Image.new("RGBA", (ROBOT_W, ROBOT_H), (0, 0, 0, 255))
-    source_px = source_robot.load()
-    back_px = background.load()
-    for yy in range(ROBOT_H):
-        for xx in range(ROBOT_W):
-            l = source_px[0, yy]
-            r = source_px[ROBOT_W-1, yy]
-            t = xx/(ROBOT_W-1)
-            back_px[xx, yy] = tuple(round(l[k]*(1-t)+r[k]*t)
-                                     for k in range(3)) + (255,)
-    mask = Image.new("L", (ROBOT_W, ROBOT_H), 0)
-    ImageDraw.Draw(mask).rounded_rectangle((2, 2, ROBOT_W-3, ROBOT_H-3),
-                                           radius=13, fill=255)
-    mask = mask.filter(ImageFilter.GaussianBlur(radius=1.5))
-    cutout = source_robot.convert("RGBA")
-    cutout.putalpha(mask)
+    # Use the EXACT approved icon, dancing +/-7 degrees with a small bounce.
+    # Every phase is composed on the same ON footer background. In particular
+    # NO complete blue OFF-state rectangle is copied over the green button.
     dance_angles = (0, -5, 0, 7, 0, -7, 0, 5)
     dance_bounces = (0, 1, 2, 1, 0, 1, 2, 1)
     for frame, (angle, bounce) in enumerate(zip(dance_angles, dance_bounces)):
-        if frame == 0:
-            dance_tile = source_robot
-        else:
-            moving = cutout.rotate(angle, resample=Image.Resampling.BICUBIC,
-                                   center=(39, 27), expand=False)
-            dance_tile = background.copy()
-            dance_tile.alpha_composite(moving, (0, bounce))
-            dance_tile = dance_tile.convert("RGB")
-        atlas.paste(dance_tile, (frame*ROBOT_W, ROBOT_ATLAS_Y))
+        tile = on_robot_background.copy()
+        moving = source_robot.rotate(angle, resample=Image.Resampling.BICUBIC,
+                                     center=(39,27), expand=False)
+        tile.alpha_composite(moving, (0, bounce))
+        atlas.paste(tile.convert("RGB"), (frame*ROBOT_W, ROBOT_ATLAS_Y))
     return atlas
 
 def split_components(path: Path) -> tuple[str, list[str]]:
