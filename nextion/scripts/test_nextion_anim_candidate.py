@@ -13,6 +13,7 @@ ORIGIN_COMMANDS = {
     "animFiltration": "printh 23 03 60 09 01",
     "animFiltSw": "printh 23 03 60 09 01",
     "animChauffage": "printh 23 03 60 11 01",
+    "animPACpower": "printh 23 03 60 11 01",
     "animPH": "printh 23 03 60 07 01",
     "animTraitement": "printh 23 03 60 08 01",
     "animMode": "printh 23 03 60 0A 01",
@@ -78,8 +79,10 @@ def verify(origin: Path, anim: Path) -> None:
         differences = {k for k in old.keys() | new.keys()
                        if old.get(k) != new.get(k)}
         cosmetic = {"tTime", "tDate", "tAirTemp", "tWaterTemp",
-                    "tpH", "tORP", "tMode"}
+                    "tpH", "tORP", "tMode", "tErrorMessage"}
         allowed = {"x", "y", "w", "h"} | ({"font"} if old["name"] in cosmetic else set())
+        if old["name"] == "tErrorMessage":
+            allowed |= {"sta", "bco", "pco", "xcen"}
         assert differences <= allowed, (
             "native component properties mutated", old["name"], differences)
     names = [obj["name"] for obj in after]
@@ -101,7 +104,7 @@ def verify(origin: Path, anim: Path) -> None:
         event = hotspot + ".down"
         assert event in candidate_events
         assert command in candidate_events[event], event
-        if hotspot != "animChauffage":
+        if hotspot not in ("animChauffage", "animPACpower"):
             assert command in (origin / "pages/pageHome.nx").read_text(
                 encoding="utf-8"), f"new unapproved serial action: {command}"
     for hotspot, target in (("animAlertes", "pageAlarms"),
@@ -115,6 +118,23 @@ def verify(origin: Path, anim: Path) -> None:
     assert "tmAnimFan.en=sys1" in candidate_events["bUpdateBt.down"]
     assert "tmAnimFan.timer" in candidate_events
     assert "tmAnimFan" in names
+    # Alarm footer must draw a fully colored live-state tile, not retain
+    # the permanently red alert button from the artist's static wallpaper.
+    alarm_event = candidate_events["bUpdateBt.down"]
+    assert 'sys0=globals.vaAlarms.val' in alarm_event
+    assert 'sys0!=vaAnimAlarmPrev.val' in alarm_event
+    assert 'xpic 220,382,180,66,sys0,230,' in alarm_event
+    assert 'vaAnimAlarmPrev.val=-1' in candidate_events["pageHome.load"]
+    for bit, field in (("btRobot.val=sys1", "tAnRobot"),
+                       ("btLight.val=sys1", "tAnLight")):
+        assert bit in alarm_event
+        assert f'{field}.txt="ON"' in alarm_event
+        assert f'{field}.txt="OFF"' in alarm_event
+        assert f'{field}.pco=2016' in alarm_event
+        assert f'{field}.pco=50712' in alarm_event
+    assert "vis tErrorMessage,0" in candidate_events["pageHome.load"]
+    assert "vis tErrorMessage,1" in candidate_events["bUpdateGauge.down"]
+    assert "vis tErrorMessage,0" in candidate_events["bUpdateGauge.down"]
     # Visual data stay inside their respective existing control frames.
     components = {obj["name"]: obj for obj in after}
     for name in ("tAnRPM", "tAnFlow", "tAnPACsp", "tAnPressure",
@@ -167,6 +187,16 @@ def verify(origin: Path, anim: Path) -> None:
             value = components[field]
             assert touch["x"] + touch["w"] <= value["x"], (
                 "read-only measurement overlaps ON/OFF touch region", hotspot, field)
+    # The power symbol must have its OWN hotspot in addition to the actual
+    # heating ON/OFF segment. Both issue identical HomeHeaterToggle commands.
+    pac_power = components["animPACpower"]
+    assert (pac_power["x"], pac_power["y"], pac_power["w"], pac_power["h"]) == (599, 274, 49, 48)
+    heat = components["animChauffage"]
+    assert pac_power["y"]+pac_power["h"] <= heat["y"]
+    for state_name in ("tAnLight", "tAnRobot"):
+        state = components[state_name]
+        assert state["type"] == "text" and state["sta"] == 3
+        assert state["y"] >= 382 and state["y"]+state["h"] <= 448
     footer = [components[n] for n in ("animEclairage", "animAlertes",
                                        "animRobot", "animReglages")]
     assert len(footer) == 4 and all(obj["y"] == 382 for obj in footer)

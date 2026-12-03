@@ -85,6 +85,17 @@ def make_background(reference: Image.Image) -> Image.Image:
     d.text((457, 328), "RPM", font=font(10, bold=False), fill=WHITE)
     d.text((453, 354), "m³/h", font=font(10, bold=False), fill=WHITE)
     d.text((651, 348), "°C", font=font(11, bold=False), fill=WHITE)
+    # The approved artist's wallpaper has broad bright glare/blue bars directly
+    # beneath the live pH, ORP, water temperature and mode readouts. These were
+    # identified on the real 7-inch panel. Draw clean uniform readout insets
+    # under the native transparent fields, without painting sample values.
+    for rect in ((142, 148, 242, 183), (572, 149, 667, 183)):
+        d.rounded_rectangle(rect, radius=8, fill=(5, 28, 57),
+                            outline=(14, 147, 211), width=2)
+    d.rounded_rectangle((347, 116, 500, 167), radius=13,
+                        fill=(4, 33, 65), outline=(12, 144, 209), width=2)
+    d.rounded_rectangle((348, 168, 453, 198), radius=11,
+                        fill=(4, 33, 65), outline=(12, 144, 209), width=2)
     # No simulated ON/OFF, RPM, flow or temperature is drawn on this wallpaper;
     # all measured numbers and states are separate native text components.
     return bg
@@ -107,8 +118,8 @@ def animate_circle(base: Image.Image, cx: int, cy: int, radius: int,
 
 
 def make_atlas(reference: Image.Image) -> Image.Image:
-    """Atlas from the actual approved artwork: motor, two dosers, PAC fan."""
-    atlas = Image.new("RGB", (800, 230), NAVY)
+    """Atlas from approved artwork: rotors, PAC fan, alarm button states."""
+    atlas = Image.new("RGB", (800, 296), NAVY)
     motor = reference.crop((PUMP_CORE_X, PUMP_CORE_Y,
                             PUMP_CORE_X+60, PUMP_CORE_Y+60))
     for phase in range(11):
@@ -125,6 +136,36 @@ def make_atlas(reference: Image.Image) -> Image.Image:
     for phase in range(8):
         frame = animate_circle(fan, 34, 34, 25, phase*45)
         atlas.paste(frame, (phase*PAC_FAN_SIZE, 152))
+    # One dynamic Alarm tile per ACTUAL alarm state (0=normal green,
+    # 1=active red). Keep the 5/7-inch HMI picture count unchanged by
+    # appending both 180x66 tiles to the existing shared animation atlas.
+    # No optimistic toggles; the native vaAlarms field selects the tile.
+    for active, xpos, color, wash in (
+        (False, 0, (47, 237, 114), (2, 62, 33, 210)),
+        (True, 180, (255, 75, 79), (80, 8, 24, 215)),
+    ):
+        tile = reference.crop((220, 382, 400, 448)).convert("RGBA")
+        overlay = Image.new("RGBA", (180, 66), (0, 0, 0, 0))
+        dr = ImageDraw.Draw(overlay)
+        dr.rounded_rectangle((2, 3, 177, 63), radius=14,
+                             fill=wash, outline=(*color, 255), width=4)
+        tile = Image.alpha_composite(tile, overlay)
+        dr = ImageDraw.Draw(tile)
+        dr.rounded_rectangle((7, 9, 172, 57), radius=10,
+                             outline=(*color, 255), width=2)
+        if active:
+            dr.polygon(((21, 46), (39, 17), (56, 46)),
+                       fill=(245, 47, 63, 255), outline=(255, 200, 202, 255))
+            dr.line(((39, 27), (39, 37)), fill=(255, 255, 255, 255), width=3)
+            dr.ellipse((37, 41, 41, 45), fill=(255, 255, 255, 255))
+        else:
+            dr.ellipse((22, 18, 54, 50), fill=(6, 132, 58, 255),
+                       outline=(91, 255, 142, 255), width=2)
+            dr.line(((31, 34), (37, 40), (47, 27)),
+                    fill=(255, 255, 255, 255), width=4)
+        dr.text((113, 34), "Alertes", fill=(255, 255, 255, 255),
+                font=font(21), anchor="mm")
+        atlas.paste(tile.convert("RGB"), (xpos, 230))
     return atlas
 
 def split_components(path: Path) -> tuple[str, list[str]]:
@@ -158,10 +199,10 @@ def replace_geometry(path: Path, picture: str) -> None:
         "t1": (646, 6, 40, 40),
         "tpH": (147, 151, 90, 29),
         "tORP": (574, 152, 88, 29),
-        "tMode": (383, 171, 67, 25),
+        "tMode": (353, 171, 96, 25),
         "tRegulation": (145, 210, 80, 24),
         "tTraitement": (228, 210, 80, 24),
-        "tErrorMessage": (237, 57, 326, 28),
+        "tErrorMessage": (261, 54, 285, 26),
     }
     # Derivative Anim typography only; Origin properties stay untouched.
     compact_fonts = {
@@ -172,6 +213,7 @@ def replace_geometry(path: Path, picture: str) -> None:
         "tpH": "SegoeB_28",
         "tORP": "Montserrat_20",
         "tMode": "SegoeUI_16",
+        "tErrorMessage": "SegoeUI_16",
     }
 
     by_name = {}
@@ -192,6 +234,11 @@ def replace_geometry(path: Path, picture: str) -> None:
             chunk = set_props(chunk, dict(x=x, y=y, w=w, h=h))
         if name in compact_fonts:
             chunk = set_props(chunk, {"font": compact_fonts[name]})
+        if name == "tErrorMessage":
+            # Real NotReady errors must be readable, and not drawn as bright
+            # red floating text over the pool. Hide the opaque strip when idle.
+            chunk = set_props(chunk, {"sta": 1, "bco": "#031c34",
+                                      "pco": "#ff8992", "xcen": 1})
         # Make the existing native input widgets non-rendering; retain their IDs,
         # state variables and handlers, and add independent transparent hotspots.
         modified.append(chunk)
@@ -213,6 +260,10 @@ def replace_geometry(path: Path, picture: str) -> None:
         ("tAnPACsp", 609, 345, 40, 22, "SegoeUI_16"),
         ("tAnFiltOn", 338, 346, 57, 22, "SegoeUI_16"),
         ("tAnHeatOn", 537, 346, 58, 22, "SegoeUI_16"),
+        # Small high-contrast live ON/OFF flags in the corner of each footer
+        # action. These do not replace the real button label or touch hotspot.
+        ("tAnLight", 161, 386, 49, 19, "SegoeUI_16"),
+        ("tAnRobot", 538, 386, 48, 19, "SegoeUI_16"),
     ):
         if name in by_name:
             raise RuntimeError(f"duplicate Anim field: {name}")
@@ -225,6 +276,7 @@ def replace_geometry(path: Path, picture: str) -> None:
         '[[component]]\nname = "vaDoseFrmAn"\ntype = "variable"\n',
         '[[component]]\nname = "vaAnimPHPrev"\ntype = "variable"\nval = -1\n',
         '[[component]]\nname = "vaAnimORPPrev"\ntype = "variable"\nval = -1\n',
+        '[[component]]\nname = "vaAnimAlarmPrev"\ntype = "variable"\nval = -1\n',
     ])
     # Hotspots LAST in the page object stack: values never steal touches.
     # Filtration/PAC measurements live inside their ON/OFF frames.
@@ -232,6 +284,9 @@ def replace_geometry(path: Path, picture: str) -> None:
         ("animFiltration", (367, 227, 70, 87)),
         ("animFiltSw", (321, 342, 72, 32)),
         ("animChauffage", (503, 339, 93, 35)),
+        # The visible green PAC power symbol is ABOVE the Chauffage cartouche.
+        # Both regions trigger the same safe command; never cover the consigne.
+        ("animPACpower", (599, 274, 49, 48)),
         ("animPH", (165, 214, 46, 62)),
         ("animTraitement", (239, 214, 46, 62)),
         ("animMode", (347, 168, 104, 29)),
@@ -305,7 +360,9 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
     )
     # We keep all Original native IDs, event handlers, state and page variables.
     pre = "".join(f"  vis {name},0\n" for name in hide)
-    pre += "  vaAnimPHPrev.val=-1\n  vaAnimORPPrev.val=-1\n  tmAnimFan.en=0\n"
+    pre += ("  vaAnimPHPrev.val=-1\n  vaAnimORPPrev.val=-1\n"
+            "  vaAnimAlarmPrev.val=-1\n  vis tErrorMessage,0\n"
+            "  tmAnimFan.en=0\n")
     s = s.replace("\non pageHome.loadend:", pre + "\non pageHome.loadend:", 1)
     # The *actual* HMI picture is permanent page backing. Live sprite frames
     # are painted above it at page entry and on the two native tick pathways.
@@ -345,6 +402,23 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
         "    }\n"
     )
     s = s.replace(marker, marker + needle_off + motor_state, 1)
+    # The native Origin alarm blink only changes HIDDEN widgets in Anim.
+    # An explicit state tile makes the entire footer action green when no
+    # alarms are active and red otherwise, including an independently updated
+    # alarm bitfield even when filtration/other state bits did not change.
+    alarm_marker = "on bUpdateBt.down:\n"
+    alarm_sync = (
+        "  sys0=globals.vaAlarms.val\n"
+        "  if(sys0>0)\n  {\n    sys0=1\n  }\n"
+        "  if(sys0!=vaAnimAlarmPrev.val)\n"
+        "  {\n    vaAnimAlarmPrev.val=sys0\n"
+        "    sys0*=180\n"
+        f"    xpic 220,382,180,66,sys0,230,@pic({animation})\n"
+        "  }\n"
+    )
+    if s.count(alarm_marker) != 1:
+        raise RuntimeError("Origin alarm refresh contract changed")
+    s = s.replace(alarm_marker, alarm_marker + alarm_sync, 1)
     # The Origin RSSI xpic slot (x430) overwrites the new date on Anim.
     # Redirect both the restore and live RSSI sprite to the new header slot.
     original_rssi = (
@@ -376,6 +450,42 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
     if heater_marker not in s:
         raise RuntimeError("Origin fill state marker changed")
     s = s.replace(heater_marker, heater_marker + heater_state, 1)
+    # Robot and lighting indicators follow live Flow.io bits 9 and 10 only.
+    for origin_line, target in (
+        ("    btRobot.val=sys1\n", "tAnRobot"),
+        ("    btLight.val=sys1\n", "tAnLight"),
+    ):
+        extra = (
+            "    if(sys1==1)\n"
+            "    {\n"
+            f'      {target}.txt="ON"\n'
+            f"      {target}.pco=2016\n"
+            "    }else\n"
+            "    {\n"
+            f'      {target}.txt="OFF"\n'
+            f"      {target}.pco=50712\n"
+            "    }\n"
+        )
+        if s.count(origin_line) != 1:
+            raise RuntimeError(f"Origin state assignment changed: {origin_line!r}")
+        s = s.replace(origin_line, origin_line + extra, 1)
+    # Error code NotReady is a real backend response, but its original
+    # transparent text over the duck/pool is unreadable. Only show an opaque
+    # status strip when an error exists; clear its previous pixels when done.
+    msg = "  tErrorMessage.txt=globals.vaErrMsg.txt\n"
+    status = (
+        '  if(tErrorMessage.txt=="")\n'
+        "  {\n"
+        "    vis tErrorMessage,0\n"
+        f"    xpic 261,54,285,26,261,54,@pic({background})\n"
+        "  }else\n"
+        "  {\n"
+        "    vis tErrorMessage,1\n"
+        "  }\n"
+    )
+    if s.count(msg) != 1:
+        raise RuntimeError("Origin error update marker changed")
+    s = s.replace(msg, msg + status, 1)
     gauges = (
         gauge_code("vapHPercent", "vaAnimPHPrev", "tpH", *GAUGES[0][1:], background)
         + gauge_code("vaOrpPercent", "vaAnimORPPrev", "tORP", *GAUGES[1][1:], background)
@@ -405,6 +515,8 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
         "on animFiltSw.down:\n"
         "  printh 23 03 60 09 01\n\n"
         "on animChauffage.down:\n"
+        "  printh 23 03 60 11 01\n\n"
+        "on animPACpower.down:\n"
         "  printh 23 03 60 11 01\n\n"
         "on animPH.down:\n"
         "  printh 23 03 60 07 01\n\n"
