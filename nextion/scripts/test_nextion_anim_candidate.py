@@ -46,12 +46,12 @@ def verify(origin: Path, anim: Path) -> None:
     anim_app = tomllib.loads((anim / "app.toml").read_text(encoding="utf-8"))
     assert orig_app["screen"] == anim_app["screen"] == "NX8048P050"
     assert orig_app["pages"] == anim_app["pages"]
-    assert anim_app["fonts"] == orig_app["fonts"] + ["AnimFrench16"]
+    assert anim_app["fonts"] == orig_app["fonts"] + ["AnimFrench20"]
     for existing in orig_app["fonts"]:
         font_file = "fonts/" + existing + ".zi"
         assert (origin / font_file).read_bytes() == (anim / font_file).read_bytes()
     from nxwright.project.zi_font import decode_font
-    fr = decode_font((anim / "fonts/AnimFrench16.zi").read_bytes())
+    fr = decode_font((anim / "fonts/AnimFrench20.zi").read_bytes())
     assert fr.encoding == "iso-8859-15"
     assert not fr.lacking("Décembre Février Août".encode("iso-8859-15"))
     assert len(anim_app["pictures"]) == len(orig_app["pictures"]) + 2
@@ -93,7 +93,7 @@ def verify(origin: Path, anim: Path) -> None:
         cosmetic = {"tTime", "tDate", "tAirTemp", "tWaterTemp",
                     "tpH", "tORP", "tMode", "tErrorMessage"}
         allowed = {"x", "y", "w", "h"} | ({"font"} if old["name"] in cosmetic else set())
-        if old["name"] in ("tDate", "tTime"):
+        if old["name"] in ("tDate", "tTime", "tAirTemp"):
             # Intentional Anim-only horizontal and vertical text alignment.
             allowed |= {"xcen", "ycen"}
         if old["name"] == "tErrorMessage":
@@ -211,7 +211,7 @@ def verify(origin: Path, anim: Path) -> None:
     atlas_path = anim / "pictures" / (anim_app["pictures"][-1] + ".png")
     with Image.open(atlas_path) as atlas_png:
         pixels = atlas_png.convert("RGB")
-        assert pixels.size == (800, 502)
+        assert pixels.size == (800, 542)
         green_alarm = pixels.crop((0, 230, 180, 296))
         red_alarm = pixels.crop((180, 230, 360, 296))
         assert green_alarm.tobytes() != red_alarm.tobytes()
@@ -244,7 +244,7 @@ def verify(origin: Path, anim: Path) -> None:
     assert "vis tErrorMessage,0" in candidate_events["bUpdateGauge.down"]
     # Visual data stay inside their respective existing control frames.
     components = {obj["name"]: obj for obj in after}
-    assert components["tDate"]["font"] == "AnimFrench16"
+    assert components["tDate"]["font"] == "AnimFrench20"
     for field in ("tDate", "tTime", "tAnPHLevel", "tAnORLevel"):
         assert (components[field]["xcen"], components[field]["ycen"]) == (1, 1)
     assert (components["tAnPHLevel"]["x"], components["tAnPHLevel"]["y"],
@@ -256,6 +256,16 @@ def verify(origin: Path, anim: Path) -> None:
         assert components[name]["type"] == "text"
         assert components[name]["txt"] == "--"
         assert name in candidate_events["bUpdateGauge.down"]
+    # Owner-supplied logo and lowered thermometer have native visible pixels.
+    assert "AnimFrench20" in anim_app["fonts"]
+    wallpaper_path = anim / "pictures" / (anim_app["pictures"][-2]+".png")
+    with Image.open(wallpaper_path) as bitmap:
+        rendered = bitmap.convert("RGB")
+        with Image.open(Path(__file__).resolve().parents[2] /
+                        "nextion/skins/anim-artwork-800x480.avif") as ref:
+            original = ref.convert("RGB")
+        assert rendered.crop((20,5,80,34)).tobytes() != original.crop((20,5,80,34)).tobytes()
+        assert rendered.crop((314,97,348,168)).tobytes() != original.crop((314,97,348,168)).tobytes()
     # Crisp dial labels are true centered native Nextion components.
     for name, value, bounds in (
         ("tAnPHUnit", "pH", (176, 127, 34, 20)),
@@ -267,9 +277,22 @@ def verify(origin: Path, anim: Path) -> None:
         assert (obj["xcen"], obj["ycen"]) == (1, 1)
         assert obj["sta"] == 3 and obj["font"] == "SegoeUI_16"
     assert (components["tWifiState"]["x"], components["tWifiState"]["y"],
-            components["tWifiState"]["w"], components["tWifiState"]["h"]) == (573, 0, 40, 40)
-    assert "xpic 573,0,40,40,573,0," in candidate_events["bUpdateBt.down"]
-    assert "xpic 573,0,40,40,sys1,0," in candidate_events["bUpdateBt.down"]
+            components["tWifiState"]["w"], components["tWifiState"]["h"]) == (569, 0, 40, 40)
+    assert "xpic 569,0,40,40,sys1,502," in candidate_events["bUpdateBt.down"]
+    # Pixel-accurate background transparency: every RSSI state begins with
+    # native wallpaper color, not a black sprite rectangle.
+    with Image.open(atlas_path) as wifi_atlas:
+        with Image.open(anim / "pictures" / (anim_app["pictures"][-2]+".png")) as actual_bg:
+            for n in range(5):
+                tile = wifi_atlas.convert("RGB").crop((n*40,502,n*40+40,542))
+                assert tile.getpixel((0,0)) == actual_bg.convert("RGB").getpixel((569,0))
+    for field in ("tTime","tDate","tAirTemp"):
+        assert components[field]["sta"] == 3
+        assert (components[field]["xcen"],components[field]["ycen"]) == (1,1)
+    assert components["tTime"]["font"] == components["tAirTemp"]["font"] == "Montserrat_20"
+    assert (components["tDate"]["x"],components["tDate"]["w"]) == (363,190)
+    assert "covx rtc0,vaBuildDatTime.txt,4,0" in candidate_events["bDateTime.down"]
+
     for name in ("tAnPHUnit", "tAnORUnit"):
         # Native labels must be refreshed AFTER the gauge's full-dial xpic,
         # not just rendered once at page load (which disappears immediately).
