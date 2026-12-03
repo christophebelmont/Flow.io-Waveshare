@@ -427,8 +427,11 @@ def make_atlas(reference: Image.Image) -> Image.Image:
     dance_bounces = (0, 1, 2, 1, 0, 1, 2, 1)
     for frame, (angle, bounce) in enumerate(zip(dance_angles, dance_bounces)):
         tile = on_robot_background.copy()
-        moving = source_robot.rotate(angle, resample=Image.Resampling.BICUBIC,
-                                     center=(39,27), expand=False)
+        # Pillow's rotate(0, center=(39,27)) still resamples pixels due
+        # half-pixel pivot semantics. Preserve the *exact* source at rest.
+        moving = (source_robot.copy() if angle == 0 else
+                  source_robot.rotate(angle, resample=Image.Resampling.BICUBIC,
+                                      center=(39,27), expand=False))
         tile.alpha_composite(moving, (0, bounce))
         atlas.paste(tile.convert("RGB"), (frame*ROBOT_W, ROBOT_ATLAS_Y))
     return atlas
