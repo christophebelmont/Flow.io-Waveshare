@@ -102,8 +102,8 @@ def verify(origin: Path, anim: Path) -> None:
             allowed |= {"pco"}
         if old["name"] == "tmPropeller":
             allowed |= {"tim"}
-            assert old["tim"] == 50 and new["tim"] == 140, (
-                "Filtration Anim must be slower than 50ms stock")
+            assert old["tim"] == 50 and new["tim"] == 50, (
+                "Smooth Anime filtration requested 50ms, not choppy 140ms")
         assert differences <= allowed, (
             "native component properties mutated", old["name"], differences)
     names = [obj["name"] for obj in after]
@@ -378,6 +378,21 @@ def verify(origin: Path, anim: Path) -> None:
             original.crop((109,46,269,206)).tobytes()), (
             "pH recolor has no visible pixel impact")
         print("PASS: pH actual dial is green only from 7.0 to 7.6, ORP unaffected")
+        # Erasure donors must be navy pixels, not white 'mV' text.
+        for y in (105,110,115,120):
+            for x in (616,620,624):
+                r,g,b=rendered.getpixel((x,y))
+                assert r<23 and g<65 and b<100, (
+                    "Grey artifact still present in ORP centre",(x,y),(r,g,b))
+        import inspect
+        from build_anim_candidate import redraw_pressure_scale
+        source=inspect.getsource(redraw_pressure_scale)
+        assert "needle_x" not in source and "needle_y" not in source
+        # The cyan separator goes to the last header edge.
+        assert rendered.getpixel((790,37))[2]>120
+        # Opaque mode backplate was baked into the original wallpaper.
+        assert rendered.getpixel((400,182)) != original.getpixel((400,182))
+
         # The original duck remains, with no dark rectangle underneath.
         assert sum(rendered.getpixel((x,126))[2]>165
                    for x in range(458,494))>26, (
@@ -422,7 +437,7 @@ def verify(origin: Path, anim: Path) -> None:
         "tAnRPM": (395, 325, 470, 349),
         "tAnFlow": (395, 349, 470, 370),
         "tAnPACsp": (535, 339, 640, 369),
-        "tAnIdx": (688, 239, 765, 265),
+        "tAnIdx": (688, 265, 758, 291),
         "tAnPressure": (34, 277, 126, 308),
         "tpH": (145, 149, 240, 182),
         "tORP": (572, 150, 664, 182),
@@ -616,7 +631,7 @@ def verify(origin: Path, anim: Path) -> None:
         assert off_led.tobytes() != on_led.tobytes()
         assert sum(b>g and g>r*1.5 and b>150 for r,g,b in rgb_pixels(on_led)) > 30
         print("PASS: original robot artwork dances; centred mini-dosers; "
-              "pool LED ON/OFF distinct; filtration 50->140ms")
+              "pool LED ON/OFF distinct; filtration 140->50ms")
         dark=atlas.crop((0,362,64,416))
         on=atlas.crop((64,362,128,416))
         assert on.tobytes() != dark.tobytes(), "lamp did not light"
@@ -711,24 +726,30 @@ def verify(origin: Path, anim: Path) -> None:
         # Check the formerly printed label INSIDE the face, excluding
         # the new metal annulus at radius >47 (which is intentionally bright).
         for x in range(711,736,3):
-            for y in range(279,291,3):
+            for y in range(294,303,3):
                 r,g,b=wallpaper.getpixel((x,y))
                 assert max(r,g,b)<115, (
                     "Old cumulative m3 title or rectangle remains",x,y,(r,g,b))
         # One complete circular steel case with its actual live numeric
         # index; top and bottom have symmetric metal rim pixels.
-        assert wallpaper.getpixel((723,196))[2]>135
-        assert wallpaper.getpixel((723,304))[2]>135
+        # Old meter overlapped coping at y194; new case starts at y222.
+        assert wallpaper.getpixel((723,222))[2]>135
+        assert wallpaper.getpixel((723,310))[2]>135
+        assert wallpaper.getpixel((723,210))[1] > 45, (
+            "Meter redraw blanked the pool coping with a navy rectangle")
     # Filtration hub is static while the entire blade ring rotates in ONE
     # direction; the old mask radius 21 clipped the outer tips.
-    from build_anim_candidate import FILTER_ROTOR_RADIUS, FILTER_STEP_DEGREES
-    assert FILTER_ROTOR_RADIUS==26 and FILTER_STEP_DEGREES==6
-    assert 10*FILTER_STEP_DEGREES==60, (
-        "Six-blade fan needs 60-degree seamless period, no 36-degree alias")
+    from build_anim_candidate import (FILTER_ROTOR_RADIUS, FILTER_STEP_DEGREES,
+                                      FILTER_ANIM_FRAMES, FILTRATION_TIMER_MS)
+    assert (FILTER_ROTOR_RADIUS, FILTER_STEP_DEGREES,
+            FILTER_ANIM_FRAMES, FILTRATION_TIMER_MS)==(26,5,12,50)
+    assert FILTER_ANIM_FRAMES*FILTER_STEP_DEGREES==60, (
+        "Fan frames must cover one seamless 60-degree revolution")
     with Image.open(atlas_path) as atlas_png:
         a=atlas_png.convert("RGB")
-        motor=[a.crop((phase*60,0,(phase+1)*60,60)) for phase in range(11)]
-        assert len(set(frame.tobytes() for frame in motor))>=10
+        motor=[a.crop((phase*60,0,(phase+1)*60,60))
+               for phase in range(FILTER_ANIM_FRAMES+1)]
+        assert len(set(frame.tobytes() for frame in motor))>=12
         assert len({frame.getpixel((30,30)) for frame in motor})==1
         for frame in motor:
             for xy in ((0,0),(59,0),(0,59),(59,59)):
