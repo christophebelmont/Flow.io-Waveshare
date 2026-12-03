@@ -35,6 +35,26 @@
       "type": "CharArray",
       "label_t": "cfgdocs.hmi.nextion.transport.label",
       "help_t": "cfgdocs.hmi.nextion.transport.help"
+    },
+    "hmi/nextion/home_skin": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.hmi.nextion.home_skin.label",
+      "help_t": "cfgdocs.hmi.nextion.home_skin.help",
+      "enum_set": "nextion_home_skin"
+    }
+  },
+  "meta": {
+    "enum_sets": {
+      "nextion_home_skin": [
+        {
+          "value": "origin",
+          "label": "Origin — Classique"
+        },
+        {
+          "value": "anim",
+          "label": "Anim — Nouvelle interface"
+        }
+      ]
     }
   }
 }
