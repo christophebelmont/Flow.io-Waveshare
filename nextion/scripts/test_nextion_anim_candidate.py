@@ -225,7 +225,10 @@ def verify(origin: Path, anim: Path) -> None:
         assert f'{field}.txt="OFF"' in alarm_event
         assert f'{field}.pco=2016' in alarm_event
         assert f'{field}.pco=50712' in alarm_event
-        assert alarm_event.count(f"ref {field}") == 2
+        # A text ref after the button's xpic uncovers the entire overlapping
+        # footer and wipes the live icon; the status is drawn in the sprite.
+        assert alarm_event.count(f"ref {field}") == 0
+        assert f"vis {field},0" in candidate_events["pageHome.load"]
     assert "vis tErrorMessage,0" in candidate_events["pageHome.load"]
     assert "vis tErrorMessage,1" in candidate_events["bUpdateGauge.down"]
     assert "vis tErrorMessage,0" in candidate_events["bUpdateGauge.down"]
