@@ -412,7 +412,13 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
         "  sys0*=68\n"
         f"  xpic {PAC_FAN_X},{PAC_FAN_Y},68,68,sys0,152,@pic({animation})\n"
     )
-    s = s.rstrip() + "\n\n" + dose + "\n" + fan
+    # nxwright serializes handlers in COMPONENT order on HMI roundtrip.
+    # Timers come before the appended hotspots in this derived page.
+    timer_at = dose.index("on tmAnimDose.timer:")
+    touch_events = dose[:timer_at].rstrip()
+    dose_timer = dose[timer_at:].rstrip()
+    s = (s.rstrip() + "\n\n" + dose_timer + "\n\n" +
+         fan.rstrip() + "\n\n" + touch_events + "\n")
     path.write_text(s, encoding="utf-8")
 
 
