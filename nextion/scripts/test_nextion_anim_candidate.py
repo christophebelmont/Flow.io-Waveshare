@@ -122,9 +122,9 @@ def verify(origin: Path, anim: Path) -> None:
     # the permanently red alert button from the artist's static wallpaper.
     alarm_event = candidate_events["bUpdateBt.down"]
     assert 'sys0=globals.vaAlarms.val' in alarm_event
-    assert 'sys0!=vaAnimAlarmPrev.val' in alarm_event
+    assert 'sys0!=vaAnAlarmPrev.val' in alarm_event
     assert 'xpic 220,382,180,66,sys0,230,' in alarm_event
-    assert 'vaAnimAlarmPrev.val=-1' in candidate_events["pageHome.load"]
+    assert 'vaAnAlarmPrev.val=-1' in candidate_events["pageHome.load"]
     for bit, field in (("btRobot.val=sys1", "tAnRobot"),
                        ("btLight.val=sys1", "tAnLight")):
         assert bit in alarm_event

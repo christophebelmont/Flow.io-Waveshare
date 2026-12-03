@@ -276,7 +276,7 @@ def replace_geometry(path: Path, picture: str) -> None:
         '[[component]]\nname = "vaDoseFrmAn"\ntype = "variable"\n',
         '[[component]]\nname = "vaAnimPHPrev"\ntype = "variable"\nval = -1\n',
         '[[component]]\nname = "vaAnimORPPrev"\ntype = "variable"\nval = -1\n',
-        '[[component]]\nname = "vaAnimAlarmPrev"\ntype = "variable"\nval = -1\n',
+        '[[component]]\nname = "vaAnAlarmPrev"\ntype = "variable"\nval = -1\n',
     ])
     # Hotspots LAST in the page object stack: values never steal touches.
     # Filtration/PAC measurements live inside their ON/OFF frames.
@@ -361,7 +361,7 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
     # We keep all Original native IDs, event handlers, state and page variables.
     pre = "".join(f"  vis {name},0\n" for name in hide)
     pre += ("  vaAnimPHPrev.val=-1\n  vaAnimORPPrev.val=-1\n"
-            "  vaAnimAlarmPrev.val=-1\n  vis tErrorMessage,0\n"
+            "  vaAnAlarmPrev.val=-1\n  vis tErrorMessage,0\n"
             "  tmAnimFan.en=0\n")
     s = s.replace("\non pageHome.loadend:", pre + "\non pageHome.loadend:", 1)
     # The *actual* HMI picture is permanent page backing. Live sprite frames
@@ -410,8 +410,8 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
     alarm_sync = (
         "  sys0=globals.vaAlarms.val\n"
         "  if(sys0>0)\n  {\n    sys0=1\n  }\n"
-        "  if(sys0!=vaAnimAlarmPrev.val)\n"
-        "  {\n    vaAnimAlarmPrev.val=sys0\n"
+        "  if(sys0!=vaAnAlarmPrev.val)\n"
+        "  {\n    vaAnAlarmPrev.val=sys0\n"
         "    sys0*=180\n"
         f"    xpic 220,382,180,66,sys0,230,@pic({animation})\n"
         "  }\n"
