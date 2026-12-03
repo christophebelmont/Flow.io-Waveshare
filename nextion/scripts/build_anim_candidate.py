@@ -334,22 +334,19 @@ def remove_water_meter_value_frames(background: Image.Image) -> None:
     """
     base=background.copy()
     px=background.load()
-    # The unoccluded pool edge curves UP toward the right-hand corner.
-    # Copy native stone/water texture from the same artwork, but taper the
-    # coping's lower edge along that curve instead of pasting a flat beige
-    # rectangular strip. The faded ends are outside the old meter circle.
+    # Reconstruct the coping using true nearby beige/stone pixels,
+    # progressively shifting the donor scanline upward towards the pool's
+    # rounded right end. This prevents a straight pasted beige rectangle.
     for y in range(187,226):
         for x in range(661,786):
-            donor_x=530+round((x-661)*.95)
-            donor=base.getpixel((donor_x,y))
-            # Stone/water transitions around y=221 on left and ~197 at right.
-            curve_y=221.-24.*((x-661)/124.)**1.6
-            stone_opacity=max(0.,min(1.,(curve_y-y)/3.5))
+            t=(x-661)/124
+            donor_y=y+round(17*t)
+            donor_x=635+round(10*t)
+            sample=base.getpixel((donor_x,min(donor_y,225))) if donor_y<=210 else (2,24,49)
             navy=(2,24,49)
-            repaired=tuple(round(donor[k]*stone_opacity
-                                  +navy[k]*(1-stone_opacity)) for k in range(3))
-            seam=max(0.,min(1.,(x-661)/13.,(785-x)/13.,
-                            (y-187)/5.))
+            repaired=tuple(round(sample[k]*(1-t*t)+navy[k]*t*t)
+                           for k in range(3))
+            seam=max(0.,min(1.,(x-661)/6.,(785-x)/7.))
             native=base.getpixel((x,y))
             px[x,y]=tuple(round(native[k]*(1-seam)+repaired[k]*seam)
                           for k in range(3))
