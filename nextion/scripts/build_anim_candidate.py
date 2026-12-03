@@ -15,7 +15,7 @@ import re
 import shutil
 import tomllib
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
 from font_compat import load_font
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -29,6 +29,18 @@ GAUGE_W = 160
 PUMP_CORE_X, PUMP_CORE_Y, PUMP_CORE_SIZE = 370, 242, 60
 DOSERS = (("pH", 165, 214), ("ORP", 239, 214))
 DOSER_SIZE = (46, 62)
+# The yellow rotor is centered 23 px from the left edge, 25 px from
+# the top edge of its 46x62 native sprite. The old 12px clipping radius
+# left parts of the three vanes stationary. Two 8-frame banks fit in 800px.
+DOSER_PIVOT = (23, 25)
+DOSER_RADIUS = 17
+DOSER_PHASES = 8
+DOSER_STEP_DEGREES = 15
+DOSER_BANK_SIZE = DOSER_PHASES * DOSER_SIZE[0]
+DOSER_ATLAS_Y = 80
+# The original motor was stepping at 50ms, much too fast for the new skin.
+# Keep the original timer and states; change cadence only on pageHomeAnim.
+FILTRATION_TIMER_MS = 140
 # Measured on the ACTUAL approved fan artwork: 6 blue blades converge at
 # source (561,268), NOT at the centre of the old 68x68 crop (559,266).
 # The old 25px mask left the outer 8px of every blade stationary, visibly
@@ -146,10 +158,14 @@ def make_atlas(reference: Image.Image) -> Image.Image:
         atlas.paste(frame, (phase*60, 0))
     for family, (_name, px, py) in enumerate(DOSERS):
         dw, dh = DOSER_SIZE
-        idle = reference.crop((px,py,px+dw,py+dh))
-        for phase in range(5):
-            frame = animate_circle(idle, 23, 24, 12, 0 if phase == 0 else phase*90)
-            atlas.paste(frame, ((family*5+phase)*dw, 80))
+        idle = reference.crop((px, py, px+dw, py+dh))
+        for phase in range(DOSER_PHASES):
+            # Three vanes repeat every 120 degrees. Advance gradually,
+            # centred on the physical pivot rather than the picture frame.
+            frame = animate_circle(idle, DOSER_PIVOT[0], DOSER_PIVOT[1],
+                                   DOSER_RADIUS, phase * DOSER_STEP_DEGREES)
+            atlas.paste(frame, (family * DOSER_BANK_SIZE + phase * dw,
+                                DOSER_ATLAS_Y))
     fan = reference.crop((PAC_FAN_X, PAC_FAN_Y,
                           PAC_FAN_X+PAC_FAN_SIZE, PAC_FAN_Y+PAC_FAN_SIZE))
     # Rotate the complete blade disk around the true illuminated hub, not
@@ -337,6 +353,9 @@ def replace_geometry(path: Path, picture: str) -> None:
         raise RuntimeError(f"Origin Home missing native components {set(boxes)-set(by_name)}")
     modified = []
     for name, chunk in by_name.items():
+        if name == "tmPropeller":
+            # 50ms stock cadence comes from Origin. Slow it in Anim ONLY.
+            chunk = set_props(chunk, {"tim": FILTRATION_TIMER_MS})
         if name in boxes:
             x, y, w, h = boxes[name]
             chunk = set_props(chunk, dict(x=x, y=y, w=w, h=h))
@@ -378,7 +397,7 @@ def replace_geometry(path: Path, picture: str) -> None:
         modified.append(text_component(name,x,y,w,h,f))
 
     modified.extend([
-        '[[component]]\nname = "tmAnimDose"\ntype = "timer"\ntim = 300\n',
+        '[[component]]\nname = "tmAnimDose"\ntype = "timer"\ntim = 200\n',
         '[[component]]\nname = "tmAnimFan"\ntype = "timer"\ntim = 120\n',
         '[[component]]\nname = "tmAnimAct"\ntype = "timer"\ntim = 150\n',
         '[[component]]\nname = "vaActFrameAn"\ntype = "variable"\n',
@@ -475,8 +494,8 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
     # are painted above it at page entry and on the two native tick pathways.
     intro = (
         f"  xpic {PUMP_CORE_X},{PUMP_CORE_Y},60,60,0,0,@pic({animation})\n"
-        f"  xpic 165,214,46,62,0,80,@pic({animation})\n"
-        f"  xpic 239,214,46,62,230,80,@pic({animation})\n"
+        f"  xpic 165,214,46,62,0,{DOSER_ATLAS_Y},@pic({animation})\n"
+        f"  xpic 239,214,46,62,{DOSER_BANK_SIZE},{DOSER_ATLAS_Y},@pic({animation})\n"
         f"  xpic {PAC_FAN_X},{PAC_FAN_Y},{PAC_FAN_SIZE},{PAC_FAN_SIZE},0,{PAC_FAN_ATLAS_Y},@pic({animation})\n"
         + "".join(f"  xpic {x},{y},32,32,0,{POWER_ATLAS_Y},@pic({animation})\n"
                   for _, x, y, _ in POWER_SWITCHES)
@@ -691,28 +710,26 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
         "\n"
         "on tmAnimDose.timer:\n"
         "  vaDoseFrmAn.val+=1\n"
-        "  vaDoseFrmAn.val%=4\n"
+        f"  vaDoseFrmAn.val%={DOSER_PHASES}\n"
         "  sys1=globals.vaStates.val/2\n"
         "  sys1%=2\n"
         "  sys0=0\n"
         "  if(sys1==1)\n"
         "  {\n"
         "    sys0=vaDoseFrmAn.val\n"
-        "    sys0+=1\n"
         "  }\n"
         "  sys0*=46\n"
-        f"  xpic 165,214,46,62,sys0,80,@pic({animation})\n"
+        f"  xpic 165,214,46,62,sys0,{DOSER_ATLAS_Y},@pic({animation})\n"
         "  sys1=globals.vaStates.val/4\n"
         "  sys1%=2\n"
         "  sys0=0\n"
         "  if(sys1==1)\n"
         "  {\n"
         "    sys0=vaDoseFrmAn.val\n"
-        "    sys0+=1\n"
         "  }\n"
         "  sys0*=46\n"
-        "  sys0+=230\n"
-        f"  xpic 239,214,46,62,sys0,80,@pic({animation})\n"
+        f"  sys0+={DOSER_BANK_SIZE}\n"
+        f"  xpic 239,214,46,62,sys0,{DOSER_ATLAS_Y},@pic({animation})\n"
     )
     fan = (
         "on tmAnimFan.timer:\n"
