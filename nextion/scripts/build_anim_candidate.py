@@ -232,6 +232,12 @@ def gauge_code(field: str, prev: str, name: str, x: int, y: int,
 
 def adapt_events(path: Path, background: str, animation: str) -> None:
     s = path.read_text(encoding="utf-8")
+    # PAGE=Home first, then capability opt-in, then normal full refresh.
+    # This never goes into Origin's HMI.
+    page_hello = "  printh 23 02 50 00\\n"
+    if page_hello not in s:
+        raise RuntimeError("Origin PAGE Home announcement missing")
+    s = s.replace(page_hello, page_hello + "  printh 23 03 60 12 01\\n", 1)
     mandatory = (
         "on pageHome.load:", "on pageHome.loadend:", "on bUpdateGauge.down:",
         "on bUpdateBt.down:", "on tmPropeller.timer:",
@@ -350,6 +356,23 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
     path.write_text(s, encoding="utf-8")
 
 
+def append_anim_globals(globals_path: Path) -> None:
+    """Append optional Anim-only text variables; Origin globals stay unchanged."""
+    globals_text = globals_path.read_text(encoding="utf-8")
+    fields = (
+        "vaAnPrBar", "vaAnM3", "vaAnPHpc", "vaAnORpc",
+        "vaAnWX", "vaAnFlow", "vaAnRPM", "vaAnPACsp",
+    )
+    for name in fields:
+        if len(name) > 14 or f'name = "{name}"' in globals_text:
+            raise RuntimeError(f"Anim global name invalid or already used: {name}")
+        globals_text += (
+            f'\n[[component]]\nname = "{name}"\ntype = "variable"\n'
+            'vscope = 1\nsta = 1\ntxt = "--"\ntxt_maxl = 24\n'
+        )
+    globals_path.write_text(globals_text, encoding="utf-8")
+
+
 def append_picture(app_path: Path) -> tuple[str, str]:
     text = app_path.read_text(encoding="utf-8")
     manifest = tomllib.loads(text)
@@ -388,6 +411,7 @@ def stage(origin_source: Path, dest: Path) -> None:
     bg_id, anim_id = append_picture(dest / "app.toml")
     make_background(atlas).save(dest / "pictures" / (bg_id + ".png"))
     make_atlas(atlas).save(dest / "pictures" / (anim_id + ".png"))
+    append_anim_globals(dest / "pages/globals.page.toml")
     replace_geometry(dest / "pages/pageHome.page.toml", bg_id)
     adapt_events(dest / "pages/pageHome.nx", bg_id, anim_id)
     # Backstop: original HMI & artist-approved 3.5 sprites never mutated.
