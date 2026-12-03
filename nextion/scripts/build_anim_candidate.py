@@ -36,7 +36,7 @@ DOSER_SIZE = (46, 62)
 # The yellow rotor is centered 23 px from the left edge, 25 px from
 # the top edge of its 46x62 native sprite. The old 12px clipping radius
 # left parts of the three vanes stationary. Two 8-frame banks fit in 800px.
-DOSER_PIVOT = (23, 25)
+DOSER_PIVOTS = ((23, 25), (21, 25))  # measured independently from each yellow rotor hub
 DOSER_RADIUS = 17
 DOSER_PHASES = 8
 DOSER_STEP_DEGREES = 15
@@ -249,21 +249,143 @@ def move_pool_thermometer(background: Image.Image, reference: Image.Image) -> No
 
 
 def clean_tank_wallpaper_labels(background: Image.Image) -> None:
-    """Remove labels AND percent signs baked inside both tank interiors.
-
-    The live percentages are native Nextion components placed afterwards.
-    Never change the tank outline, cap, colored fluid edge or external hose.
-    """
+    """Replace both square percentage plaques with continuous fluid."""
     original = background.copy()
-    pixels = background.load()
-    for x1, y1, x2, y2 in ((146,323,184,359),(232,321,270,359)):
-        for y in range(y1, y2):
-            left = original.getpixel((x1-1, y))
-            right = original.getpixel((x2, y))
-            for x in range(x1, x2):
-                mix = (x-x1+1)/(x2-x1+1)
-                pixels[x,y] = tuple(
-                    round(left[k]*(1-mix)+right[k]*mix) for k in range(3))
+    dst = background.load()
+    definitions = (
+        (140,191,312,365,(15,189,244),(0,128,215),(4,63,128)),
+        (225,276,311,365,(255,195,39),(235,133,18),(155,71,7)),
+    )
+    for x0,x1,y0,y1,top,middle,bottom in definitions:
+        for y in range(y0,y1):
+            t=(y-y0)/(y1-y0-1)
+            if t<.46:
+                factor=t/.46
+                color=tuple(top[k]*(1-factor)+middle[k]*factor for k in range(3))
+            else:
+                factor=(t-.46)/.54
+                color=tuple(middle[k]*(1-factor)+bottom[k]*factor for k in range(3))
+            for x in range(x0,x1):
+                opacity=max(0.,min(1.,(x-x0)/6,(x1-x-1)/6,
+                                   (y-y0)/6,(y1-y-1)/6))
+                shade=.92+.12*(1.-abs(x-(x0+x1)/2)/((x1-x0)/2))
+                tint=tuple(max(0,min(255,round(value*shade))) for value in color)
+                old=original.getpixel((x,y))
+                dst[x,y]=tuple(round(old[k]*(1-opacity)+tint[k]*opacity)
+                               for k in range(3))
+
+
+def remove_water_meter_value_frames(background: Image.Image) -> None:
+    """Remove LCD rectangles while retaining both live meter readings."""
+    original=background.copy()
+    dst=background.load()
+    # Make the native round dial's *lower face* continuous and legible.
+    # Preserve the white 'Compteur à eau' title above y=233.
+    for y in range(233,279):
+        for x in range(674,774):
+            t=(y-233)/46
+            if t<.28:
+                w=t/.28
+                top,bottom=(170,212,234),(8,52,81)
+            else:
+                w=(t-.28)/.72
+                top,bottom=(8,52,81),(3,24,51)
+            color=tuple(round(top[k]*(1-w)+bottom[k]*w) for k in range(3))
+            ry=(y-242)/64
+            radius=math.sqrt(max(0.,1-ry*ry))*51
+            margin=radius-abs(x-723)
+            opacity=max(0.,min(1.,margin/3,(y-233)/4,(279-y)/5))
+            old=original.getpixel((x,y))
+            dst[x,y]=tuple(round(old[k]*(1-opacity)+color[k]*opacity)
+                           for k in range(3))
+    # The cumulative m³ value floats on continuous navy, no boxed frame.
+    for y in range(290,324):
+        for x in range(677,776):
+            opacity=max(0.,min(1.,(x-677)/4,(775-x)/4,
+                               (y-290)/3,(324-y)/5))
+            old=original.getpixel((x,y))
+            navy=(2,24,49)
+            dst[x,y]=tuple(round(old[k]*(1-opacity)+navy[k]*opacity)
+                           for k in range(3))
+
+
+def clear_duck_water_patch(background: Image.Image) -> None:
+    """Repair the hard blue sample-plate seam immediately below the duck."""
+    original=background.copy()
+    dst=background.load()
+    for y in range(117,139):
+        for x in range(440,505):
+            weight=max(0.,min(1.,(y-117)/5,(139-y)/5,
+                               (x-440)/7,(505-x)/7))
+            if weight<=0:
+                continue
+            donor=original.getpixel((x,min(168,y+22)))
+            old=original.getpixel((x,y))
+            dst[x,y]=tuple(round(old[k]*(1-weight)+donor[k]*weight)
+                           for k in range(3))
+
+
+def restore_duck_without_halo(background: Image.Image,
+                              reference: Image.Image) -> None:
+    """Restore only the original duck silhouette over the inpainted pool."""
+    x0,y0,x1,y1=443,94,511,148
+    sprite=reference.crop((x0,y0,x1,y1)).convert("RGB")
+    alpha=Image.new("L",sprite.size,0)
+    colors,values=sprite.load(),alpha.load()
+    for y in range(sprite.height):
+        for x in range(sprite.width):
+            r,g,b=colors[x,y]
+            if r>115 and g>68 and (r-b)>65 and (g-b)>40 and r>g*.95:
+                values[x,y]=255
+    alpha=alpha.filter(ImageFilter.MaxFilter(5))
+    alpha=alpha.filter(ImageFilter.GaussianBlur(radius=.55))
+    sharp=sprite.filter(ImageFilter.UnsharpMask(radius=1,percent=135,threshold=4))
+    background.paste(sharp,(x0,y0),alpha)
+
+
+def restore_pressure_caption(background: Image.Image,
+                             reference: Image.Image) -> None:
+    """Preserve the original unobscured Pression label and meter inset."""
+    background.paste(reference.crop((30,262,127,304)),(30,262))
+
+
+def animate_doser_rotor(reference: Image.Image,cx:int,cy:int,phase:int)->Image.Image:
+    """Rotate yellow vanes about the REAL hub; metal casing never rotates."""
+    source=reference.convert("RGB")
+    if source.size!=DOSER_SIZE or not 0<=phase<DOSER_PHASES:
+        raise ValueError(f"Bad mini-doser sprite or phase: {source.size} / {phase}")
+    warm=Image.new("L",source.size,0)
+    pixels,mask=source.load(),warm.load()
+    for y in range(source.height):
+        for x in range(source.width):
+            if math.hypot(x-cx,y-cy)>16:
+                continue
+            r,g,b=pixels[x,y]
+            yellow=max(0.,min(1.,(r-b-28)/50))
+            yellow*=max(0.,min(1.,(g-b-20)/44))
+            mask[x,y]=round(255*yellow)
+    warm=warm.filter(ImageFilter.MaxFilter(3))
+    warm=warm.filter(ImageFilter.GaussianBlur(radius=.4))
+    base=source.copy()
+    target=base.load()
+    for y in range(source.height):
+        for x in range(source.width):
+            opacity=warm.getpixel((x,y))/255
+            if not opacity:
+                continue
+            shade=(4,43,73) if math.hypot(x-cx,y-cy)<12 else (6,48,75)
+            old=target[x,y]
+            target[x,y]=tuple(round(old[k]*(1-opacity)+shade[k]*opacity)
+                               for k in range(3))
+    blades=source.convert("RGBA")
+    blades.putalpha(warm)
+    if phase:
+        blades=blades.rotate(phase*DOSER_STEP_DEGREES,
+                             resample=Image.Resampling.BICUBIC,
+                             center=(cx,cy),expand=False)
+    result=base.convert("RGBA")
+    result.alpha_composite(blades)
+    return result.convert("RGB")
 
 
 def make_background(reference: Image.Image) -> Image.Image:
@@ -272,9 +394,13 @@ def make_background(reference: Image.Image) -> Image.Image:
         raise ValueError(f"Anim wallpaper must be 800x480, got {reference.size}")
     bg = restore_pool_water_without_value_panel(reference)
     move_pool_thermometer(bg, reference)
+    clear_duck_water_patch(bg)
+    restore_duck_without_halo(bg, reference)
     unify_header_backdrop(bg)
     replace_flowio_header_logo(bg, reference)
     clean_tank_wallpaper_labels(bg)
+    remove_water_meter_value_frames(bg)
+    restore_pressure_caption(bg, reference)
     # The approved illustration contains two example needles. Remove ONLY
     # their thin shafts from the dial faces before installing native moving
     # needles; otherwise the real needle would appear alongside a fake one.
@@ -310,12 +436,7 @@ def make_background(reference: Image.Image) -> Image.Image:
     d.text((332, 350), "m³/h", font=font(11, bold=False), fill=(146, 207, 238))
     d.text((537, 326), "Consigne", font=font(11), fill=(146, 207, 238))
     d.text((641, 347), "°C", font=font(12), fill=WHITE)
-    # The old value band extended too far RIGHT of the pressure dial.
-    # Centre it around gauge centre x=80, keeping both sides equidistant.
-    d.rounded_rectangle((36, 269, 124, 301), radius=9,
-                        fill=(2, 30, 56), outline=(30, 141, 181), width=2)
-    d.text((101, 278), "bar", font=font(11, bold=False), fill=WHITE)
-    # The approved artist's wallpaper has broad bright glare/blue bars directly
+    # The original pressure inset stays: its label is not obscured.\n    # The approved artist's wallpaper has broad bright glare/blue bars directly
     # beneath the live pH, ORP, water temperature and mode readouts. These were
     # identified on the real 7-inch panel. Draw clean uniform readout insets
     # under the native transparent fields, without painting sample values.
@@ -373,11 +494,9 @@ def make_atlas(reference: Image.Image, wallpaper: Image.Image,
     for family, (_name, px, py) in enumerate(DOSERS):
         dw, dh = DOSER_SIZE
         idle = reference.crop((px, py, px+dw, py+dh))
+        cx,cy = DOSER_PIVOTS[family]
         for phase in range(DOSER_PHASES):
-            # Three vanes repeat every 120 degrees. Advance gradually,
-            # centred on the physical pivot rather than the picture frame.
-            frame = animate_circle(idle, DOSER_PIVOT[0], DOSER_PIVOT[1],
-                                   DOSER_RADIUS, phase * DOSER_STEP_DEGREES)
+            frame = animate_doser_rotor(idle,cx,cy,phase)
             atlas.paste(frame, (family * DOSER_BANK_SIZE + phase * dw,
                                 DOSER_ATLAS_Y))
     fan = reference.crop((PAC_FAN_X, PAC_FAN_Y,
@@ -620,7 +739,7 @@ def replace_geometry(path: Path, picture: str) -> None:
     for name,x,y,w,h,f in (
         ("tAnIdx", 691, 241, 72, 22, "SegoeUI_16"),
         ("tAnM3", 693, 285, 68, 20, "SegoeUI_16"),
-        ("tAnPressure", 42, 274, 53, 19, "SegoeUI_16"),
+        ("tAnPressure", 42, 280, 53, 18, "SegoeUI_16"),
         ("tAnPHLevel", 139, 340, 49, 22, "SegoeUI_16"),
         ("tAnORLevel", 222, 340, 50, 22, "SegoeUI_16"),
         ("tAnRPM", 396, 328, 71, 18, "SegoeUI_16"),
