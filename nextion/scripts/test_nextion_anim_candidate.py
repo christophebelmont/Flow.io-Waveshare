@@ -702,8 +702,10 @@ def verify(origin: Path, anim: Path) -> None:
         assert inside[2]>inside[1]*1.3, ("Meter face remains dark green",inside)
         # Native picture itself MUST NOT contain ghost 'Volume cumulé'
         # or any broken rectangle below the old dial.
-        for x in range(697,712,3):
-            for y in range(285,303,3):
+        # Check the formerly printed label INSIDE the face, excluding
+        # the new metal annulus at radius >47 (which is intentionally bright).
+        for x in range(711,736,3):
+            for y in range(279,291,3):
                 r,g,b=wallpaper.getpixel((x,y))
                 assert max(r,g,b)<115, (
                     "Old cumulative m3 title or rectangle remains",x,y,(r,g,b))
