@@ -8,6 +8,7 @@ Output is a separate disposable candidate. This is NOT a release builder.
 from __future__ import annotations
 
 import argparse
+import colorsys
 import hashlib
 import math
 from pathlib import Path
@@ -30,6 +31,10 @@ WHITE = (245, 251, 255)
 OUT = (800, 480)
 GAUGES = (("pH", 109, 46), ("ORP", 540, 46))
 GAUGE_W = 160
+PH_MIN, PH_MAX = 6.5, 8.5
+PH_GREEN_MIN, PH_GREEN_MAX = 7.0, 7.6
+PH_ARC_CENTER_X, PH_ARC_CENTER_Y = 189, 116
+PH_ARC_RADIUS_MIN, PH_ARC_RADIUS_MAX = 51.5, 61.5
 PRESSURE_MAX_BAR = 2.5
 PRESSURE_ORANGE_THRESHOLD_BAR = 1.2
 PRESSURE_CENTER_X, PRESSURE_CENTER_Y = 80, 250
@@ -352,6 +357,55 @@ def restore_duck_without_halo(background: Image.Image,
     background.paste(sharp,(x0,y0),alpha)
 
 
+def recolor_ph_scale(background: Image.Image) -> None:
+    """Align the PH green arc with the ACTUAL 6.5–8.5 dial ticks.
+
+    The dial is a half-circle from left (6.5) through top (7.5) to
+    right (8.5). Only 7.0–7.6 is green; <7.0 and >7.6 are warning
+    colors. Hue-only repaint retains original pixel brightness, texture,
+    metal rim, tick labels and native needle. ORP gauge stays untouched.
+    """
+    assert PH_MIN == 6.5 and PH_MAX == 8.5
+    assert (PH_GREEN_MIN,PH_GREEN_MAX)==(7.0,7.6)
+    original=background.copy()
+    pixels=background.load()
+    cx,cy=PH_ARC_CENTER_X,PH_ARC_CENTER_Y
+    for y in range(cy-65,cy+1):
+        for x in range(cx-68,cx+69):
+            radius=math.hypot(x-cx,y-cy)
+            if not (PH_ARC_RADIUS_MIN<=radius<=PH_ARC_RADIUS_MAX):
+                continue
+            angle=math.degrees(math.atan2(y-cy,x-cx))
+            if angle<0:
+                angle+=360
+            if not 180<=angle<=360:
+                continue
+            red,green,blue=original.getpixel((x,y))
+            hue,saturation,brightness=colorsys.rgb_to_hsv(
+                red/255,green/255,blue/255)
+            # Original band's saturated red/orange/yellow/green pixels
+            # only: never recolor blue rim, white ticks or numeric labels.
+            if not (saturation>.38 and brightness>.32 and
+                    (hue<=.44 or hue>.96)):
+                continue
+            ph=PH_MIN+(angle-180)/180*(PH_MAX-PH_MIN)
+            if ph<6.85:
+                target_hue=.018  # red
+            elif ph<PH_GREEN_MIN:
+                target_hue=.095  # amber
+            elif ph<=PH_GREEN_MAX:
+                target_hue=.35   # green, inclusive 7.0 .. 7.6
+            elif ph<=7.74:
+                target_hue=.125  # yellow
+            elif ph<=8.18:
+                target_hue=.08   # orange
+            else:
+                target_hue=.018  # red
+            r,g,b=colorsys.hsv_to_rgb(target_hue,
+                                      max(.8,saturation),brightness)
+            pixels[x,y]=(round(r*255),round(g*255),round(b*255))
+
+
 def redraw_pressure_scale(background: Image.Image) -> None:
     """Replace artist's fixed 0..3.0 bar dial with a 0..2.5 bar dial.
 
@@ -501,6 +555,7 @@ def make_background(reference: Image.Image) -> Image.Image:
     remove_water_meter_value_frames(bg)
     restore_pressure_caption(bg, reference)
     redraw_pressure_scale(bg)
+    recolor_ph_scale(bg)
     # The approved illustration contains two example needles. Remove ONLY
     # their thin shafts from the dial faces before installing native moving
     # needles; otherwise the real needle would appear alongside a fake one.
