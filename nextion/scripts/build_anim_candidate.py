@@ -592,13 +592,18 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
             "    if(sys1==1)\n"
             "    {\n"
             f"      xpic {sx},382,{width},66,{atlas_left},296,@pic({animation})\n"
-            f'      {target}.txt="ON"\n'
+            + (f"      xpic {ROBOT_X},{ROBOT_Y},{ROBOT_W},{ROBOT_H},0,{ROBOT_ATLAS_Y},@pic({animation})\n"
+               if target == "tAnRobot" else
+               f"      xpic {LIGHT_X},{LIGHT_Y},{LIGHT_W},{LIGHT_H},{LIGHT_W},{LIGHT_ATLAS_Y},@pic({animation})\n")
+            + f'      {target}.txt="ON"\n'
             f"      {target}.pco=2016\n"
             f"      ref {target}\n"
             "    }else\n"
             "    {\n"
             f"      xpic {sx},382,{width},66,{sx},382,@pic({background})\n"
-            f'      {target}.txt="OFF"\n'
+            + (f"      xpic {LIGHT_X},{LIGHT_Y},{LIGHT_W},{LIGHT_H},0,{LIGHT_ATLAS_Y},@pic({animation})\n"
+               if target == "tAnLight" else "")
+            + f'      {target}.txt="OFF"\n'
             f"      {target}.pco=50712\n"
             f"      ref {target}\n"
             "    }\n"
@@ -606,6 +611,24 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
         if s.count(origin_line) != 1:
             raise RuntimeError(f"Origin state assignment changed: {origin_line!r}")
         s = s.replace(origin_line, origin_line + extra, 1)
+    # Action timer only runs when robot or lighting are actually active.
+    # Neither a tap nor an ACK activates it optimistically.
+    phase_marker = "    // bit 12\n"
+    if s.count(phase_marker) != 1:
+        raise RuntimeError("Origin bit12 marker missing")
+    action_enable = (
+        "    sys0=globals.vaStates.val/512\n"
+        "    sys0%=4\n"
+        "    if(sys0>0)\n"
+        "    {\n"
+        "      tmAnimAct.en=1\n"
+        "    }else\n"
+        "    {\n"
+        "      tmAnimAct.en=0\n"
+        "      vaActFrameAn.val=0\n"
+        "    }\n"
+    )
+    s = s.replace(phase_marker, action_enable + phase_marker, 1)
     # Error code NotReady is a real backend response, but its original
     # transparent text over the duck/pool is unreadable. Only show an opaque
     # status strip when an error exists; clear its previous pixels when done.
@@ -649,10 +672,6 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
     dose = (
         "on animFiltration.down:\n"
         "  printh 23 03 60 09 01\n\n"
-        "on animFiltSw.down:\n"
-        "  printh 23 03 60 09 01\n\n"
-        "on animChauffage.down:\n"
-        "  printh 23 03 60 11 01\n\n"
         "on animPACpower.down:\n"
         "  printh 23 03 60 11 01\n\n"
         "on animPH.down:\n"
@@ -703,13 +722,39 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
         f"  sys0*={PAC_FAN_SIZE}\n"
         f"  xpic {PAC_FAN_X},{PAC_FAN_Y},{PAC_FAN_SIZE},{PAC_FAN_SIZE},sys0,{PAC_FAN_ATLAS_Y},@pic({animation})\n"
     )
+    # When robot is ON, rotate only the robot icon. While lighting is
+    # ON, pulse only the bulb and its rays. OFF is static and dim.
+    actions = (
+        "on tmAnimAct.timer:\n"
+        "  vaActFrameAn.val+=1\n"
+        "  vaActFrameAn.val%=8\n"
+        "  sys1=globals.vaStates.val/512\n"
+        "  sys1%=2\n"
+        "  if(sys1==1)\n"
+        "  {\n"
+        "    sys0=vaActFrameAn.val\n"
+        f"    sys0*={ROBOT_W}\n"
+        f"    xpic {ROBOT_X},{ROBOT_Y},{ROBOT_W},{ROBOT_H},sys0,{ROBOT_ATLAS_Y},@pic({animation})\n"
+        "  }\n"
+        "  sys1=globals.vaStates.val/1024\n"
+        "  sys1%=2\n"
+        "  if(sys1==1)\n"
+        "  {\n"
+        "    sys0=vaActFrameAn.val\n"
+        "    sys0%=4\n"
+        f"    sys0*={LIGHT_W}\n"
+        f"    sys0+={LIGHT_W}\n"
+        f"    xpic {LIGHT_X},{LIGHT_Y},{LIGHT_W},{LIGHT_H},sys0,{LIGHT_ATLAS_Y},@pic({animation})\n"
+        "  }\n"
+    )
     # nxwright serializes handlers in COMPONENT order on HMI roundtrip.
     # Timers come before the appended hotspots in this derived page.
     timer_at = dose.index("on tmAnimDose.timer:")
     touch_events = dose[:timer_at].rstrip()
     dose_timer = dose[timer_at:].rstrip()
     s = (s.rstrip() + "\n\n" + dose_timer + "\n\n" +
-         fan.rstrip() + "\n\n" + touch_events + "\n")
+         fan.rstrip() + "\n\n" + actions.rstrip() + "\n\n" +
+         touch_events + "\n")
     path.write_text(s, encoding="utf-8")
 
 
