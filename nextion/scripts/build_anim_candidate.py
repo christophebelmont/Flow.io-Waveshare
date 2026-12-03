@@ -179,6 +179,49 @@ def restore_pool_water_without_value_panel(reference: Image.Image) -> Image.Imag
     return result
 
 
+def unify_header_backdrop(background: Image.Image) -> None:
+    """One seamless navy header, behind all three texts AND every Wi-Fi level.
+
+    The artist's header already contains four rectangular black panels. A
+    transparent Nextion text widget cannot remove a rectangle baked in the
+    page picture. The Wi-Fi sprites must likewise use this SAME page image,
+    not their original alpha/black sprite backing. Reconstruct the inner
+    header as a single continuous field from the logo's genuine native navy.
+    Preserve the perimeter, owner logo/lettering, and decorative weather icon;
+    do not change any dynamic text, date, radio level or touch handler.
+    """
+    if background.size != OUT:
+        raise ValueError(f"Unexpected Anim header size: {background.size}")
+    original = background.copy()
+    # Protect the weather artwork while removing the independently shaded
+    # rectangle beneath it. Only the bright sun/cloud pixels survive, not
+    # the original patch's near-black backdrop or its cyan separator line.
+    weather_rect = (645, 4, 691, 36)
+    weather = original.crop(weather_rect)
+    mask = Image.new("L", weather.size, 0)
+    wp, mp = weather.load(), mask.load()
+    for y in range(weather.height):
+        for x in range(weather.width):
+            brightness = max(wp[x, y])
+            mp[x, y] = max(0, min(255, round((brightness-68) * 255 / 65)))
+
+    dest = background.load()
+    for y in range(5, 37):
+        # x=188 belongs to the native free background beside "flow.io",
+        # not to any example-time/date/wifi/weather/temperature panel.
+        r, g, b = original.getpixel((188, y))
+        native = (max(0, min(8, r)), max(19, min(37, g)),
+                  max(41, min(75, b)))
+        for x in range(201, 791):
+            # Feather only the seam beside the existing owner's logo text.
+            # The entire remainder is one field, with no rectangular tiles.
+            t = min(1., (x-201)/12)
+            existing = original.getpixel((x, y))
+            dest[x, y] = tuple(round(existing[c]*(1-t)+native[c]*t)
+                               for c in range(3))
+    background.paste(weather, (weather_rect[0], weather_rect[1]), mask)
+
+
 def replace_flowio_header_logo(background: Image.Image, reference: Image.Image) -> None:
     """Replace original Anim mark with the supplied Flow.io wave."""
     if not FLOWIO_WAVE.is_file():
@@ -229,6 +272,7 @@ def make_background(reference: Image.Image) -> Image.Image:
         raise ValueError(f"Anim wallpaper must be 800x480, got {reference.size}")
     bg = restore_pool_water_without_value_panel(reference)
     move_pool_thermometer(bg, reference)
+    unify_header_backdrop(bg)
     replace_flowio_header_logo(bg, reference)
     clean_tank_wallpaper_labels(bg)
     # The approved illustration contains two example needles. Remove ONLY
