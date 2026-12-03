@@ -5,6 +5,7 @@ on:
     branches:
       - feature/nextion-anim-skin-20261202
       - testing/nextion-anim-header-20261203
+      - testing/nextion-anim-header-seamless-20261203
     paths:
       - "nextion/scripts/build_anim_candidate.py"
       - "nextion/scripts/test_nextion_anim_candidate.py"
