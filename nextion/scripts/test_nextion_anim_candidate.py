@@ -396,6 +396,21 @@ def verify(origin: Path, anim: Path) -> None:
         dark=atlas.crop((0,362,64,416))
         on=atlas.crop((64,362,128,416))
         assert on.tobytes() != dark.tobytes(), "lamp did not light"
+        # The new OFF lens must be part of the actual page wallpaper.
+        # Otherwise page load/wake briefly reveals the obsolete yellow bulb,
+        # even when the xpic animation frames and button state tests pass.
+        with Image.open(anim / "pictures" / (anim_app["pictures"][-2] + ".png")) as wallpaper_src:
+            wallpaper = wallpaper_src.convert("RGB")
+            permanent_off = wallpaper.crop((30, 388, 94, 442))
+            assert permanent_off.tobytes() == dark.tobytes(), (
+                "native Anim wallpaper still has the obsolete lighting icon")
+        # A full ON-footer state repaint must include the same new icon.
+        # It must not restore the old bulb from the artist's artwork.
+        on_button = atlas.crop((0, 296, 197, 362))
+        stable_on = on_button.crop((14, 6, 78, 60))
+        assert stable_on.tobytes() == on.tobytes(), (
+            "ON button redraw restores the old lighting icon")
+        print("PASS: lighting OFF persists in native wallpaper, ON persists in footer")
 
     for state_name in ("tAnLight", "tAnRobot"):
         state = components[state_name]
