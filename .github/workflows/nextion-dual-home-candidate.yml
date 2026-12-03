@@ -7,6 +7,7 @@ on:
     paths:
       - "nextion/scripts/build_dual_home_candidate.py"
       - "nextion/scripts/build_anim_candidate.py"
+      - "nextion/scripts/test_nextion_anim_candidate.py"
       - "nextion/skins/**"
       - ".github/workflows/nextion-dual-home-candidate.yml"
   workflow_dispatch:
