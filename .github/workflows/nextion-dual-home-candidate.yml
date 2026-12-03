@@ -181,6 +181,25 @@ jobs:
             git push origin HEAD:feature/nextion-anim-skin-20261202
           fi
 
+      - name: Stage actual compiled wallpaper and animation atlas for visual inspection
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import tomllib
+          import shutil
+          from pathlib import Path
+          o=Path(".pio/dual-home-candidate")
+          candidate=o/"dual-reextracted"
+          pics=tomllib.loads((candidate/"app.toml").read_text())["pictures"]
+          review=o/"review-assets"
+          review.mkdir(exist_ok=True)
+          for idx,label in ((-2,"wallpaper.png"),(-1,"atlas.png")):
+              shutil.copyfile(candidate/"pictures"/(pics[idx]+".png"),review/label)
+          shutil.copyfile("nextion/skins/anim-artwork-800x480.avif",review/"approved-artwork.avif")
+          shutil.copyfile(candidate/"pages/pageHomeAnim.nx",review/"pageHomeAnim.nx")
+          shutil.copyfile(candidate/"pages/pageHomeAnim.page.toml",review/"pageHomeAnim.page.toml")
+          print("PASS: review assets come from re-extracted compiled HMI")
+          PY
       - name: Upload compiled HMI, two TFTs, hashes and native previews
         if: always()
         uses: actions/upload-artifact@v6
@@ -188,6 +207,7 @@ jobs:
           name: Nextion-Dual-Home-5in-7in-CANDIDATE
           path: |
             .pio/dual-home-candidate/previews/
+            .pio/dual-home-candidate/review-assets/
             .pio/dual-home-candidate/*.HMI
             .pio/dual-home-candidate/*.tft
             .pio/dual-home-candidate/*.sha
