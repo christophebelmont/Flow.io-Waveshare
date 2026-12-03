@@ -15,14 +15,13 @@ if scripts_dir not in sys.path:
 
 from version_utils import normalize_config_string
 
+Import("env")
+
 # Export and manifest-only workflows share a single, SHA-pinned candidate
-# selection. No branch-name heuristic: opt-in is the tracked ACTIVE.json.
-# SCons extra_scripts are evaluated via exec without __file__ in globals.
-# Use the project root supplied by PlatformIO (also works in runpy tests).
+# selection. The PlatformIO env exists ONLY after Import("env") in SCons.
+# SCons extra_scripts execute without __file__, so use $PROJECT_DIR.
 sys.path.insert(0, str(Path(env.subst("$PROJECT_DIR")) / "nextion" / "scripts"))
 from nextion_tft_selection import active_candidate_sources
-
-Import("env")
 
 
 _ARTIFACT_RE = re.compile(
