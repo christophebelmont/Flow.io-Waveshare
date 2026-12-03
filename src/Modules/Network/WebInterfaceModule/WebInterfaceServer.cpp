@@ -8644,8 +8644,10 @@ void WebInterfaceModule::startServer_()
         constexpr size_t kMaxModuleJsonBytes = 64U * 1024U;
         for (size_t capacity = Limits::Mqtt::Buffers::StateCfg;
              capacity <= kMaxModuleJsonBytes;
-             capacity = (capacity > kMaxModuleJsonBytes / 2U)
-                 ? kMaxModuleJsonBytes + 1U : capacity * 2U) {
+             capacity = (capacity == kMaxModuleJsonBytes)
+                 ? kMaxModuleJsonBytes + 1U
+                 : ((capacity > kMaxModuleJsonBytes / 2U)
+                     ? kMaxModuleJsonBytes : capacity * 2U)) {
             WebHeapCharBuffer moduleJson(capacity);
             if (!moduleJson) {
                 sendTinyBusyJson_(request, "web_scratch_alloc");
