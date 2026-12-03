@@ -8638,28 +8638,47 @@ void WebInterfaceModule::startServer_()
         snprintf(moduleName, sizeof(moduleName), "%s", moduleStr);
         sanitizeJsonString_(moduleName);
 
-        bool truncated = false;
-        WebHeapCharBuffer moduleJson(Limits::Mqtt::Buffers::StateCfg);
-        if (!moduleJson) {
-            sendTinyBusyJson_(request, "web_scratch_alloc");
-            return;
-        }
-        if (!cfgStore_->toJsonModule(moduleStr, moduleJson.data, moduleJson.capacity, &truncated)) {
-            request->send(404, "application/json",
-                          "{\"ok\":false,\"err\":{\"code\":\"NotFound\",\"where\":\"flowcfg.module.get\"}}");
+        // ConfigStore branches (especially hmi/web/sondes) can exceed the
+        // MQTT state scratch size. Retry in PSRAM rather than embedding a
+        // truncated JSON fragment in an otherwise successful HTTP response.
+        constexpr size_t kMaxModuleJsonBytes = 64U * 1024U;
+        for (size_t capacity = Limits::Mqtt::Buffers::StateCfg;
+             capacity <= kMaxModuleJsonBytes;
+             capacity = (capacity == kMaxModuleJsonBytes)
+                 ? kMaxModuleJsonBytes + 1U
+                 : ((capacity > kMaxModuleJsonBytes / 2U)
+                     ? kMaxModuleJsonBytes : capacity * 2U)) {
+            WebHeapCharBuffer moduleJson(capacity);
+            if (!moduleJson) {
+                sendTinyBusyJson_(request, "web_scratch_alloc");
+                return;
+            }
+
+            bool truncated = false;
+            const bool found = cfgStore_->toJsonModule(
+                moduleStr, moduleJson.data, moduleJson.capacity, &truncated);
+            if (!found && !truncated) {
+                request->send(404, "application/json",
+                              "{\"ok\":false,\"err\":{\"code\":\"NotFound\",\"where\":\"flowcfg.module.get\"}}");
+                return;
+            }
+            if (truncated) continue;
+
+            AsyncResponseStream* response = request->beginResponseStream("application/json");
+            addNoCacheHeaders_(response);
+            response->print("{\"ok\":true,\"module\":");
+            printJsonEscaped_(*response, moduleName);
+            response->print(",\"truncated\":false,\"data\":");
+            response->print(moduleJson.data);
+            response->print('}');
+            request->send(response);
             return;
         }
 
-        AsyncResponseStream* response = request->beginResponseStream("application/json");
-        addNoCacheHeaders_(response);
-        response->print("{\"ok\":true,\"module\":");
-        printJsonEscaped_(*response, moduleName);
-        response->print(",\"truncated\":");
-        response->print(truncated ? "true" : "false");
-        response->print(",\"data\":");
-        response->print(moduleJson.data);
-        response->print('}');
-        request->send(response);
+        LOGW("flowcfg.module.get: module '%s' exceeds %lu-byte JSON limit",
+             moduleStr, (unsigned long)kMaxModuleJsonBytes);
+        request->send(507, "application/json",
+                      "{\"ok\":false,\"err\":{\"code\":\"PayloadTooLarge\",\"where\":\"flowcfg.module.get\"}}");
         return;
     });
 
