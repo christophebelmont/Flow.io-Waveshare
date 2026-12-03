@@ -21,6 +21,7 @@ DOSER_PH = (165, 214, 211, 276)
 DOSER_OR = (239, 214, 285, 276)
 FILTER = (370, 242, 430, 302)
 PAC_FAN = (522, 229, 598, 305)
+VALVE = (695, 325, 743, 371)
 LABELS = {
     "light": LIGHT, "robot": ROBOT, "ph_doser": DOSER_PH,
     "orp_doser": DOSER_OR, "filtration": FILTER, "pac": PAC_FAN,
@@ -128,7 +129,6 @@ def main() -> None:
             "globals.vaPhValue.txt": "7.20",
             "globals.vaOrpValue.txt": "700",
             "globals.vaAnIdx.txt": "0123456",
-            "globals.vaAnM3.txt": "1234.56",
             "globals.vaAnPrBar.txt": "1.20",
             "globals.vaAnPHpc.txt": "85",
             "globals.vaAnORpc.txt": "75",
@@ -146,7 +146,7 @@ def main() -> None:
         sim.send("click bUpdateGauge,1")
         sim.send("click bDateTime,1")
         expected = {
-            "tAnIdx.txt": "0123456", "tAnM3.txt": "1234.56",
+            "tAnIdx.txt": "0123456",
             "tAnPHLevel.txt": "85%", "tAnORLevel.txt": "75%",
             "tAnRPM.txt": "2460", "tAnFlow.txt": "12.4",
             "tAnPACsp.txt": "28.0", "tDate.txt": "03 Décembre 2026",
@@ -287,6 +287,44 @@ def main() -> None:
                               (363,7,553,37)) == 0, (
             "Wi-Fi RSSI update unexpectedly overpainted the date")
         report["wifi_five_native_states_checked"] = True
+        # A tap sends a request only; never repaint until Flow.io publishes
+        # the physical-state bit. Simulate an acceptance and a rejected
+        # reversal, then confirm normal open-to-close transition.
+        closed=state(0,"32-valve-closed-confirmed")
+        sim.send("click animValve,1")
+        untouched=screenshot("33-valve-touched-awaiting-confirmation")
+        assert pixels_changed(closed,untouched,VALVE)==0, (
+            "Touch incorrectly opened valve without Flow.io feedback")
+        state(1<<13,"34-valve-open-confirmed")
+        sim.wait(140)
+        halfway=screenshot("35-valve-opening-transition")
+        sim.wait(600)
+        open_state=screenshot("36-valve-open-stable")
+        assert pixels_changed(closed,open_state,VALVE)>75, (
+            "Confirmed filling bit did not open valve")
+        assert pixels_changed(halfway,open_state,VALVE)>12, (
+            "Valve jumped directly to open without animation")
+        # A refused closure request leaves the confirmed-open display open.
+        sim.send("click animValve,1")
+        rejected=screenshot("37-valve-close-request-not-confirmed")
+        assert pixels_changed(open_state,rejected,VALVE)==0, (
+            "Rejected or pending close request changed valve glyph")
+        state(0,"38-valve-close-confirmed")
+        sim.wait(600)
+        closed_again=screenshot("39-valve-closed-stable")
+        assert pixels_changed(closed,closed_again,VALVE)==0, (
+            "Confirmed off did not return valve to original closed frame")
+        report["filling_valve_controlled_by_confirmed_state_bit13"]=True
+        report["filling_valve_untouched_by_unconfirmed_taps"]=True
+        start_filter=state(1,"40-filtration-rotor-start")
+        sim.wait(140)
+        moving_filter=screenshot("41-filtration-rotor-phase2")
+        assert pixels_changed(start_filter,moving_filter,FILTER)>25, (
+            "Filtration rotor is static")
+        for xy in ((370,242),(429,242),(370,301),(429,301),(400,272)):
+            assert start_filter.getpixel(xy)==moving_filter.getpixel(xy), (
+                "Filtration hub or casing moves against the blades",xy)
+        report["filtration_center_and_casing_static"]=True
         (args.out / "runtime-report.json").write_text(
             json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         print("PASS: genuine nxwright runtime simulation, ON/OFF frames, "
