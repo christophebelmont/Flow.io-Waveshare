@@ -8,6 +8,7 @@ on:
     paths:
       - "nextion/scripts/build_anim_candidate.py"
       - "nextion/scripts/test_nextion_anim_candidate.py"
+      - "nextion/scripts/hmi_reference_preview.py"
       - "nextion/skins/**"
       - ".github/workflows/nextion-anim-candidate.yml"
   workflow_dispatch:
