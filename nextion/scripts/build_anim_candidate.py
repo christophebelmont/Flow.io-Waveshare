@@ -985,7 +985,7 @@ def replace_geometry(path: Path, picture: str) -> None:
         '[[component]]\nname = "tmAnimAct"\ntype = "timer"\ntim = 150\n',
         '[[component]]\nname = "vaActFrameAn"\ntype = "variable"\n',
         '[[component]]\nname = "vaFanFrmAn"\ntype = "variable"\n',
-        '[[component]]\nname = "vaValveStep"\ntype = "variable"\nval = 0\n',
+        '[[component]]\nname = "vaValveStep"\ntype = "variable"\n',
         '[[component]]\nname = "vaValvePrev"\ntype = "variable"\nval = -1\n',
         '[[component]]\nname = "vaDoseFrmAn"\ntype = "variable"\n',
         '[[component]]\nname = "vaAnimPHPrev"\ntype = "variable"\nval = -1\n',
