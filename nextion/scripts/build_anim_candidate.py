@@ -49,6 +49,7 @@ VALVE_X, VALVE_Y, VALVE_W, VALVE_H = 695, 325, 48, 46
 VALVE_ATLAS_Y, VALVE_FRAME_COUNT = 542, 2
 FILLING_STATE_DIVISOR = 8192
 FILTER_ROTOR_RADIUS = 26
+FILTER_STEP_DEGREES = 6  # ten steps make one exact 60-degree six-blade cycle
 DOSERS = (("pH", 165, 214), ("ORP", 239, 214))
 DOSER_SIZE = (46, 62)
 # The yellow rotor is centered 23 px from the left edge, 25 px from
@@ -692,7 +693,7 @@ def make_atlas(reference: Image.Image, wallpaper: Image.Image,
         # The former 36-degree steps alias to -24 degrees visually, making
         # the fan appear to spin backwards; the hub is painted static.
         frame=animate_circle(motor,30,30,FILTER_ROTOR_RADIUS,
-                             0 if phase==0 else (phase-1)*6)
+                             0 if phase==0 else (phase-1)*FILTER_STEP_DEGREES)
         # A symmetrical stationary hub removes the false counter-rotation
         # caused by rotating tiny highlights inside the motor spindle.
         hub=ImageDraw.Draw(frame)
