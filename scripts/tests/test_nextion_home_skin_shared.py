@@ -17,6 +17,7 @@ for driver in (local, remote):
     assert "NextionHomeSkin::wantsAnim(stateBits)" in driver
     assert "NextionHomeSkin::needsSwitch(" in driver
     assert "NextionHomeSkin::pageCommand(" in driver
+    assert "NextionHomeSkin::logicalPageFromNativeReport(" in driver
     assert "activeHomeAnim_ = (out.value == 1U)" in driver
     assert "activeHomeAnim_ = false;" in driver
 assert "bool dualHomeAvailable_ = false;" in remote_h
@@ -40,6 +41,12 @@ int main() {
     assert(NextionHomeSkin::needsSwitch(true, true, false));
     assert(NextionHomeSkin::needsSwitch(true, false, true));
     assert(!NextionHomeSkin::needsSwitch(true, true, true));
+    // Native sendme returns physical page10 for pageHomeAnim. Do not
+    // confuse it with the unchanged logical PAGE=10 for Config.
+    assert(NextionHomeSkin::logicalPageFromNativeReport(10, true, 0) == 0);
+    assert(NextionHomeSkin::logicalPageFromNativeReport(10, true, 1) == 1);
+    assert(NextionHomeSkin::logicalPageFromNativeReport(10, false, 0) == 10);
+    assert(NextionHomeSkin::logicalPageFromNativeReport(2, true, 0) == 2);
     return 0;
 }
 """

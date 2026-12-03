@@ -29,4 +29,14 @@ inline const char* pageCommand(bool dualHomeAvailable, bool preferredAnim) {
 inline bool needsSwitch(bool dualHomeAvailable, bool preferredAnim, bool activeAnim) {
     return dualHomeAvailable && selectAnim(dualHomeAvailable, preferredAnim) != activeAnim;
 }
+
+// sendme / 0x66 uses PHYSICAL page numbers, whereas the custom PAGE
+// event uses LOGICAL Home=0, Config=10. Combined HMI physical page 10
+// is pageHomeAnim, not Config. Normalize ONLY native reports: custom
+// menu PAGE=10 must continue to mean Config.
+inline uint8_t logicalPageFromNativeReport(
+    uint8_t nativePageId, bool dualHomeAvailable, uint8_t logicalHomePageId) {
+    return (dualHomeAvailable && nativePageId == 10U) ?
+           logicalHomePageId : nativePageId;
+}
 }  // namespace NextionHomeSkin
