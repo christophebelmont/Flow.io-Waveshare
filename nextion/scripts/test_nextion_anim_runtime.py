@@ -137,7 +137,7 @@ def main() -> None:
         sim.send("click bDateTime,1")
         expected = {
             "tAnIdx.txt": "0123456", "tAnM3.txt": "1234.56",
-            "tAnPHLevel.txt": "85", "tAnORLevel.txt": "75",
+            "tAnPHLevel.txt": "85%", "tAnORLevel.txt": "75%",
             "tAnRPM.txt": "2460", "tAnFlow.txt": "12.4",
             "tAnPACsp.txt": "28.0", "tDate.txt": "03 Décembre",
             "tTime.txt": "16:34", "tAirTemp.txt": "-12.5°C",
@@ -145,7 +145,21 @@ def main() -> None:
         current = sim.values(list(expected))
         for field, value in expected.items():
             assert current[field] == value, (field, current[field], value)
-        screenshot("10-synthetic-data-december")
+        # The source of visible pixels must be the actual running Nextion,
+        # not sample text embedded in the approved wallpaper.
+        fixture = screenshot("10-synthetic-data-december")
+        # Water temperature is on blue pool water, rather than a persistent
+        # opaque rectangle from the artist's initial concept.
+        # Check a broad visible part of the former panel while excluding
+        # the thermometer and overlaid white value glyphs.
+        water_colors = [fixture.getpixel((x,y)) for x in range(350,495,4)
+                        for y in range(116,168,4)]
+        bright_water = sum(b>150 and g>100 and b>r*1.7
+                           for r,g,b in water_colors)
+        report["pool_water_bright_pixels"] = bright_water
+        assert bright_water > len(water_colors)//3, (
+            "opaque water-temperature plate persists in live rendering",
+            bright_water,len(water_colors))
         report["synthetic_fields_verified"] = len(expected)
         (args.out / "runtime-report.json").write_text(
             json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
