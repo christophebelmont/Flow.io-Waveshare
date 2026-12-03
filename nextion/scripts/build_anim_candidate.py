@@ -144,14 +144,16 @@ def make_atlas(reference: Image.Image) -> Image.Image:
         (False, 0, (47, 237, 114), (2, 62, 33, 210)),
         (True, 180, (255, 75, 79), (80, 8, 24, 215)),
     ):
-        tile = reference.crop((220, 382, 400, 448)).convert("RGBA")
-        overlay = Image.new("RGBA", (180, 66), (0, 0, 0, 0))
-        dr = ImageDraw.Draw(overlay)
+        # Paint this state tile from scratch: reusing the artist's static
+        # footer crop leaves a second ghost "Alertes" under live text.
+        # The old red artwork remains intact in the untouched Origin picture.
+        tile = Image.new("RGBA", (180, 66), (3, 19, 40, 255))
+        dr = ImageDraw.Draw(tile)
         dr.rounded_rectangle((2, 3, 177, 63), radius=14,
                              fill=wash, outline=(*color, 255), width=4)
-        tile = Image.alpha_composite(tile, overlay)
-        dr = ImageDraw.Draw(tile)
         dr.rounded_rectangle((7, 9, 172, 57), radius=10,
+                             fill=(3, 34, 36, 255) if not active
+                                  else (46, 14, 33, 255),
                              outline=(*color, 255), width=2)
         if active:
             dr.polygon(((21, 46), (39, 17), (56, 46)),
