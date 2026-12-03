@@ -19,6 +19,7 @@ on:
       - "src/Modules/HMIModule/Drivers/NextionDriver.cpp"
       - "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp"
       - "src/Modules/HMIModule/HMIModule.cpp"
+      - "scripts/tests/test_shared_hmi_contract.py"
       - ".github/workflows/nextion-dual-home-candidate.yml"
   workflow_dispatch:
 
@@ -36,6 +37,8 @@ jobs:
     steps:
       - name: Checkout the protected Origin and Anim candidate sources
         uses: actions/checkout@v5
+      - name: Verify local and RemoteDisplay filling-valve wire command / bit12 routing
+        run: python scripts/tests/test_shared_hmi_contract.py
       - name: Python 3.11
         uses: actions/setup-python@v6
         with:
