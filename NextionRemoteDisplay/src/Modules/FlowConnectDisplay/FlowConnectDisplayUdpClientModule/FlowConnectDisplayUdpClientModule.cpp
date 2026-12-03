@@ -1765,6 +1765,8 @@ const char* FlowConnectDisplayUdpClientModule::commandName_(HmiCommandId command
         case HmiCommandId::HomePhPumpToggle: return "HomePhPumpToggle";
         case HmiCommandId::HomeOrpPumpToggle: return "HomeOrpPumpToggle";
         case HmiCommandId::DisplayWifiFactoryReset: return "DisplayWifiFactoryReset";
+        case HmiCommandId::HomeHeaterToggle: return "HomeHeaterToggle";
+        case HmiCommandId::HomeAnimCapabilities: return "HomeAnimCapabilities";
         default: return "?";
     }
 }
