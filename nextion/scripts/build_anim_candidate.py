@@ -71,6 +71,53 @@ def put_center(d: ImageDraw.ImageDraw, text: str, x: int, y: int, size: int,
     d.text((x, y), text, fill=color, font=font(size), anchor="mm")
 
 
+def make_light_sprite(reference: Image.Image, phase: int) -> Image.Image:
+    """Rebuild the Anim LED over its actual footer, without the old bulb.
+
+    The OFF graphic is also baked into the Anim wallpaper. That avoids
+    exposing the obsolete bulb during page load, wake-up, or an unhandled
+    native xpic redraw. Origin remains unchanged.
+    """
+    if phase not in range(5):
+        raise ValueError(f"Unknown lighting phase: {phase}")
+    source = reference.convert("RGB")
+    tile = source.crop((LIGHT_X, LIGHT_Y, LIGHT_X+LIGHT_W, LIGHT_Y+LIGHT_H))
+    background = tile.load()
+    # Only replace the old bulb area. The footer title begins immediately
+    # to its right, so retain the rightmost native wallpaper pixels.
+    for yy in range(LIGHT_H):
+        y = LIGHT_Y + yy
+        left = source.getpixel((LIGHT_X-1, y))
+        right = source.getpixel((LIGHT_X+59, y))
+        for xx in range(59):
+            t = (xx+1)/60
+            background[xx, yy] = tuple(
+                round(left[k]*(1-t)+right[k]*t) for k in range(3))
+    q = ImageDraw.Draw(tile)
+    active = phase != 0
+    pulse = (0, 12, 20, 12, 4)[phase]
+    cx, cy = 30, 27
+    if active:
+        for extent in (25, 22):
+            q.arc((cx-extent, cy-extent, cx+extent, cy+extent),
+                  185, 345, fill=(8, 129+pulse, 204+pulse), width=2)
+        for end_x, end_y in ((58, 15), (58, 28), (58, 41)):
+            q.line((44, cy, end_x, end_y),
+                   fill=(91+pulse, 232, 255), width=3)
+        q.ellipse((cx-21, cy-21, cx+21, cy+21),
+                  outline=(27, 158+pulse, 226), width=2)
+    q.ellipse((cx-17, cy-17, cx+17, cy+17),
+              fill=(5, 76+pulse, 119+pulse) if active else (38, 61, 80),
+              outline=(173, 235, 251) if active else (113, 141, 160), width=3)
+    q.ellipse((cx-10, cy-10, cx+10, cy+10),
+              fill=(153+pulse, 245, 255) if active else (64, 87, 105),
+              outline=(235, 255, 255) if active else (108, 132, 150), width=1)
+    if active:
+        q.arc((cx-8, cy-8, cx+8, cy+8), 185, 300,
+              fill=(255, 255, 255), width=3)
+    return tile
+
+
 def make_background(reference: Image.Image) -> Image.Image:
     """Approved 800x480 artwork, cleaned of fixed sample numbers."""
     if reference.size != OUT:
@@ -127,6 +174,8 @@ def make_background(reference: Image.Image) -> Image.Image:
                         fill=(4, 33, 65), outline=(12, 144, 209), width=2)
     d.rounded_rectangle((348, 168, 453, 198), radius=11,
                         fill=(4, 33, 65), outline=(12, 144, 209), width=2)
+    # Unlike transient xpic updates, this OFF LED survives a page/wake redraw.
+    bg.paste(make_light_sprite(reference, 0), (LIGHT_X, LIGHT_Y))
     # No simulated ON/OFF, RPM, flow or temperature is drawn on this wallpaper;
     # all measured numbers and states are separate native text components.
     return bg
@@ -226,8 +275,13 @@ def make_atlas(reference: Image.Image) -> Image.Image:
                              outline=(35, 249, 112, 255), width=4)
         dr.rounded_rectangle((7, 9, width - 8, 57), radius=10,
                              outline=(20, 198, 83, 255), width=2)
-        atlas.paste(Image.alpha_composite(original, overlay).convert("RGB"),
-                    (atlas_left, 296))
+        button = Image.alpha_composite(original, overlay).convert("RGB")
+        if left == 16:
+            # The whole ON tile includes the new icon even if the secondary
+            # xpic is delayed or another native component refreshes this area.
+            button.paste(make_light_sprite(reference, 1),
+                         (LIGHT_X-left, LIGHT_Y-382))
+        atlas.paste(button, (atlas_left, 296))
     # One common 32x32 OFF/ON power symbol for PAC, motor and both dosers.
     for on, x, hue in ((False, 0, (244, 65, 77)),
                        (True, POWER_SIZE, (39, 242, 101))):
@@ -241,38 +295,10 @@ def make_atlas(reference: Image.Image) -> Image.Image:
         q.arc((10, 8, 23, 24), 45, 315, fill=WHITE, width=3)
         q.line((16, 6, 16, 17), fill=WHITE, width=3)
         atlas.paste(tile, (x, POWER_ATLAS_Y))
-    # A recessed POOL LED spotlight replaces the cartoon bulb. OFF is a
-    # desaturated dark lens; ON has pulsing cyan/white light and rays.
-    # Only the small icon changes: the original footer button never moves.
+    # OFF/ON stages use the exact same icon as the permanent wallpaper.
     for phase in range(5):
-        tile = Image.new("RGB", (LIGHT_W, LIGHT_H), (3, 28, 60))
-        q = ImageDraw.Draw(tile)
-        for yy in range(LIGHT_H):
-            q.line((0, yy, LIGHT_W-1, yy),
-                   fill=(3, 29 + yy//7, 62 + yy//8))
-        active = phase != 0
-        pulse = (0, 12, 20, 12, 4)[phase]
-        cx, cy = 30, 27
-        if active:
-            # Three beams aimed towards the pool, plus a subtle outer glow.
-            for extent, alpha in ((25, 92), (22, 130)):
-                q.arc((cx-extent, cy-extent, cx+extent, cy+extent),
-                      185, 345, fill=(8, 129+pulse, 204+pulse), width=2)
-            for end_x, end_y in ((58, 15), (60, 28), (58, 41)):
-                q.line((44, cy, end_x, end_y),
-                       fill=(91+pulse, 232, 255), width=3)
-            q.ellipse((cx-21, cy-21, cx+21, cy+21),
-                      outline=(27, 158+pulse, 226), width=2)
-        q.ellipse((cx-17, cy-17, cx+17, cy+17),
-                  fill=(5, 76+pulse, 119+pulse) if active else (38, 61, 80),
-                  outline=(173, 235, 251) if active else (113, 141, 160), width=3)
-        q.ellipse((cx-10, cy-10, cx+10, cy+10),
-                  fill=(153+pulse, 245, 255) if active else (64, 87, 105),
-                  outline=(235, 255, 255) if active else (108, 132, 150), width=1)
-        if active:
-            q.arc((cx-8, cy-8, cx+8, cy+8), 185, 300,
-                  fill=(255, 255, 255), width=3)
-        atlas.paste(tile, (phase*LIGHT_W, LIGHT_ATLAS_Y))
+        atlas.paste(make_light_sprite(reference, phase),
+                    (phase*LIGHT_W, LIGHT_ATLAS_Y))
     # DANCE the EXACT original pool-robot picture. The earlier placeholder
     # drew a different robot and spun it 360 degrees, changing its identity.
     # Instead extract the approved icon, tilt only +/-7 degrees and bounce
