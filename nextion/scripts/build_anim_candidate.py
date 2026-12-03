@@ -22,6 +22,9 @@ from font_compat import load_font
 ROOT = Path(__file__).resolve().parents[2]
 MASTER = ROOT / "nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.HMI"
 ARTWORK = ROOT / "nextion/skins/anim-artwork-800x480.avif"
+FLOWIO_WAVE = ROOT / "nextion/skins/anim-flowio-wave-54.png"
+WIFI_X, WIFI_Y, WIFI_ATLAS_Y = 569, 0, 502
+THERMOMETER_DY = 15
 NAVY = (4, 18, 37)
 WHITE = (245, 251, 255)
 OUT = (800, 480)
@@ -131,7 +134,7 @@ def restore_pool_water_without_value_panel(reference: Image.Image) -> Image.Imag
     source = reference.convert("RGB")
     result = source.copy()
     # The entire old value plate and its shadow; do NOT erase mode (y>=169).
-    left, top, right, bottom = 347, 116, 501, 169
+    regions = ((313, 98, 349, 152), (347, 116, 501, 169))
     patch_w = patch_h = 8
     donors = []
     for y in range(84, 181, 4):
@@ -156,25 +159,50 @@ def restore_pool_water_without_value_panel(reference: Image.Image) -> Image.Imag
         raise RuntimeError("Approved background lost its usable pool-water texture")
     random = Random(42)
     out = result.load()
-    for y in range(top, bottom, patch_h):
-        for x in range(left, right, patch_w):
-            w, h = min(patch_w, right-x), min(patch_h, bottom-y)
-            # Match the previously restored TOP and LEFT seam against actual
-            # approved water donor blocks, so neighboring patches join.
-            boundary = ([(x-1, yy, out[x-1, yy]) for yy in range(y,y+h)]
-                        + [(xx, y-1, out[xx, y-1]) for xx in range(x,x+w)])
-            scored = []
-            for sx, sy in donors:
-                score = 0
-                for xx, yy, expected in boundary:
-                    pixel = source.getpixel((sx+xx-x, sy+yy-y))
-                    score += sum((expected[i]-pixel[i])**2 for i in range(3))
-                scored.append((score+1500*random.random(), sx, sy))
-            _, sx, sy = min(scored)
-            for dy in range(h):
-                for dx in range(w):
-                    out[x+dx, y+dy] = source.getpixel((sx+dx, sy+dy))
+    for left, top, right, bottom in regions:
+        for y in range(top, bottom, patch_h):
+            for x in range(left, right, patch_w):
+                w, h = min(patch_w, right-x), min(patch_h, bottom-y)
+                boundary = ([(x-1, yy, out[x-1, yy]) for yy in range(y,y+h)]
+                            + [(xx, y-1, out[xx, y-1]) for xx in range(x,x+w)])
+                scored = []
+                for sx, sy in donors:
+                    score = 0
+                    for xx, yy, expected in boundary:
+                        pixel = source.getpixel((sx+xx-x, sy+yy-y))
+                        score += sum((expected[i]-pixel[i])**2 for i in range(3))
+                    scored.append((score+1500*random.random(), sx, sy))
+                _, sx, sy = min(scored)
+                for dy in range(h):
+                    for dx in range(w):
+                        out[x+dx, y+dy] = source.getpixel((sx+dx, sy+dy))
     return result
+
+
+def replace_flowio_header_logo(background: Image.Image, reference: Image.Image) -> None:
+    """Replace original Anim mark with the supplied Flow.io wave."""
+    if not FLOWIO_WAVE.is_file():
+        raise FileNotFoundError(f"Owner-supplied logo missing: {FLOWIO_WAVE}")
+    with Image.open(FLOWIO_WAVE) as supplied:
+        logo = supplied.convert("RGBA")
+    if logo.size != (54, 27):
+        raise RuntimeError(f"Flow.io logo has changed dimensions: {logo.size}")
+    for y in range(5, 34):
+        navy = reference.getpixel((190, y))
+        for x in range(20, 80):
+            background.putpixel((x, y), navy)
+    background.paste(logo, (22, 6), logo)
+
+
+def move_pool_thermometer(background: Image.Image, reference: Image.Image) -> None:
+    """Move original thermometer 15px down without changing its drawing."""
+    old = reference.crop((313, 98, 349, 152))
+    mask = Image.new("L", old.size, 0)
+    d = ImageDraw.Draw(mask)
+    d.rounded_rectangle((8, 2, 27, 40), radius=10, fill=255)
+    d.ellipse((2, 29, 33, 53), fill=255)
+    mask = mask.filter(ImageFilter.GaussianBlur(radius=1))
+    background.paste(old, (313, 98 + THERMOMETER_DY), mask)
 
 
 def clean_tank_wallpaper_labels(background: Image.Image) -> None:
@@ -200,6 +228,8 @@ def make_background(reference: Image.Image) -> Image.Image:
     if reference.size != OUT:
         raise ValueError(f"Anim wallpaper must be 800x480, got {reference.size}")
     bg = restore_pool_water_without_value_panel(reference)
+    move_pool_thermometer(bg, reference)
+    replace_flowio_header_logo(bg, reference)
     clean_tank_wallpaper_labels(bg)
     # The approved illustration contains two example needles. Remove ONLY
     # their thin shafts from the dial faces before installing native moving
@@ -287,9 +317,10 @@ def animate_circle(base: Image.Image, cx: int, cy: int, radius: int,
     return output
 
 
-def make_atlas(reference: Image.Image) -> Image.Image:
-    """Atlas from approved artwork: rotors, PAC fan, alarm button states."""
-    atlas = Image.new("RGB", (800, 502), NAVY)
+def make_atlas(reference: Image.Image, wallpaper: Image.Image,
+               wifi_icons: Image.Image) -> Image.Image:
+    """All Anim sprites plus native-header Wi-Fi tiles."""
+    atlas = Image.new("RGB", (800, WIFI_ATLAS_Y + 40), NAVY)
     motor = reference.crop((PUMP_CORE_X, PUMP_CORE_Y,
                             PUMP_CORE_X+60, PUMP_CORE_Y+60))
     for phase in range(11):
@@ -434,7 +465,18 @@ def make_atlas(reference: Image.Image) -> Image.Image:
                                       center=(39,27), expand=False))
         tile.alpha_composite(moving, (0, bounce))
         atlas.paste(tile.convert("RGB"), (frame*ROBOT_W, ROBOT_ATLAS_Y))
+    # Xpic is not alpha-composited against Nextion's display. Store all five
+    # levels as opaque tiles already composited onto the REAL header wallpaper.
+    icons = wifi_icons.convert("RGBA")
+    if icons.width < 200 or icons.height < 40:
+        raise RuntimeError(f"Expected 5 RSSI sprites of 40px, got {icons.size}")
+    clean = wallpaper.crop((WIFI_X,WIFI_Y,WIFI_X+40,WIFI_Y+40)).convert("RGBA")
+    for level in range(5):
+        tile = clean.copy()
+        tile.alpha_composite(icons.crop((level*40,0,level*40+40,40)))
+        atlas.paste(tile.convert("RGB"),(level*40,WIFI_ATLAS_Y))
     return atlas
+
 
 def split_components(path: Path) -> tuple[str, list[str]]:
     src = path.read_text(encoding="utf-8")
@@ -460,8 +502,8 @@ def replace_geometry(path: Path, picture: str) -> None:
                     header, count=1)
     boxes = {
         "tTime": (245, 7, 107, 30),
-        "tDate": (375, 7, 160, 30),
-        "tWifiState": (573, 0, 40, 40),
+        "tDate": (363, 7, 190, 30),
+        "tWifiState": (WIFI_X, WIFI_Y, 40, 40),
         "tAirTemp": (690, 7, 105, 30),
         "tWaterTemp": (350, 118, 148, 48),
         "t1": (646, 6, 40, 40),
@@ -475,7 +517,7 @@ def replace_geometry(path: Path, picture: str) -> None:
     # Derivative Anim typography only; Origin properties stay untouched.
     compact_fonts = {
         "tTime": "Montserrat_20",
-        "tDate": "AnimFrench16",
+        "tDate": "AnimFrench20",
         "tAirTemp": "Montserrat_20",
         "tWaterTemp": "Montserrat_40_bold",
         "tpH": "SegoeB_28",
@@ -505,7 +547,8 @@ def replace_geometry(path: Path, picture: str) -> None:
             chunk = set_props(chunk, dict(x=x, y=y, w=w, h=h))
         if name in compact_fonts:
             chunk = set_props(chunk, {"font": compact_fonts[name]})
-        if name in ("tTime", "tDate"):
+        if name in ("tTime", "tDate", "tAirTemp"):
+            chunk = set_props(chunk, {"sta": 3})
             chunk = set_props(chunk, {"xcen": 1, "ycen": 1})
         if name == "tErrorMessage":
             # Real NotReady errors must be readable, and not drawn as bright
@@ -747,8 +790,7 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
         "    xpic 430,6,40,40,sys1,0,@pic(picture-0014)"
     )
     anim_rssi = (
-        f"    xpic 573,0,40,40,573,0,@pic({background})\n"
-        "    xpic 573,0,40,40,sys1,0,@pic(picture-0014)"
+        f"    xpic {WIFI_X},{WIFI_Y},40,40,sys1,{WIFI_ATLAS_Y},@pic({animation})"
     )
     if original_rssi not in s:
         raise RuntimeError("Origin Wi-Fi refresh commands differ; reconcile HMI")
@@ -876,6 +918,21 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
     )
     s = re.sub(pattern, lambda m: m.group(1) + m.group(2).rstrip("\n") +
                "\n" + water_meter + gauges + "\n", s, count=1)
+    # Append live RTC year after the localized month, never a hard-coded year.
+    date_end = (
+        "  vaTmpDateTime.txt+=globals.vaMonthText.txt\\n"
+        "  if(vaTmpDateTime.txt!=tDate.txt)\\n"
+    )
+    date_with_year = (
+        "  vaTmpDateTime.txt+=globals.vaMonthText.txt\\n"
+        '  vaTmpDateTime.txt+=" "\\n'
+        "  covx rtc0,vaBuildDatTime.txt,4,0\\n"
+        "  vaTmpDateTime.txt+=vaBuildDatTime.txt\\n"
+        "  if(vaTmpDateTime.txt!=tDate.txt)\\n"
+    )
+    if s.count(date_end) != 1:
+        raise RuntimeError("Origin date event changed; cannot add year")
+    s = s.replace(date_end, date_with_year, 1)
     # Keep events in nxwright's native COMPONENT order for byte-exact roundtrip.
     dose = (
         "on animFiltration.down:\n"
@@ -1021,11 +1078,11 @@ def append_anim_date_font(source: Path) -> None:
     app = tomllib.loads(original)
     if app.get("encoding") != "iso-8859-15":
         raise RuntimeError("Origin project text encoding changed; reconcile first")
-    if "AnimFrench16" in app["fonts"]:
+    if "AnimFrench20" in app["fonts"]:
         raise RuntimeError("duplicate appended Anim French font")
-    original_font = source / "fonts" / "SegoeUI_16.zi"
+    original_font = source / "fonts" / "Montserrat_20.zi"
     if not original_font.is_file():
-        raise FileNotFoundError("Origin's SegoeUI_16 font missing")
+        raise FileNotFoundError("Origin's Montserrat_20 time font missing")
     replacement, excluded = converted_font(
         original_font.read_bytes(), "iso-8859-15", 0)
     native = decode_font(replacement)
@@ -1034,7 +1091,7 @@ def append_anim_date_font(source: Path) -> None:
     if missing:
         raise RuntimeError(
             f"Converted Nextion font lacks required French glyphs: {missing}")
-    new_name = "AnimFrench16"
+    new_name = "AnimFrench20"
     # NXWright extracts font resources by their *internal* ZI name.
     # Conversion alone retains "SegoeUI_16", so the additional font collides
     # with Origin on HMI roundtrip. Re-encode with its own native resource
@@ -1079,8 +1136,11 @@ def stage(origin_source: Path, dest: Path) -> None:
     shutil.copytree(origin_source, dest)
     append_anim_date_font(dest)
     bg_id, anim_id = append_picture(dest / "app.toml")
-    make_background(atlas).save(dest / "pictures" / (bg_id + ".png"))
-    make_atlas(atlas).save(dest / "pictures" / (anim_id + ".png"))
+    wallpaper = make_background(atlas)
+    wallpaper.save(dest / "pictures" / (bg_id + ".png"))
+    with Image.open(dest / "pictures/picture-0014.png") as original_wifi:
+        make_atlas(atlas, wallpaper, original_wifi).save(
+            dest / "pictures" / (anim_id + ".png"))
     append_anim_globals(dest / "pages/globals.page.toml")
     replace_geometry(dest / "pages/pageHome.page.toml", bg_id)
     adapt_events(dest / "pages/pageHome.nx", bg_id, anim_id)
