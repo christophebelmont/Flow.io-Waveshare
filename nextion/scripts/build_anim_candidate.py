@@ -241,55 +241,74 @@ def make_atlas(reference: Image.Image) -> Image.Image:
         q.arc((10, 8, 23, 24), 45, 315, fill=WHITE, width=3)
         q.line((16, 6, 16, 17), fill=WHITE, width=3)
         atlas.paste(tile, (x, POWER_ATLAS_Y))
-    # Lighting: the lamp itself is extinguished in OFF; ON pulses the
-    # luminous bulb and rays, not the whole button/label.
+    # A recessed POOL LED spotlight replaces the cartoon bulb. OFF is a
+    # desaturated dark lens; ON has pulsing cyan/white light and rays.
+    # Only the small icon changes: the original footer button never moves.
     for phase in range(5):
-        bulb = Image.new("RGB", (LIGHT_W, LIGHT_H), (3, 28, 60))
-        q = ImageDraw.Draw(bulb)
-        for y in range(LIGHT_H):
-            q.line((0, y, LIGHT_W-1, y),
-                   fill=(3, 29 + y//7, 62 + y//8))
-        on = phase != 0
-        if on:
-            glow = (253, 220, 187, 220)[phase-1]
-            for rad in (24, 21, 17):
-                q.ellipse((33-rad, 26-rad, 33+rad, 26+rad),
-                          outline=(glow, max(75, 235-rad*6), 15), width=2)
-            for dx,dy in ((0,-23),(-23,0),(23,0),(-17,-18),(17,-18)):
-                q.line((33+dx//2, 26+dy//2, 33+dx, 26+dy),
-                       fill=(255, 227, 67), width=3)
-        q.ellipse((22, 10, 44, 35),
-                  fill=(255, 235, 113) if on else (91, 112, 137),
-                  outline=(255, 253, 201) if on else (154, 179, 197), width=2)
-        q.rectangle((27, 35, 40, 42),
-                    fill=(199, 183, 79) if on else (63, 83, 106))
-        q.line((28, 43, 39, 43), fill=(209, 224, 243), width=2)
-        atlas.paste(bulb, (phase*LIGHT_W, LIGHT_ATLAS_Y))
-    # Robot: rotate only the little tracked-robot graphic when actual
-    # state bit 9 is active. The button perimeter and text never spin.
-    robot = Image.new("RGBA", (ROBOT_W, ROBOT_H), (0, 0, 0, 0))
-    q = ImageDraw.Draw(robot)
-    q.rounded_rectangle((15, 25, 62, 42), radius=9,
-                        fill=(6, 57, 134, 255), outline=(158, 234, 255, 255), width=3)
-    q.rounded_rectangle((9, 31, 31, 46), radius=7,
-                        fill=(27, 115, 202, 255), outline=(222, 241, 252, 255), width=2)
-    q.rounded_rectangle((48, 31, 70, 46), radius=7,
-                        fill=(27, 115, 202, 255), outline=(222, 241, 252, 255), width=2)
-    q.rounded_rectangle((20, 12, 57, 33), radius=7,
-                        fill=(24, 136, 220, 255), outline=(227, 248, 255, 255), width=3)
-    q.polygon(((25, 19), (54, 17), (47, 28), (30, 28)),
-              fill=(7, 71, 145, 255))
-    q.arc((25, 6, 53, 24), 175, 358, fill=(237, 251, 255, 255), width=2)
-    for frame in range(8):
-        turned = robot.rotate(frame*45, resample=Image.Resampling.BICUBIC,
-                              center=(39, 27), expand=False)
-        tile = Image.new("RGBA", (ROBOT_W, ROBOT_H), (3, 29, 59, 255))
+        tile = Image.new("RGB", (LIGHT_W, LIGHT_H), (3, 28, 60))
         q = ImageDraw.Draw(tile)
-        for y in range(ROBOT_H):
-            q.line((0, y, ROBOT_W-1, y),
-                   fill=(3, 28 + y//6, 61 + y//8, 255))
-        tile.alpha_composite(turned)
-        atlas.paste(tile.convert("RGB"), (frame*ROBOT_W, ROBOT_ATLAS_Y))
+        for yy in range(LIGHT_H):
+            q.line((0, yy, LIGHT_W-1, yy),
+                   fill=(3, 29 + yy//7, 62 + yy//8))
+        active = phase != 0
+        pulse = (0, 12, 20, 12, 4)[phase]
+        cx, cy = 30, 27
+        if active:
+            # Three beams aimed towards the pool, plus a subtle outer glow.
+            for extent, alpha in ((25, 92), (22, 130)):
+                q.arc((cx-extent, cy-extent, cx+extent, cy+extent),
+                      185, 345, fill=(8, 129+pulse, 204+pulse), width=2)
+            for end_x, end_y in ((58, 15), (60, 28), (58, 41)):
+                q.line((44, cy, end_x, end_y),
+                       fill=(91+pulse, 232, 255), width=3)
+            q.ellipse((cx-21, cy-21, cx+21, cy+21),
+                      outline=(27, 158+pulse, 226), width=2)
+        q.ellipse((cx-17, cy-17, cx+17, cy+17),
+                  fill=(5, 76+pulse, 119+pulse) if active else (38, 61, 80),
+                  outline=(173, 235, 251) if active else (113, 141, 160), width=3)
+        q.ellipse((cx-10, cy-10, cx+10, cy+10),
+                  fill=(153+pulse, 245, 255) if active else (64, 87, 105),
+                  outline=(235, 255, 255) if active else (108, 132, 150), width=1)
+        if active:
+            q.arc((cx-8, cy-8, cx+8, cy+8), 185, 300,
+                  fill=(255, 255, 255), width=3)
+        atlas.paste(tile, (phase*LIGHT_W, LIGHT_ATLAS_Y))
+    # DANCE the EXACT original pool-robot picture. The earlier placeholder
+    # drew a different robot and spun it 360 degrees, changing its identity.
+    # Instead extract the approved icon, tilt only +/-7 degrees and bounce
+    # a couple of pixels. Frame 0 is bit-identical to the source artwork.
+    source_robot = reference.crop((ROBOT_X, ROBOT_Y,
+                                   ROBOT_X+ROBOT_W, ROBOT_Y+ROBOT_H)).convert("RGB")
+    # Rebuild only the dark blue field BEHIND the icon, using the existing
+    # edge gradients. It will cover the stationary original when dancing.
+    background = Image.new("RGBA", (ROBOT_W, ROBOT_H), (0, 0, 0, 255))
+    source_px = source_robot.load()
+    back_px = background.load()
+    for yy in range(ROBOT_H):
+        for xx in range(ROBOT_W):
+            l = source_px[0, yy]
+            r = source_px[ROBOT_W-1, yy]
+            t = xx/(ROBOT_W-1)
+            back_px[xx, yy] = tuple(round(l[k]*(1-t)+r[k]*t)
+                                     for k in range(3)) + (255,)
+    mask = Image.new("L", (ROBOT_W, ROBOT_H), 0)
+    ImageDraw.Draw(mask).rounded_rectangle((2, 2, ROBOT_W-3, ROBOT_H-3),
+                                           radius=13, fill=255)
+    mask = mask.filter(ImageFilter.GaussianBlur(radius=1.5))
+    cutout = source_robot.convert("RGBA")
+    cutout.putalpha(mask)
+    dance_angles = (0, -5, 0, 7, 0, -7, 0, 5)
+    dance_bounces = (0, 1, 2, 1, 0, 1, 2, 1)
+    for frame, (angle, bounce) in enumerate(zip(dance_angles, dance_bounces)):
+        if frame == 0:
+            dance_tile = source_robot
+        else:
+            moving = cutout.rotate(angle, resample=Image.Resampling.BICUBIC,
+                                   center=(39, 27), expand=False)
+            dance_tile = background.copy()
+            dance_tile.alpha_composite(moving, (0, bounce))
+            dance_tile = dance_tile.convert("RGB")
+        atlas.paste(dance_tile, (frame*ROBOT_W, ROBOT_ATLAS_Y))
     return atlas
 
 def split_components(path: Path) -> tuple[str, list[str]]:
