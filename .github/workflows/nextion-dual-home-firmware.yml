@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/nextion-anim-skin-20261202
+      - testing/nextion-anime-fill-valve-filter-20261203
     paths:
       - "include/Core/NvsKeys.h"
       - "shared/hmi/**"
