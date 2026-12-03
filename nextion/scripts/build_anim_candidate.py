@@ -488,6 +488,12 @@ def redraw_pressure_scale(background: Image.Image) -> None:
                        round(165+84*t))
             px[x,y]=color
     dr=ImageDraw.Draw(background)
+    # Same delicate cyan/steel concentric bezel as the pH / ORP dials,
+    # within the unchanged outer 108px manometer geometry (r <= 54).
+    dr.ellipse((cx-52,cy-52,cx+52,cy+52),
+               outline=(41,190,242),width=2)
+    dr.ellipse((cx-50,cy-50,cx+50,cy+50),
+               outline=(169,225,249),width=1)
     # Seven radial pixels on a dedicated colored ring; the silver bezel is
     # at radius 54+, leaving >=5 px between colored band and external edge.
     for step in range(1001):
@@ -519,12 +525,9 @@ def redraw_pressure_scale(background: Image.Image) -> None:
         ly=round(cy+32*math.sin(th))
         dr.text((lx,ly),f"{bar:g}",font=font(8),
                 fill=(232,244,253),anchor="mm")
-    th=math.radians(PRESSURE_START_DEG+
-                    PRESSURE_SWEEP_DEG*
-                    PRESSURE_ORANGE_THRESHOLD_BAR/PRESSURE_MAX_BAR)
-    dr.line((cx,cy,round(cx+19*math.cos(th)),
-             round(cy+19*math.sin(th))),fill=(228,244,253),width=2)
-    dr.ellipse((cx-3,cy-3,cx+3,cy+3),fill=(239,250,255))
+    # No static needle or hub is EVER painted in this wallpaper:
+    # a real physical pressure value remains the native tAnPressure field.
+    # An unconnected reference needle previously suggested a fake reading.
     dr.text((cx,268),"Pression",font=font(9),
             fill=(231,246,255),anchor="mm")
     # Value plaque centre is exactly X=80, below title and dial graduations.
