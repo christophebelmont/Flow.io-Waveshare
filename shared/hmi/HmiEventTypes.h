@@ -56,6 +56,15 @@ enum class HmiHomeTextField : uint8_t {
     ErrorMessage = 6,
     DayText = 7,
     MonthText = 8,
+    // Anim-only optional Home telemetry. Never renumber legacy UDP v7 fields.
+    PressureBar = 9,
+    WaterTotalM3 = 10,
+    TankPhPercent = 11,
+    TankTreatmentPercent = 12,
+    WeatherCode = 13,
+    FlowM3H = 14,
+    FiltrationRpm = 15,
+    PacSetpointC = 16,
 };
 
 enum class HmiHomeGaugeField : uint8_t {
