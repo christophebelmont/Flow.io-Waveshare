@@ -56,7 +56,8 @@ def verify(origin: Path, anim: Path) -> None:
                     extra = derivative[len(original):]
                     required = (
                         "vaAnPrBar", "vaAnM3", "vaAnPHpc", "vaAnORpc",
-                        "vaAnWX", "vaAnFlow", "vaAnRPM", "vaAnPACsp")
+                        "vaAnWX", "vaAnFlow", "vaAnRPM", "vaAnPACsp",
+                        "vaAnIdx")
                     assert tuple(c["name"] for c in extra) == required
                     assert all(c["type"] == "variable" and c["vscope"] == 1
                                and c["sta"] == 1 for c in extra)
@@ -103,6 +104,21 @@ def verify(origin: Path, anim: Path) -> None:
     assert "globals.vaStates.val/4" in candidate_events["tmAnimDose.timer"]
     assert "tmPropeller.en=sys1" in candidate_events["bUpdateBt.down"]
     assert "tmPropeller" in names and "tmAnimDose" in names
+    # The approved counter requires two independent live readings.
+    # No hard-coded index or volume is allowed in the candidate wallpaper.
+    index_obj = next(obj for obj in after if obj["name"] == "tAnIdx")
+    volume_obj = next(obj for obj in after if obj["name"] == "tAnM3")
+    for obj in (index_obj, volume_obj):
+        assert obj["type"] == "text" and obj["txt"] == "--"
+        assert obj["sta"] == 3 and obj["txt_maxl"] >= 20
+        assert 0 <= obj["x"] < 800 and 0 <= obj["y"] < 480
+        assert obj["x"] + obj["w"] <= 800 and obj["y"] + obj["h"] <= 480
+    assert index_obj["y"] + index_obj["h"] <= volume_obj["y"]
+    gauge_event = candidate_events["bUpdateGauge.down"]
+    assert "tAnIdx.txt=globals.vaAnIdx.txt" in gauge_event
+    assert "tAnM3.txt=globals.vaAnM3.txt" in gauge_event
+    assert "tAnIdx.txt=globals.vaAnM3.txt" not in gauge_event
+    assert "tAnM3.txt=globals.vaAnIdx.txt" not in gauge_event
     # The operating mode is a separate, live label driven by Flow.io state.
     # It must never be confused with the filtration ON/OFF state.
     mode = next(obj for obj in after if obj["name"] == "tMode")
@@ -137,6 +153,7 @@ def verify(origin: Path, anim: Path) -> None:
     print("PASS: Origin component IDs/order, original events, fonts, pages, native images")
     print("PASS: UART/UDP touch actions and separate filtration/mode controls")
     print("PASS: live Origin mode values Manuel / Auto / Hiver retained and visible on Anim")
+    print("PASS: independent live water-counter index and cumulative m3, no dummy values")
     print("PASS: Anim candidate is derived-only; no invented heating command")
 
 
