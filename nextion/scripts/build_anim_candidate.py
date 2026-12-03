@@ -47,7 +47,7 @@ PUMP_CORE_X, PUMP_CORE_Y, PUMP_CORE_SIZE = 370, 242, 60
 # NO intermediate lever frames and no optimistic touch-triggered redraw.
 VALVE_X, VALVE_Y, VALVE_W, VALVE_H = 695, 325, 48, 46
 VALVE_ATLAS_Y, VALVE_FRAME_COUNT = 542, 2
-FILLING_STATE_DIVISOR = 8192
+FILLING_STATE_DIVISOR = 4096  # HMI_HOME_STATE_FILLING_ON is bit 12
 FILTER_ROTOR_RADIUS = 26
 FILTER_STEP_DEGREES = 6  # ten steps make one exact 60-degree six-blade cycle
 DOSERS = (("pH", 165, 214), ("ORP", 239, 214))
@@ -1196,9 +1196,13 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
     heater_marker = "    btFill.val=sys1\n"
     if heater_marker not in s:
         raise RuntimeError("Origin fill state marker changed")
-    # Home bit 13 is actual filling state. Draw precisely ONE of the
+    # Real Flow.io HMI filling state is bit 12 (4096), NOT legacy 8192.
+    # Draw precisely ONE of the
     # two images on a CONFIRMED state transition, never after tapping.
     fill_actual = (
+        f"    sys1=globals.vaStates.val/{FILLING_STATE_DIVISOR}\n"
+        "    sys1%=2\n"
+        "    btFill.val=sys1\n"
         "    if(sys1!=vaValvePrev.val)\n"
         "    {\n"
         "      vaValvePrev.val=sys1\n"
