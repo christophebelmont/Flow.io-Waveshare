@@ -393,7 +393,7 @@ def replace_geometry(path: Path, picture: str) -> None:
     # Derivative Anim typography only; Origin properties stay untouched.
     compact_fonts = {
         "tTime": "Montserrat_20",
-        "tDate": "SegoeUI_16",
+        "tDate": "AnimFrench16",
         "tAirTemp": "Montserrat_20",
         "tWaterTemp": "Montserrat_40_bold",
         "tpH": "SegoeB_28",
@@ -911,6 +911,52 @@ def append_picture(app_path: Path) -> tuple[str, str]:
     return names
 
 
+def append_anim_date_font(source: Path) -> None:
+    """Append a *one-byte* French date font, without changing Origin font IDs.
+
+    Origin's SegoeUI_16 is a UTF-8 ZI resource, although the HMI app itself
+    uses iso-8859-15. The native date builder concatenates a month sent by
+    Flow.io in the app encoding, so accented months lose their glyph.
+    Convert glyphs losslessly from the pinned nxwright-decoded font; never
+    modify the 10 original fonts, their indices or the Origin page.
+    """
+    from nxwright.project.zi_font import converted_font, decode_font
+
+    app_path = source / "app.toml"
+    original = app_path.read_text(encoding="utf-8")
+    app = tomllib.loads(original)
+    if app.get("encoding") != "iso-8859-15":
+        raise RuntimeError("Origin project text encoding changed; reconcile first")
+    if "AnimFrench16" in app["fonts"]:
+        raise RuntimeError("duplicate appended Anim French font")
+    original_font = source / "fonts" / "SegoeUI_16.zi"
+    if not original_font.is_file():
+        raise FileNotFoundError("Origin's SegoeUI_16 font missing")
+    replacement, excluded = converted_font(
+        original_font.read_bytes(), "iso-8859-15", 0)
+    native = decode_font(replacement)
+    required = "Décembre Février Août".encode("iso-8859-15")
+    missing = native.lacking(required)
+    if missing:
+        raise RuntimeError(
+            f"Converted Nextion font lacks required French glyphs: {missing}")
+    new_name = "AnimFrench16"
+    destination = source / "fonts" / (new_name + ".zi")
+    if destination.exists():
+        raise FileExistsError(destination)
+    destination.write_bytes(replacement)
+    pattern = r"(?ms)^fonts = \[(.*?)^\]"
+    match = re.search(pattern, original)
+    if not match:
+        raise RuntimeError("nxwright fonts array missing")
+    fonts = match.group(1).rstrip()
+    updated = (original[:match.start()] + "fonts = [" + fonts
+               + f'\n    "{new_name}",\n]' + original[match.end():])
+    app_path.write_text(updated, encoding="utf-8")
+    print("[NEXTION ANIM] Appended ISO-8859-15 month font; "
+          f"all Origin font IDs preserved; {len(excluded)} unused glyphs omitted")
+
+
 def stage(origin_source: Path, dest: Path) -> None:
     if dest.exists():
         raise FileExistsError(f"candidate already exists (never overwrite): {dest}")
@@ -926,6 +972,7 @@ def stage(origin_source: Path, dest: Path) -> None:
         raise RuntimeError(f"Anim artwork size must be 800x480: {atlas.size}")
     # No tracked release file is written; this folder is disposable.
     shutil.copytree(origin_source, dest)
+    append_anim_date_font(dest)
     bg_id, anim_id = append_picture(dest / "app.toml")
     make_background(atlas).save(dest / "pictures" / (bg_id + ".png"))
     make_atlas(atlas).save(dest / "pictures" / (anim_id + ".png"))
