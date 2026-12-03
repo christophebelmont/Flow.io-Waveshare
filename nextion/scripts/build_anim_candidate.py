@@ -20,23 +20,16 @@ from font_compat import load_font
 
 ROOT = Path(__file__).resolve().parents[2]
 MASTER = ROOT / "nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.HMI"
-ATLAS_35 = ROOT / "nextion/tests/NX4832K035_011/7.0.0/source/pictures/picture-0003.png"
+ARTWORK = ROOT / "nextion/skins/anim-artwork-800x480.avif"
 NAVY = (4, 18, 37)
 WHITE = (245, 251, 255)
 OUT = (800, 480)
-GAUGES = (("pH", 32, 90), ("ORP", 552, 90))
-GAUGE_W = 216
-PUMP_CX, PUMP_CY = 400, 231
-PUMP_CORE_X, PUMP_CORE_Y, PUMP_CORE_SIZE = 370, 201, 60
-DOSERS = (("pH", 90, 305), ("ORP", 632, 305))
-DOSER_SIZE = (78, 75)
-FOOTER = (
-    ("Eclairage", 30, "blue"),
-    ("Chauffage", 180, "blue"),
-    ("Alertes", 330, "green"),
-    ("Robot", 480, "blue"),
-    ("Reglages", 630, "blue"),
-)
+GAUGES = (("pH", 109, 46), ("ORP", 540, 46))
+GAUGE_W = 160
+PUMP_CORE_X, PUMP_CORE_Y, PUMP_CORE_SIZE = 370, 242, 60
+DOSERS = (("pH", 165, 214), ("ORP", 239, 214))
+DOSER_SIZE = (46, 62)
+PAC_FAN_X, PAC_FAN_Y, PAC_FAN_SIZE = 525, 232, 68
 
 
 def font(size: int, bold: bool = True) -> ImageFont.FreeTypeFont:
@@ -49,79 +42,48 @@ def put_center(d: ImageDraw.ImageDraw, text: str, x: int, y: int, size: int,
 
 
 def make_background(reference: Image.Image) -> Image.Image:
-    """Only real 3.5-inch assets are used for logos, gauges and motor casing."""
-    bg = Image.new("RGB", OUT, NAVY)
-    d = ImageDraw.Draw(bg)
-    d.rectangle((0, 0, 799, 55), fill=(7, 32, 58))
-    d.line((10, 55, 790, 55), fill=(11, 155, 201), width=2)
-    # Copy the user-approved wave-logo + 'flow.io' unchanged from 3.5 artwork.
-    # The approved 3.5-inch wordmark comes from an opaque HMI atlas.
-    # Convert only the navy matte to alpha, avoiding a black logo rectangle.
-    wordmark = reference.crop((8, 198, 116, 227)).convert("RGB")
-    keyed = Image.new("RGBA", wordmark.size)
-    for yy in range(wordmark.height):
-        for xx in range(wordmark.width):
-            rgb = wordmark.getpixel((xx, yy))
-            delta = max(abs(rgb[i] - NAVY[i]) for i in range(3))
-            keyed.putpixel((xx, yy), (*rgb, min(255, delta * 8)))
-    keyed = keyed.resize((153, 41), Image.Resampling.LANCZOS)
-    bg.paste(keyed, (17, 7), keyed)
-    # Header native text fields are drawn dynamically by Nextion (no sample values).
-    for kind, x, y in GAUGES:
-        left = 0 if kind == "pH" else 190
-        dial = reference.crop((left, 0, left + 190, 190))
-        bg.paste(dial.resize((GAUGE_W, GAUGE_W), Image.Resampling.LANCZOS), (x, y))
-    # Approved pump chassis is a crop of the actual 3.5-inch Home background.
-    chassis = reference.crop((183, 295, 297, 403))
-    bg.paste(chassis.resize((180, 170), Image.Resampling.LANCZOS), (310, 154))
-    # Pool thermometer icon from the approved 3.5-inch Home, not a reconstruction.
-    pool_icon = reference.crop((215, 234, 264, 263))
-    bg.paste(pool_icon.resize((79, 47), Image.Resampling.LANCZOS), (334, 67))
-    # Permanent resting pump artwork is important on P-series displays:
-    # dynamic xpic frames alone can disappear after native redraw / wake.
-    for srcx, x, y in ((0, 90, 305), (300, 632, 305)):
-        tile = reference.crop((srcx, 618, srcx + 60, 676))
-        bg.paste(tile.resize(DOSER_SIZE, Image.Resampling.LANCZOS), (x, y))
-    d = ImageDraw.Draw(bg)
-    put_center(d, "Filtration", 400, 323, 19)
-    put_center(d, "Mode", 400, 357, 16, (138, 202, 235))
-    put_center(d, "Regulation", 213, 389, 15)
-    put_center(d, "Traitement", 576, 389, 15)
-    for label, x, variant in FOOTER:
-        y0, y1 = 412, 472
-        c0 = (5, 65, 123) if variant == "blue" else (5, 103, 55)
-        c1 = (17, 167, 229) if variant == "blue" else (40, 209, 94)
-        # 3.5-inch style: glossy blue/green, highlighted rounded bevel.
-        d.rounded_rectangle((x + 2, y0 + 4, x + 142, y1 + 4),
-                            radius=10, fill=(0, 7, 19))
-        for yy in range(y0 + 1, y1 - 1):
-            t = (yy - y0) / (y1 - y0)
-            rgb = tuple(round(c1[i] * (1 - t) + c0[i] * t) for i in range(3))
-            d.line((x + 8, yy, x + 136, yy), fill=rgb, width=1)
-        d.rounded_rectangle((x, y0, x + 140, y1), radius=9,
-                            outline=(57, 214, 249), width=3)
-        d.line((x + 13, y0 + 5, x + 127, y0 + 5),
-               fill=(193, 244, 250), width=2)
-        put_center(d, label, x + 70, 444, 16)
-    return bg
+    """Approved 800x480 artwork, cleaned of fixed sample numbers."""
+    if reference.size != OUT:
+        raise ValueError(f"Anim wallpaper must be 800x480, got {reference.size}")
+    return reference.convert("RGB").copy()
+
+
+def animate_circle(base: Image.Image, cx: int, cy: int, radius: int,
+                   degrees: float) -> Image.Image:
+    """Rotate only the blades; leave equipment casings unchanged."""
+    tile = base.convert("RGB")
+    if degrees == 0:
+        return tile
+    rotated = tile.rotate(degrees, resample=Image.Resampling.BICUBIC,
+                          center=(cx, cy))
+    mask = Image.new("L", tile.size, 0)
+    ImageDraw.Draw(mask).ellipse((cx-radius, cy-radius,
+                                 cx+radius, cy+radius), fill=255)
+    output = tile.copy()
+    output.paste(rotated, (0, 0), mask)
+    return output
 
 
 def make_atlas(reference: Image.Image) -> Image.Image:
-    """RGB565-friendly, opaque, independent 60px motor / 78px doser frames."""
-    atlas = Image.new("RGB", (800, 200), NAVY)
-    # Native 3.5-inch xpic atlas: frame 0=OFF, 1..10=ON.
-    for i in range(11):
-        tile = reference.crop((350 + i * 42, 510, 392 + i * 42, 552))
-        atlas.paste(tile.resize((60, 60), Image.Resampling.LANCZOS), (60 * i, 0))
-    # Dosing frames: each pump has 0=OFF, 1..4=injecting.
-    for family, src in ((0, 0), (1, 300)):
+    """Atlas from the actual approved artwork: motor, two dosers, PAC fan."""
+    atlas = Image.new("RGB", (800, 230), NAVY)
+    motor = reference.crop((PUMP_CORE_X, PUMP_CORE_Y,
+                            PUMP_CORE_X+60, PUMP_CORE_Y+60))
+    for phase in range(11):
+        frame = animate_circle(motor, 30, 30, 21, 0 if phase == 0 else phase*36)
+        atlas.paste(frame, (phase*60, 0))
+    for family, (_name, px, py) in enumerate(DOSERS):
+        dw, dh = DOSER_SIZE
+        idle = reference.crop((px,py,px+dw,py+dh))
         for phase in range(5):
-            tile = reference.crop((src + phase * 60, 618,
-                                   src + phase * 60 + 60, 676))
-            atlas.paste(tile.resize(DOSER_SIZE, Image.Resampling.LANCZOS),
-                        (family * 390 + phase * 78, 80))
+            frame = animate_circle(idle, 23, 24, 12, 0 if phase == 0 else phase*90)
+            atlas.paste(frame, ((family*5+phase)*dw, 80))
+    fan = reference.crop((PAC_FAN_X, PAC_FAN_Y,
+                          PAC_FAN_X+PAC_FAN_SIZE, PAC_FAN_Y+PAC_FAN_SIZE))
+    for phase in range(8):
+        frame = animate_circle(fan, 34, 34, 25, phase*45)
+        atlas.paste(frame, (phase*PAC_FAN_SIZE, 152))
     return atlas
-
 
 def split_components(path: Path) -> tuple[str, list[str]]:
     src = path.read_text(encoding="utf-8")
@@ -415,9 +377,11 @@ def stage(origin_source: Path, dest: Path) -> None:
     app = tomllib.loads((origin_source / "app.toml").read_text(encoding="utf-8"))
     if app.get("screen") != "NX8048P050" or "pageHome" not in app.get("pages", []):
         raise RuntimeError("This Anim candidate requires the actual Origin 5/7-inch HMI")
-    atlas = Image.open(ATLAS_35).convert("RGB")
-    if atlas.size != (812, 676):
-        raise RuntimeError(f"approved 3.5-inch native atlas changed: {atlas.size}")
+    if not ARTWORK.is_file():
+        raise FileNotFoundError(f"approved 800x480 artwork missing: {ARTWORK}")
+    atlas = Image.open(ARTWORK).convert("RGB")
+    if atlas.size != OUT:
+        raise RuntimeError(f"Anim artwork size must be 800x480: {atlas.size}")
     # No tracked release file is written; this folder is disposable.
     shutil.copytree(origin_source, dest)
     bg_id, anim_id = append_picture(dest / "app.toml")
