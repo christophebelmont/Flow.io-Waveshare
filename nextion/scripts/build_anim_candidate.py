@@ -234,10 +234,10 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
     s = path.read_text(encoding="utf-8")
     # PAGE=Home first, then capability opt-in, then normal full refresh.
     # This never goes into Origin's HMI.
-    page_hello = "  printh 23 02 50 00\\n"
+    page_hello = "  printh 23 02 50 00\n"
     if page_hello not in s:
         raise RuntimeError("Origin PAGE Home announcement missing")
-    s = s.replace(page_hello, page_hello + "  printh 23 03 60 12 01\\n", 1)
+    s = s.replace(page_hello, page_hello + "  printh 23 03 60 12 01\n", 1)
     mandatory = (
         "on pageHome.load:", "on pageHome.loadend:", "on bUpdateGauge.down:",
         "on bUpdateBt.down:", "on tmPropeller.timer:",
