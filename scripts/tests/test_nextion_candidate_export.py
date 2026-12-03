@@ -25,7 +25,10 @@ assert exporter_source.index('Import("env")') < exporter_source.index(
     'Path(env.subst("$PROJECT_DIR")) / "nextion" / "scripts"')
 assert "Path(__file__)" not in exporter_source
 sys.path.insert(0, str(ROOT / "nextion" / "scripts"))
-from nextion_tft_selection import active_candidate_sources, CANDIDATE_DIR, DEVICE_IDS
+from nextion_tft_selection import (
+    active_candidate_sources, selected_nextion_sources, CANDIDATE_DIR,
+    SMALL_CANDIDATE_DIR, DEVICE_IDS,
+)
 
 VERSION = "7.0.0"
 RELEASE_DIR = ROOT / "nextion" / "releases" / VERSION
@@ -82,16 +85,22 @@ def isolated_simulations() -> None:
         root = Path(directory)
         release = root / "nextion/releases" / VERSION
         candidate = root / CANDIDATE_DIR
+        small_candidate = root / SMALL_CANDIDATE_DIR
         binary = root / "binary"
         release.mkdir(parents=True)
         candidate.mkdir(parents=True)
+        small_candidate.mkdir(parents=True)
         binary.mkdir()
         for model in MODELS:
             shutil.copyfile(RELEASE_DIR / NAMES[model], release / NAMES[model])
         for file in CANDIDATE.iterdir():
             if file.suffix in (".tft", ".HMI", ".json"):
                 shutil.copyfile(file, candidate / file.name)
+        for file in (ROOT / SMALL_CANDIDATE_DIR).iterdir():
+            if file.suffix in (".tft", ".HMI", ".json"):
+                shutil.copyfile(file, small_candidate / file.name)
         assert set(active_candidate_sources(root, VERSION)) == set(DEVICE_IDS)
+        assert set(selected_nextion_sources(root, VERSION)) == set(MODELS)
 
         env = FakeEnv()
         exported = runpy.run_path(
@@ -103,6 +112,7 @@ def isolated_simulations() -> None:
         g["_project_dir"] = lambda: root
         g["_binary_dir"] = lambda: binary
         expected = {model: candidate / NAMES[model] for model in DEVICE_IDS}
+        expected["NX4832K035_011"] = small_candidate / NAMES["NX4832K035_011"]
 
         # 1. Old release files pre-existing in binary are forcibly upgraded.
         for model in MODELS:
@@ -116,8 +126,8 @@ def isolated_simulations() -> None:
         assert_catalog(root, expected)
         assert first_manifest == (binary / "manifest.json").read_bytes()
 
-        # 3. A later old 5/7 export is repaired by the next firmware build.
-        for model in DEVICE_IDS:
+        # 3. A later old 3.5/5/7 export is repaired by the next firmware build.
+        for model in MODELS:
             shutil.copyfile(release / NAMES[model], binary / NAMES[model])
             assert sha(binary / NAMES[model]) != sha(expected[model])
         fn()
@@ -136,8 +146,8 @@ def isolated_simulations() -> None:
             except RuntimeError as err:
                 assert "missing/invalid" in str(err), err
             assert (binary / "manifest.json").read_bytes() == old_manifest
-            for m in DEVICE_IDS:
-                assert sha(binary / NAMES[m]) == sha(CANDIDATE / NAMES[m]), (
+            for m in MODELS:
+                assert sha(binary / NAMES[m]) == sha(expected[m]), (
                     "failed candidate export modified binary/", m)
         finally:
             missing.write_bytes(saved)
@@ -165,24 +175,41 @@ def isolated_simulations() -> None:
             target.write_bytes(baseline)
         assert_catalog(root, expected)
 
-        # 6. Opt-out is explicit: removing ACTIVE.json selects old Origin.
+        # 6. A corrupted compact 3.5 cannot be silently accepted.
+        compact_tft = small_candidate / NAMES["NX4832K035_011"]
+        saved = compact_tft.read_bytes()
+        manifest_before = (binary / "manifest.json").read_bytes()
+        try:
+            compact_tft.write_bytes(saved[:-1] + bytes([saved[-1] ^ 1]))
+            try:
+                fn()
+                raise AssertionError("corrupt compact 3.5 candidate silently accepted")
+            except RuntimeError as err:
+                assert "SHA-256 mismatch" in str(err), err
+            assert (binary / "manifest.json").read_bytes() == manifest_before
+        finally:
+            compact_tft.write_bytes(saved)
+
+        # 7. Removing both markers opts out and restores official files.
         (candidate / "ACTIVE.json").unlink()
+        (small_candidate / "ACTIVE.json").unlink()
         fn()
         assert_catalog(root, {})
-        assert sha(binary / NAMES["NX4832K035_011"]) == sha(release / NAMES["NX4832K035_011"])
-        print("PASS: stale legacy TFT replaced; unchanged manifest; missing/corrupt/wrong-ID "
-              "fail closed; 3.5-inch preserved; explicit Origin opt-out")
+        for model in MODELS:
+            assert sha(binary / NAMES[model]) == sha(release / NAMES[model])
+        print("PASS: 3.5/5/7 stale TFTs corrected; stable manifest; "
+              "missing/corrupt/wrong-ID fail closed; explicit opt-out")
 
 
 if __name__ == "__main__":
     if "--check-live" in sys.argv:
-        sources = active_candidate_sources(ROOT, VERSION)
-        assert set(sources) == set(DEVICE_IDS), "feature branch ACTIVE.json missing"
+        sources = selected_nextion_sources(ROOT, VERSION)
+        assert set(sources) == set(MODELS), "feature branch 3.5/5/7 ACTIVE.json missing"
         assert_catalog(ROOT, sources)
         for model in MODELS:
             entry = ROOT / "nextion/releases" / VERSION / NAMES[model]
             assert entry.is_file()
-        print("PASS: live binary/ and local-release manifest use the SHA-pinned "
-              "5/7-inch dual-Home TFTs; official 3.5-inch intact")
+        print("PASS: live binary/ and local-release manifest use SHA-pinned "
+              "compact 3.5 and Origin+Anim 5/7 candidates; official releases intact")
     else:
         isolated_simulations()

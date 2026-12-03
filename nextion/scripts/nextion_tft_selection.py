@@ -75,3 +75,62 @@ def active_candidate_sources(root: Path, version: str) -> dict[str, Path]:
         selected[model] = path
 
     return selected
+
+
+SMALL_MODEL = "NX4832K035_011"
+SMALL_CANDIDATE_DIR = Path("nextion/candidates/compact-3.5-7.0.0")
+
+
+def active_small_candidate_source(root: Path, version: str) -> Path | None:
+    """Fail closed on corrupt/missing compact 3.5 assets, before any OTA copy."""
+    root = Path(root)
+    marker = root / SMALL_CANDIDATE_DIR / "ACTIVE.json"
+    if not marker.is_file():
+        return None
+    if version != "7.0.0":
+        raise RuntimeError(f"3.5 compact candidate requires Nextion 7.0.0, got {version}")
+    try:
+        info = json.loads(marker.read_text(encoding="utf-8"))
+    except (OSError, ValueError, UnicodeError) as error:
+        raise RuntimeError(f"Invalid compact 3.5 ACTIVE.json: {error}") from error
+    name = f"FlowIO_Nextion_{SMALL_MODEL}-{version}"
+    if (not isinstance(info, dict)
+            or info.get("mode") != "compact-3.5-test-only"
+            or info.get("version") != version
+            or info.get("model") != SMALL_MODEL
+            or not isinstance(info.get("hmi_sha256"), str)
+            or not isinstance(info.get("tft_sha256"), str)
+            or not isinstance(info.get("original_tft_sha256"), str)
+            or not isinstance(info.get("tft_size"), int)):
+        raise RuntimeError("Invalid compact 3.5 candidate ACTIVE.json selection contract")
+    source = marker.parent / (name + ".tft")
+    hmi = marker.parent / (name + ".HMI")
+    release = root / "nextion/releases" / version / (name + ".tft")
+    if not hmi.is_file() or _sha256(hmi) != info["hmi_sha256"]:
+        raise RuntimeError("Compact 3.5 HMI missing/corrupt, refusing Origin fallback")
+    if not release.is_file() or _sha256(release) != info["original_tft_sha256"]:
+        raise RuntimeError("Compact 3.5 reference release changed, refusing fallback")
+    if (not source.is_file()
+            or not 4096 <= source.stat().st_size <= MAX_TFT_BYTES
+            or source.stat().st_size != info["tft_size"]):
+        raise RuntimeError("Compact 3.5 TFT missing/invalid, refusing Origin fallback")
+    with source.open("rb") as stream:
+        candidate_header = stream.read(0x32)
+    with release.open("rb") as stream:
+        original_header = stream.read(0x32)
+    if (len(candidate_header) < 0x32 or len(original_header) < 0x32
+            or candidate_header[0x0c:0x10] != original_header[0x0c:0x10]
+            or candidate_header[0x2e:0x32] != original_header[0x2e:0x32]):
+        raise RuntimeError("Compact 3.5 TFT embedded resolution/model ID mismatch")
+    if _sha256(source) != info["tft_sha256"]:
+        raise RuntimeError("Compact 3.5 TFT SHA-256 mismatch")
+    return source
+
+
+def selected_nextion_sources(root: Path, version: str) -> dict[str, Path]:
+    """The same complete fail-closed three-model choice in every export path."""
+    selected = active_candidate_sources(root, version)
+    small = active_small_candidate_source(root, version)
+    if small is not None:
+        selected[SMALL_MODEL] = small
+    return selected

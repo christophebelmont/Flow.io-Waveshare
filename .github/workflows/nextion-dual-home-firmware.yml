@@ -21,6 +21,7 @@ on:
       - "scripts/export_binaries.py"
       - "scripts/tests/test_nextion_candidate_export.py"
       - "nextion/candidates/dual-home-7.0.0/ACTIVE.json"
+      - "nextion/candidates/compact-3.5-7.0.0/ACTIVE.json"
       - ".github/workflows/nextion-dual-home-firmware.yml"
   workflow_dispatch:
 
@@ -78,10 +79,12 @@ jobs:
           python scripts/tests/test_nextion_candidate_export.py --check-live
       - name: Simulate old binary files followed by a cached no-op Flow.io build
         run: |
+          cp nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0.tft binary/
           cp nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.tft binary/
           cp nextion/releases/7.0.0/FlowIO_Nextion_NX8048P070_011-7.0.0.tft binary/
           python - <<'PY'
           from pathlib import Path
+          assert Path("binary/FlowIO_Nextion_NX4832K035_011-7.0.0.tft").stat().st_size == 4160064
           assert Path("binary/FlowIO_Nextion_NX8048P050_011-7.0.0.tft").stat().st_size == 1883856
           PY
           pio run -e Flowio-waveshare-esp32-s3

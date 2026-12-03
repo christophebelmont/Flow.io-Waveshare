@@ -889,8 +889,8 @@ def _binary_manifest_current() -> bool:
     With ACTIVE.json present, an Origin-only 5/7 TIFF in binary/ is stale
     even when its manifest SHA/size match. This prevents a false cache hit.
     """
-    from nextion_tft_selection import active_candidate_sources
-    active = active_candidate_sources(ROOT, VERSION)
+    from nextion_tft_selection import selected_nextion_sources
+    active = selected_nextion_sources(ROOT, VERSION)
     binary = ROOT / "binary"
     manifest = binary / "manifest.json"
     try:
