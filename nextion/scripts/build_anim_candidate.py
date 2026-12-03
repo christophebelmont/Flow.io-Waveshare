@@ -42,10 +42,10 @@ PRESSURE_START_DEG, PRESSURE_SWEEP_DEG = 160, 220
 PRESSURE_CARTOUCHE = (34, 277, 126, 308)  # centered at x=80, 4px lower
 PUMP_CORE_X, PUMP_CORE_Y, PUMP_CORE_SIZE = 370, 242, 60
 # The physical filling-water pipe rises into the water meter below the dial.
-# An independent non-touchable image atlas supplies five valve transition
-# phases, driven exclusively by confirmed Flow.io state bit 13.
+# The two atlas pictures are the complete confirmed states: closed / open.
+# NO intermediate lever frames and no optimistic touch-triggered redraw.
 VALVE_X, VALVE_Y, VALVE_W, VALVE_H = 695, 325, 48, 46
-VALVE_ATLAS_Y, VALVE_FRAME_COUNT = 542, 5
+VALVE_ATLAS_Y, VALVE_FRAME_COUNT = 542, 2
 FILLING_STATE_DIVISOR = 8192
 FILTER_ROTOR_RADIUS = 26
 DOSERS = (("pH", 165, 214), ("ORP", 239, 214))
@@ -327,42 +327,44 @@ def remove_water_meter_value_frames(background: Image.Image) -> None:
                            for k in range(3))
 
 
-def draw_filling_valve(background: Image.Image, opening: float) -> Image.Image:
-    """Draw a small metal shutoff valve ON the existing vertical water pipe.
+def draw_filling_valve(background: Image.Image, open_state: bool) -> Image.Image:
+    """Two deterministic Nextion images: CLOSED and OPEN.
 
-    0 = confirmed closed, 1 = confirmed open, intermediate values are native
-    Nextion timer frames; the command request never changes these frames.
-    The valve spindle and lever are one piece and rotate in one direction.
+    Owner-selected lever design: a red steel lever similar to the supplied
+    example photograph, with a bright red elongated grip and dark shadow.
+    The handle lies across the vertical pipe when closed and aligns with it
+    when open. Never render an intermediate/multiframe rotation.
     """
-    if not 0. <= opening <= 1.:
-        raise ValueError(f"Invalid filling valve phase {opening}")
-    tile=background.crop((VALVE_X,VALVE_Y,VALVE_X+VALVE_W,
+    tile=background.crop((VALVE_X, VALVE_Y, VALVE_X+VALVE_W,
                           VALVE_Y+VALVE_H)).convert("RGB")
     art=ImageDraw.Draw(tile)
     cx,cy=VALVE_W//2,VALVE_H//2
-    # Inlet/outlet pipe is always a single continuous vertical connection.
+    # Keep a visible uninterrupted vertical water pipe around the valve.
     art.rounded_rectangle((cx-6,1,cx+6,VALVE_H-2),radius=4,
                           fill=(65,109,138),outline=(194,226,240),width=2)
     art.line((cx-3,1,cx-3,VALVE_H-2),fill=(19,63,94),width=2)
-    # Symmetric body and polished spindle stay fixed across all five frames.
+    # The valve body and spindle are static in BOTH pictures.
     art.rounded_rectangle((cx-13,cy-10,cx+13,cy+10),radius=6,
                           fill=(43,94,124),outline=(196,231,247),width=2)
-    art.ellipse((cx-7,cy-7,cx+7,cy+7),
-                fill=(22,63,95),outline=(161,216,243),width=2)
-    # Closed: lever perpendicular to water flow. Open: lever aligned to pipe.
-    # The handle turns continuously through 90 degrees and never flips.
-    angle=math.radians(90.*opening)
-    vx=12*math.cos(angle)
-    vy=-12*math.sin(angle)
-    art.line((round(cx-vx),round(cy-vy),round(cx+vx),round(cy+vy)),
-             fill=(67,221,243) if opening>=.75 else (255,171,81),
-             width=4)
+    art.ellipse((cx-7,cy-7,cx+7,cy+7),fill=(22,63,95),
+                outline=(161,216,243),width=2)
+    # A red quarter-turn lever, not the former colored line.
+    # Dark edge and rich-red grip reproduce the compact hardware appearance.
+    if open_state:
+        art.line((cx,cy-17,cx,cy+15),fill=(86,13,16),width=10)
+        art.line((cx,cy-17,cx,cy+15),fill=(211,34,32),width=7)
+        art.line((cx-2,cy-15,cx-2,cy+12),fill=(247,91,68),width=2)
+        art.rounded_rectangle((cx-6,cy-19,cx+6,cy-10),radius=4,
+                              fill=(232,42,38),outline=(89,17,19),width=1)
+    else:
+        art.line((cx-16,cy,cx+16,cy),fill=(86,13,16),width=10)
+        art.line((cx-16,cy,cx+16,cy),fill=(211,34,32),width=7)
+        art.line((cx-14,cy-2,cx+12,cy-2),fill=(247,91,68),width=2)
+        art.rounded_rectangle((cx+9,cy-6,cx+19,cy+6),radius=4,
+                              fill=(232,42,38),outline=(89,17,19),width=1)
+    # The nickel spindle is visible in the very center in both positions.
     art.ellipse((cx-4,cy-4,cx+4,cy+4),fill=(238,245,251),
                 outline=(63,126,160),width=1)
-    if opening>=.99:
-        art.ellipse((cx+14,cy+11,cx+18,cy+18),fill=(41,213,244))
-    elif opening<=.01:
-        art.ellipse((cx+14,cy+11,cx+18,cy+18),fill=(241,109,85))
     return tile
 
 
@@ -845,13 +847,11 @@ def make_atlas(reference: Image.Image, wallpaper: Image.Image,
         tile = clean.copy()
         tile.alpha_composite(icons.crop((level*40,0,level*40+40,40)))
         atlas.paste(tile.convert("RGB"),(level*40,WIFI_ATLAS_Y))
-    # Pre-composite each valve phase onto its own precise wallpaper crop.
-    # Nextion xpic is opaque: directly pasting an RGBA valve would instead
-    # show a rectangular artifact behind the metal and water pipe.
-    for phase in range(VALVE_FRAME_COUNT):
-        atlas.paste(draw_filling_valve(wallpaper,
-                    phase/(VALVE_FRAME_COUNT-1)),
-                    (phase*VALVE_W,VALVE_ATLAS_Y))
+    # Exactly TWO images in the native picture bank, each composited onto
+    # the real wallpaper to avoid any opaque rectangular tile artifact.
+    for value in (False, True):
+        atlas.paste(draw_filling_valve(wallpaper,value),
+                    (int(value)*VALVE_W,VALVE_ATLAS_Y))
     return atlas
 
 
@@ -981,11 +981,9 @@ def replace_geometry(path: Path, picture: str) -> None:
     modified.extend([
         '[[component]]\nname = "tmAnimDose"\ntype = "timer"\ntim = 200\n',
         '[[component]]\nname = "tmAnimFan"\ntype = "timer"\ntim = 120\n',
-        '[[component]]\nname = "tmAnimValve"\ntype = "timer"\ntim = 120\nen = 0\n',
         '[[component]]\nname = "tmAnimAct"\ntype = "timer"\ntim = 150\n',
         '[[component]]\nname = "vaActFrameAn"\ntype = "variable"\n',
         '[[component]]\nname = "vaFanFrmAn"\ntype = "variable"\n',
-        '[[component]]\nname = "vaValveStep"\ntype = "variable"\n',
         '[[component]]\nname = "vaValvePrev"\ntype = "variable"\nval = -1\n',
         '[[component]]\nname = "vaDoseFrmAn"\ntype = "variable"\n',
         '[[component]]\nname = "vaAnimPHPrev"\ntype = "variable"\nval = -1\n',
@@ -1084,7 +1082,7 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
             "  vis tAnLight,0\n  vis tAnRobot,0\n"
             "  tmAnimFan.en=0\n  vaFanFrmAn.val=0\n"
             "  tmAnimAct.en=0\n  vaActFrameAn.val=0\n"
-            "  tmAnimValve.en=0\n  vaValvePrev.val=-1\n  vaValveStep.val=0\n")
+            "  vaValvePrev.val=-1\n")
     s = s.replace("\non pageHome.loadend:", pre + "\non pageHome.loadend:", 1)
     # The *actual* HMI picture is permanent page backing. Live sprite frames
     # are painted above it at page entry and on the two native tick pathways.
@@ -1197,20 +1195,14 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
     heater_marker = "    btFill.val=sys1\n"
     if heater_marker not in s:
         raise RuntimeError("Origin fill state marker changed")
-    # Filling state is home bit 13, already updated by the Origin bUpdateBt.
-    # Only the confirmed bit drives the valve. Never switch on tap or on ACK.
+    # Home bit 13 is actual filling state. Draw precisely ONE of the
+    # two images on a CONFIRMED state transition, never after tapping.
     fill_actual = (
-        "    if(vaValvePrev.val==-1)\n"
+        "    if(sys1!=vaValvePrev.val)\n"
         "    {\n"
         "      vaValvePrev.val=sys1\n"
-        "      vaValveStep.val=sys1*4\n"
-        "      tmAnimValve.en=0\n"
-        "      sys0=vaValveStep.val*48\n"
+        f"      sys0=sys1*{VALVE_W}\n"
         f"      xpic {VALVE_X},{VALVE_Y},{VALVE_W},{VALVE_H},sys0,{VALVE_ATLAS_Y},@pic({animation})\n"
-        "    }else if(sys1!=vaValvePrev.val)\n"
-        "    {\n"
-        "      vaValvePrev.val=sys1\n"
-        "      tmAnimValve.en=1\n"
         "    }\n"
     )
     s = s.replace(heater_marker, heater_marker + fill_actual + heater_state, 1)
@@ -1387,30 +1379,6 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
         f"  sys0*={PAC_FAN_SIZE}\n"
         f"  xpic {PAC_FAN_X},{PAC_FAN_Y},{PAC_FAN_SIZE},{PAC_FAN_SIZE},sys0,{PAC_FAN_ATLAS_Y},@pic({animation})\n"
     )
-    valve_timer = (
-        "on tmAnimValve.timer:\n"
-        "  if(vaValvePrev.val==1)\n"
-        "  {\n"
-        "    if(vaValveStep.val<4)\n"
-        "    {\n"
-        "      vaValveStep.val+=1\n"
-        "    }else\n"
-        "    {\n"
-        "      tmAnimValve.en=0\n"
-        "    }\n"
-        "  }else\n"
-        "  {\n"
-        "    if(vaValveStep.val>0)\n"
-        "    {\n"
-        "      vaValveStep.val-=1\n"
-        "    }else\n"
-        "    {\n"
-        "      tmAnimValve.en=0\n"
-        "    }\n"
-        "  }\n"
-        "  sys0=vaValveStep.val*48\n"
-        f"  xpic {VALVE_X},{VALVE_Y},{VALVE_W},{VALVE_H},sys0,{VALVE_ATLAS_Y},@pic({animation})\n"
-    )
     # When robot is ON, rotate only the robot icon. While lighting is
     # ON, pulse only the bulb and its rays. OFF is static and dim.
     actions = (
@@ -1442,7 +1410,7 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
     touch_events = dose[:timer_at].rstrip()
     dose_timer = dose[timer_at:].rstrip()
     s = (s.rstrip() + "\n\n" + dose_timer + "\n\n" +
-         fan.rstrip() + "\n\n" + valve_timer.rstrip() + "\n\n" + actions.rstrip() + "\n\n" +
+         fan.rstrip() + "\n\n" + actions.rstrip() + "\n\n" +
          touch_events + "\n")
     path.write_text(s, encoding="utf-8")
 
