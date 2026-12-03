@@ -285,6 +285,25 @@ def verify(origin: Path, anim: Path) -> None:
             "decorative weather icon lost when removing its old card")
         print("PASS: visually seamless header wallpaper under time/date/"
               "outside temperature and all five Wi-Fi states")
+        # The jar interiors have a fluid gradient rather than a square
+        # dark/brown number plaque behind native percentages.
+        for region,x,y in (("pH",165,343),("ORP",249,343)):
+            r,g,b=rendered.getpixel((x,y))
+            assert ((b>105 and g>60) if region=="pH"
+                    else (r>125 and g>55)), (
+                        "Opaque percentage rectangle remains",region,(r,g,b))
+        # Both independent water-meter values must be free of value tiles.
+        assert rendered.getpixel((716,249)) != original.getpixel((716,249))
+        assert rendered.getpixel((724,309)) != original.getpixel((724,309))
+        # Do not obscure the native original "Pression" title.
+        pressure=(30,262,127,304)
+        assert rendered.crop(pressure).tobytes()==original.crop(pressure).tobytes(), (
+            "Pressure bezel overlays the Pression text")
+        # The original duck remains, with no dark rectangle underneath.
+        assert sum(rendered.getpixel((x,126))[2]>165
+                   for x in range(458,494))>26, (
+                       "Duck's original sample plate halo still visible")
+        print("PASS: jar/meter frames removed, Pression unobscured, duck restored")
     # Crisp dial labels are true centered native Nextion components.
     for name, value, bounds in (
         ("tAnPHUnit", "pH", (176, 127, 34, 20)),
@@ -443,7 +462,7 @@ def verify(origin: Path, anim: Path) -> None:
         from build_anim_candidate import (ARTWORK, ROBOT_X, ROBOT_Y, ROBOT_W,
                                            ROBOT_H, DOSERS, DOSER_SIZE,
                                            DOSER_BANK_SIZE, DOSER_PHASES,
-                                           DOSER_PIVOT, DOSER_RADIUS)
+                                           DOSER_PIVOTS)
         with Image.open(ARTWORK) as artwork:
             source = artwork.convert("RGB")
             expected = source.crop((ROBOT_X, ROBOT_Y,
@@ -486,15 +505,27 @@ def verify(origin: Path, anim: Path) -> None:
                                 family*DOSER_BANK_SIZE+(i+1)*w,80+h))
                     for i in range(DOSER_PHASES)
                 ]
-                assert frames[0].tobytes() == expected_doser.tobytes()
                 assert len(set(frame.tobytes() for frame in frames)) >= 6
-                for frame in frames[1:]:
-                    # Only the actual circular rotating doser rotor moves.
+                cx,cy = DOSER_PIVOTS[family]
+                for frame in frames:
+                    colored=[]
                     for y in range(h):
                         for x in range(w):
-                            if (x-DOSER_PIVOT[0])**2+(y-DOSER_PIVOT[1])**2 > (DOSER_RADIUS+1)**2:
+                            radius=((x-cx)**2+(y-cy)**2)**.5
+                            if radius>17.5:
                                 assert frame.getpixel((x,y)) == expected_doser.getpixel((x,y)), (
-                                    "Doser casing or label moved",family,x,y)
+                                    "Mini-doseuse casing moved",family,x,y)
+                            if radius<=14:
+                                r,g,b=frame.getpixel((x,y))
+                                if r>115 and g>90 and b<150 and r>b*1.35:
+                                    colored.append((x,y))
+                    assert len(colored)>75, ("Missing yellow vanes",family)
+                    mx=sum(x for x,y in colored)/len(colored)
+                    my=sum(y for x,y in colored)/len(colored)
+                    assert abs(mx-cx)<3.2 and abs(my-cy)<3.2, (
+                        "Doser rotor is not centred",family,(mx,my),(cx,cy))
+                print(f"PASS: mini-doseuse {family}: centred {cx},{cy}; "
+                      "metal frame remains static for all eight phases")
         dose_event=candidate_events["tmAnimDose.timer"]
         assert "vaDoseFrmAn.val%=8" in dose_event
         assert "sys0+=368" in dose_event
