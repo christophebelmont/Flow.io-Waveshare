@@ -63,9 +63,30 @@ def make_background(reference: Image.Image) -> Image.Image:
                                  for k in range(3))
     erase(lambda y: 189, 83, 130, 8, 173, 210)
     erase(lambda y: round(630 - (y-80)*10/37), 80, 130, 10, 594, 647)
-    # A few leftover white demo dashes under the Chauffage label would
-    # otherwise look like a second ON/OFF state above the real text object.
-    erase(lambda y: 557, 345, 352, 19, 526, 587)
+    # The approved artwork's Filtration/Chauffage rectangles contained
+    # sample values and dark covering patches overlapping their lower borders.
+    # Rebuild ONLY those two small name/control frames, inside the original
+    # dimensions. This preserves continuous borders with all live fields inside.
+    d = ImageDraw.Draw(bg)
+    frame_color = (0, 192, 235)
+    panel = (2, 25, 51)
+    for x0, x1, divider in ((296, 483, 397), (492, 679, 603)):
+        d.rounded_rectangle((x0, 320, x1, 373), radius=11,
+                            fill=panel, outline=frame_color, width=2)
+        d.line((divider, 326, divider, 367), fill=(17, 86, 125), width=2)
+        d.line((x0 + 16, 323, x1 - 14, 323), fill=(43, 109, 155), width=1)
+    d.ellipse((306, 331, 323, 348), fill=(16, 195, 58),
+              outline=(72, 255, 158), width=1)
+    d.ellipse((501, 331, 518, 348), fill=(93, 144, 177),
+              outline=(157, 223, 248), width=1)
+    d.text((328, 324), "Filtration", font=font(13), fill=WHITE)
+    d.text((521, 324), "Chauffage", font=font(13), fill=WHITE)
+    d.text((607, 326), "Consigne", font=font(11), fill=WHITE)
+    d.text((457, 328), "RPM", font=font(10, bold=False), fill=WHITE)
+    d.text((453, 354), "m³/h", font=font(10, bold=False), fill=WHITE)
+    d.text((651, 348), "°C", font=font(11, bold=False), fill=WHITE)
+    # No simulated ON/OFF, RPM, flow or temperature is drawn on this wallpaper;
+    # all measured numbers and states are separate native text components.
     return bg
 
 
@@ -135,8 +156,8 @@ def replace_geometry(path: Path, picture: str) -> None:
         "tAirTemp": (690, 7, 105, 30),
         "tWaterTemp": (350, 118, 148, 48),
         "t1": (646, 6, 40, 40),
-        "tpH": (145, 149, 97, 35),
-        "tORP": (572, 150, 94, 34),
+        "tpH": (147, 151, 90, 29),
+        "tORP": (574, 152, 88, 29),
         "tMode": (383, 171, 67, 25),
         "tRegulation": (145, 210, 80, 24),
         "tTraitement": (228, 210, 80, 24),
@@ -182,16 +203,16 @@ def replace_geometry(path: Path, picture: str) -> None:
                 f'font = "{f}"\npco = "#ffffff"\ntxt = "--"\ntxt_maxl = 24\n')
 
     for name,x,y,w,h,f in (
-        ("tAnIdx", 685, 241, 84, 25, "SegoeUI_16"),
-        ("tAnM3", 685, 285, 84, 24, "SegoeUI_16"),
-        ("tAnPressure", 44, 272, 60, 25, "SegoeUI_16"),
-        ("tAnPHLevel", 143, 339, 33, 22, "SegoeUI_16"),
-        ("tAnORLevel", 229, 339, 30, 22, "SegoeUI_16"),
-        ("tAnRPM", 405, 324, 54, 23, "SegoeUI_16"),
-        ("tAnFlow", 405, 350, 56, 23, "SegoeUI_16"),
-        ("tAnPACsp", 606, 343, 49, 25, "SegoeUI_16"),
-        ("tAnFiltOn", 340, 347, 55, 24, "SegoeUI_16"),
-        ("tAnHeatOn", 535, 348, 60, 24, "SegoeUI_16"),
+        ("tAnIdx", 691, 241, 72, 22, "SegoeUI_16"),
+        ("tAnM3", 693, 285, 68, 20, "SegoeUI_16"),
+        ("tAnPressure", 45, 272, 52, 23, "SegoeUI_16"),
+        ("tAnPHLevel", 143, 339, 29, 21, "SegoeUI_16"),
+        ("tAnORLevel", 229, 339, 27, 21, "SegoeUI_16"),
+        ("tAnRPM", 403, 326, 50, 20, "SegoeUI_16"),
+        ("tAnFlow", 403, 350, 48, 20, "SegoeUI_16"),
+        ("tAnPACsp", 609, 345, 40, 22, "SegoeUI_16"),
+        ("tAnFiltOn", 338, 346, 57, 22, "SegoeUI_16"),
+        ("tAnHeatOn", 537, 346, 58, 22, "SegoeUI_16"),
     ):
         if name in by_name:
             raise RuntimeError(f"duplicate Anim field: {name}")
@@ -279,7 +300,7 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
         "vapHPercent", "vaOrpPercent", "btPump", "btPHPump", "btCHLPump",
         "btRobot", "btLight", "btFill", "btAlarms", "bMenu", "btWaterTemp",
         "btFiltAuto", "btElectro", "t11", "t12", "t14", "t15", "t16",
-        "t0", "t3", "t4", "t6", "t7", "t8", "t9", "t10", "t17", "t18", "tAlerts",
+        "t0", "t2", "t3", "t4", "t6", "t7", "t8", "t9", "t10", "t17", "t18", "tAlerts",
         "tRegulation", "tTraitement", "tIconWT", "t1",
     )
     # We keep all Original native IDs, event handlers, state and page variables.
