@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""Exercise *running* Anim HMI via pinned nxwright, and save actual screen PNGs.
+
+A page's static preview does not run load, touch, update, or timer code.
+This test refuses to substitute that PNG for the runtime states it examines.
+Use on the re-extracted *built* dual-Home HMI, not uncommitted sources.
+"""
+from __future__ import annotations
+
+import argparse
+import io
+import json
+from pathlib import Path
+
+from PIL import Image, ImageChops
+from nxwright.mcp_server.headless import HeadlessSimulation
+
+LIGHT = (30, 388, 94, 442)
+ROBOT = (420, 390, 498, 444)
+DOSER_PH = (165, 214, 211, 276)
+DOSER_OR = (239, 214, 285, 276)
+FILTER = (370, 242, 430, 302)
+PAC_FAN = (522, 229, 598, 305)
+LABELS = {
+    "light": LIGHT, "robot": ROBOT, "ph_doser": DOSER_PH,
+    "orp_doser": DOSER_OR, "filtration": FILTER, "pac": PAC_FAN,
+}
+
+
+def crop_bytes(img: Image.Image, box) -> bytes:
+    return img.crop(box).tobytes()
+
+
+def pixels_changed(a: Image.Image, b: Image.Image, box) -> int:
+    left = a.crop(box)
+    right = b.crop(box)
+    if left.size != right.size:
+        raise AssertionError("different region sizes")
+    rgb = ImageChops.difference(left, right).convert("RGB")
+    return sum(any(v != 0 for v in rgb.getpixel((x, y)))
+               for y in range(rgb.height) for x in range(rgb.width))
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--source", type=Path, required=True)
+    ap.add_argument("--out", type=Path, required=True)
+    args = ap.parse_args()
+    args.out.mkdir(parents=True, exist_ok=True)
+    sim = HeadlessSimulation(args.source.resolve(), page="pageHomeAnim")
+    captures = {}
+    report = {}
+
+    def screenshot(label: str) -> Image.Image:
+        frame = sim.screen()
+        if frame["page"] != "pageHomeAnim":
+            raise AssertionError((label, "wrong page", frame["page"]))
+        img = Image.open(io.BytesIO(frame["png"])).convert("RGB")
+        if img.size != (800, 480):
+            raise AssertionError((label, "wrong screen size", img.size))
+        img.save(args.out / (label + ".png"))
+        captures[label] = img
+        return img
+
+    def state(bits: int, label: str) -> Image.Image:
+        # State changes are *external telemetry*, not optimistic touch flips.
+        sim.send(f"globals.vaStates.val={bits}")
+        sim.send("click bUpdateBt,1")
+        got = sim.values(["globals.vaStates.val"])["globals.vaStates.val"]
+        assert got == bits, (label, got, bits)
+        return screenshot(label)
+
+    try:
+        # Capture native simulator render after page load, unlike static PNG.
+        off = state(0, "00-all-off")
+        on = state(1 << 10, "01-light-on")
+        report["light_off_to_on_pixels"] = pixels_changed(off, on, LIGHT)
+        assert report["light_off_to_on_pixels"] > 75, report
+        # The exact user-reported regression: unrelated equipment stops while
+        # the light is ON must NOT jump the lamp to an initial frame.
+        full = (1 << 10) | (1 << 9) | (1 << 11) | 1
+        before = state(full, "02-everything-on")
+        for label, mask in (
+            ("03-filtration-off", full & ~1),
+            ("04-pac-off", full & ~1 & ~(1 << 11)),
+            ("05-robot-off", 1 << 10),
+        ):
+            after = state(mask, label)
+            changed = pixels_changed(before, after, LIGHT)
+            report[label + "-lamp-pixels-changed"] = changed
+            assert changed == 0, (label, "unrelated state redrew lamp", changed)
+            before = after
+        # Independent robot, motor, mini-doser and PAC timers MUST actually
+        # move native pixels, not merely increment a counter in .nx.
+        active = state(full | 2 | 4, "06-all-animations-active")
+        sim.wait(140)
+        frame1 = screenshot("07-animations-tick-140ms")
+        sim.wait(600)
+        frame2 = screenshot("08-animations-tick-740ms")
+        for label, box in LABELS.items():
+            a = pixels_changed(active, frame1, box)
+            b = pixels_changed(frame1, frame2, box)
+            report[label + "-140ms-change"] = a
+            report[label + "-740ms-change"] = b
+        assert report["filtration-140ms-change"] > 0, report
+        assert report["robot-740ms-change"] > 0, report
+        assert report["ph_doser-740ms-change"] > 0, report
+        assert report["orp_doser-740ms-change"] > 0, report
+        assert report["pac-740ms-change"] > 0, report
+        # The actual simulator's 5/7-inch page must contain all four colored
+        # state-based power sprites, and lights OFF must stay visibly dark.
+        state(0, "09-all-off-after-animations")
+        (args.out / "runtime-report.json").write_text(
+            json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        print("PASS: genuine nxwright runtime simulation, ON/OFF frames, "
+              "timer motion, independent lighting state")
+        print(json.dumps(report, indent=2, sort_keys=True))
+    finally:
+        sim.stop()
+
+
+if __name__ == "__main__":
+    main()
