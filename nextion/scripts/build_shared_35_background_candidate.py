@@ -7,8 +7,9 @@ both page backgrounds, turn 0062 into a 480x52 footer picture, and add this
 as the first Alarms component (below all touch and text elements).
 
 All native event sources, pages, all other pictures/fonts and non-footer
-visual data are kept byte-identical. Footer page-number texts use the same
-native transparent rendering as the existing 800x480 models.
+visual data are kept byte-identical. The 3.5 K series does NOT support
+transparent text (sta=3), unlike the 800x480 models. Its footer counters
+use the common background crop; native preview compares their repaint.
 """
 from __future__ import annotations
 
@@ -25,7 +26,7 @@ PAGE = "pages/pageAlarms.page.toml"
 Y = 268
 SIZE = (480, 320)
 FOOTER_SIZE = (480, 52)
-TRANSPARENT_NATIVE_FOOTER_TEXT = {"t0", "nPage", "nPages"}
+FOOTER_TEXT = {"t0", "nPage", "nPages"}
 
 
 def same_rgb(a: Image.Image, b: Image.Image) -> bool:
@@ -58,13 +59,12 @@ def assemble_text(text: str) -> str:
         if name_match is None:
             raise AssertionError("Alarms component without a name")
         name = name_match.group(1)
-        if name in TRANSPARENT_NATIVE_FOOTER_TEXT:
-            if chunk.count("sta = 0") != 1 or chunk.count('picc = "picture-0062"') != 1:
-                raise AssertionError(f"Unexpected original footer component {name}")
-            chunk = chunk.replace("sta = 0", "sta = 3")
-            chunk = chunk.replace('picc = "picture-0062"\n', "")
-        else:
-            chunk = chunk.replace('picc = "picture-0062"', 'picc = "picture-0042"')
+        if name in FOOTER_TEXT and chunk.count("sta = 0") != 1:
+            raise AssertionError(f"Unexpected original footer component {name}")
+        # Legacy 3.5 K-series can only crop from a full-screen background.
+        # This is a conservative fallback; measure resulting redraw pixels
+        # on real simulator previews before considering test publication.
+        chunk = chunk.replace('picc = "picture-0062"', 'picc = "picture-0042"')
         rewritten += ["[[component]]\n", chunk]
     result = "".join(rewritten)
     if result.count('pic = "picture-0062"') != 1 or 'picc = "picture-0062"' in result:
@@ -112,7 +112,8 @@ def build(src: Path, dest: Path) -> None:
         assert cropped.size == FOOTER_SIZE
     print("PASS: Settings/Alarms background pixel-identical over all 153,600 screen pixels")
     print("PASS: all other images, page event scripts and fonts byte-identical")
-    print("PASS: cropped Alarms footer + native transparent counters")
+    print("PASS: cropped Alarms footer + legacy K-series background crop counters")
+    print("WARN: 3.5 K has no sta=3 transparency; verify dynamic footer repaints")
     print("SAVING_RGB565_BYTES", 480 * Y * 2)
 
 
