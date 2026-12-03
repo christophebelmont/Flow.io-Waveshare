@@ -18,6 +18,7 @@ ORIGIN_COMMANDS = {
     "animMode": "printh 23 03 60 0A 01",
     "animEclairage": "printh 23 03 60 0E 01",
     "animRobot": "printh 23 03 60 0F 01",
+    "animValve": "printh 23 03 60 13 01",
 }
 PAGES = ("pageHome", "pageCfgMenu", "Splash", "pageReboot",
          "pageKeyBoard", "pageKeyPad", "pageAlarms", "pageHelp", "globals")
@@ -124,7 +125,7 @@ def verify(origin: Path, anim: Path) -> None:
         event = hotspot + ".down"
         assert event in candidate_events
         assert command in candidate_events[event], event
-        if hotspot != "animPACpower":
+        if hotspot not in ("animPACpower","animValve"):
             assert command in (origin / "pages/pageHome.nx").read_text(
                 encoding="utf-8"), f"new unapproved serial action: {command}"
     for hotspot, target in (("animAlertes", "pageAlarms"),
@@ -212,7 +213,7 @@ def verify(origin: Path, anim: Path) -> None:
     atlas_path = anim / "pictures" / (anim_app["pictures"][-1] + ".png")
     with Image.open(atlas_path) as atlas_png:
         pixels = atlas_png.convert("RGB")
-        assert pixels.size == (800, 542)
+        assert pixels.size == (800, 588)
         green_alarm = pixels.crop((0, 230, 180, 296))
         red_alarm = pixels.crop((180, 230, 360, 296))
         assert green_alarm.tobytes() != red_alarm.tobytes()
@@ -402,7 +403,6 @@ def verify(origin: Path, anim: Path) -> None:
         "tAnFlow": (395, 349, 470, 370),
         "tAnPACsp": (535, 339, 640, 369),
         "tAnIdx": (688, 239, 765, 265),
-        "tAnM3": (690, 283, 764, 306),
         "tAnPressure": (34, 277, 126, 308),
         "tpH": (145, 149, 240, 182),
         "tORP": (572, 150, 664, 182),
@@ -628,21 +628,60 @@ def verify(origin: Path, anim: Path) -> None:
     assert "globals.vaStates.val/4" in candidate_events["tmAnimDose.timer"]
     assert "tmPropeller.en=sys1" in candidate_events["bUpdateBt.down"]
     assert "tmPropeller" in names and "tmAnimDose" in names
-    # The approved counter requires two independent live readings.
-    # No hard-coded index or volume is allowed in the candidate wallpaper.
+    # Only the live counter INDEX remains; cumulative m³ (and its dark
+    # plaque) is intentionally absent from the entire Anim page.
     index_obj = next(obj for obj in after if obj["name"] == "tAnIdx")
-    volume_obj = next(obj for obj in after if obj["name"] == "tAnM3")
-    for obj in (index_obj, volume_obj):
-        assert obj["type"] == "text" and obj["txt"] == "--"
-        assert obj["sta"] == 3 and obj["txt_maxl"] >= 20
-        assert 0 <= obj["x"] < 800 and 0 <= obj["y"] < 480
-        assert obj["x"] + obj["w"] <= 800 and obj["y"] + obj["h"] <= 480
-    assert index_obj["y"] + index_obj["h"] <= volume_obj["y"]
+    assert index_obj["type"] == "text" and index_obj["txt"] == "--"
+    assert index_obj["sta"] == 3 and index_obj["txt_maxl"] >= 20
+    assert "tAnM3" not in names
     gauge_event = candidate_events["bUpdateGauge.down"]
     assert "tAnIdx.txt=globals.vaAnIdx.txt" in gauge_event
-    assert "tAnM3.txt=globals.vaAnM3.txt" in gauge_event
-    assert "tAnIdx.txt=globals.vaAnM3.txt" not in gauge_event
-    assert "tAnM3.txt=globals.vaAnIdx.txt" not in gauge_event
+    assert "tAnM3.txt=" not in gauge_event
+    # Flow.io still publishes the counter total as a global for other skins.
+    assert "vaAnM3" in (c["name"] for c in component_list(anim / "pages/globals.page.toml"))
+    # Valve action 0x13 is a REQUEST, never an optimistic local bit change.
+    assert "animValve" in names and "tmAnimValve" in names
+    assert "vaValvePrev" in names and "vaValveStep" in names
+    assert candidate_events["animValve.down"].strip() == "printh 23 03 60 13 01"
+    assert "vaValvePrev.val" not in candidate_events["animValve.down"]
+    assert "vaPrevStates.val=-1" in candidate_events["animValve.up"]
+    actual = candidate_events["bUpdateBt.down"]
+    assert "btFill.val=sys1" in actual
+    assert "vaValvePrev.val=sys1" in actual
+    assert "tmAnimValve.en=1" in actual
+    assert "vaValveStep.val=sys1*4" in actual
+    assert "vaValveStep.val+=1" in candidate_events["tmAnimValve.timer"]
+    assert "vaValveStep.val-=1" in candidate_events["tmAnimValve.timer"]
+    assert "xpic 695,325,48,46,sys0,542," in candidate_events["tmAnimValve.timer"]
+    with Image.open(atlas_path) as atlas_png:
+        atlas = atlas_png.convert("RGB")
+        closed=atlas.crop((0,542,48,588))
+        open_state=atlas.crop((4*48,542,5*48,588))
+        assert closed.tobytes()!=open_state.tobytes(), "Valve glyph remains static"
+        assert len(set(atlas.crop((i*48,542,(i+1)*48,588)).tobytes()
+                       for i in range(5)))==5, "Valve lacks opening animation"
+        for i in range(5):
+            tile=atlas.crop((i*48,542,(i+1)*48,588))
+            # Edge pixel must be genuine wallpaper, never opaque tile backing.
+            assert tile.getpixel((0,0)) == atlas.crop((0,542,48,588)).getpixel((0,0))
+    with Image.open(anim / "pictures" / (anim_app["pictures"][-2]+".png")) as bg:
+        wallpaper=bg.convert("RGB")
+        inside=wallpaper.getpixel((723,251))
+        assert inside[2]>inside[1]*1.3, ("Meter face remains dark green",inside)
+    # Filtration hub is static while the entire blade ring rotates in ONE
+    # direction; the old mask radius 21 clipped the outer tips.
+    from build_anim_candidate import FILTER_ROTOR_RADIUS
+    assert FILTER_ROTOR_RADIUS==26
+    with Image.open(atlas_path) as atlas_png:
+        a=atlas_png.convert("RGB")
+        motor=[a.crop((phase*60,0,(phase+1)*60,60)) for phase in range(11)]
+        assert len(set(frame.tobytes() for frame in motor))>=10
+        assert len({frame.getpixel((30,30)) for frame in motor})==1
+        for frame in motor:
+            for xy in ((0,0),(59,0),(0,59),(59,59)):
+                assert frame.getpixel(xy)==motor[0].getpixel(xy), (
+                    "Moving filtration motor frame instead of just blades",xy)
+    print("PASS: live valve touch/control 0x13, 5 animations; water index only; coherent filtration rotor")
     # The operating mode is a separate, live label driven by Flow.io state.
     # It must never be confused with the filtration ON/OFF state.
     mode = next(obj for obj in after if obj["name"] == "tMode")
@@ -677,7 +716,7 @@ def verify(origin: Path, anim: Path) -> None:
     print("PASS: Origin component IDs/order, original events, fonts, pages, native images")
     print("PASS: UART/UDP touch actions and separate filtration/mode controls")
     print("PASS: live Origin mode values Manuel / Auto / Hiver retained and visible on Anim")
-    print("PASS: independent live water-counter index and cumulative m3, no dummy values")
+    print("PASS: water-counter index only, cumulative m3 removed; live filling valve")
     print("PASS: real-state four common power switches, passive LCDs, original robot dance and pool LED glow")
     print("PASS: strict text bounds, bottom borders and no extra ORP mV")
     print("PASS: Anim-only heater action uses existing safe HomeHeaterToggle 0x11")
