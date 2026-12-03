@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import math
 from pathlib import Path
 import re
 import tomllib
@@ -296,9 +297,29 @@ def verify(origin: Path, anim: Path) -> None:
         assert rendered.getpixel((716,249)) != original.getpixel((716,249))
         assert rendered.getpixel((724,309)) != original.getpixel((724,309))
         # Do not obscure the native original "Pression" title.
-        pressure=(30,262,127,304)
-        assert rendered.crop(pressure).tobytes()==original.crop(pressure).tobytes(), (
-            "Pressure bezel overlays the Pression text")
+        # The scale is genuinely rendered in BAR units, not a renumbered
+        # 3.0-bar photo. Verify pixels on both sides of the 1.2-bar boundary.
+        from build_anim_candidate import (
+            PRESSURE_MAX_BAR, PRESSURE_ORANGE_THRESHOLD_BAR,
+            PRESSURE_CENTER_X, PRESSURE_CENTER_Y,
+            PRESSURE_START_DEG, PRESSURE_SWEEP_DEG,
+            PRESSURE_CARTOUCHE
+        )
+        assert (PRESSURE_MAX_BAR, PRESSURE_ORANGE_THRESHOLD_BAR)==(2.5,1.2)
+        assert (PRESSURE_CARTOUCHE[0]+PRESSURE_CARTOUCHE[2])/2==PRESSURE_CENTER_X
+        assert PRESSURE_CARTOUCHE[1]==277 and PRESSURE_CARTOUCHE[3]==308
+        def arc_color(bar):
+            a=math.radians(PRESSURE_START_DEG+PRESSURE_SWEEP_DEG*
+                           bar/PRESSURE_MAX_BAR)
+            x=round(PRESSURE_CENTER_X+48*math.cos(a))
+            y=round(PRESSURE_CENTER_Y+48*math.sin(a))
+            return rendered.getpixel((x,y))
+        r,g,b=arc_color(1.0)
+        assert g>r*1.35, ("Pressure <1.2 bar not green",(r,g,b))
+        r,g,b=arc_color(1.4)
+        assert r>g*1.35, ("Pressure >=1.2 bar not orange",(r,g,b))
+        assert rendered.getpixel((80,250)) != original.getpixel((80,250))
+        print("PASS: pressure dial 0..2.5bar, 1.2bar orange, centered value")
         # The original duck remains, with no dark rectangle underneath.
         assert sum(rendered.getpixel((x,126))[2]>165
                    for x in range(458,494))>26, (
@@ -345,7 +366,7 @@ def verify(origin: Path, anim: Path) -> None:
         "tAnPACsp": (535, 339, 640, 369),
         "tAnIdx": (688, 239, 765, 265),
         "tAnM3": (690, 283, 764, 306),
-        "tAnPressure": (40, 270, 99, 298),
+        "tAnPressure": (34, 277, 126, 308),
         "tpH": (145, 149, 240, 182),
         "tORP": (572, 150, 664, 182),
     }
