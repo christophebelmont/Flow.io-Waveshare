@@ -662,8 +662,11 @@ def verify(origin: Path, anim: Path) -> None:
     # Valve is TWO complete pictures only (shut or open), with a RED
     # quarter-turn lever modeled after the supplied reference image.
     # Action 0x13 is a REQUEST, never an optimistic local state mutation.
-    from build_anim_candidate import VALVE_FRAME_COUNT, VALVE_W, VALVE_H
+    from build_anim_candidate import (VALVE_FRAME_COUNT, VALVE_W, VALVE_H,
+                                      FILLING_STATE_DIVISOR)
     assert VALVE_FRAME_COUNT==2 and (VALVE_W,VALVE_H)==(48,46)
+    assert FILLING_STATE_DIVISOR==4096, (
+        "Flow.io publishes HMI_HOME_STATE_FILLING_ON=12, not bit13")
     assert "animValve" in names and "vaValvePrev" in names
     assert "tmAnimValve" not in names and "vaValveStep" not in names
     assert "tmAnimValve.timer" not in candidate_events
@@ -672,6 +675,9 @@ def verify(origin: Path, anim: Path) -> None:
     assert "vaPrevStates.val=-1" in candidate_events["animValve.up"]
     actual=candidate_events["bUpdateBt.down"]
     assert "btFill.val=sys1" in actual
+    assert "sys1=globals.vaStates.val/4096" in actual
+    assert actual.index("sys1=globals.vaStates.val/4096") > (
+        actual.index("sys1=globals.vaStates.val/8192"))
     assert "if(sys1!=vaValvePrev.val)" in actual
     assert "vaValvePrev.val=sys1" in actual
     assert "sys0=sys1*48" in actual
