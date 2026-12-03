@@ -242,6 +242,12 @@ def verify(origin: Path, anim: Path) -> None:
     # Visual data stay inside their respective existing control frames.
     components = {obj["name"]: obj for obj in after}
     assert components["tDate"]["font"] == "AnimFrench16"
+    for field in ("tDate", "tTime", "tAnPHLevel", "tAnORLevel"):
+        assert (components[field]["xcen"], components[field]["ycen"]) == (1, 1)
+    assert (components["tAnPHLevel"]["x"], components["tAnPHLevel"]["y"],
+            components["tAnPHLevel"]["w"], components["tAnPHLevel"]["h"]) == (139,340,49,22)
+    assert (components["tAnORLevel"]["x"], components["tAnORLevel"]["y"],
+            components["tAnORLevel"]["w"], components["tAnORLevel"]["h"]) == (222,340,50,22)
     for name in ("tAnRPM", "tAnFlow", "tAnPACsp", "tAnPressure",
                  "tAnPHLevel", "tAnORLevel"):
         assert components[name]["type"] == "text"
@@ -285,6 +291,12 @@ def verify(origin: Path, anim: Path) -> None:
             name, "text extends beyond its horizontal frame", obj)
         assert top <= obj["y"] < obj["y"] + obj["h"] <= bottom, (
             name, "text extends beyond its vertical frame", obj)
+    refresh = candidate_events["bUpdateGauge.down"]
+    for native, source in (("tAnPHLevel", "globals.vaAnPHpc"),
+                           ("tAnORLevel", "globals.vaAnORpc")):
+        assert f"{native}.txt={source}.txt" in refresh
+        assert f'if({native}.txt!="--")' in refresh
+        assert f'{native}.txt+="%"' in refresh
     # The Origin t2 is a separate floating "mV" below the native ORP
     # readout. Anim already includes the mV unit on its dial wallpaper.
     # Hide the stray original to prevent it bleeding over the pool rim.
