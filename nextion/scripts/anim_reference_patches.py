@@ -36,7 +36,12 @@ DYNAMIC_WALLPAPER_REGIONS = {
     "spot_off_frame": (30, 388, 94, 442),
     "approved_filling_elbow": (690, 314, 800, 375),  # owner's approved small patch
     "pac_setpoint_digits": (589, 238, 615, 269),
-    "filtration_power_switch": (338, 318, 370, 350),
+    # Only the four 40px controls authorized by the owner; never make
+    # the entire PAC, pump or doseuse housing mutable.
+    "filtration_power_switch": (334, 316, 374, 356),
+    "ph_power_switch": (170, 266, 210, 306),
+    "orp_power_switch": (250, 266, 290, 306),
+    "pac_power_switch": (585, 268, 625, 308),
 }
 
 
