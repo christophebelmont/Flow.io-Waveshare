@@ -28,7 +28,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: nextion-dual-home-candidate
@@ -124,86 +124,16 @@ jobs:
           git diff --exit-code -- nextion/releases nextion/tests binary
           echo "CANDIDATE ONLY: Origin master and OTA manifest untouched."
 
-      - name: Keep candidate HMI and TFTs in this feature branch after verified compilation
-        if: github.repository == 'stephdust/Flow.io-Waveshare' && github.ref_name == 'feature/nextion-anim-skin-20261202'
+      # CRITICAL: pre-existing automatic candidate HMI/TFT commit/push removed.
+      # Green nxwright/CI != approved graphical layout. Only produce run
+      # artifacts until the owner-approved artwork and native visual comparison
+      # have been explicitly checked. Never restore git push here.
+      - name: Enforce nonpublishing candidate validation
         run: |
           set -euo pipefail
-          # Never publish an HMI compiled from stale source when a newer skin
-          # generator or approved artwork was pushed while this job was running.
-          before="$(git rev-parse HEAD)"
-          git fetch origin feature/nextion-anim-skin-20261202
-          if ! git merge-base --is-ancestor "$before" FETCH_HEAD; then
-            echo "Branch diverged: not overwriting newer candidate assets"
-            exit 0
-          fi
-          if ! git diff --quiet "$before" FETCH_HEAD -- \
-              nextion/scripts/build_anim_candidate.py \
-              nextion/scripts/build_dual_home_candidate.py \
-              nextion/skins/anim-artwork-800x480.avif \
-              nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.HMI; then
-            echo "Source changed after this candidate was compiled; refusing stale push"
-            exit 0
-          fi
-          git merge --ff-only FETCH_HEAD
-          python - <<'PY'
-          import hashlib
-          import json
-          from pathlib import Path
-          import struct
-          import tomllib
-          src=Path(".pio/dual-home-candidate")
-          dest=Path("nextion/candidates/dual-home-7.0.0")
-          dest.mkdir(parents=True, exist_ok=True)
-          version="7.0.0"
-          models={
-              "NX8048P050_011": bytes.fromhex("883d9555"),
-              "NX8048P070_011": bytes.fromhex("a7ba27da"),
-          }
-          hmi_name="FlowIO_Nextion_NX8048P050_011-7.0.0.HMI"
-          hmi=src/hmi_name
-          assert hmi.is_file() and hmi.stat().st_size>8_000_000
-          pages=tomllib.loads((src/"dual-reextracted/app.toml").read_text())["pages"]
-          assert len(pages)==11 and pages[9:]==["page09", "pageHomeAnim"], pages
-          checksums={}
-          recorded={}
-          for line in (src/"tft-checksums.txt").read_text().splitlines():
-              digest,path=line.split(maxsplit=1)
-              recorded[Path(path).name]=digest
-          assert len(recorded)==2
-          sha=lambda path: hashlib.sha256(path.read_bytes()).hexdigest()
-          for model,device in models.items():
-              name=f"FlowIO_Nextion_{model}-{version}.tft"
-              actual=src/name
-              assert actual.is_file() and 4096<actual.stat().st_size<=6*1024*1024
-              with actual.open("rb") as stream:
-                  header=stream.read(0x32)
-              assert len(header)==0x32
-              assert struct.unpack_from("<HH",header,0x0c)==(800,480)
-              assert header[0x2e:0x32]==device,model
-              assert sha(actual)==recorded[name],model
-              (dest/name).write_bytes(actual.read_bytes())
-              checksums[model]=sha(dest/name)
-          (dest/hmi_name).write_bytes(hmi.read_bytes())
-          pin={
-              "mode":"dual-home-test-only",
-              "version":version,
-              "hmi_sha256":sha(dest/hmi_name),
-              "sha256":checksums
-          }
-          (dest/"ACTIVE.json").write_text(json.dumps(pin,indent=2)+"\n")
-          print("PASS: checked-in double-skin 5/7 HMI + TFT candidates",pin)
-          PY
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f nextion/candidates/dual-home-7.0.0/ACTIVE.json \
-              nextion/candidates/dual-home-7.0.0/*.HMI \
-              nextion/candidates/dual-home-7.0.0/*.tft
-          if git diff --cached --quiet; then
-            echo "Candidate assets already current"
-          else
-            git commit -m "test(nextion): update Origin+Anim HMI and 5in/7in TFT candidates after CI"
-            git push origin HEAD:feature/nextion-anim-skin-20261202
-          fi
+          test "${{ github.ref_type }}" = "branch"
+          echo "Visual owner approval is required BEFORE any HMI/TFT commit."
+          echo "No Git write token, commit, tag, branch update or OTA promotion."
 
       - name: Stage actual compiled wallpaper and animation atlas for visual inspection
         run: |
