@@ -61,10 +61,12 @@ FILTER_STEP_DEGREES = 5
 FILTER_ANIM_FRAMES = 12  # 12 x 5° gives a seamless 60° six-blade revolution
 DOSERS = (("pH", 165, 214), ("ORP", 239, 214))
 DOSER_SIZE = (46, 62)
-# The yellow rotor is centered 23 px from the left edge, 25 px from
-# the top edge of its 46x62 native sprite. The old 12px clipping radius
-# left parts of the three vanes stationary. Two 8-frame banks fit in 800px.
-DOSER_PIVOTS = ((23, 25), (21, 25))  # measured independently from each yellow rotor hub
+# The approved BLUE circular chambers are centred at (23.5,23) for pH
+# and (21,23) for ORP (local coordinates in the 46x62 picture).
+# Rotating at y=25 made the vanes orbit the bottom of the chamber rather
+# than turn in place. Keep the two measured pivots independent.
+# Two banks of 8 frames fit in the 800px atlas; all casings stay still.
+DOSER_PIVOTS = ((24, 23), (21, 23))
 DOSER_RADIUS = 17
 DOSER_PHASES = 8
 DOSER_STEP_DEGREES = 15
@@ -165,6 +167,10 @@ def animate_doser_rotor(reference: Image.Image,cx:int,cy:int,phase:int)->Image.I
     source=reference.convert("RGB")
     if source.size!=DOSER_SIZE or not 0<=phase<DOSER_PHASES:
         raise ValueError(f"Bad mini-doser sprite or phase: {source.size} / {phase}")
+    # Stop/rest frame is an EXACT crop of approved image, not a reconstruction:
+    # even alpha-compositing identical vanes had changed ~130 edge pixels.
+    if phase==0:
+        return source
     warm=Image.new("L",source.size,0)
     pixels,mask=source.load(),warm.load()
     for y in range(source.height):

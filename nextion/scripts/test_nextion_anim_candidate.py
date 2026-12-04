@@ -627,6 +627,10 @@ def verify(origin: Path, anim: Path) -> None:
                 ]
                 assert len(set(frame.tobytes() for frame in frames)) >= 6
                 cx,cy = DOSER_PIVOTS[family]
+                assert DOSER_PIVOTS == ((24,23),(21,23)), (
+                    "Rotor pivots must match actual approved dark-chamber centres")
+                assert frames[0].tobytes() == expected_doser.tobytes(), (
+                    "Mini-doser OFF/zero frame redrew the approved original",family)
                 for frame in frames:
                     colored=[]
                     for y in range(h):
@@ -642,10 +646,12 @@ def verify(origin: Path, anim: Path) -> None:
                     assert len(colored)>75, ("Missing yellow vanes",family)
                     mx=sum(x for x,y in colored)/len(colored)
                     my=sum(y for x,y in colored)/len(colored)
-                    assert abs(mx-cx)<3.2 and abs(my-cy)<3.2, (
-                        "Doser rotor is not centred",family,(mx,my),(cx,cy))
-                print(f"PASS: mini-doseuse {family}: centred {cx},{cy}; "
-                      "metal frame remains static for all eight phases")
+                    # Per-phase, not just average: the old 3.2px threshold
+                    # accepted visible eccentricity and false green CI.
+                    assert abs(mx-cx)<2.0 and abs(my-cy)<2.0, (
+                        "Doser yellow vanes orbit off-centre",family,(mx,my),(cx,cy))
+                print(f"PASS: mini-doseuse {family}: true hub {cx},{cy}; "
+                      "all eight frames centered, idle art exact and casing fixed")
         dose_event=candidate_events["tmAnimDose.timer"]
         assert "vaDoseFrmAn.val%=8" in dose_event
         assert "sys0+=368" in dose_event
