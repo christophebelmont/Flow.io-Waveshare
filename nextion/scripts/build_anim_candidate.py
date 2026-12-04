@@ -20,6 +20,8 @@ import tomllib
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 from font_compat import load_font
 from anim_visual_fixes import clean_jars, meter, pressure
+from anim_approved_20261204 import (spotlight, alarm_tile, blue_robot_on,
+                                    power_icon, hoses, meter_litre_plate)
 
 ROOT = Path(__file__).resolve().parents[2]
 MASTER = ROOT / "nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.HMI"
@@ -99,50 +101,12 @@ def put_center(d: ImageDraw.ImageDraw, text: str, x: int, y: int, size: int,
 
 
 def make_light_sprite(reference: Image.Image, phase: int) -> Image.Image:
-    """Rebuild the Anim LED over its actual footer, without the old bulb.
+    """Owner-approved metal 3D spotlight; OFF is truly dark, ON emits light.
 
-    The OFF graphic is also baked into the Anim wallpaper. That avoids
-    exposing the obsolete bulb during page load, wake-up, or an unhandled
-    native xpic redraw. Origin remains unchanged.
+    The native HMI state bits choose the picture, not a local toggle. Keep
+    the existing xpic dimensions and footer blue border unchanged.
     """
-    if phase not in range(5):
-        raise ValueError(f"Unknown lighting phase: {phase}")
-    source = reference.convert("RGB")
-    tile = source.crop((LIGHT_X, LIGHT_Y, LIGHT_X+LIGHT_W, LIGHT_Y+LIGHT_H))
-    background = tile.load()
-    # Only replace the old bulb area. The footer title begins immediately
-    # to its right, so retain the rightmost native wallpaper pixels.
-    for yy in range(LIGHT_H):
-        y = LIGHT_Y + yy
-        left = source.getpixel((LIGHT_X-1, y))
-        right = source.getpixel((LIGHT_X+59, y))
-        for xx in range(59):
-            t = (xx+1)/60
-            background[xx, yy] = tuple(
-                round(left[k]*(1-t)+right[k]*t) for k in range(3))
-    q = ImageDraw.Draw(tile)
-    active = phase != 0
-    pulse = (0, 12, 20, 12, 4)[phase]
-    cx, cy = 30, 27
-    if active:
-        for extent in (25, 22):
-            q.arc((cx-extent, cy-extent, cx+extent, cy+extent),
-                  185, 345, fill=(8, 129+pulse, 204+pulse), width=2)
-        for end_x, end_y in ((58, 15), (58, 28), (58, 41)):
-            q.line((44, cy, end_x, end_y),
-                   fill=(91+pulse, 232, 255), width=3)
-        q.ellipse((cx-21, cy-21, cx+21, cy+21),
-                  outline=(27, 158+pulse, 226), width=2)
-    q.ellipse((cx-17, cy-17, cx+17, cy+17),
-              fill=(5, 76+pulse, 119+pulse) if active else (38, 61, 80),
-              outline=(173, 235, 251) if active else (113, 141, 160), width=3)
-    q.ellipse((cx-10, cy-10, cx+10, cy+10),
-              fill=(153+pulse, 245, 255) if active else (64, 87, 105),
-              outline=(235, 255, 255) if active else (108, 132, 150), width=1)
-    if active:
-        q.arc((cx-8, cy-8, cx+8, cy+8), 185, 300,
-              fill=(255, 255, 255), width=3)
-    return tile
+    return spotlight(reference,phase,(LIGHT_X,LIGHT_Y,LIGHT_W,LIGHT_H))
 
 
 def restore_pool_water_without_value_panel(reference: Image.Image) -> Image.Image:
@@ -496,7 +460,9 @@ def make_background(reference: Image.Image) -> Image.Image:
     replace_flowio_header_logo(bg, reference)
     remove_mode_backplate(bg)
     clean_tank_wallpaper_labels(bg)
+    hoses(bg)
     remove_water_meter_value_frames(bg)
+    meter_litre_plate(bg)
     restore_pressure_caption(bg, reference)
     redraw_pressure_scale(bg, reference)
     recolor_ph_scale(bg)
@@ -627,38 +593,11 @@ def make_atlas(reference: Image.Image, wallpaper: Image.Image,
             # Never rotate the illuminated centre, which otherwise wobbles.
             frame.paste(fan, (0, 0), hub_mask)
         atlas.paste(frame, (phase*PAC_FAN_SIZE, PAC_FAN_ATLAS_Y))
-    # One dynamic Alarm tile per ACTUAL alarm state (0=normal green,
-    # 1=active red). Keep the 5/7-inch HMI picture count unchanged by
-    # appending both 180x66 tiles to the existing shared animation atlas.
-    # No optimistic toggles; the native vaAlarms field selects the tile.
-    for active, xpos, color, wash in (
-        (False, 0, (47, 237, 114), (2, 62, 33, 210)),
-        (True, 180, (255, 75, 79), (80, 8, 24, 215)),
-    ):
-        # Paint this state tile from scratch: reusing the artist's static
-        # footer crop leaves a second ghost "Alertes" under live text.
-        # The old red artwork remains intact in the untouched Origin picture.
-        tile = Image.new("RGBA", (180, 66), (3, 19, 40, 255))
-        dr = ImageDraw.Draw(tile)
-        dr.rounded_rectangle((2, 3, 177, 63), radius=14,
-                             fill=wash, outline=(*color, 255), width=4)
-        dr.rounded_rectangle((7, 9, 172, 57), radius=10,
-                             fill=(3, 34, 36, 255) if not active
-                                  else (46, 14, 33, 255),
-                             outline=(*color, 255), width=2)
-        if active:
-            dr.polygon(((21, 46), (39, 17), (56, 46)),
-                       fill=(245, 47, 63, 255), outline=(255, 200, 202, 255))
-            dr.line(((39, 27), (39, 37)), fill=(255, 255, 255, 255), width=3)
-            dr.ellipse((37, 41, 41, 45), fill=(255, 255, 255, 255))
-        else:
-            dr.ellipse((22, 18, 54, 50), fill=(6, 132, 58, 255),
-                       outline=(91, 255, 142, 255), width=2)
-            dr.line(((31, 34), (37, 40), (47, 27)),
-                    fill=(255, 255, 255, 255), width=4)
-        dr.text((113, 34), "Alertes", fill=(255, 255, 255, 255),
-                font=font(21), anchor="mm")
-        atlas.paste(tile.convert("RGB"), (xpos, 230))
+    # Use the SAME blue footer button for both alarm states. Only its
+    # actual warning triangle changes hue: normal GREEN, alarm RED.
+    # No red/green wash of the surrounding button or text.
+    for active, xpos in ((False,0),(True,180)):
+        atlas.paste(alarm_tile(wallpaper,active),(xpos,230))
     # State-specific footer outlines preserve the ORIGINAL bright labels.
     # An opaque overlay would grey out "Robot"/"Éclairage" and expose
     # square blue patches when a moving robot frame is drawn over green.
@@ -673,55 +612,27 @@ def make_atlas(reference: Image.Image, wallpaper: Image.Image,
     robot_mask = robot_mask.filter(ImageFilter.GaussianBlur(radius=0.8))
     source_robot.putalpha(robot_mask)
     on_robot_background = None
-    for left, width, atlas_left in ((16, 197, 0), (405, 184, 197)):
-        original = reference.crop((left, 382, left + width, 448)).convert("RGBA")
-        overlay = Image.new("RGBA", (width, 66), (0, 0, 0, 0))
-        dr = ImageDraw.Draw(overlay)
-        dr.rounded_rectangle((2, 3, width - 3, 63), radius=15,
-                             outline=(35, 249, 112, 255), width=4)
-        dr.rounded_rectangle((7, 9, width - 8, 57), radius=10,
-                             outline=(20, 198, 83, 255), width=2)
-        dr.text((width-35, 10), "ON", font=font(11),
-                fill=(57, 245, 112, 255), anchor="mm")
-        button = Image.alpha_composite(original, overlay).convert("RGB")
-        if left == 16:
-            # The complete ON button contains the LED, not the old bulb.
-            button.paste(make_light_sprite(reference, 1),
-                         (LIGHT_X-left, LIGHT_Y-382))
+    for left, width, atlas_left in ((16,197,0),(405,184,197)):
+        original=wallpaper.crop((left,382,left+width,448)).convert("RGB")
+        if left==16:
+            # Eclairage: the bright spot is the ONLY ON indicator in the
+            # icon. Preserve the same blue footer outline and French text.
+            button=original.copy()
+            button.paste(make_light_sprite(wallpaper,1),
+                         (LIGHT_X-left,LIGHT_Y-382))
         else:
-            # Clear ONLY the robot artwork from the moving region. The green
-            # footer remains fixed underneath on every animation frame.
-            clean = button.copy()
-            original_pixels, clean_pixels = button.load(), clean.load()
-            for yy in range(9, 61):
-                c0, c1 = original_pixels[17, yy], original_pixels[98, yy]
-                for xx in range(20, 93):
-                    mix = (xx-19)/75
-                    clean_pixels[xx, yy] = tuple(
-                        round(c0[k]*(1-mix)+c1[k]*mix) for k in range(3))
-            inset_x, inset_y = ROBOT_X-left, ROBOT_Y-382
-            on_robot_background = clean.crop((
-                inset_x, inset_y, inset_x+ROBOT_W, inset_y+ROBOT_H)).convert("RGBA")
-            icon_static = on_robot_background.copy()
-            icon_static.alpha_composite(source_robot)
-            button.paste(icon_static.convert("RGB"), (inset_x,inset_y))
-        atlas.paste(button, (atlas_left, 296))
+            # Robot dances on the ORIGINAL blue footer. The forbidden green
+            # frame is not drawn here or into any later timer frame.
+            button,on_robot_background=blue_robot_on(
+                wallpaper,source_robot,(ROBOT_X,ROBOT_Y,ROBOT_W,ROBOT_H))
+        atlas.paste(button,(atlas_left,296))
     if on_robot_background is None:
         raise RuntimeError("Robot ON background not generated")
 
-    # One common 32x32 OFF/ON power symbol for PAC, motor and both dosers.
-    for on, x, hue in ((False, 0, (244, 65, 77)),
-                       (True, POWER_SIZE, (39, 242, 101))):
-        tile = Image.new("RGB", (POWER_SIZE, POWER_SIZE), (3, 25, 47))
-        q = ImageDraw.Draw(tile)
-        q.rounded_rectangle((0, 0, 31, 31), radius=8,
-                            fill=(2, 31, 52), outline=(29, 173, 206), width=1)
-        q.ellipse((3, 3, 28, 28),
-                  fill=(5, 55, 55) if on else (55, 14, 28),
-                  outline=hue, width=3)
-        q.arc((10, 8, 23, 24), 45, 315, fill=WHITE, width=3)
-        q.line((16, 6, 16, 17), fill=WHITE, width=3)
-        atlas.paste(tile, (x, POWER_ATLAS_Y))
+    # The four power controls use ONE common GREEN square symbol when ON.
+    # OFF uses the same dimensions, with a dark lens and no red circle.
+    for active,x in ((False,0),(True,POWER_SIZE)):
+        atlas.paste(power_icon(active,POWER_SIZE),(x,POWER_ATLAS_Y))
     # OFF/ON stages use the exact same icon as the permanent wallpaper.
     for phase in range(5):
         atlas.paste(make_light_sprite(reference, phase),
@@ -854,7 +765,7 @@ def replace_geometry(path: Path, picture: str) -> None:
                 f'{alignment}txt_maxl = 24\n')
 
     for name,x,y,w,h,f in (
-        ("tAnIdx", 692, 268, 62, 20, "SegoeUI_16"),
+        ("tAnIdx", 682, 266, 94, 24, "SegoeUI_16"),
         ("tAnPressure", 39, 285, 53, 18, "SegoeUI_16"),
         ("tAnPHLevel", 139, 340, 49, 22, "SegoeUI_16"),
         ("tAnORLevel", 222, 340, 50, 22, "SegoeUI_16"),
@@ -869,7 +780,7 @@ def replace_geometry(path: Path, picture: str) -> None:
         if name in by_name:
             raise RuntimeError(f"duplicate Anim field: {name}")
         modified.append(text_component(name,x,y,w,h,f,
-                                       centered=name in ("tAnPHLevel", "tAnORLevel")))
+                                       centered=name in ("tAnPHLevel", "tAnORLevel", "tAnIdx")))
 
     # Crisp native labels; place below the needle hubs, never in the value LCDs.
     for name, value, x, y, w in (
