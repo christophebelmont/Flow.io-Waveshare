@@ -63,6 +63,7 @@ public:
     // Explicit, repeatable Home restoration after an ESP32 reboot/OTA.
     // Transmission is not proof of execution; caller waits for HomeSync.
     bool requestHomePage();
+    void setPreferredHomeAnim(bool anim) { preferredHomeAnim_ = anim; }
     // Temporary black screen during THIS ESP32's OTA (not a Nextion TFT OTA).
     bool showFirmwareUpdateScreen(bool remoteDisplay);
     bool restoreFirmwareUpdateScreen();
