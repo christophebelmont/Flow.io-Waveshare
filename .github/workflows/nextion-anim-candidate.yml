@@ -14,6 +14,8 @@ on:
       - "nextion/scripts/build_anim_candidate.py"
       - "nextion/scripts/anim_approved_20261204.py"
       - "nextion/scripts/anim_visual_fixes.py"
+      - "nextion/scripts/visual_reference_gate.py"
+      - "nextion/scripts/test_nextion_visual_gate.py"
       - "nextion/scripts/test_nextion_anim_candidate.py"
       - "nextion/scripts/hmi_reference_preview.py"
       - "nextion/skins/**"
@@ -51,6 +53,12 @@ jobs:
           .pio/nextion-nxwright-venv/bin/python -m pip install --upgrade pip
           .pio/nextion-nxwright-venv/bin/python -m pip install --no-cache-dir 'git+https://github.com/nixiewright/nxwright.git@e9443a409cc9deb866db7486854fa962d382accc'
           .pio/nextion-nxwright-venv/bin/nxwright --help
+
+      - name: Fail-closed gate — exact owner-approved visual source
+        run: |
+          set -euo pipefail
+          python nextion/scripts/visual_reference_gate.py check-source
+          python nextion/scripts/test_nextion_visual_gate.py
 
       - name: Extract Origin HMI and generate derived Anim candidate
         run: |
@@ -110,6 +118,13 @@ jobs:
             .pio/anim-candidate/previews \
             --model NX8048P050_011
 
+      - name: Generate native-vs-approved preview (manual review required)
+        run: |
+          set -euo pipefail
+          python nextion/scripts/visual_reference_gate.py review \
+            --native .pio/anim-candidate/previews/NX8048P050_011-pageHome.png \
+            --out .pio/anim-candidate/review-assets
+
       - name: Compile independent 5-inch and 7-inch TFT models (candidate only)
         run: |
           set -euo pipefail
@@ -133,6 +148,7 @@ jobs:
           name: Nextion-Anim-800x480-CANDIDATE
           path: |
             .pio/anim-candidate/previews/
+            .pio/anim-candidate/review-assets/
             .pio/anim-candidate/*.HMI
             .pio/anim-candidate/*.tft
             .pio/anim-candidate/*.sha
