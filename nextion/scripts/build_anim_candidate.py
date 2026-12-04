@@ -619,7 +619,9 @@ def make_atlas(reference: Image.Image, wallpaper: Image.Image,
             # frame is not drawn here or into any later timer frame.
             button,on_robot_background=blue_robot_on(
                 wallpaper,source_robot,(ROBOT_X,ROBOT_Y,ROBOT_W,ROBOT_H))
-        # The approved footer contains no ON/OFF label: the illuminated spot\n        # and dancing robot provide the state, while original blue borders stay.\n        atlas.paste(button,(atlas_left,296))
+        # The approved footer keeps its exact blue outline and label.
+        # Only the confirmed device icon changes with the actual state.
+        atlas.paste(button, (atlas_left, 296))
     if on_robot_background is None:
         raise RuntimeError("Robot ON background not generated")
 
