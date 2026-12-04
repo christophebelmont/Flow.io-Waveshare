@@ -15,7 +15,13 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 SPRITE_SIZE = (38, 38)
 DOSER_FRAME_SIZE = (46, 62)
-PIVOTS = ((24, 23), (21, 23))
+PIVOTS = ((24, 24), (22, 24))
+# Pixel-measured chamber centres in immutable approved 800x480 artwork.
+# The selected 3-D sprites have off-centre metal spindles (+0.6 px pH,
+# +1.7 px ORP relative to the nominal 19px atlas centre).
+# Registration corrects the actual spindle, never the casing or pipes.
+HOUSING_CENTERS = ((23.5, 24.0), (21.5, 24.0))
+HUB_REGISTRATION_OFFSETS = ((-1, 0), (-2, 0))
 PHASES = 8
 DEGREES_PER_FRAME = 15  # 3 vanes: 120 degrees = seamless cycle
 CHAMBER_RADIUS = 16.0
@@ -31,7 +37,16 @@ def load_realistic_rotors(path: Path) -> tuple[Image.Image, Image.Image]:
         if image.size != (76, 38):
             raise ValueError(f"Expected approved 76x38 transparent vane atlas: {image.size}")
         rgba = image.convert("RGBA")
-    return rgba.crop((0, 0, 38, 38)), rgba.crop((38, 0, 76, 38))
+    source_rotors = (rgba.crop((0, 0, 38, 38)),
+                     rgba.crop((38, 0, 76, 38)))
+    centered_rotors = []
+    for rotor, (shift_x, shift_y) in zip(source_rotors, HUB_REGISTRATION_OFFSETS):
+        # Transparent translation (not wraparound): no displaced yellow
+        # pixels may reappear on the other side of a 38px sprite tile.
+        centered = Image.new("RGBA", SPRITE_SIZE, (0, 0, 0, 0))
+        centered.paste(rotor, (shift_x, shift_y))
+        centered_rotors.append(centered)
+    return tuple(centered_rotors)
 
 
 def clean_chamber(reference: Image.Image, cx: int, cy: int) -> Image.Image:
