@@ -89,49 +89,95 @@ de HMI/TFT candidat :**
   Pour les régressions, utiliser les mêmes données simulées des deux côtés
   lorsque possible, et protéger les zones dynamiques documentées.
 
-## Boucle courte obligatoire pour les skins fond d'écran + animations (Anime 5″/7″)
+## Fabrication HMI sans redessiner le fond — règle obligatoire (Anime 5″/7″)
 
-**Le dessin approuvé EST le décor. Il ne faut ni reconstruire la PAC, ni
-redessiner la piscine, les cadrans, tuyaux, carters, bidons, compteur ou boutons
-déjà dessinés.** Les scripts servent uniquement à préparer les zones réelles
-des composants Nextion, puis à produire les sprites des états ON/OFF et des
-parties mobiles depuis des découpes de l'image approuvée.
+**Principe : le dessin approuvé EST le décor ; le HMI pilote ce qui change.**
+Le HMI officiel réconcilié reste la référence **technique** (pages, IDs, ordre des
+composants, événements, polices, commandes UART/UDP). Le **PNG explicitement
+approuvé** est la référence **visuelle** (proportions, couleurs, composition).
+Il ne faut pas confondre ces deux rôles.
 
-**Développement rapide :**
-1. Charger la référence approuvée identifiée dans
-   `nextion/skins/ANIM_APPROVED_REFERENCE.json`. **Préférer l'original PNG
-   sans perte** à une copie AVIF/JPEG fortement compressée pour le rendu final :
-   un fichier de taille 800×480 mais flou n'est pas pixel-identique au PNG
-   de l'utilisateur.
-2. Partir d'une **copie exacte** de cette image. N'effacer que les chiffres
-   d'exemple et aiguilles qui doivent être remplacés par des valeurs/traits
-   natifs. Pour Anime, la liste fermée de 14 régions est définie dans
-   `nextion/scripts/anim_reference_patches.py`.
-3. Prélever directement depuis ce même dessin les rotors et éléments mobiles ;
-   animer uniquement les pales, leviers et icônes, et afficher les vrais états
-   confirmés par Flow.io. **Ne pas** reconstruire les machines ni déplacer
-   leurs boîtiers pour accueillir un sprite.
-4. Premier retour très rapide, **avant toute compilation nxwright** (dans
-   l'environnement Python du projet disposant de Pillow) :
+**INTERDIT :** reconstruire ou réinterpréter le fond en redessinant les objets
+avec Pillow, un générateur d'images, des rectangles de substitution ou d'anciens
+artworks. Cela inclut la piscine, le canard, les cadrans et leurs couronnes,
+la PAC, la pompe, les mini-doseuses, bidons, tuyaux, compteur, vanne, bandeau
+et boutons. Le code ne doit pas remanier ces objets pour faire de la place aux
+animations : les composants s'adaptent au dessin, **jamais l'inverse**.
+
+### Étapes de fabrication (ordre impératif)
+
+1. **Figer l'image** : partir du PNG original **sans perte** 800 × 480,
+   `nextion/skins/anim-approved-20261204.png`, identifié et verrouillé par
+   chemin/SHA-256 dans `nextion/skins/ANIM_APPROVED_REFERENCE.json`.
+   Inspecter le fichier réellement chargé par `build_anim_candidate.py` ;
+   refuser toute version AVIF/JPEG/PNG d'une autre génération.
+2. **Copier sans modifier** : créer le fond candidat par copie pixel-exacte.
+   Toute retouche statique locale explicitement approuvée (par exemple une
+   transition de couleur du cadran pH) doit être isolée dans une routine
+   à zone bornée, à partir des **pigments existants**, avec contrôle strict des
+   pixels hors zone. Ne jamais fabriquer une nouvelle version complète du fond.
+3. **Préparer uniquement les parties dynamiques** : retirer les **exemples
+   incrustés** (heure/date, températures, nombres, pourcentages, aiguilles
+   non mobiles) dans leurs petites régions exactes ; restituer localement la
+   texture sous-jacente. Conserver intégralement le décor voisin, le canard,
+   le chrome, les graduations, les bordures, les unités statiques et les
+   tuyauteries. Les seules exceptions graphiques sont celles expressément
+   validées par l'utilisateur (ex. déplacement local du thermomètre et retrait
+   de la vague). **Ne pas agrandir arbitrairement les masques** pour cacher
+   un bug.
+4. **Superposer les vrais composants Nextion** : valeurs/units/ombrages,
+   aiguilles, textes et dates au **même emplacement, à la même taille et avec
+   le même style que le dessin approuvé**, en préservant leur association aux
+   vraies données Flow.io. Ne pas inscrire d'exemples numériques dans le
+   wallpaper. Maintenir les identifiants, les composants tactiles, les événements
+   et le protocole de transport existants.
+5. **Animer UNIQUEMENT ce qui bouge ou change d'état** : découper les éléments
+   originaux (pales de filtration, PAC, rotors des doseuses, robot, spot,
+   interrupteurs, levier de vanne) en sprites transparents ou en tuiles
+   d'état. Leur emprise doit rester limitée aux pièces mobiles ; jamais aux
+   carters, contours ou décors fixes. Les états ON/OFF et les commandes
+   ne changent visuellement qu'après confirmation de Flow.io (pas de
+   basculement optimiste).
+6. **Contrôler le fond avant le gros build** : exécuter
    `python nextion/scripts/visual_reference_gate.py check-source` puis
-   `python nextion/scripts/test_nextion_immutable_wallpaper.py`. Ce test
-   garantit l'identité de TOUS les pixels hors régions dynamiques, y compris
-   ceux de la PAC et des cadrans, et injecte une erreur contrôlée sur le carter
-   pour prouver que le verrou échoue.
-5. Seulement après le contrôle rapide : produire le HMI depuis sa source
-   réconciliée, exécuter les tests d'événements et les vraies simulations
-   ON/OFF, compiler les deux TFT matériels et comparer les PNG natifs à
-   la **véritable image approuvée**. La CI verte ne remplace jamais l'étape
-   de validation visuelle.
-6. Si un élément statique doit réellement changer, obtenir d'abord une
-   **nouvelle référence graphique approuvée**, la versionner avec son SHA-256,
-   puis seulement ajuster les régions nécessaires. **Ne jamais agrandir
-   la liste blanche pour masquer une dérive graphique involontaire.**
+   `python nextion/scripts/test_nextion_immutable_wallpaper.py`.
+   L'unique liste des régions modifiables est
+   `DYNAMIC_WALLPAPER_REGIONS` dans
+   `nextion/scripts/anim_reference_patches.py` (**17 régions au
+   4 décembre 2026**, dont le minuscule secteur de couleur pH).
+   Les tests comparent tous les autres pixels au PNG approuvé et vérifient
+   qu'une altération simulée du carter PAC échoue. Une retouche statique
+   bornée doit avoir son propre test de non-débordement.
+7. **Construire le véritable HMI** : vérifier d'abord les changements
+   éventuels effectués dans Nextion Editor, extraire le HMI officiel
+   **exactement** avec le nxwright épinglé, préserver les pages Origin et
+   ajouter `pageHomeAnim` (page 10, page 9 réservée). Valider la
+   reconstruction et la réextraction, les polices et ressources, les
+   événements et les tests Pillow. Simuler les vrais états, animations,
+   données absentes et acquittements ; compiler **séparément** les TFT
+   `NX8048P050_011` et `NX8048P070_011`.
+8. **Comparer AVANT toute publication** : afficher les captures **natives**
+   du HMI réextrait à 800 × 480 à côté du **dernier dessin approuvé**.
+   Examiner l'écran complet, y compris les détails de l'arc pH à 7,0,
+   les jonctions de couleurs, le canard, l'eau, les aiguilles, l'ombre des
+   températures, les boutons et leurs états ON/OFF. Une CI verte ne garantit
+   pas l'esthétique : refuser les pixels parasites, bandes, raccords
+   artificiels, différences de police et pièces redessinées.
+9. **Séparer sauvegarde et livraison** : un commit de **sources** demandé
+   par l'utilisateur peut sauvegarder le travail (indiquer WIP s'il reste
+   des défauts). Un HMI/TFT candidat destiné aux essais n'est enregistré
+   dans le dépôt qu'après preuve de validation visuelle ; la publication
+   OTA/release reste une décision distincte. Les workflows de candidat
+   restent en **lecture seule** et publient uniquement des artefacts
+   téléchargeables tant que ce verrou n'est pas explicitement levé.
 
-La compilation complète reste obligatoire **avant publication des HMI/TFT**,
-mais elle ne doit pas être relancée pour chaque simple contrôle d'un pixel
-statique. Les commits de sauvegarde explicitement marqués WIP/non validés
-peuvent conserver des sources, sans remplacer de binaires candidats approuvés.
+**Boucle courte pour gagner du temps :**
+`PNG approuvé → copie du fond → effacement local des valeurs fictives →
+widgets/sprites/événements Nextion → test de non-retouche du fond →
+nxwright HMI + simulations → TFT 5″/7″ → comparaison native → validation`.
+Le contrôle de provenance et des pixels statiques s'effectue **avant** de
+relancer les compilations longues ; seules les versions qui passent ce
+contrôle méritent un build complet.
 
 ## Référence unique : le HMI officiel
 

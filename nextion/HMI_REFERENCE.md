@@ -50,6 +50,39 @@ désactiver son commit/push automatique et utiliser la validation
 Une CI verte ne débloque pas cette règle. Voir les [verrous 1 à 3 du protocole
 obligatoire](PROCESSUS_CONCEPTION_VALIDATION.md).
 
+## Méthode de création d'une page graphique : fond immuable + widgets
+
+Pour les skins construits sur un dessin complet approuvé (notamment Anime),
+**ne jamais recréer ou redessiner le fond complet pour fabriquer le HMI**.
+La référence graphique est le PNG original versionné (800 × 480 pour 5″/7″) ;
+sa provenance et son SHA-256 sont vérifiés avant la génération. Le HMI
+réconcilié reste la référence technique des pages, ressources, IDs,
+événements et commandes.
+
+- Fond : **copie exacte** de l'image approuvée, sauf les petites zones des
+  chiffres d'exemple, des aiguilles figées et des corrections locales validées.
+  Les machines, le canard, l'eau, les graduations et les contours ne sont pas
+  reconstruits.
+- Affichage : utiliser des **composants Nextion natifs** pour les valeurs
+  vivantes, les unités, les polices, les effets d'ombre et la date/heure,
+  dans les coordonnées approuvées.
+- Actions : conserver les **zones tactiles et événements d'origine** ;
+  lire l'état réel confirmé par Flow.io avant de changer visuellement
+  une commande ON/OFF.
+- Animations : isoler les **éléments mobiles seulement** dans des sprites
+  ou images d'état extraits de la référence, sans déplacer/redessiner leurs
+  carters, leurs pipes ou leurs bordures.
+- Tests : vérifier le verrou des pixels hors régions dynamiques **avant**
+  nxwright ; vérifier ensuite le véritable rendu HMI natif, les états/timers,
+  les deux TFT matériels et la compatibilité Pillow **avant toute promotion**.
+
+Références : `nextion/skins/ANIM_APPROVED_REFERENCE.json`,
+`nextion/scripts/anim_reference_patches.py`,
+`nextion/scripts/build_anim_candidate.py`,
+`nextion/scripts/test_nextion_immutable_wallpaper.py` et
+la section « Fabrication HMI sans redessiner le fond » du
+[protocole obligatoire](PROCESSUS_CONCEPTION_VALIDATION.md).
+
 ## Cas 1 — Modification dans Nextion Editor
 
 1. Ouvrir puis modifier le HMI de référence concerné.

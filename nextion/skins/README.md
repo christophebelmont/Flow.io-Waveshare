@@ -82,7 +82,7 @@ RPM and flow fields are similarly outside the ON/OFF touch region.
 
 ## Anim 800x480 Home candidate (implemented, not OTA-released)
 
-- Approved illustration is the static 800x480 wallpaper `nextion/skins/anim-artwork-800x480.avif`. The swimming pool and duck remain static.
+- Approved illustration is the **lossless, SHA-256-pinned** 800x480 wallpaper `nextion/skins/anim-approved-20261204.png`, with provenance stored in `nextion/skins/ANIM_APPROVED_REFERENCE.json`. Preserve the swimming pool, duck, gauges, meter, PAC and all other stationary equipment; do not generate a substitute wallpaper.
 - `nextion/scripts/build_anim_candidate.py` extracts Christophe's Origin master with pinned nxwright and derives the entire Anim HMI without modifying the master.
 - Native dynamic values: water/air temperatures, time/date, pH/ORP gauges with moving needles, Wi-Fi status, operating mode Manuel / Auto / Hiver.
 - **Filtration**: actual ON/OFF, measured RPM and instantaneous m3/h inside the same framed card, turbine driven exclusively by the ON state.
@@ -95,6 +95,35 @@ RPM and flow fields are similarly outside the ON/OFF touch region.
 - Weather icon is decorative; a live weather-code source is not yet implemented.
 - One derived 800x480 HMI, two separately compiled model-specific TFTs for NX8048P050_011 and NX8048P070_011.
 - Native simulation displays `--` until actual Flow.io telemetry; no sample values are baked into the candidate wallpaper.
+
+## Owner-approved image: immutable-artwork HMI construction (4 December 2026)
+
+The **PNG itself is the graphical reference**; the HMI and its pinned nxwright
+decomposition are the technical references for pages, component identities,
+events, UART/UDP controls and model-specific TFT compilation.
+
+1. Copy the approved 800x480 PNG intact; never redraw the complete screen
+   to accommodate widgets, animations, values or commands.
+2. Clean only the narrowly declared live-data rectangles; all other source
+   pixels remain exactly unchanged. Small explicitly approved fixes, such as
+   the pH 6.9/7.0 colored arc, are bounded and checked pixel-by-pixel.
+3. Overlay native text, live needle values and action hotspots at their
+   approved coordinates. Use actual Flow.io telemetry; no baked demo data.
+4. Animate only isolated rotors, blades, robot, spotlight, valve lever and
+   state-specific button pictograms cropped from the existing artwork. The
+   surrounding casings, pipes, borders, pool and rubber duck never move or
+   get repainted.
+5. Before nxwright, run `python nextion/scripts/visual_reference_gate.py
+   check-source` and `python nextion/scripts/test_nextion_immutable_wallpaper.py`.
+   Next compile/reextract/simulate the true HMI with the pinned nxwright and
+   inspect native screenshots against the owner's approved PNG.
+6. Compile both 5in/7in TFT hardware models independently, preserve the
+   original Origin pages, and keep test artifacts separate from OTA/release
+   publication. Green CI is not a substitute for visual review.
+
+The mutable-area whitelist is
+`nextion/scripts/anim_reference_patches.py:DYNAMIC_WALLPAPER_REGIONS`.
+Do **not** make a larger mask merely to silence a visual-difference test.
 
 ## Delivery gate
 
