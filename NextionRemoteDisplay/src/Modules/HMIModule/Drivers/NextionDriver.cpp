@@ -133,7 +133,6 @@ bool NextionDriver::begin()
     delay(30);
     started_ = true;
     pageReady_ = false;
-    scrollMenuCapability_.reset();
     versionDetected_ = false;
     communicationDetected_ = false;
     identityDetected_ = false;
@@ -353,7 +352,6 @@ bool NextionDriver::uploadFirmware(size_t imageSize, HmiFirmwareReadCallback rea
 
     cfg_.serial->updateBaudRate(cfg_.baud);
     delete[] packet;
-    scrollMenuCapability_.reset();
     versionDetected_ = false;
     displayVersion_[0] = '\0';
     identityDetected_ = false;
@@ -775,7 +773,6 @@ bool NextionDriver::detectDisplayIdentity(uint16_t timeoutMs, bool force)
     }
 
     displayIdentity_ = detected;
-    scrollMenuCapability_.reset();
     identityDetected_ = true;
     return true;
 }
@@ -791,7 +788,6 @@ bool NextionDriver::detectDisplayVersion(uint16_t timeoutMs, bool force)
 
     strncpy(displayVersion_, detected, sizeof(displayVersion_) - 1U);
     displayVersion_[sizeof(displayVersion_) - 1U] = '\0';
-    scrollMenuCapability_.reset();
     versionDetected_ = true;
     communicationDetected_ = true;
     return true;
@@ -957,43 +953,17 @@ void NextionDriver::noteConfigPageNavigation_()
     configVisibilityKnownMask_ = 0U;
 }
 
-bool NextionDriver::hasScrollConfigMenu_()
-{
-    // Only probe the actual Config page, never the alarms page or Home.
-    // Reuse the result until the UART identity/version is rediscovered.
-    const bool candidate = isConfigPage() && !isAlarmPage() && !sleeping_ &&
-        versionDetected_ && identityDetected_ &&
-        NextionScrollMenuCapability::isCandidate(displayVersion_, displayIdentity_.compatibility);
-    return scrollMenuCapability_.detect(candidate, [this]() {
-        uint32_t pictureId = 0U;
-        return readNumber_("pTrack.pic", pictureId, cfg_.displayVersionReadTimeoutMs);
-    });
-}
-
 void NextionDriver::updateConfigPagination_(const ConfigMenuView& view)
 {
-    const bool scrollMenu = hasScrollConfigMenu_();
     (void)sendCmdFmt_("nPage.val=%u", (unsigned)(view.pageIndex + 1U));
     (void)sendCmdFmt_("nPages.val=%u", (unsigned)view.pageCount);
-    // Apply visibility after page variables, which may trigger HMI scripts.
+    // The HMI owns button visibility; only valid navigation is touchable.
     const bool canPrev = view.pageIndex > 0U;
     const bool canNext = view.pageIndex + 1U < view.pageCount;
-    // 7.0.0 has captioned 3D buttons: keep each image visible and disable
-    // only its touch region. Older 6.0.0 Nextion screens retain old behavior.
-    const bool threeDMenu = isFullRowMenuLayout_();
-    configVisibilityKnownMask_ &= ~((1UL << 3U) | (1UL << 4U));
-    if (!scrollMenu) (void)setConfigVisibility_(3U, "bPrev", threeDMenu || canPrev);
     (void)sendCmdFmt_("tsw bPrev,%u", canPrev ? 1U : 0U);
-    if (!scrollMenu) (void)setConfigVisibility_(4U, "bNext", threeDMenu || canNext);
     (void)sendCmdFmt_("tsw bNext,%u", canNext ? 1U : 0U);
-    if (scrollMenu) {
-        (void)sendCmd_("click mDrawScroll,0");
-        // HMI load hides these; the controller still owns their permissions.
-        (void)setConfigVisibility_(1U, "bBack", view.canBack);
-        (void)sendCmdFmt_("tsw bBack,%u", view.canBack ? 1U : 0U);
-        (void)setConfigVisibility_(2U, "bValid", view.canValidate);
-        (void)sendCmdFmt_("tsw bValid,%u", view.canValidate ? 1U : 0U);
-    }
+    // Redraw after pagination and button updates: the HMI owns scrollbar visibility.
+    if (!isAlarmPage()) (void)sendCmd_("click mDrawScroll,0");
 }
 
 bool NextionDriver::renderConfigMenu(const ConfigMenuView& view)
@@ -1008,22 +978,14 @@ bool NextionDriver::renderConfigMenu(const ConfigMenuView& view)
 
     const bool threeDMenu = isFullRowMenuLayout_();
     const bool fullRowMenu = threeDMenu;
-    const bool scrollMenu = hasScrollConfigMenu_();
     if (threeDMenu) (void)sendCmd_("vis tLoading,0");
     (void)sendText_("tPath", view.breadcrumb);
     if (fullRowMenu)
         (void)sendCmdFmt_("vaCfgEdit.val=%u",
                           view.mode == ConfigMenuMode::Edit ? 1U : 0U);
-    // Keep captioned 3D icons visible even while unavailable, but never
-    // make an unavailable action touchable. No behavior change for TFT 6.0.0.
+    // Keep the 3D Home icon visible even when its action is unavailable.
     (void)setConfigVisibility_(0U, "bHome", threeDMenu || view.canHome);
     (void)sendCmdFmt_("tsw bHome,%u", view.canHome ? 1U : 0U);
-    if (!isAlarmPage() && !scrollMenu) {
-        (void)setConfigVisibility_(1U, "bBack", threeDMenu || view.canBack);
-        (void)sendCmdFmt_("tsw bBack,%u", view.canBack ? 1U : 0U);
-        (void)setConfigVisibility_(2U, "bValid", threeDMenu || view.canValidate);
-        (void)sendCmdFmt_("tsw bValid,%u", view.canValidate ? 1U : 0U);
-    }
     updateConfigPagination_(view);
     (void)sendCmdFmt_("vaCtxRef.val=%lu", (unsigned long)view.contextRef);
 
@@ -1045,7 +1007,7 @@ bool NextionDriver::renderConfigMenu(const ConfigMenuView& view)
                                 row.visible &&
                                 row.valueVisible &&
                                 row.widget == ConfigMenuWidget::Switch;
-        bool showValue = row.visible && (row.valueVisible || scrollMenu);
+        bool showValue = row.visible && row.valueVisible;
         bool showRowButton = row.visible &&
                              view.mode == ConfigMenuMode::Browse &&
                              row.valueVisible && (row.canEdit || row.canEnter);
@@ -1071,10 +1033,8 @@ bool NextionDriver::renderConfigMenu(const ConfigMenuView& view)
         (void)setConfigVisibility_(visibilityBit, leftObj, row.visible);
         (void)sendCmdFmt_("tsw %s,%u", leftObj, leftTouchable ? 1U : 0U);
         (void)setConfigVisibility_((uint8_t)(visibilityBit + 1U), rightObj, showValue);
-        if (!scrollMenu) {
-            (void)setConfigVisibility_((uint8_t)(visibilityBit + 2U), rowButtonObj, showRowButton);
-            (void)sendCmdFmt_("tsw %s,%u", rowButtonObj, showRowButton ? 1U : 0U);
-        }
+        (void)setConfigVisibility_((uint8_t)(visibilityBit + 2U), rowButtonObj, showRowButton);
+        (void)sendCmdFmt_("tsw %s,%u", rowButtonObj, showRowButton ? 1U : 0U);
         if (alarmRow) {
             const uint32_t leftBco = alarmCritical ? 53925U : (alarmLatchOk ? 64520U : 12710U);
             (void)sendCmdFmt_("%s.bco=%lu", leftObj, (unsigned long)leftBco);
@@ -1083,7 +1043,7 @@ bool NextionDriver::renderConfigMenu(const ConfigMenuView& view)
             }
             if (alarmLatchOk) {
                 // Only legacy 6.0.0 uses a painted row arrow; 7.0.0 uses a hotspot.
-                if (!scrollMenu && !threeDMenu) (void)sendCmdFmt_("%s.bco=%u", rowButtonObj, 64520U);
+                if (!threeDMenu) (void)sendCmdFmt_("%s.bco=%u", rowButtonObj, 64520U);
             }
         }
         (void)sendCmdFmt_("%s.val=%u", editTypeObj, (unsigned)editType);
@@ -1098,14 +1058,7 @@ bool NextionDriver::renderConfigMenu(const ConfigMenuView& view)
         char paddedLabel[64]{};
         snprintf(paddedLabel, sizeof(paddedLabel), " %s", row.label);
         (void)sendText_(leftObj, paddedLabel);
-        if (!row.valueVisible) {
-            if (scrollMenu) {
-                (void)sendCmdFmt_("tsw %s,0", rightObj);
-                (void)sendCmdFmt_("%s.val=0", rightObj);
-                (void)sendText_(rightObj, "");
-            }
-            continue;
-        }
+        if (!row.valueVisible) continue;
 
         if (showSwitch) {
             const bool on = (strcmp(row.value, "ON") == 0);
@@ -1134,7 +1087,6 @@ bool NextionDriver::refreshConfigMenuValues(const ConfigMenuView& view)
     // values-only reply must also restore labels, buttons and visibility.
     if (configVisibilityKnownMask_ == 0U) return renderConfigMenu(view);
     const bool fullRowMenu = isFullRowMenuLayout_();
-    const bool scrollMenu = hasScrollConfigMenu_();
     if (fullRowMenu)
         (void)sendCmdFmt_("vaCfgEdit.val=%u",
                           view.mode == ConfigMenuMode::Edit ? 1U : 0U);
@@ -1146,7 +1098,7 @@ bool NextionDriver::refreshConfigMenuValues(const ConfigMenuView& view)
         const bool alarmRow = isAlarmRowKey_(row.key);
         const bool alarmCritical = alarmRow && row.visible && strcmp(row.value, "f") == 0;
         const bool alarmLatchOk = alarmRow && row.visible && strcmp(row.value, "o") == 0;
-        bool showValue = row.visible && (row.valueVisible || scrollMenu);
+        bool showValue = row.visible && row.valueVisible;
         bool showRowButton = row.visible &&
                              view.mode == ConfigMenuMode::Browse &&
                              row.valueVisible && (row.canEdit || row.canEnter);
@@ -1175,12 +1127,10 @@ bool NextionDriver::refreshConfigMenuValues(const ConfigMenuView& view)
         if (alarmRow) {
             const uint32_t leftBco = alarmCritical ? 53925U : (alarmLatchOk ? 64520U : 12710U);
             (void)sendCmdFmt_("%s.bco=%lu", leftObj, (unsigned long)leftBco);
-            if (!scrollMenu) {
-                (void)setConfigVisibility_((uint8_t)(visibilityBit + 2U), rowButtonObj, showRowButton);
-                (void)sendCmdFmt_("tsw %s,%u", rowButtonObj, showRowButton ? 1U : 0U);
-            }
+            (void)setConfigVisibility_((uint8_t)(visibilityBit + 2U), rowButtonObj, showRowButton);
+            (void)sendCmdFmt_("tsw %s,%u", rowButtonObj, showRowButton ? 1U : 0U);
             if (alarmLatchOk) {
-                if (!scrollMenu && !fullRowMenu) (void)sendCmdFmt_("%s.bco=%u", rowButtonObj, 64520U);
+                if (!fullRowMenu) (void)sendCmdFmt_("%s.bco=%u", rowButtonObj, 64520U);
             }
         }
 
@@ -1201,12 +1151,6 @@ bool NextionDriver::refreshConfigMenuValues(const ConfigMenuView& view)
         char rightObj[8]{};
         snprintf(rightObj, sizeof(rightObj), "tV%u", (unsigned)i);
         (void)setConfigVisibility_((uint8_t)(visibilityBit + 1U), rightObj, true);
-        if (scrollMenu && !row.valueVisible) {
-            (void)sendCmdFmt_("tsw %s,0", rightObj);
-            (void)sendCmdFmt_("%s.val=0", rightObj);
-            (void)sendText_(rightObj, "");
-            continue;
-        }
         if (alarmRow && showValue) {
             (void)sendCmdFmt_("%s.bco=%lu", rightObj, (unsigned long)(alarmCritical ? 53925U : 64520U));
         }

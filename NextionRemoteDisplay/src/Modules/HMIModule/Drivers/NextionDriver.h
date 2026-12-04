@@ -5,7 +5,6 @@
  */
 
 #include "Modules/HMIModule/Drivers/HmiDriverTypes.h"
-#include "../../../../../shared/hmi/NextionScrollMenuCapability.h"
 
 #include <Arduino.h>
 
@@ -99,7 +98,6 @@ private:
     void* debugCtx_ = nullptr;
     bool started_ = false;
     bool pageReady_ = false;
-    NextionScrollMenuCapability scrollMenuCapability_{};
     bool versionDetected_ = false;
     bool communicationDetected_ = false;
     bool homeStateKnown_ = false;
@@ -139,7 +137,6 @@ private:
     bool isConfigPageId_(uint8_t pageId) const;
     bool isAlarmPageId_(uint8_t pageId) const;
     bool isMenuPageId_(uint8_t pageId) const;
-    bool hasScrollConfigMenu_();
     void updateConfigPagination_(const ConfigMenuView& view);
     bool setConfigVisibility_(uint8_t bit, const char* objectName, bool visible);
     void noteConfigPageNavigation_();

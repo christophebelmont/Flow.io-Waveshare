@@ -11,25 +11,7 @@ struct Fixture {
     HardwareSerial serial;
     NextionDriver driver;
 
-    Fixture(const char* model = nullptr, const char* version = "7.0.0", bool scrollbar = false) {
-        if (model) {
-            serial.onPrint = [this, model, version, scrollbar](const char* command) {
-                const std::string cmd(command);
-                auto append = [this](const std::string& response) {
-                    serial.received.insert(serial.received.end(), response.begin(), response.end());
-                    serial.received.insert(serial.received.end(), {0xFF, 0xFF, 0xFF});
-                };
-                if (cmd == "connect") {
-                    append(std::string("comok 1,101,") + model + ",99,0,0,0");
-                } else if (cmd == "get globals.vaVersion.txt") {
-                    append(std::string(1, char(0x70)) + version);
-                } else if (cmd == "get sleep" || (cmd == "get pTrack.pic" && scrollbar)) {
-                    serial.received.insert(serial.received.end(), {0x71, 0, 0, 0, 0, 0xFF, 0xFF, 0xFF});
-                } else if (cmd == "get pTrack.pic") {
-                    serial.received.insert(serial.received.end(), {0x1A, 0xFF, 0xFF, 0xFF});
-                }
-            };
-        }
+    Fixture() {
         NextionDriverConfig config{};
         config.serial = &serial;
         config.homePageAliasId = 1U;
@@ -211,71 +193,45 @@ void test_ota_restores_home_by_name_and_other_pages_by_id()
     assert(!f.sent("page 12"));
 }
 
-void test_scrollbar_capability_and_legacy_navigation()
+void test_config_scrollbar_follows_pagination()
 {
-    struct Case { const char* model; const char* version; bool probe; bool scrollbar; };
-    const Case cases[] = {
-        {"NX4832K035_011", "7.0.0", false, false},
-        {"NX8048P050_011", "6.0.0", false, false},
-        {"NX8048P070_011", "6.0.0", false, false},
-        {"NX8048P050_011", "7.0.0", true, false},
-        {"NX8048P070_011", "7.0.0", true, false},
-        {"NX8048P050_011", "7.0.0", true, true},
-        {"NX8048P070_011", "7.0.0", true, true},
-    };
-    for (const auto& c : cases) {
-        Fixture f(c.model, c.version, c.scrollbar);
-        assert(f.driver.hasDisplayIdentity());
-        assert(f.driver.hasDisplayVersion());
-        assert(f.page(10).type == HmiEventType::ConfigEnter);
-        assert(f.driver.showConfigLoading("Configuration"));
-        ConfigMenuView view{};
-        view.pageCount = 3;
-        view.pageIndex = 0;
-        view.canBack = true;
-        view.canValidate = true;
-        testNowMs += 200;
-        assert(f.driver.renderConfigMenu(view));
-        assert(f.sent("get pTrack.pic") == c.probe);
-        assert(f.sent("click mDrawScroll,0") == c.scrollbar);
-        assert(f.sent("vis bR0,") != c.scrollbar);
-        assert(f.sent("tsw bPrev,0"));
-        assert(f.sent("tsw bNext,1"));
-        assert(f.sent("tsw bBack,1"));
-        assert(f.sent("tsw bValid,1"));
-
-        f.serial.transmitted.clear();
-        view.pageIndex = 2;
-        view.canBack = false;
-        view.canValidate = false;
-        testNowMs += 200;
-        assert(f.driver.renderConfigMenu(view));
-        assert(!f.sent("get pTrack.pic")); // once per identity/version session
-        assert(f.sent("click mDrawScroll,0") == c.scrollbar);
-        assert(f.sent("tsw bPrev,1"));
-        assert(f.sent("tsw bNext,0"));
-        assert(f.sent("tsw bBack,0"));
-        assert(f.sent("tsw bValid,0"));
-        if (c.scrollbar) {
-            const std::string bytes(f.serial.transmitted.begin(), f.serial.transmitted.end());
-            assert(bytes.find("nPages.val=3") < bytes.find("click mDrawScroll,0"));
-            assert(bytes.find("tsw bNext,0") < bytes.find("click mDrawScroll,0"));
+    Fixture f;
+    ConfigMenuView view{};
+    view.pageCount = 3;
+    assert(f.page(10).type == HmiEventType::ConfigEnter);
+    const auto assertHmiOwnsVisibility = [&f]() {
+        for (const char* command : {"vis bBack,", "vis bValid,", "vis bPrev,",
+                                    "vis bNext,", "tsw bBack,", "tsw bValid,"}) {
+            assert(!f.sent(command));
         }
-
-        (void)f.page(11);
-        assert(f.driver.isAlarmPage());
-        f.serial.transmitted.clear();
+    };
+    assert(f.driver.showConfigLoading("Configuration"));
+    assertHmiOwnsVisibility();
+    for (uint8_t page = 0; page < view.pageCount; ++page) {
+        view.pageIndex = page;
         testNowMs += 200;
+        f.serial.transmitted.clear();
         assert(f.driver.renderConfigMenu(view));
-        assert(!f.sent("get pTrack.pic"));
-        assert(!f.sent("click mDrawScroll,0"));
-        assert(f.sent("vis bR0,"));
+        assertHmiOwnsVisibility();
+        const std::string bytes(f.serial.transmitted.begin(), f.serial.transmitted.end());
+        const std::string pageCommand = "nPage.val=" + std::to_string(page + 1);
+        assert(f.sent(pageCommand.c_str()));
+        assert(f.sent("nPages.val=3"));
+        assert(f.sent("click mDrawScroll,0"));
+        assert(bytes.find("nPages.val=3") < bytes.find("click mDrawScroll,0"));
+        assert(bytes.find("tsw bNext,") < bytes.find("click mDrawScroll,0"));
     }
+    (void)f.page(11);
+    assert(f.driver.isAlarmPage());
+    testNowMs += 200;
+    f.serial.transmitted.clear();
+    assert(f.driver.renderConfigMenu(view));
+    assert(!f.sent("click mDrawScroll,0"));
 }
 
 int main()
 {
-    test_scrollbar_capability_and_legacy_navigation();
+    test_config_scrollbar_follows_pagination();
     test_ota_restores_home_by_name_and_other_pages_by_id();
     test_home_after_explicit_menu_exit();
     test_page_reports_preserve_navigation_types();

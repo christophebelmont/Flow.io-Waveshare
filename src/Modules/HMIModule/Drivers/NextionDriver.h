@@ -5,7 +5,6 @@
  */
 
 #include "Modules/HMIModule/Drivers/HmiDriverTypes.h"
-#include "../../../../shared/hmi/NextionScrollMenuCapability.h"
 
 #include <Arduino.h>
 
@@ -89,7 +88,6 @@ private:
     bool started_ = false;
     bool pageReady_ = false;
     bool configRebuildRequired_ = true;
-    NextionScrollMenuCapability scrollMenuCapability_{};
     bool versionDetected_ = false;
     bool identityDetected_ = false;
     char displayVersion_[HMI_DISPLAY_VERSION_TEXT_MAX]{};
@@ -135,6 +133,5 @@ private:
     const char* homeTextObjectName_(HmiHomeTextField field) const;
     const char* homeGaugeObjectName_(HmiHomeGaugeField field) const;
     void sanitizeText_(char* out, size_t outLen, const char* in) const;
-    bool hasScrollConfigMenu_();
     void updateConfigPagination_(const ConfigMenuView& view);
 };

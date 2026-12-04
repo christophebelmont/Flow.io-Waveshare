@@ -5,7 +5,6 @@
 #include <cstddef>
 #include <cstring>
 #include <deque>
-#include <functional>
 #include <vector>
 
 constexpr uint32_t SERIAL_8N1 = 0;
@@ -15,7 +14,6 @@ class HardwareSerial {
 public:
     std::deque<uint8_t> received;
     std::vector<uint8_t> transmitted;
-    std::function<void(const char*)> onPrint;
 
     void begin(uint32_t, uint32_t = SERIAL_8N1, int8_t = -1, int8_t = -1) {}
     void end() {}
@@ -29,7 +27,6 @@ public:
     size_t print(const char* text) {
         const size_t length = std::strlen(text);
         transmitted.insert(transmitted.end(), text, text + length);
-        if (onPrint) onPrint(text);
         return length;
     }
     size_t write(uint8_t value) {
