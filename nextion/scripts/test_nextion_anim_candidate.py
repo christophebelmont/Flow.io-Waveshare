@@ -657,6 +657,26 @@ def verify(origin: Path, anim: Path) -> None:
                     # even stricter pixel-exact stationary test below.
                     assert abs(mx-cx)<2.5 and abs(my-cy)<2.5, (
                         "Doser yellow vanes orbit off-centre",family,(mx,my),(cx,cy))
+                    # Inspect actual compiled atlas frames: the previous
+                    # yellow-blade centroid allowed a displaced nickel hub.
+                    # Both steel housings are immutable; check their optical
+                    # centres instead of assuming sprite coordinates match.
+                    from anim_realistic_doser import HOUSING_CENTERS
+                    neutral_hub = []
+                    for yy in range(cy-6, cy+7):
+                        for xx in range(cx-6, cx+7):
+                            r,g,b = frame.getpixel((xx, yy))
+                            gray = (r+g+b)/3
+                            if 65 <= gray < 215 and max(r,g,b)-min(r,g,b) < 25:
+                                neutral_hub.append((xx,yy))
+                    assert len(neutral_hub) >= 35, (
+                        "Compiled nickel spindle missing", family)
+                    hub_x = sum(pt[0] for pt in neutral_hub)/len(neutral_hub)
+                    hub_y = sum(pt[1] for pt in neutral_hub)/len(neutral_hub)
+                    optical_x, optical_y = HOUSING_CENTERS[family]
+                    assert abs(hub_x-optical_x) <= .65 and abs(hub_y-optical_y) <= .65, (
+                        "Compiled HMI spindle off-centre from approved casing",
+                        family, (hub_x,hub_y), (optical_x,optical_y))
                     for dx in (-2,-1,0,1,2):
                         for dy in (-2,-1,0,1,2):
                             assert frame.getpixel((cx+dx,cy+dy)) == frames[0].getpixel((cx+dx,cy+dy)), (
