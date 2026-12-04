@@ -1348,6 +1348,7 @@ bool NextionDriver::pollEvent(HmiEvent& out)
             customBuf_[customLen_++] = b;
             if (customLen_ >= customExpectedLen_) {
                 const uint8_t frameLen = customExpectedLen_;
+                emitDebug_("custom-rx", customBuf_, frameLen);
                 const bool parsed = parseCustomFrame_(customBuf_, customExpectedLen_, out);
                 customFrameActive_ = false;
                 customExpectedLen_ = 0U;
@@ -1359,6 +1360,7 @@ bool NextionDriver::pollEvent(HmiEvent& out)
         }
 
         if (b == NEXTION_CUSTOM_START) {
+            emitDebug_("custom-start", &b, 1U);
             customFrameActive_ = true;
             customExpectedLen_ = 0U;
             customLen_ = 0U;
