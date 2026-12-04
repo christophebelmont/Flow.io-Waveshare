@@ -74,6 +74,29 @@ def main() -> None:
     try:
         # Capture native simulator render after page load, unlike static PNG.
         off = state(0, "00-all-off")
+        # Four IDENTICAL 40px states must change independently and only
+        # after an actual external Flow.io vaStates update. The controls
+        # share a graphical source but retain four different confirmed bits.
+        control_regions={
+            "filtration":(334,316,374,356),
+            "ph":(170,266,210,306),
+            "orp":(250,266,290,306),
+            "pac":(585,268,625,308),
+        }
+        control_bits={"filtration":1,"ph":2,"orp":4,"pac":2048}
+        for label,bit in control_bits.items():
+            active=state(bit,"00-switch-"+label+"-confirmed-on")
+            changed=pixels_changed(off,active,control_regions[label])
+            report[label+"_shared_button_on_pixels"]=changed
+            assert changed>45,(label,"40px shared button failed ON",changed)
+            for other,region in control_regions.items():
+                if other != label:
+                    assert pixels_changed(off,active,region)==0,(
+                        label,"unrelated button repainted",other)
+            restored=state(0,"00-switch-"+label+"-confirmed-off")
+            assert pixels_changed(off,restored,control_regions[label])==0,(
+                label,"shared button did not return to true OFF")
+        report["four_shared_40px_power_buttons_independent"]=True
         on = state(1 << 10, "01-light-on")
         report["light_off_to_on_pixels"] = pixels_changed(off, on, LIGHT)
         assert report["light_off_to_on_pixels"] > 75, report
