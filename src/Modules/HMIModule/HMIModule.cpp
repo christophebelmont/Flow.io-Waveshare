@@ -939,6 +939,8 @@ void HMIModule::init(ConfigStore& cfg, ServiceRegistry& services)
                     LOGW("Nextion UART rejected custom frame opcode=0x%02X len=%u",
                          (unsigned)opcode, (unsigned)len);
                 }
+            } else if (strcmp(kind, "custom-start") == 0) {
+                LOGI("Nextion UART custom frame start received");
             } else if (strcmp(kind, "custom-len-drop") == 0) {
                 LOGW("Nextion UART rejected custom frame length=%u",
                      (unsigned)(len ? data[0] : 0U));
