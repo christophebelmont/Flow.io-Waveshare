@@ -68,6 +68,7 @@ public:
     bool wakeFromSleep();
     // Repeatable Home restoration; HomeSync confirms physical page load.
     bool requestHomePage();
+    void cacheHomeSkin(uint32_t stateBits);
     // Send the Nextion 'rest' instruction; does not reboot this ESP32.
     bool restartDisplay();
     // Temporary black screen during THIS ESP32's OTA (not a Nextion TFT OTA).
@@ -110,6 +111,8 @@ private:
     bool firmwareUpdateScreenActive_ = false;
     bool dualHomeAvailable_ = false;
     bool preferredHomeAnim_ = false;
+    bool bootHomePending_ = false;
+    uint32_t bootHomeStartedMs_ = 0U;
     bool activeHomeAnim_ = false;
     uint8_t firmwareUpdateRestorePage_ = 0U;
     const char* uploadFailure_ = "tft_uart_not_started";
