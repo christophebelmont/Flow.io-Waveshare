@@ -69,26 +69,23 @@ def spotlight(reference: Image.Image, phase: int, box: tuple[int, int, int, int]
 
 
 def alarm_tile(reference: Image.Image, active: bool) -> Image.Image:
-    """Same original blue action button. ONLY the warning triangle changes.
+    """Preserve the owner's original blue Alertes button and green triangle.
 
-    Green no alarms, red alarm. The text, border, surface, spacing and original
-    triangle silhouette are stable. Never replace the triangle with a tick.
+    The APPROVED-LEFT source already depicts the normal GREEN warning
+    triangle. Only turn the original triangle RED when a real alarm exists.
+    No recoloring of text, border, surface or neighbouring buttons.
     """
-    box=(220,382,400,448)
-    tile=reference.crop(box).convert("RGB")
-    if active:
+    tile=reference.crop((220,382,400,448)).convert("RGB")
+    if not active:
         return tile
     px=tile.load()
-    for y in range(8,62):
+    for y in range(7,62):
         for x in range(10,78):
             r,g,b=px[x,y]
             hue,sat,v=colorsys.rgb_to_hsv(r/255,g/255,b/255)
-            # Convert the full red icon including soft pink antialiasing
-            # and dark red glow. The previous narrow saturation threshold
-            # left the rejected RED outline around the GREEN warning shape.
-            if (r>27 and sat>.10 and (hue<.12 or hue>.80)
-                    and r>g*1.04 and r>b*.92):
-                nr,ng,nb=colorsys.hsv_to_rgb(.34,max(.52,sat),v)
+            if (g>r*1.08 and g>b*.92 and sat>.15
+                    and .18<hue<.57):
+                nr,ng,nb=colorsys.hsv_to_rgb(.002,max(.54,sat),v)
                 px[x,y]=(round(nr*255),round(ng*255),round(nb*255))
     return tile
 
