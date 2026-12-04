@@ -330,7 +330,7 @@ def animate_circle(base: Image.Image, cx: int, cy: int, radius: int,
 def make_atlas(reference: Image.Image, wallpaper: Image.Image,
                wifi_icons: Image.Image) -> Image.Image:
     """All Anim sprites plus native-header Wi-Fi tiles."""
-    atlas = Image.new("RGB", (800, VALVE_ATLAS_Y + VALVE_H), NAVY)
+    atlas = Image.new("RGB", (800, max(604, VALVE_ATLAS_Y + VALVE_H)), NAVY)
     motor = reference.crop((PUMP_CORE_X, PUMP_CORE_Y,
                             PUMP_CORE_X+60, PUMP_CORE_Y+60))
     # Zero is the static/STOP frame. The twelve active frames are 0..55°
