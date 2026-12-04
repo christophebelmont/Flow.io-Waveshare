@@ -1,3 +1,7 @@
+## 2026-12-04 — owner-approved final Anime 800x480 (TEST ONLY)
+
+Exact 800x480 owner-approved image SHA256: 5a4bbb8229fe4315db9e0201fa2edd67d74be151eacfb3bafd50cd1fcd09aba3. NXWright native source and 5in/7in TFTs from successful job 47400663262, source 92fcf9d5ae44bfe871c09eb8dc14d90f5d7973c5. Corrections include pH/ORP/pressure, pool water, 28° PAC setpoint in a small LCD, removed Filtration capsule, fixed elbow valve, lighting spot, unmodified Origin. Pressure/pH/ORP needles remain Nextion-drawn, not baked in. Only final physical screen testing remains pending. Not an official OTA release; version stays 7.0.0, so force TFT update. See ACTIVE.json and TEST_PROMOTION_FINAL_ANIM_20261204.json.
+
 ## 2026-12-04 — approved 90-degree elbow valve (TEST ONLY)
 
 Source 6e87f541; NXWright validated in workflows 47377389965 and 47377389870. Preapproved two-state 110x61 pixel elbow sprites, closed horizontal handle and opened vertical handle. No Python recreation of the complete 800x480 artwork; immutable owner-approved wallpaper, local patch only. Native screenshots show that ONLY the moving red handle pixels change; pipe, elbow, meter, footer and Origin pages unchanged. Independently compiled model-specific TFTs for 5in and 7in; owner approved this design and requested the test candidate commit. Physical screen testing still pending. Not official production OTA. Version remains 7.0.0; force update. See TEST_PROMOTION_VALVE_ELBOW_20261204.json and ACTIVE.json.
