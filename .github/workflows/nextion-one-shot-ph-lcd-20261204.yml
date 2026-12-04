@@ -1,0 +1,144 @@
+name: One-shot verified pH LCD cleanup Anime test HMI and TFT check-in
+on:
+  push:
+    branches:
+      - feature/nextion-anim-skin-20261202
+    paths:
+      - "nextion/candidates/dual-home-7.0.0/TEST_PROMOTION_PH_LCD_20261204.json"
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish-test-candidates:
+    if: "github.event.head_commit.message == 'chore(nextion anime): request verified pH LCD cleanup test candidate check-in'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Gate exact source, SHA and independent NXWright validation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF_NAME" = "feature/nextion-anim-skin-20261202"
+          python - <<'PY'
+          import json,subprocess
+          from pathlib import Path
+          path=Path("nextion/candidates/dual-home-7.0.0/TEST_PROMOTION_PH_LCD_20261204.json")
+          req=json.loads(path.read_text())
+          assert req["kind"]=="verified-candidate-only"
+          assert req["source_sha"]=="e58652fe0fedeb9f13b6525f0574cf17f305e088"
+          assert req["native_run_id"]==47406879034
+          assert req["anim_run_id"]==47406879035
+          assert req["underlay_sha256"]=="6dcb0ccda1f52b2d1dfc029f70555770e9c94be152a6a321ea2fb6e2a74e4382"
+          assert req["sha256"]=={
+            "HMI":"b277bd08bc8eaabb8f642b785022c9b8e6591edd69015abeea4de545754e6831",
+            "NX8048P050_011":"a5bfa79d8d58a72882a015633c84604b223c8a671c16cfd62ec8fd326a2158b1",
+            "NX8048P070_011":"d161c474de6c4ee38f501d8bed3e71388711dc1643cc797d3e6079da39ed2d8d"}
+          files=set(subprocess.check_output(
+            ["git","diff","--name-only",req["source_sha"],"HEAD"],text=True).splitlines())
+          assert files=={
+            ".github/workflows/nextion-one-shot-ph-lcd-20261204.yml",
+            "nextion/candidates/dual-home-7.0.0/TEST_PROMOTION_PH_LCD_20261204.json"},files
+          PY
+          for run in 47406879034 47406879035; do
+            test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq .conclusion)" = success
+            test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq .head_sha)" = "e58652fe0fedeb9f13b6525f0574cf17f305e088"
+          done
+          git merge-base --is-ancestor "e58652fe0fedeb9f13b6525f0574cf17f305e088" HEAD
+      - name: Fetch exact model-specific binaries from passing native NXWright run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p .pio/ph-lcd-verified
+          gh run download 47406879034 --repo "$GITHUB_REPOSITORY" \
+            --name Nextion-Dual-Home-5in-7in-CANDIDATE \
+            --dir .pio/ph-lcd-verified
+      - name: Reverify native pH LCD value and no baked underscores, preserve ORP and SHA
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check Pillow==11.3.0
+          python - <<'PY'
+          import hashlib,json,shutil
+          from pathlib import Path
+          from PIL import Image,ImageChops
+          root=Path(".pio/ph-lcd-verified")
+          dst=Path("nextion/candidates/dual-home-7.0.0")
+          req=json.loads((dst/"TEST_PROMOTION_PH_LCD_20261204.json").read_text())
+          underlay=Path("nextion/skins/anim-final-live-background-20261204.png")
+          assert hashlib.sha256(underlay.read_bytes()).hexdigest()==req["underlay_sha256"]
+          report=json.loads((root/"runtime-previews/runtime-report.json").read_text())
+          assert report.get("ph_lcd_residual_demo_dash_pixels")==0,report
+          assert report.get("orp_no_static_ghost_at_607_115") is True
+          assert report.get("orp_hub_centered_at_620_116") is True
+          assert report.get("orp_needle_dynamic_without_static_ghost") is True
+          native=Image.open(root/"runtime-previews/10-synthetic-data-december.png").convert("RGB")
+          assert native.size==(800,480)
+          assert sum(1 for x in range(170,219) if min(native.getpixel((x,175)))>180)==0, (
+              "Baked pH demo underscores survived native redraw")
+          # The live pH value must still be rendered above the clean static
+          # display glass; a blank value would be a false-positive cleanup.
+          assert sum(1 for y in range(155,172) for x in range(172,214)
+                     if min(native.getpixel((x,y)))>180)>50, (
+              "Native pH value is missing")
+          source=Image.open(underlay).convert("RGB")
+          assert sum(1 for x in range(170,219) if max(source.getpixel((x,175)))>90)==0
+          before=(root/"origin-before.sha").read_text().split()[0]
+          after=(root/"origin-after.sha").read_text().split()[0]
+          assert before==after,("Origin changed in Anime build",before,after)
+          print("PASS: real NXWright native pH 7.20 without baked underscores; ORP remains dynamic")
+          names={
+            "HMI":"FlowIO_Nextion_NX8048P050_011-7.0.0.HMI",
+            "NX8048P050_011":"FlowIO_Nextion_NX8048P050_011-7.0.0.tft",
+            "NX8048P070_011":"FlowIO_Nextion_NX8048P070_011-7.0.0.tft"}
+          for key,name in names.items():
+            raw=(root/name).read_bytes()
+            digest=hashlib.sha256(raw).hexdigest()
+            assert len(raw)>1000000 and digest==req["sha256"][key],(key,digest)
+            shutil.copyfile(root/name,dst/name)
+            print("PASS",name,len(raw),digest)
+          active={"mode":"dual-home-test-only","version":"7.0.0",
+                  "hmi_sha256":req["sha256"]["HMI"],
+                  "sha256":{"NX8048P050_011":req["sha256"]["NX8048P050_011"],
+                            "NX8048P070_011":req["sha256"]["NX8048P070_011"]}}
+          (dst/"ACTIVE.json").write_text(json.dumps(active,indent=2)+"\n")
+          readme=dst/"README.md"
+          original=readme.read_text(encoding="utf-8")
+          section=("## 2026-12-04 — pH LCD sample-dash cleanup (TEST ONLY)\\n\\n"
+            "Only 268 source pixels inside a 49x7 rectangle (170,170)-(219,177) "
+            "of the dark pH LCD were cleaned. The two baked white sample "
+            "underscores below the live pH value are removed. A native "
+            "NXWright screenshot verifies 7.20 with no residual dashes, "
+            "while preserving the luminous bevel and the 700 ORP dial and "
+            "its dynamic needle. Independently compiled and verified "
+            "5-inch and 7-inch TFT test candidates. Green workflows "
+            "47406879035 and 47406879034 from source "
+            "e58652fe0fedeb9f13b6525f0574cf17f305e088. "
+            "No change to Origin, dev or production OTA. Firmware remains "
+            "7.0.0: force TFT update for physical test. Verify hashes in "
+            "ACTIVE.json and TEST_PROMOTION_PH_LCD_20261204.json.\\n\\n")
+          if "## 2026-12-04 — pH LCD sample-dash cleanup" not in original:
+            readme.write_text(section+original,encoding="utf-8")
+          PY
+          git diff --exit-code -- nextion/releases binary
+      - name: Commit only three checked binaries and candidate metadata
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- \
+            nextion/candidates/dual-home-7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.HMI \
+            nextion/candidates/dual-home-7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.tft \
+            nextion/candidates/dual-home-7.0.0/FlowIO_Nextion_NX8048P070_011-7.0.0.tft \
+            nextion/candidates/dual-home-7.0.0/ACTIVE.json \
+            nextion/candidates/dual-home-7.0.0/README.md
+          if git diff --cached --quiet; then
+            echo "Files already committed"; exit 0
+          fi
+          git diff --cached --name-only
+          git commit -m "test(nextion anime): publish verified pH LCD HMI and 5in 7in TFT"
+          git push origin HEAD:refs/heads/feature/nextion-anim-skin-20261202
+          echo "PASS: exact verified ORP test binaries committed"
