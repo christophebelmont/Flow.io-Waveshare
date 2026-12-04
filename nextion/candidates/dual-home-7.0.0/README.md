@@ -1,3 +1,9 @@
+## 2026-12-04 — owner-reviewed recentered 3-D dosing heads (TEST ONLY)
+
+Source a4369365, successful native NXWright workflow 47364865651, Anime validation 47364865648. The independently compiled 5-inch/7-inch TFTs and common native HMI fix the off-centre metal spindles. All 16 phases are checked against the exact immutable approved artwork, while preserving Origin and the original housings. Owner reviewed the presented centering on 2026-12-04 and requested this test-candidate commit.
+
+Physical display and touch tests remain pending: this is NOT an official OTA release. Version stays 7.0.0; force a TFT update to test. See TEST_PROMOTION_RECENTER_20261204.json and ACTIVE.json for pinned hashes.
+
 ## Physical-test HMI/TFT — realistic 3D curved mini-doser rotors
 
 Source: validated native build 47357284568 from commit e0f19220. Both mini-doseurs use new three curved yellow 3D blades copied from the user-selected latest concept (8 real animation frames each, static nickel pivot and source-exact housing/pipes). The original 800x480 pool wallpaper remains the visual reference, unchanged; only the motor chambers contain moving graphics. ACTIVE.json pins the exact SHA-256 of all 3 binaries.
