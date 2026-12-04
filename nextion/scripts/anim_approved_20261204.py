@@ -83,8 +83,12 @@ def alarm_tile(reference: Image.Image, active: bool) -> Image.Image:
         for x in range(10,78):
             r,g,b=px[x,y]
             hue,sat,v=colorsys.rgb_to_hsv(r/255,g/255,b/255)
-            if r>85 and sat>.28 and (hue<.07 or hue>.97) and r>g*1.14:
-                nr,ng,nb=colorsys.hsv_to_rgb(.34,min(1,sat*1.02),v)
+            # Convert the full red icon including soft pink antialiasing
+            # and dark red glow. The previous narrow saturation threshold
+            # left the rejected RED outline around the GREEN warning shape.
+            if (r>27 and sat>.10 and (hue<.10 or hue>.95)
+                    and r>g*1.07 and r>b*1.05):
+                nr,ng,nb=colorsys.hsv_to_rgb(.34,max(.52,sat),v)
                 px[x,y]=(round(nr*255),round(ng*255),round(nb*255))
     return tile
 
