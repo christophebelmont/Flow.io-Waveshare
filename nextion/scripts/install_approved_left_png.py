@@ -78,10 +78,14 @@ def main() -> None:
     for path, replacements in PATCH.items():
         current=(ROOT/path).read_text(encoding="utf-8")
         for before,after in replacements:
-            if current.count(before)!=1:
-                if current.count(after)==1 and original_path==NEW_REL:
+            expected_count=2 if path.endswith("test_nextion_anim_candidate.py") else 1
+            if current.count(before)!=expected_count:
+                if current.count(after)==expected_count and original_path==NEW_REL:
                     continue
-                raise RuntimeError(f"Source inattendue dans {path} : {before}")
+                raise RuntimeError(
+                    f"Source inattendue dans {path}: "
+                    f"{current.count(before)} occurrences de {before}, "
+                    f"{expected_count} attendues")
             current=current.replace(before,after)
         changes[path]=current
     manifest["working_artwork"]={
