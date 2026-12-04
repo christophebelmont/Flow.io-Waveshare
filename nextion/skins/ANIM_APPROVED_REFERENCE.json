@@ -39,7 +39,19 @@
   },
   "prepared_live_underlay": {
     "path": "nextion/skins/anim-final-live-background-20261204.png",
-    "sha256": "1104a25e9ca0b4ea30ebb870a12ed79d21f2b13b7828eda9e2326b42c9be5557",
-    "note": "Image dérivée par suppression locale de démonstrations (date, eau, pH/ORP/pression, PAC, bidons); aucune reconstruction globale."
+    "sha256": "4f0fbef6bb0e2d5d410ecaf1b40c185adea4070cb23dc5d2a23409e4650a90c2",
+    "note": "Image dérivée par suppression locale de démonstrations (date, eau, pH/ORP/pression, PAC, bidons); aucune reconstruction globale.",
+    "orp_axis_cleanup": {
+      "date": "2026-12-04",
+      "reference_sha256": "5a4bbb8229fe4315db9e0201fa2edd67d74be151eacfb3bafd50cd1fcd09aba3",
+      "box": [
+        602,
+        82,
+        639,
+        126
+      ],
+      "restoration": "local 37x44 pixels only: erase previously baked angled ORP red shaft and offset white hub; Nextion draws the SINGLE live needle and centered hub",
+      "protected": "700 scale and ORP label unchanged; exterior to bounded box pixel-exact"
+    }
   }
 }

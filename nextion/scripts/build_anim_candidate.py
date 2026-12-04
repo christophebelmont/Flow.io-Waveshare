@@ -35,7 +35,7 @@ MASTER = ROOT / "nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.HMI"
 ARTWORK = ROOT / "nextion/skins/anim-owner-approved-final-20261204.png"
 LIVE_WALLPAPER = ROOT / "nextion/skins/anim-final-live-background-20261204.png"
 APPROVED_SHA256 = "5a4bbb8229fe4315db9e0201fa2edd67d74be151eacfb3bafd50cd1fcd09aba3"
-LIVE_WALLPAPER_SHA256 = "1104a25e9ca0b4ea30ebb870a12ed79d21f2b13b7828eda9e2326b42c9be5557"
+LIVE_WALLPAPER_SHA256 = "4f0fbef6bb0e2d5d410ecaf1b40c185adea4070cb23dc5d2a23409e4650a90c2"
 FLOWIO_WAVE = ROOT / "nextion/skins/anim-flowio-wave-real-55x24.png"
 REAL_DOSER_ROTORS = ROOT / "nextion/skins/anim-realistic-doser-rotors-38x38.png"
 WIFI_X, WIFI_Y, WIFI_ATLAS_Y = 589, 0, 502
@@ -595,14 +595,28 @@ def gauge_code(field: str, prev: str, name: str, x: int, y: int,
         theta = math.pi + i * math.pi / 20
         px = round(cx + 38 * math.cos(theta))
         py = round(cy + 38 * math.sin(theta))
-        lines += [f"    if(sys2=={i})", "    {",
-                  f"      line {cx},{cy},{px},{py},63488",
-                  f"      line {cx+1},{cy-1},{px+1},{py-1},65535",
-                  "    }"]
-    # Gauge xpic redraw erases all native text in the dial. Paint the
-    # sharp label AFTER the background and needle to keep it permanently visible.
-    lines += [f"    cirs {cx},{cy},5,65535", f"    ref {name}",
-              f"    ref {native_label}", "  }"]
+        # ORP's previous off-axis white secondary shaft highlighted a ghost
+        # from the wallpaper. Use one symmetrical red needle at the same
+        # confirmed Flow.io angle. Keep the existing pH drawing unchanged.
+        if name == "tORP":
+            lines += [f"    if(sys2=={i})", "    {",
+                      f"      line {cx},{cy},{px},{py},63488",
+                      f"      line {cx+1},{cy},{px+1},{py},63488",
+                      "    }"]
+        else:
+            lines += [f"    if(sys2=={i})", "    {",
+                      f"      line {cx},{cy},{px},{py},63488",
+                      f"      line {cx+1},{cy-1},{px+1},{py-1},65535",
+                      "    }"]
+    # Always draw the native rotating needle first, then the stationary hub.
+    # The ORP static backing has had its old off-centre hub and shaft erased.
+    if name == "tORP":
+        lines += [f"    cirs {cx},{cy},6,136",
+                  f"    cirs {cx},{cy},4,65535"]
+    else:
+        lines += [f"    cirs {cx},{cy},5,65535"]
+    # Gauge xpic redraw erases all native text. Paint label after the needle.
+    lines += [f"    ref {name}", f"    ref {native_label}", "  }"]
     return "\n".join(lines) + "\n"
 
 

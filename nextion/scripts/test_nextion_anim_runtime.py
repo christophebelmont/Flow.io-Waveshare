@@ -158,6 +158,30 @@ def main() -> None:
         # The source of visible pixels must be the actual running Nextion,
         # not sample text embedded in the approved wallpaper.
         fixture = screenshot("10-synthetic-data-december")
+        # A software-successful redraw used to leave a SECOND static ORP
+        # red shaft plus a white blob left of the hub. Assert actual native
+        # pixels from the NXWright simulator, not just Nextion source text.
+        stray=fixture.getpixel((607,115))
+        assert stray[0]<80 and stray[1]<105 and stray[2]<130, (
+            "Old ORP hub/needle ghost still present in native screenshot",stray)
+        hub=fixture.getpixel((620,116))
+        assert min(hub)>210, ("Native ORP central hub is not centred",hub)
+        report["orp_no_static_ghost_at_607_115"]=True
+        report["orp_hub_centered_at_620_116"]=True
+        # Distinct confirmed ORP percentage values must still move the
+        # SINGLE needle. This must not flatten the gauge into static art.
+        sim.send("vaOrpPercent.val=30")
+        sim.send("click bUpdateGauge,1")
+        orp_lo=screenshot("10e-orp-needle-low")
+        sim.send("vaOrpPercent.val=240")
+        sim.send("click bUpdateGauge,1")
+        orp_hi=screenshot("10f-orp-needle-high")
+        report["orp_needle_low_high_changed_pixels"]=pixels_changed(
+            orp_lo,orp_hi,(596,79,644,124))
+        assert report["orp_needle_low_high_changed_pixels"]>20, report
+        sim.send("vaOrpPercent.val=110")
+        sim.send("click bUpdateGauge,1")
+        report["orp_needle_dynamic_without_static_ghost"]=True
         # The owner-approved nine-digit litre index must be rendered by
         # the NATIVE Nextion text field (not painted into wallpaper).
         with Image.open(args.source/"pictures"/(

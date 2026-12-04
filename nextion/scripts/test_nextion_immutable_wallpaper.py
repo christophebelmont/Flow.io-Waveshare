@@ -23,6 +23,18 @@ def main():
     with Image.open(LIVE_WALLPAPER) as fp:
         underlay=fp.convert("RGB")
     assert_stationary_artwork_preserved(approved,underlay)
+    # Regression: the baked, skewed red shaft and white hub had survived in
+    # the static image. Native xpic must reveal only clean navy backdrop.
+    # Numeric tick 700 above (y<82) and ORP title below (y>=128) are protected.
+    assert DYNAMIC_WALLPAPER_REGIONS["orp_needle"]==(598,76,639,126)
+    assert underlay.crop((598,68,645,82)).tobytes() == approved.crop((598,68,645,82)).tobytes()
+    for y in range(83,125):
+        for x in range(604,637):
+            r,g,b=underlay.getpixel((x,y))
+            assert not (min(r,g,b)>150), ("Static white ORP hub remains",x,y,(r,g,b))
+            assert not (r>75 and r>g*1.4 and r>b*1.25), (
+                "Static red ORP needle remains",x,y,(r,g,b))
+    assert underlay.getpixel((620,116))[0]<35, "Static ORP axis still has baked graphics"
     candidate=make_background(approved)
     verify_static_pixels_with_error_injection(approved,candidate)
     assert len(DYNAMIC_WALLPAPER_REGIONS)==22

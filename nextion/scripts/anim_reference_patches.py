@@ -25,7 +25,7 @@ DYNAMIC_WALLPAPER_REGIONS = {
     "water_wave_removal": (362, 163, 463, 189),
     "ph_needle": (185, 76, 196, 122),
     "ph_pigment_6_9_to_7_0": (120, 58, 168, 117),
-    "orp_needle": (598, 76, 633, 122),
+    "orp_needle": (598, 76, 639, 126),  # full old shaft/hub halo; no dial title or ticks
     "pressure_needle": (76, 216, 85, 252),
     "ph_value": (154, 154, 228, 175),
     "orp_value": (584, 153, 632, 175),

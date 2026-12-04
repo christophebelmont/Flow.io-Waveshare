@@ -348,6 +348,13 @@ def verify(origin: Path, anim: Path) -> None:
                     original.crop(protected).tobytes()), (
                     "Approved instrument lettering pH/ORP was repainted",protected)
 
+    # Only the moving ORP needle and hub may be drawn by Nextion. Static
+    # wallpaper must have zero red/white ghost; the real ORP text stays intact.
+    needle_event=candidate_events["bUpdateGauge.down"]
+    assert "cirs 620,116,6,136" in needle_event
+    assert "cirs 620,116,4,65535" in needle_event
+    assert needle_event.count("line 620,116,")>=21
+    assert "line 621,115," not in needle_event, "Off-axis white ORP shaft reintroduced"
     # Owner-approved wallpaper is IMMUTABLE outside narrowly declared
     # dynamic text, sample-needle and spotlight regions. Unlike the prior
     # tests, we neither require nor permit whole gauge/pool/PAC redrawing.
