@@ -1,3 +1,7 @@
+## 2026-12-04 — matching bidons and shared 40px power controls (TEST ONLY)
+
+pH and ORP jerrycan bodies have exactly identical silhouettes across 51 native rows, at an 81px horizontal offset. Blue/yellow liquid, live percentages and existing tubing are preserved. All four equipment buttons use the same SHA-pinned ON/OFF source with state-based independent controls. Native NXWright runtime tests and independent 5-inch/7-inch TFT compilations passed, jobs 47419081148 and 47419081150 at f4b672fe0a7a07d834da82e919b3f2e4a5fccade. Origin, dev and production OTA remain unchanged. Version 7.0.0; force TFT update for physical test. Verify ACTIVE.json and TEST_PROMOTION_SHARED_BUTTONS_BIDONS_20261204.json.
+
 ## 2026-12-04 — pH LCD sample-dash cleanup (TEST ONLY)
 
 Only 268 source pixels inside a 49x7 rectangle (170,170)-(219,177) of the dark pH LCD were cleaned. The two baked white sample underscores below the live pH value are removed. A native NXWright screenshot verifies 7.20 with no residual dashes, while preserving the luminous bevel and the 700 ORP dial and its dynamic needle. Independently compiled and verified 5-inch and 7-inch TFT test candidates. Green workflows 47406879035 and 47406879034 from source e58652fe0fedeb9f13b6525f0574cf17f305e088. No change to Origin, dev or production OTA. Firmware remains 7.0.0: force TFT update for physical test. Verify hashes in ACTIVE.json and TEST_PROMOTION_PH_LCD_20261204.json.
