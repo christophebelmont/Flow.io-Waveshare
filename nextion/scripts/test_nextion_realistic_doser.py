@@ -3,7 +3,9 @@
 from pathlib import Path
 from PIL import Image
 
-from anim_realistic_doser import load_realistic_rotors, draw_rotor_phase, PIVOTS, PHASES
+from anim_realistic_doser import (load_realistic_rotors, draw_rotor_phase,
+                                  PIVOTS, PHASES, HOUSING_CENTERS,
+                                  HUB_REGISTRATION_OFFSETS)
 
 ROOT = Path(__file__).resolve().parents[2]
 ARTWORK = ROOT / "nextion/skins/anim-approved-20261204.png"
@@ -13,7 +15,8 @@ DOSERS = ((165, 214), (239, 214))
 
 def main():
     sprites = load_realistic_rotors(ROTORS)
-    assert len(sprites) == 2 and PIVOTS == ((24, 23), (21, 23))
+    assert len(sprites) == 2 and PIVOTS == ((24, 24), (22, 24))
+    assert HUB_REGISTRATION_OFFSETS == ((-1, 0), (-2, 0))
     with Image.open(ARTWORK) as img:
         source = img.convert("RGB")
     assert source.size == (800, 480)
@@ -38,6 +41,23 @@ def main():
                         if r > 115 and g > 90 and b < 150 and r > b * 1.35:
                             yellow.append((x, y))
             assert len(yellow) >= 175, ("Three curved vanes not visible", family, phase)
+            # Check the ACTUAL nickel spindle, not the yellow-blade centroid:
+            # the previous loose 2.5px yellow test passed visibly off-centre
+            # hubs (especially ORP, whose source sprite is displaced).
+            neutral = []
+            for yy in range(cy - 6, cy + 7):
+                for xx in range(cx - 6, cx + 7):
+                    red, green, blue = frame.getpixel((xx, yy))
+                    level = (red + green + blue) / 3
+                    if 65 <= level < 215 and max(red, green, blue) - min(red, green, blue) < 25:
+                        neutral.append((xx, yy))
+            assert len(neutral) >= 35, ("Nickel hub missing", family, phase)
+            hub_x = sum(pt[0] for pt in neutral) / len(neutral)
+            hub_y = sum(pt[1] for pt in neutral) / len(neutral)
+            optical_x, optical_y = HOUSING_CENTERS[family]
+            assert abs(hub_x - optical_x) <= .65 and abs(hub_y - optical_y) <= .65, (
+                "True spindle misaligned to approved steel housing",
+                family, phase, (hub_x, hub_y), (optical_x, optical_y))
             mx = sum(p[0] for p in yellow) / len(yellow)
             my = sum(p[1] for p in yellow) / len(yellow)
             assert abs(mx - cx) < 2.5 and abs(my - cy) < 2.5, (
