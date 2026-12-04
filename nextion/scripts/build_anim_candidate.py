@@ -973,7 +973,7 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
         if s.count(marker_line) != 1:
             raise RuntimeError(f"Origin dosing assignment changed: {marker_line!r}")
         s = s.replace(marker_line, marker_line + icon, 1)
-        # The native Origin alarm blink only changes HIDDEN widgets in Anim.
+    # Origin alarm blink changes hidden widgets; Anim has its own icon tile.
     # An explicit state tile makes the entire footer action green when no
     # alarms are active and red otherwise, including an independently updated
     # alarm bitfield even when filtration/other state bits did not change.
@@ -1019,7 +1019,7 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
         "      vaFanFrmAn.val=0\n"
         "    }\n"
     )
-        heater_marker = "    btFill.val=sys1\n"
+    heater_marker = "    btFill.val=sys1\n"
     if heater_marker not in s:
         raise RuntimeError("Origin fill state marker changed")
     # Real Flow.io HMI filling state is bit 12 (4096), NOT legacy 8192.
