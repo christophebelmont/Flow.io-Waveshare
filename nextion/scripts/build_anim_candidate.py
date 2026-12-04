@@ -21,7 +21,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 from font_compat import load_font
 from anim_visual_fixes import clean_jars, meter, pressure
 from anim_approved_20261204 import (spotlight, alarm_tile, blue_robot_on,
-                                    power_icon, hoses, meter_litre_plate)
+                                    power_icon, hoses)
 
 ROOT = Path(__file__).resolve().parents[2]
 MASTER = ROOT / "nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.HMI"
@@ -462,7 +462,6 @@ def make_background(reference: Image.Image) -> Image.Image:
     clean_tank_wallpaper_labels(bg)
     hoses(bg)
     remove_water_meter_value_frames(bg)
-    meter_litre_plate(bg)
     restore_pressure_caption(bg, reference)
     redraw_pressure_scale(bg, reference)
     recolor_ph_scale(bg)
@@ -765,7 +764,7 @@ def replace_geometry(path: Path, picture: str) -> None:
                 f'{alignment}txt_maxl = 24\n')
 
     for name,x,y,w,h,f in (
-        ("tAnIdx", 682, 266, 94, 24, "SegoeUI_16"),
+        ("tAnIdx", 676, 258, 94, 24, "SegoeUI_16"),
         ("tAnPressure", 39, 285, 53, 18, "SegoeUI_16"),
         ("tAnPHLevel", 139, 340, 49, 22, "SegoeUI_16"),
         ("tAnORLevel", 222, 340, 50, 22, "SegoeUI_16"),
