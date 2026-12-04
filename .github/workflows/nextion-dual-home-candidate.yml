@@ -117,7 +117,7 @@ jobs:
         run: |
           set -euo pipefail
           .pio/nextion-nxwright-venv/bin/python nextion/scripts/visual_reference_gate.py review \
-            --native .pio/dual-home-candidate/runtime-previews/10-synthetic-data-december.png \
+            --native .pio/dual-home-candidate/runtime-previews/10d-reference-matching-synthetic-left.png \
             --out .pio/dual-home-candidate/review-assets
 
       - name: Enforce complete Anime checks AFTER genuine native visual review

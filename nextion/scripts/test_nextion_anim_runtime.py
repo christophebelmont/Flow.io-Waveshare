@@ -167,6 +167,39 @@ def main() -> None:
                 fixture.crop((680,259,775,282)).tobytes()), (
                 "Real nine-digit counter never replaced the blank LCD")
         report["counter_nine_digit_index_in_litres"]=True
+        # Reproduce the owner's LEFT reference telemetry on a fresh native
+        # HMI frame. Never bake these values into wallpaper, resources or TFT.
+        reference_readings={
+            "globals.vaWaterTemp.txt":"23.9°C",
+            "globals.vaAirTemp.txt":"22.5°C",
+            "globals.vaPhValue.txt":"7.50",
+            "globals.vaOrpValue.txt":"712",
+            "globals.vaAnIdx.txt":"012345678",
+            "globals.vaAnPrBar.txt":"1.40",
+            "globals.vaAnPHpc.txt":"75",
+            "globals.vaAnORpc.txt":"60",
+            "globals.vaMonthText.txt":"décembre",
+        }
+        for field,value in reference_readings.items():
+            safe=value.replace("\\","\\\\").replace('"','\\"')
+            sim.send(f'{field}="{safe}"')
+        for field,value in {"rtc0":2026,"rtc2":2,"rtc3":17,"rtc4":25,
+                            "vapHPercent.val":150,"vaOrpPercent.val":122}.items():
+            sim.send(f"{field}={value}")
+        sim.send("globals.vaAlarms.val=0")
+        sim.send(f"globals.vaStates.val={(1<<10)|1}")
+        sim.send("click bUpdateBt,1")
+        sim.send("click bUpdateGauge,1")
+        sim.send("click bDateTime,1")
+        reference_state=screenshot("10d-reference-matching-synthetic-left")
+        report["native_reference_data_preview"]=True
+        # Restore the baseline RTC/sample values required by month/needle
+        # regressions below. Those independent tests remain unchanged.
+        sim.send("rtc2=3")
+        sim.send("rtc3=16")
+        sim.send("rtc4=34")
+        sim.send('globals.vaMonthText.txt="Décembre"')
+        sim.send("click bDateTime,1")
         # Water temperature is on blue pool water, rather than a persistent
         # opaque rectangle from the artist's initial concept.
         # Check a broad visible part of the former panel while excluding
