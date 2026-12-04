@@ -231,6 +231,10 @@ def make_background(reference: Image.Image) -> Image.Image:
     assert_stationary_artwork_preserved(reference.convert("RGB"), bg)
     # Validated 90-degree elbow: one of two sprites follows confirmed bit12.
     bg.paste(load_approved_valve_states()[0], (VALVE_X, VALVE_Y))
+    # Owner requested the Filtration capsule removed but the original 32x32
+    # switch retained. Re-use the exact approved PAC OFF switch under pump.
+    bg.paste(original_control_switch(reference, "filtration", False, 338,318),
+             (338,318))
     assert_stationary_artwork_preserved(reference.convert("RGB"), bg)
     return bg
 
