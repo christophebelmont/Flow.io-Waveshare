@@ -309,7 +309,11 @@ def verify(origin: Path, anim: Path) -> None:
                         "nextion/skins/anim-approved-20261204.avif") as ref:
             original = ref.convert("RGB")
         assert rendered.crop((20,5,80,34)).tobytes() == original.crop((20,5,80,34)).tobytes(), "Approved Flow.io logo changed"
-        assert rendered.crop((314,97,348,168)).tobytes() == original.crop((314,97,348,168)).tobytes(), "Approved thermometer was moved"
+        # The user's final request: shift only the SAME original thermometer
+        # 12px DOWN so its bulb aligns with the temperature glyph baseline.
+        assert rendered.crop((314,97,348,168)).tobytes() != (
+            original.crop((314,97,348,168)).tobytes()), (
+                "Thermometer was not repositioned below the water temperature")
         # The approved header intentionally contains separators, local
         # gradients and a true background. Comparing distant RGB pixels
         # to one another was a FALSE test inherited from the rejected art.
@@ -349,7 +353,7 @@ def verify(origin: Path, anim: Path) -> None:
         verify_static_pixels_with_error_injection,
     )
     verify_static_pixels_with_error_injection(original, rendered)
-    assert len(DYNAMIC_WALLPAPER_REGIONS) == 14
+    assert len(DYNAMIC_WALLPAPER_REGIONS) == 16
     # Counter's housing, water waves, PVC, pressure chrome and pump PAC
     # remain EXACTLY as approved. Only the live numerals are erased.
     for protected in ((714,308),(723,309),(723,320),(80,250),
@@ -365,6 +369,24 @@ def verify(origin: Path, anim: Path) -> None:
         assert ImageChops.difference(
             rendered.crop(rect),original.crop(rect)).getbbox(), (
             "Baked sample text not erased",name)
+    # Protect the real bright duck despite its partial overlap with the
+    # water-temperature patch. Never replace it with a lower-resolution
+    # hand-painted duck or a rectangular tile.
+    duck_count=0
+    for yy in range(73,139):
+        for xx in range(439,521):
+            r,g,b=original.getpixel((xx,yy))
+            if r>135 and g>75 and r-b>80 and g-b>35:
+                assert rendered.getpixel((xx,yy))==(r,g,b), (
+                    "Approved duck changed during water-temperature removal",xx,yy)
+                duck_count+=1
+    assert duck_count>250
+    # White decorative waves under water temperature must be gone.
+    from PIL import ImageChops
+    assert ImageChops.difference(
+        rendered.crop((362,163,463,189)),
+        original.crop((362,163,463,189))).getbbox(), (
+            "Water temperature still has the old decorative white waves")
     print("PASS: fixed approved-left scene pixel-identical; only dynamic "
           "text, narrow needles and spot may change")
 
