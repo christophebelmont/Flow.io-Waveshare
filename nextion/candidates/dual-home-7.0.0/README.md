@@ -1,3 +1,7 @@
+## 2026-12-04 — pH LCD sample-dash cleanup (TEST ONLY)
+
+Only 268 source pixels inside a 49x7 rectangle (170,170)-(219,177) of the dark pH LCD were cleaned. The two baked white sample underscores below the live pH value are removed. A native NXWright screenshot verifies 7.20 with no residual dashes, while preserving the luminous bevel and the 700 ORP dial and its dynamic needle. Independently compiled and verified 5-inch and 7-inch TFT test candidates. Green workflows 47406879035 and 47406879034 from source e58652fe0fedeb9f13b6525f0574cf17f305e088. No change to Origin, dev or production OTA. Firmware remains 7.0.0: force TFT update for physical test. Verify hashes in ACTIVE.json and TEST_PROMOTION_PH_LCD_20261204.json.
+
 ## 2026-12-04 — native ORP axis and needle cleanup (TEST ONLY)
 
 Fixed original angled red shaft and white hub residues inside a 37x44 local ORP underlay rectangle. The 700 scale, ORP caption, dial colors and all other wallpaper pixels are preserved. Native Nextion renders a single moving red needle and symmetric concentric hub at (620,116). Both alternate readings visually tested with real NXWright screenshots. Green jobs 47404835399 and 47404835421 from source 5e89f080c5e6f2aa97c0ab5ba3407692a554d486. HMI and both model-specific 5in / 7in TFTs published as physical TEST candidates only. Origin, dev and production OTA remain unchanged. Version is still 7.0.0; force TFT update for hardware test. SHA-256 pinned in ACTIVE.json and TEST_PROMOTION_ORP_AXIS_20261204.json.
