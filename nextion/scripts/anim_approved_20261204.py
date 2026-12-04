@@ -79,7 +79,7 @@ def alarm_tile(reference: Image.Image, active: bool) -> Image.Image:
     if not active:
         return tile
     px=tile.load()
-    for y in range(7,62):
+    for y in range(8,62):
         for x in range(10,78):
             r,g,b=px[x,y]
             hue,sat,v=colorsys.rgb_to_hsv(r/255,g/255,b/255)

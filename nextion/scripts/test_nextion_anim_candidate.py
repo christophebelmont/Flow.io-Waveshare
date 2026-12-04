@@ -236,14 +236,17 @@ def verify(origin: Path, anim: Path) -> None:
                 if not (10<=xx<78 and 8<=yy<62):
                     assert gp[xx,yy]==rp[xx,yy], (
                         "Alert state changed surrounding label or blue border",xx,yy)
-        # Both ON-state footer tiles must replace the baked OFF caption.
-        # The green ON glyph is inside the unchanged blue border only.
-        for left,width in ((0,197),(197,184)):
-            tile=pixels.crop((left,296,left+width,362))
-            status=tile.crop((width-55,7,width-7,25))
-            assert sum(g>r*1.35 and g>b*1.13 and g>110
-                       for r,g,b in rgb_pixels(status)) > 8, (
-                           "Active footer still displays OFF rather than ON",left)
+        # The approved-left footer has NO ON/OFF corner text. Live state is
+        # only shown by the 3D spotlight and robot animation.
+        with Image.open(anim / "pictures" / (anim_app["pictures"][-2]+".png")) as bg:
+            backing=bg.convert("RGB")
+            for left,width,source_x in ((0,197,16),(197,184,405)):
+                on=pixels.crop((left,296,left+width,362))
+                status=on.crop((width-55,7,width-7,25))
+                approved=backing.crop((source_x+width-55,389,
+                                       source_x+width-7,407))
+                assert status.tobytes()==approved.tobytes(), (
+                    "Unapproved status caption added to source-blue button",left)
         # Robot ON never switches its button border to green.
         robot_on=pixels.crop((197,296,381,362))
         with Image.open(anim / "pictures" / (anim_app["pictures"][-2]+".png")) as bg:
@@ -437,15 +440,15 @@ def verify(origin: Path, anim: Path) -> None:
         assert (obj["xcen"], obj["ycen"]) == (1, 1)
         assert obj["sta"] == 3 and obj["font"] == "SegoeUI_16"
     assert (components["tWifiState"]["x"], components["tWifiState"]["y"],
-            components["tWifiState"]["w"], components["tWifiState"]["h"]) == (569, 0, 40, 40)
-    assert "xpic 569,0,40,40,sys1,502," in candidate_events["bUpdateBt.down"]
+            components["tWifiState"]["w"], components["tWifiState"]["h"]) == (589, 0, 40, 40)
+    assert "xpic 589,0,40,40,sys1,502," in candidate_events["bUpdateBt.down"]
     # Pixel-accurate background transparency: every RSSI state begins with
     # native wallpaper color, not a black sprite rectangle.
     with Image.open(atlas_path) as wifi_atlas:
         with Image.open(anim / "pictures" / (anim_app["pictures"][-2]+".png")) as actual_bg:
             for n in range(5):
                 tile = wifi_atlas.convert("RGB").crop((n*40,502,n*40+40,542))
-                assert tile.getpixel((0,0)) == actual_bg.convert("RGB").getpixel((569,0))
+                assert tile.getpixel((0,0)) == actual_bg.convert("RGB").getpixel((589,0))
     for field in ("tTime","tDate","tAirTemp"):
         assert components[field]["sta"] == 3
         assert (components[field]["xcen"],components[field]["ycen"]) == (1,1)
@@ -465,7 +468,7 @@ def verify(origin: Path, anim: Path) -> None:
         "tAnRPM": (395, 325, 470, 349),
         "tAnFlow": (395, 349, 470, 370),
         "tAnPACsp": (535, 339, 640, 369),
-        "tAnIdx": (666, 252, 780, 284),
+        "tAnIdx": (666, 239, 780, 268),
         "tAnPressure": (34, 277, 126, 308),
         "tpH": (145, 149, 240, 182),
         "tORP": (572, 150, 664, 182),
@@ -487,14 +490,21 @@ def verify(origin: Path, anim: Path) -> None:
     # Hide the stray original to prevent it bleeding over the pool rim.
     assert "vis t2,0" in candidate_events["pageHome.load"]
     assert "vis tORP,0" not in candidate_events["pageHome.load"]
-    # Confirm the bottom borders are restored even beneath live values.
+    # Approved-left PAC housing and original Filtration/Chauffage capsules:
+    # comparing these complete regions to the actual owner graphic forbids
+    # the rejected rectangular RPM/Consigne panels and resized PAC.
     with Image.open(anim / "pictures" / (anim_app["pictures"][-2] + ".png")) as bg:
-        assert bg.size == (800, 480)
-        for x in (347, 442, 542, 641):
-            red, green, blue = bg.convert("RGB").getpixel((x, 373))
-            assert green >= 140 and blue >= 160, (
-                x, "control-frame bottom border was erased by a text mask",
-                (red, green, blue))
+        wallpaper=bg.convert("RGB")
+        from PIL import ImageChops
+        with Image.open(Path(__file__).resolve().parents[2] /
+                        "nextion/skins/anim-approved-20261204.avif") as approved:
+            original=approved.convert("RGB")
+        assert wallpaper.size == original.size == (800,480)
+        for preserved in ((488,213,633,317),(329,320,648,374),
+                          (596,380,790,449)):
+            assert ImageChops.difference(
+                wallpaper.crop(preserved),original.crop(preserved)).getbbox() is None, (
+                "Approved-left PAC, capsules or Settings dimensions were modified",preserved)
     # Four uniform power buttons, no redundant touchable LCD or entire
     # motor/pump tile. Read-only telemetry must never trigger equipment.
     for name in ("animFiltSw", "animChauffage"):
