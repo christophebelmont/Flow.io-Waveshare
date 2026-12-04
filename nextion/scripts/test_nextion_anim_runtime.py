@@ -134,7 +134,7 @@ def main() -> None:
             "globals.vaAnORpc.txt": "75",
             "globals.vaAnRPM.txt": "2460",
             "globals.vaAnFlow.txt": "12.4",
-            "globals.vaAnPACsp.txt": "28.0",
+            "globals.vaAnPACsp.txt": "28°",
             "globals.vaMonthText.txt": "Décembre",
         }
         for field, value in readings.items():
@@ -149,7 +149,7 @@ def main() -> None:
             "tAnIdx.txt": "012345678",
             "tAnPHLevel.txt": "85%", "tAnORLevel.txt": "75%",
             "tAnRPM.txt": "2460", "tAnFlow.txt": "12.4",
-            "tAnPACsp.txt": "28.0", "tDate.txt": "03 Décembre 2026",
+            "tAnPACsp.txt": "28°", "tDate.txt": "03 Décembre 2026",
             "tTime.txt": "16:34", "tAirTemp.txt": "-12.5°C",
         }
         current = sim.values(list(expected))
