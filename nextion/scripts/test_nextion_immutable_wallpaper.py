@@ -25,7 +25,7 @@ def main():
     assert approved.size==SIZE
     candidate=make_background(approved)
     verify_static_pixels_with_error_injection(approved, candidate)
-    assert len(DYNAMIC_WALLPAPER_REGIONS)==14
+    assert len(DYNAMIC_WALLPAPER_REGIONS)==16
     changed=[]
     for name, rect in DYNAMIC_WALLPAPER_REGIONS.items():
         area=ImageChops.difference(approved.crop(rect),candidate.crop(rect))
@@ -33,7 +33,8 @@ def main():
             changed.append(name)
     required={
         "live_time","live_date","live_outside_temperature",
-        "live_water_temperature","ph_needle","orp_needle",
+        "live_water_temperature","water_thermometer_shift",
+        "water_wave_removal","ph_needle","orp_needle",
         "pressure_needle","ph_value","orp_value","pressure_value",
         "water_meter_litres","ph_bottle_percentage",
         "orp_bottle_percentage","spot_off_frame",
@@ -51,8 +52,28 @@ def main():
                mutable[2]>=rect[2] and mutable[3]>=rect[3]:
                 raise AssertionError(f"Forbidden full equipment masking: {rect}")
     assert len(changed)>=12, ("Demo values were not extracted from wallpaper",changed)
+    # The approved rubber duck must retain every solid yellow pixel. The
+    # thermometer's bulb is 12px lower while the two white waves are absent.
+    a,c=approved.load(),candidate.load()
+    protected=0
+    for y in range(73,139):
+        for x in range(439,521):
+            r,g,b=a[x,y]
+            if r>135 and g>75 and r-b>80 and g-b>35:
+                assert a[x,y]==c[x,y], ("Original duck lost",x,y)
+                protected+=1
+    assert protected>250, "Insufficient protected rubber duck pixels"
+    assert ImageChops.difference(
+        approved.crop((309,94,353,171)),
+        candidate.crop((309,94,353,171))).getbbox(), (
+            "Approved original thermometer has not moved")
+    assert ImageChops.difference(
+        approved.crop((362,163,463,189)),
+        candidate.crop((362,163,463,189))).getbbox(), (
+            "White decorative water waves were not removed")
+    print("PASS: duck unchanged, original thermometer moved 12px, white waves removed")
     print("PASS: fixed approved Anime wallpaper preserves all stationary pixels")
-    print("PASS: only 14 explicit text/needle/light rectangles may change:",changed)
+    print("PASS: only 16 explicit text/needle/light rectangles may change:",changed)
 
 
 if __name__ == "__main__":
