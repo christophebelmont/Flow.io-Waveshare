@@ -201,6 +201,8 @@ def approved_pill_caption(reference: Image.Image, caption: str, enabled: bool,
     # row-wise interpolation outside the label's central 43 pixels.
     source=tile.copy()
     for yy in range(h):
+        if yy < 5:  # Preserve the physical cyan border of the approved pill.
+            continue
         c0=source.getpixel((4,yy))
         c1=source.getpixel((w-5,yy))
         for xx in range(5,w-5):
@@ -211,9 +213,9 @@ def approved_pill_caption(reference: Image.Image, caption: str, enabled: bool,
     text="ON" if enabled else "OFF"
     color=(75,255,110) if enabled else (239,246,255)
     shadow=(5,105,24) if enabled else (53,69,96)
-    d.text((w/2+1,h/2+1),text,font=load_font(17,bold=True),
+    d.text((w/2+1,15),text,font=load_font(17,bold=True),
            fill=shadow,anchor="mm")
-    d.text((w/2,h/2),text,font=load_font(17,bold=True),
+    d.text((w/2,14),text,font=load_font(17,bold=True),
            fill=color,anchor="mm")
     return tile
 

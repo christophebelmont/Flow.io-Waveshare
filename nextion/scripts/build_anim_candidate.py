@@ -88,9 +88,9 @@ POWER_SWITCHES = (("filtration", 338, 318, 1),
                   ("orp", 254, 270, 4),
                   ("pac", 589, 272, 2048))
 PILL_TEXT_ATLAS_X, PILL_TEXT_ATLAS_Y = 400, 296
-PILL_TEXT_SIZE = (64, 24)
-PILL_TEXT_BOXES = (("filtration", (365, 351, 64, 24)),
-                   ("pac", (534, 351, 64, 24)))
+PILL_TEXT_SIZE = (64, 32)
+PILL_TEXT_BOXES = (("filtration", (365, 345, 64, 32)),
+                   ("pac", (534, 345, 64, 32)))
 LIGHT_X, LIGHT_Y, LIGHT_W, LIGHT_H = 30, 388, 64, 54
 ROBOT_X, ROBOT_Y, ROBOT_W, ROBOT_H = 420, 390, 78, 54
 LIGHT_ATLAS_Y, ROBOT_ATLAS_Y, POWER_ATLAS_Y = 362, 416, 470
@@ -947,11 +947,11 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
         "    if(sys1==1)\n"
         "    {\n"
         f"      xpic 338,318,32,32,32,{POWER_ATLAS_Y},@pic({animation})\n"
-        f"      xpic 365,351,64,24,464,{PILL_TEXT_ATLAS_Y},@pic({animation})\n"
+        f"      xpic 365,345,64,32,464,{PILL_TEXT_ATLAS_Y},@pic({animation})\n"
         "    }else\n"
         "    {\n"
         f"      xpic 338,318,32,32,0,{POWER_ATLAS_Y},@pic({animation})\n"
-        f"      xpic 365,351,64,24,400,{PILL_TEXT_ATLAS_Y},@pic({animation})\n"
+        f"      xpic 365,345,64,32,400,{PILL_TEXT_ATLAS_Y},@pic({animation})\n"
         "    }\n"
     )
     s = s.replace(marker, marker + needle_off + motor_state, 1)
@@ -1010,11 +1010,11 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
         "    if(sys1==1)\n"
         "    {\n"
         f"      xpic 589,272,32,32,224,{POWER_ATLAS_Y},@pic({animation})\n"
-        f"      xpic 534,351,64,24,592,{PILL_TEXT_ATLAS_Y},@pic({animation})\n"
+        f"      xpic 534,345,64,32,592,{PILL_TEXT_ATLAS_Y},@pic({animation})\n"
         "    }else\n"
         "    {\n"
         f"      xpic 589,272,32,32,192,{POWER_ATLAS_Y},@pic({animation})\n"
-        f"      xpic 534,351,64,24,528,{PILL_TEXT_ATLAS_Y},@pic({animation})\n"
+        f"      xpic 534,345,64,32,528,{PILL_TEXT_ATLAS_Y},@pic({animation})\n"
         f"      xpic {PAC_FAN_X},{PAC_FAN_Y},{PAC_FAN_SIZE},{PAC_FAN_SIZE},0,{PAC_FAN_ATLAS_Y},@pic({animation})\n"
         "      vaFanFrmAn.val=0\n"
         "    }\n"

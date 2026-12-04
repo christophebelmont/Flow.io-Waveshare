@@ -150,9 +150,9 @@ def verify(origin: Path, anim: Path) -> None:
     for old in ("cirs 315,348,7,", "cirs 511,348,7,",
                 "xpic 440,275,32,32,", "xpic 608,275,32,32,"):
         assert old not in state, ("Obsolete power graphics distort approved layout",old)
-    for x,y,width,offset in ((365,351,64,400),(534,351,64,528)):
+    for x,y,width,offset in ((365,345,64,400),(534,345,64,528)):
         for delta in (0,64):
-            assert f"xpic {x},{y},{width},24,{offset+delta},296," in state
+            assert f"xpic {x},{y},{width},32,{offset+delta},296," in state
     assert "globals.vaStates.val/2048" in state
     assert "tmAnimFan.en=sys1" in candidate_events["bUpdateBt.down"]
     assert "tmAnimFan.timer" in candidate_events
