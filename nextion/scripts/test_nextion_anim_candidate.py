@@ -356,7 +356,7 @@ def verify(origin: Path, anim: Path) -> None:
         verify_static_pixels_with_error_injection,
     )
     verify_static_pixels_with_error_injection(original, rendered)
-    assert len(DYNAMIC_WALLPAPER_REGIONS) == 21
+    assert len(DYNAMIC_WALLPAPER_REGIONS) == 22
     # Owner approved the new pH/ORP arc pigments and rounded geometry.
     # Never run the OLD pigment-fixing algorithm over that immutable image.
     assert rendered.crop((120,58,168,117)).tobytes() == (
