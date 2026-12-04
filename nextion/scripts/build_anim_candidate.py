@@ -21,6 +21,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 from font_compat import load_font
 from anim_reference_patches import assert_stationary_artwork_preserved
 from anim_water_clean import clean_temperature_water
+from anim_header_live import prepare_live_header
 from anim_ph_thresholds import correct_ph_arc
 from anim_approved_20261204 import (spotlight, alarm_tile, blue_robot_on,
                                     original_control_switch, approved_pill_caption, hoses)
@@ -28,7 +29,7 @@ from anim_approved_20261204 import (spotlight, alarm_tile, blue_robot_on,
 ROOT = Path(__file__).resolve().parents[2]
 MASTER = ROOT / "nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.HMI"
 ARTWORK = ROOT / "nextion/skins/anim-approved-20261204.png"
-FLOWIO_WAVE = ROOT / "nextion/skins/anim-flowio-wave-54.png"
+FLOWIO_WAVE = ROOT / "nextion/skins/anim-flowio-wave-real-55x24.png"
 WIFI_X, WIFI_Y, WIFI_ATLAS_Y = 589, 0, 502
 THERMOMETER_DY = 15
 NAVY = (4, 18, 37)
@@ -280,9 +281,7 @@ def make_background(reference: Image.Image) -> Image.Image:
 
     # Header typography stays inside its ORIGINAL cyan separators (x214/355/
     # 568/635/697). Sample time/date/outside temperature are native fields.
-    erase_text((248,7,341,29),239,344)
-    erase_text((371,7,550,30),365,558)
-    erase_text((706,8,792,31),700,794)
+    prepare_live_header(bg,source,FLOWIO_WAVE)
 
     # Do NOT redraw the basin or duck. Only the baked 23.9°C and the white
     # waves are removed. A clean water-only patch also erases the ORIGINAL
@@ -491,7 +490,14 @@ def make_atlas(reference: Image.Image, wallpaper: Image.Image,
     clean = wallpaper.crop((WIFI_X,WIFI_Y,WIFI_X+40,WIFI_Y+40)).convert("RGBA")
     for level in range(5):
         tile = clean.copy()
-        tile.alpha_composite(icons.crop((level*40,0,level*40+40,40)))
+        glyph=icons.crop((level*40,0,level*40+40,40))
+        # Erase the stale opaque source Wi-Fi background: keep only pixels
+        # of the live RSSI glyph, composited over the CLEAN owner header.
+        red=glyph.getchannel("R")
+        from PIL import ImageChops
+        glyph_mask=red.point(lambda v:min(255,max(0,(v-24)*2)))
+        glyph.putalpha(ImageChops.multiply(glyph.getchannel("A"),glyph_mask))
+        tile.alpha_composite(glyph)
         atlas.paste(tile.convert("RGB"),(level*40,WIFI_ATLAS_Y))
     # Exactly TWO images in the native picture bank, each composited onto
     # the real wallpaper to avoid any opaque rectangular tile artifact.
@@ -524,10 +530,11 @@ def replace_geometry(path: Path, picture: str) -> None:
     header = re.sub(r'(?m)^pic = "picture-\d+"$', f'pic = "{picture}"',
                     header, count=1)
     boxes = {
-        "tTime": (245, 7, 107, 30),
-        "tDate": (363, 7, 190, 30),
+        # Center actual Nextion values between the original neon dividers.
+        "tTime": (217, 7, 136, 30),
+        "tDate": (357, 7, 208, 30),
         "tWifiState": (WIFI_X, WIFI_Y, 40, 40),
-        "tAirTemp": (690, 7, 105, 30),
+        "tAirTemp": (699, 7, 95, 30),
         "tWaterTemp": (350, 115, 153, 55),
         "t1": (646, 6, 40, 40),
         "tpH": (147, 151, 90, 29),

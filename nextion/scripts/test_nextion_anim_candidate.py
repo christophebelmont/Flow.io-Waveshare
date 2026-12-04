@@ -309,7 +309,11 @@ def verify(origin: Path, anim: Path) -> None:
         with Image.open(Path(__file__).resolve().parents[2] /
                         "nextion/skins/anim-approved-20261204.png") as ref:
             original = ref.convert("RGB")
-        assert rendered.crop((20,5,80,34)).tobytes() == original.crop((20,5,80,34)).tobytes(), "Approved Flow.io logo changed"
+        from anim_header_live import verify_live_header_only
+        from build_anim_candidate import FLOWIO_WAVE
+        verify_live_header_only(original,rendered,FLOWIO_WAVE)
+        assert rendered.crop((20,6,79,32)).tobytes() != original.crop((20,6,79,32)).tobytes(), (
+            "Owner-supplied real three-wave logo not installed")
         # The user's final request: shift only the SAME original thermometer
         # 12px DOWN so its bulb aligns with the temperature glyph baseline.
         assert rendered.crop((314,97,348,168)).tobytes() != (
@@ -320,7 +324,7 @@ def verify(origin: Path, anim: Path) -> None:
         # to one another was a FALSE test inherited from the rejected art.
         # Instead require exact approved pixels in all untouched areas.
         from PIL import ImageChops
-        for protected in ((0,0,209,38),(209,1,218,36),
+        for protected in ((0,0,19,38),(80,1,209,36),(209,1,218,36),
                           (345,1,355,36),(558,1,569,36),
                           (697,1,705,36)):
             assert ImageChops.difference(
@@ -354,7 +358,7 @@ def verify(origin: Path, anim: Path) -> None:
         verify_static_pixels_with_error_injection,
     )
     verify_static_pixels_with_error_injection(original, rendered)
-    assert len(DYNAMIC_WALLPAPER_REGIONS) == 17
+    assert len(DYNAMIC_WALLPAPER_REGIONS) == 19
     from anim_ph_thresholds import correct_ph_arc, check_ph_only
     isolated=original.copy()
     correct_ph_arc(original, isolated)
@@ -436,7 +440,9 @@ def verify(origin: Path, anim: Path) -> None:
     assert components["tAnWaterShadow"]["pco"]=="#002042"
     assert "xpic 347,112,159,61,347,112," in candidate_events["bUpdateGauge.down"]
     assert "xpic 582,152,48,25,582,152," in candidate_events["bUpdateGauge.down"]
-    assert (components["tDate"]["x"],components["tDate"]["w"]) == (363,190)
+    assert (components["tTime"]["x"],components["tTime"]["w"]) == (217,136)
+    assert (components["tDate"]["x"],components["tDate"]["w"]) == (357,208)
+    assert (components["tAirTemp"]["x"],components["tAirTemp"]["w"]) == (699,95)
     assert "covx rtc0,vaBuildDatTime.txt,4,0" in candidate_events["bDateTime.down"]
 
     for name in ("tAnPHUnit", "tAnORUnit"):

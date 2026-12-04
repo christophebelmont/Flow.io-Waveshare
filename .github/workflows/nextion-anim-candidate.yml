@@ -15,6 +15,8 @@ on:
       - "nextion/scripts/anim_approved_20261204.py"
       - "nextion/scripts/anim_visual_fixes.py"
       - "nextion/scripts/anim_reference_patches.py"
+      - "nextion/scripts/anim_header_live.py"
+      - "nextion/skins/anim-flowio-wave-real-55x24.png"
       - "nextion/scripts/anim_water_clean.py"
       - "nextion/scripts/anim_ph_thresholds.py"
       - "nextion/skins/anim-approved-20261204.png"

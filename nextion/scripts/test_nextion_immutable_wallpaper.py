@@ -26,7 +26,10 @@ def main():
     assert approved.size==SIZE
     candidate=make_background(approved)
     verify_static_pixels_with_error_injection(approved, candidate)
-    assert len(DYNAMIC_WALLPAPER_REGIONS)==17
+    assert len(DYNAMIC_WALLPAPER_REGIONS)==19
+    from anim_header_live import verify_live_header_only
+    from build_anim_candidate import FLOWIO_WAVE
+    verify_live_header_only(approved,candidate,FLOWIO_WAVE)
     ph_only = approved.copy()
     count = correct_ph_arc(approved, ph_only)
     check_ph_only(approved, ph_only)
@@ -37,7 +40,8 @@ def main():
         if area.getbbox():
             changed.append(name)
     required={
-        "live_time","live_date","live_outside_temperature",
+        "approved_real_wave_logo","live_time","live_date",
+        "live_outside_temperature","wifi_sample_cleanup",
         "live_water_temperature","water_thermometer_shift",
         "water_wave_removal","ph_needle","ph_pigment_6_9_to_7_0","orp_needle",
         "pressure_needle","ph_value","orp_value","pressure_value",
@@ -84,7 +88,7 @@ def main():
             "White decorative water waves were not removed")
     print("PASS: duck unchanged, original thermometer moved 12px, white waves removed")
     print("PASS: fixed approved Anime wallpaper preserves all stationary pixels")
-    print("PASS: only 17 explicit text/needle/light/ph-arc rectangles may change:",changed)
+    print("PASS: only 19 explicitly bounded rectangles may change:",changed)
 
 
 if __name__ == "__main__":

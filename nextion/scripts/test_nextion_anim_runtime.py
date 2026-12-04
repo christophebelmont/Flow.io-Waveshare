@@ -256,8 +256,8 @@ def main() -> None:
             stamp = "03 " + month + " 2026"
             glyphs = native_date.characters_of(stamp.encode("iso-8859-15"))
             assert not native_date.lacking(stamp.encode("iso-8859-15")), month
-            assert sum(g.advance for g in glyphs) < 190, (
-                "date and year cannot fit into the 190px header field", month)
+            assert sum(g.advance for g in glyphs) < 208, (
+                "date and year cannot fit into the 208px centered header field", month)
             sim.send(f'globals.vaMonthText.txt="{month}"')
             sim.send("click bDateTime,1")
             assert sim.values(["tDate.txt"])["tDate.txt"] == stamp
@@ -275,7 +275,7 @@ def main() -> None:
         assert by_name["tDate"]["font"] == "AnimFrench20"
         # This sample must be visible after nxwright executed the date builder.
         assert pixels_changed(captures["10-synthetic-data-december"],
-                              captures["12-accent-february"], (363,7,553,37)) > 50
+                              captures["12-accent-february"], (357,7,565,37)) > 50
         report["header_year_and_font"] = True
 
         # Alarm state is independent of every equipment bit, and must visibly

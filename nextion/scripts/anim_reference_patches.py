@@ -15,9 +15,11 @@ SIZE = (800, 480)
 # Do NOT include entire instruments, PAC, motor, bottles or footer buttons:
 # their stationary geometry is protected by the pixel comparison.
 DYNAMIC_WALLPAPER_REGIONS = {
-    "live_time": (248, 7, 341, 29),
-    "live_date": (371, 7, 550, 30),
-    "live_outside_temperature": (706, 8, 792, 31),
+    "approved_real_wave_logo": (20, 6, 79, 32),
+    "live_time": (248, 5, 341, 31),
+    "live_date": (371, 5, 550, 31),
+    "live_outside_temperature": (706, 5, 792, 31),
+    "wifi_sample_cleanup": (589, 5, 629, 33),
     "live_water_temperature": (347, 113, 502, 169),
     "water_thermometer_shift": (309, 94, 353, 171),
     "water_wave_removal": (362, 163, 463, 189),
