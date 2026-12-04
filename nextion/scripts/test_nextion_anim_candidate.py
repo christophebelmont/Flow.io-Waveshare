@@ -205,7 +205,7 @@ def verify(origin: Path, anim: Path) -> None:
     assert "tmAnimFan.en=0" in candidate_events["pageHome.load"]
     assert "vaFanFrmAn.val=0" in candidate_events["pageHome.load"]
     print("PASS: PAC fan true centred rotor, full blade tips, static grille and hub, conditional animation")
-    # State-specific native footer artwork: green border ON, blue OFF.
+    # The footer border remains the same BLUE in ON/OFF, including robot.
     live = candidate_events["bUpdateBt.down"]
     for onscreen, width, atlas_x in ((16, 197, 0), (405, 184, 197)):
         assert f"xpic {onscreen},382,{width},66,{atlas_x},296," in live
@@ -217,14 +217,29 @@ def verify(origin: Path, anim: Path) -> None:
         green_alarm = pixels.crop((0, 230, 180, 296))
         red_alarm = pixels.crop((180, 230, 360, 296))
         assert green_alarm.tobytes() != red_alarm.tobytes()
-        assert sum(g > 150 and g > r * 1.4 for r,g,b in rgb_pixels(green_alarm)) > 300
-        assert sum(r > 140 and r > g * 1.4 for r,g,b in rgb_pixels(red_alarm)) > 300
-        for x, w in ((0, 197), (197, 184)):
-            tile = pixels.crop((x,296,x+w,362))
-            assert sum(g > 180 and g > r * 1.4 for r,g,b in rgb_pixels(tile)) > 100
+        # The ONLY color changing in Alertes is its existing triangle.
+        # The blue frame, label and button dimensions remain identical.
+        gc=green_alarm.crop((10,8,78,62))
+        rc=red_alarm.crop((10,8,78,62))
+        assert sum(g>r*1.4 and g>b*1.1 and g>95
+                   for r,g,b in rgb_pixels(gc)) > 45
+        assert sum(r>g*1.4 and r>b*1.15 and r>95
+                   for r,g,b in rgb_pixels(rc)) > 45
+        gp,rp=green_alarm.load(),red_alarm.load()
+        for yy in range(66):
+            for xx in range(180):
+                if not (10<=xx<78 and 8<=yy<62):
+                    assert gp[xx,yy]==rp[xx,yy], (
+                        "Alert state changed surrounding label or blue border",xx,yy)
+        # Robot ON never switches its button border to green.
+        robot_on=pixels.crop((197,296,381,362))
+        with Image.open(anim / "pictures" / (anim_app["pictures"][-2]+".png")) as bg:
+            robot_off=bg.convert("RGB").crop((405,382,589,448))
+        for xx,yy in ((2,30),(10,4),(180,30),(30,62),(160,62)):
+            assert robot_on.getpixel((xx,yy)) == robot_off.getpixel((xx,yy)), (
+                "Robot ON redrew the blue footer border",xx,yy)
 
-    # Alarm footer must draw a fully colored live-state tile, not retain
-    # the permanently red alert button from the artist's static wallpaper.
+    # Alarm redraw selects only red/green warning triangle from actual state.
     alarm_event = candidate_events["bUpdateBt.down"]
     assert 'sys0=globals.vaAlarms.val' in alarm_event
     assert 'sys0!=vaAnAlarmPrev.val' in alarm_event
@@ -437,7 +452,7 @@ def verify(origin: Path, anim: Path) -> None:
         "tAnRPM": (395, 325, 470, 349),
         "tAnFlow": (395, 349, 470, 370),
         "tAnPACsp": (535, 339, 640, 369),
-        "tAnIdx": (688, 265, 758, 291),
+        "tAnIdx": (678, 258, 780, 292),
         "tAnPressure": (34, 277, 126, 308),
         "tpH": (145, 149, 240, 182),
         "tORP": (572, 150, 664, 182),
@@ -624,12 +639,15 @@ def verify(origin: Path, anim: Path) -> None:
         assert "sys0+=368" in dose_event
         assert "sys0+=1" not in dose_event
         assert dose_event.count("sys0=vaDoseFrmAn.val") == 2
-        # The spotlight is OFF/dark in frame 0, and a distinct cyan/white
-        # pool LED with three rays when ON; no flickering background/frame.
+        # OFF spot is steel and dark; ON lens emits a clearly bright warm light.
         off_led=atlas.crop((0,362,64,416))
         on_led=atlas.crop((64,362,128,416))
-        assert off_led.tobytes() != on_led.tobytes()
-        assert sum(b>g and g>r*1.5 and b>150 for r,g,b in rgb_pixels(on_led)) > 30
+        assert off_led.tobytes()!=on_led.tobytes()
+        warm=lambda tile:sum(r>190 and g>170 and b>100 and r>=b
+                             for r,g,b in rgb_pixels(tile))
+        assert warm(on_led)>warm(off_led)+50, (
+            "Spot ON has no bright white lens or contrasting rays")
+
         print("PASS: original robot artwork dances; centred mini-dosers; "
               "pool LED ON/OFF distinct; filtration 140->50ms")
         dark=atlas.crop((0,362,64,416))
@@ -668,6 +686,8 @@ def verify(origin: Path, anim: Path) -> None:
     index_obj = next(obj for obj in after if obj["name"] == "tAnIdx")
     assert index_obj["type"] == "text" and index_obj["txt"] == "--"
     assert index_obj["sta"] == 3 and index_obj["txt_maxl"] >= 20
+    assert (index_obj["w"],index_obj["h"]) == (94,24)
+    assert index_obj["xcen"] == 1, "The nine-digit display is not centered"
     assert "tAnM3" not in names
     gauge_event = candidate_events["bUpdateGauge.down"]
     assert "tAnIdx.txt=globals.vaAnIdx.txt" in gauge_event
@@ -822,7 +842,7 @@ def verify(origin: Path, anim: Path) -> None:
     print("PASS: Origin component IDs/order, original events, fonts, pages, native images")
     print("PASS: UART/UDP touch actions and separate filtration/mode controls")
     print("PASS: live Origin mode values Manuel / Auto / Hiver retained and visible on Anim")
-    print("PASS: water-counter index only, cumulative m3 removed; live filling valve")
+    print("PASS: native nine-digit water-counter field, unit L; confirmed filling valve")
     print("PASS: real-state four common power switches, passive LCDs, original robot dance and pool LED glow")
     print("PASS: strict text bounds, bottom borders and no extra ORP mV")
     print("PASS: Anim-only heater action uses existing safe HomeHeaterToggle 0x11")
