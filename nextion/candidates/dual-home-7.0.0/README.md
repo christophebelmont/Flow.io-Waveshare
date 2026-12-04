@@ -1,3 +1,9 @@
+## Physical test HMI and TFT — centered pH and ORP mini-doser animations
+
+Source commit 453b760d, native build 47353266023. Both mini-doser pivots now match their actual dark-blue chamber centres: pH (24,23), ORP (21,23), with a byte-identical approved-artwork idle frame. All eight rotor phases passed per-phase <=2px eccentricity and casing immutability tests. ACTIVE.json pins SHA-256 of all three rebuilt HMI/TFT files.
+
+TEST ONLY — physical display evaluation still pending; the approved pool artwork, Origin release, dev branch and production OTA manifest remain untouched. After pull: pio run -e nextion -t manifest and FORCE the TFT update, as version remains 7.0.0.
+
 ## Physical test HMI and TFT candidate, owner Flow.io wave logo and centered header
 
 Validated source commit d182f7f9, native build 47351412941. This candidate replaces only the Wave icon with the actual user-supplied logo, removes Wi-Fi and outdoor-temperature ghost pixels, and centers time/date/outdoor temperature in their original neon header frames. ACTIVE.json pins all three model-specific binary hashes.
