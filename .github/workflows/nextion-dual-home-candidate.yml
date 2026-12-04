@@ -116,7 +116,7 @@ jobs:
       - name: Create genuine native-vs-approved visual review (never auto-approve)
         run: |
           set -euo pipefail
-          python nextion/scripts/visual_reference_gate.py review \
+          .pio/nextion-nxwright-venv/bin/python nextion/scripts/visual_reference_gate.py review \
             --native .pio/dual-home-candidate/runtime-previews/10-synthetic-data-december.png \
             --out .pio/dual-home-candidate/review-assets
 

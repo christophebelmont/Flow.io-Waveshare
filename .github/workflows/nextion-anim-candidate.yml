@@ -118,7 +118,7 @@ jobs:
       - name: Generate native-vs-approved preview (manual review required)
         run: |
           set -euo pipefail
-          python nextion/scripts/visual_reference_gate.py review \
+          .pio/nextion-nxwright-venv/bin/python nextion/scripts/visual_reference_gate.py review \
             --native .pio/anim-candidate/previews/NX8048P050_011-pageHome.png \
             --out .pio/anim-candidate/review-assets
 
