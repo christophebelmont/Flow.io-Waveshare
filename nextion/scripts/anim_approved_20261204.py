@@ -18,54 +18,50 @@ def _blend(a: tuple[int, int, int], b: tuple[int, int, int], t: float):
 
 
 def spotlight(reference: Image.Image, phase: int, box: tuple[int, int, int, int]) -> Image.Image:
-    """64x54 brushed-aluminium recessed pool spot. OFF has NO emitted light.
+    """Preserve the EXACT owner-approved 3D metal spot for ON.
 
-    The light itself changes but the enclosing bottom button always keeps the
-    original blue rim. Five tiles = OFF and four subtle ON pulses.
+    The reference LEFT wallpaper already contains the approved high-detail
+    recessed steel spotlight, its warm gold lens and the light rays. We must
+    NEVER redraw it as a different generic ring. The OFF bitmap only darkens
+    the lens and eliminates the beams; the steel bezel stays untouched.
     """
     if phase not in range(5):
         raise ValueError(f"Unknown spot phase {phase}")
     x0,y0,w,h=box
     source=reference.convert("RGB")
-    tile=source.crop((x0,y0,x0+w,y0+h))
-    tp=tile.load()
-    # Remove the obsolete icon using actual pixels of the same footer.
-    # Do not touch the text region or the blue outer button border.
-    for y in range(h):
-        c0=source.getpixel((x0-3,y0+y))
-        c1=source.getpixel((x0+w+3,y0+y))
-        for x in range(w):
-            tp[x,y]=_blend(c0,c1,min(1,max(0,(x+3)/(w+5))))
-    tile=tile.convert("RGBA")
-    active=phase!=0
-    pulse=(0,0,9,15,7)[phase]
-    if active:
-        # Soft light spill belongs in the icon's sprite; no green box.
-        glow=Image.new("RGBA",(w,h),(0,0,0,0))
-        gd=ImageDraw.Draw(glow)
-        gd.ellipse((6,12,w-5,h-2),fill=(255,214,105,145+pulse))
-        gd.polygon(((22,33),(44,33),(61,53),(5,53)),fill=(255,224,153,100))
-        glow=glow.filter(ImageFilter.GaussianBlur(radius=6))
-        tile=Image.alpha_composite(tile,glow)
-    d=ImageDraw.Draw(tile)
-    d.ellipse((4,7,w-4,h-5),fill=(2,10,19,255))
-    d.ellipse((3,4,w-5,h-9),fill=(54,69,76,255),outline=(5,12,23,255),width=2)
-    d.arc((4,4,w-5,h-9),184,358,fill=(243,251,255,255),width=4)
-    d.arc((6,6,w-7,h-11),2,178,fill=(113,126,133,255),width=4)
-    d.ellipse((10,10,w-11,h-15),fill=(3,14,25,255),
-              outline=(184,198,205,255),width=2)
-    if active:
-        d.ellipse((13,13,w-14,h-18),fill=(255,242,190,255),
-                  outline=(255,255,245,255),width=2)
-        d.arc((12,12,w-13,h-17),180,352,fill=(255,255,255,255),width=3)
-    else:
-        d.ellipse((13,13,w-14,h-18),fill=(27,38,47,255),
-                  outline=(89,108,116,255),width=2)
-        # Recessed, unlit LED elements, not a dim yellow ON lamp.
-        for xx in range(19,47,7):
-            for yy in (20,27,34):
-                d.ellipse((xx,yy,xx+2,yy+2),fill=(70,78,79,255))
-    return tile.convert("RGB")
+    if w!=64 or h!=54:
+        raise ValueError("Approved spotlight must retain its 64x54 tile")
+    pic=source.crop((x0,y0,x0+w,y0+h))
+    if phase==1:
+        return pic  # exact, pixel-for-pixel owner-approved ON rendering
+    px=pic.load()
+    if phase==0:
+        # Draw on the SAME approved metal casing. Only remove the light beams
+        # and luminous central glass, not the casing or the button background.
+        for yy in range(35,h):
+            l=source.getpixel((x0+2,y0+yy))
+            r=source.getpixel((x0+w+2,y0+yy))
+            for xx in range(6,w-5):
+                blend=(xx-6)/max(1,w-11)
+                navy=_blend(l,r,blend)
+                # Fully replace the colored emission; retain soft original
+                # edge reflections at the outside of the circular aperture.
+                fade=min(1.,(xx-5)/4.,(w-5-xx)/4.,(yy-34)/4.)
+                px[xx,yy]=_blend(px[xx,yy],navy,fade)
+        d=ImageDraw.Draw(pic)
+        d.ellipse((10,15,54,38),fill=(43,55,67),outline=(125,139,145),width=2)
+        d.ellipse((14,18,50,35),fill=(18,30,40),outline=(80,99,113),width=1)
+        d.arc((15,18,48,34),192,346,fill=(122,144,157),width=2)
+        return pic
+    # The three ON animation phases use the IDENTICAL approved steel ring
+    # with a very small warm pulse, but no rebuilt geometry or square patch.
+    delta={2:5,3:11,4:4}[phase]
+    for yy in range(17,h):
+        for xx in range(7,w-7):
+            r,g,b=px[xx,yy]
+            if r>115 and g>100 and b<g*.96 and r>=g*.90:
+                px[xx,yy]=(min(255,r+delta),min(255,g+delta//2),b)
+    return pic
 
 
 def alarm_tile(reference: Image.Image, active: bool) -> Image.Image:
