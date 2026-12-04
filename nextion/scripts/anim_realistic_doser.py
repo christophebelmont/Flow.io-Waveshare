@@ -83,6 +83,15 @@ def draw_rotor_phase(reference: Image.Image, realistic: Image.Image,
     stationary_mask = Image.new("L", SPRITE_SIZE, 0)
     ImageDraw.Draw(stationary_mask).ellipse((13, 13, 25, 25), fill=255)
     stationary_mask = stationary_mask.filter(ImageFilter.GaussianBlur(radius=.35))
-    bearing.putalpha(ImageChops.multiply(bearing.getchannel("A"), stationary_mask))
+    bearing_alpha = ImageChops.multiply(bearing.getchannel("A"), stationary_mask)
+    # Force fully opaque centre pixels, otherwise source antialias alpha
+    # (247..254) blends in a changing rotated blade beneath the metal hub.
+    # This caused 1px hub jitter which the real native 8-frame gate caught.
+    alpha_pixels = bearing_alpha.load()
+    for y in range(16, 23):
+        for x in range(16, 23):
+            if math.hypot(x - 19, y - 19) <= 3.2:
+                alpha_pixels[x, y] = 255
+    bearing.putalpha(bearing_alpha)
     base.alpha_composite(bearing, (cx - 19, cy - 19))
     return base.convert("RGB")
