@@ -25,7 +25,7 @@ DYNAMIC_WALLPAPER_REGIONS = {
     "ph_pigment_6_9_to_7_0": (120, 58, 168, 117),
     "orp_needle": (598, 76, 633, 116),
     "pressure_needle": (77, 216, 83, 248),
-    "ph_value": (154, 155, 228, 175),
+    "ph_value": (154, 154, 228, 175),
     "orp_value": (575, 155, 628, 175),
     "pressure_value": (44, 283, 92, 303),
     "water_meter_litres": (673, 244, 760, 261),

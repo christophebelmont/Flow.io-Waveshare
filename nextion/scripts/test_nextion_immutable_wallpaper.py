@@ -57,6 +57,12 @@ def main():
                mutable[2]>=rect[2] and mutable[3]>=rect[3]:
                 raise AssertionError(f"Forbidden full equipment masking: {rect}")
     assert len(changed)>=12, ("Demo values were not extracted from wallpaper",changed)
+    # Anti-regression: the approved demonstration pH number starts at y154.
+    # Clearing only y155+ leaves three visible white ghost dashes above the
+    # actual live value. This one native row belongs solely to the LCD.
+    for x in range(165, 215):
+        rgb=candidate.getpixel((x,154))
+        assert min(rgb)<150, ("White ghost above live pH value",x,rgb)
     # The approved rubber duck must retain every solid yellow pixel. The
     # thermometer's bulb is 12px lower while the two white waves are absent.
     a,c=approved.load(),candidate.load()

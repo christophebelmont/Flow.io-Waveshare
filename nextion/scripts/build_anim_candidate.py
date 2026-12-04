@@ -369,7 +369,7 @@ def make_background(reference: Image.Image) -> Image.Image:
 
     # Only the lettering INSIDE native LCDs can change, never their luminous
     # borders. The original source itself owns all bezel dimensions.
-    erase_text((154,155,228,175),152,232)  # pH digital readout
+    erase_text((154,154,228,175),152,232)  # entire native pH sample, including stray top-row white pixels
     erase_text((575,155,628,175),572,633)  # ORP numerals; keep static "mV"
     # Erase the full FOUR-digit source sample while leaving the "bar" unit,
     # cyan cartouche and all ticks entirely in place. The former 82px cutoff
