@@ -27,7 +27,7 @@ DYNAMIC_WALLPAPER_REGIONS = {
     "ph_pigment_6_9_to_7_0": (120, 58, 168, 117),
     "orp_needle": (598, 76, 639, 126),  # full old shaft/hub halo; no dial title or ticks
     "pressure_needle": (76, 216, 85, 252),
-    "ph_value": (154, 154, 228, 175),
+    "ph_value": (154, 154, 228, 177)  # includes the approved 49x7 pH dash cleanup,
     "orp_value": (584, 153, 632, 175),
     "pressure_value": (44, 283, 92, 303),
     "water_meter_litres": (673, 244, 760, 261),
