@@ -379,7 +379,7 @@ def verify(origin: Path, anim: Path) -> None:
     from build_anim_candidate import restore_pool_water_without_value_panel
     import inspect
     assert "patch_w = patch_h = 8" not in inspect.getsource(restore_pool_water_without_value_panel)
-    ghost=sum(1 for c in rendered.crop((584,153,630,173)).getdata()
+    ghost=sum(1 for c in rendered.crop((584,153,630,173)).get_flattened_data()
               if min(c)>160)
     assert ghost<8,("ORP ghost characters remain under native text",ghost)
     # Protect the real bright duck despite its partial overlap with the
