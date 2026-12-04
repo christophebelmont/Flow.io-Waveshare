@@ -21,7 +21,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 from font_compat import load_font
 from anim_visual_fixes import clean_jars, meter, pressure
 from anim_approved_20261204 import (spotlight, alarm_tile, blue_robot_on,
-                                    power_icon, hoses)
+                                    original_control_switch, approved_pill_caption, hoses)
 
 ROOT = Path(__file__).resolve().parents[2]
 MASTER = ROOT / "nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.HMI"
@@ -75,17 +75,22 @@ FILTRATION_TIMER_MS = 50
 # The old 25px mask left the outer 8px of every blade stationary, visibly
 # tearing the fan. A 76px crop + a 33px rotor fits fully within the picture
 # and keeps the stationary metallic rim/casing outside the animated disk.
-PAC_FAN_X, PAC_FAN_Y, PAC_FAN_SIZE = 522, 229, 76
-PAC_FAN_CX, PAC_FAN_CY, PAC_FAN_RADIUS = 39, 39, 33
+PAC_FAN_X, PAC_FAN_Y, PAC_FAN_SIZE = 510, 227, 76
+PAC_FAN_CX, PAC_FAN_CY, PAC_FAN_RADIUS = 37, 37, 33
 PAC_FAN_ATLAS_Y = 152
 PAC_FAN_FRAMES = 8
 PAC_FAN_STEP_DEGREES = 15
 # Every equipment switch uses the SAME sprite dimensions and colors.
 POWER_SIZE = 32
-POWER_SWITCHES = (("filtration", 440, 275, 1),
-                  ("ph", 174, 277, 2),
-                  ("orp", 246, 277, 4),
-                  ("pac", 608, 275, 2048))
+# Real state overlays sit on the control surfaces in the owner-approved LEFT art.
+POWER_SWITCHES = (("filtration", 338, 318, 1),
+                  ("ph", 174, 270, 2),
+                  ("orp", 254, 270, 4),
+                  ("pac", 589, 272, 2048))
+PILL_TEXT_ATLAS_X, PILL_TEXT_ATLAS_Y = 400, 296
+PILL_TEXT_SIZE = (64, 24)
+PILL_TEXT_BOXES = (("filtration", (365, 351, 64, 24)),
+                   ("pac", (534, 351, 64, 24)))
 LIGHT_X, LIGHT_Y, LIGHT_W, LIGHT_H = 30, 388, 64, 54
 ROBOT_X, ROBOT_Y, ROBOT_W, ROBOT_H = 420, 390, 78, 54
 LIGHT_ATLAS_Y, ROBOT_ATLAS_Y, POWER_ATLAS_Y = 362, 416, 470
@@ -625,10 +630,19 @@ def make_atlas(reference: Image.Image, wallpaper: Image.Image,
     if on_robot_background is None:
         raise RuntimeError("Robot ON background not generated")
 
-    # The four power controls use ONE common GREEN square symbol when ON.
-    # OFF uses the same dimensions, with a dark lens and no red circle.
-    for active,x in ((False,0),(True,POWER_SIZE)):
-        atlas.paste(power_icon(active,POWER_SIZE),(x,POWER_ATLAS_Y))
+    # Each control owns its original approved graphic, with 2 confirmed-state
+    # tiles in row 470; no new visible control is superimposed elsewhere.
+    for i, (name, x, y, _bit) in enumerate(POWER_SWITCHES):
+        for active in (False, True):
+            tile=original_control_switch(wallpaper,name,active,x,y,POWER_SIZE)
+            atlas.paste(tile, ((2*i+int(active))*POWER_SIZE, POWER_ATLAS_Y))
+    # Filtration ON / Chauffage OFF on the source are EXAMPLE labels.
+    # Four small overlays make the visible labels reflect real runtime state.
+    for i,(name,rect) in enumerate(PILL_TEXT_BOXES):
+        for active in (False,True):
+            atlas.paste(approved_pill_caption(reference,name,active,rect),
+                        (PILL_TEXT_ATLAS_X+(i*2+int(active))*PILL_TEXT_SIZE[0],
+                         PILL_TEXT_ATLAS_Y))
     # OFF/ON stages use the exact same icon as the permanent wallpaper.
     for phase in range(5):
         atlas.paste(make_light_sprite(reference, phase),
@@ -809,11 +823,11 @@ def replace_geometry(path: Path, picture: str) -> None:
     # Only the four 32x32 power symbols are touchable; the passive LCDs
     # beneath PAC and filtration are never a redundant ON/OFF trigger.
     touch = [
-        ("animFiltration", (440, 275, 32, 32)),
+        ("animFiltration", (338, 318, 32, 32)),
         ("animValve", (VALVE_X,VALVE_Y,VALVE_W,VALVE_H)),
-        ("animPACpower", (608, 275, 32, 32)),
-        ("animPH", (174, 277, 32, 32)),
-        ("animTraitement", (246, 277, 32, 32)),
+        ("animPACpower", (589, 272, 32, 32)),
+        ("animPH", (174, 270, 32, 32)),
+        ("animTraitement", (254, 270, 32, 32)),
         ("animMode", (347, 168, 104, 29)),
         ("animEclairage", (16, 382, 197, 66)),
         ("animAlertes", (220, 382, 180, 66)),
@@ -903,8 +917,8 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
         f"  xpic 165,214,46,62,0,{DOSER_ATLAS_Y},@pic({animation})\n"
         f"  xpic 239,214,46,62,{DOSER_BANK_SIZE},{DOSER_ATLAS_Y},@pic({animation})\n"
         f"  xpic {PAC_FAN_X},{PAC_FAN_Y},{PAC_FAN_SIZE},{PAC_FAN_SIZE},0,{PAC_FAN_ATLAS_Y},@pic({animation})\n"
-        + "".join(f"  xpic {x},{y},32,32,0,{POWER_ATLAS_Y},@pic({animation})\n"
-                  for _, x, y, _ in POWER_SWITCHES)
+        + "".join(f"  xpic {x},{y},32,32,{i*2*POWER_SIZE},{POWER_ATLAS_Y},@pic({animation})\n"
+                  for i,(_, x, y, _) in enumerate(POWER_SWITCHES))
         + f"  xpic {LIGHT_X},{LIGHT_Y},{LIGHT_W},{LIGHT_H},0,{LIGHT_ATLAS_Y},@pic({animation})\n"
         + f"  xpic {VALVE_X},{VALVE_Y},{VALVE_W},{VALVE_H},0,{VALVE_ATLAS_Y},@pic({animation})\n"
     )
@@ -932,34 +946,34 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
     motor_state = (
         "    if(sys1==1)\n"
         "    {\n"
-        f"      xpic 440,275,32,32,32,{POWER_ATLAS_Y},@pic({animation})\n"
-        "      cirs 315,348,7,2016\n"
+        f"      xpic 338,318,32,32,32,{POWER_ATLAS_Y},@pic({animation})\n"
+        f"      xpic 365,351,64,24,464,{PILL_TEXT_ATLAS_Y},@pic({animation})\n"
         "    }else\n"
         "    {\n"
-        f"      xpic 440,275,32,32,0,{POWER_ATLAS_Y},@pic({animation})\n"
-        "      cirs 315,348,7,63488\n"
+        f"      xpic 338,318,32,32,0,{POWER_ATLAS_Y},@pic({animation})\n"
+        f"      xpic 365,351,64,24,400,{PILL_TEXT_ATLAS_Y},@pic({animation})\n"
         "    }\n"
     )
-    s = s.replace(marker, marker + needle_off + motor_state, 1)
+        s = s.replace(marker, marker + needle_off + motor_state, 1)
     # Both mini-doseuses share the exact same 32px OFF/ON button sprites.
     # Their state is authoritative (bits 1 and 2), never the tap result.
-    for marker_line, x, y in (
-        ("    btPHPump.val=sys1\n", 174, 277),
-        ("    btCHLPump.val=sys1\n", 246, 277),
+    for marker_line, x, y, atlas_base in (
+        ("    btPHPump.val=sys1\n", 174, 270, 64),
+        ("    btCHLPump.val=sys1\n", 254, 270, 128),
     ):
         icon = (
             "    if(sys1==1)\n"
             "    {\n"
-            f"      xpic {x},{y},32,32,32,{POWER_ATLAS_Y},@pic({animation})\n"
+            f"      xpic {x},{y},32,32,{atlas_base+POWER_SIZE},{POWER_ATLAS_Y},@pic({animation})\n"
             "    }else\n"
             "    {\n"
-            f"      xpic {x},{y},32,32,0,{POWER_ATLAS_Y},@pic({animation})\n"
+            f"      xpic {x},{y},32,32,{atlas_base},{POWER_ATLAS_Y},@pic({animation})\n"
             "    }\n"
         )
         if s.count(marker_line) != 1:
-            raise RuntimeError(f"Origin dosing state assignment changed: {marker_line!r}")
+            raise RuntimeError(f"Origin dosing assignment changed: {marker_line!r}")
         s = s.replace(marker_line, marker_line + icon, 1)
-    # The native Origin alarm blink only changes HIDDEN widgets in Anim.
+        # The native Origin alarm blink only changes HIDDEN widgets in Anim.
     # An explicit state tile makes the entire footer action green when no
     # alarms are active and red otherwise, including an independently updated
     # alarm bitfield even when filtration/other state bits did not change.
@@ -995,17 +1009,17 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
         "    tmAnimFan.en=sys1\n"
         "    if(sys1==1)\n"
         "    {\n"
-        f"      xpic 608,275,32,32,32,{POWER_ATLAS_Y},@pic({animation})\n"
-        "      cirs 511,348,7,2016\n"
+        f"      xpic 589,272,32,32,224,{POWER_ATLAS_Y},@pic({animation})\n"
+        f"      xpic 534,351,64,24,656,{PILL_TEXT_ATLAS_Y},@pic({animation})\n"
         "    }else\n"
         "    {\n"
-        f"      xpic 608,275,32,32,0,{POWER_ATLAS_Y},@pic({animation})\n"
-        "      cirs 511,348,7,63488\n"
+        f"      xpic 589,272,32,32,192,{POWER_ATLAS_Y},@pic({animation})\n"
+        f"      xpic 534,351,64,24,592,{PILL_TEXT_ATLAS_Y},@pic({animation})\n"
         f"      xpic {PAC_FAN_X},{PAC_FAN_Y},{PAC_FAN_SIZE},{PAC_FAN_SIZE},0,{PAC_FAN_ATLAS_Y},@pic({animation})\n"
         "      vaFanFrmAn.val=0\n"
         "    }\n"
     )
-    heater_marker = "    btFill.val=sys1\n"
+        heater_marker = "    btFill.val=sys1\n"
     if heater_marker not in s:
         raise RuntimeError("Origin fill state marker changed")
     # Real Flow.io HMI filling state is bit 12 (4096), NOT legacy 8192.
