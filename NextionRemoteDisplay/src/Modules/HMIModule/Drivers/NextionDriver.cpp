@@ -188,7 +188,11 @@ bool NextionDriver::begin()
     // No .tft data is written and no HMI assets are changed.
     // The HMI 7.0.0 page 0 is "globals", not the visible Home page.
     // Always use its symbolic name: the numeric ID differs across HMIs.
-    (void)requestHomePage();
+    // A compatible screen can wait briefly for Flow.io's authoritative skin.
+    // Legacy screens and disconnected installations retain an Origin fallback.
+    bootHomePending_ = dualHomeAvailable_;
+    bootHomeStartedMs_ = millis();
+    if (!bootHomePending_) (void)requestHomePage();
     return true;
 }
 
@@ -199,6 +203,7 @@ bool NextionDriver::requestHomePage()
     const bool animate = NextionHomeSkin::selectAnim(dualHomeAvailable_, preferredHomeAnim_);
     if (!sendCmd_(NextionHomeSkin::pageCommand(dualHomeAvailable_, preferredHomeAnim_))) return false;
     activeHomeAnim_ = animate;
+    bootHomePending_ = false;
     currentPageKnown_ = false;
     pageReady_ = false;
     return true;
@@ -206,7 +211,10 @@ bool NextionDriver::requestHomePage()
 
 void NextionDriver::tick(uint32_t nowMs)
 {
-    (void)nowMs;
+    if (bootHomePending_ && !sleeping_ && !firmwareUpdateScreenActive_ &&
+        (uint32_t)(nowMs - bootHomeStartedMs_) >= 5000U) {
+        (void)requestHomePage();
+    }
 }
 
 bool NextionDriver::sendCmd_(const char* cmd)
@@ -537,9 +545,16 @@ bool NextionDriver::publishHomeGaugePercent(HmiHomeGaugeField field, uint16_t pe
     return sendNum_(homeGaugeObjectName_(field), percent);
 }
 
+void NextionDriver::cacheHomeSkin(uint32_t stateBits)
+{
+    preferredHomeAnim_ = NextionHomeSkin::wantsAnim(stateBits);
+}
+
 bool NextionDriver::publishHomeStateBits(uint32_t stateBits)
 {
-    if (!started_ || sleeping_) return false;
+    cacheHomeSkin(stateBits);
+    if (!started_ || sleeping_ || firmwareUpdateScreenActive_) return false;
+    if (bootHomePending_ && !requestHomePage()) return false;
     if (!sendNum_(NextionObject::StateBits, stateBits)) return false;
     homeStateBits_ = stateBits;
     homeStateKnown_ = true;
@@ -1441,10 +1456,13 @@ bool NextionDriver::handlePageId_(uint8_t pageId, bool emitEvents, HmiEvent& out
     currentPageKnown_ = true;
     currentPage_ = pageId;
     pageReady_ = isMenuPageId_(pageId);
-    // Existing footer/menu Home actions land on Origin. The next
-    // authoritative Flow.io state packet restores Anim when selected.
+    // Existing HMI Home buttons target Origin. Redirect immediately using
+    // the cached preference, rather than waiting for the next state packet.
     if (isHomePageId_(pageId) && wasKnown && !isHomePageId_(prevPage)) {
         activeHomeAnim_ = false;
+        if (emitEvents && NextionHomeSkin::needsSwitch(dualHomeAvailable_, preferredHomeAnim_, activeHomeAnim_)) {
+            (void)requestHomePage();
+        }
     }
 
     if (!emitEvents) return false;
