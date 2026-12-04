@@ -329,7 +329,7 @@ def main() -> None:
         mode_on = captures["26-mode-auto-filtration-on"]
         assert pixels_changed(mode_off, mode_on, (347, 168, 453, 198)) == 0, (
             "filtration changed the mode cartouche")
-        assert pixels_changed(mode_off, mode_on, (440, 275, 472, 307)) > 0, (
+        assert pixels_changed(mode_off, mode_on, (338, 318, 370, 350)) > 0, (
             "filtration state icon does not react to real telemetry")
         report["operating_modes_tested"] = 4
         # Five native RSSI states must change only the Wi-Fi glyph. An
@@ -340,11 +340,11 @@ def main() -> None:
             frame = state(strength << 16, f"{27+strength:02d}-wifi-rssi-{strength}")
             wifi_states.append(frame)
             # Corners are native wallpaper, not the source sprite's black.
-            for xy in ((569,0),(608,0),(569,39),(608,39)):
+            for xy in ((589,0),(628,0),(589,39),(628,39)):
                 assert frame.getpixel(xy) == wifi_states[0].getpixel(xy), (
                     strength, xy, "RSSI repaint leaked opaque tile")
         report["wifi-level0-to-level4-pixels"] = pixels_changed(
-            wifi_states[0],wifi_states[4],(569,0,609,40))
+            wifi_states[0],wifi_states[4],(589,0,629,40))
         assert report["wifi-level0-to-level4-pixels"] > 30, report
         assert pixels_changed(wifi_states[0],wifi_states[4],
                               (363,7,553,37)) == 0, (
