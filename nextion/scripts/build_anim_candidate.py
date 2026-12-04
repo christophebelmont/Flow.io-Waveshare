@@ -27,6 +27,9 @@ from anim_realistic_doser import (load_realistic_rotors, draw_rotor_phase,
                                   PHASES as REAL_DOSER_PHASES,
                                   DEGREES_PER_FRAME as REAL_DOSER_STEP)
 from anim_ph_thresholds import correct_ph_arc
+from anim_shared_power_buttons import (SIZE as SHARED_POWER_SIZE,
+    SWITCHES as SHARED_POWER_SWITCHES, load_icons as load_shared_power_icons,
+    switch_tile as shared_power_switch_tile)
 from anim_approved_20261204 import (spotlight, alarm_tile, blue_robot_on,
                                     original_control_switch, approved_pill_caption, hoses)
 
@@ -94,19 +97,17 @@ PAC_FAN_ATLAS_Y = 152
 PAC_FAN_FRAMES = 8
 PAC_FAN_STEP_DEGREES = 15
 # Every equipment switch uses the SAME sprite dimensions and colors.
-POWER_SIZE = 32
-# Real state overlays sit on the control surfaces in the owner-approved LEFT art.
-POWER_SWITCHES = (("filtration", 338, 318, 1),
-                  ("ph", 174, 270, 2),
-                  ("orp", 254, 270, 4),
-                  ("pac", 589, 272, 2048))
+# Exactly two reusable ON/OFF graphics in one resource, all 40px.
+POWER_SIZE = SHARED_POWER_SIZE
+POWER_SWITCHES = SHARED_POWER_SWITCHES
+POWER_ARTWORK = ROOT / "nextion/skins/anim-shared-power-40px-20261204.png"
 PILL_TEXT_ATLAS_X, PILL_TEXT_ATLAS_Y = 400, 296
 PILL_TEXT_SIZE = (64, 32)
 PILL_TEXT_BOXES = (("filtration", (365, 345, 64, 32)),
                    ("pac", (534, 345, 64, 32)))
 LIGHT_X, LIGHT_Y, LIGHT_W, LIGHT_H = 30, 388, 64, 54
 ROBOT_X, ROBOT_Y, ROBOT_W, ROBOT_H = 420, 390, 78, 54
-LIGHT_ATLAS_Y, ROBOT_ATLAS_Y, POWER_ATLAS_Y = 362, 416, 470
+LIGHT_ATLAS_Y, ROBOT_ATLAS_Y, POWER_ATLAS_Y = 362, 416, 604
 
 
 def font(size: int, bold: bool = True) -> ImageFont.FreeTypeFont:
@@ -231,10 +232,12 @@ def make_background(reference: Image.Image) -> Image.Image:
     assert_stationary_artwork_preserved(reference.convert("RGB"), bg)
     # Validated 90-degree elbow: one of two sprites follows confirmed bit12.
     bg.paste(load_approved_valve_states()[0], (VALVE_X, VALVE_Y))
-    # Owner requested the Filtration capsule removed but the original 32x32
-    # switch retained. Re-use the exact approved PAC OFF switch under pump.
-    bg.paste(original_control_switch(reference, "filtration", False, 338,318),
-             (338,318))
+    # The approved same 40px OFF state is part of the native background;
+    # rendering this in four bounded locations avoids page-load flashes.
+    icons = load_shared_power_icons(POWER_ARTWORK)
+    for name,x,y,_bit in POWER_SWITCHES:
+        bg.paste(shared_power_switch_tile(reference,name,x,y,False,icons),
+                 (x,y))
     assert_stationary_artwork_preserved(reference.convert("RGB"), bg)
     return bg
 
@@ -258,7 +261,7 @@ def animate_circle(base: Image.Image, cx: int, cy: int, radius: int,
 def make_atlas(reference: Image.Image, wallpaper: Image.Image,
                wifi_icons: Image.Image) -> Image.Image:
     """All Anim sprites plus native-header Wi-Fi tiles."""
-    atlas = Image.new("RGB", (800, max(604, VALVE_ATLAS_Y + VALVE_H)), NAVY)
+    atlas = Image.new("RGB", (800, max(POWER_ATLAS_Y + POWER_SIZE, VALVE_ATLAS_Y + VALVE_H)), NAVY)
     motor = reference.crop((PUMP_CORE_X, PUMP_CORE_Y,
                             PUMP_CORE_X+60, PUMP_CORE_Y+60))
     # Zero is the static/STOP frame. The twelve active frames are 0..55°
@@ -344,11 +347,12 @@ def make_atlas(reference: Image.Image, wallpaper: Image.Image,
     if on_robot_background is None:
         raise RuntimeError("Robot ON background not generated")
 
-    # Each control owns its original approved graphic, with 2 confirmed-state
-    # tiles in row 470; no new visible control is superimposed elsewhere.
-    for i, (name, x, y, _bit) in enumerate(POWER_SWITCHES):
-        for active in (False, True):
-            tile=original_control_switch(wallpaper,name,active,x,y,POWER_SIZE)
+    # Two identical source graphics ON/OFF, composited on the REAL native
+    # backdrop separately for each switch (xpic is opaque, not alpha-aware).
+    icons=load_shared_power_icons(POWER_ARTWORK)
+    for i, (name,x,y,_bit) in enumerate(POWER_SWITCHES):
+        for active in (False,True):
+            tile=shared_power_switch_tile(reference,name,x,y,active,icons)
             atlas.paste(tile, ((2*i+int(active))*POWER_SIZE, POWER_ATLAS_Y))
     # Owner removed redundant Filtration/Chauffage and OFF/ON capsules.
     # No pill sprite or native pill redraw may appear at any equipment state.
@@ -548,14 +552,14 @@ def replace_geometry(path: Path, picture: str) -> None:
         '[[component]]\nname = "vaAnLightPrev"\ntype = "variable"\nval = -1\n',
         '[[component]]\nname = "vaAnRobotPrev"\ntype = "variable"\nval = -1\n',
     ])
-    # Only the four 32x32 power symbols are touchable; the passive LCDs
-    # beneath PAC and filtration are never a redundant ON/OFF trigger.
+    # Four larger round power icons, with matching 40x40 native touch
+    # surfaces. The UART commands and safety ownership remain untouched.
     touch = [
-        ("animFiltration", (338, 318, 32, 32)),
+        ("animFiltration", (POWER_SWITCHES[0][1],POWER_SWITCHES[0][2],POWER_SIZE,POWER_SIZE)),
         ("animValve", (VALVE_X,VALVE_Y,VALVE_W,VALVE_H)),
-        ("animPACpower", (589, 272, 32, 32)),
-        ("animPH", (174, 270, 32, 32)),
-        ("animTraitement", (254, 270, 32, 32)),
+        ("animPACpower", (POWER_SWITCHES[3][1],POWER_SWITCHES[3][2],POWER_SIZE,POWER_SIZE)),
+        ("animPH", (POWER_SWITCHES[1][1],POWER_SWITCHES[1][2],POWER_SIZE,POWER_SIZE)),
+        ("animTraitement", (POWER_SWITCHES[2][1],POWER_SWITCHES[2][2],POWER_SIZE,POWER_SIZE)),
         ("animMode", (347, 168, 104, 29)),
         ("animEclairage", (16, 382, 197, 66)),
         ("animAlertes", (220, 382, 180, 66)),
@@ -659,7 +663,7 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
         f"  xpic 165,214,46,62,0,{DOSER_ATLAS_Y},@pic({animation})\n"
         f"  xpic 239,214,46,62,{DOSER_BANK_SIZE},{DOSER_ATLAS_Y},@pic({animation})\n"
         f"  xpic {PAC_FAN_X},{PAC_FAN_Y},{PAC_FAN_SIZE},{PAC_FAN_SIZE},0,{PAC_FAN_ATLAS_Y},@pic({animation})\n"
-        + "".join(f"  xpic {x},{y},32,32,{i*2*POWER_SIZE},{POWER_ATLAS_Y},@pic({animation})\n"
+        + "".join(f"  xpic {x},{y},{POWER_SIZE},{POWER_SIZE},{i*2*POWER_SIZE},{POWER_ATLAS_Y},@pic({animation})\n"
                   for i,(_, x, y, _) in enumerate(POWER_SWITCHES))
         + f"  xpic {LIGHT_X},{LIGHT_Y},{LIGHT_W},{LIGHT_H},0,{LIGHT_ATLAS_Y},@pic({animation})\n"
         + f"  xpic {VALVE_X},{VALVE_Y},{VALVE_W},{VALVE_H},0,{VALVE_ATLAS_Y},@pic({animation})\n"
@@ -695,26 +699,26 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
     motor_state = (
         "    if(sys1==1)\n"
         "    {\n"
-        f"      xpic 338,318,32,32,32,{POWER_ATLAS_Y},@pic({animation})\n"
+        f"      xpic 334,316,{POWER_SIZE},{POWER_SIZE},{POWER_SIZE},{POWER_ATLAS_Y},@pic({animation})\n"
         "    }else\n"
         "    {\n"
-        f"      xpic 338,318,32,32,0,{POWER_ATLAS_Y},@pic({animation})\n"
+        f"      xpic 334,316,{POWER_SIZE},{POWER_SIZE},0,{POWER_ATLAS_Y},@pic({animation})\n"
         "    }\n"
     )
     s = s.replace(marker, marker + needle_off + motor_state, 1)
-    # Both mini-doseuses share the exact same 32px OFF/ON button sprites.
-    # Their state is authoritative (bits 1 and 2), never the tap result.
+    # The mini-doseuses use the SAME two shared graphics as PAC/filtration.
+    # The actual state (bits 1 and 2), not a touch, chooses the displayed tile.
     for marker_line, x, y, atlas_base in (
-        ("    btPHPump.val=sys1\n", 174, 270, 64),
-        ("    btCHLPump.val=sys1\n", 254, 270, 128),
+        ("    btPHPump.val=sys1\n", 170, 266, 80),
+        ("    btCHLPump.val=sys1\n", 250, 266, 160),
     ):
         icon = (
             "    if(sys1==1)\n"
             "    {\n"
-            f"      xpic {x},{y},32,32,{atlas_base+POWER_SIZE},{POWER_ATLAS_Y},@pic({animation})\n"
+            f"      xpic {x},{y},{POWER_SIZE},{POWER_SIZE},{atlas_base+POWER_SIZE},{POWER_ATLAS_Y},@pic({animation})\n"
             "    }else\n"
             "    {\n"
-            f"      xpic {x},{y},32,32,{atlas_base},{POWER_ATLAS_Y},@pic({animation})\n"
+            f"      xpic {x},{y},{POWER_SIZE},{POWER_SIZE},{atlas_base},{POWER_ATLAS_Y},@pic({animation})\n"
             "    }\n"
         )
         if s.count(marker_line) != 1:
@@ -756,10 +760,10 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
         "    tmAnimFan.en=sys1\n"
         "    if(sys1==1)\n"
         "    {\n"
-        f"      xpic 589,272,32,32,224,{POWER_ATLAS_Y},@pic({animation})\n"
+        f"      xpic 585,268,{POWER_SIZE},{POWER_SIZE},280,{POWER_ATLAS_Y},@pic({animation})\n"
         "    }else\n"
         "    {\n"
-        f"      xpic 589,272,32,32,192,{POWER_ATLAS_Y},@pic({animation})\n"
+        f"      xpic 585,268,{POWER_SIZE},{POWER_SIZE},240,{POWER_ATLAS_Y},@pic({animation})\n"
         f"      xpic {PAC_FAN_X},{PAC_FAN_Y},{PAC_FAN_SIZE},{PAC_FAN_SIZE},0,{PAC_FAN_ATLAS_Y},@pic({animation})\n"
         "      vaFanFrmAn.val=0\n"
         "    }\n"
