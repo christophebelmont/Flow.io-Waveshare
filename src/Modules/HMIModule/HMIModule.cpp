@@ -923,6 +923,32 @@ void HMIModule::init(ConfigStore& cfg, ServiceRegistry& services)
     dcfg.alarmPageId = kNextionAlarmPagePrimary;
     dcfg.alarmPageAliasId = kNextionAlarmPageAlias;
     nextion_.setConfig(dcfg);
+    // Temporary receive-side tracing for Nextion touch commands. Do not log
+    // arbitrary custom payload bytes: menu text frames may carry user input.
+    nextion_.setDebugCallback(
+        [](void*, const char* kind, const uint8_t* data, uint8_t len) {
+            if (!kind || !data) return;
+            if (strcmp(kind, "custom-rx") == 0 || strcmp(kind, "custom-drop") == 0) {
+                const uint8_t opcode = len > 0U ? data[0] : 0U;
+                const uint8_t action = len > 1U && opcode == 0x60U ? data[1] : 0U;
+                if (opcode == 0x60U) {
+                    LOGI("Nextion UART %s home-action=%u value=%u frame-len=%u",
+                         kind, (unsigned)action,
+                         (unsigned)(len > 2U ? data[2] : 0U), (unsigned)len);
+                } else if (strcmp(kind, "custom-drop") == 0) {
+                    LOGW("Nextion UART rejected custom frame opcode=0x%02X len=%u",
+                         (unsigned)opcode, (unsigned)len);
+                }
+            } else if (strcmp(kind, "custom-len-drop") == 0) {
+                LOGW("Nextion UART rejected custom frame length=%u",
+                     (unsigned)(len ? data[0] : 0U));
+            } else if (strcmp(kind, "touch") == 0 || strcmp(kind, "touch-drop") == 0) {
+                LOGD("Nextion UART %s page=%u component=%u state=%u",
+                     kind, (unsigned)(len > 0U ? data[0] : 0U),
+                     (unsigned)(len > 1U ? data[1] : 0U),
+                     (unsigned)(len > 2U ? data[2] : 0U));
+            }
+        }, nullptr);
     bootTransportSelected_ = false;
     applyOutputConfig_();
     Ws2812StatusLedDriver::Config wsCfg{};
