@@ -53,13 +53,13 @@ PRESSURE_CENTER_X, PRESSURE_CENTER_Y = 80, 250
 PRESSURE_START_DEG, PRESSURE_SWEEP_DEG = 180, 180
 PRESSURE_CARTOUCHE = (34, 277, 126, 308)  # centered at x=80, 4px lower
 PUMP_CORE_X, PUMP_CORE_Y, PUMP_CORE_SIZE = 370, 242, 60
-# The physical filling-water pipe rises into the water meter below the dial.
-# The two atlas pictures are the complete confirmed states: closed / open.
-# NO intermediate lever frames and no optimistic touch-triggered redraw.
-VALVE_X, VALVE_Y, VALVE_W, VALVE_H = 691, 318, 64, 62
-# The valve shares the exact x=723 centreline of the vertical PVC and meter.
-# Its larger 64x62 tile ends at y=380, before the untouched footer.
+# Owner-approved 90-degree elbow: one tiny, prevalidated two-state bitmap.
+# The original immutable 800x480 artwork remains the full-screen authority.
+# No full-wallpaper redraw and no optimistic touch-triggered update.
+VALVE_X, VALVE_Y, VALVE_W, VALVE_H = 690, 314, 110, 61
 VALVE_ATLAS_Y, VALVE_FRAME_COUNT = 542, 2
+VALVE_APPROVED_STATES = ROOT / "nextion/skins/anim-valve-elbow-approved-20261204.png"
+VALVE_STATES_SHA256 = "bf0512fa74dad81eafe349ca63c3b3857dc0c967154df170d38e52eeb2b958b1"
 FILLING_STATE_DIVISOR = 4096  # HMI_HOME_STATE_FILLING_ON is bit 12
 FILTER_ROTOR_RADIUS = 26
 FILTER_STEP_DEGREES = 5
@@ -128,43 +128,29 @@ def restore_pool_water_without_value_panel(reference: Image.Image) -> Image.Imag
     """Preserve approved water; remove old demo ink WITHOUT square tiling."""
     return clean_temperature_water(reference)
 
-def draw_filling_valve(background: Image.Image, open_state: bool) -> Image.Image:
-    """Two deterministic Nextion images: CLOSED and OPEN.
+def load_approved_valve_states() -> tuple[Image.Image, Image.Image]:
+    """Read two fixed 110x61 images from the user's approved drawing.
 
-    Owner-selected lever design: a red steel lever similar to the supplied
-    example photograph, with a bright red elongated grip and dark shadow.
-    The handle lies across the vertical pipe when closed and aligns with it
-    when open. Never render an intermediate/multiframe rotation.
+    No drawing with Pillow is performed here. The invariant steel pipe,
+    90-degree elbow and connections are pixel-identical in both states.
+    Only the red handle may differ.
     """
-    tile=background.crop((VALVE_X, VALVE_Y, VALVE_X+VALVE_W,
-                          VALVE_Y+VALVE_H)).convert("RGB")
-    art=ImageDraw.Draw(tile)
-    cx,cy=VALVE_W//2,VALVE_H//2
-    # Keep the actual PVC in the wallpaper: repainting it here would create
-    # a visible rectangular seam where the two valve-state pictures meet it.
-    # The enlarged body is concentric with the pipe and stays inside the tile.
-    art.rounded_rectangle((cx-17,cy-13,cx+17,cy+13),radius=7,
-                          fill=(43,94,124),outline=(196,231,247),width=3)
-    art.ellipse((cx-11,cy-11,cx+11,cy+11),fill=(22,63,95),
-                outline=(161,216,243),width=2)
-    # Only two confirmed states: prominent RED horizontal CLOSED lever and
-    # vertical OPEN lever. The larger grip is fully contained in the 64x62 tile.
-    if open_state:
-        art.line((cx,cy-23,cx,cy+21),fill=(86,13,16),width=13)
-        art.line((cx,cy-23,cx,cy+21),fill=(211,34,32),width=10)
-        art.line((cx-3,cy-21,cx-3,cy+18),fill=(247,91,68),width=3)
-        art.rounded_rectangle((cx-8,cy-27,cx+8,cy-13),radius=5,
-                              fill=(232,42,38),outline=(89,17,19),width=2)
-    else:
-        art.line((cx-23,cy,cx+22,cy),fill=(86,13,16),width=13)
-        art.line((cx-23,cy,cx+22,cy),fill=(211,34,32),width=10)
-        art.line((cx-20,cy-3,cx+20,cy-3),fill=(247,91,68),width=3)
-        art.rounded_rectangle((cx+15,cy-8,cx+27,cy+8),radius=5,
-                              fill=(232,42,38),outline=(89,17,19),width=2)
-    # Stationary bright nickel pivot is centred on the real pipe axis.
-    art.ellipse((cx-5,cy-5,cx+5,cy+5),fill=(238,245,251),
-                outline=(63,126,160),width=2)
-    return tile
+    import hashlib
+    actual = hashlib.sha256(VALVE_APPROVED_STATES.read_bytes()).hexdigest()
+    if actual != VALVE_STATES_SHA256:
+        raise AssertionError(f"Valve sprite SHA-256 mismatch: {actual}")
+    with Image.open(VALVE_APPROVED_STATES) as png:
+        if png.size != (VALVE_W * VALVE_FRAME_COUNT, VALVE_H):
+            raise AssertionError(f"Valve sprite dimensions mismatch: {png.size}")
+        atlas = png.convert("RGB")
+    closed = atlas.crop((0, 0, VALVE_W, VALVE_H))
+    opened = atlas.crop((VALVE_W, 0, 2 * VALVE_W, VALVE_H))
+    from PIL import ImageChops
+    diff = ImageChops.difference(closed, opened).getbbox()
+    if not diff or not (26 <= diff[0] and diff[2] <= 92
+                        and 3 <= diff[1] and diff[3] <= 42):
+        raise AssertionError(f"Only the red valve handle may change: {diff}")
+    return closed, opened
 
 
 def animate_doser_rotor(reference: Image.Image, cx: int, cy: int,
@@ -316,6 +302,8 @@ def make_background(reference: Image.Image) -> Image.Image:
     # No example RPM, flow, setpoint or OFF state is painted into the wallpaper.
     # Spotlight is a native OFF frame in the wallpaper; ON comes from telemetry.
     bg.paste(make_light_sprite(reference,0),(LIGHT_X,LIGHT_Y))
+    # The only user-authorized static artwork replacement is 110x61 pixels.
+    bg.paste(load_approved_valve_states()[0], (VALVE_X, VALVE_Y))
     # Mandatory full-wallpaper pixel lock: every static pixel must match the
     # supplied owner-approved image. Do not mask full equipment rectangles.
     assert_stationary_artwork_preserved(source, bg)
@@ -478,9 +466,8 @@ def make_atlas(reference: Image.Image, wallpaper: Image.Image,
         atlas.paste(tile.convert("RGB"),(level*40,WIFI_ATLAS_Y))
     # Exactly TWO images in the native picture bank, each composited onto
     # the real wallpaper to avoid any opaque rectangular tile artifact.
-    for value in (False, True):
-        atlas.paste(draw_filling_valve(wallpaper,value),
-                    (int(value)*VALVE_W,VALVE_ATLAS_Y))
+    for index, tile in enumerate(load_approved_valve_states()):
+        atlas.paste(tile, (index*VALVE_W, VALVE_ATLAS_Y))
     return atlas
 
 

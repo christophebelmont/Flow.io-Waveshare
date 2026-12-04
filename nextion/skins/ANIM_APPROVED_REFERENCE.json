@@ -18,5 +18,23 @@
     "sha256": "efefa180f6bb8f6cd9add1f4594995d2424a66ee5cb183fbba286ff8416f6c23",
     "note": "PNG original approuvé (800×480) importé bit pour bit, aucun réencodage ni perte ; SHA-256 égal à la référence propriétaire"
   },
-  "review_policy": "owner-native-visual-approval-required-before-hmi-tft-commit"
+  "review_policy": "owner-native-visual-approval-required-before-hmi-tft-commit",
+  "approved_filling_elbow_20261204": {
+    "approval": "User approved fixed 90-degree elbow and only red lever moving on 2026-12-04",
+    "approved_full_comparison": "vanne_corrigee_coude_identique_fermee_ouverte.png",
+    "approved_full_comparison_sha256": "93101654c64077d8a66c86b4cb343353efcba3bb0ca99122061c3ef3e6ed83cb",
+    "local_states": "nextion/skins/anim-valve-elbow-approved-20261204.png",
+    "local_states_sha256": "bf0512fa74dad81eafe349ca63c3b3857dc0c967154df170d38e52eeb2b958b1",
+    "local_bbox": [
+      690,
+      314,
+      800,
+      375
+    ],
+    "states": [
+      "closed_horizontal",
+      "open_vertical"
+    ],
+    "scope": "Only this local bounded patch may change outside previously approved live data holes; steel pipe and elbow identical in both states"
+  }
 }

@@ -26,7 +26,7 @@ def main():
     assert approved.size==SIZE
     candidate=make_background(approved)
     verify_static_pixels_with_error_injection(approved, candidate)
-    assert len(DYNAMIC_WALLPAPER_REGIONS)==19
+    assert len(DYNAMIC_WALLPAPER_REGIONS)==20
     from anim_header_live import verify_live_header_only
     from build_anim_candidate import FLOWIO_WAVE
     verify_live_header_only(approved,candidate,FLOWIO_WAVE)
@@ -46,11 +46,12 @@ def main():
         "water_wave_removal","ph_needle","ph_pigment_6_9_to_7_0","orp_needle",
         "pressure_needle","ph_value","orp_value","pressure_value",
         "water_meter_litres","ph_bottle_percentage",
-        "orp_bottle_percentage","spot_off_frame",
+        "orp_bottle_percentage","spot_off_frame","approved_filling_elbow",
     }
     assert required==set(DYNAMIC_WALLPAPER_REGIONS), (
         "A mandatory dynamic field was removed or a static object was masked")
-    # No entire instruments or valve, PAC, filtration, strips or pool are masked.
+    # No entire instruments, PAC, filtration, strips or pool are masked.
+    # Only the approved local valve elbow is an explicit static exception.
     for rect in (
         (490,220,626,312), (18,193,142,316), (106,43,270,193),
         (541,42,691,195), (660,192,780,327), (322,209,477,314),
@@ -88,7 +89,8 @@ def main():
             "White decorative water waves were not removed")
     print("PASS: duck unchanged, original thermometer moved 12px, white waves removed")
     print("PASS: fixed approved Anime wallpaper preserves all stationary pixels")
-    print("PASS: only 19 explicitly bounded rectangles may change:",changed)
+    assert "approved_filling_elbow" in changed, "Old valve must be replaced on wallpaper"
+    print("PASS: only 20 explicitly bounded rectangles may change:",changed)
 
 
 if __name__ == "__main__":

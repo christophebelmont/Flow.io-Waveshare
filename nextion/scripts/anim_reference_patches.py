@@ -34,6 +34,7 @@ DYNAMIC_WALLPAPER_REGIONS = {
     "ph_bottle_percentage": (139, 340, 182, 364),
     "orp_bottle_percentage": (221, 340, 265, 364),
     "spot_off_frame": (30, 388, 94, 442),
+    "approved_filling_elbow": (690, 314, 800, 375),  # owner's approved small patch
 }
 
 

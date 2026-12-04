@@ -750,9 +750,9 @@ def verify(origin: Path, anim: Path) -> None:
     from build_anim_candidate import (VALVE_X, VALVE_Y, VALVE_FRAME_COUNT,
                                        VALVE_W, VALVE_H,
                                       FILLING_STATE_DIVISOR)
-    assert VALVE_FRAME_COUNT==2 and (VALVE_W,VALVE_H)==(64,62)
-    assert VALVE_X+VALVE_W//2==723, "Valve must share the water meter's PVC axis"
-    assert (VALVE_Y,VALVE_Y+VALVE_H)==(318,380)
+    assert VALVE_FRAME_COUNT==2 and (VALVE_W,VALVE_H)==(110,61)
+    assert VALVE_X==690 and VALVE_X+VALVE_W==800, "Approved elbow must reach screen right edge"
+    assert (VALVE_Y,VALVE_Y+VALVE_H)==(314,375)
     assert (components["animValve"]["x"],components["animValve"]["y"],
             components["animValve"]["w"],components["animValve"]["h"]) == (
                 VALVE_X,VALVE_Y,VALVE_W,VALVE_H)
@@ -771,27 +771,37 @@ def verify(origin: Path, anim: Path) -> None:
         actual.index("sys1=sys1/8192"))
     assert "if(sys1!=vaValvePrev.val)" in actual
     assert "vaValvePrev.val=sys1" in actual
-    assert "sys0=sys1*64" in actual
-    assert "xpic 691,318,64,62,sys0,542," in actual
+    assert "sys0=sys1*110" in actual
+    assert "xpic 690,314,110,61,sys0,542," in actual
     with Image.open(atlas_path) as atlas_png:
         atlas=atlas_png.convert("RGB")
-        closed=atlas.crop((0,542,64,604))
-        opened=atlas.crop((64,542,128,604))
+        closed=atlas.crop((0,542,110,603))
+        opened=atlas.crop((110,542,220,603))
         assert closed.tobytes()!=opened.tobytes(), "Valve handle did not move"
         assert opened.getpixel((0,0))==closed.getpixel((0,0)), (
             "Open image has a different opaque background")
-        assert opened.getpixel((63,61))==closed.getpixel((63,61)), (
+        assert opened.getpixel((109,60))==closed.getpixel((109,60)), (
             "Open image has an opaque rectangle behind the red handle")
+        from PIL import ImageChops
+        moved=ImageChops.difference(closed,opened).getbbox()
+        assert moved and (26<=moved[0] and moved[2]<=92 and 3<=moved[1] and moved[3]<=42), (
+            "Pipe/coude changed between valve states",moved)
+        from build_anim_candidate import VALVE_APPROVED_STATES,VALVE_STATES_SHA256
+        import hashlib
+        assert hashlib.sha256(VALVE_APPROVED_STATES.read_bytes()).hexdigest()==VALVE_STATES_SHA256
+        expected_closed,expected_open=load_approved_valve_states()
+        assert closed.tobytes()==expected_closed.tobytes()
+        assert opened.tobytes()==expected_open.tobytes()
         def red_count(pic, box):
             cropped=pic.crop(box)
             return sum(r>150 and r>g*1.6 and r>b*1.45
                        for r,g,b in rgb_pixels(cropped))
         # Closed: a long HORIZONTAL red lever. Open: a long VERTICAL lever.
-        assert red_count(closed,(6,24,58,39))>120
-        assert red_count(opened,(25,3,39,59))>120
-        assert red_count(closed,(6,24,58,39)) > red_count(opened,(6,24,58,39))
-        assert red_count(opened,(25,3,39,59)) > red_count(closed,(25,3,39,59))
-        assert red_count(atlas.crop((128,542,192,604)),(0,0,64,62))==0, (
+        assert red_count(closed,(39,19,92,42))>250
+        assert red_count(opened,(27,3,53,42))>170
+        assert red_count(closed,(39,19,92,42)) > red_count(opened,(39,19,92,42))
+        assert red_count(opened,(27,3,53,42)) > red_count(closed,(27,3,53,42))
+        assert red_count(atlas.crop((220,542,330,603)),(0,0,110,61))==0, (
             "More than the two authorized red-lever pictures were generated")
     with Image.open(anim / "pictures" / (anim_app["pictures"][-2]+".png")) as bg:
         wallpaper=bg.convert("RGB")
@@ -805,8 +815,7 @@ def verify(origin: Path, anim: Path) -> None:
         # The owner's round metal meter, blue waves and PVC are unchanged.
         from anim_reference_patches import assert_stationary_artwork_preserved
         assert_stationary_artwork_preserved(original, wallpaper)
-        for pos in ((723,210),(723,222),(723,309),(723,320),
-                    (723,340),(790,371),(665,195)):
+        for pos in ((723,210),(723,222),(723,309),(665,195)):
             assert wallpaper.getpixel(pos)==original.getpixel(pos), (
                 "Round meter, steel rim or connected pipe was repainted",pos)
         # Its sample nine-digit number is absent from the editable LCD zone.
@@ -816,11 +825,12 @@ def verify(origin: Path, anim: Path) -> None:
             original.crop((673,244,760,261))).getbbox()
         # Moving index text lives in native tAnIdx, not baked dummy numbers.
         assert "tAnIdx.txt=globals.vaAnIdx.txt" in candidate_events["bUpdateGauge.down"]
-        # The owner-approved vertical pipe includes a RED valve grip at
-        # y=340. Never demand blue pixels through the real red lever.
-        for y in (320,332,340,371,378):
+        # The exact LOCAL approved elbow crop replaces the old baked grip.
+        from build_anim_candidate import load_approved_valve_states
+        assert wallpaper.crop((690,314,800,375)).tobytes() == load_approved_valve_states()[0].tobytes()
+        for y in (310,312,376,380,388):
             assert wallpaper.getpixel((723,y))==original.getpixel((723,y)), (
-                "Owner-approved PVC/valve was repainted",y)
+                "Valve local patch leaked into the protected artwork",y)
         # Smooth fluid inside both bottles: old dark rectangles AND their
         # printed glyphs were removed, without recoloring bottle borders.
         for center,active in ((165,"blue"),(249,"orange")):
