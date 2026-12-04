@@ -47,10 +47,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: true
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
       - name: Install PlatformIO Core only
@@ -137,7 +137,7 @@ jobs:
           test -z "$(git status --porcelain --untracked-files=no)"
           echo "PASS: pio run -e nextion leaves tracked HMI, TFT, preview and atlas untouched"
       - name: Store compiled nxwright Nextion outputs as test artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: NX4832K035-7.0.0-PLATFORMIO-NXWRIGHT
           path: |
