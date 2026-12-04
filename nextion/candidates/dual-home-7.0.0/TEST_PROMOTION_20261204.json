@@ -10,5 +10,7 @@
     "NX8048P050_011": "00c94b69b4268a6f7921fa1c77c1be339bbcde2f19eeb9bdcd0ccf9379645047",
     "NX8048P070_011": "a86411597092dbdcfe72dfe6a5d1cf9cd7a6603af49d96eff3af752eb28975e5"
   },
-  "reason": "User explicitly requested committed HMI and TFT candidates for physical tests. Do not modify official Origin or dev. Software-validated; owner visual approval remains distinct."
+  "reason": "User explicitly requested committed HMI and TFT candidates for physical tests. Do not modify official Origin or dev. Software-validated; owner visual approval remains distinct.",
+  "attempt": 2,
+  "notes": "Retried after correcting the YAML syntax of the one-shot candidate-only promotion workflow; no binary SHA changed."
 }
