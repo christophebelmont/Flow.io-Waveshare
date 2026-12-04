@@ -957,17 +957,13 @@ void NextionDriver::updateConfigPagination_(const ConfigMenuView& view)
 {
     (void)sendCmdFmt_("nPage.val=%u", (unsigned)(view.pageIndex + 1U));
     (void)sendCmdFmt_("nPages.val=%u", (unsigned)view.pageCount);
-    // Apply visibility after page variables, which may trigger HMI scripts.
+    // The HMI owns button visibility; only valid navigation is touchable.
     const bool canPrev = view.pageIndex > 0U;
     const bool canNext = view.pageIndex + 1U < view.pageCount;
-    // 7.0.0 has captioned 3D buttons: keep each image visible and disable
-    // only its touch region. Older 6.0.0 Nextion screens retain old behavior.
-    const bool threeDMenu = isFullRowMenuLayout_();
-    configVisibilityKnownMask_ &= ~((1UL << 3U) | (1UL << 4U));
-    (void)setConfigVisibility_(3U, "bPrev", threeDMenu || canPrev);
     (void)sendCmdFmt_("tsw bPrev,%u", canPrev ? 1U : 0U);
-    (void)setConfigVisibility_(4U, "bNext", threeDMenu || canNext);
     (void)sendCmdFmt_("tsw bNext,%u", canNext ? 1U : 0U);
+    // Redraw after pagination and button updates: the HMI owns scrollbar visibility.
+    if (!isAlarmPage()) (void)sendCmd_("click mDrawScroll,0");
 }
 
 bool NextionDriver::renderConfigMenu(const ConfigMenuView& view)
@@ -987,14 +983,9 @@ bool NextionDriver::renderConfigMenu(const ConfigMenuView& view)
     if (fullRowMenu)
         (void)sendCmdFmt_("vaCfgEdit.val=%u",
                           view.mode == ConfigMenuMode::Edit ? 1U : 0U);
-    // Keep captioned 3D icons visible even while unavailable, but never
-    // make an unavailable action touchable. No behavior change for TFT 6.0.0.
+    // Keep the 3D Home icon visible even when its action is unavailable.
     (void)setConfigVisibility_(0U, "bHome", threeDMenu || view.canHome);
     (void)sendCmdFmt_("tsw bHome,%u", view.canHome ? 1U : 0U);
-    (void)setConfigVisibility_(1U, "bBack", threeDMenu || view.canBack);
-    (void)sendCmdFmt_("tsw bBack,%u", view.canBack ? 1U : 0U);
-    (void)setConfigVisibility_(2U, "bValid", threeDMenu || view.canValidate);
-    (void)sendCmdFmt_("tsw bValid,%u", view.canValidate ? 1U : 0U);
     updateConfigPagination_(view);
     (void)sendCmdFmt_("vaCtxRef.val=%lu", (unsigned long)view.contextRef);
 

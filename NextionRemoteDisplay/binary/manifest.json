@@ -5,7 +5,7 @@
   "version": "2026.12.3",
   "firmware": {
     "file": "FlowIO_RemoteDisplay_ESP32-2026.12.3.bin",
-    "size": 1169808,
-    "sha256": "91de8b557e7c7542180d3921f5307af887242000c4b19e92ff3cd2afa85f662e"
+    "size": 1169680,
+    "sha256": "3fbc59853d313846d42bd5c45012fc037048c41134638c342c481e285b51eeb7"
   }
 }

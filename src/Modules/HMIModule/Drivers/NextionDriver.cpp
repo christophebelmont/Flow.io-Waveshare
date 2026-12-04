@@ -252,14 +252,6 @@ bool NextionDriver::showConfigLoading(const char* title)
     }
     ok = sendText_("tPath", path) && ok;
     ok = sendCmd_("vis bHome,0") && ok;
-    // The alarm page intentionally has only Home/Prev/Next; do not address
-    // absent Back/Valid controls (Nextion returns errors for missing names).
-    if (!isAlarmPage()) {
-        ok = sendCmd_("vis bBack,0") && ok;
-        ok = sendCmd_("vis bValid,0") && ok;
-    }
-    ok = sendCmd_("vis bPrev,0") && ok;
-    ok = sendCmd_("vis bNext,0") && ok;
     ok = sendCmd_("vaCtxRef.val=0") && ok;
     for (uint8_t i = 0; i < ConfigMenuModel::RowsPerPage; ++i) {
         char leftObj[8]{};
@@ -814,14 +806,6 @@ bool NextionDriver::renderConfigMenu(const ConfigMenuView& view)
                           view.mode == ConfigMenuMode::Edit ? 1U : 0U);
     (void)sendCmd_("vis bHome,1");
     (void)sendCmdFmt_("tsw bHome,%u", view.canHome ? 1U : 0U);
-    // Config has Back/Validate. Alarm deliberately has neither; its
-    // bottom bar contains only Home, Prev and Next, like its native HMI.
-    if (!isAlarmPage()) {
-        (void)sendCmd_("vis bBack,1");
-        (void)sendCmdFmt_("tsw bBack,%u", view.canBack ? 1U : 0U);
-        (void)sendCmd_("vis bValid,1");
-        (void)sendCmdFmt_("tsw bValid,%u", view.canValidate ? 1U : 0U);
-    }
     updateConfigPagination_(view);
     (void)sendCmdFmt_("vaCtxRef.val=%lu", (unsigned long)view.contextRef);
 
@@ -1040,11 +1024,11 @@ void NextionDriver::updateConfigPagination_(const ConfigMenuView& view)
     const bool canNext = view.pageCount > 1U && (uint16_t)view.pageIndex + 1U < view.pageCount;
     (void)sendCmdFmt_("nPage.val=%u", (unsigned)(view.pageIndex + 1U));
     (void)sendCmdFmt_("nPages.val=%u", (unsigned)view.pageCount);
-    // Display page navigation consistently, but do not allow invalid taps.
-    (void)sendCmd_("vis bPrev,1");
+    // The HMI owns button visibility; only valid navigation is touchable.
     (void)sendCmdFmt_("tsw bPrev,%u", canPrev ? 1U : 0U);
-    (void)sendCmd_("vis bNext,1");
     (void)sendCmdFmt_("tsw bNext,%u", canNext ? 1U : 0U);
+    // Redraw after pagination and button updates: the HMI owns scrollbar visibility.
+    if (!isAlarmPage()) (void)sendCmd_("click mDrawScroll,0");
 }
 
 bool NextionDriver::parseCustomFrame_(const uint8_t* frame, uint8_t len, HmiEvent& out)
