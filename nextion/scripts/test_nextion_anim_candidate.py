@@ -756,8 +756,10 @@ def verify(origin: Path, anim: Path) -> None:
         lcd=wallpaper.getpixel((723,272))
         assert lcd[0]<25 and lcd[1]<55, ("Counter LCD is not dark",lcd)
         # A true symmetric ring at both sides, with an overhanging LCD.
-        assert wallpaper.getpixel((668,266))[2]>85
-        assert wallpaper.getpixel((778,266))[2]>85
+        # Sample the casing ABOVE the deliberately overhanging black LCD,
+        # not within that LCD itself (which must be dark).
+        assert wallpaper.getpixel((673,240))[2]>120
+        assert wallpaper.getpixel((773,240))[2]>120
         assert wallpaper.getpixel((723,320))[2]>110, "Round rim bottom missing"
         assert wallpaper.getpixel((723,340))[2]>110, "PVC connector missing"
         assert wallpaper.getpixel((790,371))[2]>115, "PVC has no horizontal outlet"
