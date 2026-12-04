@@ -225,6 +225,11 @@ def verify(origin: Path, anim: Path) -> None:
                    for r,g,b in rgb_pixels(gc)) > 45
         assert sum(r>g*1.4 and r>b*1.15 and r>95
                    for r,g,b in rgb_pixels(rc)) > 45
+        # Anti-regression: a green triangle must not retain purple/red glow
+        # from the original alarm icon's anti-aliased edge.
+        assert sum(r>g*1.16 and r>b*1.05 and r>35
+                   for r,g,b in rgb_pixels(gc)) < 45, (
+                       "Old red/purple halo remains around the green warning triangle")
         gp,rp=green_alarm.load(),red_alarm.load()
         for yy in range(66):
             for xx in range(180):
