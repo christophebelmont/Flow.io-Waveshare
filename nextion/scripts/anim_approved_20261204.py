@@ -161,23 +161,3 @@ def hoses(image: Image.Image) -> None:
         dr.line((cx-5,cy-3,cx+5,cy-3),fill=(238,251,255),width=1)
     composed=Image.alpha_composite(image.convert("RGBA"),overlay)
     image.paste(composed.convert("RGB"))
-
-
-def meter_litre_plate(image: Image.Image) -> None:
-    """Widen the 9-digit counter window without moving its metallic casing.
-
-    Use a dark horizontal reading panel with chamfered/rounded ends, and print
-    the owner-selected unit L; the real index is ALWAYS a native Nextion text.
-    """
-    d=ImageDraw.Draw(image)
-    # This cover is limited to the old LCD/m³ region within the meter body.
-    d.rounded_rectangle((680,258,776,302),radius=5,fill=(5,35,63))
-    d.rounded_rectangle((678,261,779,287),radius=6,
-                        fill=(2,17,34),outline=(22,199,237),width=2)
-    d.line((687,264,770,264),fill=(27,105,143),width=1)
-    d.text((729,294),"L",font=_font(9),fill=(221,245,255),anchor="mm")
-
-
-def _font(size:int):
-    from font_compat import load_font
-    return load_font(size,bold=True)
