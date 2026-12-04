@@ -627,7 +627,7 @@ def verify(origin: Path, anim: Path) -> None:
                 ]
                 assert len(set(frame.tobytes() for frame in frames)) >= 6
                 cx,cy = DOSER_PIVOTS[family]
-                assert DOSER_PIVOTS == ((24,23),(21,23)), (
+                assert DOSER_PIVOTS == ((24,24),(22,24)), (
                     "Rotor pivots must match actual approved dark-chamber centres")
                 # Frame zero must now show REAL curved 3-D vanes, including
                 # at rest, instead of the flat source pictogram. Only the
