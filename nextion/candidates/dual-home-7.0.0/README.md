@@ -1,3 +1,9 @@
+## Physical test HMI and TFT candidate, owner Flow.io wave logo and centered header
+
+Validated source commit d182f7f9, native build 47351412941. This candidate replaces only the Wave icon with the actual user-supplied logo, removes Wi-Fi and outdoor-temperature ghost pixels, and centers time/date/outdoor temperature in their original neon header frames. ACTIVE.json pins all three model-specific binary hashes.
+
+TEST ONLY: owner and physical TFT approval pending. The lossless original pool reference PNG, official Origin HMI, dev and production OTA release remain untouched. After pull, run pio run -e nextion -t manifest and force the TFT update (version still 7.0.0).
+
 ## Physical test HMI and TFT candidate, corrected 4 December 2026
 
 Validated source commit 60a225f0, native build 47345621398. Improvements: no square water tiling, ORP readout ghosts cleaned, temperature shadow and heavier font, Manuel caption hidden, Bar pressure metadata accepted. ACTIVE.json pins all binaries.
