@@ -139,14 +139,14 @@ def verify(origin: Path, anim: Path) -> None:
     # on the pump/PAC casing or outside the Filtration/Chauffage capsules.
     state = candidate_events["bUpdateBt.down"]
     approved_switches=(
-        ("filtration",338,318,0,1),
-        ("ph",174,270,64,2),
-        ("orp",254,270,128,4),
-        ("pac",589,272,192,2048),
+        ("filtration",334,316,0,1),
+        ("ph",170,266,80,2),
+        ("orp",250,266,160,4),
+        ("pac",585,268,240,2048),
     )
     for name,x,y,base,bit in approved_switches:
-        for delta in (0,32):
-            assert f"xpic {x},{y},32,32,{base+delta},470," in state, (
+        for delta in (0,40):
+            assert f"xpic {x},{y},40,40,{base+delta},604," in state, (
                 "Wrong native overlay location for approved-left control",name,bit)
     for old in ("cirs 315,348,7,", "cirs 511,348,7,",
                 "xpic 440,275,32,32,", "xpic 608,275,32,32,"):
@@ -363,7 +363,22 @@ def verify(origin: Path, anim: Path) -> None:
         verify_static_pixels_with_error_injection,
     )
     verify_static_pixels_with_error_injection(original, rendered)
-    assert len(DYNAMIC_WALLPAPER_REGIONS) == 22
+    assert len(DYNAMIC_WALLPAPER_REGIONS) == 25
+    # User-approved 40px ON/OFF asset is SINGLE, shared and SHA-pinned.
+    # Four native xpic tiles are composited onto their real backgrounds.
+    from build_anim_candidate import POWER_SWITCHES, POWER_SIZE, POWER_ARTWORK
+    from anim_shared_power_buttons import load_icons, switch_tile
+    assert POWER_SIZE==40
+    assert POWER_SWITCHES==(
+        ("filtration",334,316,1),("ph",170,266,2),
+        ("orp",250,266,4),("pac",585,268,2048))
+    shared=load_icons(POWER_ARTWORK)
+    assert shared.size==(80,40)
+    for name,x,y,bit in POWER_SWITCHES:
+        native_off=rendered.crop((x,y,x+40,y+40))
+        expected_off=switch_tile(original,name,x,y,False,shared)
+        assert native_off.tobytes()==expected_off.tobytes(),(
+            "Native wallpaper does not use approved shared OFF icon",name)
     # Owner approved the new pH/ORP arc pigments and rounded geometry.
     # Never run the OLD pigment-fixing algorithm over that immutable image.
     assert rendered.crop((120,58,168,117)).tobytes() == (
@@ -498,12 +513,12 @@ def verify(origin: Path, anim: Path) -> None:
     # motor/pump tile. Read-only telemetry must never trigger equipment.
     for name in ("animFiltSw", "animChauffage"):
         assert name not in components and name+".down" not in candidate_events
-    for name, x, y in (("animFiltration", 338, 318),
-                        ("animPH", 174, 270),
-                        ("animTraitement", 254, 270),
-                        ("animPACpower", 589, 272)):
+    for name, x, y in (("animFiltration", 334, 316),
+                        ("animPH", 170, 266),
+                        ("animTraitement", 250, 266),
+                        ("animPACpower", 585, 268)):
         hotspot=components[name]
-        assert (hotspot["x"],hotspot["y"],hotspot["w"],hotspot["h"]) == (x,y,32,32)
+        assert (hotspot["x"],hotspot["y"],hotspot["w"],hotspot["h"]) == (x,y,40,40)
         assert hotspot["type"]=="hotspot"
     # Regression: stopping filtration, PAC or robot while lighting stays
     # ON must not redraw/change the lamp. The same applies with light OFF.
@@ -570,7 +585,7 @@ def verify(origin: Path, anim: Path) -> None:
     assert "printh " not in actions
     with Image.open(atlas_path) as atlas_src:
         atlas=atlas_src.convert("RGB")
-        powers=[atlas.crop((x,470,x+32,502)) for x in (0,32)]
+        powers=[atlas.crop((x,604,x+40,644)) for x in (0,40)]
         assert powers[0].tobytes() != powers[1].tobytes()
         assert all(atlas.crop((i*78,416,(i+1)*78,470)).size==(78,54)
                    for i in range(8))
