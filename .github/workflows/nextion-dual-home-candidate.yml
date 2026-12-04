@@ -10,9 +10,11 @@ on:
       - testing/nextion-anim-visual-20261203
       - testing/nextion-anim-header-20261203
       - testing/nextion-anim-header-seamless-20261203
+      - testing/nextion-anime-approved-20261204
     paths:
       - "nextion/scripts/build_dual_home_candidate.py"
       - "nextion/scripts/build_anim_candidate.py"
+      - "nextion/scripts/anim_approved_20261204.py"
       - "nextion/scripts/test_nextion_anim_candidate.py"
       - "nextion/scripts/test_nextion_anim_runtime.py"
       - "nextion/skins/**"
