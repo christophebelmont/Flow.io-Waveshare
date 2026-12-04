@@ -32,35 +32,21 @@ def spotlight(reference: Image.Image, phase: int, box: tuple[int, int, int, int]
     if w!=64 or h!=54:
         raise ValueError("Approved spotlight must retain its 64x54 tile")
     pic=source.crop((x0,y0,x0+w,y0+h))
-    if phase==1:
-        return pic  # exact, pixel-for-pixel owner-approved ON rendering
-    px=pic.load()
-    if phase==0:
-        # Draw on the SAME approved metal casing. Only remove the light beams
-        # and luminous central glass, not the casing or the button background.
-        for yy in range(35,h):
-            l=source.getpixel((x0+2,y0+yy))
-            r=source.getpixel((x0+w+2,y0+yy))
-            for xx in range(6,w-5):
-                blend=(xx-6)/max(1,w-11)
-                navy=_blend(l,r,blend)
-                # Fully replace the colored emission; retain soft original
-                # edge reflections at the outside of the circular aperture.
-                fade=min(1.,(xx-5)/4.,(w-5-xx)/4.,(yy-34)/4.)
-                px[xx,yy]=_blend(px[xx,yy],navy,fade)
-        d=ImageDraw.Draw(pic)
-        d.ellipse((10,15,54,38),fill=(43,55,67),outline=(125,139,145),width=2)
-        d.ellipse((14,18,50,35),fill=(18,30,40),outline=(80,99,113),width=1)
-        d.arc((15,18,48,34),192,346,fill=(122,144,157),width=2)
+    # The latest APPROVED source shows the physical spot with its lens OFF.
+    # Preserve the detailed metal fixture completely; ON illuminates ONLY
+    # the lens and a small bounded light cone inside the 64x54 tile.
+    if phase == 0:
         return pic
-    # The three ON animation phases use the IDENTICAL approved steel ring
-    # with a very small warm pulse, but no rebuilt geometry or square patch.
-    delta={2:5,3:11,4:4}[phase]
-    for yy in range(17,h):
-        for xx in range(7,w-7):
-            r,g,b=px[xx,yy]
-            if r>115 and g>100 and b<g*.96 and r>=g*.90:
-                px[xx,yy]=(min(255,r+delta),min(255,g+delta//2),b)
+    d=ImageDraw.Draw(pic)
+    intensity={1:0,2:-7,3:5,4:-4}[phase]
+    def brighten(color):
+        return tuple(min(255,max(0,c+intensity)) for c in color)
+    d.ellipse((12,17,51,36),fill=brighten((245,224,151)))
+    d.ellipse((15,20,48,33),fill=brighten((255,249,221)))
+    d.ellipse((20,23,44,31),fill=brighten((255,255,247)))
+    # Subtle bounded warm glow is legible even at native 800x480 size.
+    d.polygon([(17,34),(32,34),(13,48)],fill=brighten((255,215,120)))
+    d.polygon([(32,34),(45,34),(50,48)],fill=brighten((255,220,128)))
     return pic
 
 
