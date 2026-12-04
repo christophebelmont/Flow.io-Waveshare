@@ -19,7 +19,7 @@ import tomllib
 
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 from font_compat import load_font
-from anim_visual_fixes import clean_jars, meter, pressure
+from anim_reference_patches import assert_stationary_artwork_preserved
 from anim_approved_20261204 import (spotlight, alarm_tile, blue_robot_on,
                                     original_control_switch, approved_pill_caption, hoses)
 
@@ -171,115 +171,6 @@ def restore_pool_water_without_value_panel(reference: Image.Image) -> Image.Imag
     return result
 
 
-def unify_header_backdrop(background: Image.Image) -> None:
-    """One seamless navy header, behind all three texts AND every Wi-Fi level.
-
-    The artist's header already contains four rectangular black panels. A
-    transparent Nextion text widget cannot remove a rectangle baked in the
-    page picture. The Wi-Fi sprites must likewise use this SAME page image,
-    not their original alpha/black sprite backing. Reconstruct the inner
-    header as a single continuous field from the logo's genuine native navy.
-    Preserve the perimeter, owner logo/lettering, and decorative weather icon;
-    do not change any dynamic text, date, radio level or touch handler.
-    """
-    if background.size != OUT:
-        raise ValueError(f"Unexpected Anim header size: {background.size}")
-    original = background.copy()
-    # Protect the weather artwork while removing the independently shaded
-    # rectangle beneath it. Only the bright sun/cloud pixels survive, not
-    # the original patch's near-black backdrop or its cyan separator line.
-    weather_rect = (645, 4, 691, 36)
-    weather = original.crop(weather_rect)
-    mask = Image.new("L", weather.size, 0)
-    wp, mp = weather.load(), mask.load()
-    for y in range(weather.height):
-        for x in range(weather.width):
-            brightness = max(wp[x, y])
-            mp[x, y] = max(0, min(255, round((brightness-68) * 255 / 65)))
-
-    dest = background.load()
-    for y in range(5, 37):
-        # x=188 belongs to the native free background beside "flow.io",
-        # not to any example-time/date/wifi/weather/temperature panel.
-        r, g, b = original.getpixel((188, y))
-        native = (max(0, min(8, r)), max(19, min(37, g)),
-                  max(41, min(75, b)))
-        for x in range(201, 791):
-            # Feather only the seam beside the existing owner's logo text.
-            # The entire remainder is one field, with no rectangular tiles.
-            t = min(1., (x-201)/12)
-            existing = original.getpixel((x, y))
-            dest[x, y] = tuple(round(existing[c]*(1-t)+native[c]*t)
-                               for c in range(3))
-    background.paste(weather, (weather_rect[0], weather_rect[1]), mask)
-
-
-def extend_header_rule_to_right_edge(background: Image.Image) -> None:
-    """The existing 1px cyan separator had stopped at the weather icon."""
-    for x in range(690,795):
-        t=(x-690)/104
-        background.putpixel((x,37),
-            (round(10-4*t),round(116-23*t),round(168-25*t)))
-        old=background.getpixel((x,36))
-        background.putpixel((x,36),tuple(
-            round(old[k]*.78+(4,45,92)[k]*.22) for k in range(3)))
-
-
-def remove_mode_backplate(background: Image.Image) -> None:
-    """Restore continuous pool water and coping under the old dark pill.
-
-    Retain the live Nextion tMode value and its real Flow.io state logic.
-    """
-    base=background.copy()
-    px=background.load()
-    for y in range(161,204):
-        for x in range(342,461):
-            donor_x=260+round((x-342)*.70)
-            original=base.getpixel((x,y))
-            water_or_coping=base.getpixel((donor_x,y))
-            opacity=max(0.,min(1.,(x-342)/6,(460-x)/6,
-                              (y-161)/5,(203-y)/6))
-            px[x,y]=tuple(round(original[k]*(1-opacity)
-                                   +water_or_coping[k]*opacity)
-                          for k in range(3))
-
-
-def replace_flowio_header_logo(background: Image.Image, reference: Image.Image) -> None:
-    """Replace original Anim mark with the supplied Flow.io wave."""
-    if not FLOWIO_WAVE.is_file():
-        raise FileNotFoundError(f"Owner-supplied logo missing: {FLOWIO_WAVE}")
-    with Image.open(FLOWIO_WAVE) as supplied:
-        logo = supplied.convert("RGBA")
-    if logo.size != (54, 27):
-        raise RuntimeError(f"Flow.io logo has changed dimensions: {logo.size}")
-    for y in range(5, 34):
-        navy = reference.getpixel((190, y))
-        for x in range(20, 80):
-            background.putpixel((x, y), navy)
-    background.paste(logo, (22, 6), logo)
-
-
-def move_pool_thermometer(background: Image.Image, reference: Image.Image) -> None:
-    """Move original thermometer 15px down without changing its drawing."""
-    old = reference.crop((313, 98, 349, 152))
-    mask = Image.new("L", old.size, 0)
-    d = ImageDraw.Draw(mask)
-    d.rounded_rectangle((8, 2, 27, 40), radius=10, fill=255)
-    d.ellipse((2, 29, 33, 53), fill=255)
-    mask = mask.filter(ImageFilter.GaussianBlur(radius=1))
-    background.paste(old, (313, 98 + THERMOMETER_DY), mask)
-
-
-def clean_tank_wallpaper_labels(background: Image.Image) -> None:
-    """Restore curved bottle liquid without any rectangular overpaint."""
-    clean_jars(background)
-
-
-def remove_water_meter_value_frames(background: Image.Image) -> None:
-    """True inline counter and uninterrupted PVC: see canonical artwork helper."""
-    meter(background)
-
-
 def draw_filling_valve(background: Image.Image, open_state: bool) -> Image.Image:
     """Two deterministic Nextion images: CLOSED and OPEN.
 
@@ -317,100 +208,6 @@ def draw_filling_valve(background: Image.Image, open_state: bool) -> Image.Image
     art.ellipse((cx-5,cy-5,cx+5,cy+5),fill=(238,245,251),
                 outline=(63,126,160),width=2)
     return tile
-
-
-def clear_duck_water_patch(background: Image.Image) -> None:
-    """Repair the hard blue sample-plate seam immediately below the duck."""
-    original=background.copy()
-    dst=background.load()
-    for y in range(117,139):
-        for x in range(440,505):
-            weight=max(0.,min(1.,(y-117)/5,(139-y)/5,
-                               (x-440)/7,(505-x)/7))
-            if weight<=0:
-                continue
-            donor=original.getpixel((x,min(168,y+22)))
-            old=original.getpixel((x,y))
-            dst[x,y]=tuple(round(old[k]*(1-weight)+donor[k]*weight)
-                           for k in range(3))
-
-
-def restore_duck_without_halo(background: Image.Image,
-                              reference: Image.Image) -> None:
-    """Restore only the original duck silhouette over the inpainted pool."""
-    x0,y0,x1,y1=443,94,511,148
-    sprite=reference.crop((x0,y0,x1,y1)).convert("RGB")
-    alpha=Image.new("L",sprite.size,0)
-    colors,values=sprite.load(),alpha.load()
-    for y in range(sprite.height):
-        for x in range(sprite.width):
-            r,g,b=colors[x,y]
-            if r>115 and g>68 and (r-b)>65 and (g-b)>40 and r>g*.95:
-                values[x,y]=255
-    alpha=alpha.filter(ImageFilter.MaxFilter(3))
-    alpha=alpha.filter(ImageFilter.GaussianBlur(radius=.4))
-    sharp=sprite.filter(ImageFilter.UnsharpMask(radius=.9,percent=175,threshold=3))
-    background.paste(sharp,(x0,y0),alpha)
-
-
-def recolor_ph_scale(background: Image.Image) -> None:
-    """Align the PH green arc with the ACTUAL 6.5–8.5 dial ticks.
-
-    The dial is a half-circle from left (6.5) through top (7.5) to
-    right (8.5). Only 7.0–7.6 is green; <7.0 and >7.6 are warning
-    colors. Hue-only repaint retains original pixel brightness, texture,
-    metal rim, tick labels and native needle. ORP gauge stays untouched.
-    """
-    assert PH_MIN == 6.5 and PH_MAX == 8.5
-    assert (PH_GREEN_MIN,PH_GREEN_MAX)==(7.0,7.6)
-    original=background.copy()
-    pixels=background.load()
-    cx,cy=PH_ARC_CENTER_X,PH_ARC_CENTER_Y
-    for y in range(cy-65,cy+1):
-        for x in range(cx-68,cx+69):
-            radius=math.hypot(x-cx,y-cy)
-            if not (PH_ARC_RADIUS_MIN<=radius<=PH_ARC_RADIUS_MAX):
-                continue
-            angle=math.degrees(math.atan2(y-cy,x-cx))
-            if angle<0:
-                angle+=360
-            if not 180<=angle<=360:
-                continue
-            red,green,blue=original.getpixel((x,y))
-            hue,saturation,brightness=colorsys.rgb_to_hsv(
-                red/255,green/255,blue/255)
-            # Original band's saturated red/orange/yellow/green pixels
-            # only: never recolor blue rim, white ticks or numeric labels.
-            if not (saturation>.38 and brightness>.32 and
-                    (hue<=.44 or hue>.96)):
-                continue
-            ph=PH_MIN+(angle-180)/180*(PH_MAX-PH_MIN)
-            if ph<6.85:
-                target_hue=.018  # red
-            elif ph<PH_GREEN_MIN:
-                target_hue=.095  # amber
-            elif ph<=PH_GREEN_MAX:
-                target_hue=.35   # green, inclusive 7.0 .. 7.6
-            elif ph<=7.74:
-                target_hue=.125  # yellow
-            elif ph<=8.18:
-                target_hue=.08   # orange
-            else:
-                target_hue=.018  # red
-            r,g,b=colorsys.hsv_to_rgb(target_hue,
-                                      max(.8,saturation),brightness)
-            pixels[x,y]=(round(r*255),round(g*255),round(b*255))
-
-
-def redraw_pressure_scale(background: Image.Image, reference: Image.Image) -> None:
-    """Polished actual pH rim, real bar band, no static reference needle."""
-    pressure(background, reference)
-
-
-def restore_pressure_caption(background: Image.Image,
-                             reference: Image.Image) -> None:
-    """Preserve the original unobscured Pression label and meter inset."""
-    background.paste(reference.crop((30,262,127,304)),(30,262))
 
 
 def animate_doser_rotor(reference: Image.Image,cx:int,cy:int,phase:int)->Image.Image:
@@ -529,15 +326,19 @@ def make_background(reference: Image.Image) -> Image.Image:
     # approved typography pixel-for-pixel. Hide the redundant native titles.
     # A full dial xpic always restores these labels from the HMI backdrop.
 
-    # Preserve the physical original bottles / nozzle positions and eliminate
-    # ONLY sample percentages and opaque sticker squares.
-    clean_tank_wallpaper_labels(bg)
+    # Bottles, liquid gradients, nozzles, connections and glass are already
+    # approved. Clear ONLY baked demonstration percentages. Never redraw jars.
+    erase_text((139, 340, 182, 364), 138, 183)
+    erase_text((221, 340, 265, 364), 220, 266)
 
     # The reference footer remains EXACTLY four blue buttons. Filtration and
     # Chauffage remain the original blue capsules, not replacement LCD panels.
     # No example RPM, flow, setpoint or OFF state is painted into the wallpaper.
     # Spotlight is a native OFF frame in the wallpaper; ON comes from telemetry.
     bg.paste(make_light_sprite(reference,0),(LIGHT_X,LIGHT_Y))
+    # Mandatory full-wallpaper pixel lock: every static pixel must match the
+    # supplied owner-approved image. Do not mask full equipment rectangles.
+    assert_stationary_artwork_preserved(source, bg)
     return bg
 
 
