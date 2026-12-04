@@ -66,8 +66,8 @@ jobs:
       - name: Fail-closed gate — exact owner-approved visual source
         run: |
           set -euo pipefail
-          python nextion/scripts/visual_reference_gate.py check-source
-          python nextion/scripts/test_nextion_visual_gate.py
+          .pio/nextion-nxwright-venv/bin/python nextion/scripts/visual_reference_gate.py check-source
+          .pio/nextion-nxwright-venv/bin/python nextion/scripts/test_nextion_visual_gate.py
 
       - name: Extract Original, prepare Anim and append page09 / pageHomeAnim
         run: |
