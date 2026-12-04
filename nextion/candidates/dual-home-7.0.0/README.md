@@ -1,3 +1,7 @@
+## 2026-12-04 — native ORP axis and needle cleanup (TEST ONLY)
+
+Fixed original angled red shaft and white hub residues inside a 37x44 local ORP underlay rectangle. The 700 scale, ORP caption, dial colors and all other wallpaper pixels are preserved. Native Nextion renders a single moving red needle and symmetric concentric hub at (620,116). Both alternate readings visually tested with real NXWright screenshots. Green jobs 47404835399 and 47404835421 from source 5e89f080c5e6f2aa97c0ab5ba3407692a554d486. HMI and both model-specific 5in / 7in TFTs published as physical TEST candidates only. Origin, dev and production OTA remain unchanged. Version is still 7.0.0; force TFT update for hardware test. SHA-256 pinned in ACTIVE.json and TEST_PROMOTION_ORP_AXIS_20261204.json.
+
 ## 2026-12-04 — owner-approved final Anime 800x480 (TEST ONLY)
 
 Exact 800x480 owner-approved image SHA256: 5a4bbb8229fe4315db9e0201fa2edd67d74be151eacfb3bafd50cd1fcd09aba3. NXWright native source and 5in/7in TFTs from successful job 47400663262, source 92fcf9d5ae44bfe871c09eb8dc14d90f5d7973c5. Corrections include pH/ORP/pressure, pool water, 28° PAC setpoint in a small LCD, removed Filtration capsule, fixed elbow valve, lighting spot, unmodified Origin. Pressure/pH/ORP needles remain Nextion-drawn, not baked in. Only final physical screen testing remains pending. Not an official OTA release; version stays 7.0.0, so force TFT update. See ACTIVE.json and TEST_PROMOTION_FINAL_ANIM_20261204.json.
