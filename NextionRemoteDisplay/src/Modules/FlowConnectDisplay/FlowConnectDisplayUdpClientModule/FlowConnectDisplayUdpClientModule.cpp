@@ -797,6 +797,7 @@ void FlowConnectDisplayUdpClientModule::handlePacket_(const HmiUdpHeader& header
         case HmiUdpMsgType::HomeStateBits: {
             if (header.len != sizeof(HmiUdpStateBitsPayload) || !payload) return;
             const auto* p = reinterpret_cast<const HmiUdpStateBitsPayload*>(payload);
+            nextion_.cacheHomeSkin(p->stateBits);
             if (configPageActive_ || nextion_.isConfigPage()) {
                 // Home is deliberately not painted while the Config page is
                 // active. ACK this intentional suppression, then rely on the
