@@ -128,7 +128,7 @@ def main() -> None:
             "globals.vaAirTemp.txt": "-12.5°C",
             "globals.vaPhValue.txt": "7.20",
             "globals.vaOrpValue.txt": "700",
-            "globals.vaAnIdx.txt": "0123456",
+            "globals.vaAnIdx.txt": "012345678",
             "globals.vaAnPrBar.txt": "1.20",
             "globals.vaAnPHpc.txt": "85",
             "globals.vaAnORpc.txt": "75",
@@ -146,7 +146,7 @@ def main() -> None:
         sim.send("click bUpdateGauge,1")
         sim.send("click bDateTime,1")
         expected = {
-            "tAnIdx.txt": "0123456",
+            "tAnIdx.txt": "012345678",
             "tAnPHLevel.txt": "85%", "tAnORLevel.txt": "75%",
             "tAnRPM.txt": "2460", "tAnFlow.txt": "12.4",
             "tAnPACsp.txt": "28.0", "tDate.txt": "03 Décembre 2026",
@@ -158,6 +158,15 @@ def main() -> None:
         # The source of visible pixels must be the actual running Nextion,
         # not sample text embedded in the approved wallpaper.
         fixture = screenshot("10-synthetic-data-december")
+        # The owner-approved nine-digit litre index must be rendered by
+        # the NATIVE Nextion text field (not painted into wallpaper).
+        with Image.open(args.source/"pictures"/(
+                __import__("tomllib").loads(
+                    (args.source/"app.toml").read_text())["pictures"][-2]+".png")) as bg:
+            assert bg.convert("RGB").crop((680,259,775,282)).tobytes() != (
+                fixture.crop((680,259,775,282)).tobytes()), (
+                "Real nine-digit counter never replaced the blank LCD")
+        report["counter_nine_digit_index_in_litres"]=True
         # Water temperature is on blue pool water, rather than a persistent
         # opaque rectangle from the artist's initial concept.
         # Check a broad visible part of the former panel while excluding
