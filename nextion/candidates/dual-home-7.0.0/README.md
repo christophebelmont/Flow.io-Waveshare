@@ -1,3 +1,7 @@
+## 2026-12-04 — approved 90-degree elbow valve (TEST ONLY)
+
+Source 6e87f541; NXWright validated in workflows 47377389965 and 47377389870. Preapproved two-state 110x61 pixel elbow sprites, closed horizontal handle and opened vertical handle. No Python recreation of the complete 800x480 artwork; immutable owner-approved wallpaper, local patch only. Native screenshots show that ONLY the moving red handle pixels change; pipe, elbow, meter, footer and Origin pages unchanged. Independently compiled model-specific TFTs for 5in and 7in; owner approved this design and requested the test candidate commit. Physical screen testing still pending. Not official production OTA. Version remains 7.0.0; force update. See TEST_PROMOTION_VALVE_ELBOW_20261204.json and ACTIVE.json.
+
 ## 2026-12-04 — owner-reviewed recentered 3-D dosing heads (TEST ONLY)
 
 Source a4369365, successful native NXWright workflow 47364865651, Anime validation 47364865648. The independently compiled 5-inch/7-inch TFTs and common native HMI fix the off-centre metal spindles. All 16 phases are checked against the exact immutable approved artwork, while preserving Origin and the original housings. Owner reviewed the presented centering on 2026-12-04 and requested this test-candidate commit.
