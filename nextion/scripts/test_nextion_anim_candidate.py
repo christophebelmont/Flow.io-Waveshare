@@ -341,117 +341,33 @@ def verify(origin: Path, anim: Path) -> None:
                     original.crop(protected).tobytes()), (
                     "Approved instrument lettering pH/ORP was repainted",protected)
 
-    # The jar interiors have a fluid gradient rather than a square
-        # dark/brown number plaque behind native percentages.
-        for region,x,y in (("pH",165,343),("ORP",249,343)):
-            r,g,b=rendered.getpixel((x,y))
-            assert ((b>105 and g>60) if region=="pH"
-                    else (r>125 and g>55)), (
-                        "Opaque percentage rectangle remains",region,(r,g,b))
-        # Both independent water-meter values must be free of value tiles.
-        assert rendered.getpixel((716,249)) != original.getpixel((716,249))
-        assert rendered.getpixel((724,309)) != original.getpixel((724,309))
-        # Do not obscure the native original "Pression" title.
-        # The scale is genuinely rendered in BAR units, not a renumbered
-        # 3.0-bar photo. Verify pixels on both sides of the 1.2-bar boundary.
-        from build_anim_candidate import (
-            PRESSURE_MAX_BAR, PRESSURE_ORANGE_THRESHOLD_BAR,
-            PRESSURE_RED_THRESHOLD_BAR, PRESSURE_CENTER_X, PRESSURE_CENTER_Y,
-            PRESSURE_START_DEG, PRESSURE_SWEEP_DEG,
-            PRESSURE_CARTOUCHE
-        )
-        assert (PRESSURE_MAX_BAR, PRESSURE_ORANGE_THRESHOLD_BAR,
-                PRESSURE_RED_THRESHOLD_BAR)==(2.5,1.2,2.0)
-        assert (PRESSURE_CARTOUCHE[0]+PRESSURE_CARTOUCHE[2])/2==PRESSURE_CENTER_X
-        assert PRESSURE_CARTOUCHE[1]==277 and PRESSURE_CARTOUCHE[3]==308
-        def arc_color(bar):
-            a=math.radians(PRESSURE_START_DEG+PRESSURE_SWEEP_DEG*
-                           bar/PRESSURE_MAX_BAR)
-            x=round(PRESSURE_CENTER_X+48*math.cos(a))
-            y=round(PRESSURE_CENTER_Y+48*math.sin(a))
-            return rendered.getpixel((x,y))
-        for bar in (0.25,1.0):
-            r,g,b=arc_color(bar)
-            assert g>r*1.35 and g>b*1.2, ("Green segment missing",bar,(r,g,b))
-        for bar in (1.35,1.7):
-            r,g,b=arc_color(bar)
-            assert r>g*1.2 and g>b*1.5, ("Orange >=1.2 bar missing",bar,(r,g,b))
-        for bar in (2.12,2.35):
-            r,g,b=arc_color(bar)
-            assert r>g*2.7 and r>b*2.7, (
-                "Red pressure graduation has disappeared",bar,(r,g,b))
-        # Strictly inset band: a 51px radius MUST NOT be a colored
-        # graduation, and the exterior photo's steel rim remains unchanged.
-        def outer_pixel(bar,radius=51):
-            a=math.radians(PRESSURE_START_DEG+PRESSURE_SWEEP_DEG*
-                           bar/PRESSURE_MAX_BAR)
-            x=round(PRESSURE_CENTER_X+radius*math.cos(a))
-            y=round(PRESSURE_CENTER_Y+radius*math.sin(a))
-            return rendered.getpixel((x,y))
-        for bar in (0.6,1.5,2.3):
-            r,g,b=outer_pixel(bar)
-            assert b>=r and b>=g, (
-                "Pressure colored arc touches metal bezel",bar,(r,g,b))
-        assert rendered.getpixel((80,250)) != original.getpixel((80,250))
-        print("PASS: 0..2.5 bar pressure with inset green/orange/red, "
-              "orange at 1.2, RED ending, centered value")
-        # The EXISTING pH dial is physically labelled 6.5..8.5, with
-        # 7.5 vertically above its centre. Derive tested pixels from that
-        # actual semicircle; do not accept a generic green/pH constant.
-        from build_anim_candidate import (
-            PH_MIN, PH_MAX, PH_GREEN_MIN, PH_GREEN_MAX,
-            PH_ARC_CENTER_X, PH_ARC_CENTER_Y, recolor_ph_scale
-        )
-        assert (PH_MIN, PH_MAX)==(6.5,8.5)
-        assert (PH_GREEN_MIN,PH_GREEN_MAX)==(7.0,7.6)
-        def ph_arc_pixel(value):
-            degrees=180+(value-PH_MIN)/(PH_MAX-PH_MIN)*180
-            angle=math.radians(degrees)
-            x=round(PH_ARC_CENTER_X+57*math.cos(angle))
-            y=round(PH_ARC_CENTER_Y+57*math.sin(angle))
-            return rendered.getpixel((x,y))
-        def looks_green(rgb):
-            r,g,b=rgb
-            return g>r*1.4 and g>b*1.35
-        for ph in (7.02,7.3,7.55):
-            assert looks_green(ph_arc_pixel(ph)), (
-                "pH arc must be green INSIDE 7.0..7.6",
-                ph,ph_arc_pixel(ph))
-        for ph in (6.8,6.95,7.65,7.85,8.3):
-            assert not looks_green(ph_arc_pixel(ph)), (
-                "pH arc still green OUTSIDE 7.0..7.6",
-                ph,ph_arc_pixel(ph))
-        # Verify the pigment update cannot disturb a single pixel of ORP
-        # or the rest of the approved artwork.
-        standalone=original.copy()
-        recolor_ph_scale(standalone)
-        assert standalone.crop((540,46,700,206)).tobytes()==(
-            original.crop((540,46,700,206)).tobytes()), (
-            "pH palette update accidentally changed the ORP gauge")
-        assert standalone.crop((109,46,269,206)).tobytes()!=(
-            original.crop((109,46,269,206)).tobytes()), (
-            "pH recolor has no visible pixel impact")
-        print("PASS: pH actual dial is green only from 7.0 to 7.6, ORP unaffected")
-        # Erasure donors must be navy pixels, not white 'mV' text.
-        for y in (105,110,115,120):
-            for x in (616,620,624):
-                r,g,b=rendered.getpixel((x,y))
-                assert r<23 and g<65 and b<100, (
-                    "Grey artifact still present in ORP centre",(x,y),(r,g,b))
-        import inspect
-        from build_anim_candidate import redraw_pressure_scale
-        source=inspect.getsource(redraw_pressure_scale)
-        assert "needle_x" not in source and "needle_y" not in source
-        # The cyan separator goes to the last header edge.
-        assert rendered.getpixel((790,37))[2]>120
-        # Opaque mode backplate was baked into the original wallpaper.
-        assert rendered.getpixel((400,182)) != original.getpixel((400,182))
+    # Owner-approved wallpaper is IMMUTABLE outside narrowly declared
+    # dynamic text, sample-needle and spotlight regions. Unlike the prior
+    # tests, we neither require nor permit whole gauge/pool/PAC redrawing.
+    from anim_reference_patches import (
+        DYNAMIC_WALLPAPER_REGIONS,
+        verify_static_pixels_with_error_injection,
+    )
+    verify_static_pixels_with_error_injection(original, rendered)
+    assert len(DYNAMIC_WALLPAPER_REGIONS) == 14
+    # Counter's housing, water waves, PVC, pressure chrome and pump PAC
+    # remain EXACTLY as approved. Only the live numerals are erased.
+    for protected in ((714,308),(723,309),(723,320),(80,250),
+                      (190,135),(615,135),(537,241),(353,240),
+                      (160,330),(240,330),(410,337),(552,337),
+                      (712,294),(784,386)):
+        assert rendered.getpixel(protected)==original.getpixel(protected), (
+            "Owner-approved static pixel was repainted",protected)
+    for name in ("ph_bottle_percentage", "orp_bottle_percentage",
+                 "water_meter_litres", "ph_value", "orp_value"):
+        rect = DYNAMIC_WALLPAPER_REGIONS[name]
+        from PIL import ImageChops
+        assert ImageChops.difference(
+            rendered.crop(rect),original.crop(rect)).getbbox(), (
+            "Baked sample text not erased",name)
+    print("PASS: fixed approved-left scene pixel-identical; only dynamic "
+          "text, narrow needles and spot may change")
 
-        # The original duck remains, with no dark rectangle underneath.
-        assert sum(rendered.getpixel((x,126))[2]>165
-                   for x in range(458,494))>26, (
-                       "Duck's original sample plate halo still visible")
-        print("PASS: jar/meter frames removed, Pression unobscured, duck restored")
     # Crisp dial labels are true centered native Nextion components.
     for name, value, bounds in (
         ("tAnPHUnit", "pH", (176, 127, 34, 20)),
@@ -793,26 +709,18 @@ def verify(origin: Path, anim: Path) -> None:
         wallpaper=bg.convert("RGB")
         inside=wallpaper.getpixel((723,251))
         assert inside[2]>inside[1]*1.3, ("Meter face remains dark green",inside)
-        # Owner-approved ROUND brushed aluminium, not a rectangular body.
-        # The nine-digit field extends from the face while staying on screen.
-        top=wallpaper.getpixel((723,210))
-        assert top[2]>125 and top[1]>100, ("Round steel rim missing",top)
-        dark=wallpaper.getpixel((723,222))
-        assert dark[2]<100 and dark[0]<50, ("Circular black face missing",dark)
-        lcd=wallpaper.getpixel((723,272))
-        assert lcd[0]<25 and lcd[1]<55, ("Counter LCD is not dark",lcd)
-        # A true symmetric ring at both sides, with an overhanging LCD.
-        # Sample the casing ABOVE the deliberately overhanging black LCD,
-        # not within that LCD itself (which must be dark).
-        assert wallpaper.getpixel((673,240))[2]>120
-        assert wallpaper.getpixel((773,240))[2]>120
-        assert wallpaper.getpixel((723,320))[2]>110, "Round rim bottom missing"
-        assert wallpaper.getpixel((723,340))[2]>110, "PVC connector missing"
-        assert wallpaper.getpixel((790,371))[2]>115, "PVC has no horizontal outlet"
-        from anim_visual_fixes import meter as meter_artist
-        import inspect
-        counter_source=inspect.getsource(meter_artist)
-        assert 'd.text((cx,314),"L"' in counter_source
+        # The owner's round metal meter, blue waves and PVC are unchanged.
+        from anim_reference_patches import assert_stationary_artwork_preserved
+        assert_stationary_artwork_preserved(original, wallpaper)
+        for pos in ((723,210),(723,222),(723,309),(723,320),
+                    (723,340),(790,371),(665,195)):
+            assert wallpaper.getpixel(pos)==original.getpixel(pos), (
+                "Round meter, steel rim or connected pipe was repainted",pos)
+        # Its sample nine-digit number is absent from the editable LCD zone.
+        from PIL import ImageChops
+        assert ImageChops.difference(
+            wallpaper.crop((673,244,760,261)),
+            original.crop((673,244,760,261))).getbbox()
         # Moving index text lives in native tAnIdx, not baked dummy numbers.
         assert "tAnIdx.txt=globals.vaAnIdx.txt" in candidate_events["bUpdateGauge.down"]
         for y in (320,332,340,371,378):
@@ -831,7 +739,7 @@ def verify(origin: Path, anim: Path) -> None:
                         "Brown square remains in orange canister",yy,(red,green,blue))
         # The actual pH rim is used as the pressure ring, not a generic line.
         assert wallpaper.getpixel((80,200))[2]>100
-        assert wallpaper.getpixel((80,250))[0]<20
+        assert wallpaper.getpixel((80,250))==original.getpixel((80,250))
         refresh=candidate_events["bUpdateGauge.down"]
         assert 'strlen tAnPressure.txt,sys0' in refresh
         assert 'substr tAnPressure.txt,vaPrInt.txt,0,1' in refresh
