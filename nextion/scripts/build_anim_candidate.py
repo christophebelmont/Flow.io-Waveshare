@@ -954,7 +954,7 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
         f"      xpic 365,351,64,24,400,{PILL_TEXT_ATLAS_Y},@pic({animation})\n"
         "    }\n"
     )
-        s = s.replace(marker, marker + needle_off + motor_state, 1)
+    s = s.replace(marker, marker + needle_off + motor_state, 1)
     # Both mini-doseuses share the exact same 32px OFF/ON button sprites.
     # Their state is authoritative (bits 1 and 2), never the tap result.
     for marker_line, x, y, atlas_base in (
