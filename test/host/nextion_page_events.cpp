@@ -229,8 +229,20 @@ void test_config_scrollbar_follows_pagination()
     assert(!f.sent("click mDrawScroll,0"));
 }
 
+void test_heater_action()
+{
+    Fixture f;
+    const HmiEvent event = f.receive({'#', 3, 0x60, 0x11, 1});
+    assert(event.type == HmiEventType::Command);
+    assert(event.command == HmiCommandId::HomeHeaterToggle);
+    assert(f.receive({'#', 3, 0x60, 0x13, 1}).command == HmiCommandId::HomeFillingToggle);
+    const auto capability = f.receive({'#', 3, 0x60, 0x12, 1});
+    assert(capability.command == HmiCommandId::HomeAnimCapabilities && capability.value == 1);
+}
+
 int main()
 {
+    test_heater_action();
     test_config_scrollbar_follows_pagination();
     test_ota_restores_home_by_name_and_other_pages_by_id();
     test_home_after_explicit_menu_exit();
