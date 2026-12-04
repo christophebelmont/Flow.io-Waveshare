@@ -150,23 +150,30 @@ def original_control_switch(reference: Image.Image, name: str, enabled: bool,
     that previously painted false red/green dots outside the blue capsules,
     blocked the pump, and covered the actual PAC switch.
     """
-    tile=reference.crop((x,y,x+side,y+side)).convert("RGB")
+    # Owner removed the large Filtration capsule, NOT its real power control.
+    # The small PAC switch is the owner's exact approved 3-D style: re-use it
+    # at filtration instead of inventing a foreign circular/square button.
+    donor_box=(589,272,589+side,272+side) if name=="filtration" else (
+        x,y,x+side,y+side)
+    tile=reference.crop(donor_box).convert("RGB")
     if tile.size!=(side,side):
         raise ValueError(f"{name} switch outside 800x480 artwork")
     if name not in ("filtration","ph","orp","pac"):
         raise ValueError(f"Unknown control: {name}")
     px=tile.load()
     if name in ("filtration","pac"):
-        # The approved wallpaper depicts these two controls illuminated ON.
-        # OFF darkens only the green emission; metallic/blue casing is identical.
-        if not enabled:
+        # The approved illustration contains a grey OFF icon. Only when
+        # Flow.io confirms ON, recolor the POWER symbol green inside the
+        # 32px steel switch; the housing and its round shape are static.
+        if enabled:
             for yy in range(side):
                 for xx in range(side):
+                    dx=xx-16;dy=yy-16
+                    if dx*dx+dy*dy > 12*12:
+                        continue
                     r,g,b=px[xx,yy]
-                    h,s,v=colorsys.rgb_to_hsv(r/255,g/255,b/255)
-                    if .20<h<.49 and s>.20 and g>r*1.06 and g>b*.92:
-                        grey=round(40+v*80)
-                        px[xx,yy]=(max(26,grey-6),grey,min(175,grey+12))
+                    if min(r,g,b)>90 and max(r,g,b)-min(r,g,b)<55:
+                        px[xx,yy]=(min(125,r),max(190,g),min(140,b))
     else:
         # The pH/ORP heads show round black switches with cyan rims in the
         # approved drawing. Add an inner green indicator only on real ON.
