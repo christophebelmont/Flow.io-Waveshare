@@ -22,6 +22,7 @@ DYNAMIC_WALLPAPER_REGIONS = {
     "water_thermometer_shift": (309, 94, 353, 171),
     "water_wave_removal": (362, 163, 463, 189),
     "ph_needle": (185, 76, 195, 116),
+    "ph_pigment_6_9_to_7_0": (120, 58, 168, 117),
     "orp_needle": (598, 76, 633, 116),
     "pressure_needle": (77, 216, 83, 248),
     "ph_value": (154, 155, 228, 175),

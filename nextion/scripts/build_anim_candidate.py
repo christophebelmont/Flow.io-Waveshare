@@ -20,6 +20,7 @@ import tomllib
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 from font_compat import load_font
 from anim_reference_patches import assert_stationary_artwork_preserved
+from anim_ph_thresholds import correct_ph_arc
 from anim_approved_20261204 import (spotlight, alarm_tile, blue_robot_on,
                                     original_control_switch, approved_pill_caption, hoses)
 
@@ -317,6 +318,10 @@ def make_background(reference: Image.Image) -> Image.Image:
     # Reuse the artwork unchanged wherever there is no *known* live-data text.
     bg = reference.convert("RGB").copy()
     source = reference.convert("RGB")
+    # pH: only recolor the existing 800x480 left arc pigment. The full
+    # approved PNG, dial geometry, all chrome, fonts and other background
+    # pixels remain intact; no standalone regenerated background asset.
+    correct_ph_arc(source, bg)
 
     def erase_text(rect: tuple[int, int, int, int],
                    donor_left: int, donor_right: int) -> None:

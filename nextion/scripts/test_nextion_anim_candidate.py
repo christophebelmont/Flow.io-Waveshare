@@ -353,7 +353,13 @@ def verify(origin: Path, anim: Path) -> None:
         verify_static_pixels_with_error_injection,
     )
     verify_static_pixels_with_error_injection(original, rendered)
-    assert len(DYNAMIC_WALLPAPER_REGIONS) == 16
+    assert len(DYNAMIC_WALLPAPER_REGIONS) == 17
+    from anim_ph_thresholds import correct_ph_arc, check_ph_only
+    isolated=original.copy()
+    correct_ph_arc(original, isolated)
+    check_ph_only(original, isolated)
+    assert rendered.crop((120,58,168,117)).tobytes() == isolated.crop((120,58,168,117)).tobytes(), (
+        "The native background pH pigment does not match the clean local correction")
     # Counter's housing, water waves, PVC, pressure chrome and pump PAC
     # remain EXACTLY as approved. Only the live numerals are erased.
     for protected in ((714,308),(723,309),(723,320),(80,250),
