@@ -133,15 +133,26 @@ def verify(origin: Path, anim: Path) -> None:
         assert f"page {target}" in candidate_events[hotspot + ".up"]
     assert "globals.vaStates.val/2048" in candidate_events["bUpdateBt.down"]
     assert "tAnHeatOn" not in names and "tAnFiltOn" not in names
-    # All four buttons are colored from telemetry, not from click handlers.
+    # Four native state selectors must repaint the controls ALREADY DRAWN
+    # in the approved LEFT image; no unrelated red/green circles or squares
+    # on the pump/PAC casing or outside the Filtration/Chauffage capsules.
     state = candidate_events["bUpdateBt.down"]
-    for x, y, divisor in ((440,275,1), (174,277,2),
-                          (246,277,4), (608,275,2048)):
-        for offset in (0,32):
-            assert f"xpic {x},{y},32,32,{offset},470," in state
-    for cx in (315,511):
-        assert f"cirs {cx},348,7,2016" in state
-        assert f"cirs {cx},348,7,63488" in state
+    approved_switches=(
+        ("filtration",338,318,0,1),
+        ("ph",174,270,64,2),
+        ("orp",254,270,128,4),
+        ("pac",589,272,192,2048),
+    )
+    for name,x,y,base,bit in approved_switches:
+        for delta in (0,32):
+            assert f"xpic {x},{y},32,32,{base+delta},470," in state, (
+                "Wrong native overlay location for approved-left control",name,bit)
+    for old in ("cirs 315,348,7,", "cirs 511,348,7,",
+                "xpic 440,275,32,32,", "xpic 608,275,32,32,"):
+        assert old not in state, ("Obsolete power graphics distort approved layout",old)
+    for x,y,width,offset in ((365,351,64,400),(534,351,64,592)):
+        for delta in (0,64):
+            assert f"xpic {x},{y},{width},24,{offset+delta},296," in state
     assert "globals.vaStates.val/2048" in state
     assert "tmAnimFan.en=sys1" in candidate_events["bUpdateBt.down"]
     assert "tmAnimFan.timer" in candidate_events
@@ -156,8 +167,8 @@ def verify(origin: Path, anim: Path) -> None:
         PAC_FAN_STEP_DEGREES,
     )
     from PIL import ImageDraw
-    assert (PAC_FAN_X, PAC_FAN_Y, PAC_FAN_SIZE) == (522, 229, 76)
-    assert (PAC_FAN_X + PAC_FAN_CX, PAC_FAN_Y + PAC_FAN_CY) == (561, 268)
+    assert (PAC_FAN_X, PAC_FAN_Y, PAC_FAN_SIZE) == (510, 227, 76)
+    assert (PAC_FAN_X + PAC_FAN_CX, PAC_FAN_Y + PAC_FAN_CY) == (547, 264)
     assert PAC_FAN_RADIUS >= 32 and PAC_FAN_STEP_DEGREES <= 15
     with Image.open(ARTWORK) as raw:
         source_fan = raw.convert("RGB").crop((
@@ -509,10 +520,10 @@ def verify(origin: Path, anim: Path) -> None:
     # motor/pump tile. Read-only telemetry must never trigger equipment.
     for name in ("animFiltSw", "animChauffage"):
         assert name not in components and name+".down" not in candidate_events
-    for name, x, y in (("animFiltration", 440, 275),
-                        ("animPH", 174, 277),
-                        ("animTraitement", 246, 277),
-                        ("animPACpower", 608, 275)):
+    for name, x, y in (("animFiltration", 338, 318),
+                        ("animPH", 174, 270),
+                        ("animTraitement", 254, 270),
+                        ("animPACpower", 589, 272)):
         hotspot=components[name]
         assert (hotspot["x"],hotspot["y"],hotspot["w"],hotspot["h"]) == (x,y,32,32)
         assert hotspot["type"]=="hotspot"
