@@ -226,7 +226,7 @@ def verify(origin: Path, anim: Path) -> None:
     atlas_path = anim / "pictures" / (anim_app["pictures"][-1] + ".png")
     with Image.open(atlas_path) as atlas_png:
         pixels = atlas_png.convert("RGB")
-        assert pixels.size == (800, 604)
+        assert pixels.size == (800, 644)  # shared 40px controls in atlas row 604-643
         green_alarm = pixels.crop((0, 230, 180, 296))
         red_alarm = pixels.crop((180, 230, 360, 296))
         assert green_alarm.tobytes() != red_alarm.tobytes()
