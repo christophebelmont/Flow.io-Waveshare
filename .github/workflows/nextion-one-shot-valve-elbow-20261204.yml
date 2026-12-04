@@ -1,0 +1,151 @@
+name: One-shot approved elbow-valve Nextion test binaries
+on:
+  push:
+    branches:
+      - feature/nextion-anim-skin-20261202
+    paths:
+      - "nextion/candidates/dual-home-7.0.0/TEST_PROMOTION_VALVE_ELBOW_20261204.json"
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish-tested-binaries:
+    if: "github.event.head_commit.message == 'chore(nextion anime): request approved elbow valve candidate test commit'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Verify source SHA, owner review, and both successful independent NXWright workflows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF_NAME" = "feature/nextion-anim-skin-20261202"
+          python - <<'PY'
+          import json,subprocess
+          from pathlib import Path
+          req=json.loads(Path("nextion/candidates/dual-home-7.0.0/TEST_PROMOTION_VALVE_ELBOW_20261204.json").read_text())
+          assert req["kind"]=="owner-approved-physical-test-only"
+          assert req["owner_review"]=="approved-fixed-elbow-red-valve-for-test-commit-2026-12-04"
+          assert req["source_sha"]=="6e87f541179087fdb151d0c17e2690eea90ef935"
+          assert (req["native_run_id"],req["candidate_run_id"]) == (47377389965,47377389870)
+          assert req["visual_reference"]=={"path":"nextion/skins/anim-approved-20261204.png","sha256":"efefa180f6bb8f6cd9add1f4594995d2424a66ee5cb183fbba286ff8416f6c23"}
+          assert req["valve_asset"]=={"path":"nextion/skins/anim-valve-elbow-approved-20261204.png","sha256":"bf0512fa74dad81eafe349ca63c3b3857dc0c967154df170d38e52eeb2b958b1"}
+          assert req["sha256"]=={
+            "HMI":"d8781461bca38fb56713b97fece638cb0a298d5a552d949a25d9438da8744cd6",
+            "NX8048P050_011":"2cc01b613682ebd1ecf51ab126caaf1de3be101176f838fa84e51472ed8b8f54",
+            "NX8048P070_011":"5f843731d9d0de6b073252ede479ccb1da44ddc79e784c4148386d9082ee6ff0"}
+          files=set(subprocess.check_output(
+            ["git","diff","--name-only",req["source_sha"],"HEAD"],text=True).splitlines())
+          assert files=={
+            ".github/workflows/nextion-one-shot-valve-elbow-20261204.yml",
+            "nextion/candidates/dual-home-7.0.0/TEST_PROMOTION_VALVE_ELBOW_20261204.json"},files
+          PY
+          for run in 47377389965 47377389870; do
+            test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq .conclusion)" = success
+            test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq .head_sha)" = 6e87f541179087fdb151d0c17e2690eea90ef935
+          done
+          git merge-base --is-ancestor 6e87f541179087fdb151d0c17e2690eea90ef935 HEAD
+      - name: Download exactly the validated model-specific HMI and TFT outputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p .pio/valve-elbow-hmi-test
+          gh run download 47377389965 --repo "$GITHUB_REPOSITORY" \
+            --name Nextion-Dual-Home-5in-7in-CANDIDATE \
+            --dir .pio/valve-elbow-hmi-test
+      - name: Check immutable background, native visuals, filling protocol, and SHA-256
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check Pillow==11.3.0
+          python - <<'PY'
+          import hashlib,json,shutil
+          from pathlib import Path
+          from PIL import Image,ImageChops
+          root=Path(".pio/valve-elbow-hmi-test")
+          dst=Path("nextion/candidates/dual-home-7.0.0")
+          req=json.loads((dst/"TEST_PROMOTION_VALVE_ELBOW_20261204.json").read_text())
+          for item in ("visual_reference","valve_asset"):
+            actual=hashlib.sha256(Path(req[item]["path"]).read_bytes()).hexdigest()
+            assert actual==req[item]["sha256"],item
+          review=json.loads((root/"review-assets/visual-review.json").read_text())
+          assert review["source_artwork"]==req["visual_reference"]["path"]
+          assert review["artwork_sha256"]==req["visual_reference"]["sha256"]
+          assert review["visual_approval"]=="REQUIRES_OWNER_REVIEW"
+          assert (root/"origin-before.sha").read_text().split()[0]==(root/"origin-after.sha").read_text().split()[0]
+          for path in ("review-assets/reference-gauche-vs-hmi-natif.png",
+                       "previews/NX8048P050_011-pageHomeAnim.png",
+                       "runtime-previews/32-valve-closed-confirmed.png",
+                       "runtime-previews/33-valve-touched-awaiting-confirmation.png",
+                       "runtime-previews/34-valve-open-confirmed.png"):
+            assert (root/path).stat().st_size>10000,path
+          closed=Image.open(root/"runtime-previews/32-valve-closed-confirmed.png").convert("RGB")
+          opened=Image.open(root/"runtime-previews/34-valve-open-confirmed.png").convert("RGB")
+          assert closed.size==opened.size==(800,480)
+          assert ImageChops.difference(closed,opened).getbbox()==(717,318,779,353), (
+              "Native valve changed background, PVC, elbow, or other controls")
+          atlas=Image.open(root/"review-assets/atlas.png").convert("RGB")
+          assert atlas.size==(800,604)
+          delta=ImageChops.difference(atlas.crop((0,542,110,603)),
+                                      atlas.crop((110,542,220,603))).getbbox()
+          assert delta==(27,4,91,39),("Native sprite moved its pipe or elbow",delta)
+          runtime=json.loads((root/"runtime-previews/runtime-report.json").read_text())
+          for key in ("filling_valve_controlled_by_confirmed_state_bit12",
+                      "filling_valve_exactly_two_stable_red_lever_states",
+                      "filling_valve_untouched_by_unconfirmed_taps"):
+            assert runtime.get(key) is True,(key,runtime.get(key))
+          names={
+            "HMI":"FlowIO_Nextion_NX8048P050_011-7.0.0.HMI",
+            "NX8048P050_011":"FlowIO_Nextion_NX8048P050_011-7.0.0.tft",
+            "NX8048P070_011":"FlowIO_Nextion_NX8048P070_011-7.0.0.tft"}
+          for key,name in names.items():
+            raw=(root/name).read_bytes()
+            digest=hashlib.sha256(raw).hexdigest()
+            assert len(raw)>1000000 and digest==req["sha256"][key],(key,digest)
+            shutil.copyfile(root/name,dst/name)
+            print("PASS",name,len(raw),digest)
+          active={"mode":"dual-home-test-only","version":"7.0.0",
+                  "hmi_sha256":req["sha256"]["HMI"],
+                  "sha256":{"NX8048P050_011":req["sha256"]["NX8048P050_011"],
+                            "NX8048P070_011":req["sha256"]["NX8048P070_011"]}}
+          (dst/"ACTIVE.json").write_text(json.dumps(active,indent=2)+"\n")
+          readme=dst/"README.md"
+          old=readme.read_text(encoding="utf-8")
+          section=("## 2026-12-04 — approved 90-degree elbow valve (TEST ONLY)\n\n"
+              "Source 6e87f541; NXWright validated in workflows 47377389965 and "
+              "47377389870. Preapproved two-state 110x61 pixel elbow sprites, "
+              "closed horizontal handle and opened vertical handle. No Python "
+              "recreation of the complete 800x480 artwork; immutable owner-approved "
+              "wallpaper, local patch only. Native screenshots show that ONLY the "
+              "moving red handle pixels change; pipe, elbow, meter, footer and "
+              "Origin pages unchanged. Independently compiled model-specific "
+              "TFTs for 5in and 7in; owner approved this design and requested "
+              "the test candidate commit. Physical screen testing still pending. "
+              "Not official production OTA. Version remains 7.0.0; force update. "
+              "See TEST_PROMOTION_VALVE_ELBOW_20261204.json and ACTIVE.json.\n\n")
+          if "## 2026-12-04 — approved 90-degree elbow valve" not in old:
+            readme.write_text(section+old,encoding="utf-8")
+          PY
+          git diff --exit-code -- nextion/releases binary
+      - name: Commit only approved test HMI and two model-specific TFTs
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- \
+            nextion/candidates/dual-home-7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.HMI \
+            nextion/candidates/dual-home-7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.tft \
+            nextion/candidates/dual-home-7.0.0/FlowIO_Nextion_NX8048P070_011-7.0.0.tft \
+            nextion/candidates/dual-home-7.0.0/ACTIVE.json \
+            nextion/candidates/dual-home-7.0.0/README.md
+          if git diff --cached --quiet; then
+            echo "All approved test binaries already committed"
+            exit 0
+          fi
+          git diff --cached --name-only
+          git commit -m "test(nextion anime): commit approved elbow valve HMI and 5in 7in TFT candidates"
+          git push origin HEAD:refs/heads/feature/nextion-anim-skin-20261202
+          echo "PASS: exact owner-approved valve test candidates committed"
