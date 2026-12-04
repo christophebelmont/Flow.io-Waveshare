@@ -5,6 +5,7 @@ on:
     branches:
       - feature/nextion-anim-skin-20261202
       - testing/nextion-anime-fill-valve-filter-20261203
+      - testing/nextion-anime-approved-20261204
     paths:
       - "include/Core/NvsKeys.h"
       - "shared/hmi/**"
@@ -43,6 +44,19 @@ jobs:
       - name: Validate shared HMI and local/remote boot contract
         run: |
           python scripts/tests/test_shared_hmi_contract.py
+          python - <<'PY'
+          from pathlib import Path
+          code=Path("src/Modules/HMIModule/HMIModule.cpp").read_text()
+          section=code.split("case HmiHomeTextField::WaterCounterIndex:",1)[1]
+          section=section.split("case HmiHomeTextField::TankPhPercent:",1)[0]
+          assert "ValueIds::Total +" in section, (
+              "Litres display cannot use raw pulse counter")
+          assert "metadata.aggregation == AggregationMode::Counter" in section
+          assert "metadata.source == ValueIds::Digital +" in section
+          assert "snprintf(value, sizeof(value), \"%09.0f\", litres)" in section
+          assert "isfinite(litres)" in section
+          print("PASS: Anime water meter displays calibrated whole litres, 9 digits")
+          PY
           python scripts/tests/test_nextion_home_skin_shared.py
           python scripts/tests/test_nextion_candidate_export.py
           python scripts/tests/test_hmi_web_sondes_nextion_token.py
