@@ -786,7 +786,7 @@ def verify(origin: Path, anim: Path) -> None:
         moved=ImageChops.difference(closed,opened).getbbox()
         assert moved and (26<=moved[0] and moved[2]<=92 and 3<=moved[1] and moved[3]<=42), (
             "Pipe/coude changed between valve states",moved)
-        from build_anim_candidate import VALVE_APPROVED_STATES,VALVE_STATES_SHA256
+        from build_anim_candidate import VALVE_APPROVED_STATES,VALVE_STATES_SHA256,load_approved_valve_states
         import hashlib
         assert hashlib.sha256(VALVE_APPROVED_STATES.read_bytes()).hexdigest()==VALVE_STATES_SHA256
         expected_closed,expected_open=load_approved_valve_states()
