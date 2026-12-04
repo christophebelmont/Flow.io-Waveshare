@@ -603,7 +603,7 @@ def replace_geometry(path: Path, picture: str) -> None:
                      if 'name = "tWaterTemp"' in chunk)
     water_shadow=text_component("tAnWaterShadow",352,117,153,55,
                                  "Keyboard_Text_50","",centered=True)
-    water_shadow=water_shadow.replace('pco = "#ffffff"','pco = "#002040"')
+    water_shadow=water_shadow.replace('pco = "#ffffff"','pco = "#002042"')
     water_weight=text_component("tAnWaterWeight",351,115,153,55,
                                  "Keyboard_Text_50","",centered=True)
     modified.insert(water_idx,water_shadow)
@@ -764,7 +764,7 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
     if len(re.findall(mode_event,s))!=1:
         raise RuntimeError("Origin mode event missing")
     s=re.sub(mode_event,lambda m:m.group(1)+m.group(2).rstrip("\n")
-             +"\n  vis tMode,0\n",s,count=1)
+             +"\n  vis tMode,0\n\n",s,count=1)
     # Existing motor timer changes phase only when Flow.io says filtration ON.
     motor = (
         "  sys0=varPROP00\n"
@@ -1038,7 +1038,7 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
                # ORP number redraws even when gauge-percent quantization
                # keeps its pointer at the same angle; stop text smearing.
                f"  xpic 582,152,48,25,582,152,@pic({background})\n"
-               "  ref tORP\n", s, count=1)
+               "  ref tORP\n\n", s, count=1)
     # Append live RTC year after the localized month, never a hard-coded year.
     date_end = (
         "  vaTmpDateTime.txt+=globals.vaMonthText.txt\n"

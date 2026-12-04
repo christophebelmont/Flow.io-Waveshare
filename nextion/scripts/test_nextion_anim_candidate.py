@@ -432,7 +432,7 @@ def verify(origin: Path, anim: Path) -> None:
         assert components[extra]["font"]=="Keyboard_Text_50"
         assert components[extra]["xcen"]==components[extra]["ycen"]==1
         assert extra+".txt=globals.vaWaterTemp.txt" in candidate_events["bUpdateGauge.down"]
-    assert components["tAnWaterShadow"]["pco"]=="#002040"
+    assert components["tAnWaterShadow"]["pco"]=="#002042"
     assert "xpic 347,112,159,61,347,112," in candidate_events["bUpdateGauge.down"]
     assert "xpic 582,152,48,25,582,152," in candidate_events["bUpdateGauge.down"]
     assert (components["tDate"]["x"],components["tDate"]["w"]) == (363,190)
