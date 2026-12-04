@@ -82,8 +82,6 @@ jobs:
           "$nx" check "$out/origin"
           "$py" nextion/scripts/build_anim_candidate.py \
             --origin-extracted "$out/origin" --out "$out/anim-source"
-          "$py" nextion/scripts/test_nextion_anim_candidate.py \
-            --origin "$out/origin" --anim "$out/anim-source"
           "$py" nextion/scripts/build_dual_home_candidate.py \
             --origin-extracted "$out/origin" \
             --anim-source "$out/anim-source" \
@@ -121,6 +119,13 @@ jobs:
           python nextion/scripts/visual_reference_gate.py review \
             --native .pio/dual-home-candidate/runtime-previews/10-synthetic-data-december.png \
             --out .pio/dual-home-candidate/review-assets
+
+      - name: Enforce complete Anime checks AFTER genuine native visual review
+        run: |
+          set -euo pipefail
+          .pio/nextion-nxwright-venv/bin/python nextion/scripts/test_nextion_anim_candidate.py \
+            --origin .pio/dual-home-candidate/origin \
+            --anim .pio/dual-home-candidate/anim-source
 
       - name: Independently compile and validate 5 and 7 inch TFTs
         run: |
