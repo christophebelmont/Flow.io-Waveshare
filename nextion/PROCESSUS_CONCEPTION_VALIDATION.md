@@ -89,6 +89,50 @@ de HMI/TFT candidat :**
   Pour les régressions, utiliser les mêmes données simulées des deux côtés
   lorsque possible, et protéger les zones dynamiques documentées.
 
+## Boucle courte obligatoire pour les skins fond d'écran + animations (Anime 5″/7″)
+
+**Le dessin approuvé EST le décor. Il ne faut ni reconstruire la PAC, ni
+redessiner la piscine, les cadrans, tuyaux, carters, bidons, compteur ou boutons
+déjà dessinés.** Les scripts servent uniquement à préparer les zones réelles
+des composants Nextion, puis à produire les sprites des états ON/OFF et des
+parties mobiles depuis des découpes de l'image approuvée.
+
+**Développement rapide :**
+1. Charger la référence approuvée identifiée dans
+   `nextion/skins/ANIM_APPROVED_REFERENCE.json`. **Préférer l'original PNG
+   sans perte** à une copie AVIF/JPEG fortement compressée pour le rendu final :
+   un fichier de taille 800×480 mais flou n'est pas pixel-identique au PNG
+   de l'utilisateur.
+2. Partir d'une **copie exacte** de cette image. N'effacer que les chiffres
+   d'exemple et aiguilles qui doivent être remplacés par des valeurs/traits
+   natifs. Pour Anime, la liste fermée de 14 régions est définie dans
+   `nextion/scripts/anim_reference_patches.py`.
+3. Prélever directement depuis ce même dessin les rotors et éléments mobiles ;
+   animer uniquement les pales, leviers et icônes, et afficher les vrais états
+   confirmés par Flow.io. **Ne pas** reconstruire les machines ni déplacer
+   leurs boîtiers pour accueillir un sprite.
+4. Premier retour très rapide, **avant toute compilation nxwright** (dans
+   l'environnement Python du projet disposant de Pillow) :
+   `python nextion/scripts/visual_reference_gate.py check-source` puis
+   `python nextion/scripts/test_nextion_immutable_wallpaper.py`. Ce test
+   garantit l'identité de TOUS les pixels hors régions dynamiques, y compris
+   ceux de la PAC et des cadrans, et injecte une erreur contrôlée sur le carter
+   pour prouver que le verrou échoue.
+5. Seulement après le contrôle rapide : produire le HMI depuis sa source
+   réconciliée, exécuter les tests d'événements et les vraies simulations
+   ON/OFF, compiler les deux TFT matériels et comparer les PNG natifs à
+   la **véritable image approuvée**. La CI verte ne remplace jamais l'étape
+   de validation visuelle.
+6. Si un élément statique doit réellement changer, obtenir d'abord une
+   **nouvelle référence graphique approuvée**, la versionner avec son SHA-256,
+   puis seulement ajuster les régions nécessaires. **Ne jamais agrandir
+   la liste blanche pour masquer une dérive graphique involontaire.**
+
+La compilation complète reste obligatoire **avant publication des HMI/TFT**,
+mais elle ne doit pas être relancée pour chaque simple contrôle d'un pixel
+statique. Les commits de sauvegarde explicitement marqués WIP/non validés
+peuvent conserver des sources, sans remplacer de binaires candidats approuvés.
+
 ## Référence unique : le HMI officiel
 
 **Règle normative à partir de cette refonte : le HMI versionné dans
