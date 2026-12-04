@@ -145,25 +145,78 @@ def on_footer_status(tile: Image.Image) -> Image.Image:
     return pic
 
 
-def power_icon(on: bool, side: int = 32) -> Image.Image:
-    """Matching four square ON/OFF power tiles; never a round red control."""
-    pic=Image.new("RGB",(side,side),NAVY)
-    d=ImageDraw.Draw(pic)
-    if on:
-        d.rounded_rectangle((1,1,side-2,side-2),radius=6,
-                            fill=(10,140,21),outline=(139,255,111),width=2)
-        d.rounded_rectangle((4,4,side-5,side-6),radius=5,
-                            fill=(17,206,35),outline=(48,231,55),width=2)
-        d.line((6,5,side-8,5),fill=(197,255,196),width=2)
+def original_control_switch(reference: Image.Image, name: str, enabled: bool,
+                            x: int, y: int, side: int = 32) -> Image.Image:
+    """One of the four ORIGINAL controls, with only its real-state glow changed.
+
+    Use a crop of the approved LEFT illustration at the ORIGINAL touch
+    coordinates. Do not paste a generic replacement button over the casing:
+    that previously painted false red/green dots outside the blue capsules,
+    blocked the pump, and covered the actual PAC switch.
+    """
+    tile=reference.crop((x,y,x+side,y+side)).convert("RGB")
+    if tile.size!=(side,side):
+        raise ValueError(f"{name} switch outside 800x480 artwork")
+    if name not in ("filtration","ph","orp","pac"):
+        raise ValueError(f"Unknown control: {name}")
+    px=tile.load()
+    if name in ("filtration","pac"):
+        # The approved wallpaper depicts these two controls illuminated ON.
+        # OFF darkens only the green emission; metallic/blue casing is identical.
+        if not enabled:
+            for yy in range(side):
+                for xx in range(side):
+                    r,g,b=px[xx,yy]
+                    h,s,v=colorsys.rgb_to_hsv(r/255,g/255,b/255)
+                    if .20<h<.49 and s>.20 and g>r*1.06 and g>b*.92:
+                        grey=round(40+v*80)
+                        px[xx,yy]=(max(26,grey-6),grey,min(175,grey+12))
     else:
-        d.rounded_rectangle((1,1,side-2,side-2),radius=6,
-                            fill=(16,34,52),outline=(120,156,171),width=2)
-        d.rounded_rectangle((4,4,side-5,side-6),radius=5,
-                            fill=(30,48,57),outline=(50,80,96),width=1)
-    white=(250,255,249) if on else (172,194,203)
-    d.arc((9,9,23,24),40,320,fill=white,width=3)
-    d.line((16,6,16,17),fill=white,width=3)
-    return pic
+        # The pH/ORP heads show round black switches with cyan rims in the
+        # approved drawing. Add an inner green indicator only on real ON.
+        # The ring and the rest of the original 32x32 artwork never move.
+        if enabled:
+            d=ImageDraw.Draw(tile)
+            cx=16 if name=="ph" else 16
+            cy=16
+            d.ellipse((cx-6,cy-6,cx+6,cy+6),
+                      fill=(7,52,44),outline=(57,224,145),width=2)
+            d.ellipse((cx-3,cy-3,cx+3,cy+3),fill=(59,255,109))
+    return tile
+
+
+def approved_pill_caption(reference: Image.Image, caption: str, enabled: bool,
+                          box: tuple[int,int,int,int]) -> Image.Image:
+    """State-owned ON/OFF text BELOW the original Filtration/Chauffage pill.
+
+    The approved wallpaper contains sample labels ("ON" and "OFF"). They
+    must never be treated as true measurements. Each native atlas image
+    covers exactly the sample lettering region, leaving both blue capsules
+    and their physical green/grey status LEDs unchanged.
+    """
+    x,y,w,h=box
+    tile=reference.crop((x,y,x+w,y+h)).convert("RGB")
+    px=tile.load()
+    # Remove the sample glyphs from the actual dark backdrop, with a
+    # row-wise interpolation outside the label's central 43 pixels.
+    source=tile.copy()
+    for yy in range(h):
+        c0=source.getpixel((4,yy))
+        c1=source.getpixel((w-5,yy))
+        for xx in range(5,w-5):
+            mix=(xx-5)/max(1,w-10)
+            px[xx,yy]=_blend(c0,c1,mix)
+    d=ImageDraw.Draw(tile)
+    from font_compat import load_font
+    text="ON" if enabled else "OFF"
+    color=(75,255,110) if enabled else (239,246,255)
+    shadow=(5,105,24) if enabled else (53,69,96)
+    d.text((w/2+1,h/2+1),text,font=load_font(17,bold=True),
+           fill=shadow,anchor="mm")
+    d.text((w/2,h/2),text,font=load_font(17,bold=True),
+           fill=color,anchor="mm")
+    return tile
+
 
 
 def hoses(image: Image.Image) -> None:
