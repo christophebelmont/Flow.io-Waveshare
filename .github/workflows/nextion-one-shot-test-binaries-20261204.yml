@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   publish-exact-three-test-binaries:
-    if: github.event.head_commit.message == 'chore(nextion): request exact validated 5in/7in test HMI/TFT promotion'
+    if: "github.event.head_commit.message == 'chore(nextion): request exact validated 5in/7in test HMI/TFT promotion'"
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
