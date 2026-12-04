@@ -22,6 +22,10 @@ from font_compat import load_font
 from anim_reference_patches import assert_stationary_artwork_preserved
 from anim_water_clean import clean_temperature_water
 from anim_header_live import prepare_live_header
+from anim_realistic_doser import (load_realistic_rotors, draw_rotor_phase,
+                                  PIVOTS as REAL_DOSER_PIVOTS,
+                                  PHASES as REAL_DOSER_PHASES,
+                                  DEGREES_PER_FRAME as REAL_DOSER_STEP)
 from anim_ph_thresholds import correct_ph_arc
 from anim_approved_20261204 import (spotlight, alarm_tile, blue_robot_on,
                                     original_control_switch, approved_pill_caption, hoses)
@@ -30,6 +34,7 @@ ROOT = Path(__file__).resolve().parents[2]
 MASTER = ROOT / "nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.HMI"
 ARTWORK = ROOT / "nextion/skins/anim-approved-20261204.png"
 FLOWIO_WAVE = ROOT / "nextion/skins/anim-flowio-wave-real-55x24.png"
+REAL_DOSER_ROTORS = ROOT / "nextion/skins/anim-realistic-doser-rotors-38x38.png"
 WIFI_X, WIFI_Y, WIFI_ATLAS_Y = 589, 0, 502
 THERMOMETER_DY = 15
 NAVY = (4, 18, 37)
@@ -66,10 +71,10 @@ DOSER_SIZE = (46, 62)
 # Rotating at y=25 made the vanes orbit the bottom of the chamber rather
 # than turn in place. Keep the two measured pivots independent.
 # Two banks of 8 frames fit in the 800px atlas; all casings stay still.
-DOSER_PIVOTS = ((24, 23), (21, 23))
+DOSER_PIVOTS = REAL_DOSER_PIVOTS
 DOSER_RADIUS = 17
-DOSER_PHASES = 8
-DOSER_STEP_DEGREES = 15
+DOSER_PHASES = REAL_DOSER_PHASES
+DOSER_STEP_DEGREES = REAL_DOSER_STEP
 DOSER_BANK_SIZE = DOSER_PHASES * DOSER_SIZE[0]
 DOSER_ATLAS_Y = 80
 # The 12-frame six-blade rotor now uses native 50ms ticks on Anim only.
@@ -162,48 +167,10 @@ def draw_filling_valve(background: Image.Image, open_state: bool) -> Image.Image
     return tile
 
 
-def animate_doser_rotor(reference: Image.Image,cx:int,cy:int,phase:int)->Image.Image:
-    """Rotate yellow vanes about the REAL hub; metal casing never rotates."""
-    source=reference.convert("RGB")
-    if source.size!=DOSER_SIZE or not 0<=phase<DOSER_PHASES:
-        raise ValueError(f"Bad mini-doser sprite or phase: {source.size} / {phase}")
-    # Stop/rest frame is an EXACT crop of approved image, not a reconstruction:
-    # even alpha-compositing identical vanes had changed ~130 edge pixels.
-    if phase==0:
-        return source
-    warm=Image.new("L",source.size,0)
-    pixels,mask=source.load(),warm.load()
-    for y in range(source.height):
-        for x in range(source.width):
-            if math.hypot(x-cx,y-cy)>16:
-                continue
-            r,g,b=pixels[x,y]
-            yellow=max(0.,min(1.,(r-b-28)/50))
-            yellow*=max(0.,min(1.,(g-b-20)/44))
-            mask[x,y]=round(255*yellow)
-    warm=warm.filter(ImageFilter.MaxFilter(3))
-    warm=warm.filter(ImageFilter.GaussianBlur(radius=.4))
-    base=source.copy()
-    target=base.load()
-    for y in range(source.height):
-        for x in range(source.width):
-            opacity=warm.getpixel((x,y))/255
-            if not opacity:
-                continue
-            shade=(4,43,73) if math.hypot(x-cx,y-cy)<12 else (6,48,75)
-            old=target[x,y]
-            target[x,y]=tuple(round(old[k]*(1-opacity)+shade[k]*opacity)
-                               for k in range(3))
-    blades=source.convert("RGBA")
-    blades.putalpha(warm)
-    if phase:
-        blades=blades.rotate(phase*DOSER_STEP_DEGREES,
-                             resample=Image.Resampling.BICUBIC,
-                             center=(cx,cy),expand=False)
-    result=base.convert("RGBA")
-    result.alpha_composite(blades)
-    return result.convert("RGB")
-
+def animate_doser_rotor(reference: Image.Image, cx: int, cy: int,
+                        phase: int, approved_sprite: Image.Image) -> Image.Image:
+    """Use actual 3-D three-vane art selected by the owner, not old pictograms."""
+    return draw_rotor_phase(reference, approved_sprite, cx, cy, phase)
 
 def restore_approved_duck(background: Image.Image,
                           reference: Image.Image) -> None:
@@ -392,12 +359,16 @@ def make_atlas(reference: Image.Image, wallpaper: Image.Image,
         if phase:
             frame.paste(motor,(0,0),hub_mask)
         atlas.paste(frame,(phase*60,0))
+    # Load BOTH real curved 3-D rotors selected in the last approved image.
+    # Eight 46x62 frames per pump are rendered into the very same xpic banks:
+    # therefore the existing UART/UDP state-bit and timer code stays intact.
+    realistic = load_realistic_rotors(REAL_DOSER_ROTORS)
     for family, (_name, px, py) in enumerate(DOSERS):
         dw, dh = DOSER_SIZE
         idle = reference.crop((px, py, px+dw, py+dh))
         cx,cy = DOSER_PIVOTS[family]
         for phase in range(DOSER_PHASES):
-            frame = animate_doser_rotor(idle,cx,cy,phase)
+            frame = animate_doser_rotor(idle,cx,cy,phase,realistic[family])
             atlas.paste(frame, (family * DOSER_BANK_SIZE + phase * dw,
                                 DOSER_ATLAS_Y))
     fan = reference.crop((PAC_FAN_X, PAC_FAN_Y,

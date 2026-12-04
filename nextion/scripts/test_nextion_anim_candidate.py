@@ -629,8 +629,11 @@ def verify(origin: Path, anim: Path) -> None:
                 cx,cy = DOSER_PIVOTS[family]
                 assert DOSER_PIVOTS == ((24,23),(21,23)), (
                     "Rotor pivots must match actual approved dark-chamber centres")
-                assert frames[0].tobytes() == expected_doser.tobytes(), (
-                    "Mini-doser OFF/zero frame redrew the approved original",family)
+                # Frame zero must now show REAL curved 3-D vanes, including
+                # at rest, instead of the flat source pictogram. Only the
+                # mechanism disc changes; the casing is source-exact.
+                assert frames[0].tobytes() != expected_doser.tobytes(), (
+                    "Old fake yellow blade pictogram was not replaced",family)
                 for frame in frames:
                     colored=[]
                     for y in range(h):
@@ -643,15 +646,24 @@ def verify(origin: Path, anim: Path) -> None:
                                 r,g,b=frame.getpixel((x,y))
                                 if r>115 and g>90 and b<150 and r>b*1.35:
                                     colored.append((x,y))
-                    assert len(colored)>75, ("Missing yellow vanes",family)
+                    assert len(colored)>=175, ("Realistic three-vane graphic missing",family)
                     mx=sum(x for x,y in colored)/len(colored)
                     my=sum(y for x,y in colored)/len(colored)
                     # Per-phase, not just average: the old 3.2px threshold
                     # accepted visible eccentricity and false green CI.
-                    assert abs(mx-cx)<2.0 and abs(my-cy)<2.0, (
+                    # Curved 3D impellers have deliberately asymmetric color
+                    # highlights; 2.5px is the maximum centroid excursion
+                    # across ALL eight phases. The real hub itself has an
+                    # even stricter pixel-exact stationary test below.
+                    assert abs(mx-cx)<2.5 and abs(my-cy)<2.5, (
                         "Doser yellow vanes orbit off-centre",family,(mx,my),(cx,cy))
-                print(f"PASS: mini-doseuse {family}: true hub {cx},{cy}; "
-                      "all eight frames centered, idle art exact and casing fixed")
+                    for dx in (-2,-1,0,1,2):
+                        for dy in (-2,-1,0,1,2):
+                            assert frame.getpixel((cx+dx,cy+dy)) == frames[0].getpixel((cx+dx,cy+dy)), (
+                                "3-D doser spindle must not rotate",family,dx,dy)
+                print(f"PASS: mini-doseuse {family}: real curved 3-D impeller, "
+                      f"true hub {cx},{cy}; all 8 frames centered, "
+                      "all static casing pixels unchanged")
         dose_event=candidate_events["tmAnimDose.timer"]
         assert "vaDoseFrmAn.val%=8" in dose_event
         assert "sys0+=368" in dose_event

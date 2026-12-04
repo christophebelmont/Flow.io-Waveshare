@@ -17,6 +17,9 @@ on:
       - "nextion/scripts/anim_approved_20261204.py"
       - "nextion/scripts/anim_visual_fixes.py"
       - "nextion/scripts/anim_reference_patches.py"
+      - "nextion/scripts/anim_realistic_doser.py"
+      - "nextion/scripts/test_nextion_realistic_doser.py"
+      - "nextion/skins/anim-realistic-doser-rotors-38x38.png"
       - "nextion/scripts/anim_header_live.py"
       - "nextion/skins/anim-flowio-wave-real-55x24.png"
       - "nextion/scripts/anim_water_clean.py"
@@ -60,7 +63,8 @@ jobs:
         run: |
           set -euo pipefail
           python nextion/scripts/test_nextion_pillow_compat.py
-          python -m py_compile nextion/scripts/build_anim_candidate.py nextion/scripts/test_nextion_anim_candidate.py
+          python -m py_compile nextion/scripts/build_anim_candidate.py nextion/scripts/test_nextion_anim_candidate.py nextion/scripts/anim_realistic_doser.py
+          python nextion/scripts/test_nextion_realistic_doser.py
       - name: Install EXACT pinned nxwright
         run: |
           set -euo pipefail
