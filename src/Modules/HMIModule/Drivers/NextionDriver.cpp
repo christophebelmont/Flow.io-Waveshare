@@ -52,6 +52,7 @@ static constexpr uint8_t HOME_ACTION_WINTER_MODE_SELECT = 13;
 static constexpr uint8_t HOME_ACTION_LIGHTS_TOGGLE = 14;
 static constexpr uint8_t HOME_ACTION_ROBOT_TOGGLE = 15;
 static constexpr uint8_t HOME_ACTION_DISPLAY_WIFI_FACTORY_RESET = 16;
+static constexpr uint8_t HOME_ACTION_HEATER_TOGGLE = 17;
 
 namespace NextionObject {
 static constexpr const char* WaterTempText = "globals.vaWaterTemp";
@@ -1184,6 +1185,9 @@ bool NextionDriver::parseCustomFrame_(const uint8_t* frame, uint8_t len, HmiEven
                     return true;
                 case HOME_ACTION_ROBOT_TOGGLE:
                     out.command = HmiCommandId::HomeRobotToggle;
+                    return true;
+                case HOME_ACTION_HEATER_TOGGLE:
+                    out.command = HmiCommandId::HomeHeaterToggle;
                     return true;
                 case HOME_ACTION_DISPLAY_WIFI_FACTORY_RESET:
                     out.command = HmiCommandId::DisplayWifiFactoryReset;

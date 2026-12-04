@@ -2556,6 +2556,13 @@ bool HMIModule::executeHmiCommand_(HmiCommandId command, uint8_t value)
             }
             return executeCommandBool_("poollogic.robot.write", !current);
 
+        case HmiCommandId::HomeHeaterToggle:
+            if (!readPoolDeviceActualOn_(heaterDeviceSlot_, current)) {
+                setHomeErrorMessage_("ReadStateFailed", true);
+                return false;
+            }
+            return executeCommandBool_("poollogic.heater.write", !current);
+
         case HmiCommandId::DisplayWifiFactoryReset:
             setHomeErrorMessage_("DisplayOnly", true);
             return true;

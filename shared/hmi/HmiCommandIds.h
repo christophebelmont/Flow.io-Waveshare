@@ -20,6 +20,7 @@ enum class HmiCommandId : uint8_t {
     HomePhPumpToggle = 14,
     HomeOrpPumpToggle = 15,
     DisplayWifiFactoryReset = 16,
+    HomeHeaterToggle = 17,     // Nextion action 0x11, honours pooldevice safety
 };
 
 static_assert((uint8_t)HmiCommandId::HomeOperatingModeSet == 2, "UDP command 2 changed");
