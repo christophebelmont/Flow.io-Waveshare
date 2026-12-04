@@ -54,7 +54,6 @@ jobs:
         run: |
           set -euo pipefail
           python -m py_compile nextion/scripts/build_anim_candidate.py nextion/scripts/test_nextion_anim_candidate.py nextion/scripts/anim_realistic_doser.py
-          python nextion/scripts/test_nextion_realistic_doser.py
           python nextion/scripts/test_nextion_pillow_compat.py
 
       - name: Install EXACT pinned nxwright
@@ -69,6 +68,7 @@ jobs:
         run: |
           set -euo pipefail
           .pio/nextion-nxwright-venv/bin/python nextion/scripts/visual_reference_gate.py check-source
+          .pio/nextion-nxwright-venv/bin/python nextion/scripts/test_nextion_realistic_doser.py
           .pio/nextion-nxwright-venv/bin/python nextion/scripts/test_nextion_visual_gate.py
 
       - name: Extract Origin HMI and generate derived Anim candidate
