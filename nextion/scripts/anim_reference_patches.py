@@ -18,7 +18,9 @@ DYNAMIC_WALLPAPER_REGIONS = {
     "live_time": (248, 7, 341, 29),
     "live_date": (371, 7, 550, 30),
     "live_outside_temperature": (706, 8, 792, 31),
-    "live_water_temperature": (348, 113, 502, 169),
+    "live_water_temperature": (347, 113, 502, 169),
+    "water_thermometer_shift": (309, 94, 353, 171),
+    "water_wave_removal": (362, 163, 463, 189),
     "ph_needle": (185, 76, 195, 116),
     "orp_needle": (598, 76, 633, 116),
     "pressure_needle": (77, 216, 83, 248),
@@ -49,6 +51,18 @@ def assert_stationary_artwork_preserved(approved: Image.Image,
                                         candidate.convert("RGB"))
     # Disable comparison only inside EXPLICIT mutable regions.
     differences.paste((0, 0, 0), (0, 0, *SIZE), mask)
+    # A previous patch cleared the duck while erasing the nearby example
+    # temperature. Its bright yellow/orange body is INVIOLABLE, even though
+    # part of it intersects the temperature rectangle authorized above.
+    a=approved.convert("RGB").load()
+    c=candidate.convert("RGB").load()
+    for y in range(73,139):
+        for x in range(439,521):
+            r,g,b=a[x,y]
+            if r>135 and g>75 and r-b>80 and g-b>35 and c[x,y]!=(r,g,b):
+                raise AssertionError(
+                    "APPROVED DUCK CHANGED while cleaning pool temperature"
+                    f" at {(x,y)}; no sprite repaint is authorized")
     changed = differences.getbbox()
     if changed:
         x0,y0,x1,y1 = changed
