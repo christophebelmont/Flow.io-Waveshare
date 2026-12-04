@@ -538,6 +538,7 @@ void HMIModule::selectBootTransport_()
     if (uartUsable) {
         // NextionDriver::begin() already probes the physical identity and
         // HMI version using bounded UART response timeouts.
+        nextion_.setPreferredHomeAnim(strcmp(cfgData_.nextionHomeSkin, "anim") == 0);
         if (nextion_.begin()) {
             // A Nextion may boot asleep or still be loading its HMI.
             // Reprobe any identity or version that is still missing, once.
