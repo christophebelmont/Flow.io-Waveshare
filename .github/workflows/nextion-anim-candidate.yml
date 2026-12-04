@@ -9,8 +9,10 @@ on:
       - testing/nextion-anime-fill-valve-filter-20261203
       - testing/nextion-anim-header-20261203
       - testing/nextion-anim-header-seamless-20261203
+      - testing/nextion-anime-approved-20261204
     paths:
       - "nextion/scripts/build_anim_candidate.py"
+      - "nextion/scripts/anim_approved_20261204.py"
       - "nextion/scripts/test_nextion_anim_candidate.py"
       - "nextion/scripts/hmi_reference_preview.py"
       - "nextion/skins/**"
