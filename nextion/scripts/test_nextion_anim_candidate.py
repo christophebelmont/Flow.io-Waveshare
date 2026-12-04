@@ -832,7 +832,10 @@ def verify(origin: Path, anim: Path) -> None:
                         "Brown square remains in orange canister",yy,(red,green,blue))
         # The actual pH rim is used as the pressure ring, not a generic line.
         assert wallpaper.getpixel((80,200))==original.getpixel((80,200))
-        assert wallpaper.getpixel((80,250))==original.getpixel((80,250))
+        # Pressure hub/shaft is deliberately cleared from the static source:
+        # only Nextion may draw the dynamic needle and its centre.
+        assert wallpaper.getpixel((80,250))!=original.getpixel((80,250))
+        assert 'cirs 80,250,4,65535' in candidate_events["bUpdateGauge.down"]
         refresh=candidate_events["bUpdateGauge.down"]
         assert 'strlen tAnPressure.txt,sys0' in refresh
         assert 'substr tAnPressure.txt,vaPrInt.txt,0,1' in refresh
