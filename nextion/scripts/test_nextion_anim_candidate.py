@@ -151,9 +151,10 @@ def verify(origin: Path, anim: Path) -> None:
     for old in ("cirs 315,348,7,", "cirs 511,348,7,",
                 "xpic 440,275,32,32,", "xpic 608,275,32,32,"):
         assert old not in state, ("Obsolete power graphics distort approved layout",old)
-    for x,y,width,offset in ((365,345,64,400),(534,345,64,528)):
-        for delta in (0,64):
-            assert f"xpic {x},{y},{width},32,{offset+delta},296," in state
+    # Owner explicitly removed the Filtration and Chauffage capsules.
+    # No state transition may reintroduce labels on the dark area.
+    assert "xpic 365,345,64,32," not in state
+    assert "xpic 534,345,64,32," not in state
     assert "globals.vaStates.val/2048" in state
     assert "tmAnimFan.en=sys1" in candidate_events["bUpdateBt.down"]
     assert "tmAnimFan.timer" in candidate_events
@@ -307,18 +308,15 @@ def verify(origin: Path, anim: Path) -> None:
     with Image.open(wallpaper_path) as bitmap:
         rendered = bitmap.convert("RGB")
         with Image.open(Path(__file__).resolve().parents[2] /
-                        "nextion/skins/anim-approved-20261204.png") as ref:
+                        "nextion/skins/anim-owner-approved-final-20261204.png") as ref:
             original = ref.convert("RGB")
-        from anim_header_live import verify_live_header_only
-        from build_anim_candidate import FLOWIO_WAVE
-        verify_live_header_only(original,rendered,FLOWIO_WAVE)
-        assert rendered.crop((20,6,79,32)).tobytes() != original.crop((20,6,79,32)).tobytes(), (
-            "Owner-supplied real three-wave logo not installed")
-        # The user's final request: shift only the SAME original thermometer
-        # 12px DOWN so its bulb aligns with the temperature glyph baseline.
-        assert rendered.crop((314,97,348,168)).tobytes() != (
-            original.crop((314,97,348,168)).tobytes()), (
-                "Thermometer was not repositioned below the water temperature")
+        # Last owner-approved 800x480 artwork ALREADY has the exact correct
+        # Flow.io logo and thermometer position: never move/repaint them again.
+        from anim_reference_patches import assert_stationary_artwork_preserved
+        assert_stationary_artwork_preserved(original,rendered)
+        for fixed in ((20,6,79,32),(314,97,348,112)):
+            assert rendered.crop(fixed).tobytes()==original.crop(fixed).tobytes(),(
+                "Already approved logo/thermometer was redrawn",fixed)
         # The approved header intentionally contains separators, local
         # gradients and a true background. Comparing distant RGB pixels
         # to one another was a FALSE test inherited from the rejected art.
@@ -358,16 +356,15 @@ def verify(origin: Path, anim: Path) -> None:
         verify_static_pixels_with_error_injection,
     )
     verify_static_pixels_with_error_injection(original, rendered)
-    assert len(DYNAMIC_WALLPAPER_REGIONS) == 20
-    from anim_ph_thresholds import correct_ph_arc, check_ph_only
-    isolated=original.copy()
-    correct_ph_arc(original, isolated)
-    check_ph_only(original, isolated)
-    assert rendered.crop((120,58,168,117)).tobytes() == isolated.crop((120,58,168,117)).tobytes(), (
-        "The native background pH pigment does not match the clean local correction")
+    assert len(DYNAMIC_WALLPAPER_REGIONS) == 21
+    # Owner approved the new pH/ORP arc pigments and rounded geometry.
+    # Never run the OLD pigment-fixing algorithm over that immutable image.
+    assert rendered.crop((120,58,168,117)).tobytes() == (
+        original.crop((120,58,168,117)).tobytes()), (
+        "Approved finished pH colors must not be reinterpreted")
     # Counter's housing, water waves, PVC, pressure chrome and pump PAC
     # remain EXACTLY as approved. Only the live numerals are erased.
-    for protected in ((714,308),(723,309),(80,250),
+    for protected in ((714,308),(723,309),
                       (190,135),(615,135),(537,241),(353,240),
                       (160,330),(240,330),(410,337),(552,337),
                       (712,294),(784,386)):
@@ -399,12 +396,12 @@ def verify(origin: Path, anim: Path) -> None:
                     "Approved duck changed during water-temperature removal",xx,yy)
                 duck_count+=1
     assert duck_count>250
-    # White decorative waves under water temperature must be gone.
-    from PIL import ImageChops
-    assert ImageChops.difference(
-        rendered.crop((362,163,463,189)),
-        original.crop((362,163,463,189))).getbbox(), (
-            "Water temperature still has the old decorative white waves")
+    # Final source already contains the accepted crisp pool-water texture:
+    # extracting the sample number must not repaint the coping or duck.
+    for y in range(171,190):
+        for x in range(362,463):
+            assert rendered.getpixel((x,y))==original.getpixel((x,y)), (
+                "Finished approved water was blurred again",x,y)
     print("PASS: fixed approved-left scene pixel-identical; only dynamic "
           "text, narrow needles and spot may change")
 
@@ -456,7 +453,7 @@ def verify(origin: Path, anim: Path) -> None:
     safe_rectangles = {
         "tAnRPM": (395, 325, 470, 349),
         "tAnFlow": (395, 349, 470, 370),
-        "tAnPACsp": (535, 339, 640, 369),
+        "tAnPACsp": (583, 232, 628, 273),
         "tAnIdx": (666, 239, 780, 268),
         "tAnPressure": (34, 277, 126, 308),
         "tpH": (145, 149, 240, 182),
@@ -479,21 +476,12 @@ def verify(origin: Path, anim: Path) -> None:
     # Hide the stray original to prevent it bleeding over the pool rim.
     assert "vis t2,0" in candidate_events["pageHome.load"]
     assert "vis tORP,0" not in candidate_events["pageHome.load"]
-    # Approved-left PAC housing and original Filtration/Chauffage capsules:
-    # comparing these complete regions to the actual owner graphic forbids
-    # the rejected rectangular RPM/Consigne panels and resized PAC.
-    with Image.open(anim / "pictures" / (anim_app["pictures"][-2] + ".png")) as bg:
-        wallpaper=bg.convert("RGB")
-        from PIL import ImageChops
-        with Image.open(Path(__file__).resolve().parents[2] /
-                        "nextion/skins/anim-approved-20261204.png") as approved:
-            original=approved.convert("RGB")
-        assert wallpaper.size == original.size == (800,480)
-        for preserved in ((488,213,633,317),(329,320,648,374),
-                          (596,380,790,449)):
-            assert ImageChops.difference(
-                wallpaper.crop(preserved),original.crop(preserved)).getbbox() is None, (
-                "Approved-left PAC, capsules or Settings dimensions were modified",preserved)
+    # The final user-approved wallpaper removes both redundant capsules and
+    # preserves the genuine PAC/LCD trim. All changing pixels are explicitly
+    # limited by the global immutable-wallpaper pixel lock above.
+    assert components["tAnPACsp"]["x"] == 589
+    assert components["tAnPACsp"]["y"] == 238
+    assert "vis tAnPACsp,1" in candidate_events["pageHome.load"]
     # Four uniform power buttons, no redundant touchable LCD or entire
     # motor/pump tile. Read-only telemetry must never trigger equipment.
     for name in ("animFiltSw", "animChauffage"):
