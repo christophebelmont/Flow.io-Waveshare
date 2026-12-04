@@ -1436,18 +1436,30 @@ bool HMIModule::publishHomeText_(HmiHomeTextField field)
                 }
                 break;
             case HmiHomeTextField::WaterCounterIndex:
+                // The Anime screen explicitly labels this display "L".
+                // A raw pulse index is NOT a litre count when C0 != 1 L/pulse.
+                // Keep the 0..9-digit field protocol ID, but publish the
+                // authoritative Mode-1 scaled Total in whole litres instead.
+                // Rate-only Mode 2 or ambiguous units must remain "--".
                 if (waterCounterIoId_ >= IO_ID_DI_BASE &&
                     waterCounterIoId_ < IO_ID_DI_BASE + (ValueIds::PulseRate - ValueIds::Digital) &&
-                    store) {
-                    const ValueId id = ValueIds::Digital + (waterCounterIoId_ - IO_ID_DI_BASE);
-                    DataValuePresentation reading{};
-                    if (presentDataValueById(store->values, id, reading, metadata, false) &&
-                        reading.available && reading.wireType == RuntimeUiWireType::String &&
-                        metadata.type == ValueType::UInt64 &&
-                        metadata.aggregation == AggregationMode::Counter) {
-                        // This is the editable and NVS-persisted Mode-1 index,
-                        // not the converted water volume.
-                        snprintf(value, sizeof(value), "%s", reading.stringValue);
+                    readAnimNumber_(store, ValueIds::Total + (waterCounterIoId_ - IO_ID_DI_BASE),
+                                    number, metadata) &&
+                    metadata.aggregation == AggregationMode::Counter &&
+                    metadata.source == ValueIds::Digital + (waterCounterIoId_ - IO_ID_DI_BASE) &&
+                    isfinite(metadata.scale) && metadata.scale > 0.0 && number >= 0.0) {
+                    double litres = number;
+                    if (strcmp(metadata.displayUnit, "m3") == 0) {
+                        litres = number * 1000.0;
+                    } else if (metadata.displayUnit[0] != '\0' &&
+                               strcmp(metadata.displayUnit, "L") != 0 &&
+                               strcmp(metadata.displayUnit, "l") != 0) {
+                        break;
+                    }
+                    if (isfinite(litres) && litres >= 0.0 && litres < 999999999.5) {
+                        // Nine numeric positions, leading zeros as on a physical
+                        // counter: 000000000 through 999999999 litres.
+                        snprintf(value, sizeof(value), "%09.0f", litres);
                     }
                 }
                 break;
