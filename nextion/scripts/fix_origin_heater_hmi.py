@@ -68,7 +68,11 @@ def patch_page(events, components):
 
     # Match the working Home controls: custom UART events only.
     heater_index = component("btHeater")[0]
-    blocks[heater_index] = re.sub(r"(?m)^sendkey = [0-3]\s*$", "sendkey = 0", blocks[heater_index])
+    # nxwright omits default-valued sendkey on extraction. Preserve that
+    # canonical representation so the strict roundtrip comparison succeeds.
+    blocks[heater_index] = re.sub(
+        r"(?m)^sendkey[ \t]*=[ \t]*[0-3][ \t]*\n", "", blocks[heater_index]
+    )
 
     set_event("btHeater", "down", "  printh 23 03 60 11 01")
     set_event("btHeater", "up", "  vaPrevStates.val=-1\n  click bUpdateBt,1")
