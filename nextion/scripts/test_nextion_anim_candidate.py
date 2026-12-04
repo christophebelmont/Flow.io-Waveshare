@@ -236,6 +236,14 @@ def verify(origin: Path, anim: Path) -> None:
                 if not (10<=xx<78 and 8<=yy<62):
                     assert gp[xx,yy]==rp[xx,yy], (
                         "Alert state changed surrounding label or blue border",xx,yy)
+        # Both ON-state footer tiles must replace the baked OFF caption.
+        # The green ON glyph is inside the unchanged blue border only.
+        for left,width in ((0,197),(197,184)):
+            tile=pixels.crop((left,296,left+width,362))
+            status=tile.crop((width-55,7,width-7,25))
+            assert sum(g>r*1.35 and g>b*1.13 and g>110
+                       for r,g,b in rgb_pixels(status)) > 8, (
+                           "Active footer still displays OFF rather than ON",left)
         # Robot ON never switches its button border to green.
         robot_on=pixels.crop((197,296,381,362))
         with Image.open(anim / "pictures" / (anim_app["pictures"][-2]+".png")) as bg:
