@@ -1,0 +1,14 @@
+{
+  "kind": "verified-candidate-only",
+  "branch": "feature/nextion-anim-skin-20261202",
+  "source_sha": "5e89f080c5e6f2aa97c0ab5ba3407692a554d486",
+  "native_run_id": 47404835421,
+  "anim_run_id": 47404835399,
+  "underlay_sha256": "4f0fbef6bb0e2d5d410ecaf1b40c185adea4070cb23dc5d2a23409e4650a90c2",
+  "sha256": {
+    "HMI": "f82a27273d71edcb71a216832308cd71211922a103e010e5852e8d73c386bc9e",
+    "NX8048P050_011": "f713e68c879ea5f05f6a6f9d1779509b4bd1466fc5e3929f65f145adb380f5bd",
+    "NX8048P070_011": "8e089489950d003f5c1b784c7989ca008676c4d27ddc1f676e667552ec8ca7de"
+  },
+  "scope": "Exact native NXWright source validated. Fix only static ORP ghost in 37x44 pixels, plus native moving needle+concentric hub. Publish HMI and TFT 5/7 as TEST candidates; no Origin, dev, production OTA or manifest changes. Version still 7.0.0; force update. Physical glass testing pending."
+}
