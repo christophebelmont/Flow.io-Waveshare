@@ -13,6 +13,7 @@ on:
     paths:
       - "nextion/scripts/build_anim_candidate.py"
       - "nextion/scripts/anim_approved_20261204.py"
+      - "nextion/scripts/anim_visual_fixes.py"
       - "nextion/scripts/test_nextion_anim_candidate.py"
       - "nextion/scripts/hmi_reference_preview.py"
       - "nextion/skins/**"
