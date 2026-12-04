@@ -66,6 +66,10 @@ def patch_page(events, components):
         if count != 1:
             raise ValueError("Missing or ambiguous state binding: " + name)
 
+    # Match the working Home controls: custom UART events only.
+    heater_index = component("btHeater")[0]
+    blocks[heater_index] = re.sub(r"(?m)^sendkey = [0-3]\s*$", "sendkey = 0", blocks[heater_index])
+
     set_event("btHeater", "down", "  printh 23 03 60 11 01")
     set_event("btHeater", "up", "  vaPrevStates.val=-1\n  click bUpdateBt,1")
     set_state("btHeater", 11)
