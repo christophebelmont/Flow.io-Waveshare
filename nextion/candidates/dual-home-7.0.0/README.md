@@ -1,3 +1,9 @@
+## Physical test HMI and TFT candidate, corrected 4 December 2026
+
+Validated source commit 60a225f0, native build 47345621398. Improvements: no square water tiling, ORP readout ghosts cleaned, temperature shadow and heavier font, Manuel caption hidden, Bar pressure metadata accepted. ACTIVE.json pins all binaries.
+
+TEST ONLY: owner and physical TFT approval pending. No changes to official Origin, dev or production OTA release. Pull this branch, execute pio run -e nextion -t manifest, and FORCE the TFT update because version remains 7.0.0.
+
 # Nextion dual Home candidate — 7.0.0 (5-inch / 7-inch)
 
 ## Latest physical-test candidate — 4 December 2026
