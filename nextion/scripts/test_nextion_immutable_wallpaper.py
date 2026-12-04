@@ -47,13 +47,14 @@ def main():
     assert underlay.getpixel((620,116))[0]<35, "Static ORP axis still has baked graphics"
     candidate=make_background(approved)
     verify_static_pixels_with_error_injection(approved,candidate)
-    assert len(DYNAMIC_WALLPAPER_REGIONS)==22
+    assert len(DYNAMIC_WALLPAPER_REGIONS)==25
     expected=set("""approved_real_wave_logo live_time live_date live_outside_temperature wifi_sample_cleanup
       live_water_temperature water_thermometer_shift water_wave_removal
       ph_needle ph_pigment_6_9_to_7_0 orp_needle pressure_needle ph_value
       orp_value pressure_value water_meter_litres ph_bottle_percentage
       orp_bottle_percentage spot_off_frame approved_filling_elbow
-      pac_setpoint_digits filtration_power_switch""".split())
+      pac_setpoint_digits filtration_power_switch ph_power_switch
+      orp_power_switch pac_power_switch""".split())
     assert set(DYNAMIC_WALLPAPER_REGIONS)==expected
     for rect in ((490,220,626,312),(18,193,142,316),(106,43,270,193),
                  (541,42,691,195),(660,192,780,327),(322,209,477,314),
@@ -64,7 +65,9 @@ def main():
     changed={key for key,rect in DYNAMIC_WALLPAPER_REGIONS.items()
              if ImageChops.difference(approved.crop(rect),candidate.crop(rect)).getbbox()}
     for key in ("live_time","live_date","live_water_temperature",
-                "pac_setpoint_digits","approved_filling_elbow","filtration_power_switch"):
+                "pac_setpoint_digits","approved_filling_elbow",
+                 "filtration_power_switch","ph_power_switch",
+                 "orp_power_switch","pac_power_switch"):
         assert key in changed,(key,changed)
     # Conserve every duck pixel and all surrounding stationary metal/3D assets.
     for y in range(75,115):
@@ -73,7 +76,7 @@ def main():
                        for x0,y0,x1,y1 in DYNAMIC_WALLPAPER_REGIONS.values()):
                 assert candidate.getpixel((x,y))==approved.getpixel((x,y)),(x,y)
     print("PASS: new owner-approved Anime SHA verified, untouched art pixel-locked")
-    print("PASS: bounded 22-field dynamic extraction; no Python wallpaper redraw")
+    print("PASS: bounded 25-field dynamic extraction; no Python wallpaper redraw")
 
 if __name__=="__main__":
     main()
