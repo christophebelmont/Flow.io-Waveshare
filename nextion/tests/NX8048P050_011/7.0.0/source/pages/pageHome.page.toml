@@ -484,7 +484,6 @@ txt_maxl = 20
 [[component]]
 name = "btHeater"
 type = "dual-state-button"
-sendkey = 2
 x = 151
 y = 239
 w = 70
