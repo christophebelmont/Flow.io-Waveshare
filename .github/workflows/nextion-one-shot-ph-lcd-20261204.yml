@@ -107,7 +107,7 @@ jobs:
           (dst/"ACTIVE.json").write_text(json.dumps(active,indent=2)+"\n")
           readme=dst/"README.md"
           original=readme.read_text(encoding="utf-8")
-          section=("## 2026-12-04 — pH LCD sample-dash cleanup (TEST ONLY)\\n\\n"
+          section=("## 2026-12-04 — pH LCD sample-dash cleanup (TEST ONLY)\n\n"
             "Only 268 source pixels inside a 49x7 rectangle (170,170)-(219,177) "
             "of the dark pH LCD were cleaned. The two baked white sample "
             "underscores below the live pH value are removed. A native "
@@ -119,7 +119,7 @@ jobs:
             "e58652fe0fedeb9f13b6525f0574cf17f305e088. "
             "No change to Origin, dev or production OTA. Firmware remains "
             "7.0.0: force TFT update for physical test. Verify hashes in "
-            "ACTIVE.json and TEST_PROMOTION_PH_LCD_20261204.json.\\n\\n")
+            "ACTIVE.json and TEST_PROMOTION_PH_LCD_20261204.json.\n\n")
           if "## 2026-12-04 — pH LCD sample-dash cleanup" not in original:
             readme.write_text(section+original,encoding="utf-8")
           PY
