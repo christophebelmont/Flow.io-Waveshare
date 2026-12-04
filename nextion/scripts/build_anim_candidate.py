@@ -511,13 +511,23 @@ def make_background(reference: Image.Image) -> Image.Image:
     # borders. The original source itself owns all bezel dimensions.
     erase_text((154,155,228,175),152,232)  # pH digital readout
     erase_text((575,155,628,175),572,633)  # ORP numerals; keep static "mV"
-    erase_text((40,284,82,302),38,85)     # pressure digits, preserve "bar"
+    # Erase the full FOUR-digit source sample while leaving the "bar" unit,
+    # cyan cartouche and all ticks entirely in place. The former 82px cutoff
+    # left a bright ghost ")" between the dynamic number and the fixed unit.
+    px=bg.load()
+    for yy in range(283,303):
+        donor=source.getpixel((42,yy))
+        for xx in range(44,92):
+            feather=min(1.0,(xx-44)/3.0,(92-xx)/3.0,
+                        (yy-283)/2.0,(303-yy)/2.0)
+            p=px[xx,yy]
+            px[xx,yy]=tuple(round(p[k]*(1-feather)+donor[k]*feather)
+                            for k in range(3))
     erase_text((673,244,760,261),670,762) # 9-digit water meter, preserve dial
 
-    # Native pH/ORP captions will be drawn on the real dial after needle update;
-    # remove only their duplicate sample glyphs, not the scale.
-    erase_text((179,128,203,144),175,208)
-    erase_text((596,128,640,145),592,644)
+    # pH and ORP are permanent instrument labels: preserve the owner's
+    # approved typography pixel-for-pixel. Hide the redundant native titles.
+    # A full dial xpic always restores these labels from the HMI backdrop.
 
     # Preserve the physical original bottles / nozzle positions and eliminate
     # ONLY sample percentages and opaque sticker squares.
@@ -776,7 +786,7 @@ def replace_geometry(path: Path, picture: str) -> None:
 
     for name,x,y,w,h,f in (
         ("tAnIdx", 669, 242, 94, 24, "SegoeUI_16"),
-        ("tAnPressure", 39, 285, 53, 18, "SegoeUI_16"),
+        ("tAnPressure", 39, 282, 53, 22, "Montserrat_20"),
         ("tAnPHLevel", 139, 340, 49, 22, "SegoeUI_16"),
         ("tAnORLevel", 222, 340, 50, 22, "SegoeUI_16"),
         ("tAnRPM", 396, 328, 71, 18, "SegoeUI_16"),
@@ -790,7 +800,7 @@ def replace_geometry(path: Path, picture: str) -> None:
         if name in by_name:
             raise RuntimeError(f"duplicate Anim field: {name}")
         modified.append(text_component(name,x,y,w,h,f,
-                                       centered=name in ("tAnPHLevel", "tAnORLevel", "tAnIdx")))
+                                       centered=name in ("tAnPHLevel", "tAnORLevel", "tAnIdx", "tAnPressure")))
 
     # Crisp native labels; place below the needle hubs, never in the value LCDs.
     for name, value, x, y, w in (
@@ -904,7 +914,7 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
     pre = "".join(f"  vis {name},0\n" for name in hide)
     pre += ("  vaAnimPHPrev.val=-1\n  vaAnimORPPrev.val=-1\n"
             "  vaAnAlarmPrev.val=-1\n  vis tErrorMessage,0\n"
-            "  vaAnLightPrev.val=-1\n  vaAnRobotPrev.val=-1\n"
+            "  vaAnLightPrev.val=-1\n  vaAnRobotPrev.val=-1\n  vis tAnPHUnit,0\n  vis tAnORUnit,0\n"
             "  vis tAnLight,0\n  vis tAnRobot,0\n  vis tAnRPM,0\n  vis tAnFlow,0\n  vis tAnPACsp,0\n"
             "  tmAnimFan.en=0\n  vaFanFrmAn.val=0\n"
             "  tmAnimAct.en=0\n  vaActFrameAn.val=0\n"

@@ -329,7 +329,19 @@ def verify(origin: Path, anim: Path) -> None:
             "decorative weather icon lost when removing its old card")
         print("PASS: visually seamless header wallpaper under time/date/"
               "outside temperature and all five Wi-Fi states")
-        # The jar interiors have a fluid gradient rather than a square
+        # The pH/ORP captions in this approved graphic are STATIC instruments:
+    # dynamic native duplicate labels must stay hidden, so the exact approved
+    # visual typography survives full-gauge redraws.
+    for name in ("tAnPHUnit", "tAnORUnit"):
+        assert f"vis {name},0" in candidate_events["pageHome.load"]
+    for protected in ((177,127,210,147),(591,126,651,149)):
+        with Image.open(anim / "pictures" / (anim_app["pictures"][-2]+".png")) as art:
+            if protected[2]<=art.width:
+                assert art.convert("RGB").crop(protected).tobytes() == (
+                    original.crop(protected).tobytes()), (
+                    "Approved instrument lettering pH/ORP was repainted",protected)
+
+    # The jar interiors have a fluid gradient rather than a square
         # dark/brown number plaque behind native percentages.
         for region,x,y in (("pH",165,343),("ORP",249,343)):
             r,g,b=rendered.getpixel((x,y))
