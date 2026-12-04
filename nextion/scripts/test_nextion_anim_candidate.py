@@ -306,22 +306,22 @@ def verify(origin: Path, anim: Path) -> None:
     with Image.open(wallpaper_path) as bitmap:
         rendered = bitmap.convert("RGB")
         with Image.open(Path(__file__).resolve().parents[2] /
-                        "nextion/skins/anim-artwork-800x480.avif") as ref:
+                        "nextion/skins/anim-approved-20261204.avif") as ref:
             original = ref.convert("RGB")
-        assert rendered.crop((20,5,80,34)).tobytes() != original.crop((20,5,80,34)).tobytes()
-        assert rendered.crop((314,97,348,168)).tobytes() != original.crop((314,97,348,168)).tobytes()
-        # 'sta=3' alone cannot remove opaque dark rectangles already baked
-        # into the wallpaper. Require a *single* seamless actual background
-        # under time, date, outside temperature AND the Wi-Fi glyph.
-        # These pixel positions avoid all native text and decorative icons.
-        for y in (8, 12, 20, 30, 34):
-            cells = [rendered.getpixel((x, y))
-                     for x in (260, 408, 587, 730)]
-            for channel in range(3):
-                assert max(p[channel] for p in cells) - min(
-                    p[channel] for p in cells) <= 1, (
-                    "different opaque card backgrounds remain in header",
-                    y, cells)
+        assert rendered.crop((20,5,80,34)).tobytes() == original.crop((20,5,80,34)).tobytes(), "Approved Flow.io logo changed"
+        assert rendered.crop((314,97,348,168)).tobytes() == original.crop((314,97,348,168)).tobytes(), "Approved thermometer was moved"
+        # The approved header intentionally contains separators, local
+        # gradients and a true background. Comparing distant RGB pixels
+        # to one another was a FALSE test inherited from the rejected art.
+        # Instead require exact approved pixels in all untouched areas.
+        from PIL import ImageChops
+        for protected in ((0,0,209,38),(209,1,218,36),
+                          (345,1,355,36),(558,1,569,36),
+                          (697,1,705,36)):
+            assert ImageChops.difference(
+                rendered.crop(protected),
+                original.crop(protected)).getbbox() is None, (
+                "Approved-left header/separator moved or repainted",protected)
         # Reconstruct only the background, not the owner's approved logo
         # or the original sun-and-cloud decoration.
         weather = rendered.crop((645,4,691,36)).convert("RGB")
