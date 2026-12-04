@@ -1,9 +1,9 @@
 {
   "mode": "dual-home-test-only",
   "version": "7.0.0",
-  "hmi_sha256": "d0b4cbcee9debedd398755a6728fc5e86f9f97598b2f67c773a10950af9a01c1",
+  "hmi_sha256": "dcf9157a24a011a804d070ece525b9cffd6ac84721ad7f1e826fc513b2305f18",
   "sha256": {
-    "NX8048P050_011": "55ed1f0768a33f19ad23f47eeaf4b2e9f469ea6d35cc99bb7e4d71fb1f9ebf88",
-    "NX8048P070_011": "fd77d0c8245222e3c51947ffc5a1d5d3e3162cc5a2a3ce218b53909e22d415dc"
+    "NX8048P050_011": "5ee72bbd4ddaaebbb90c69efdf740e29fa10522980ec13c207d0d52e9e51a4dc",
+    "NX8048P070_011": "16e4503dd173251ec4909b940b1bf89a4d5c676d1dadc551d4ecb37407016ac4"
   }
 }
