@@ -1,3 +1,9 @@
+## Physical-test HMI/TFT — realistic 3D curved mini-doser rotors
+
+Source: validated native build 47357284568 from commit e0f19220. Both mini-doseurs use new three curved yellow 3D blades copied from the user-selected latest concept (8 real animation frames each, static nickel pivot and source-exact housing/pipes). The original 800x480 pool wallpaper remains the visual reference, unchanged; only the motor chambers contain moving graphics. ACTIVE.json pins the exact SHA-256 of all 3 binaries.
+
+TEST ONLY — user physical screen sign-off remains pending. Origin official HMI/release, dev and production OTA manifest are NOT touched. After pull on this branch, execute pio run -e nextion -t manifest and FORCE the TFT update; version remains 7.0.0.
+
 ## Physical test HMI and TFT — centered pH and ORP mini-doser animations
 
 Source commit 453b760d, native build 47353266023. Both mini-doser pivots now match their actual dark-blue chamber centres: pH (24,23), ORP (21,23), with a byte-identical approved-artwork idle frame. All eight rotor phases passed per-phase <=2px eccentricity and casing immutability tests. ACTIVE.json pins SHA-256 of all three rebuilt HMI/TFT files.
