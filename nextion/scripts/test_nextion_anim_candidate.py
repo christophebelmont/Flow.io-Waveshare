@@ -452,7 +452,7 @@ def verify(origin: Path, anim: Path) -> None:
         "tAnRPM": (395, 325, 470, 349),
         "tAnFlow": (395, 349, 470, 370),
         "tAnPACsp": (535, 339, 640, 369),
-        "tAnIdx": (678, 258, 780, 292),
+        "tAnIdx": (666, 252, 780, 284),
         "tAnPressure": (34, 277, 126, 308),
         "tpH": (145, 149, 240, 182),
         "tORP": (572, 150, 664, 182),
@@ -747,15 +747,24 @@ def verify(origin: Path, anim: Path) -> None:
         wallpaper=bg.convert("RGB")
         inside=wallpaper.getpixel((723,251))
         assert inside[2]>inside[1]*1.3, ("Meter face remains dark green",inside)
-        # The meter is a real cast-metal inline unit with an EMPTY native
-        # index window. No old circular cyan pH-like dial and no sample digits.
-        assert wallpaper.getpixel((723,222))[2]<90, "Old circular dial remains"
-        assert wallpaper.getpixel((723,237))[2]>150, "New metal body missing"
-        assert wallpaper.getpixel((723,277))[0]<30, "Index window not empty"
-        assert wallpaper.getpixel((723,309))[2]>110, "PVC connector missing"
-        assert wallpaper.getpixel((723,320))[2]>160, "PVC fitting missing"
-        assert wallpaper.getpixel((723,340))[2]>110, "PVC is disconnected"
+        # Owner-approved ROUND brushed aluminium, not a rectangular body.
+        # The nine-digit field extends from the face while staying on screen.
+        top=wallpaper.getpixel((723,210))
+        assert top[2]>125 and top[1]>100, ("Round steel rim missing",top)
+        dark=wallpaper.getpixel((723,222))
+        assert dark[2]<100 and dark[0]<50, ("Circular black face missing",dark)
+        lcd=wallpaper.getpixel((723,272))
+        assert lcd[0]<25 and lcd[1]<55, ("Counter LCD is not dark",lcd)
+        # A true symmetric ring at both sides, with an overhanging LCD.
+        assert wallpaper.getpixel((668,266))[2]>85
+        assert wallpaper.getpixel((778,266))[2]>85
+        assert wallpaper.getpixel((723,320))[2]>110, "Round rim bottom missing"
+        assert wallpaper.getpixel((723,340))[2]>110, "PVC connector missing"
         assert wallpaper.getpixel((790,371))[2]>115, "PVC has no horizontal outlet"
+        from anim_visual_fixes import meter as meter_artist
+        import inspect
+        counter_source=inspect.getsource(meter_artist)
+        assert 'd.text((cx,314),"L"' in counter_source
         # Moving index text lives in native tAnIdx, not baked dummy numbers.
         assert "tAnIdx.txt=globals.vaAnIdx.txt" in candidate_events["bUpdateGauge.down"]
         for y in (320,332,340,371,378):
@@ -784,11 +793,10 @@ def verify(origin: Path, anim: Path) -> None:
         assert 'ref tAnPressure' in refresh
         # The wallpaper itself never contains a pressure needle.
         # The rounded coping curves upward and vanishes before the meter.
-        # The meter at y222 must NOT paint a rectangular beige ledge.
+        # The original curved pool rim must remain visible beside the ring.
         assert wallpaper.getpixel((665,195))[1]>80
-        assert wallpaper.getpixel((723,210))[1]<55, (
+        assert wallpaper.getpixel((785,210))[1]<55, (
             "Water-meter restoration left a rectangular coping extension")
-        assert wallpaper.getpixel((780,210))[1]<55
     # Filtration hub is static while the entire blade ring rotates in ONE
     # direction; the old mask radius 21 clipped the outer tips.
     from build_anim_candidate import (FILTER_ROTOR_RADIUS, FILTER_STEP_DEGREES,
