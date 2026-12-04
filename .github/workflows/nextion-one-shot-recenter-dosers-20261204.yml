@@ -1,0 +1,152 @@
+name: One-shot owner-reviewed centred dosers 5in 7in test HMI TFT
+on:
+  push:
+    branches:
+      - feature/nextion-anim-skin-20261202
+    paths:
+      - "nextion/candidates/dual-home-7.0.0/TEST_PROMOTION_RECENTER_20261204.json"
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish-owner-reviewed-test-only:
+    if: "github.event.head_commit.message == 'chore(nextion anime): request owner-reviewed centred doseurs test HMI TFT commit'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Require exact owner-approved sources, review and successful native builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF_NAME" = "feature/nextion-anim-skin-20261202"
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          req=json.loads(Path("nextion/candidates/dual-home-7.0.0/TEST_PROMOTION_RECENTER_20261204.json").read_text())
+          assert req["kind"] == "owner-reviewed-physical-test-only"
+          assert req["source_sha"] == "a43693659fa6828a4aee068e74931fa750b097b6"
+          assert req["native_run_id"] == 47364865651
+          assert req["candidate_run_id"] == 47364865648
+          assert req["visual_reference"]["sha256"] == "efefa180f6bb8f6cd9add1f4594995d2424a66ee5cb183fbba286ff8416f6c23"
+          assert req["owner_review"] == "approved-centering-for-test-commit-2026-12-04"
+          assert req["sha256"] == {
+            "HMI": "8ce2d550857011d60fe32060af0a463dd83ef1fd56fd7f29ede5e6f6187866d2",
+            "NX8048P050_011": "976722301a79d83a5780665bb1f3355c7e9d9ebeeaf9efda983f17d3c4cec269",
+            "NX8048P070_011": "8b5000c24f9f4c3c7f73b7fc9f26b402b352b178b82ce0c482b68bad29b81777"
+          }
+          PY
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/47364865651" --jq .conclusion)" = success
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/47364865648" --jq .conclusion)" = success
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/47364865651" --jq .head_sha)" = a43693659fa6828a4aee068e74931fa750b097b6
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/47364865648" --jq .head_sha)" = a43693659fa6828a4aee068e74931fa750b097b6
+          git merge-base --is-ancestor a43693659fa6828a4aee068e74931fa750b097b6 HEAD
+          # Never publish binaries from a stale source if other changes intervened.
+          python - <<'PY'
+          import subprocess
+          paths=set(subprocess.check_output(
+            ["git","diff","--name-only","a43693659fa6828a4aee068e74931fa750b097b6","HEAD"],
+            text=True).splitlines())
+          allowed={
+            ".github/workflows/nextion-one-shot-recenter-dosers-20261204.yml",
+            "nextion/candidates/dual-home-7.0.0/TEST_PROMOTION_RECENTER_20261204.json",
+          }
+          assert paths == allowed,(paths,allowed)
+          PY
+      - name: Download exact validated native HMI and independently compiled TFTs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p .pio/doseurs-recenter-hmi-test
+          gh run download 47364865651 --repo "$GITHUB_REPOSITORY" \
+            --name Nextion-Dual-Home-5in-7in-CANDIDATE \
+            --dir .pio/doseurs-recenter-hmi-test
+      - name: Fail-closed visual-source, PNG evidence, origin, binary SHA checks
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import hashlib,json,shutil
+          from pathlib import Path
+          src=Path(".pio/doseurs-recenter-hmi-test")
+          dst=Path("nextion/candidates/dual-home-7.0.0")
+          req=json.loads((dst/"TEST_PROMOTION_RECENTER_20261204.json").read_text())
+          review=json.loads((src/"review-assets/visual-review.json").read_text())
+          assert review["source_artwork"]==req["visual_reference"]["path"]
+          assert review["artwork_sha256"]==req["visual_reference"]["sha256"]
+          assert review["visual_approval"]=="REQUIRES_OWNER_REVIEW", "Workflow must not falsely auto-approve"
+          approved=Path(req["visual_reference"]["path"]).read_bytes()
+          assert hashlib.sha256(approved).hexdigest()==req["visual_reference"]["sha256"]
+          assert (src/"origin-before.sha").read_text().split()[0] == (src/"origin-after.sha").read_text().split()[0]
+          for rel in [
+            "review-assets/reference-gauche-vs-hmi-natif.png",
+            "review-assets/atlas.png",
+            "previews/NX8048P050_011-pageHomeAnim.png",
+            "runtime-previews/17-ph-injection-only.png",
+            "runtime-previews/18-ph-timer-settled.png",
+            "runtime-previews/19-ph-timer-next.png",
+            "runtime-previews/20-orp-injection-only.png",
+            "runtime-previews/21-orp-timer-settled.png",
+            "runtime-previews/22-orp-timer-next.png",
+          ]:
+            assert (src/rel).stat().st_size>10000,rel
+          names={
+            "HMI":"FlowIO_Nextion_NX8048P050_011-7.0.0.HMI",
+            "NX8048P050_011":"FlowIO_Nextion_NX8048P050_011-7.0.0.tft",
+            "NX8048P070_011":"FlowIO_Nextion_NX8048P070_011-7.0.0.tft",
+          }
+          for key,name in names.items():
+            raw=(src/name).read_bytes()
+            digest=hashlib.sha256(raw).hexdigest()
+            assert len(raw)>1000000 and digest==req["sha256"][key],(key,digest)
+            shutil.copyfile(src/name,dst/name)
+            print("PASS",name,len(raw),digest)
+          active={
+            "mode":"dual-home-test-only","version":"7.0.0",
+            "hmi_sha256":req["sha256"]["HMI"],
+            "sha256":{
+              "NX8048P050_011":req["sha256"]["NX8048P050_011"],
+              "NX8048P070_011":req["sha256"]["NX8048P070_011"],
+            },
+          }
+          (dst/"ACTIVE.json").write_text(json.dumps(active,indent=2)+"\n")
+          readme=dst/"README.md"
+          old=readme.read_text(encoding="utf-8")
+          section=(
+            "## 2026-12-04 — owner-reviewed recentered 3-D dosing heads (TEST ONLY)\n\n"
+            "Source a4369365, successful native NXWright workflow 47364865651, "
+            "Anime validation 47364865648. The independently compiled 5-inch/7-inch TFTs "
+            "and common native HMI fix the off-centre metal spindles. All 16 phases "
+            "are checked against the exact immutable approved artwork, while preserving "
+            "Origin and the original housings. Owner reviewed the presented centering "
+            "on 2026-12-04 and requested this test-candidate commit.\n\n"
+            "Physical display and touch tests remain pending: this is NOT an official "
+            "OTA release. Version stays 7.0.0; force a TFT update to test. "
+            "See TEST_PROMOTION_RECENTER_20261204.json and ACTIVE.json for pinned hashes.\n\n"
+          )
+          if "## 2026-12-04 — owner-reviewed recentered 3-D dosing heads" not in old:
+            readme.write_text(section+old,encoding="utf-8")
+          PY
+          git diff --exit-code -- nextion/releases binary
+      - name: Commit only reviewed candidate HMI TFT hashes and notes
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- \
+            nextion/candidates/dual-home-7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.HMI \
+            nextion/candidates/dual-home-7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.tft \
+            nextion/candidates/dual-home-7.0.0/FlowIO_Nextion_NX8048P070_011-7.0.0.tft \
+            nextion/candidates/dual-home-7.0.0/ACTIVE.json \
+            nextion/candidates/dual-home-7.0.0/README.md
+          if git diff --cached --quiet; then
+            echo "All approved test binaries already committed"
+            exit 0
+          fi
+          git diff --cached --name-only
+          git commit -m "test(nextion anime): commit reviewed centered mini-doser HMI and 5in 7in TFT candidates"
+          git push origin HEAD:refs/heads/feature/nextion-anim-skin-20261202
+          echo "PASS: test-only HMI/TFT candidates committed; production Origin and OTA unchanged"
