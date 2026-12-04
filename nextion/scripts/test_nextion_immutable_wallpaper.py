@@ -23,6 +23,16 @@ def main():
     with Image.open(LIVE_WALLPAPER) as fp:
         underlay=fp.convert("RGB")
     assert_stationary_artwork_preserved(approved,underlay)
+    # The approved artist preview included two white demonstration underscores
+    # directly beneath the live pH value. They must never survive in the
+    # actual native background (or reappear each time xpic refreshes the dial).
+    # All edits remain strictly inside the 49x7 pH glass inset (170:219,170:177).
+    sample=(170,170,219,177)
+    ghosts=sum(1 for x in range(170,219) if min(approved.getpixel((x,175)))>180)
+    assert ghosts>=20,("Expected historical pH underscore sample missing",ghosts)
+    for y in range(sample[1],sample[3]):
+        for x in range(sample[0],sample[2]):
+            assert max(underlay.getpixel((x,y)))<90,("Static pH dash survived",x,y)
     # Regression: the baked, skewed red shaft and white hub had survived in
     # the static image. Native xpic must reveal only clean navy backdrop.
     # Numeric tick 700 above (y<82) and ORP title below (y>=128) are protected.

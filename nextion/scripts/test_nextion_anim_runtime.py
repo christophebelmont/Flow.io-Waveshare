@@ -158,6 +158,13 @@ def main() -> None:
         # The source of visible pixels must be the actual running Nextion,
         # not sample text embedded in the approved wallpaper.
         fixture = screenshot("10-synthetic-data-december")
+        # Previous baked pH placeholders left two horizontal white
+        # underscores at y=175 even with correct live Nextion text in front.
+        # The native text ends above this row; cyan bezel begins at y=179.
+        ph_dashes=sum(1 for x in range(170,219)
+                      if min(fixture.getpixel((x,175)))>180)
+        report["ph_lcd_residual_demo_dash_pixels"]=ph_dashes
+        assert ph_dashes==0,("Static pH dashes still visible",ph_dashes)
         # A software-successful redraw used to leave a SECOND static ORP
         # red shaft plus a white blob left of the hub. Assert actual native
         # pixels from the NXWright simulator, not just Nextion source text.

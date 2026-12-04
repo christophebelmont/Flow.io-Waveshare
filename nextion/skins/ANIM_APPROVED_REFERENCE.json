@@ -39,7 +39,7 @@
   },
   "prepared_live_underlay": {
     "path": "nextion/skins/anim-final-live-background-20261204.png",
-    "sha256": "4f0fbef6bb0e2d5d410ecaf1b40c185adea4070cb23dc5d2a23409e4650a90c2",
+    "sha256": "6dcb0ccda1f52b2d1dfc029f70555770e9c94be152a6a321ea2fb6e2a74e4382",
     "note": "Image dérivée par suppression locale de démonstrations (date, eau, pH/ORP/pression, PAC, bidons); aucune reconstruction globale.",
     "orp_axis_cleanup": {
       "date": "2026-12-04",
@@ -52,6 +52,19 @@
       ],
       "restoration": "local 37x44 pixels only: erase previously baked angled ORP red shaft and offset white hub; Nextion draws the SINGLE live needle and centered hub",
       "protected": "700 scale and ORP label unchanged; exterior to bounded box pixel-exact"
+    },
+    "ph_lcd_dash_cleanup": {
+      "date": "2026-12-04",
+      "previous_sha256": "4f0fbef6bb0e2d5d410ecaf1b40c185adea4070cb23dc5d2a23409e4650a90c2",
+      "edit_box": [
+        170,
+        170,
+        219,
+        177
+      ],
+      "changed_pixels": 268,
+      "purpose": "Remove two residual white demonstration dashes below the native pH value, without changing either cyan LCD bezel or the Nextion live text",
+      "protected": "All 800x480 pixels outside the 49x7 internal pH glass region remain identical; ORP dynamic needle and other approved assets unchanged"
     }
   }
 }

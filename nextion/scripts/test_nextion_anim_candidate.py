@@ -384,6 +384,11 @@ def verify(origin: Path, anim: Path) -> None:
         assert ImageChops.difference(
             rendered.crop(rect),original.crop(rect)).getbbox(), (
             "Baked sample text not erased",name)
+    # The white demo pH underscores are static and must not appear below
+    # live 7.20 text after the full Nextion xpic background refresh.
+    assert sum(1 for x in range(170,219)
+               if min(rendered.getpixel((x,175)))>180)==0, (
+        "Old baked pH dashes remain under native value")
     # Reject the old square-water quilting and ORP numeric artifacts.
     from build_anim_candidate import restore_pool_water_without_value_panel
     import inspect
