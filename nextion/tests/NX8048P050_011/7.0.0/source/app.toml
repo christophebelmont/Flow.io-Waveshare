@@ -3,7 +3,7 @@ name = "FlowIO_Nextion_NX8048P050_011-7.0.0"
 language = "nextion_do_not_change_manually"  # use `nxwright language <source-folder> nxlang` to change
 screen = "NX8048P050"
 rotation = 0
-encoding = "iso-8859-15"
+encoding = "utf-8"
 pages = [
     "globals",
     "pageHome",
@@ -34,17 +34,18 @@ pictures = [
     "picture-0015",
     "picture-0016",
     "picture-0017",
-    "picture-0018",
 ]
 fonts = [
     "Title",
-    "Montserrat_20",
-    "Montserra_24_medium",
-    "Montserrat_40_bold",
+    "Intert_20_medium",
+    "InterMedium_24",
+    "Inter_38_bold",
     "Home_Icons_40",
     "Keyboard_Text_50",
     "SegoeUI_59_Keypad",
     "SegoeB_28",
     "SegoeUI_16",
     "Segoe_30_Keyboard",
+    "Montserrat_32_Light",
+    "Montserrat_20",
 ]

@@ -131,6 +131,7 @@ bool NextionDriver::begin()
     started_ = true;
     pageReady_ = false;
     configRebuildRequired_ = true;
+    scrollMenuCapability_.reset();
     versionDetected_ = false;
     identityDetected_ = false;
     displayVersion_[0] = '\0';
@@ -243,6 +244,7 @@ bool NextionDriver::showConfigLoading(const char* title)
     if (sleeping_) return false;
     if (!started_ || !pageReady_) return false;
 
+    const bool scrollMenu = hasScrollConfigMenu_();
     bool ok = true;
     char path[96]{};
     if (title && title[0] != '\0') {
@@ -272,7 +274,7 @@ bool NextionDriver::showConfigLoading(const char* title)
         snprintf(editTypeObj, sizeof(editTypeObj), "vaEditType%u", (unsigned)i);
         ok = sendCmdFmt_("vis %s,0", leftObj) && ok;
         ok = sendCmdFmt_("vis %s,0", rightObj) && ok;
-        ok = sendCmdFmt_("vis %s,0", rowButtonObj) && ok;
+        if (!scrollMenu) ok = sendCmdFmt_("vis %s,0", rowButtonObj) && ok;
     }
     return ok;
 }
@@ -651,6 +653,7 @@ bool NextionDriver::detectDisplayIdentity(uint16_t timeoutMs, bool force)
     }
 
     displayIdentity_ = detected;
+    scrollMenuCapability_.reset();
     identityDetected_ = true;
     return true;
 }
@@ -666,6 +669,7 @@ bool NextionDriver::detectDisplayVersion(uint16_t timeoutMs, bool force)
 
     strncpy(displayVersion_, detected, sizeof(displayVersion_) - 1U);
     displayVersion_[sizeof(displayVersion_) - 1U] = '\0';
+    scrollMenuCapability_.reset();
     versionDetected_ = true;
     return true;
 }
@@ -805,9 +809,12 @@ bool NextionDriver::renderConfigMenu(const ConfigMenuView& view)
                              strcmp(displayVersion_, "7.0.0") == 0 &&
                              identityDetected_ &&
                              strncmp(displayIdentity_.compatibility, "NX4832K035", 10U) == 0;
-    (void)sendCmd_("vis tLoading,0");
-    if (wideConfigRows)
-        (void)sendCmd_("vis tBckGround,0");
+    const bool scrollMenu = hasScrollConfigMenu_();
+    if (!scrollMenu) {
+        (void)sendCmd_("vis tLoading,0");
+        if (wideConfigRows && !isAlarmPage())
+            (void)sendCmd_("vis tBckGround,0");
+    }
     (void)sendText_("tPath", view.breadcrumb);
     if (fullRowMenu)
         (void)sendCmdFmt_("vaCfgEdit.val=%u",
@@ -816,7 +823,7 @@ bool NextionDriver::renderConfigMenu(const ConfigMenuView& view)
     (void)sendCmdFmt_("tsw bHome,%u", view.canHome ? 1U : 0U);
     // Config has Back/Validate. Alarm deliberately has neither; its
     // bottom bar contains only Home, Prev and Next, like its native HMI.
-    if (!isAlarmPage()) {
+    if (!isAlarmPage() && !scrollMenu) {
         (void)sendCmd_("vis bBack,1");
         (void)sendCmdFmt_("tsw bBack,%u", view.canBack ? 1U : 0U);
         (void)sendCmd_("vis bValid,1");
@@ -868,8 +875,10 @@ bool NextionDriver::renderConfigMenu(const ConfigMenuView& view)
         (void)sendCmdFmt_("vis %s,%u", leftObj, row.visible ? 1U : 0U);
         (void)sendCmdFmt_("tsw %s,%u", leftObj, leftTouchable ? 1U : 0U);
         (void)sendCmdFmt_("vis %s,%u", rightObj, showValue ? 1U : 0U);
-        (void)sendCmdFmt_("vis %s,%u", rowButtonObj, showRowButton ? 1U : 0U);
-        (void)sendCmdFmt_("tsw %s,%u", rowButtonObj, showRowButton ? 1U : 0U);
+        if (!scrollMenu) {
+            (void)sendCmdFmt_("vis %s,%u", rowButtonObj, showRowButton ? 1U : 0U);
+            (void)sendCmdFmt_("tsw %s,%u", rowButtonObj, showRowButton ? 1U : 0U);
+        }
         if (alarmRow) {
             const uint32_t leftBco = alarmCritical ? 53925U : (alarmLatchOk ? 64520U : 12710U);
             (void)sendCmdFmt_("%s.bco=%lu", leftObj, (unsigned long)leftBco);
@@ -940,6 +949,7 @@ bool NextionDriver::refreshConfigMenuValues(const ConfigMenuView& view)
                              strcmp(displayVersion_, "7.0.0") == 0 &&
                              identityDetected_ &&
                              strncmp(displayIdentity_.compatibility, "NX4832K035", 10U) == 0;
+    const bool scrollMenu = hasScrollConfigMenu_();
     if (fullRowMenu)
         (void)sendCmdFmt_("vaCfgEdit.val=%u",
                           view.mode == ConfigMenuMode::Edit ? 1U : 0U);
@@ -979,8 +989,10 @@ bool NextionDriver::refreshConfigMenuValues(const ConfigMenuView& view)
         if (alarmRow) {
             const uint32_t leftBco = alarmCritical ? 53925U : (alarmLatchOk ? 64520U : 12710U);
             (void)sendCmdFmt_("%s.bco=%lu", leftObj, (unsigned long)leftBco);
-            (void)sendCmdFmt_("vis %s,%u", rowButtonObj, showRowButton ? 1U : 0U);
-            (void)sendCmdFmt_("tsw %s,%u", rowButtonObj, showRowButton ? 1U : 0U);
+            if (!scrollMenu) {
+                (void)sendCmdFmt_("vis %s,%u", rowButtonObj, showRowButton ? 1U : 0U);
+                (void)sendCmdFmt_("tsw %s,%u", rowButtonObj, showRowButton ? 1U : 0U);
+            }
             if (alarmLatchOk) {
                 // 7.0.0: no background property on the transparent hotspot.
             }
@@ -1034,17 +1046,39 @@ bool NextionDriver::refreshConfigMenuValues(const ConfigMenuView& view)
     return true;
 }
 
+bool NextionDriver::hasScrollConfigMenu_()
+{
+    // Only probe the actual Config page, never the alarms page or Home.
+    // Reuse the result until the UART identity/version is rediscovered.
+    const bool candidate = isConfigPage() && !isAlarmPage() && !sleeping_ &&
+        versionDetected_ && identityDetected_ &&
+        NextionScrollMenuCapability::isCandidate(displayVersion_, displayIdentity_.compatibility);
+    return scrollMenuCapability_.detect(candidate, [this]() {
+        uint32_t pictureId = 0U;
+        return readNumber_("pTrack.pic", pictureId, cfg_.displayVersionReadTimeoutMs);
+    });
+}
+
 void NextionDriver::updateConfigPagination_(const ConfigMenuView& view)
 {
+    const bool scrollMenu = hasScrollConfigMenu_();
     const bool canPrev = view.pageCount > 1U && view.pageIndex > 0U;
     const bool canNext = view.pageCount > 1U && (uint16_t)view.pageIndex + 1U < view.pageCount;
     (void)sendCmdFmt_("nPage.val=%u", (unsigned)(view.pageIndex + 1U));
     (void)sendCmdFmt_("nPages.val=%u", (unsigned)view.pageCount);
-    // Display page navigation consistently, but do not allow invalid taps.
-    (void)sendCmd_("vis bPrev,1");
+    // New HMI owns scrollbar/arrow visibility; retain legacy behavior otherwise.
+    if (!scrollMenu) (void)sendCmd_("vis bPrev,1");
     (void)sendCmdFmt_("tsw bPrev,%u", canPrev ? 1U : 0U);
-    (void)sendCmd_("vis bNext,1");
+    if (!scrollMenu) (void)sendCmd_("vis bNext,1");
     (void)sendCmdFmt_("tsw bNext,%u", canNext ? 1U : 0U);
+    if (scrollMenu) {
+        (void)sendCmd_("click mDrawScroll,0");
+        // The new page hides Back/Validate at load but does not restore them.
+        (void)sendCmdFmt_("vis bBack,%u", view.canBack ? 1U : 0U);
+        (void)sendCmdFmt_("tsw bBack,%u", view.canBack ? 1U : 0U);
+        (void)sendCmdFmt_("vis bValid,%u", view.canValidate ? 1U : 0U);
+        (void)sendCmdFmt_("tsw bValid,%u", view.canValidate ? 1U : 0U);
+    }
 }
 
 bool NextionDriver::parseCustomFrame_(const uint8_t* frame, uint8_t len, HmiEvent& out)

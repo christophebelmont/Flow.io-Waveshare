@@ -44,11 +44,19 @@ assert "network/modbus-tcp/502" not in client
 # The 3.5-inch 7.0.0 menu uses invisible row hotspots: never attempt
 # to paint a native bco on them. Keep the 6.0.0 legacy arrow code path.
 assert driver.count("row.valueVisible && (row.canEdit || row.canEnter)") == 2
-assert 'if (!threeDMenu) (void)sendCmdFmt_("%s.bco=%u", rowButtonObj, 64520U)' in driver
-assert 'if (!threeDMenu) (void)sendCmdFmt_("%s.bco=%u", rowButtonObj, 64520U)' in driver
+assert 'if (!scrollMenu && !threeDMenu) (void)sendCmdFmt_("%s.bco=%u", rowButtonObj, 64520U)' in driver
+assert 'if (!scrollMenu && !threeDMenu) (void)sendCmdFmt_("%s.bco=%u", rowButtonObj, 64520U)' in driver
 assert driver.count('"vaCfgEdit.val=%u"') == 2
 assert driver.count('const bool fullRowMenu =') == 2
 assert 'view.mode == ConfigMenuMode::Edit && row.valueVisible && row.editable' in driver
 assert 'leftTouchable = false; // prevent duplicate events under the hotspot' in driver
+assert 'readNumber_("pTrack.pic", pictureId, cfg_.displayVersionReadTimeoutMs)' in driver
+assert 'isConfigPage() && !isAlarmPage() && !sleeping_' in driver
+assert 'if (!scrollMenu) (void)setConfigVisibility_(3U, "bPrev", threeDMenu || canPrev);' in driver
+assert 'if (!scrollMenu) (void)setConfigVisibility_(4U, "bNext", threeDMenu || canNext);' in driver
+assert 'if (scrollMenu) {\n        (void)sendCmd_("click mDrawScroll,0");' in driver
+assert 'if (!isAlarmPage() && !scrollMenu)' in driver
+assert 'if (scrollMenu && !row.valueVisible)' in driver
+assert 'NextionScrollMenuCapability::isCandidate' in driver
 print("PASS: full-row TFT 7.0.0 touch, editor delegation and legacy 6.0.0 fallback")
 print("PASS: UDP v7, TFT 6.0.0 and 7.0.0, 5 controls, context restore, 6 rows")
