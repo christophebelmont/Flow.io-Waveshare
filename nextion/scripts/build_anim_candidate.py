@@ -32,7 +32,10 @@ from anim_approved_20261204 import (spotlight, alarm_tile, blue_robot_on,
 
 ROOT = Path(__file__).resolve().parents[2]
 MASTER = ROOT / "nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.HMI"
-ARTWORK = ROOT / "nextion/skins/anim-approved-20261204.png"
+ARTWORK = ROOT / "nextion/skins/anim-owner-approved-final-20261204.png"
+LIVE_WALLPAPER = ROOT / "nextion/skins/anim-final-live-background-20261204.png"
+APPROVED_SHA256 = "5a4bbb8229fe4315db9e0201fa2edd67d74be151eacfb3bafd50cd1fcd09aba3"
+LIVE_WALLPAPER_SHA256 = "1104a25e9ca0b4ea30ebb870a12ed79d21f2b13b7828eda9e2326b42c9be5557"
 FLOWIO_WAVE = ROOT / "nextion/skins/anim-flowio-wave-real-55x24.png"
 REAL_DOSER_ROTORS = ROOT / "nextion/skins/anim-realistic-doser-rotors-38x38.png"
 WIFI_X, WIFI_Y, WIFI_ATLAS_Y = 589, 0, 502
@@ -210,105 +213,26 @@ def move_approved_thermometer(background: Image.Image,
 
 
 def make_background(reference: Image.Image) -> Image.Image:
-    """Preserve the complete OWNER-APPROVED LEFT layout, not the old mock-up.
-
-    No generic RPM/PAC rectangles, rescaled manometer, replacement meter,
-    moved thermometer/duck or repainted header. Dynamic sample numerals alone
-    are removed from the wallpaper for native live telemetry.
-    """
+    """Stage exact approved 800x480 artwork; no Python redraw of the full scene."""
     if reference.size != OUT:
-        raise ValueError(f"Approved wallpaper must be exactly {OUT}: {reference.size}")
-    # Reuse the artwork unchanged wherever there is no *known* live-data text.
-    bg = reference.convert("RGB").copy()
-    source = reference.convert("RGB")
-    # pH: only recolor the existing 800x480 left arc pigment. The full
-    # approved PNG, dial geometry, all chrome, fonts and other background
-    # pixels remain intact; no standalone regenerated background asset.
-    correct_ph_arc(source, bg)
-
-    def erase_text(rect: tuple[int, int, int, int],
-                   donor_left: int, donor_right: int) -> None:
-        """Interpolate ONLY within sample glyphs, never the outer control frame."""
-        x0,y0,x1,y1=rect
-        p=bg.load()
-        for yy in range(y0,y1):
-            left=source.getpixel((donor_left,yy))
-            right=source.getpixel((donor_right,yy))
-            for xx in range(x0,x1):
-                mix=(xx-x0)/max(1,x1-x0-1)
-                p[xx,yy]=tuple(round(left[k]*(1-mix)+right[k]*mix) for k in range(3))
-
-    # Header typography stays inside its ORIGINAL cyan separators (x214/355/
-    # 568/635/697). Sample time/date/outside temperature are native fields.
-    prepare_live_header(bg,source,FLOWIO_WAVE)
-
-    # Do NOT redraw the basin or duck. Only the baked 23.9°C and the white
-    # waves are removed. A clean water-only patch also erases the ORIGINAL
-    # thermometer footprint so the IDENTICAL sprite can be moved +12px.
-    temp=restore_pool_water_without_value_panel(source)
-    for rect in ((313,98,349,152),(347,116,501,169),(362,163,463,189)):
-        bg.paste(temp.crop(rect),rect[:2])
-    restore_approved_duck(bg,source)
-    move_approved_thermometer(bg,source,dy=12)
-
-    # Source dial rings, color scale, lettering and proportions are locked.
-    # Remove only baked sample shafts; Nextion draws the real moving needles.
-    def erase_needle(x_for_y, y0:int, y1:int, half:int, left:int, right:int):
-        p=bg.load()
-        for yy in range(y0,y1):
-            sample_left=source.getpixel((left,yy))
-            sample_right=source.getpixel((right,yy))
-            centre=x_for_y(yy)
-            for xx in range(centre-half,centre+half+1):
-                if not 0<=xx<800: continue
-                mix=(xx-left)/max(1,right-left)
-                p[xx,yy]=tuple(round(sample_left[k]*(1-mix)+sample_right[k]*mix)
-                               for k in range(3))
-    erase_needle(lambda yy:190,76,116,3,179,201)
-    erase_needle(lambda yy:round(615-(116-yy)*9/41),76,116,3,600,627)
-    erase_needle(lambda yy:80,216,248,2,70,89)
-
-    # Only the lettering INSIDE native LCDs can change, never their luminous
-    # borders. The original source itself owns all bezel dimensions.
-    erase_text((154,154,228,175),152,232)  # entire native pH sample, including stray top-row white pixels
-    # Never sample the white 'mV' at x633 as a right-hand donor.
-    # Old code made a grey/white horizontal band and left the upper ghosts.
-    erase_text((584,153,630,173),582,631)  # value only, mV is static
-    # Erase the full FOUR-digit source sample while leaving the "bar" unit,
-    # cyan cartouche and all ticks entirely in place. The former 82px cutoff
-    # left a bright ghost ")" between the dynamic number and the fixed unit.
-    px=bg.load()
-    for yy in range(283,303):
-        donor=source.getpixel((42,yy))
-        for xx in range(44,92):
-            feather=min(1.0,(xx-44)/3.0,(92-xx)/3.0,
-                        (yy-283)/2.0,(303-yy)/2.0)
-            p=px[xx,yy]
-            px[xx,yy]=tuple(round(p[k]*(1-feather)+donor[k]*feather)
-                            for k in range(3))
-    erase_text((673,244,760,261),670,762) # 9-digit water meter, preserve dial
-
-    # pH and ORP are permanent instrument labels: preserve the owner's
-    # approved typography pixel-for-pixel. Hide the redundant native titles.
-    # A full dial xpic always restores these labels from the HMI backdrop.
-
-    # Bottles, liquid gradients, nozzles, connections and glass are already
-    # approved. Clear ONLY baked demonstration percentages. Never redraw jars.
-    erase_text((139, 340, 182, 364), 138, 183)
-    erase_text((221, 340, 265, 364), 220, 266)
-
-    # The reference footer remains EXACTLY four blue buttons. Filtration and
-    # Chauffage remain the original blue capsules, not replacement LCD panels.
-    # No example RPM, flow, setpoint or OFF state is painted into the wallpaper.
-    # Spotlight is a native OFF frame in the wallpaper; ON comes from telemetry.
-    bg.paste(make_light_sprite(reference,0),(LIGHT_X,LIGHT_Y))
-    # The only user-authorized static artwork replacement is 110x61 pixels.
+        raise ValueError(f"Expected owner-approved 800x480 PNG; got {reference.size}")
+    actual = hashlib.sha256(ARTWORK.read_bytes()).hexdigest()
+    if actual != APPROVED_SHA256:
+        raise AssertionError(f"Wrong approved source artwork: {actual}")
+    if not LIVE_WALLPAPER.is_file():
+        raise FileNotFoundError(f"Missing approved local live-data underlay: {LIVE_WALLPAPER}")
+    actual = hashlib.sha256(LIVE_WALLPAPER.read_bytes()).hexdigest()
+    if actual != LIVE_WALLPAPER_SHA256:
+        raise AssertionError(f"Live-data underlay differs from approved bounded edit: {actual}")
+    with Image.open(LIVE_WALLPAPER) as raw:
+        if raw.size != OUT:
+            raise AssertionError(f"Underlay changed screen geometry: {raw.size}")
+        bg = raw.convert("RGB")
+    assert_stationary_artwork_preserved(reference.convert("RGB"), bg)
+    # Validated 90-degree elbow: one of two sprites follows confirmed bit12.
     bg.paste(load_approved_valve_states()[0], (VALVE_X, VALVE_Y))
-    # Mandatory full-wallpaper pixel lock: every static pixel must match the
-    # supplied owner-approved image. Do not mask full equipment rectangles.
-    assert_stationary_artwork_preserved(source, bg)
+    assert_stationary_artwork_preserved(reference.convert("RGB"), bg)
     return bg
-
 
 
 def animate_circle(base: Image.Image, cx: int, cy: int, radius: int,
@@ -422,13 +346,8 @@ def make_atlas(reference: Image.Image, wallpaper: Image.Image,
         for active in (False, True):
             tile=original_control_switch(wallpaper,name,active,x,y,POWER_SIZE)
             atlas.paste(tile, ((2*i+int(active))*POWER_SIZE, POWER_ATLAS_Y))
-    # Filtration ON / Chauffage OFF on the source are EXAMPLE labels.
-    # Four small overlays make the visible labels reflect real runtime state.
-    for i,(name,rect) in enumerate(PILL_TEXT_BOXES):
-        for active in (False,True):
-            atlas.paste(approved_pill_caption(reference,name,active,rect),
-                        (PILL_TEXT_ATLAS_X+(i*2+int(active))*PILL_TEXT_SIZE[0],
-                         PILL_TEXT_ATLAS_Y))
+    # Owner removed redundant Filtration/Chauffage and OFF/ON capsules.
+    # No pill sprite or native pill redraw may appear at any equipment state.
     # OFF/ON stages use the exact same icon as the permanent wallpaper.
     for phase in range(5):
         atlas.paste(make_light_sprite(reference, phase),
@@ -586,7 +505,7 @@ def replace_geometry(path: Path, picture: str) -> None:
         ("tAnORLevel", 222, 340, 50, 22, "SegoeUI_16"),
         ("tAnRPM", 396, 328, 71, 18, "SegoeUI_16"),
         ("tAnFlow", 396, 351, 71, 18, "SegoeUI_16"),
-        ("tAnPACsp", 555, 343, 78, 20, "SegoeUI_16"),
+        ("tAnPACsp", 589, 238, 35, 29, "SegoeUI_16"),
         # Small high-contrast live ON/OFF flags in the corner of each footer
         # action. These do not replace the real button label or touch hotspot.
         ("tAnLight", 161, 386, 49, 19, "SegoeUI_16"),
@@ -595,7 +514,7 @@ def replace_geometry(path: Path, picture: str) -> None:
         if name in by_name:
             raise RuntimeError(f"duplicate Anim field: {name}")
         modified.append(text_component(name,x,y,w,h,f,
-                                       centered=name in ("tAnPHLevel", "tAnORLevel", "tAnIdx", "tAnPressure")))
+                                       centered=name in ("tAnPHLevel", "tAnORLevel", "tAnIdx", "tAnPressure", "tAnPACsp")))
 
     # Crisp native labels; place below the needle hubs, never in the value LCDs.
     for name, value, x, y, w in (
@@ -710,7 +629,7 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
     pre += ("  vaAnimPHPrev.val=-1\n  vaAnimORPPrev.val=-1\n"
             "  vaAnAlarmPrev.val=-1\n  vis tErrorMessage,0\n"
             "  vaAnLightPrev.val=-1\n  vaAnRobotPrev.val=-1\n  vis tAnPHUnit,0\n  vis tAnORUnit,0\n"
-            "  vis tAnLight,0\n  vis tAnRobot,0\n  vis tAnRPM,0\n  vis tAnFlow,0\n  vis tAnPACsp,0\n"
+            "  vis tAnLight,0\n  vis tAnRobot,0\n  vis tAnRPM,0\n  vis tAnFlow,0\n  vis tAnPACsp,1\n"
             "  tmAnimFan.en=0\n  vaFanFrmAn.val=0\n"
             "  tmAnimAct.en=0\n  vaActFrameAn.val=0\n"
             "  vaValvePrev.val=-1\n")
@@ -759,11 +678,9 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
         "    if(sys1==1)\n"
         "    {\n"
         f"      xpic 338,318,32,32,32,{POWER_ATLAS_Y},@pic({animation})\n"
-        f"      xpic 365,345,64,32,464,{PILL_TEXT_ATLAS_Y},@pic({animation})\n"
         "    }else\n"
         "    {\n"
         f"      xpic 338,318,32,32,0,{POWER_ATLAS_Y},@pic({animation})\n"
-        f"      xpic 365,345,64,32,400,{PILL_TEXT_ATLAS_Y},@pic({animation})\n"
         "    }\n"
     )
     s = s.replace(marker, marker + needle_off + motor_state, 1)
@@ -822,11 +739,9 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
         "    if(sys1==1)\n"
         "    {\n"
         f"      xpic 589,272,32,32,224,{POWER_ATLAS_Y},@pic({animation})\n"
-        f"      xpic 534,345,64,32,592,{PILL_TEXT_ATLAS_Y},@pic({animation})\n"
         "    }else\n"
         "    {\n"
         f"      xpic 589,272,32,32,192,{POWER_ATLAS_Y},@pic({animation})\n"
-        f"      xpic 534,345,64,32,528,{PILL_TEXT_ATLAS_Y},@pic({animation})\n"
         f"      xpic {PAC_FAN_X},{PAC_FAN_Y},{PAC_FAN_SIZE},{PAC_FAN_SIZE},0,{PAC_FAN_ATLAS_Y},@pic({animation})\n"
         "      vaFanFrmAn.val=0\n"
         "    }\n"

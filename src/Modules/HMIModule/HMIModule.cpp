@@ -1527,7 +1527,7 @@ bool HMIModule::publishHomeText_(HmiHomeTextField field)
                                               heaterJson, sizeof(heaterJson), &truncated) &&
                         !truncated && findJsonFloat_(heaterJson, "heater_setpoint", target) &&
                         isfinite(target))
-                        snprintf(value, sizeof(value), "%.1f", (double)target);
+                        snprintf(value, sizeof(value), "%.0f", (double)target);
                 }
                 break;
             default:

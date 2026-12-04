@@ -181,7 +181,7 @@ jobs:
           review.mkdir(exist_ok=True)
           for idx,label in ((-2,"wallpaper.png"),(-1,"atlas.png")):
               shutil.copyfile(candidate/"pictures"/(pics[idx]+".png"),review/label)
-          shutil.copyfile("nextion/skins/anim-approved-20261204.png",review/"approved-artwork.png")
+          shutil.copyfile("nextion/skins/anim-owner-approved-final-20261204.png",review/"approved-artwork.png")
           shutil.copyfile(candidate/"pages/pageHomeAnim.nx",review/"pageHomeAnim.nx")
           shutil.copyfile(candidate/"pages/pageHomeAnim.page.toml",review/"pageHomeAnim.page.toml")
           print("PASS: review assets come from re-extracted compiled HMI")

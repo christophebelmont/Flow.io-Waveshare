@@ -9,14 +9,14 @@
     "NX8048P070_011"
   ],
   "owner_approved_reference": {
-    "filename": "approved_final_anim_800.png",
-    "sha256": "efefa180f6bb8f6cd9add1f4594995d2424a66ee5cb183fbba286ff8416f6c23",
-    "description": "Image de gauche de la comparaison approuvée le 4 décembre 2026 ; disposition et proportions intouchables sans accord explicite"
+    "filename": "nextion_anime_apercu_final_pression_corrigee.png",
+    "sha256": "5a4bbb8229fe4315db9e0201fa2edd67d74be151eacfb3bafd50cd1fcd09aba3",
+    "description": "Dernier dessin final Anime 800x480 accepté dans cette conversation après correction du cadran Pression, 4 décembre 2026; aucune réinterprétation du fond autorisée"
   },
   "working_artwork": {
-    "path": "nextion/skins/anim-approved-20261204.png",
-    "sha256": "efefa180f6bb8f6cd9add1f4594995d2424a66ee5cb183fbba286ff8416f6c23",
-    "note": "PNG original approuvé (800×480) importé bit pour bit, aucun réencodage ni perte ; SHA-256 égal à la référence propriétaire"
+    "path": "nextion/skins/anim-owner-approved-final-20261204.png",
+    "sha256": "5a4bbb8229fe4315db9e0201fa2edd67d74be151eacfb3bafd50cd1fcd09aba3",
+    "note": "PNG bit-à-bit du dernier aperçu explicitement approuvé, stocké à côté de l'ancien fond pour préserver l'historique"
   },
   "review_policy": "owner-native-visual-approval-required-before-hmi-tft-commit",
   "approved_filling_elbow_20261204": {
@@ -36,5 +36,10 @@
       "open_vertical"
     ],
     "scope": "Only this local bounded patch may change outside previously approved live data holes; steel pipe and elbow identical in both states"
+  },
+  "prepared_live_underlay": {
+    "path": "nextion/skins/anim-final-live-background-20261204.png",
+    "sha256": "1104a25e9ca0b4ea30ebb870a12ed79d21f2b13b7828eda9e2326b42c9be5557",
+    "note": "Image dérivée par suppression locale de démonstrations (date, eau, pH/ORP/pression, PAC, bidons); aucune reconstruction globale."
   }
 }
