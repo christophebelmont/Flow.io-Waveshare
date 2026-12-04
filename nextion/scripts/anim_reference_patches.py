@@ -33,6 +33,9 @@ DYNAMIC_WALLPAPER_REGIONS = {
     "water_meter_litres": (673, 244, 760, 261),
     "ph_bottle_percentage": (139, 340, 182, 364),
     "orp_bottle_percentage": (221, 340, 265, 364),
+    # Authorized owner correction: make yellow ORP body/shoulders exactly
+    # the same geometry as the blue pH body, preserving pipe and filling.
+    "matched_doser_bottle": (210, 307, 276, 369),
     "spot_off_frame": (30, 388, 94, 442),
     "approved_filling_elbow": (690, 314, 800, 375),  # owner's approved small patch
     "pac_setpoint_digits": (589, 238, 615, 269),

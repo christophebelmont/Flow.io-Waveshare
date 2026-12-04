@@ -39,7 +39,7 @@
   },
   "prepared_live_underlay": {
     "path": "nextion/skins/anim-final-live-background-20261204.png",
-    "sha256": "6dcb0ccda1f52b2d1dfc029f70555770e9c94be152a6a321ea2fb6e2a74e4382",
+    "sha256": "0aeebb849891908afd634be676e08d23f874dd30af532326d3be9737a09053c9",
     "note": "Image dérivée par suppression locale de démonstrations (date, eau, pH/ORP/pression, PAC, bidons); aucune reconstruction globale.",
     "orp_axis_cleanup": {
       "date": "2026-12-04",
@@ -65,6 +65,14 @@
       "changed_pixels": 268,
       "purpose": "Remove two residual white demonstration dashes below the native pH value, without changing either cyan LCD bezel or the Nextion live text",
       "protected": "All 800x480 pixels outside the 49x7 internal pH glass region remain identical; ORP dynamic needle and other approved assets unchanged"
+    },
+    "matching_doser_bottle": {
+      "date": "2026-12-04",
+      "scope": "ORP bottle body only: (210,307)-(276,369); correct same silhouette as pH body translated 81px",
+      "purpose": "Match two bidons exactly in body geometry while preserving blue/yellow liquid, each level, fittings, percentage live text and native button/timer behavior",
+      "source_png_sha256": "0aeebb849891908afd634be676e08d23f874dd30af532326d3be9737a09053c9",
+      "protected": "Original 800x480 owner artwork preserved outside bounded ORP bottle edit and previously approved live-data regions",
+      "preview": "nextion_anime_bidons_identiques_v3.png"
     }
   }
 }

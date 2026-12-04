@@ -181,6 +181,16 @@ def main() -> None:
         # The source of visible pixels must be the actual running Nextion,
         # not sample text embedded in the approved wallpaper.
         fixture = screenshot("10-synthetic-data-december")
+        # Confirm identical body geometry in the REAL native render, not
+        # only in the artist preview. Liquid, levels and caps may differ.
+        bottle_rows=0
+        for y in range(318,369):
+            for x in range(129,197):
+                assert (max(fixture.getpixel((x,y)))>90)==(
+                    max(fixture.getpixel((x+81,y)))>90), (
+                    "Native pH/ORP body outlines are different",x,y)
+            bottle_rows+=1
+        report["identical_bidons_body_silhouette_rows"]=bottle_rows
         # Previous baked pH placeholders left two horizontal white
         # underscores at y=175 even with correct live Nextion text in front.
         # The native text ends above this row; cyan bezel begins at y=179.

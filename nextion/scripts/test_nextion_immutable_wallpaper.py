@@ -23,6 +23,16 @@ def main():
     with Image.open(LIVE_WALLPAPER) as fp:
         underlay=fp.convert("RGB")
     assert_stationary_artwork_preserved(approved,underlay)
+    # Owner explicitly required EXACTLY identical bottle bodies. Compare
+    # the bright exterior silhouette from y=318 through bottom y=368.
+    # Yellow and blue liquids differ, but the body shape does not.
+    # Centers are 81px apart; excluded caps/tubes may route differently.
+    for y in range(318,369):
+        for x in range(129,197):
+            left = max(underlay.getpixel((x,y))) > 90
+            right = max(underlay.getpixel((x+81,y))) > 90
+            assert left==right, ("pH/ORP bottle geometry differs",x,y)
+    assert DYNAMIC_WALLPAPER_REGIONS["matched_doser_bottle"]==(210,307,276,369)
     # The approved artist preview included two white demonstration underscores
     # directly beneath the live pH value. They must never survive in the
     # actual native background (or reappear each time xpic refreshes the dial).
@@ -47,12 +57,12 @@ def main():
     assert underlay.getpixel((620,116))[0]<35, "Static ORP axis still has baked graphics"
     candidate=make_background(approved)
     verify_static_pixels_with_error_injection(approved,candidate)
-    assert len(DYNAMIC_WALLPAPER_REGIONS)==25
+    assert len(DYNAMIC_WALLPAPER_REGIONS)==26
     expected=set("""approved_real_wave_logo live_time live_date live_outside_temperature wifi_sample_cleanup
       live_water_temperature water_thermometer_shift water_wave_removal
       ph_needle ph_pigment_6_9_to_7_0 orp_needle pressure_needle ph_value
       orp_value pressure_value water_meter_litres ph_bottle_percentage
-      orp_bottle_percentage spot_off_frame approved_filling_elbow
+      orp_bottle_percentage matched_doser_bottle spot_off_frame approved_filling_elbow
       pac_setpoint_digits filtration_power_switch ph_power_switch
       orp_power_switch pac_power_switch""".split())
     assert set(DYNAMIC_WALLPAPER_REGIONS)==expected
@@ -76,7 +86,7 @@ def main():
                        for x0,y0,x1,y1 in DYNAMIC_WALLPAPER_REGIONS.values()):
                 assert candidate.getpixel((x,y))==approved.getpixel((x,y)),(x,y)
     print("PASS: new owner-approved Anime SHA verified, untouched art pixel-locked")
-    print("PASS: bounded 25-field dynamic extraction; no Python wallpaper redraw")
+    print("PASS: bounded 26-field extraction; no full wallpaper redraw")
 
 if __name__=="__main__":
     main()

@@ -363,7 +363,7 @@ def verify(origin: Path, anim: Path) -> None:
         verify_static_pixels_with_error_injection,
     )
     verify_static_pixels_with_error_injection(original, rendered)
-    assert len(DYNAMIC_WALLPAPER_REGIONS) == 25
+    assert len(DYNAMIC_WALLPAPER_REGIONS) == 26
     # User-approved 40px ON/OFF asset is SINGLE, shared and SHA-pinned.
     # Four native xpic tiles are composited onto their real backgrounds.
     from build_anim_candidate import POWER_SWITCHES, POWER_SIZE, POWER_ARTWORK
@@ -702,7 +702,7 @@ def verify(origin: Path, anim: Path) -> None:
         dose_event=candidate_events["tmAnimDose.timer"]
         assert "vaDoseFrmAn.val%=8" in dose_event
         assert "sys0+=368" in dose_event
-        assert "sys0+=1" not in dose_event
+        assert "\n  sys0+=1\n" not in dose_event  # forbid an old +1 frame offset, not +160 atlas index
         assert dose_event.count("sys0=vaDoseFrmAn.val") == 2
         # OFF spot is steel and dark; ON lens emits a clearly bright warm light.
         off_led=atlas.crop((0,362,64,416))
@@ -846,7 +846,16 @@ def verify(origin: Path, anim: Path) -> None:
         for y in (310,312,376,380,388):
             assert wallpaper.getpixel((723,y))==original.getpixel((723,y)), (
                 "Valve local patch leaked into the protected artwork",y)
-        # Smooth fluid inside both bottles: old dark rectangles AND their
+        # Owner's two bidons now have a matching outer body silhouette at
+    # 81px horizontal separation, without recoloring their real liquid.
+    with Image.open(anim / "pictures" / (anim_app["pictures"][-2]+".png")) as skin:
+        pic=skin.convert("RGB")
+        for y in range(318,369):
+            for x in range(129,197):
+                assert (max(pic.getpixel((x,y)))>90)==(
+                    max(pic.getpixel((x+81,y)))>90),(
+                    "Native bidons must have exactly the same body shape",x,y)
+    # Smooth fluid inside both bottles: old dark rectangles AND their
         # printed glyphs were removed, without recoloring bottle borders.
         for center,active in ((165,"blue"),(249,"orange")):
             for yy in (329,343,354):
