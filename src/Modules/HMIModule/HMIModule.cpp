@@ -1407,7 +1407,11 @@ bool HMIModule::publishHomeText_(HmiHomeTextField field)
                     readAnimNumber_(store, ValueIds::Analog + (psiIoId_ - IO_ID_AI_BASE),
                                     number, metadata)) {
                     // A unitless sensor has no trustworthy pressure scale.
-                    if (strcmp(metadata.displayUnit, "bar") == 0) {
+                    // A configured Flow.io 'Bar' display unit must not
+                    // incorrectly suppress a valid pressure and its needle.
+                    if (strcmp(metadata.displayUnit, "bar") == 0 ||
+                        strcmp(metadata.displayUnit, "Bar") == 0 ||
+                        strcmp(metadata.displayUnit, "BAR") == 0) {
                         snprintf(value, sizeof(value), "%.2f", number);
                     } else if (strcmp(metadata.displayUnit, "psi") == 0 ||
                                strcmp(metadata.displayUnit, "PSI") == 0) {

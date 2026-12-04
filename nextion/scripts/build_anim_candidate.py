@@ -20,6 +20,7 @@ import tomllib
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 from font_compat import load_font
 from anim_reference_patches import assert_stationary_artwork_preserved
+from anim_water_clean import clean_temperature_water
 from anim_ph_thresholds import correct_ph_arc
 from anim_approved_20261204 import (spotlight, alarm_tile, blue_robot_on,
                                     original_control_switch, approved_pill_caption, hoses)
@@ -116,66 +117,8 @@ def make_light_sprite(reference: Image.Image, phase: int) -> Image.Image:
 
 
 def restore_pool_water_without_value_panel(reference: Image.Image) -> Image.Image:
-    """Replace the old opaque water-temperature wallpaper plate with WATER.
-
-    The artist's otherwise-approved wallpaper includes a large opaque plate.
-    Nextion text is transparent, but that plate still shows behind it. This
-    small deterministic exemplar fill borrows only existing blue-water pixels
-    from that very image, never fabricates sample telemetry or redraws
-    the basin/duck/thermometer or the separate operating-mode cartouche.
-    """
-    source = reference.convert("RGB")
-    result = source.copy()
-    # The entire old value plate and its shadow; do NOT erase mode (y>=169).
-    # Erase only the OLD thermometer footprint, example water temperature
-    # and the TWO white wave strokes. The rubber duck is restored from the
-    # approved picture below; it must never be reconstructed or recolored.
-    regions = ((313, 98, 349, 152),
-               (347, 116, 501, 169),
-               (362, 163, 463, 189))
-    patch_w = patch_h = 8
-    donors = []
-    for y in range(84, 181, 4):
-        for x in range(256, 531, 4):
-            # Reject the old value plate, thermometer, duck and pool ladder.
-            if 311 < x < 508 and y >= 112:
-                continue
-            if 308 < x < 346 and y >= 95:
-                continue
-            if x > 442 and y < 132:
-                continue
-            if x > 508 and y < 160:
-                continue
-            pixels = [source.getpixel((xx, yy))
-                      for xx in range(x, x+patch_w, 2)
-                      for yy in range(y, y+patch_h, 2)]
-            water = sum(1 for r,g,b in pixels
-                        if 2*r < b and g > 100 and b > 175 and r < 110)
-            if water >= len(pixels) * .72:
-                donors.append((x, y))
-    if len(donors) < 100:
-        raise RuntimeError("Approved background lost its usable pool-water texture")
-    random = Random(42)
-    out = result.load()
-    for left, top, right, bottom in regions:
-        for y in range(top, bottom, patch_h):
-            for x in range(left, right, patch_w):
-                w, h = min(patch_w, right-x), min(patch_h, bottom-y)
-                boundary = ([(x-1, yy, out[x-1, yy]) for yy in range(y,y+h)]
-                            + [(xx, y-1, out[xx, y-1]) for xx in range(x,x+w)])
-                scored = []
-                for sx, sy in donors:
-                    score = 0
-                    for xx, yy, expected in boundary:
-                        pixel = source.getpixel((sx+xx-x, sy+yy-y))
-                        score += sum((expected[i]-pixel[i])**2 for i in range(3))
-                    scored.append((score+1500*random.random(), sx, sy))
-                _, sx, sy = min(scored)
-                for dy in range(h):
-                    for dx in range(w):
-                        out[x+dx, y+dy] = source.getpixel((sx+dx, sy+dy))
-    return result
-
+    """Preserve approved water; remove old demo ink WITHOUT square tiling."""
+    return clean_temperature_water(reference)
 
 def draw_filling_valve(background: Image.Image, open_state: bool) -> Image.Image:
     """Two deterministic Nextion images: CLOSED and OPEN.
@@ -370,7 +313,9 @@ def make_background(reference: Image.Image) -> Image.Image:
     # Only the lettering INSIDE native LCDs can change, never their luminous
     # borders. The original source itself owns all bezel dimensions.
     erase_text((154,154,228,175),152,232)  # entire native pH sample, including stray top-row white pixels
-    erase_text((575,155,628,175),572,633)  # ORP numerals; keep static "mV"
+    # Never sample the white 'mV' at x633 as a right-hand donor.
+    # Old code made a grey/white horizontal band and left the upper ghosts.
+    erase_text((584,153,630,173),582,631)  # value only, mV is static
     # Erase the full FOUR-digit source sample while leaving the "bar" unit,
     # cyan cartouche and all ticks entirely in place. The former 82px cutoff
     # left a bright ghost ")" between the dynamic number and the fixed unit.
@@ -586,7 +531,7 @@ def replace_geometry(path: Path, picture: str) -> None:
         "tWaterTemp": (350, 115, 153, 55),
         "t1": (646, 6, 40, 40),
         "tpH": (147, 151, 90, 29),
-        "tORP": (574, 152, 88, 29),
+        "tORP": (582, 151, 48, 26),
         "tMode": (353, 171, 96, 25),
         "tRegulation": (145, 210, 80, 24),
         "tTraitement": (228, 210, 80, 24),
@@ -625,7 +570,7 @@ def replace_geometry(path: Path, picture: str) -> None:
             chunk = set_props(chunk, dict(x=x, y=y, w=w, h=h))
         if name in compact_fonts:
             chunk = set_props(chunk, {"font": compact_fonts[name]})
-        if name in ("tTime", "tDate", "tAirTemp"):
+        if name in ("tTime", "tDate", "tAirTemp", "tWaterTemp", "tORP"):
             chunk = set_props(chunk, {"sta": 3})
             chunk = set_props(chunk, {"xcen": 1, "ycen": 1})
         if name == "tErrorMessage":
@@ -651,6 +596,18 @@ def replace_geometry(path: Path, picture: str) -> None:
                 f'font = "{f}"\npco = "#ffffff"\ntxt = "{text}"\n'
                 f'{alignment}txt_maxl = 24\n')
 
+    # Same native 50px live value, with original-style dark offset shadow
+    # and one-pixel white weight. Shadow is below the real tWaterTemp in
+    # component order; no fixed sample data is baked into the image.
+    water_idx = next(i for i,chunk in enumerate(modified)
+                     if 'name = "tWaterTemp"' in chunk)
+    water_shadow=text_component("tAnWaterShadow",352,117,153,55,
+                                 "Keyboard_Text_50","",centered=True)
+    water_shadow=water_shadow.replace('pco = "#ffffff"','pco = "#002040"')
+    water_weight=text_component("tAnWaterWeight",351,115,153,55,
+                                 "Keyboard_Text_50","",centered=True)
+    modified.insert(water_idx,water_shadow)
+    modified.insert(water_idx+2,water_weight)
     for name,x,y,w,h,f in (
         ("tAnIdx", 669, 242, 94, 24, "SegoeUI_16"),
         ("tAnPressure", 39, 282, 53, 22, "Montserrat_20"),
@@ -770,7 +727,7 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
     if any(k not in s for k in mandatory):
         raise RuntimeError("Origin Home event layout differs; must reconcile HMI first")
     hide = (
-        "t13", "p1", "p2", "p0", "p3", "p4", "p5",
+        "tMode", "t13", "p1", "p2", "p0", "p3", "p4", "p5",
         "vapHPercent", "vaOrpPercent", "btPump", "btPHPump", "btCHLPump",
         "btRobot", "btLight", "btFill", "btAlarms", "bMenu", "btWaterTemp",
         "btFiltAuto", "btElectro", "t11", "t12", "t14", "t15", "t16",
@@ -801,6 +758,13 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
     )
     s = s.replace("on pageHome.loadend:\n",
                   "on pageHome.loadend:\n" + intro, 1)
+    # 'Manuel' remains a real backend value, but must never render over
+    # the water. Also clear visibility at each live equipment-state refresh.
+    mode_event=r"(?ms)^(on bUpdateBt\.down:\n)(.*?)(?=^on |\Z)"
+    if len(re.findall(mode_event,s))!=1:
+        raise RuntimeError("Origin mode event missing")
+    s=re.sub(mode_event,lambda m:m.group(1)+m.group(2).rstrip("\n")
+             +"\n  vis tMode,0\n",s,count=1)
     # Existing motor timer changes phase only when Flow.io says filtration ON.
     motor = (
         "  sys0=varPROP00\n"
@@ -986,6 +950,17 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
     if s.count(msg) != 1:
         raise RuntimeError("Origin error update marker changed")
     s = s.replace(msg, msg + status, 1)
+    old_temp="  tWaterTemp.txt=globals.vaWaterTemp.txt\n"
+    if s.count(old_temp)!=1:
+        raise RuntimeError("Origin native water-temperature refresh missing")
+    # Explicitly restore a limited part of the ORIGINAL backdrop before the
+    # transparent text, its shadow and bold overlay are redrawn together.
+    new_temp=(f"  xpic 347,112,159,61,347,112,@pic({background})\n"
+              "  tAnWaterShadow.txt=globals.vaWaterTemp.txt\n"
+              "  tWaterTemp.txt=globals.vaWaterTemp.txt\n"
+              "  tAnWaterWeight.txt=globals.vaWaterTemp.txt\n"
+              "  ref tAnWaterShadow\n  ref tWaterTemp\n  ref tAnWaterWeight\n")
+    s=s.replace(old_temp,new_temp,1)
     gauges = (
         gauge_code("vapHPercent", "vaAnimPHPrev", "tpH", *GAUGES[0][1:], background, "tAnPHUnit")
         + gauge_code("vaOrpPercent", "vaAnimORPPrev", "tORP", *GAUGES[1][1:], background, "tAnORUnit")
@@ -1059,7 +1034,11 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
         '  ref tAnPressure\n'
     )
     s = re.sub(pattern, lambda m: m.group(1) + m.group(2).rstrip("\n") +
-               "\n" + water_meter + pressure_needle + gauges + "\n", s, count=1)
+               "\n" + water_meter + pressure_needle + gauges +
+               # ORP number redraws even when gauge-percent quantization
+               # keeps its pointer at the same angle; stop text smearing.
+               f"  xpic 582,152,48,25,582,152,@pic({background})\n"
+               "  ref tORP\n", s, count=1)
     # Append live RTC year after the localized month, never a hard-coded year.
     date_end = (
         "  vaTmpDateTime.txt+=globals.vaMonthText.txt\n"

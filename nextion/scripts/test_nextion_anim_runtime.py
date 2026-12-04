@@ -213,6 +213,14 @@ def main() -> None:
             "opaque water-temperature plate persists in live rendering",
             bright_water,len(water_colors))
         report["synthetic_fields_verified"] = len(expected)
+        # The real mode values remain internally available, yet the pool
+        # must not show 'Manuel'; temperature shadow and weight follow
+        # the same runtime value as the foreground.
+        native_code=(args.source/"pages/pageHomeAnim.nx").read_text(
+            encoding="utf-8")
+        assert "vis tMode,0" in native_code
+        assert "tAnWaterShadow.txt=globals.vaWaterTemp.txt" in native_code
+        assert "tAnWaterWeight.txt=globals.vaWaterTemp.txt" in native_code
         # Pressure needle is a native drawing, NOT part of the HMI backdrop.
         # Move it using true reported bar text, and erase it on unknown input.
         pressure_views = []

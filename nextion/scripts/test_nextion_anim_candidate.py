@@ -375,6 +375,13 @@ def verify(origin: Path, anim: Path) -> None:
         assert ImageChops.difference(
             rendered.crop(rect),original.crop(rect)).getbbox(), (
             "Baked sample text not erased",name)
+    # Reject the old square-water quilting and ORP numeric artifacts.
+    from build_anim_candidate import restore_pool_water_without_value_panel
+    import inspect
+    assert "patch_w = patch_h = 8" not in inspect.getsource(restore_pool_water_without_value_panel)
+    ghost=sum(1 for c in rendered.crop((584,153,630,173)).getdata()
+              if min(c)>160)
+    assert ghost<8,("ORP ghost characters remain under native text",ghost)
     # Protect the real bright duck despite its partial overlap with the
     # water-temperature patch. Never replace it with a lower-resolution
     # hand-painted duck or a rectangular tile.
@@ -420,6 +427,14 @@ def verify(origin: Path, anim: Path) -> None:
         assert components[field]["sta"] == 3
         assert (components[field]["xcen"],components[field]["ycen"]) == (1,1)
     assert components["tTime"]["font"] == components["tAirTemp"]["font"] == "Montserrat_20"
+    for extra in ("tAnWaterShadow","tAnWaterWeight"):
+        assert components[extra]["sta"]==3
+        assert components[extra]["font"]=="Keyboard_Text_50"
+        assert components[extra]["xcen"]==components[extra]["ycen"]==1
+        assert extra+".txt=globals.vaWaterTemp.txt" in candidate_events["bUpdateGauge.down"]
+    assert components["tAnWaterShadow"]["pco"]=="#002040"
+    assert "xpic 347,112,159,61,347,112," in candidate_events["bUpdateGauge.down"]
+    assert "xpic 582,152,48,25,582,152," in candidate_events["bUpdateGauge.down"]
     assert (components["tDate"]["x"],components["tDate"]["w"]) == (363,190)
     assert "covx rtc0,vaBuildDatTime.txt,4,0" in candidate_events["bDateTime.down"]
 
@@ -824,9 +839,9 @@ def verify(origin: Path, anim: Path) -> None:
         assert expression in home_state, f"Origin mode mapping missing: {expression}"
     assert home_state.index('tMode.txt="Manuel"') < home_state.index('tMode.txt="Auto"')
     assert home_state.index('tMode.txt="Auto"') < home_state.index('tMode.txt="Hiver"')
-    assert "vis tMode,0" not in candidate_events["pageHome.load"]
-    assert "vis tMode,0" not in candidate_events["pageHome.loadend"]
-    assert "vis tMode,0" not in home_state
+    assert "vis tMode,0" in candidate_events["pageHome.load"]
+    assert "vis tMode,0" in home_state
+    assert "vis tMode,1" not in home_state
     assert "vaPrevStates.val=-1" in candidate_events["pageHome.load"]
     assert "printh 23 03 60 0A 01" in candidate_events["animMode.down"]
     assert "printh 23 03 60 09 01" not in candidate_events["animMode.down"]
