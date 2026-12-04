@@ -36,6 +36,7 @@ DYNAMIC_WALLPAPER_REGIONS = {
     "spot_off_frame": (30, 388, 94, 442),
     "approved_filling_elbow": (690, 314, 800, 375),  # owner's approved small patch
     "pac_setpoint_digits": (589, 238, 615, 269),
+    "filtration_power_switch": (338, 318, 370, 350),
 }
 
 
