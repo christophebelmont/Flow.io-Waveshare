@@ -21,6 +21,35 @@ Linux, Windows et macOS avec l'environnement virtuel nxwright épinglé par le p
 Les modèles 5″ et 7″ ont des identifiants matériels différents :
 un TFT ne peut jamais être converti en renommant son fichier.
 
+
+## Verrou de référence graphique, distinct du HMI technique
+
+Le HMI reste la **référence technique** de ses pages, ressources, composants et
+événements ; pour les changements d'apparence, le **dernier dessin explicitement
+approuvé par l'utilisateur** est la **référence visuelle**. En particulier, ne
+jamais reconstruire Anime à partir d'une ancienne image
+`anim-artwork-800x480.avif` si la dernière approbation porte sur un dessin
+différent. Avant `prepare`/`apply` : identifier ce dessin, le conserver,
+relever son SHA-256, puis vérifier par inspection complète que le générateur
+ouvre réellement la bonne image. Un commentaire « approved » et des tests de
+composants ne suffisent pas.
+
+**Avant toute publication HMI/TFT**, comparer le véritable PNG natif obtenu
+à partir du HMI recompilé et réextrait avec la **même** référence approuvée,
+zone par zone et pour les états ON/OFF ; consigner les écarts et conserver la
+capture côte à côte. Si le fond a été remplacé, les pages et champs restent
+pilotés par les vrais événements Nextion ; la télémétrie de démonstration
+n'autorise pas de décaler/redimensionner d'autres éléments.
+
+**Garde-fou automatique :** la publication locale de `pio run -e nextion` ou
+l'étape GitHub Actions `Keep candidate HMI and TFTs` **n'est autorisée que si
+une preuve de provenance du dessin approuvé et une validation visuelle
+documentée existent**. Tant que le pipeline ne sait pas vérifier ce reçu,
+désactiver son commit/push automatique et utiliser la validation
+`--no-publish` / les artefacts temporaires sur une branche de test.
+Une CI verte ne débloque pas cette règle. Voir les [verrous 1 à 3 du protocole
+obligatoire](PROCESSUS_CONCEPTION_VALIDATION.md).
+
 ## Cas 1 — Modification dans Nextion Editor
 
 1. Ouvrir puis modifier le HMI de référence concerné.
@@ -101,8 +130,11 @@ validés et synchronisés. Par exemple :
 python nextion/scripts/hmi_reference.py apply --model NX8048P050_011 --no-publish
 ```
 
-La commande standard `pio run -e nextion` garde sa politique de publication
-automatique sécurisée, si des artefacts Nextion ont réellement changé.
+La commande standard `pio run -e nextion` possède un mécanisme de publication
+automatique pour les artefacts Nextion modifiés ; **son existence ne vaut pas
+validation graphique**. Pour tout changement visuel, n'autoriser ce mécanisme
+qu'après vérification explicite des trois verrous ci-dessus, sinon utiliser
+`--no-publish` et empêcher la publication automatique.
 
 ## Publication automatique sur GitHub (détection automatique)
 

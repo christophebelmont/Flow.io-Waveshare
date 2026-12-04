@@ -4,6 +4,91 @@
 
 **Règle bloquante : ne rien committer ni pousser sur `dev`, et ne pas annoncer « terminé », tant que le build des modifications et la comparaison des vrais PNG à la référence approuvée ne sont pas effectués avec succès.** Les tests pré-commit se font sur la copie de travail ou une branche de test, avant le commit, et non au moyen de commits successifs sur `dev`.
 
+
+## Verrou contre les anciennes références visuelles (incident du 4 décembre 2026)
+
+**Cause documentée :** le générateur Anime utilisait encore
+`nextion/skins/anim-artwork-800x480.avif`, une ancienne composition, alors que
+le dernier dessin approuvé avait changé. Des corrections locales, un build
+nxwright valide et des tests de pixels relatifs à **cette ancienne image** ont
+produit un HMI techniquement sain mais visuellement non conforme. Le workflow
+a ensuite committé les HMI/TFT candidats **avant** que la comparaison avec le
+véritable dessin approuvé soit déclarée conforme. Ne jamais reproduire cela.
+
+**Deux autorités différentes et complémentaires :**
+- Le **HMI officiel/dernier HMI Editor réconcilié** reste la référence technique
+  des pages, composants, identifiants, événements et échanges UART/UDP.
+- Le **dernier dessin explicitement approuvé par le propriétaire** reste la
+  référence graphique de l'aspect souhaité. Un ancien HMI, un ancien artwork,
+  un PNG d'une compilation précédente, un dessin généré par hypothèse ou un
+  simple nom de fichier contenant « approved » ne remplace jamais cette
+  approbation. Préserver Origin, même si la référence visuelle Anime change.
+
+**Verrou 1 — identifier la source AVANT de coder :**
+1. Relever le modèle, la page, la résolution, la date/l'identifiant de la
+   validation utilisateur et le **fichier exact** correspondant au dernier
+   dessin approuvé ; conserver une copie versionnée et non ambiguë (avec son
+   SHA-256) dans le dépôt ou un emplacement de travail traçable.
+2. Lire le chemin **réellement ouvert par le générateur** (`ARTWORK`,
+   `Image.open`, fonds HMI et images des sprites) ; relever son SHA-256.
+   Vérifier par inspection de l'image complète qu'il correspond au dessin
+   approuvé, pas simplement à ses dimensions, à son nom ou à une portion
+   ressemblante. Si l'image du dépôt est périmée, **la remplacer/réconcilier
+   AVANT** d'ajouter des retouches ou des tests dérivés.
+3. En cas d'image approuvée introuvable, d'ambiguïté entre deux versions ou de
+   modification simultanée via Nextion Editor : bloquer la publication,
+   préserver toutes les versions et signaler le conflit. On peut expérimenter
+   sur une branche de test identifiée, **jamais** conclure à une conformité.
+4. Consigner dans un reçu de validation : chemin + SHA-256 de l'image approuvée,
+   chemin + SHA-256 de l'artwork réellement chargé, SHA du HMI d'entrée,
+   SHA du HMI compilé, modèle(s), état ON/OFF et identifiant du run. Les SHA
+   de l'image d'entrée et du PNG final n'ont **pas** à être identiques :
+   les objets Nextion dynamiques doivent précisément rester séparés.
+
+**Verrou 2 — comparaison VISUELLE après compilation et AVANT tout commit
+de HMI/TFT candidat :**
+1. Extraire/reconstruire avec nxwright épinglé, simuler le HMI **réextrait**
+   en 800 × 480 pour 5″/7″ (480 × 320 pour 3,5″), enregistrer les PNG natifs
+   de toutes les pages modifiées et les états ON/OFF et animations pertinents.
+2. Produire une vue **côte à côte de la vraie référence approuvée et du vrai
+   PNG natif du HMI en cours**, à échelle identique, sans utiliser comme
+   « référence » une image simplement tirée du vieux fond source.
+3. Vérifier l'écran entier **zone par zone** : bandeau, date/polices, cadrans,
+   pompe, PAC et ses dimensions, doseuses/tuyaux, bidons, compteur et unités,
+   vanne, boutons, contours et états ON/OFF. Tout changement géométrique ou
+   graphique non demandé est bloquant. Les variations de télémétrie
+   (heure, mesures, état réel) sont autorisées **uniquement** si elles sont
+   explicitement répertoriées et si la géométrie des champs ne change pas.
+4. Inspecter réellement la comparaison. Des assertions de structure, de
+   pixels calculés à partir de la **mauvaise** image, un `nxwright check`
+   réussi, une CI verte et un SHA-256 TFT valide **ne prouvent pas**
+   l'acceptation graphique. Si le résultat ne ressemble pas à l'image
+   approuvée : corriger la bonne source, reconstruire, re-simuler et
+   recommencer la comparaison **avant commit**.
+5. Conserver le PNG comparatif, les captures natives et le reçu dans les
+   artefacts du workflow et afficher la comparaison à l'utilisateur. Ne pas
+   attribuer la mention « conforme » sans preuve examinée ; distinguer
+   validation logicielle, validation visuelle et essai TFT physique.
+
+**Verrou 3 — publication et workflows :**
+- **Aucun commit/push automatique de HMI/TFT, même dans
+  `nextion/candidates/` sur une branche `feature/`, avant le feu vert
+  visuel ci-dessus.** Un workflow avec `git commit`/`git push` doit
+  disposer d'un contrôle explicite de la référence approuvée et du reçu de
+  comparaison ; **si le contrôle n'existe pas, désactiver son étape de
+  publication automatique**. Générer des artefacts éphémères de test reste
+  permis. La permission `contents: write` et un build vert ne constituent
+  jamais une autorisation de publier.
+- Une demande de type « go », « commit tout » ou « continue jusqu'au bout »
+  **n'annule aucun verrou de conformité**. Si l'utilisateur demande
+  explicitement une sauvegarde intermédiaire malgré des écarts, l'étiqueter
+  clairement *expérimental / non validé*, sans remplacer le candidat
+  approuvé ni publier via OTA.
+- Les dates ou les valeurs fictives d'un dessin ne sont pas un ordre de les
+  graver dans le fond. Garder les vrais champs HMI et leurs mises à jour.
+  Pour les régressions, utiliser les mêmes données simulées des deux côtés
+  lorsque possible, et protéger les zones dynamiques documentées.
+
 ## Référence unique : le HMI officiel
 
 **Règle normative à partir de cette refonte : le HMI versionné dans
@@ -153,7 +238,7 @@ Les jobs GitHub Actions en lecture seule n'exécutent pas cette publication.
 
 ## 1. Figer les exigences
 - Identifier le modèle, la version, la résolution, les pages, les fonctions à préserver et les changements demandés.
-- Conserver le **dernier PNG / capture approuvé par l'utilisateur** comme référence. Une illustration conceptuelle n'est pas une référence de rendu compilé.
+- Conserver le **dernier PNG / capture explicitement approuvé par l'utilisateur** comme référence. Avant toute retouche, identifier le fichier exact, enregistrer son SHA-256 et vérifier que le générateur charge bien cette version (verrous 1 à 3 ci-dessus). Une ancienne illustration ou un PNG de CI précédent ne peuvent pas servir de référence de substitution.
 - Lister les critères précis : fond, couleurs, taille des textes, retours à la ligne, centrage, marges, icônes, états ON/OFF, positions et fonctions tactiles.
 
 ## 2. Modifier uniquement les sources réellement utilisées
@@ -209,13 +294,13 @@ Les tests automatiques de pixels et de structure sont nécessaires, mais **ne re
 ## 6. Autorisation de commit (les sept conditions sont requises)
 - [ ] Sources/identifiants/commandes préservés ou changements explicitement documentés.
 - [ ] **Compilation réellement exécutée sur les modifications non committées, et réussie.**
-- [ ] **PNG compilé de chaque page modifiée ouvert et comparé côte à côte au PNG approuvé.**
+- [ ] **Dernière référence graphique approuvée identifiée (chemin + SHA-256), source effectivement chargée vérifiée, et PNG natif compilé de chaque page/état modifié ouvert et comparé côte à côte au dessin approuvé ; reçu et écarts documentés.**
 - [ ] Rendu jugé conforme : vrais objets graphiques, boutons visuellement pleine largeur (pas seulement zones tactiles), bonnes polices, textes centrés et lisibles, deux états contrastés, aucun chevauchement.
 - [ ] Tests de comportement et de non-régression effectués dans la mesure possible ; limitations signalées.
 - [ ] **Impact sur Nextion Remote UDP vérifié :** décision « modification nécessaire / non nécessaire » documentée. Si nécessaire, correctif intégré et compilé dans `stephdust/Flow.io-RemoteDisplay`, ou dépendance non résolue clairement signalée sans revendiquer une compatibilité complète.
 - [ ] **Compatibilité Python/Pillow vérifiée :** test `test_nextion_pillow_compat.py` réussi, aucun avertissement de dépréciation non traité dans les logs, et aucune API vouée à disparaître dans les versions futures (notamment Pillow 14).
 
-**Si une condition n'est pas remplie ou vérifiable : aucun commit.** Corriger avant publication ou expliquer le blocage ; ne pas prétendre avoir simulé un environnement inaccessible. Après les six feux verts : commit → CI GitHub → contrôle des logs → promotion des sorties prévues. La validation sur le **Nextion physique** reste distincte et ne doit pas être revendiquée sans test matériel.
+**Si une condition n'est pas remplie ou vérifiable : aucun commit.** Corriger avant publication ou expliquer le blocage ; ne pas prétendre avoir simulé un environnement inaccessible. Après les sept feux verts : commit → CI GitHub → contrôle des logs → promotion des sorties prévues. La validation sur le **Nextion physique** reste distincte et ne doit pas être revendiquée sans test matériel.
 
 ## 7. Si la compilation de l'utilisateur échoue malgré un CI vert
 
