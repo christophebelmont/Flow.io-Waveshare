@@ -15,6 +15,7 @@ on:
       - "nextion/scripts/anim_approved_20261204.py"
       - "nextion/scripts/anim_visual_fixes.py"
       - "nextion/scripts/anim_reference_patches.py"
+      - "nextion/skins/anim-approved-20261204.png"
       - "nextion/scripts/test_nextion_immutable_wallpaper.py"
       - "nextion/scripts/visual_reference_gate.py"
       - "nextion/scripts/test_nextion_visual_gate.py"

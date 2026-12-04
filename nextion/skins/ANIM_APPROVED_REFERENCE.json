@@ -14,9 +14,9 @@
     "description": "Image de gauche de la comparaison approuvée le 4 décembre 2026 ; disposition et proportions intouchables sans accord explicite"
   },
   "working_artwork": {
-    "path": "nextion/skins/anim-approved-20261204.avif",
-    "sha256": "6277ba973b11708e36b6eb62997be6727e24b1b4c124abf03f91bca720b5a277",
-    "note": "AVIF dérivé de la référence PNG : encodage avec pertes ; les captures et le visuel intégral doivent toujours être inspectés"
+    "path": "nextion/skins/anim-approved-20261204.png",
+    "sha256": "efefa180f6bb8f6cd9add1f4594995d2424a66ee5cb183fbba286ff8416f6c23",
+    "note": "PNG original approuvé (800×480) importé bit pour bit, aucun réencodage ni perte ; SHA-256 égal à la référence propriétaire"
   },
   "review_policy": "owner-native-visual-approval-required-before-hmi-tft-commit"
 }

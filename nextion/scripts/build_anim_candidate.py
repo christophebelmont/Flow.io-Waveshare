@@ -25,7 +25,7 @@ from anim_approved_20261204 import (spotlight, alarm_tile, blue_robot_on,
 
 ROOT = Path(__file__).resolve().parents[2]
 MASTER = ROOT / "nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.HMI"
-ARTWORK = ROOT / "nextion/skins/anim-approved-20261204.avif"
+ARTWORK = ROOT / "nextion/skins/anim-approved-20261204.png"
 FLOWIO_WAVE = ROOT / "nextion/skins/anim-flowio-wave-54.png"
 WIFI_X, WIFI_Y, WIFI_ATLAS_Y = 589, 0, 502
 THERMOMETER_DY = 15

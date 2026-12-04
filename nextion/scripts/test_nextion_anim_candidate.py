@@ -306,7 +306,7 @@ def verify(origin: Path, anim: Path) -> None:
     with Image.open(wallpaper_path) as bitmap:
         rendered = bitmap.convert("RGB")
         with Image.open(Path(__file__).resolve().parents[2] /
-                        "nextion/skins/anim-approved-20261204.avif") as ref:
+                        "nextion/skins/anim-approved-20261204.png") as ref:
             original = ref.convert("RGB")
         assert rendered.crop((20,5,80,34)).tobytes() == original.crop((20,5,80,34)).tobytes(), "Approved Flow.io logo changed"
         # The user's final request: shift only the SAME original thermometer
@@ -458,7 +458,7 @@ def verify(origin: Path, anim: Path) -> None:
         wallpaper=bg.convert("RGB")
         from PIL import ImageChops
         with Image.open(Path(__file__).resolve().parents[2] /
-                        "nextion/skins/anim-approved-20261204.avif") as approved:
+                        "nextion/skins/anim-approved-20261204.png") as approved:
             original=approved.convert("RGB")
         assert wallpaper.size == original.size == (800,480)
         for preserved in ((488,213,633,317),(329,320,648,374),
