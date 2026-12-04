@@ -152,7 +152,7 @@ bool NextionDriver::begin()
     sleeping_ = false;
     firmwareUpdateScreenActive_ = false;
     dualHomeAvailable_ = false;
-    preferredHomeAnim_ = false;
+    // The local module supplies the persisted preference before begin().
     activeHomeAnim_ = false;
     firmwareUpdateRestorePage_ = cfg_.homePageId;
     customFrameActive_ = false;
@@ -1280,10 +1280,13 @@ bool NextionDriver::handlePageId_(uint8_t pageId, bool emitEvents, HmiEvent& out
     currentPageKnown_ = true;
     currentPage_ = pageId;
     pageReady_ = isMenuPageId_(pageId);
-    // Existing menu/footer Home buttons deliberately still target Origin.
-    // Mark that route so the next state packet can select Anim again.
+    // Existing HMI Home buttons target Origin. Redirect immediately using
+    // the cached preference, rather than waiting for the next state packet.
     if (isHomePageId_(pageId) && wasKnown && !isHomePageId_(prevPage)) {
         activeHomeAnim_ = false;
+        if (emitEvents && NextionHomeSkin::needsSwitch(dualHomeAvailable_, preferredHomeAnim_, activeHomeAnim_)) {
+            (void)requestHomePage();
+        }
     }
 
     if (!emitEvents) return false;
