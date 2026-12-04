@@ -599,15 +599,15 @@ def replace_geometry(path: Path, picture: str) -> None:
     # Same native 50px live value, with original-style dark offset shadow
     # and one-pixel white weight. Shadow is below the real tWaterTemp in
     # component order; no fixed sample data is baked into the image.
-    water_idx = next(i for i,chunk in enumerate(modified)
-                     if 'name = "tWaterTemp"' in chunk)
+    # Do NOT insert before Origin components: physical Nextion IDs must
+    # retain exactly the same order. Initial overlay strings are empty; the
+    # explicit bUpdateGauge ref order draws the shadow UNDER the live value.
     water_shadow=text_component("tAnWaterShadow",352,117,153,55,
                                  "Keyboard_Text_50","",centered=True)
     water_shadow=water_shadow.replace('pco = "#ffffff"','pco = "#002042"')
     water_weight=text_component("tAnWaterWeight",351,115,153,55,
                                  "Keyboard_Text_50","",centered=True)
-    modified.insert(water_idx,water_shadow)
-    modified.insert(water_idx+2,water_weight)
+    modified.extend((water_shadow,water_weight))
     for name,x,y,w,h,f in (
         ("tAnIdx", 669, 242, 94, 24, "SegoeUI_16"),
         ("tAnPressure", 39, 282, 53, 22, "Montserrat_20"),

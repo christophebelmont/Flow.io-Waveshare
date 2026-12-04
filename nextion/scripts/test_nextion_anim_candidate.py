@@ -95,7 +95,8 @@ def verify(origin: Path, anim: Path) -> None:
         cosmetic = {"tTime", "tDate", "tAirTemp", "tWaterTemp",
                     "tpH", "tORP", "tMode", "tErrorMessage"}
         allowed = {"x", "y", "w", "h"} | ({"font"} if old["name"] in cosmetic else set())
-        if old["name"] in ("tDate", "tTime", "tAirTemp"):
+        if old["name"] in ("tDate", "tTime", "tAirTemp",
+                           "tWaterTemp", "tORP"):
             # Intentional Anim-only horizontal and vertical text alignment.
             allowed |= {"xcen", "ycen"}
         if old["name"] == "tErrorMessage":
