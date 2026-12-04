@@ -428,7 +428,10 @@ def make_atlas(reference: Image.Image, wallpaper: Image.Image,
             # Eclairage: the bright spot is the ONLY ON indicator in the
             # icon. Preserve the same blue footer outline and French text.
             button=original.copy()
-            button.paste(make_light_sprite(wallpaper,1),
+            # Compose ON button from the SAME owner-approved sprite used
+            # by the live ON animation atlas. Using the OFF wallpaper as
+            # an input produced inconsistent ON tile pixels and flicker.
+            button.paste(make_light_sprite(reference,1),
                          (LIGHT_X-left,LIGHT_Y-382))
         else:
             # Robot dances on the ORIGINAL blue footer. The forbidden green
