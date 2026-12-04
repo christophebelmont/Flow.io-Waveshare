@@ -120,6 +120,34 @@ def blue_robot_on(reference: Image.Image, icon: Image.Image,
     return clean,icon_ground
 
 
+
+def on_footer_status(tile: Image.Image) -> Image.Image:
+    """Replace the baked OFF label only in active light/robot footer tiles.
+
+    Both buttons retain their BLUE border and original title. OFF remains on
+    their persistent wallpaper; an ON icon cannot coexist with an OFF caption.
+    """
+    pic=tile.convert("RGB")
+    p=pic.load()
+    width,height=pic.size
+    # This status occupies the top-right interior. Fade the old glyph into a
+    # vertical blend of adjacent clean dark-blue pixels, not a square patch.
+    left=width-55
+    right=width-7
+    source=pic.copy()
+    for y in range(7,25):
+        a=source.getpixel((left-2,y))
+        b=source.getpixel((right+1,y))
+        for x in range(left,right):
+            t=(x-left)/(right-left)
+            p[x,y]=_blend(a,b,t)
+    d=ImageDraw.Draw(pic)
+    from font_compat import load_font
+    d.text((width-35,11),"ON",font=load_font(11,bold=True),
+           fill=(63,247,113),anchor="mm")
+    return pic
+
+
 def power_icon(on: bool, side: int = 32) -> Image.Image:
     """Matching four square ON/OFF power tiles; never a round red control."""
     pic=Image.new("RGB",(side,side),NAVY)
