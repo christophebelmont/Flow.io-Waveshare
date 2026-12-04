@@ -709,8 +709,10 @@ def verify(origin: Path, anim: Path) -> None:
         wallpaper=bg.convert("RGB")
         # The approved-left meter uses brushed STEEL at this position, not
         # an artificially recolored blue body. Enforce exact source pixels.
-        inside=wallpaper.getpixel((723,251))
-        assert inside==original.getpixel((723,251)), (
+        # Sample the original steel ABOVE the dynamic nine-digit LCD.
+        # y=251 belongs to the intentionally erased demo numerals.
+        inside=wallpaper.getpixel((723,239))
+        assert inside==original.getpixel((723,239)), (
             "Owner-approved meter body was recolored",inside)
         # The owner's round metal meter, blue waves and PVC are unchanged.
         from anim_reference_patches import assert_stationary_artwork_preserved
