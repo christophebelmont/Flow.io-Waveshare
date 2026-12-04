@@ -707,8 +707,11 @@ def verify(origin: Path, anim: Path) -> None:
             "More than the two authorized red-lever pictures were generated")
     with Image.open(anim / "pictures" / (anim_app["pictures"][-2]+".png")) as bg:
         wallpaper=bg.convert("RGB")
+        # The approved-left meter uses brushed STEEL at this position, not
+        # an artificially recolored blue body. Enforce exact source pixels.
         inside=wallpaper.getpixel((723,251))
-        assert inside[2]>inside[1]*1.3, ("Meter face remains dark green",inside)
+        assert inside==original.getpixel((723,251)), (
+            "Owner-approved meter body was recolored",inside)
         # The owner's round metal meter, blue waves and PVC are unchanged.
         from anim_reference_patches import assert_stationary_artwork_preserved
         assert_stationary_artwork_preserved(original, wallpaper)
