@@ -16,6 +16,8 @@ on:
       - "nextion/scripts/build_anim_candidate.py"
       - "nextion/scripts/anim_approved_20261204.py"
       - "nextion/scripts/anim_visual_fixes.py"
+      - "nextion/scripts/anim_reference_patches.py"
+      - "nextion/scripts/test_nextion_immutable_wallpaper.py"
       - "nextion/scripts/visual_reference_gate.py"
       - "nextion/scripts/test_nextion_visual_gate.py"
       - "nextion/scripts/test_nextion_anim_candidate.py"
@@ -123,6 +125,7 @@ jobs:
       - name: Enforce complete Anime checks AFTER genuine native visual review
         run: |
           set -euo pipefail
+          .pio/nextion-nxwright-venv/bin/python nextion/scripts/test_nextion_immutable_wallpaper.py
           .pio/nextion-nxwright-venv/bin/python nextion/scripts/test_nextion_anim_candidate.py \
             --origin .pio/dual-home-candidate/origin \
             --anim .pio/dual-home-candidate/anim-source
