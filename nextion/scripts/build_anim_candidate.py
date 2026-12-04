@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parents[2]
 MASTER = ROOT / "nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.HMI"
 ARTWORK = ROOT / "nextion/skins/anim-approved-20261204.avif"
 FLOWIO_WAVE = ROOT / "nextion/skins/anim-flowio-wave-54.png"
-WIFI_X, WIFI_Y, WIFI_ATLAS_Y = 569, 0, 502
+WIFI_X, WIFI_Y, WIFI_ATLAS_Y = 589, 0, 502
 THERMOMETER_DY = 15
 NAVY = (4, 18, 37)
 WHITE = (245, 251, 255)
@@ -448,88 +448,83 @@ def animate_doser_rotor(reference: Image.Image,cx:int,cy:int,phase:int)->Image.I
 
 
 def make_background(reference: Image.Image) -> Image.Image:
-    """Approved 800x480 artwork, cleaned of fixed sample numbers."""
+    """Preserve the complete OWNER-APPROVED LEFT layout, not the old mock-up.
+
+    No generic RPM/PAC rectangles, rescaled manometer, replacement meter,
+    moved thermometer/duck or repainted header. Dynamic sample numerals alone
+    are removed from the wallpaper for native live telemetry.
+    """
     if reference.size != OUT:
-        raise ValueError(f"Anim wallpaper must be 800x480, got {reference.size}")
-    bg = restore_pool_water_without_value_panel(reference)
-    move_pool_thermometer(bg, reference)
-    clear_duck_water_patch(bg)
-    restore_duck_without_halo(bg, reference)
-    unify_header_backdrop(bg)
-    extend_header_rule_to_right_edge(bg)
-    replace_flowio_header_logo(bg, reference)
-    remove_mode_backplate(bg)
+        raise ValueError(f"Approved wallpaper must be exactly {OUT}: {reference.size}")
+    # Reuse the artwork unchanged wherever there is no *known* live-data text.
+    bg = reference.convert("RGB").copy()
+    source = reference.convert("RGB")
+
+    def erase_text(rect: tuple[int, int, int, int],
+                   donor_left: int, donor_right: int) -> None:
+        """Interpolate ONLY within sample glyphs, never the outer control frame."""
+        x0,y0,x1,y1=rect
+        p=bg.load()
+        for yy in range(y0,y1):
+            left=source.getpixel((donor_left,yy))
+            right=source.getpixel((donor_right,yy))
+            for xx in range(x0,x1):
+                mix=(xx-x0)/max(1,x1-x0-1)
+                p[xx,yy]=tuple(round(left[k]*(1-mix)+right[k]*mix) for k in range(3))
+
+    # Header typography stays inside its ORIGINAL cyan separators (x214/355/
+    # 568/635/697). Sample time/date/outside temperature are native fields.
+    erase_text((248,7,341,29),239,344)
+    erase_text((371,7,550,30),365,558)
+    erase_text((706,8,792,31),700,794)
+
+    # The source contains a fixed 23.9°C: borrow nearby REAL pool-water texture
+    # (not an opaque dark rectangle). Restore the original thermometer, since
+    # the reference image has already placed it correctly.
+    temp=restore_pool_water_without_value_panel(source)
+    bg.paste(temp.crop((348,113,502,169)),(348,113))
+    bg.paste(source.crop((312,92,349,162)),(312,92))
+
+    # Source dial rings, color scale, lettering and proportions are locked.
+    # Remove only baked sample shafts; Nextion draws the real moving needles.
+    def erase_needle(x_for_y, y0:int, y1:int, half:int, left:int, right:int):
+        p=bg.load()
+        for yy in range(y0,y1):
+            sample_left=source.getpixel((left,yy))
+            sample_right=source.getpixel((right,yy))
+            centre=x_for_y(yy)
+            for xx in range(centre-half,centre+half+1):
+                if not 0<=xx<800: continue
+                mix=(xx-left)/max(1,right-left)
+                p[xx,yy]=tuple(round(sample_left[k]*(1-mix)+sample_right[k]*mix)
+                               for k in range(3))
+    erase_needle(lambda yy:190,76,116,3,179,201)
+    erase_needle(lambda yy:round(615-(116-yy)*9/41),76,116,3,600,627)
+    erase_needle(lambda yy:80,216,248,2,70,89)
+
+    # Only the lettering INSIDE native LCDs can change, never their luminous
+    # borders. The original source itself owns all bezel dimensions.
+    erase_text((154,155,228,175),152,232)  # pH digital readout
+    erase_text((575,155,628,175),572,633)  # ORP numerals; keep static "mV"
+    erase_text((40,284,82,302),38,85)     # pressure digits, preserve "bar"
+    erase_text((673,244,760,261),670,762) # 9-digit water meter, preserve dial
+
+    # Native pH/ORP captions will be drawn on the real dial after needle update;
+    # remove only their duplicate sample glyphs, not the scale.
+    erase_text((179,128,203,144),175,208)
+    erase_text((596,128,640,145),592,644)
+
+    # Preserve the physical original bottles / nozzle positions and eliminate
+    # ONLY sample percentages and opaque sticker squares.
     clean_tank_wallpaper_labels(bg)
-    hoses(bg)
-    remove_water_meter_value_frames(bg)
-    restore_pressure_caption(bg, reference)
-    redraw_pressure_scale(bg, reference)
-    recolor_ph_scale(bg)
-    # The approved illustration contains two example needles. Remove ONLY
-    # their thin shafts from the dial faces before installing native moving
-    # needles; otherwise the real needle would appear alongside a fake one.
-    # This is a narrow background interpolation, not a redesign of the dials.
-    px = bg.load()
-    def erase(x_at_y, y0: int, y1: int, halfwidth: int,
-              left: int, right: int) -> None:
-        for y in range(y0, y1):
-            c0 = px[left, y]
-            c1 = px[right, y]
-            center = x_at_y(y)
-            for x in range(center - halfwidth, center + halfwidth + 1):
-                t = (x - left) / (right - left)
-                px[x, y] = tuple(round(c0[k] * (1.0 - t) + c1[k] * t)
-                                 for k in range(3))
-    erase(lambda y: 189, 83, 130, 8, 173, 210)
-    # ORP: the previous right donor x=647 sampled the white "mV" label.
-    # This produced the visible grey glitch across the dial's hub. Both
-    # donors now come from the uninterrupted blue face, away from text.
-    erase(lambda y: round(630 - (y-80)*10/37), 80, 130, 10, 600, 636)
-    # Passive, matching LCDs replace the redundant Filtration/Chauffage
-    # ON/OFF controls. Left: real RPM and m³/h; right: real PAC setpoint.
-    # A small native red/green status light is driven by real Flow.io bits.
-    d = ImageDraw.Draw(bg)
-    for x0, x1 in ((296, 483), (492, 679)):
-        d.rounded_rectangle((x0, 320, x1, 373), radius=11,
-                            fill=(2, 25, 51), outline=(0, 192, 235), width=2)
-        d.rounded_rectangle((x0+5, 325, x1-5, 369), radius=7,
-                            fill=(1, 14, 29), outline=(11, 97, 129), width=1)
-        d.line((x0+31, 329, x0+31, 365),
-               fill=(15, 81, 113), width=1)
-    for cx in (315, 511):
-        d.ellipse((cx-9, 339, cx+9, 357),
-                  fill=(14, 37, 45), outline=(83, 129, 151), width=1)
-    d.text((336, 326), "RPM", font=font(11, bold=False), fill=(146, 207, 238))
-    d.text((332, 350), "m³/h", font=font(11, bold=False), fill=(146, 207, 238))
-    d.text((537, 326), "Consigne", font=font(11), fill=(146, 207, 238))
-    d.text((641, 347), "°C", font=font(12), fill=WHITE)
-    # The original pressure inset stays: its label is not obscured.\n    # The approved artist's wallpaper has broad bright glare/blue bars directly
-    # beneath the live pH, ORP, water temperature and mode readouts. These were
-    # identified on the real 7-inch panel. Draw clean uniform readout insets
-    # under the native transparent fields, without painting sample values.
-    for rect in ((142, 148, 242, 183), (572, 149, 667, 183)):
-        d.rounded_rectangle(rect, radius=8, fill=(5, 28, 57),
-                            outline=(14, 147, 211), width=2)
-    # The artist's tiny pH/ORP lettering is part of the static illustration:
-    # displaying an additional native label without clearing it creates a
-    # blurry double exposure. Clear only the label-shaped regions, keeping
-    # gauge rings, tick labels, needles and readout rectangles untouched.
-    for rect in ((175, 126, 211, 147), (595, 127, 643, 148)):
-        d.rounded_rectangle(rect, radius=4, fill=(4, 27, 48))
-    # No opaque mode cartouche. The native tMode stays live and transparent.
-    # Unlike transient xpic updates, this OFF LED survives a page/wake redraw.
-    bg.paste(make_light_sprite(reference, 0), (LIGHT_X, LIGHT_Y))
-    # Status flags are in the same picture as their equipment icons. Text
-    # widgets remain as hidden telemetry mirrors: a ref() on an overlapping
-    # hotspot restores the background and erases the dynamic icon.
-    d = ImageDraw.Draw(bg)
-    d.text((178, 392), "OFF", font=font(11), fill=(157, 177, 201),
-           anchor="mm")
-    d.text((563, 392), "OFF", font=font(11), fill=(157, 177, 201),
-           anchor="mm")
-    # No simulated ON/OFF, RPM, flow or temperature is drawn on this wallpaper;
-    # all measured numbers and states are separate native text components.
+
+    # The reference footer remains EXACTLY four blue buttons. Filtration and
+    # Chauffage remain the original blue capsules, not replacement LCD panels.
+    # No example RPM, flow, setpoint or OFF state is painted into the wallpaper.
+    # Spotlight is a native OFF frame in the wallpaper; ON comes from telemetry.
+    bg.paste(make_light_sprite(reference,0),(LIGHT_X,LIGHT_Y))
     return bg
+
 
 
 def animate_circle(base: Image.Image, cx: int, cy: int, radius: int,
@@ -764,7 +759,7 @@ def replace_geometry(path: Path, picture: str) -> None:
                 f'{alignment}txt_maxl = 24\n')
 
     for name,x,y,w,h,f in (
-        ("tAnIdx", 676, 258, 94, 24, "SegoeUI_16"),
+        ("tAnIdx", 669, 242, 94, 24, "SegoeUI_16"),
         ("tAnPressure", 39, 285, 53, 18, "SegoeUI_16"),
         ("tAnPHLevel", 139, 340, 49, 22, "SegoeUI_16"),
         ("tAnORLevel", 222, 340, 50, 22, "SegoeUI_16"),
@@ -894,7 +889,7 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
     pre += ("  vaAnimPHPrev.val=-1\n  vaAnimORPPrev.val=-1\n"
             "  vaAnAlarmPrev.val=-1\n  vis tErrorMessage,0\n"
             "  vaAnLightPrev.val=-1\n  vaAnRobotPrev.val=-1\n"
-            "  vis tAnLight,0\n  vis tAnRobot,0\n"
+            "  vis tAnLight,0\n  vis tAnRobot,0\n  vis tAnRPM,0\n  vis tAnFlow,0\n  vis tAnPACsp,0\n"
             "  tmAnimFan.en=0\n  vaFanFrmAn.val=0\n"
             "  tmAnimAct.en=0\n  vaActFrameAn.val=0\n"
             "  vaValvePrev.val=-1\n")
