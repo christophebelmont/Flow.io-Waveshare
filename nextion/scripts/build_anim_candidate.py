@@ -1010,6 +1010,19 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
         "  sys0*=46\n"
         f"  sys0+={DOSER_BANK_SIZE}\n"
         f"  xpic 239,214,46,62,sys0,{DOSER_ATLAS_Y},@pic({animation})\n"
+        # Doser animation's original 46x62 sprite slightly overlaps the
+        # upper edge of the NEW larger 40px power buttons. Repaint the
+        # confirmed-state button last on EACH timer tick to avoid tearing.
+        "  sys0=globals.vaStates.val/2\n"
+        "  sys0%=2\n"
+        f"  sys0*={POWER_SIZE}\n"
+        f"  sys0+={2*POWER_SIZE}\n"
+        f"  xpic 170,266,{POWER_SIZE},{POWER_SIZE},sys0,{POWER_ATLAS_Y},@pic({animation})\n"
+        "  sys0=globals.vaStates.val/4\n"
+        "  sys0%=2\n"
+        f"  sys0*={POWER_SIZE}\n"
+        f"  sys0+={4*POWER_SIZE}\n"
+        f"  xpic 250,266,{POWER_SIZE},{POWER_SIZE},sys0,{POWER_ATLAS_Y},@pic({animation})\n"
     )
     fan = (
         "on tmAnimFan.timer:\n"
@@ -1018,6 +1031,13 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
         "  sys0=vaFanFrmAn.val\n"
         f"  sys0*={PAC_FAN_SIZE}\n"
         f"  xpic {PAC_FAN_X},{PAC_FAN_Y},{PAC_FAN_SIZE},{PAC_FAN_SIZE},sys0,{PAC_FAN_ATLAS_Y},@pic({animation})\n"
+        # The PAC fan crop shares its rightmost 1px with the 40px button.
+        # Always restore the confirmed PAC switch AFTER fan animation.
+        "  sys0=globals.vaStates.val/2048\n"
+        "  sys0%=2\n"
+        f"  sys0*={POWER_SIZE}\n"
+        f"  sys0+={6*POWER_SIZE}\n"
+        f"  xpic 585,268,{POWER_SIZE},{POWER_SIZE},sys0,{POWER_ATLAS_Y},@pic({animation})\n"
     )
     # When robot is ON, rotate only the robot icon. While lighting is
     # ON, pulse only the bulb and its rays. OFF is static and dim.
