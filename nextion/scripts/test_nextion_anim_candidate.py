@@ -728,9 +728,11 @@ def verify(origin: Path, anim: Path) -> None:
             original.crop((673,244,760,261))).getbbox()
         # Moving index text lives in native tAnIdx, not baked dummy numbers.
         assert "tAnIdx.txt=globals.vaAnIdx.txt" in candidate_events["bUpdateGauge.down"]
+        # The owner-approved vertical pipe includes a RED valve grip at
+        # y=340. Never demand blue pixels through the real red lever.
         for y in (320,332,340,371,378):
-            red,green,blue=wallpaper.getpixel((723,y))
-            assert blue>red*1.1 and blue>green, ("PVC disconnected",y,(red,green,blue))
+            assert wallpaper.getpixel((723,y))==original.getpixel((723,y)), (
+                "Owner-approved PVC/valve was repainted",y)
         # Smooth fluid inside both bottles: old dark rectangles AND their
         # printed glyphs were removed, without recoloring bottle borders.
         for center,active in ((165,"blue"),(249,"orange")):
@@ -743,7 +745,7 @@ def verify(origin: Path, anim: Path) -> None:
                     assert red>170 and green>85 and blue<65, (
                         "Brown square remains in orange canister",yy,(red,green,blue))
         # The actual pH rim is used as the pressure ring, not a generic line.
-        assert wallpaper.getpixel((80,200))[2]>100
+        assert wallpaper.getpixel((80,200))==original.getpixel((80,200))
         assert wallpaper.getpixel((80,250))==original.getpixel((80,250))
         refresh=candidate_events["bUpdateGauge.down"]
         assert 'strlen tAnPressure.txt,sys0' in refresh
