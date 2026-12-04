@@ -1,5 +1,11 @@
 # Nextion dual Home candidate — 7.0.0 (5-inch / 7-inch)
 
+## Latest physical-test candidate — 4 December 2026
+
+This SHA-pinned 11-page HMI and the two model-specific 5in/7in TFTs were rebuilt from source commit fabf51b1 in successful GitHub Actions run 47335959889. The pH 6.9/7.0 gradient, cleaned readout and lossless approved owner image are included. ACTIVE.json pins the exact verified checksums of all three files.
+
+TEST ONLY — native visual review and physical screen testing are still required. Origin master, production release, dev and production OTA manifest are untouched. After git pull on this feature branch, run pio run -e nextion -t manifest and FORCE the TFT update (the version remains 7.0.0).
+
 Files in this folder are tracked on the dedicated feature branch:
 `feature/nextion-anim-skin-20261202`.
 They are **test candidates**, not published OTA release artifacts.
