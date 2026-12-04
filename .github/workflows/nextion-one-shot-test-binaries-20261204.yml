@@ -1,0 +1,136 @@
+name: One-shot Nextion Anime verified test HMI and TFT candidate pinning
+
+on:
+  push:
+    branches:
+      - feature/nextion-anim-skin-20261202
+    paths:
+      - "nextion/candidates/dual-home-7.0.0/TEST_PROMOTION_20261204.json"
+
+# Owner-requested TEST artifacts, not the normal CI, release or OTA.
+# Requires a specific successful run + exact 3 binary SHA-256 values.
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: explicit-nextion-candidate-promotion-20261204
+  cancel-in-progress: false
+
+jobs:
+  publish-exact-three-test-binaries:
+    if: github.event.head_commit.message == 'chore(nextion): request exact validated 5in/7in test HMI/TFT promotion'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Checkout feature branch
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Verify the owner-requested SHA-pinned source and successful CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF_NAME" = "feature/nextion-anim-skin-20261202"
+          python - <<'PY'
+          from pathlib import Path
+          import json
+          r=json.loads(Path("nextion/candidates/dual-home-7.0.0/TEST_PROMOTION_20261204.json").read_text())
+          assert r["kind"]=="manually-authorized-HMI-TFT-test-candidate"
+          assert r["run_id"]==47335959889
+          assert r["head_sha"]=="fabf51b198b420f8977f6e587ec29e6e13d5121c"
+          assert r["artifact_name"]=="Nextion-Dual-Home-5in-7in-CANDIDATE"
+          assert r["branch"]=="feature/nextion-anim-skin-20261202"
+          assert r["sha256"]=={
+            "HMI":"5bb492d55287b42095a0eecb1fe3852b85bbe870cb3088039ff24e57270d5f9e",
+            "NX8048P050_011":"00c94b69b4268a6f7921fa1c77c1be339bbcde2f19eeb9bdcd0ccf9379645047",
+            "NX8048P070_011":"a86411597092dbdcfe72dfe6a5d1cf9cd7a6603af49d96eff3af752eb28975e5"}
+          print("PASS: fixed source run and exact model-specific SHA-256 values")
+          PY
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/47335959889" --jq .conclusion)" = success
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/47335959889" --jq .head_sha)" = fabf51b198b420f8977f6e587ec29e6e13d5121c
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/47335959889" --jq .head_branch)" = feature/nextion-anim-skin-20261202
+          git merge-base --is-ancestor fabf51b198b420f8977f6e587ec29e6e13d5121c HEAD
+
+      - name: Download exact validated HMI and two TFT binaries
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p .pio/nextion-candidate-import
+          gh run download 47335959889 --repo "$GITHUB_REPOSITORY" \
+            --name Nextion-Dual-Home-5in-7in-CANDIDATE --dir .pio/nextion-candidate-import
+
+      - name: Validate files and prepare only the test candidate folder
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import hashlib,json,shutil
+          from pathlib import Path
+          src=Path(".pio/nextion-candidate-import")
+          dst=Path("nextion/candidates/dual-home-7.0.0")
+          req=json.loads((dst/"TEST_PROMOTION_20261204.json").read_text())
+          names={
+            "HMI":"FlowIO_Nextion_NX8048P050_011-7.0.0.HMI",
+            "NX8048P050_011":"FlowIO_Nextion_NX8048P050_011-7.0.0.tft",
+            "NX8048P070_011":"FlowIO_Nextion_NX8048P070_011-7.0.0.tft"}
+          for key,name in names.items():
+            raw=(src/name).read_bytes()
+            assert len(raw)>1000000 and hashlib.sha256(raw).hexdigest()==req["sha256"][key],name
+            shutil.copyfile(src/name,dst/name)
+            print("PASS",name,len(raw),req["sha256"][key])
+          report=json.loads((src/"review-assets/visual-review.json").read_text())
+          assert report["source_artwork"]=="nextion/skins/anim-approved-20261204.png"
+          assert report["artwork_sha256"]=="efefa180f6bb8f6cd9add1f4594995d2424a66ee5cb183fbba286ff8416f6c23"
+          assert report["visual_approval"]=="REQUIRES_OWNER_REVIEW"
+          assert (src/"origin-before.sha").read_text().split()[0]==(src/"origin-after.sha").read_text().split()[0]
+          active={
+            "mode":"dual-home-test-only","version":"7.0.0",
+            "hmi_sha256":req["sha256"]["HMI"],
+            "sha256":{
+              "NX8048P050_011":req["sha256"]["NX8048P050_011"],
+              "NX8048P070_011":req["sha256"]["NX8048P070_011"]}}
+          (dst/"ACTIVE.json").write_text(json.dumps(active,indent=2)+"\n")
+          readme=dst/"README.md"
+          old=readme.read_text(encoding="utf-8")
+          section=(
+            "## Latest physical-test candidate — 4 December 2026\n\n"
+            "This SHA-pinned 11-page HMI and the two model-specific 5in/7in TFTs "
+            "were rebuilt from source commit fabf51b1 in successful GitHub "
+            "Actions run 47335959889. The pH 6.9/7.0 gradient, cleaned readout "
+            "and lossless approved owner image are included. ACTIVE.json pins "
+            "the exact verified checksums of all three files.\n\n"
+            "TEST ONLY — native visual review and physical screen testing "
+            "are still required. Origin master, production release, dev and "
+            "production OTA manifest are untouched. After git pull on this "
+            "feature branch, run pio run -e nextion -t manifest and FORCE the "
+            "TFT update (the version remains 7.0.0).\n\n")
+          if "## Latest physical-test candidate — 4 December 2026" not in old:
+            readme.write_text(old.replace(
+              "Files in this folder are tracked on the dedicated feature branch:",
+              section+"Files in this folder are tracked on the dedicated feature branch:",1),
+              encoding="utf-8")
+          PY
+          git diff --exit-code -- nextion/releases binary
+
+      - name: Commit only rebuilt test HMI, two TFTs, ACTIVE and README
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- \
+            nextion/candidates/dual-home-7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.HMI \
+            nextion/candidates/dual-home-7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.tft \
+            nextion/candidates/dual-home-7.0.0/FlowIO_Nextion_NX8048P070_011-7.0.0.tft \
+            nextion/candidates/dual-home-7.0.0/ACTIVE.json \
+            nextion/candidates/dual-home-7.0.0/README.md
+          if git diff --cached --quiet; then
+            echo "Exact verified test binaries already committed"
+            exit 0
+          fi
+          git diff --cached --name-only
+          git commit -m "test(nextion anime): save SHA-pinned HMI and TFTs for physical tests"
+          git push origin HEAD:refs/heads/feature/nextion-anim-skin-20261202
+          echo "PASS: test candidates recorded; no official release or dev changes"
