@@ -1,0 +1,13 @@
+{
+  "kind": "physical-test-only",
+  "branch": "feature/nextion-anim-skin-20261202",
+  "version": "7.0.0",
+  "run_id": 47357284568,
+  "head_sha": "e0f19220561078afa51f89f75b8a90d7fb5a3150",
+  "sha256": {
+    "HMI": "d45999a81e757107f1184cbdfb0e9bb949e597bab7080d69b558ea177b2c0ee2",
+    "NX8048P050_011": "98f3038ab0e03ae8660991b09701d21decf2de662b42d5b1f403c96a9b28e1b7",
+    "NX8048P070_011": "4ff0f633de20931b828d2e54424bb525e2d62d9318dd85b25b408f12cd4fdffa"
+  },
+  "purpose": "User explicitly requested the new realistic curved mini-doser blades be used in actual Nextion animation and the HMI/TFT tested/committed. No dev, Origin or official release changes."
+}
