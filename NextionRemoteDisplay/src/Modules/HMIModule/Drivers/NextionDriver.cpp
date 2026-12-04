@@ -56,6 +56,8 @@ static constexpr uint8_t HOME_ACTION_LIGHTS_TOGGLE = 14;
 static constexpr uint8_t HOME_ACTION_ROBOT_TOGGLE = 15;
 static constexpr uint8_t HOME_ACTION_DISPLAY_WIFI_FACTORY_RESET = 16;
 static constexpr uint8_t HOME_ACTION_HEATER_TOGGLE = 17;
+static constexpr uint8_t HOME_ACTION_ANIM_CAPABILITIES = 18;
+static constexpr uint8_t HOME_ACTION_FILLING_TOGGLE = 19;
 
 namespace NextionObject {
 static constexpr const char* WaterTempText = "globals.vaWaterTemp";
@@ -67,6 +69,15 @@ static constexpr const char* DateText = "tDate";
 static constexpr const char* ErrorMessageText = "globals.vaErrMsg";
 static constexpr const char* DayText = "globals.vaDayText";
 static constexpr const char* MonthText = "globals.vaMonthText";
+static constexpr const char* AnimPressure = "globals.vaAnPrBar";
+static constexpr const char* AnimTotal = "globals.vaAnM3";
+static constexpr const char* AnimIndex = "globals.vaAnIdx";
+static constexpr const char* AnimPhLevel = "globals.vaAnPHpc";
+static constexpr const char* AnimTreatmentLevel = "globals.vaAnORpc";
+static constexpr const char* AnimWeather = "globals.vaAnWX";
+static constexpr const char* AnimFlow = "globals.vaAnFlow";
+static constexpr const char* AnimRpm = "globals.vaAnRPM";
+static constexpr const char* AnimPacSetpoint = "globals.vaAnPACsp";
 static constexpr const char* PhGaugePercent = "vapHPercent";
 static constexpr const char* OrpGaugePercent = "vaOrpPercent";
 static constexpr const char* StateBits = "globals.vaStates";
@@ -472,6 +483,15 @@ const char* NextionDriver::homeTextObjectName_(HmiHomeTextField field) const
             return NextionObject::DayText;
         case HmiHomeTextField::MonthText:
             return NextionObject::MonthText;
+        case HmiHomeTextField::PressureBar: return NextionObject::AnimPressure;
+        case HmiHomeTextField::WaterTotalM3: return NextionObject::AnimTotal;
+        case HmiHomeTextField::WaterCounterIndex: return NextionObject::AnimIndex;
+        case HmiHomeTextField::TankPhPercent: return NextionObject::AnimPhLevel;
+        case HmiHomeTextField::TankTreatmentPercent: return NextionObject::AnimTreatmentLevel;
+        case HmiHomeTextField::WeatherCode: return NextionObject::AnimWeather;
+        case HmiHomeTextField::FlowM3H: return NextionObject::AnimFlow;
+        case HmiHomeTextField::FiltrationRpm: return NextionObject::AnimRpm;
+        case HmiHomeTextField::PacSetpointC: return NextionObject::AnimPacSetpoint;
         default:
             return nullptr;
     }
@@ -1359,6 +1379,12 @@ bool NextionDriver::parseCustomFrame_(const uint8_t* frame, uint8_t len, HmiEven
                     return true;
                 case HOME_ACTION_ROBOT_TOGGLE:
                     out.command = HmiCommandId::HomeRobotToggle;
+                    return true;
+                case HOME_ACTION_ANIM_CAPABILITIES:
+                    out.command = HmiCommandId::HomeAnimCapabilities;
+                    return true;
+                case HOME_ACTION_FILLING_TOGGLE:
+                    out.command = HmiCommandId::HomeFillingToggle;
                     return true;
                 case HOME_ACTION_HEATER_TOGGLE:
                     out.command = HmiCommandId::HomeHeaterToggle;
