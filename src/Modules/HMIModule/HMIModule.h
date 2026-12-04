@@ -131,6 +131,7 @@ private:
     uint32_t nextionBootHomeLastAttemptMs_ = 0U;
     bool displayDisabledByVersion_ = false;
     bool homePageVisible_ = false;
+    bool animTelemetryEnabled_ = false;
     bool menuSessionActive_ = false;
     bool menuPageVisible_ = false;
     bool alarmPageActive_ = false;
@@ -175,6 +176,7 @@ private:
     uint8_t filtrationDeviceSlot_ = PoolIds::DeviceFiltrationPump;
     uint8_t phPumpDeviceSlot_ = PoolIds::DevicePhPump;
     uint8_t orpPumpDeviceSlot_ = PoolIds::DeviceChlorinePump;
+    uint8_t swgDeviceSlot_ = PoolIds::DeviceChlorineGenerator;
     uint8_t robotDeviceSlot_ = PoolIds::DeviceRobot;
     uint8_t lightsDeviceSlot_ = PoolIds::DeviceLights;
     uint8_t heaterDeviceSlot_ = PoolIds::DeviceWaterHeater;
@@ -260,6 +262,7 @@ private:
     bool restoreConfigContext_(uint32_t token);
     void refreshHomeBindings_();
     bool resolveIoRuntimeIndex_(IoId ioId, uint8_t& outIndex) const;
+    bool resolveTreatmentDevice_(uint8_t& slot, bool& electrolysis) const;
     bool readPoolOperatingConfiguration_(PoolOperatingConfiguration& config) const;
     bool readPidSetpoints_(float& phSetpoint, float& orpSetpoint) const;
     bool readPoolDeviceActualOn_(uint8_t slot, bool& on) const;

@@ -82,14 +82,12 @@ on btCHLPump.up:
   vaPrevStates.val=-1
   click bUpdateBt,1
 
-on btFill.down:
-  //if(bt6.val==1)
-  //{
-  //  printh 23 03 60 01 01
-  //}else
-  //{
-  //  printh 23 03 60 01 00
-  //}
+on btHeater.down:
+  printh 23 03 60 11 01
+
+on btHeater.up:
+  vaPrevStates.val=-1
+  click bUpdateBt,1
 
 on bUpdateBt.down:
   //Update Alarm puce
@@ -207,11 +205,11 @@ on bUpdateBt.down:
     sys1=sys1/1024
     sys1=sys1%2
     btLight.val=sys1
-    // bit 12
+    // bit 11
     sys1=globals.vaStates.val
-    sys1=sys1/8192
+    sys1=sys1/2048
     sys1=sys1%2
-    btFill.val=sys1
+    btHeater.val=sys1
   }
 
 on bUpdateGauge.down:
