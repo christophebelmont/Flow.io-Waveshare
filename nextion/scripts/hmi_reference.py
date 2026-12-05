@@ -481,7 +481,7 @@ def prepare(model=None, *, hmi=None, page=None):
     print(f"[NEXTION HMI] Edit this DECOMPOSITION: {dest / 'source'}")
 
 
-def prepare_wallpaper(model, choice=None, png=None, approved_sha=None, hmi=None):
+def prepare_wallpaper(model, choice=None, png=None, approved_sha=None, hmi=None, *, show=False):
     """Phase 2: reuse prepared source; never modify a native image."""
     from validate_hmi import native_background, check_native_png, lock_background
     if hmi and (Path(hmi).name != hmi or "/" in hmi or chr(92) in hmi):
@@ -503,6 +503,10 @@ def prepare_wallpaper(model, choice=None, png=None, approved_sha=None, hmi=None)
         raise RuntimeError("Verrou du fond invalide")
     current = None if origin.get("create_page") else native_background(dest / "source", page)
     print("Fond natif : " + (str(current) if current else "aucun PNG natif"))
+    if show and current is not None and choice is None and png is None:
+        from PIL import Image
+        with Image.open(current) as image:
+            image.show(title="Fond natif actuel")
     if choice is None and png is not None:
         choice = "i"
     if choice is None:
@@ -522,6 +526,10 @@ def prepare_wallpaper(model, choice=None, png=None, approved_sha=None, hmi=None)
     if choice == "c" and approved_sha is None:
         approved_sha = digest  # Explicitly retaining the existing native background.
     if approved_sha is None:
+        if show:
+            from PIL import Image
+            with Image.open(png) as image:
+                image.show(title="Fond définitif à valider")
         print("Validation utilisateur requise ; relancer avec --approved-sha après présentation du PNG.")
         return
     lock = lock_background(png, size, page, model, approved_sha)
@@ -570,13 +578,14 @@ def main():
     parser.add_argument("--background-choice", choices=("c", "i", "a"))
     parser.add_argument("--png", type=Path)
     parser.add_argument("--approved-sha")
+    parser.add_argument("--show", action="store_true", help="Afficher les PNG dans la visionneuse locale")
     args = parser.parse_args()
     if args.action == "wallpaper":
         if not args.model:
             parser.error("--model required for wallpaper")
-        prepare_wallpaper(args.model, args.background_choice, args.png, args.approved_sha, args.hmi)
+        prepare_wallpaper(args.model, args.background_choice, args.png, args.approved_sha, args.hmi, show=args.show)
         return
-    if args.background_choice or args.png or args.approved_sha:
+    if args.background_choice or args.png or args.approved_sha or args.show:
         parser.error("Wallpaper options require wallpaper action")
     if args.action in ("prepare", "apply"):
         if args.action == "apply" and not args.model:
