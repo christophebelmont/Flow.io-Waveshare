@@ -1,36 +1,12 @@
 name: Nextion Anim 5in+7in — candidate validation (NO PUBLISH)
 
 on:
-  push:
-    branches:
-      - feature/nextion-anim-skin-20261202
-      - testing/nextion-anime-visual-fan-20261203
-      - testing/nextion-anime-pressure-025-20261203
-      - testing/nextion-anime-fill-valve-filter-20261203
-      - testing/nextion-anim-header-20261203
-      - testing/nextion-anim-header-seamless-20261203
-      - testing/nextion-anime-approved-20261204
-    paths:
-      - "nextion/scripts/build_anim_candidate.py"
-      - "nextion/scripts/anim_approved_20261204.py"
-      - "nextion/scripts/anim_visual_fixes.py"
-      - "nextion/scripts/anim_reference_patches.py"
-      - "nextion/scripts/anim_realistic_doser.py"
-      - "nextion/scripts/test_nextion_realistic_doser.py"
-      - "nextion/skins/anim-realistic-doser-rotors-38x38.png"
-      - "nextion/scripts/anim_header_live.py"
-      - "nextion/skins/anim-flowio-wave-real-55x24.png"
-      - "nextion/scripts/anim_water_clean.py"
-      - "nextion/scripts/anim_ph_thresholds.py"
-      - "nextion/skins/anim-approved-20261204.png"
-      - "nextion/scripts/test_nextion_immutable_wallpaper.py"
-      - "nextion/scripts/visual_reference_gate.py"
-      - "nextion/scripts/test_nextion_visual_gate.py"
-      - "nextion/scripts/test_nextion_anim_candidate.py"
-      - "nextion/scripts/hmi_reference_preview.py"
-      - "nextion/skins/**"
-      - ".github/workflows/nextion-anim-candidate.yml"
   workflow_dispatch:
+    inputs:
+      compile_tft:
+        description: 'Compile candidate TFTs only after native HMI visual approval'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -50,6 +26,20 @@ jobs:
         uses: actions/setup-python@v6
         with:
           python-version: "3.11"
+      - name: Check final wallpaper lock before expensive setup
+        run: |
+          python - <<'PY'
+          import json, hashlib
+          from pathlib import Path
+          root = Path.cwd()
+          lock = json.loads((root / "nextion/skins/ANIM_APPROVED_REFERENCE.json").read_text())
+          entry = lock.get("final_native_wallpaper", {})
+          if entry.get("status") != "owner-approved":
+              raise SystemExit("ANIM BLOCKED: final native wallpaper approval missing")
+          path = (root / entry["path"]).resolve()
+          if not path.is_relative_to(root / "nextion/skins") or hashlib.sha256(path.read_bytes()).hexdigest() != entry["sha256"]:
+              raise SystemExit("ANIM BLOCKED: invalid wallpaper path or hash")
+          PY
       - name: Enforce Pillow 2027 compatibility
         run: |
           set -euo pipefail
@@ -142,6 +132,7 @@ jobs:
             --anim .pio/anim-candidate/anim-source
 
       - name: Compile independent 5-inch and 7-inch TFT models (candidate only)
+        if: inputs.compile_tft
         run: |
           set -euo pipefail
           nx=.pio/nextion-nxwright-venv/bin/nxwright
