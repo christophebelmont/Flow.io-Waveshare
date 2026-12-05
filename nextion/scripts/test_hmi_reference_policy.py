@@ -11,6 +11,41 @@ import hmi_reference as hmi
 
 
 class AuthorityTests(unittest.TestCase):
+    def test_active_candidate_master_archive(self):
+        import hashlib
+        import json
+        import struct
+        import zipfile
+        from nextion_tft_selection import ACTIVE_FILE, DEVICE_IDS
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            marker = root / ACTIVE_FILE
+            marker.parent.mkdir(parents=True)
+            name = f"FlowIO_Nextion_{hmi.BIG}-{hmi.VERSION}.HMI"
+            archive = name + ".zip"
+            payload = b"active HMI with Anim"
+            with zipfile.ZipFile(marker.parent / archive, "w") as zipped:
+                zipped.writestr(name, payload)
+            hashes = {}
+            for model, device in DEVICE_IDS.items():
+                data = bytearray(4096)
+                struct.pack_into("<HH", data, 0x0c, 800, 480)
+                data[0x2e:0x32] = device
+                (marker.parent / f"FlowIO_Nextion_{model}-{hmi.VERSION}.tft").write_bytes(data)
+                hashes[model] = hashlib.sha256(data).hexdigest()
+            marker.write_text(json.dumps({
+                "mode": "dual-home-test-only", "version": hmi.VERSION,
+                "sha256": hashes, "hmi_archive": archive,
+                "hmi_sha256": hashlib.sha256(payload).hexdigest(),
+            }))
+            with mock.patch.object(hmi, "ROOT", root), mock.patch.object(hmi, "EDIT_ROOT", root / "edit"):
+                master = hmi.manufacturing_master(hmi.BIG)
+                self.assertEqual(master.read_bytes(), payload)
+                self.assertEqual(hmi.manufacturing_master(hmi.BIG), master)
+                (marker.parent / archive).write_bytes(b"invalid")
+                with self.assertRaises(RuntimeError):
+                    hmi.manufacturing_master(hmi.BIG)
+
     def test_missing_page_choices(self):
         for answers, expected in ((["c", "home"], ("home", False)),
                                   (["n"], ("newPage", True))):
@@ -37,7 +72,8 @@ class AuthorityTests(unittest.TestCase):
             for p in masters.values():
                 p.write_bytes(b"native master")
             name = masters[hmi.SMALL].name
-            with mock.patch.object(hmi.tracking, "hmi_path", side_effect=lambda root, model: masters[model]):
+            with mock.patch.object(hmi, "ROOT", root), \
+                 mock.patch.object(hmi.tracking, "hmi_path", side_effect=lambda root, model: masters[model]):
                 for answers, supplied, expected in (
                     ([name], None, (hmi.SMALL, name, False)),
                     (["c", name], "missing.HMI", (hmi.SMALL, name, False)),
@@ -74,7 +110,7 @@ class AuthorityTests(unittest.TestCase):
                         (dest / "app.toml").write_text('name = "Flowio-7.0.0"\nscreen = "' + model + '"\npages = ["home", "other"]\n')
                         (pages / "home.page.toml").write_text('[page]\nname = "home"\nw = %d\nh = %d\n' % size)
                         (pages / "home.nx").write_text("")
-                    with mock.patch.object(hmi, "EDIT_ROOT", root / "edit"), mock.patch.object(hmi.tracking, "hmi_path", return_value=master), mock.patch.object(hmi, "select_master", return_value=(model, master.name, False)), mock.patch.object(hmi.legacy, "nxwright_path", return_value=Path("nxwright")), mock.patch("extract_hmi_cached.extract", side_effect=extract), mock.patch("builtins.input", side_effect=answers):
+                    with mock.patch.object(hmi, "ROOT", root), mock.patch.object(hmi, "EDIT_ROOT", root / "edit"), mock.patch.object(hmi.tracking, "hmi_path", return_value=master), mock.patch.object(hmi, "select_master", return_value=(model, master.name, False)), mock.patch.object(hmi.legacy, "nxwright_path", return_value=Path("nxwright")), mock.patch("extract_hmi_cached.extract", side_effect=extract), mock.patch("builtins.input", side_effect=answers):
                         hmi.prepare(hmi=master.name, page=requested)
                     dest = root / "edit" / model
                     meta = json.loads((dest / "origin.json").read_text())

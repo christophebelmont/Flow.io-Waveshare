@@ -380,6 +380,42 @@ def missing_choice(kind, name):
             return choice
 
 
+def manufacturing_master(model):
+    """Resolve the actual active HMI, preserving historical releases."""
+    from nextion_tft_selection import (ACTIVE_FILE, SMALL_CANDIDATE_DIR,
+                                       active_candidate_sources, active_small_candidate_source)
+    import zipfile
+
+    official = tracking.hmi_path(ROOT, model)
+    if model == SMALL:
+        if active_small_candidate_source(ROOT, VERSION) is not None:
+            return ROOT / SMALL_CANDIDATE_DIR / official.name
+        return official
+    if model != BIG or not (ROOT / ACTIVE_FILE).is_file():
+        return official
+    active_candidate_sources(ROOT, VERSION)
+    marker = ROOT / ACTIVE_FILE
+    config = json.loads(marker.read_text(encoding="utf-8"))
+    expected = config["hmi_sha256"]
+    archive = config.get("hmi_archive")
+    if archive is None:
+        return marker.parent / official.name
+    # The selector authenticates the single ZIP member and both TFTs before
+    # any extraction. Cache by its content hash, never overwrite the release.
+    target = EDIT_ROOT / "masters" / expected / official.name
+    if not target.is_file() or _sha(target) != expected:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
+            candidate = Path(tmp) / official.name
+            with zipfile.ZipFile(marker.parent / archive) as zipped:
+                with zipped.open(official.name) as stream, candidate.open("wb") as output:
+                    shutil.copyfileobj(stream, output)
+            if _sha(candidate) != expected:
+                raise RuntimeError("HMI candidat actif modifié pendant l'extraction")
+            os.replace(candidate, target)
+    return target
+
+
 def select_master(model=None, hmi=None):
     masters = {m: tracking.hmi_path(ROOT, m) for m in MODEL_SET}
     while True:
@@ -389,7 +425,7 @@ def select_master(model=None, hmi=None):
             else:
                 print("HMI disponibles : " + ", ".join(p.name for p in masters.values()))
                 hmi = input("Nom du HMI à modifier : ").strip()
-        matches = [m for m, p in masters.items() if p.name == hmi and p.is_file()]
+        matches = [m for m, p in masters.items() if p.name == hmi and manufacturing_master(m).is_file()]
         if matches:
             if model is not None and model != matches[0]:
                 raise ValueError("HMI incompatible avec --model")
@@ -449,7 +485,7 @@ def prepare(model=None, *, hmi=None, page=None):
     if create:
         prepare_creation(model, hmi, page)
         return
-    official = tracking.hmi_path(ROOT, model)
+    official = manufacturing_master(model)
     dest = EDIT_ROOT / model
     if dest.exists():
         raise RuntimeError(f"Existing nxwright edit workspace: {dest}")
@@ -553,7 +589,7 @@ def prepare_design(model, *, hmi=None, nx=None):
     nx = nx or shutil.which("nxwright") or legacy.nxwright_path()
     new_hmi = origin.get("create_hmi", False)
     if not new_hmi:
-        official = tracking.hmi_path(ROOT, model)
+        official = manufacturing_master(model)
         if origin["hmi_sha256"] != _sha(official):
             raise RuntimeError("HMI maître modifié depuis la phase 1")
         initial = dest / "source"
@@ -730,7 +766,7 @@ def review_links(model, review_path, *, hmi=None, source=None, geometry=False, c
     """Review phase 3 links without rebuilding, compiling or publishing."""
     from validate_hmi import validate_component_links, validate_design_geometry
     dest, origin = edit_workspace(model, hmi)
-    if not origin.get("create_hmi") and origin["hmi_sha256"] != _sha(tracking.hmi_path(ROOT, model)):
+    if not origin.get("create_hmi") and origin["hmi_sha256"] != _sha(manufacturing_master(model)):
         raise RuntimeError("HMI maître modifié depuis la phase 1")
     source = source or dest / "design"
     review = json.loads(Path(review_path).read_text(encoding="utf-8"))
@@ -788,7 +824,7 @@ def fabricate(model, *, hmi=None, source=None):
             or receipt["model"] != model or receipt["page"] != origin["page"]
             or receipt["source_files"] != source_fingerprints(source)):
         raise RuntimeError("Sources modifiées : reprendre la phase 3 concernée")
-    if not origin.get("create_hmi") and origin["hmi_sha256"] != _sha(tracking.hmi_path(ROOT, model)):
+    if not origin.get("create_hmi") and origin["hmi_sha256"] != _sha(manufacturing_master(model)):
         raise RuntimeError("HMI maître modifié depuis la phase 1")
     if receipt["wallpaper_sha256"] != _sha(dest / "approved-wallpaper.png"):
         raise RuntimeError("Fond verrouillé modifié")

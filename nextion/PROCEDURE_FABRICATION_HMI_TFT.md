@@ -1,6 +1,6 @@
 # Procédure officielle de fabrication HMI/TFT Nextion
 
-Procédure unique approuvée le 5 décembre 2026. Remplace les versions précédentes, notamment PROCESSUS_CONCEPTION_VALIDATION.md, conservées uniquement pour historique. Le HMI final est l'unique source de vérité technique. La conformité des scripts doit être démontrée par les tests, pas présumée à partir de cette documentation.
+Procédure unique approuvée le 5 décembre 2026. Le HMI final est l'unique source de vérité technique. La conformité des scripts doit être démontrée par les tests, pas présumée à partir de cette documentation.
 
 ## Règle commune aux six phases
 
@@ -15,7 +15,7 @@ Ne jamais demander de consulter la documentation à la place de ces indications,
 ## 1. Préparation et extraction
 
 1. Demander le nom du HMI à modifier uniquement si inconnu. Vérifier son existence. Si absent, proposer correction, création explicite ou annulation. Pour une création, enregistrer modèle, version et page, sans fabriquer le HMI avant la phase 3.
-2. Extraire le HMI avec NXWright ou réutiliser son cache vérifié. Préserver le maître et son SHA-256 ; identifier automatiquement modèle, version et résolution.
+2. Sélectionner le HMI de la release ou du candidat de test explicitement actif via `ACTIVE.json`. Vérifier ses empreintes et celles des TFT associés avant extraction, sans retour silencieux à la release. Extraire le HMI avec NXWright ou réutiliser son cache vérifié. Préserver le maître et son SHA-256 ; identifier automatiquement modèle, version et résolution.
 3. Lire la liste des pages du HMI extrait et demander le nom de la page à modifier uniquement si inconnu. Vérifier son existence. Si absente, proposer correction, création explicite ou annulation. Réserver le prochain ID sans modifier les pages existantes ; création effective en phase 3.
 4. Analyser en détail uniquement la page demandée et ses dépendances utiles : composants, géométrie, événements, zones tactiles, timers, variables, scripts, polices et images.
 
@@ -132,70 +132,4 @@ Copier les TFT validés dans binary/ et actualiser uniquement les entrées Nexti
 - Afficher uniquement les fichiers authentiques correspondant au travail en cours, à leur résolution native ; identifier provenance et version. Si inaccessible, signaler le blocage, sans image de substitution. Une proposition exploratoire explicitement demandée n'est pas un fond validé.
 - Enchaîner les opérations autorisées jusqu'au résultat, sans confirmations intermédiaires inutiles. Arrêt sur erreur bloquante ou validation requise. Essayer les alternatives autorisées en cas d'échec. Pas de commits de test successifs ni de publication anticipée ; essai local/CI sans promotion.
 - Rapports courts aux changements de phase significatifs, sans progression inventée. Rapport final : page, version, fond/SHA, fichiers, tailles octets/Mio, SHA, résultats, durées, caches, validation matérielle et publication. Garder logs, captures natives et tableaux de calibration détaillés comme artefacts, visibles sur anomalie.
-- La fabrication n'est terminée que lorsque les deux HMI et trois TFT attendus sont disponibles et vérifiés (réutilisation autorisée des artefacts inchangés), avec archives, preuves et manifeste cohérent.
-
-## Conformité du pipeline existant
-
-Avant fabrication finale, vérifier les chemins actifs PlatformIO, Python, tests et CI, notamment nextion/scripts/build_anim_candidate.py, nextion/skins/ANIM_APPROVED_REFERENCE.json et les workflows nextion-anim-candidate.yml et nextion-nxwright-redesign.yml. Neutraliser les anciennes retouches statiques et références pageHome incorrectes dans le chemin de fabrication, sans supprimer les utilitaires de conception ni les sprites utiles. Ne pas comparer le maître à une archive historique comme condition bloquante.
-
-Tester les refus : fond absent/modifié/ancien, retouche statique pendant le build, extraction périmée, promotion sans validation du HMI exact. Tester également le cas nominal. Aucun échec ne doit modifier le manifeste suivi ni publier. La migration n'est déclarée terminée qu'après exécution des tests.
-
-Pour Anim, branche feature/nextion-anim-skin-20261202, les anciens PNG et AVIF ne constituent pas une approbation active. Le fond historique anim-piping-revised-preview-20261204-800x480.png (613d494) et anim-owner-approved-final-20261204.png doivent être distingués du dernier fond réellement validé ; résoudre le verrou avant fabrication. L'approbation de cette procédure ne valide aucun nouveau fond, HMI ou TFT.
-
-## Bilan de migration — chantier 1 : audit statique (2026-12-05)
-
-Base auditée : c961bbba7b91ad8619a4dfaadfb44995d3904633. Inventaire des 30 derniers commits, inspection des 82 scripts Python de nextion/scripts et des 16 workflows Nextion, recoupement des imports et références statiques. Les 15 dernières exécutions CI examinées comptent 3 succès, 9 échecs et 3 annulations ; le run 47511999615 échoue à la préparation Anim. Aucun résultat CI du commit de base n'a été constaté lors de cet audit.
-
-Constats bloquants :
-- ANIM_APPROVED_REFERENCE.json ne contient pas le verrou final_native_wallpaper attendu par validate_hmi.py ; ne pas inventer une approbation.
-- L'ancien workflow nextion-dual-home-candidate.yml reste actif ; le nouveau workflow nextion-anim-candidate.yml ne transmet pas les preuves géométriques obligatoires au validateur HMI.
-- L'inventaire actuel est spécifique à Anim page 10 et la fabrication incrémentale active ne traite que le fond.
-- Les générateurs graphiques historiques restent référencés par run_nextion.py, les workflows et des tests ; aucune suppression directe n'est sûre.
-- La conformité de la publication et du manifeste reste à démontrer par les tests.
-
-Architecture cible proposée, sans nouveau script : hmi_reference.py comme orchestrateur unique ; extract_hmi_cached.py pour l'extraction ; validate_hmi.py pour les contrôles ; build_anim_candidate.py et hmi_geometry.py pour les modifications et calibrations ; hmi_reference_preview.py pour la simulation et la comparaison ; compilation existante par modèle ; nextion_git_publish.py et refresh_nextion_manifest.py pour la publication. Adapter les dépendances avant suppression des chemins historiques. Préserver les outils de conception utiles, hors fabrication automatique.
-
-Statut : chantier 1 (audit statique) clôturé. Ce statut ne valide pas la phase 1 de fabrication elle-même ni les phases suivantes. Les dépendances dynamiques, tests unitaires, simulation complète et validation matérielle restent à vérifier pendant les chantiers suivants. Aucun HMI, TFT, PNG ou manifeste modifié par cet audit.
-
-### Bilan phases 1 et 2 (5 décembre 2026)
-
-**Phase 1 — validée dans le périmètre testé.** L'orchestrateur hmi_reference.py demande uniquement les informations manquantes : nom du HMI et nom de page. Si absent, proposer correction, création ou annulation. Extraire le maître via NXWright ou son cache, identifier modèle/version/résolution, inventorier la page et ses dépendances utiles. Enregistrer les décisions dans origin.json et inventory.json. La création effective reste en phase 3. Aucun changement du maître.
-
-**Phase 2 — validée en simulation.** Réutiliser les informations de phase 1 ; présenter le fond natif si disponible, demander uniquement le choix manquant, importer le PNG à la résolution native, présenter le fichier exact et approuver seulement si nécessaire. Conserver les octets approuvés dans approved-wallpaper.png et le verrou wallpaper.json (page, modèle, résolution, SHA-256). La phase 3 consomme ce verrou sans retouche ni nouvelle approbation. La conception graphique est réalisée selon les demandes du propriétaire ; les tests automatisés couvrent l'import et simulent la présentation et l'approbation, pas la qualité artistique.
-
-**Preuves :** [run 47516623119](https://github.com/stephdust/Flow.io-Waveshare/actions/runs/47516623119) : transmission de la décision de création sans nouvelle question ; [run 47516770084](https://github.com/stephdust/Flow.io-Waveshare/actions/runs/47516770084) : suppression du verrou implicite ; [run 47517067484](https://github.com/stephdust/Flow.io-Waveshare/actions/runs/47517067484) : 32 tests réussis, deux familles HMI extraites, intégrité des maîtres et approbations simulées 480 × 320 et 800 × 480. Le workflow Dual Home redondant, les anciens chargeurs et le test graphique spécifique sont supprimés. Les 18 workflows et les principaux scripts de fabrication contrôlés ne référencent plus le test supprimé ; la commande résiduelle de la procédure archivée est retirée.
-
-**Limites :** la présentation réelle, la fabrication native de nouvelles pages/HMI et le cycle complet jusqu'au TFT restent à éprouver. Aucun PNG de production n'est approuvé par les simulations. Les phases 3 à 6 restent à finaliser. Aucun HMI, TFT ni fond validé modifié par ce nettoyage.
-
-
-### Bilan phase 3 (5 décembre 2026)
-
-- 3.1 : préparation de la copie native et import du fond verrouillé ; création de page/HMI selon les décisions de phase 1.
-- 3.2 : édition des composants dynamiques dans cette copie, avec mesures propres au fond et à la résolution ; contrôle géométrique existant.
-- 3.3 : revue des accès READ/WRITE dans Flow.io et RemoteDisplay ; proposition des accès manquants avant tout ajout.
-- 3.4 : finalisation par `finish-design`, réemploi des ressources et reçu `design-review.json` des sources vérifiées.
-
-Enchaînement : `design` → édition native des composants et préparation de la revue JSON → `finish-design`. La commande `links` est facultative si une revue anticipée des accès est nécessaire ; ne pas la lancer systématiquement en doublon. Le reçu est la sortie de phase 3 pour la phase 4. Réutiliser les résultats acquis, sans relancer les validations des phases 1 et 2 sur des données inchangées.
-
-Preuves existantes : commits `42c1fc07858df7c99ce60e6bb40da5721158b2b4` et `f7c5351b37df04e2e87877f4608b027068a3dd44`, [run 47520609017](https://github.com/stephdust/Flow.io-Waveshare/actions/runs/47520609017) (40 tests réussis et simulation de création native aux deux résolutions). Le cadre de fabrication de phase 3 est documenté ; ceci ne vaut pas validation d'un écran de production particulier. Aucun nouveau test ajouté, aucun fond, HMI ou TFT modifié. La compilation et le rendu restent en phase 4.
-
-### Bilan phase 4 (5 décembre 2026)
-
-**Validée en simulation technique** : [run 47521403772](https://github.com/stephdust/Flow.io-Waveshare/actions/runs/47521403772), commit de fabrication `bcfefa40e78a7dbfa20b7a65e2efdbba0476407c`, continuation de la simulation existante `76472499f8364679dc211c4f10714e4ca06a9286`.
-
-- Reconstruction et réextraction des deux HMI de simulation (480 × 320 et 800 × 480), équivalence native de 106 et 53 éléments respectivement.
-- Deux PNG natifs de la page testNewPage générés ; compilation des trois TFT (3,5, 5 et 7 pouces) réussie. Les deux TFT 800 × 480 font chacun 1 884 984 octets et possèdent des identifiants matériels et SHA distincts.
-- Reçus de fabrication au statut GRAPHIC_APPROVAL_REQUIRED ; aucun HMI/TFT de production publié et aucun fond approuvé modifié. Aucun test supplémentaire créé.
-- Limite : simulation technique sur page native de test, sans validation graphique propriétaire ni validation matérielle/OTA. Les résultats acquis sont conservés ; la phase 5 consomme les artefacts de phase 4 sans recompilation si leurs entrées sont inchangées.
-
-### Bilan phase 5 (5 décembre 2026)
-
-Simulation technique réussie : [run 47521873544](https://github.com/stephdust/Flow.io-Waveshare/actions/runs/47521873544), commit `2c291563346817b3ff71bfb7dbc09e64cfea394c`. Deux reçus OTA_ARTIFACTS_VERIFIED sur approbations simulées du HMI exact ; trois TFT vérifiés (3,5 pouces : 4 488 896 octets ; 5 et 7 pouces : 1 884 984 octets chacun), sous le plafond commun de 6 Mio. Contrats Flow.io/RemoteDisplay et test d'identité partagé existants préservés. Les artefacts de phase 4 ne sont pas recompilés par verify-tft. Aucun OTA physique effectué, aucune publication ni modification de fond. Aucun nouveau test ajouté. L'ancien installateur ponctuel du PNG (migration AVIF) a été supprimé après recherche de ses références ; les scripts encore utilisés sont conservés.
-
-### Nettoyage complémentaire phases 3–4 (5 décembre 2026)
-
-Audit de 376 fichiers de code Python, workflows, configurations et documentation : les anciens modules de retouche graphique statique anim_header_live.py, anim_ph_thresholds.py et anim_visual_fixes.py n'ont plus de référence extérieure ni de consommateur. Ils sont supprimés ; le fond verrouillé n'est jamais retouché par la fabrication. Les outils de rendu natif, de compilation et les scripts encore référencés par d'autres workflows, tests ou chemins de fabrication sont conservés. Les validations acquises restent inchangées.
-
-### Bilan phase 6 (5 décembre 2026)
-
-Simulation technique réussie : [run 47522495869](https://github.com/stephdust/Flow.io-Waveshare/actions/runs/47522495869), implémentation `d68f23721dd4b374eb4cf3a97d9a83709626f1c3`. Colis contenant les deux HMI, les trois TFT, les deux extractions natives intégrales, les aperçus et reçus de fabrication/OTA, ainsi que le manifeste mis à jour. Commit Git isolé de simulation `eafb43977f4db57e3ac09c14e7de367c06c72170` (non poussé). Aucun nouveau test créé ; fond et releases de production inchangés. Le processus générique des six phases est exercé jusqu'au commit local isolé. Restent, pour une fabrication réelle, la conception dynamique spécifique, l'approbation graphique propriétaire, l'essai OTA physique et le push de publication autorisé. La simulation n'établit pas la réussite d'un push réel ni la validation d'un écran de production.
+- Pour une release complète, les deux HMI et trois TFT attendus sont disponibles et vérifiés, avec archives, preuves et manifeste cohérent. Pour un candidat OTA ciblé, seuls le HMI et les TFT concernés sont fabriqués ; les autres modèles et releases sont préservés.
