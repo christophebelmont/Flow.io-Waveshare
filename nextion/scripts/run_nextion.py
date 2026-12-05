@@ -1028,7 +1028,8 @@ def main() -> None:
         import hmi_reference
         hmi_reference.compile_from_hmi(force=args.mode == "force")
         return
-    execute(sys.executable, str(ROOT / "nextion/scripts/check_editor_sync.py"))
+    # Manifest-only exports existing TFTs; source synchronization is irrelevant.
+    # The export helper retains its own TFT and manifest integrity checks.
     # Also clean old preview copies in manifest-only mode: no legacy PNG
     # should remain in binary/ after either PlatformIO Nextion target.
     cleanup_legacy_previews()
