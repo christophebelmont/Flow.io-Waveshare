@@ -1,0 +1,2752 @@
+{
+  "page": "pageHomeAnim",
+  "model": "NX8048P050_011",
+  "page_sha256": "82d16cc2ae9de1342954da5641a9f12b4b49147d345727432be968c9e418567d",
+  "events_sha256": "13104db96103f2484f8bac9cb3ec5a502f271751218c7727e5d2a00c1d1e3e56",
+  "event_review": "Page 10 uniquement. IDs et actions Home inchangés, états confirmés par globals.vaStates, aucun ajout firmware. Pivots atlas filtration 399,322; PAC 545,319; doseuses 189,238 et 260,238. Alarmes et autres animations locales depuis états existants. Météo décor statique (pas de source météo demandée).",
+  "event_components": [
+    "vapHPercent",
+    "vaOrpPercent",
+    "tWifiState",
+    "tmPropeller",
+    "tmAnimDose",
+    "tmAnimFan",
+    "tmAnimAct",
+    "animFiltration",
+    "animPACpower",
+    "animPH",
+    "animTraitement",
+    "animValve",
+    "animMode",
+    "animEclairage",
+    "animRobot",
+    "animAlertes",
+    "animReglages",
+    "tAlerts",
+    "tAnLight",
+    "tAnRobot",
+    "bUpdateBt",
+    "bUpdateGauge",
+    "vaAnimPHPrev",
+    "vaAnimORPPrev",
+    "vaValvePrev",
+    "vaAnAlarmPrev",
+    "vaAnLightPrev",
+    "vaAnRobotPrev",
+    "vaFanFrmAn",
+    "vaDoseFrmAn",
+    "vaActFrameAn"
+  ],
+  "components": {
+    "animAlertes": {
+      "purpose": "Animation locale ou composant natif conservé : animAlertes",
+      "access": "LOCAL",
+      "directions": {}
+    },
+    "animEclairage": {
+      "purpose": "éclairage bit 10",
+      "access": "READ_WRITE",
+      "directions": {
+        "read": {
+          "type": "bits",
+          "unit": "état",
+          "conversion": "éclairage bit 10",
+          "validity": "Bit 0 signifie OFF ou inconnu; RSSI local pour RemoteDisplay",
+          "permissions": "Lecture seule",
+          "safety": "Aucun ordre matériel émis",
+          "confirmation": "Valeur publiée par Flow.io ou état RSSI local",
+          "targets": {
+            "flowio": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/HMIModule.cpp",
+                  "sha256": "dfbf8b4ce7dc840e01249754ef66ebb10da2d66254bbb549beb703649168a87b",
+                  "lines": [
+                    1332,
+                    1380
+                  ]
+                }
+              ]
+            },
+            "uart": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "f2b18736837aa5d1788f7315304d32ae40a5d120f7ae2365ed886f8f2abd389e",
+                  "lines": [
+                    384,
+                    447
+                  ]
+                }
+              ]
+            },
+            "remotedisplay": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "68d40add43b3719c26f07875743a8750d1c27c0cb0c2402d4b1aa7983c1490ac",
+                  "lines": [
+                    490,
+                    557
+                  ]
+                },
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                  "sha256": "be99ebadbc627ac64f9d553e2c7cd4397818d4382e7ea2e3f7c98e01be2095bd",
+                  "lines": [
+                    756,
+                    826
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "write": {
+          "type": "action",
+          "unit": "sans unité",
+          "conversion": "Toggle sans valeur optimiste",
+          "validity": "Refus si état indisponible ou commande non autorisée",
+          "permissions": "Commande existante PoolLogic",
+          "safety": "Interlocks PoolLogic et refus si état actuel illisible",
+          "confirmation": "Retour état réel, pas le toucher",
+          "targets": {
+            "flowio": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/HMIModule.cpp",
+                  "sha256": "dfbf8b4ce7dc840e01249754ef66ebb10da2d66254bbb549beb703649168a87b",
+                  "lines": [
+                    2730,
+                    2795
+                  ]
+                }
+              ]
+            },
+            "uart": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "f2b18736837aa5d1788f7315304d32ae40a5d120f7ae2365ed886f8f2abd389e",
+                  "lines": [
+                    1213,
+                    1258
+                  ]
+                }
+              ]
+            },
+            "remotedisplay": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "68d40add43b3719c26f07875743a8750d1c27c0cb0c2402d4b1aa7983c1490ac",
+                  "lines": [
+                    1360,
+                    1434
+                  ]
+                },
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                  "sha256": "be99ebadbc627ac64f9d553e2c7cd4397818d4382e7ea2e3f7c98e01be2095bd",
+                  "lines": [
+                    1132,
+                    1190
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "animFiltration": {
+      "purpose": "filtration bit 0",
+      "access": "READ_WRITE",
+      "directions": {
+        "read": {
+          "type": "bits",
+          "unit": "état",
+          "conversion": "filtration bit 0",
+          "validity": "Bit 0 signifie OFF ou inconnu; RSSI local pour RemoteDisplay",
+          "permissions": "Lecture seule",
+          "safety": "Aucun ordre matériel émis",
+          "confirmation": "Valeur publiée par Flow.io ou état RSSI local",
+          "targets": {
+            "flowio": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/HMIModule.cpp",
+                  "sha256": "dfbf8b4ce7dc840e01249754ef66ebb10da2d66254bbb549beb703649168a87b",
+                  "lines": [
+                    1332,
+                    1380
+                  ]
+                }
+              ]
+            },
+            "uart": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "f2b18736837aa5d1788f7315304d32ae40a5d120f7ae2365ed886f8f2abd389e",
+                  "lines": [
+                    384,
+                    447
+                  ]
+                }
+              ]
+            },
+            "remotedisplay": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "68d40add43b3719c26f07875743a8750d1c27c0cb0c2402d4b1aa7983c1490ac",
+                  "lines": [
+                    490,
+                    557
+                  ]
+                },
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                  "sha256": "be99ebadbc627ac64f9d553e2c7cd4397818d4382e7ea2e3f7c98e01be2095bd",
+                  "lines": [
+                    756,
+                    826
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "write": {
+          "type": "action",
+          "unit": "sans unité",
+          "conversion": "Toggle sans valeur optimiste",
+          "validity": "Refus si état indisponible ou commande non autorisée",
+          "permissions": "Commande existante PoolLogic",
+          "safety": "Interlocks PoolLogic et refus si état actuel illisible",
+          "confirmation": "Retour état réel, pas le toucher",
+          "targets": {
+            "flowio": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/HMIModule.cpp",
+                  "sha256": "dfbf8b4ce7dc840e01249754ef66ebb10da2d66254bbb549beb703649168a87b",
+                  "lines": [
+                    2730,
+                    2795
+                  ]
+                }
+              ]
+            },
+            "uart": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "f2b18736837aa5d1788f7315304d32ae40a5d120f7ae2365ed886f8f2abd389e",
+                  "lines": [
+                    1213,
+                    1258
+                  ]
+                }
+              ]
+            },
+            "remotedisplay": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "68d40add43b3719c26f07875743a8750d1c27c0cb0c2402d4b1aa7983c1490ac",
+                  "lines": [
+                    1360,
+                    1434
+                  ]
+                },
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                  "sha256": "be99ebadbc627ac64f9d553e2c7cd4397818d4382e7ea2e3f7c98e01be2095bd",
+                  "lines": [
+                    1132,
+                    1190
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "animMode": {
+      "purpose": "mode bits 3 et 6",
+      "access": "READ_WRITE",
+      "directions": {
+        "read": {
+          "type": "bits",
+          "unit": "état",
+          "conversion": "mode bits 3 et 6",
+          "validity": "Bit 0 signifie OFF ou inconnu; RSSI local pour RemoteDisplay",
+          "permissions": "Lecture seule",
+          "safety": "Aucun ordre matériel émis",
+          "confirmation": "Valeur publiée par Flow.io ou état RSSI local",
+          "targets": {
+            "flowio": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/HMIModule.cpp",
+                  "sha256": "dfbf8b4ce7dc840e01249754ef66ebb10da2d66254bbb549beb703649168a87b",
+                  "lines": [
+                    1332,
+                    1380
+                  ]
+                }
+              ]
+            },
+            "uart": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "f2b18736837aa5d1788f7315304d32ae40a5d120f7ae2365ed886f8f2abd389e",
+                  "lines": [
+                    384,
+                    447
+                  ]
+                }
+              ]
+            },
+            "remotedisplay": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "68d40add43b3719c26f07875743a8750d1c27c0cb0c2402d4b1aa7983c1490ac",
+                  "lines": [
+                    490,
+                    557
+                  ]
+                },
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                  "sha256": "be99ebadbc627ac64f9d553e2c7cd4397818d4382e7ea2e3f7c98e01be2095bd",
+                  "lines": [
+                    756,
+                    826
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "write": {
+          "type": "action",
+          "unit": "sans unité",
+          "conversion": "Cycle mode",
+          "validity": "Refus si état indisponible ou commande non autorisée",
+          "permissions": "Commande existante PoolLogic",
+          "safety": "Interlocks PoolLogic et refus si état actuel illisible",
+          "confirmation": "Retour état réel, pas le toucher",
+          "targets": {
+            "flowio": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/HMIModule.cpp",
+                  "sha256": "dfbf8b4ce7dc840e01249754ef66ebb10da2d66254bbb549beb703649168a87b",
+                  "lines": [
+                    2730,
+                    2795
+                  ]
+                }
+              ]
+            },
+            "uart": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "f2b18736837aa5d1788f7315304d32ae40a5d120f7ae2365ed886f8f2abd389e",
+                  "lines": [
+                    1213,
+                    1258
+                  ]
+                }
+              ]
+            },
+            "remotedisplay": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "68d40add43b3719c26f07875743a8750d1c27c0cb0c2402d4b1aa7983c1490ac",
+                  "lines": [
+                    1360,
+                    1434
+                  ]
+                },
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                  "sha256": "be99ebadbc627ac64f9d553e2c7cd4397818d4382e7ea2e3f7c98e01be2095bd",
+                  "lines": [
+                    1132,
+                    1190
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "animPACpower": {
+      "purpose": "PAC bit 11",
+      "access": "READ_WRITE",
+      "directions": {
+        "read": {
+          "type": "bits",
+          "unit": "état",
+          "conversion": "PAC bit 11",
+          "validity": "Bit 0 signifie OFF ou inconnu; RSSI local pour RemoteDisplay",
+          "permissions": "Lecture seule",
+          "safety": "Aucun ordre matériel émis",
+          "confirmation": "Valeur publiée par Flow.io ou état RSSI local",
+          "targets": {
+            "flowio": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/HMIModule.cpp",
+                  "sha256": "dfbf8b4ce7dc840e01249754ef66ebb10da2d66254bbb549beb703649168a87b",
+                  "lines": [
+                    1332,
+                    1380
+                  ]
+                }
+              ]
+            },
+            "uart": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "f2b18736837aa5d1788f7315304d32ae40a5d120f7ae2365ed886f8f2abd389e",
+                  "lines": [
+                    384,
+                    447
+                  ]
+                }
+              ]
+            },
+            "remotedisplay": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "68d40add43b3719c26f07875743a8750d1c27c0cb0c2402d4b1aa7983c1490ac",
+                  "lines": [
+                    490,
+                    557
+                  ]
+                },
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                  "sha256": "be99ebadbc627ac64f9d553e2c7cd4397818d4382e7ea2e3f7c98e01be2095bd",
+                  "lines": [
+                    756,
+                    826
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "write": {
+          "type": "action",
+          "unit": "sans unité",
+          "conversion": "Toggle sans valeur optimiste",
+          "validity": "Refus si état indisponible ou commande non autorisée",
+          "permissions": "Commande existante PoolLogic",
+          "safety": "Interlocks PoolLogic et refus si état actuel illisible",
+          "confirmation": "Retour état réel, pas le toucher",
+          "targets": {
+            "flowio": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/HMIModule.cpp",
+                  "sha256": "dfbf8b4ce7dc840e01249754ef66ebb10da2d66254bbb549beb703649168a87b",
+                  "lines": [
+                    2730,
+                    2795
+                  ]
+                }
+              ]
+            },
+            "uart": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "f2b18736837aa5d1788f7315304d32ae40a5d120f7ae2365ed886f8f2abd389e",
+                  "lines": [
+                    1213,
+                    1258
+                  ]
+                }
+              ]
+            },
+            "remotedisplay": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "68d40add43b3719c26f07875743a8750d1c27c0cb0c2402d4b1aa7983c1490ac",
+                  "lines": [
+                    1360,
+                    1434
+                  ]
+                },
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                  "sha256": "be99ebadbc627ac64f9d553e2c7cd4397818d4382e7ea2e3f7c98e01be2095bd",
+                  "lines": [
+                    1132,
+                    1190
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "animPH": {
+      "purpose": "pH bit 1",
+      "access": "READ_WRITE",
+      "directions": {
+        "read": {
+          "type": "bits",
+          "unit": "état",
+          "conversion": "pH bit 1",
+          "validity": "Bit 0 signifie OFF ou inconnu; RSSI local pour RemoteDisplay",
+          "permissions": "Lecture seule",
+          "safety": "Aucun ordre matériel émis",
+          "confirmation": "Valeur publiée par Flow.io ou état RSSI local",
+          "targets": {
+            "flowio": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/HMIModule.cpp",
+                  "sha256": "dfbf8b4ce7dc840e01249754ef66ebb10da2d66254bbb549beb703649168a87b",
+                  "lines": [
+                    1332,
+                    1380
+                  ]
+                }
+              ]
+            },
+            "uart": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "f2b18736837aa5d1788f7315304d32ae40a5d120f7ae2365ed886f8f2abd389e",
+                  "lines": [
+                    384,
+                    447
+                  ]
+                }
+              ]
+            },
+            "remotedisplay": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "68d40add43b3719c26f07875743a8750d1c27c0cb0c2402d4b1aa7983c1490ac",
+                  "lines": [
+                    490,
+                    557
+                  ]
+                },
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                  "sha256": "be99ebadbc627ac64f9d553e2c7cd4397818d4382e7ea2e3f7c98e01be2095bd",
+                  "lines": [
+                    756,
+                    826
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "write": {
+          "type": "action",
+          "unit": "sans unité",
+          "conversion": "Toggle sans valeur optimiste",
+          "validity": "Refus si état indisponible ou commande non autorisée",
+          "permissions": "Commande existante PoolLogic",
+          "safety": "Interlocks PoolLogic et refus si état actuel illisible",
+          "confirmation": "Retour état réel, pas le toucher",
+          "targets": {
+            "flowio": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/HMIModule.cpp",
+                  "sha256": "dfbf8b4ce7dc840e01249754ef66ebb10da2d66254bbb549beb703649168a87b",
+                  "lines": [
+                    2730,
+                    2795
+                  ]
+                }
+              ]
+            },
+            "uart": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "f2b18736837aa5d1788f7315304d32ae40a5d120f7ae2365ed886f8f2abd389e",
+                  "lines": [
+                    1213,
+                    1258
+                  ]
+                }
+              ]
+            },
+            "remotedisplay": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "68d40add43b3719c26f07875743a8750d1c27c0cb0c2402d4b1aa7983c1490ac",
+                  "lines": [
+                    1360,
+                    1434
+                  ]
+                },
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                  "sha256": "be99ebadbc627ac64f9d553e2c7cd4397818d4382e7ea2e3f7c98e01be2095bd",
+                  "lines": [
+                    1132,
+                    1190
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "animReglages": {
+      "purpose": "Animation locale ou composant natif conservé : animReglages",
+      "access": "LOCAL",
+      "directions": {}
+    },
+    "animRobot": {
+      "purpose": "robot bit 9",
+      "access": "READ_WRITE",
+      "directions": {
+        "read": {
+          "type": "bits",
+          "unit": "état",
+          "conversion": "robot bit 9",
+          "validity": "Bit 0 signifie OFF ou inconnu; RSSI local pour RemoteDisplay",
+          "permissions": "Lecture seule",
+          "safety": "Aucun ordre matériel émis",
+          "confirmation": "Valeur publiée par Flow.io ou état RSSI local",
+          "targets": {
+            "flowio": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/HMIModule.cpp",
+                  "sha256": "dfbf8b4ce7dc840e01249754ef66ebb10da2d66254bbb549beb703649168a87b",
+                  "lines": [
+                    1332,
+                    1380
+                  ]
+                }
+              ]
+            },
+            "uart": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "f2b18736837aa5d1788f7315304d32ae40a5d120f7ae2365ed886f8f2abd389e",
+                  "lines": [
+                    384,
+                    447
+                  ]
+                }
+              ]
+            },
+            "remotedisplay": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "68d40add43b3719c26f07875743a8750d1c27c0cb0c2402d4b1aa7983c1490ac",
+                  "lines": [
+                    490,
+                    557
+                  ]
+                },
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                  "sha256": "be99ebadbc627ac64f9d553e2c7cd4397818d4382e7ea2e3f7c98e01be2095bd",
+                  "lines": [
+                    756,
+                    826
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "write": {
+          "type": "action",
+          "unit": "sans unité",
+          "conversion": "Toggle sans valeur optimiste",
+          "validity": "Refus si état indisponible ou commande non autorisée",
+          "permissions": "Commande existante PoolLogic",
+          "safety": "Interlocks PoolLogic et refus si état actuel illisible",
+          "confirmation": "Retour état réel, pas le toucher",
+          "targets": {
+            "flowio": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/HMIModule.cpp",
+                  "sha256": "dfbf8b4ce7dc840e01249754ef66ebb10da2d66254bbb549beb703649168a87b",
+                  "lines": [
+                    2730,
+                    2795
+                  ]
+                }
+              ]
+            },
+            "uart": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "f2b18736837aa5d1788f7315304d32ae40a5d120f7ae2365ed886f8f2abd389e",
+                  "lines": [
+                    1213,
+                    1258
+                  ]
+                }
+              ]
+            },
+            "remotedisplay": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "68d40add43b3719c26f07875743a8750d1c27c0cb0c2402d4b1aa7983c1490ac",
+                  "lines": [
+                    1360,
+                    1434
+                  ]
+                },
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                  "sha256": "be99ebadbc627ac64f9d553e2c7cd4397818d4382e7ea2e3f7c98e01be2095bd",
+                  "lines": [
+                    1132,
+                    1190
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "animTraitement": {
+      "purpose": "traitement bit 2",
+      "access": "READ_WRITE",
+      "directions": {
+        "read": {
+          "type": "bits",
+          "unit": "état",
+          "conversion": "traitement bit 2",
+          "validity": "Bit 0 signifie OFF ou inconnu; RSSI local pour RemoteDisplay",
+          "permissions": "Lecture seule",
+          "safety": "Aucun ordre matériel émis",
+          "confirmation": "Valeur publiée par Flow.io ou état RSSI local",
+          "targets": {
+            "flowio": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/HMIModule.cpp",
+                  "sha256": "dfbf8b4ce7dc840e01249754ef66ebb10da2d66254bbb549beb703649168a87b",
+                  "lines": [
+                    1332,
+                    1380
+                  ]
+                }
+              ]
+            },
+            "uart": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "f2b18736837aa5d1788f7315304d32ae40a5d120f7ae2365ed886f8f2abd389e",
+                  "lines": [
+                    384,
+                    447
+                  ]
+                }
+              ]
+            },
+            "remotedisplay": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "68d40add43b3719c26f07875743a8750d1c27c0cb0c2402d4b1aa7983c1490ac",
+                  "lines": [
+                    490,
+                    557
+                  ]
+                },
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                  "sha256": "be99ebadbc627ac64f9d553e2c7cd4397818d4382e7ea2e3f7c98e01be2095bd",
+                  "lines": [
+                    756,
+                    826
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "write": {
+          "type": "action",
+          "unit": "sans unité",
+          "conversion": "Toggle sans valeur optimiste",
+          "validity": "Refus si état indisponible ou commande non autorisée",
+          "permissions": "Commande existante PoolLogic",
+          "safety": "Interlocks PoolLogic et refus si état actuel illisible",
+          "confirmation": "Retour état réel, pas le toucher",
+          "targets": {
+            "flowio": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/HMIModule.cpp",
+                  "sha256": "dfbf8b4ce7dc840e01249754ef66ebb10da2d66254bbb549beb703649168a87b",
+                  "lines": [
+                    2730,
+                    2795
+                  ]
+                }
+              ]
+            },
+            "uart": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "f2b18736837aa5d1788f7315304d32ae40a5d120f7ae2365ed886f8f2abd389e",
+                  "lines": [
+                    1213,
+                    1258
+                  ]
+                }
+              ]
+            },
+            "remotedisplay": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "68d40add43b3719c26f07875743a8750d1c27c0cb0c2402d4b1aa7983c1490ac",
+                  "lines": [
+                    1360,
+                    1434
+                  ]
+                },
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                  "sha256": "be99ebadbc627ac64f9d553e2c7cd4397818d4382e7ea2e3f7c98e01be2095bd",
+                  "lines": [
+                    1132,
+                    1190
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "animValve": {
+      "purpose": "remplissage bit 12",
+      "access": "READ_WRITE",
+      "directions": {
+        "read": {
+          "type": "bits",
+          "unit": "état",
+          "conversion": "remplissage bit 12",
+          "validity": "Bit 0 signifie OFF ou inconnu; RSSI local pour RemoteDisplay",
+          "permissions": "Lecture seule",
+          "safety": "Aucun ordre matériel émis",
+          "confirmation": "Valeur publiée par Flow.io ou état RSSI local",
+          "targets": {
+            "flowio": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/HMIModule.cpp",
+                  "sha256": "dfbf8b4ce7dc840e01249754ef66ebb10da2d66254bbb549beb703649168a87b",
+                  "lines": [
+                    1332,
+                    1380
+                  ]
+                }
+              ]
+            },
+            "uart": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "f2b18736837aa5d1788f7315304d32ae40a5d120f7ae2365ed886f8f2abd389e",
+                  "lines": [
+                    384,
+                    447
+                  ]
+                }
+              ]
+            },
+            "remotedisplay": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "68d40add43b3719c26f07875743a8750d1c27c0cb0c2402d4b1aa7983c1490ac",
+                  "lines": [
+                    490,
+                    557
+                  ]
+                },
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                  "sha256": "be99ebadbc627ac64f9d553e2c7cd4397818d4382e7ea2e3f7c98e01be2095bd",
+                  "lines": [
+                    756,
+                    826
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "write": {
+          "type": "action",
+          "unit": "sans unité",
+          "conversion": "Toggle sans valeur optimiste",
+          "validity": "Refus si état indisponible ou commande non autorisée",
+          "permissions": "Commande existante PoolLogic",
+          "safety": "Interlocks PoolLogic et refus si état actuel illisible",
+          "confirmation": "Retour état réel, pas le toucher",
+          "targets": {
+            "flowio": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/HMIModule.cpp",
+                  "sha256": "dfbf8b4ce7dc840e01249754ef66ebb10da2d66254bbb549beb703649168a87b",
+                  "lines": [
+                    2730,
+                    2795
+                  ]
+                }
+              ]
+            },
+            "uart": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "f2b18736837aa5d1788f7315304d32ae40a5d120f7ae2365ed886f8f2abd389e",
+                  "lines": [
+                    1213,
+                    1258
+                  ]
+                }
+              ]
+            },
+            "remotedisplay": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "68d40add43b3719c26f07875743a8750d1c27c0cb0c2402d4b1aa7983c1490ac",
+                  "lines": [
+                    1360,
+                    1434
+                  ]
+                },
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                  "sha256": "be99ebadbc627ac64f9d553e2c7cd4397818d4382e7ea2e3f7c98e01be2095bd",
+                  "lines": [
+                    1132,
+                    1190
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "bUpdateBt": {
+      "purpose": "Animation locale ou composant natif conservé : bUpdateBt",
+      "access": "LOCAL",
+      "directions": {}
+    },
+    "bUpdateGauge": {
+      "purpose": "Animation locale ou composant natif conservé : bUpdateGauge",
+      "access": "LOCAL",
+      "directions": {}
+    },
+    "tAirTemp": {
+      "purpose": "1 décimale",
+      "access": "READ",
+      "directions": {
+        "read": {
+          "type": "texte",
+          "unit": "°C",
+          "conversion": "1 décimale",
+          "validity": "Valeur indisponible avec marqueur transmis",
+          "permissions": "Lecture seule",
+          "safety": "Aucun ordre matériel émis",
+          "confirmation": "Valeur publiée par Flow.io ou état RSSI local",
+          "targets": {
+            "flowio": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/HMIModule.cpp",
+                  "sha256": "dfbf8b4ce7dc840e01249754ef66ebb10da2d66254bbb549beb703649168a87b",
+                  "lines": [
+                    1598,
+                    1641
+                  ]
+                }
+              ]
+            },
+            "uart": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "f2b18736837aa5d1788f7315304d32ae40a5d120f7ae2365ed886f8f2abd389e",
+                  "lines": [
+                    384,
+                    447
+                  ]
+                }
+              ]
+            },
+            "remotedisplay": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "68d40add43b3719c26f07875743a8750d1c27c0cb0c2402d4b1aa7983c1490ac",
+                  "lines": [
+                    490,
+                    557
+                  ]
+                },
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                  "sha256": "be99ebadbc627ac64f9d553e2c7cd4397818d4382e7ea2e3f7c98e01be2095bd",
+                  "lines": [
+                    756,
+                    826
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "tAlerts": {
+      "purpose": "Animation locale ou composant natif conservé : tAlerts",
+      "access": "LOCAL",
+      "directions": {}
+    },
+    "tAnFlow": {
+      "purpose": "débit converti",
+      "access": "READ",
+      "directions": {
+        "read": {
+          "type": "texte",
+          "unit": "m³/h",
+          "conversion": "débit converti",
+          "validity": "Valeur indisponible avec marqueur transmis",
+          "permissions": "Lecture seule",
+          "safety": "Aucun ordre matériel émis",
+          "confirmation": "Valeur publiée par Flow.io ou état RSSI local",
+          "targets": {
+            "flowio": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/HMIModule.cpp",
+                  "sha256": "dfbf8b4ce7dc840e01249754ef66ebb10da2d66254bbb549beb703649168a87b",
+                  "lines": [
+                    1498,
+                    1530
+                  ]
+                }
+              ]
+            },
+            "uart": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "f2b18736837aa5d1788f7315304d32ae40a5d120f7ae2365ed886f8f2abd389e",
+                  "lines": [
+                    384,
+                    447
+                  ]
+                }
+              ]
+            },
+            "remotedisplay": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "68d40add43b3719c26f07875743a8750d1c27c0cb0c2402d4b1aa7983c1490ac",
+                  "lines": [
+                    490,
+                    557
+                  ]
+                },
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                  "sha256": "be99ebadbc627ac64f9d553e2c7cd4397818d4382e7ea2e3f7c98e01be2095bd",
+                  "lines": [
+                    756,
+                    826
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "tAnIdx": {
+      "purpose": "index compteur entier litres (9 chiffres)",
+      "access": "READ",
+      "directions": {
+        "read": {
+          "type": "texte",
+          "unit": "L",
+          "conversion": "index compteur entier litres (9 chiffres)",
+          "validity": "Valeur indisponible avec marqueur transmis",
+          "permissions": "Lecture seule",
+          "safety": "Aucun ordre matériel émis",
+          "confirmation": "Valeur publiée par Flow.io ou état RSSI local",
+          "targets": {
+            "flowio": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/HMIModule.cpp",
+                  "sha256": "dfbf8b4ce7dc840e01249754ef66ebb10da2d66254bbb549beb703649168a87b",
+                  "lines": [
+                    1455,
+                    1484
+                  ]
+                }
+              ]
+            },
+            "uart": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "f2b18736837aa5d1788f7315304d32ae40a5d120f7ae2365ed886f8f2abd389e",
+                  "lines": [
+                    384,
+                    447
+                  ]
+                }
+              ]
+            },
+            "remotedisplay": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "68d40add43b3719c26f07875743a8750d1c27c0cb0c2402d4b1aa7983c1490ac",
+                  "lines": [
+                    490,
+                    557
+                  ]
+                },
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                  "sha256": "be99ebadbc627ac64f9d553e2c7cd4397818d4382e7ea2e3f7c98e01be2095bd",
+                  "lines": [
+                    756,
+                    826
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "tAnLight": {
+      "purpose": "éclairage bit 10",
+      "access": "READ",
+      "directions": {
+        "read": {
+          "type": "bits",
+          "unit": "état",
+          "conversion": "éclairage bit 10",
+          "validity": "Bit 0 signifie OFF ou inconnu; RSSI local pour RemoteDisplay",
+          "permissions": "Lecture seule",
+          "safety": "Aucun ordre matériel émis",
+          "confirmation": "Valeur publiée par Flow.io ou état RSSI local",
+          "targets": {
+            "flowio": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/HMIModule.cpp",
+                  "sha256": "dfbf8b4ce7dc840e01249754ef66ebb10da2d66254bbb549beb703649168a87b",
+                  "lines": [
+                    1332,
+                    1380
+                  ]
+                }
+              ]
+            },
+            "uart": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "f2b18736837aa5d1788f7315304d32ae40a5d120f7ae2365ed886f8f2abd389e",
+                  "lines": [
+                    384,
+                    447
+                  ]
+                }
+              ]
+            },
+            "remotedisplay": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "68d40add43b3719c26f07875743a8750d1c27c0cb0c2402d4b1aa7983c1490ac",
+                  "lines": [
+                    490,
+                    557
+                  ]
+                },
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                  "sha256": "be99ebadbc627ac64f9d553e2c7cd4397818d4382e7ea2e3f7c98e01be2095bd",
+                  "lines": [
+                    756,
+                    826
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "tAnORLevel": {
+      "purpose": "0 à 100",
+      "access": "READ",
+      "directions": {
+        "read": {
+          "type": "texte",
+          "unit": "%",
+          "conversion": "0 à 100",
+          "validity": "Valeur indisponible avec marqueur transmis",
+          "permissions": "Lecture seule",
+          "safety": "Aucun ordre matériel émis",
+          "confirmation": "Valeur publiée par Flow.io ou état RSSI local",
+          "targets": {
+            "flowio": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/HMIModule.cpp",
+                  "sha256": "dfbf8b4ce7dc840e01249754ef66ebb10da2d66254bbb549beb703649168a87b",
+                  "lines": [
+                    1484,
+                    1496
+                  ]
+                }
+              ]
+            },
+            "uart": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "f2b18736837aa5d1788f7315304d32ae40a5d120f7ae2365ed886f8f2abd389e",
+                  "lines": [
+                    384,
+                    447
+                  ]
+                }
+              ]
+            },
+            "remotedisplay": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "68d40add43b3719c26f07875743a8750d1c27c0cb0c2402d4b1aa7983c1490ac",
+                  "lines": [
+                    490,
+                    557
+                  ]
+                },
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                  "sha256": "be99ebadbc627ac64f9d553e2c7cd4397818d4382e7ea2e3f7c98e01be2095bd",
+                  "lines": [
+                    756,
+                    826
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "tAnORUnit": {
+      "purpose": "Animation locale ou composant natif conservé : tAnORUnit",
+      "access": "LOCAL",
+      "directions": {}
+    },
+    "tAnPACsp": {
+      "purpose": "consigne entière uniquement",
+      "access": "READ",
+      "directions": {
+        "read": {
+          "type": "texte",
+          "unit": "°C",
+          "conversion": "consigne entière uniquement",
+          "validity": "Valeur indisponible avec marqueur transmis",
+          "permissions": "Lecture seule",
+          "safety": "Aucun ordre matériel émis",
+          "confirmation": "Valeur publiée par Flow.io ou état RSSI local",
+          "targets": {
+            "flowio": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/HMIModule.cpp",
+                  "sha256": "dfbf8b4ce7dc840e01249754ef66ebb10da2d66254bbb549beb703649168a87b",
+                  "lines": [
+                    1537,
+                    1557
+                  ]
+                }
+              ]
+            },
+            "uart": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "f2b18736837aa5d1788f7315304d32ae40a5d120f7ae2365ed886f8f2abd389e",
+                  "lines": [
+                    384,
+                    447
+                  ]
+                }
+              ]
+            },
+            "remotedisplay": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "68d40add43b3719c26f07875743a8750d1c27c0cb0c2402d4b1aa7983c1490ac",
+                  "lines": [
+                    490,
+                    557
+                  ]
+                },
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                  "sha256": "be99ebadbc627ac64f9d553e2c7cd4397818d4382e7ea2e3f7c98e01be2095bd",
+                  "lines": [
+                    756,
+                    826
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "tAnPHLevel": {
+      "purpose": "0 à 100",
+      "access": "READ",
+      "directions": {
+        "read": {
+          "type": "texte",
+          "unit": "%",
+          "conversion": "0 à 100",
+          "validity": "Valeur indisponible avec marqueur transmis",
+          "permissions": "Lecture seule",
+          "safety": "Aucun ordre matériel émis",
+          "confirmation": "Valeur publiée par Flow.io ou état RSSI local",
+          "targets": {
+            "flowio": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/HMIModule.cpp",
+                  "sha256": "dfbf8b4ce7dc840e01249754ef66ebb10da2d66254bbb549beb703649168a87b",
+                  "lines": [
+                    1484,
+                    1496
+                  ]
+                }
+              ]
+            },
+            "uart": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "f2b18736837aa5d1788f7315304d32ae40a5d120f7ae2365ed886f8f2abd389e",
+                  "lines": [
+                    384,
+                    447
+                  ]
+                }
+              ]
+            },
+            "remotedisplay": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "68d40add43b3719c26f07875743a8750d1c27c0cb0c2402d4b1aa7983c1490ac",
+                  "lines": [
+                    490,
+                    557
+                  ]
+                },
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                  "sha256": "be99ebadbc627ac64f9d553e2c7cd4397818d4382e7ea2e3f7c98e01be2095bd",
+                  "lines": [
+                    756,
+                    826
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "tAnPHUnit": {
+      "purpose": "Animation locale ou composant natif conservé : tAnPHUnit",
+      "access": "LOCAL",
+      "directions": {}
+    },
+    "tAnPressure": {
+      "purpose": "PSI × 0.0689475729 si nécessaire",
+      "access": "READ",
+      "directions": {
+        "read": {
+          "type": "texte",
+          "unit": "bar",
+          "conversion": "PSI × 0.0689475729 si nécessaire",
+          "validity": "Valeur indisponible avec marqueur transmis",
+          "permissions": "Lecture seule",
+          "safety": "Aucun ordre matériel émis",
+          "confirmation": "Valeur publiée par Flow.io ou état RSSI local",
+          "targets": {
+            "flowio": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/HMIModule.cpp",
+                  "sha256": "dfbf8b4ce7dc840e01249754ef66ebb10da2d66254bbb549beb703649168a87b",
+                  "lines": [
+                    1406,
+                    1432
+                  ]
+                }
+              ]
+            },
+            "uart": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "f2b18736837aa5d1788f7315304d32ae40a5d120f7ae2365ed886f8f2abd389e",
+                  "lines": [
+                    384,
+                    447
+                  ]
+                }
+              ]
+            },
+            "remotedisplay": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "68d40add43b3719c26f07875743a8750d1c27c0cb0c2402d4b1aa7983c1490ac",
+                  "lines": [
+                    490,
+                    557
+                  ]
+                },
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                  "sha256": "be99ebadbc627ac64f9d553e2c7cd4397818d4382e7ea2e3f7c98e01be2095bd",
+                  "lines": [
+                    756,
+                    826
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "tAnRPM": {
+      "purpose": "entier",
+      "access": "READ",
+      "directions": {
+        "read": {
+          "type": "texte",
+          "unit": "rpm",
+          "conversion": "entier",
+          "validity": "Valeur indisponible avec marqueur transmis",
+          "permissions": "Lecture seule",
+          "safety": "Aucun ordre matériel émis",
+          "confirmation": "Valeur publiée par Flow.io ou état RSSI local",
+          "targets": {
+            "flowio": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/HMIModule.cpp",
+                  "sha256": "dfbf8b4ce7dc840e01249754ef66ebb10da2d66254bbb549beb703649168a87b",
+                  "lines": [
+                    1530,
+                    1537
+                  ]
+                }
+              ]
+            },
+            "uart": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "f2b18736837aa5d1788f7315304d32ae40a5d120f7ae2365ed886f8f2abd389e",
+                  "lines": [
+                    384,
+                    447
+                  ]
+                }
+              ]
+            },
+            "remotedisplay": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "68d40add43b3719c26f07875743a8750d1c27c0cb0c2402d4b1aa7983c1490ac",
+                  "lines": [
+                    490,
+                    557
+                  ]
+                },
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                  "sha256": "be99ebadbc627ac64f9d553e2c7cd4397818d4382e7ea2e3f7c98e01be2095bd",
+                  "lines": [
+                    756,
+                    826
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "tAnRobot": {
+      "purpose": "robot bit 9",
+      "access": "READ",
+      "directions": {
+        "read": {
+          "type": "bits",
+          "unit": "état",
+          "conversion": "robot bit 9",
+          "validity": "Bit 0 signifie OFF ou inconnu; RSSI local pour RemoteDisplay",
+          "permissions": "Lecture seule",
+          "safety": "Aucun ordre matériel émis",
+          "confirmation": "Valeur publiée par Flow.io ou état RSSI local",
+          "targets": {
+            "flowio": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/HMIModule.cpp",
+                  "sha256": "dfbf8b4ce7dc840e01249754ef66ebb10da2d66254bbb549beb703649168a87b",
+                  "lines": [
+                    1332,
+                    1380
+                  ]
+                }
+              ]
+            },
+            "uart": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "f2b18736837aa5d1788f7315304d32ae40a5d120f7ae2365ed886f8f2abd389e",
+                  "lines": [
+                    384,
+                    447
+                  ]
+                }
+              ]
+            },
+            "remotedisplay": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "68d40add43b3719c26f07875743a8750d1c27c0cb0c2402d4b1aa7983c1490ac",
+                  "lines": [
+                    490,
+                    557
+                  ]
+                },
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                  "sha256": "be99ebadbc627ac64f9d553e2c7cd4397818d4382e7ea2e3f7c98e01be2095bd",
+                  "lines": [
+                    756,
+                    826
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "tAnWaterShadow": {
+      "purpose": "Animation locale ou composant natif conservé : tAnWaterShadow",
+      "access": "LOCAL",
+      "directions": {}
+    },
+    "tAnWaterWeight": {
+      "purpose": "Animation locale ou composant natif conservé : tAnWaterWeight",
+      "access": "LOCAL",
+      "directions": {}
+    },
+    "tDate": {
+      "purpose": "mois français depuis Flow.io, jour/année RTC",
+      "access": "READ",
+      "directions": {
+        "read": {
+          "type": "texte",
+          "unit": "date",
+          "conversion": "mois français depuis Flow.io, jour/année RTC",
+          "validity": "Valeur indisponible avec marqueur transmis",
+          "permissions": "Lecture seule",
+          "safety": "Aucun ordre matériel émis",
+          "confirmation": "Valeur publiée par Flow.io ou état RSSI local",
+          "targets": {
+            "flowio": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/HMIModule.cpp",
+                  "sha256": "dfbf8b4ce7dc840e01249754ef66ebb10da2d66254bbb549beb703649168a87b",
+                  "lines": [
+                    1565,
+                    1597
+                  ]
+                }
+              ]
+            },
+            "uart": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "f2b18736837aa5d1788f7315304d32ae40a5d120f7ae2365ed886f8f2abd389e",
+                  "lines": [
+                    384,
+                    447
+                  ]
+                }
+              ]
+            },
+            "remotedisplay": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "68d40add43b3719c26f07875743a8750d1c27c0cb0c2402d4b1aa7983c1490ac",
+                  "lines": [
+                    490,
+                    557
+                  ]
+                },
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                  "sha256": "be99ebadbc627ac64f9d553e2c7cd4397818d4382e7ea2e3f7c98e01be2095bd",
+                  "lines": [
+                    756,
+                    826
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "tMode": {
+      "purpose": "mode bits 3 et 6",
+      "access": "READ",
+      "directions": {
+        "read": {
+          "type": "bits",
+          "unit": "état",
+          "conversion": "mode bits 3 et 6",
+          "validity": "Bit 0 signifie OFF ou inconnu; RSSI local pour RemoteDisplay",
+          "permissions": "Lecture seule",
+          "safety": "Aucun ordre matériel émis",
+          "confirmation": "Valeur publiée par Flow.io ou état RSSI local",
+          "targets": {
+            "flowio": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/HMIModule.cpp",
+                  "sha256": "dfbf8b4ce7dc840e01249754ef66ebb10da2d66254bbb549beb703649168a87b",
+                  "lines": [
+                    1332,
+                    1380
+                  ]
+                }
+              ]
+            },
+            "uart": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "f2b18736837aa5d1788f7315304d32ae40a5d120f7ae2365ed886f8f2abd389e",
+                  "lines": [
+                    384,
+                    447
+                  ]
+                }
+              ]
+            },
+            "remotedisplay": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "68d40add43b3719c26f07875743a8750d1c27c0cb0c2402d4b1aa7983c1490ac",
+                  "lines": [
+                    490,
+                    557
+                  ]
+                },
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                  "sha256": "be99ebadbc627ac64f9d553e2c7cd4397818d4382e7ea2e3f7c98e01be2095bd",
+                  "lines": [
+                    756,
+                    826
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "tORP": {
+      "purpose": "entier",
+      "access": "READ",
+      "directions": {
+        "read": {
+          "type": "texte",
+          "unit": "mV",
+          "conversion": "entier",
+          "validity": "Valeur indisponible avec marqueur transmis",
+          "permissions": "Lecture seule",
+          "safety": "Aucun ordre matériel émis",
+          "confirmation": "Valeur publiée par Flow.io ou état RSSI local",
+          "targets": {
+            "flowio": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/HMIModule.cpp",
+                  "sha256": "dfbf8b4ce7dc840e01249754ef66ebb10da2d66254bbb549beb703649168a87b",
+                  "lines": [
+                    1598,
+                    1641
+                  ]
+                }
+              ]
+            },
+            "uart": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "f2b18736837aa5d1788f7315304d32ae40a5d120f7ae2365ed886f8f2abd389e",
+                  "lines": [
+                    384,
+                    447
+                  ]
+                }
+              ]
+            },
+            "remotedisplay": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "68d40add43b3719c26f07875743a8750d1c27c0cb0c2402d4b1aa7983c1490ac",
+                  "lines": [
+                    490,
+                    557
+                  ]
+                },
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                  "sha256": "be99ebadbc627ac64f9d553e2c7cd4397818d4382e7ea2e3f7c98e01be2095bd",
+                  "lines": [
+                    756,
+                    826
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "tTime": {
+      "purpose": "Animation locale ou composant natif conservé : tTime",
+      "access": "LOCAL",
+      "directions": {}
+    },
+    "tWaterTemp": {
+      "purpose": "1 décimale",
+      "access": "READ",
+      "directions": {
+        "read": {
+          "type": "texte",
+          "unit": "°C",
+          "conversion": "1 décimale",
+          "validity": "Valeur indisponible avec marqueur transmis",
+          "permissions": "Lecture seule",
+          "safety": "Aucun ordre matériel émis",
+          "confirmation": "Valeur publiée par Flow.io ou état RSSI local",
+          "targets": {
+            "flowio": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/HMIModule.cpp",
+                  "sha256": "dfbf8b4ce7dc840e01249754ef66ebb10da2d66254bbb549beb703649168a87b",
+                  "lines": [
+                    1598,
+                    1641
+                  ]
+                }
+              ]
+            },
+            "uart": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "f2b18736837aa5d1788f7315304d32ae40a5d120f7ae2365ed886f8f2abd389e",
+                  "lines": [
+                    384,
+                    447
+                  ]
+                }
+              ]
+            },
+            "remotedisplay": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "68d40add43b3719c26f07875743a8750d1c27c0cb0c2402d4b1aa7983c1490ac",
+                  "lines": [
+                    490,
+                    557
+                  ]
+                },
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                  "sha256": "be99ebadbc627ac64f9d553e2c7cd4397818d4382e7ea2e3f7c98e01be2095bd",
+                  "lines": [
+                    756,
+                    826
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "tWifiState": {
+      "purpose": "RSSI bits 16–18",
+      "access": "READ",
+      "directions": {
+        "read": {
+          "type": "bits",
+          "unit": "état",
+          "conversion": "RSSI bits 16–18",
+          "validity": "Bit 0 signifie OFF ou inconnu; RSSI local pour RemoteDisplay",
+          "permissions": "Lecture seule",
+          "safety": "Aucun ordre matériel émis",
+          "confirmation": "Valeur publiée par Flow.io ou état RSSI local",
+          "targets": {
+            "flowio": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/HMIModule.cpp",
+                  "sha256": "dfbf8b4ce7dc840e01249754ef66ebb10da2d66254bbb549beb703649168a87b",
+                  "lines": [
+                    1332,
+                    1380
+                  ]
+                }
+              ]
+            },
+            "uart": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "f2b18736837aa5d1788f7315304d32ae40a5d120f7ae2365ed886f8f2abd389e",
+                  "lines": [
+                    384,
+                    447
+                  ]
+                }
+              ]
+            },
+            "remotedisplay": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "68d40add43b3719c26f07875743a8750d1c27c0cb0c2402d4b1aa7983c1490ac",
+                  "lines": [
+                    490,
+                    557
+                  ]
+                },
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                  "sha256": "be99ebadbc627ac64f9d553e2c7cd4397818d4382e7ea2e3f7c98e01be2095bd",
+                  "lines": [
+                    756,
+                    826
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "tmAnimAct": {
+      "purpose": "Animation locale ou composant natif conservé : tmAnimAct",
+      "access": "LOCAL",
+      "directions": {}
+    },
+    "tmAnimDose": {
+      "purpose": "Animation locale ou composant natif conservé : tmAnimDose",
+      "access": "LOCAL",
+      "directions": {}
+    },
+    "tmAnimFan": {
+      "purpose": "Animation locale ou composant natif conservé : tmAnimFan",
+      "access": "LOCAL",
+      "directions": {}
+    },
+    "tmPropeller": {
+      "purpose": "Animation locale ou composant natif conservé : tmPropeller",
+      "access": "LOCAL",
+      "directions": {}
+    },
+    "tpH": {
+      "purpose": "2 décimales",
+      "access": "READ",
+      "directions": {
+        "read": {
+          "type": "texte",
+          "unit": "pH",
+          "conversion": "2 décimales",
+          "validity": "Valeur indisponible avec marqueur transmis",
+          "permissions": "Lecture seule",
+          "safety": "Aucun ordre matériel émis",
+          "confirmation": "Valeur publiée par Flow.io ou état RSSI local",
+          "targets": {
+            "flowio": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/HMIModule.cpp",
+                  "sha256": "dfbf8b4ce7dc840e01249754ef66ebb10da2d66254bbb549beb703649168a87b",
+                  "lines": [
+                    1598,
+                    1641
+                  ]
+                }
+              ]
+            },
+            "uart": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "f2b18736837aa5d1788f7315304d32ae40a5d120f7ae2365ed886f8f2abd389e",
+                  "lines": [
+                    384,
+                    447
+                  ]
+                }
+              ]
+            },
+            "remotedisplay": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "68d40add43b3719c26f07875743a8750d1c27c0cb0c2402d4b1aa7983c1490ac",
+                  "lines": [
+                    490,
+                    557
+                  ]
+                },
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                  "sha256": "be99ebadbc627ac64f9d553e2c7cd4397818d4382e7ea2e3f7c98e01be2095bd",
+                  "lines": [
+                    756,
+                    826
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "vaActFrameAn": {
+      "purpose": "Animation locale ou composant natif conservé : vaActFrameAn",
+      "access": "LOCAL",
+      "directions": {}
+    },
+    "vaAnAlarmPrev": {
+      "purpose": "Animation locale ou composant natif conservé : vaAnAlarmPrev",
+      "access": "LOCAL",
+      "directions": {}
+    },
+    "vaAnLightPrev": {
+      "purpose": "Animation locale ou composant natif conservé : vaAnLightPrev",
+      "access": "LOCAL",
+      "directions": {}
+    },
+    "vaAnRobotPrev": {
+      "purpose": "Animation locale ou composant natif conservé : vaAnRobotPrev",
+      "access": "LOCAL",
+      "directions": {}
+    },
+    "vaAnimORPPrev": {
+      "purpose": "Animation locale ou composant natif conservé : vaAnimORPPrev",
+      "access": "LOCAL",
+      "directions": {}
+    },
+    "vaAnimPHPrev": {
+      "purpose": "Animation locale ou composant natif conservé : vaAnimPHPrev",
+      "access": "LOCAL",
+      "directions": {}
+    },
+    "vaDoseFrmAn": {
+      "purpose": "Animation locale ou composant natif conservé : vaDoseFrmAn",
+      "access": "LOCAL",
+      "directions": {}
+    },
+    "vaFanFrmAn": {
+      "purpose": "Animation locale ou composant natif conservé : vaFanFrmAn",
+      "access": "LOCAL",
+      "directions": {}
+    },
+    "vaOrpPercent": {
+      "purpose": "Aiguille native dessinée selon mesure",
+      "access": "READ",
+      "directions": {
+        "read": {
+          "type": "uint16",
+          "unit": "0..280",
+          "conversion": "pH 6.5–8.5 ou ORP 600–800, normalisé",
+          "validity": "Masque si texte indisponible",
+          "permissions": "Lecture seule",
+          "safety": "Aucun ordre matériel émis",
+          "confirmation": "Valeur publiée par Flow.io ou état RSSI local",
+          "targets": {
+            "flowio": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/HMIModule.cpp",
+                  "sha256": "dfbf8b4ce7dc840e01249754ef66ebb10da2d66254bbb549beb703649168a87b",
+                  "lines": [
+                    1642,
+                    1688
+                  ]
+                }
+              ]
+            },
+            "uart": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "f2b18736837aa5d1788f7315304d32ae40a5d120f7ae2365ed886f8f2abd389e",
+                  "lines": [
+                    384,
+                    447
+                  ]
+                }
+              ]
+            },
+            "remotedisplay": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "68d40add43b3719c26f07875743a8750d1c27c0cb0c2402d4b1aa7983c1490ac",
+                  "lines": [
+                    490,
+                    557
+                  ]
+                },
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                  "sha256": "be99ebadbc627ac64f9d553e2c7cd4397818d4382e7ea2e3f7c98e01be2095bd",
+                  "lines": [
+                    756,
+                    826
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "vaValvePrev": {
+      "purpose": "Animation locale ou composant natif conservé : vaValvePrev",
+      "access": "LOCAL",
+      "directions": {}
+    },
+    "vapHPercent": {
+      "purpose": "Aiguille native dessinée selon mesure",
+      "access": "READ",
+      "directions": {
+        "read": {
+          "type": "uint16",
+          "unit": "0..280",
+          "conversion": "pH 6.5–8.5 ou ORP 600–800, normalisé",
+          "validity": "Masque si texte indisponible",
+          "permissions": "Lecture seule",
+          "safety": "Aucun ordre matériel émis",
+          "confirmation": "Valeur publiée par Flow.io ou état RSSI local",
+          "targets": {
+            "flowio": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/HMIModule.cpp",
+                  "sha256": "dfbf8b4ce7dc840e01249754ef66ebb10da2d66254bbb549beb703649168a87b",
+                  "lines": [
+                    1642,
+                    1688
+                  ]
+                }
+              ]
+            },
+            "uart": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "f2b18736837aa5d1788f7315304d32ae40a5d120f7ae2365ed886f8f2abd389e",
+                  "lines": [
+                    384,
+                    447
+                  ]
+                }
+              ]
+            },
+            "remotedisplay": {
+              "status": "verified",
+              "evidence": [
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                  "sha256": "68d40add43b3719c26f07875743a8750d1c27c0cb0c2402d4b1aa7983c1490ac",
+                  "lines": [
+                    490,
+                    557
+                  ]
+                },
+                {
+                  "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                  "sha256": "be99ebadbc627ac64f9d553e2c7cd4397818d4382e7ea2e3f7c98e01be2095bd",
+                  "lines": [
+                    756,
+                    826
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "geometry": {
+    "wallpaper_sha256": "1e40af4010dce1e800c71b83b7dbec360a00f87792d0c95f9b91e411eb0af883",
+    "components": {
+      "animAlertes": {
+        "kind": "touch",
+        "zone": "animAlertes"
+      },
+      "animEclairage": {
+        "kind": "touch",
+        "zone": "animEclairage"
+      },
+      "animFiltration": {
+        "kind": "touch",
+        "zone": "animFiltration"
+      },
+      "animMode": {
+        "kind": "touch",
+        "zone": "animMode"
+      },
+      "animPACpower": {
+        "kind": "touch",
+        "zone": "animPACpower"
+      },
+      "animPH": {
+        "kind": "touch",
+        "zone": "animPH"
+      },
+      "animReglages": {
+        "kind": "touch",
+        "zone": "animReglages"
+      },
+      "animRobot": {
+        "kind": "touch",
+        "zone": "animRobot"
+      },
+      "animTraitement": {
+        "kind": "touch",
+        "zone": "animTraitement"
+      },
+      "animValve": {
+        "kind": "touch",
+        "zone": "animValve"
+      },
+      "bUpdateBt": {
+        "kind": "visual"
+      },
+      "bUpdateGauge": {
+        "kind": "visual"
+      },
+      "tAirTemp": {
+        "kind": "visual"
+      },
+      "tAlerts": {
+        "kind": "visual"
+      },
+      "tAnFlow": {
+        "kind": "visual"
+      },
+      "tAnIdx": {
+        "kind": "visual"
+      },
+      "tAnLight": {
+        "kind": "visual"
+      },
+      "tAnORLevel": {
+        "kind": "visual"
+      },
+      "tAnORUnit": {
+        "kind": "visual"
+      },
+      "tAnPACsp": {
+        "kind": "visual"
+      },
+      "tAnPHLevel": {
+        "kind": "visual"
+      },
+      "tAnPHUnit": {
+        "kind": "visual"
+      },
+      "tAnPressure": {
+        "kind": "gauge",
+        "center": [
+          79,
+          252
+        ],
+        "radius": 47,
+        "anchors": [
+          [
+            0,
+            180
+          ],
+          [
+            0.5,
+            216
+          ],
+          [
+            1,
+            252
+          ],
+          [
+            1.5,
+            288
+          ],
+          [
+            2,
+            324
+          ],
+          [
+            2.5,
+            360
+          ]
+        ],
+        "thresholds": [
+          1.2
+        ],
+        "samples": [
+          {
+            "value": -2.5,
+            "tip": [
+              32,
+              252
+            ]
+          },
+          {
+            "value": 0.0,
+            "tip": [
+              32,
+              252
+            ]
+          },
+          {
+            "value": 0.5,
+            "tip": [
+              41,
+              224
+            ]
+          },
+          {
+            "value": 0.625,
+            "tip": [
+              46,
+              219
+            ]
+          },
+          {
+            "value": 1,
+            "tip": [
+              64,
+              207
+            ]
+          },
+          {
+            "value": 1.2,
+            "tip": [
+              76,
+              205
+            ]
+          },
+          {
+            "value": 1.25,
+            "tip": [
+              79,
+              205
+            ]
+          },
+          {
+            "value": 1.5,
+            "tip": [
+              94,
+              207
+            ]
+          },
+          {
+            "value": 1.875,
+            "tip": [
+              112,
+              219
+            ]
+          },
+          {
+            "value": 2,
+            "tip": [
+              117,
+              224
+            ]
+          },
+          {
+            "value": 2.5,
+            "tip": [
+              126,
+              252
+            ]
+          },
+          {
+            "value": 5.0,
+            "tip": [
+              126,
+              252
+            ]
+          },
+          {
+            "value": null,
+            "tip": null
+          }
+        ]
+      },
+      "tAnRPM": {
+        "kind": "visual"
+      },
+      "tAnRobot": {
+        "kind": "visual"
+      },
+      "tAnWaterShadow": {
+        "kind": "visual"
+      },
+      "tAnWaterWeight": {
+        "kind": "visual"
+      },
+      "tDate": {
+        "kind": "visual"
+      },
+      "tMode": {
+        "kind": "visual"
+      },
+      "tORP": {
+        "kind": "visual"
+      },
+      "tTime": {
+        "kind": "visual"
+      },
+      "tWaterTemp": {
+        "kind": "visual"
+      },
+      "tWifiState": {
+        "kind": "visual"
+      },
+      "tmAnimAct": {
+        "kind": "nonvisual",
+        "reason": "Timer ou variable native sans rectangle"
+      },
+      "tmAnimDose": {
+        "kind": "nonvisual",
+        "reason": "Timer ou variable native sans rectangle"
+      },
+      "tmAnimFan": {
+        "kind": "nonvisual",
+        "reason": "Timer ou variable native sans rectangle"
+      },
+      "tmPropeller": {
+        "kind": "nonvisual",
+        "reason": "Timer ou variable native sans rectangle"
+      },
+      "tpH": {
+        "kind": "visual"
+      },
+      "vaActFrameAn": {
+        "kind": "nonvisual",
+        "reason": "Timer ou variable native sans rectangle"
+      },
+      "vaAnAlarmPrev": {
+        "kind": "nonvisual",
+        "reason": "Timer ou variable native sans rectangle"
+      },
+      "vaAnLightPrev": {
+        "kind": "nonvisual",
+        "reason": "Timer ou variable native sans rectangle"
+      },
+      "vaAnRobotPrev": {
+        "kind": "nonvisual",
+        "reason": "Timer ou variable native sans rectangle"
+      },
+      "vaAnimORPPrev": {
+        "kind": "nonvisual",
+        "reason": "Timer ou variable native sans rectangle"
+      },
+      "vaAnimPHPrev": {
+        "kind": "nonvisual",
+        "reason": "Timer ou variable native sans rectangle"
+      },
+      "vaDoseFrmAn": {
+        "kind": "nonvisual",
+        "reason": "Timer ou variable native sans rectangle"
+      },
+      "vaFanFrmAn": {
+        "kind": "nonvisual",
+        "reason": "Timer ou variable native sans rectangle"
+      },
+      "vaOrpPercent": {
+        "kind": "gauge",
+        "center": [
+          616,
+          117
+        ],
+        "radius": 53,
+        "anchors": [
+          [
+            600,
+            180
+          ],
+          [
+            700,
+            270
+          ],
+          [
+            800,
+            360
+          ]
+        ],
+        "thresholds": [],
+        "samples": [
+          {
+            "value": 400,
+            "tip": [
+              563,
+              117
+            ]
+          },
+          {
+            "value": 600.0,
+            "tip": [
+              563,
+              117
+            ]
+          },
+          {
+            "value": 650.0,
+            "tip": [
+              579,
+              80
+            ]
+          },
+          {
+            "value": 700.0,
+            "tip": [
+              616,
+              64
+            ]
+          },
+          {
+            "value": 750.0,
+            "tip": [
+              653,
+              80
+            ]
+          },
+          {
+            "value": 800.0,
+            "tip": [
+              669,
+              117
+            ]
+          },
+          {
+            "value": 1000,
+            "tip": [
+              669,
+              117
+            ]
+          },
+          {
+            "value": null,
+            "tip": null
+          }
+        ]
+      },
+      "vaValvePrev": {
+        "kind": "nonvisual",
+        "reason": "Timer ou variable native sans rectangle"
+      },
+      "vapHPercent": {
+        "kind": "gauge",
+        "center": [
+          190,
+          117
+        ],
+        "radius": 53,
+        "anchors": [
+          [
+            6.5,
+            180
+          ],
+          [
+            7,
+            225
+          ],
+          [
+            7.5,
+            270
+          ],
+          [
+            8,
+            315
+          ],
+          [
+            8.5,
+            360
+          ]
+        ],
+        "thresholds": [
+          7,
+          7.6
+        ],
+        "samples": [
+          {
+            "value": 4.5,
+            "tip": [
+              137,
+              117
+            ]
+          },
+          {
+            "value": 6.5,
+            "tip": [
+              137,
+              117
+            ]
+          },
+          {
+            "value": 7.0,
+            "tip": [
+              153,
+              80
+            ]
+          },
+          {
+            "value": 7.5,
+            "tip": [
+              190,
+              64
+            ]
+          },
+          {
+            "value": 7.6,
+            "tip": [
+              198,
+              65
+            ]
+          },
+          {
+            "value": 8.0,
+            "tip": [
+              227,
+              80
+            ]
+          },
+          {
+            "value": 8.5,
+            "tip": [
+              243,
+              117
+            ]
+          },
+          {
+            "value": 10.5,
+            "tip": [
+              243,
+              117
+            ]
+          },
+          {
+            "value": null,
+            "tip": null
+          }
+        ]
+      }
+    }
+  }
+}
