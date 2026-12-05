@@ -112,7 +112,7 @@ jobs:
           sha256sum --check .pio/anim-candidate/origin-before.sha
           "$py" nextion/scripts/audit_anim_extraction.py .pio/anim-candidate/anim-reextracted > .pio/anim-candidate/readback-inventory.json
           bg=$("$py" -c 'import json; print(json.load(open(".pio/anim-candidate/readback-inventory.json"))["background"])')
-          "$py" nextion/scripts/validate_hmi.py --phase wallpaper --require-complete --extracted ".pio/anim-candidate/anim-reextracted/pictures/$bg.png"
+          "$py" nextion/scripts/validate_hmi.py --phase wallpaper --require-complete --json --extracted ".pio/anim-candidate/anim-reextracted/pictures/$bg.png" | tee .pio/anim-candidate/readback-validation.json
           "$py" nextion/scripts/hmi_reference_preview.py compare \
             .pio/anim-candidate/anim-source .pio/anim-candidate/anim-reextracted --canonical-text-center-defaults
 
@@ -172,6 +172,8 @@ jobs:
             .pio/anim-candidate/master-inventory.txt
             .pio/anim-candidate/master-anim-inventory.json
             .pio/anim-candidate/staged-anim-inventory.json
+            .pio/anim-candidate/readback-inventory.json
+            .pio/anim-candidate/readback-validation.json
             .pio/anim-candidate/diff.json
             .pio/anim-candidate/tft-checksums.txt
           if-no-files-found: warn
