@@ -1184,8 +1184,15 @@ def stage(origin_source: Path, dest: Path) -> None:
     if not origin_source.is_dir() or not (origin_source / "app.toml").is_file():
         raise FileNotFoundError("Pass a freshly extracted Origin .HMI nxwright source")
     app = tomllib.loads((origin_source / "app.toml").read_text(encoding="utf-8"))
-    if app.get("screen") != "NX8048P050" or "pageHome" not in app.get("pages", []):
-        raise RuntimeError("This Anim candidate requires the actual Origin 5/7-inch HMI")
+    pages = app.get("pages", [])
+    if app.get("screen") != "NX8048P050" or not isinstance(pages, list) or len(pages) <= 10 or pages[10] != "pageHomeAnim" or pages.count("pageHomeAnim") != 1 or "pageHomeOrigin" not in pages:
+        raise RuntimeError("Expected pageHomeAnim at index 10 and preserved pageHomeOrigin; reconcile master first")
+    target = origin_source / "pages/pageHomeAnim.page.toml"
+    events = origin_source / "pages/pageHomeAnim.nx"
+    if not target.is_file() or not events.is_file():
+        raise RuntimeError("Missing extracted Anim page files")
+    # Legacy Origin-to-Anim transformations are not safe to replay on an existing Anim page.
+    raise RuntimeError("Page 10 identified; incremental Anim migration required before generation")
     locked_path, atlas = load_locked_background()
     print(f"[NEXTION ANIM] Locked native wallpaper: {locked_path}")
     # No tracked release file is written; this folder is disposable.
