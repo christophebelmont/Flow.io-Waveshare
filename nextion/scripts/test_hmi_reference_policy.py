@@ -11,6 +11,25 @@ import hmi_reference as hmi
 
 
 class AuthorityTests(unittest.TestCase):
+    def test_missing_page_choices(self):
+        for answers, expected in ((["c", "home"], ("home", False)),
+                                  (["n"], ("newPage", True))):
+            with mock.patch("builtins.input", side_effect=answers):
+                self.assertEqual(hmi.select_page(["home"], "newPage"), expected)
+        with mock.patch("builtins.input", side_effect=["a"]):
+            with self.assertRaisesRegex(ValueError, "annulée"):
+                hmi.select_page(["home"], "missing")
+        with mock.patch("builtins.input", side_effect=AssertionError("unexpected question")):
+            self.assertEqual(hmi.select_page(["home"], "home"), ("home", False))
+
+    def test_missing_hmi_creation_plan(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with mock.patch.object(hmi, "EDIT_ROOT", Path(folder)), \
+                 mock.patch("builtins.input", side_effect=["8.0.0"]):
+                hmi.prepare_creation(hmi.SMALL, "new.HMI", "home")
+                self.assertTrue((Path(folder) / "new/new.HMI/origin.json").is_file())
+                self.assertFalse(any(Path(folder).rglob("*.tft")))
+
     def test_platformio_no_publish_uses_existing_cli(self):
         targets = {}
         project = Path(__file__).resolve().parents[2]

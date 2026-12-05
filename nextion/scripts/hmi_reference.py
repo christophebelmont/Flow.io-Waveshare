@@ -372,46 +372,46 @@ def compile_from_hmi(*, force: bool = False,
         _publish_github()
 
 
+def missing_choice(kind, name):
+    print(f"{kind} inexistant : {name}")
+    while True:
+        choice = input("Corriger (c), créer (n), annuler (a) : ").strip().lower()
+        if choice in ("c", "n", "a"):
+            return choice
+
+
 def select_master(model=None, hmi=None):
-    """Select an official master by exact filename or existing model option."""
     masters = {m: tracking.hmi_path(ROOT, m) for m in MODEL_SET}
-    if model is None and hmi is None:
-        print("HMI disponibles : " + ", ".join(p.name for p in masters.values()))
-        hmi = input("Nom du HMI à modifier : ").strip()
-    if hmi is not None:
-        matches = [m for m, p in masters.items() if p.name == hmi]
-        if len(matches) != 1 or (model is not None and model != matches[0]):
-            raise ValueError("HMI inconnu ou incompatible avec --model")
-        model = matches[0]
-    return model
+    while True:
+        if hmi is None:
+            if model is not None:
+                hmi = masters[model].name
+            else:
+                print("HMI disponibles : " + ", ".join(p.name for p in masters.values()))
+                hmi = input("Nom du HMI à modifier : ").strip()
+        matches = [m for m, p in masters.items() if p.name == hmi and p.is_file()]
+        if matches:
+            if model is not None and model != matches[0]:
+                raise ValueError("HMI incompatible avec --model")
+            return matches[0], hmi, False
+        choice = missing_choice("HMI", hmi)
+        if choice == "a":
+            raise ValueError("Préparation annulée")
+        if choice == "n":
+            if Path(hmi).name != hmi or not hmi.lower().endswith(".hmi") or "/" in hmi or "\\" in hmi:
+                raise ValueError("Nom HMI invalide")
+            return model, hmi, True
+        model, hmi = None, None
 
 
-def prepare(model: str | None = None, *, hmi=None, page=None) -> None:
-    model = select_master(model, hmi)
-    if model not in MODEL_SET:
-        raise ValueError(f"Invalid HMI model: {model}")
-    official = tracking.hmi_path(ROOT, model)
-    if not official.is_file():
-        raise FileNotFoundError(official)
-    dest = EDIT_ROOT / model
-    if dest.exists():
-        raise RuntimeError(f"Existing nxwright edit workspace: {dest}. "
-                           "Do not replace potentially uncommitted changes.")
-    nx = legacy.nxwright_path()
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        from audit_anim_extraction import inventory, page_names
-        from extract_hmi_cached import extract
-        before = _sha(official)
-        extract(official, dest / "source", nx, str(nx),
-                EDIT_ROOT / "cache" / (model + ".json"))
-        names = page_names(dest / "source")
-        if page is None:
-            print("Pages disponibles : " + ", ".join(names))
-            page = input("Nom de la page à modifier : ").strip()
-        if page not in names:
-            raise ValueError("Page inconnue : " + page)
-        report = inventory(dest / "source", selected=[page], master=official)
+def select_page(names, page=None):
+    while True:
+        page, create_page = select_page(names, page)
+        report = inventory(dest / "source", selected=[names[0] if create_page else page], master=official)
+        if create_page:
+            report["pages"] = []
+            report["selected_pages"] = [page]
+            report["new_page_index"] = len(names)
         if _sha(official) != before:
             raise RuntimeError("HMI modifié pendant la préparation")
         (dest / "inventory.json").write_text(json.dumps(report, indent=2, default=str) + "\n",
@@ -419,6 +419,7 @@ def prepare(model: str | None = None, *, hmi=None, page=None) -> None:
         metadata = {
             "format": 1, "model": model, "hmi_sha256": before,
             "page": page, "hmi": official.name,
+            "create_page": create_page, "page_index": len(names) if create_page else names.index(page),
         }
         (dest / "origin.json").write_text(json.dumps(metadata, indent=2) + "\n",
                                           encoding="utf-8")
@@ -442,6 +443,10 @@ def apply(model: str, *, publish: bool = True) -> None:
             origin.get("hmi_sha256") != _sha(official)):
         raise RuntimeError("Official HMI was modified after prepare; "
                            "worktree kept intact, no overwrite")
+    if origin.get("create_page"):
+        from audit_anim_extraction import page_names
+        if origin["page"] not in page_names(dest / "source"):
+            raise RuntimeError("Nouvelle page non fabriquée en phase 3")
     compile_from_hmi(editable_model=model, editable_source=dest / "source", publish=publish)
     shutil.rmtree(dest)
     print(f"[NEXTION HMI] {model}: updated official HMI is now the sole reference")

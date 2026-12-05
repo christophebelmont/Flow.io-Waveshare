@@ -4,9 +4,9 @@ Procédure unique approuvée le 5 décembre 2026. Remplace les versions précéd
 
 ## 1. Préparation et extraction
 
-1. Demander le nom du HMI à modifier uniquement si inconnu. Vérifier son existence.
+1. Demander le nom du HMI à modifier uniquement si inconnu. Vérifier son existence. Si absent, proposer correction, création explicite ou annulation. Pour une création, enregistrer modèle, version et page, sans fabriquer le HMI avant la phase 3.
 2. Extraire le HMI avec NXWright ou réutiliser son cache vérifié. Préserver le maître et son SHA-256 ; identifier automatiquement modèle, version et résolution.
-3. Lire la liste des pages du HMI extrait et demander le nom de la page à modifier uniquement si inconnu. Vérifier son existence.
+3. Lire la liste des pages du HMI extrait et demander le nom de la page à modifier uniquement si inconnu. Vérifier son existence. Si absente, proposer correction, création explicite ou annulation. Réserver le prochain ID sans modifier les pages existantes ; création effective en phase 3.
 4. Analyser en détail uniquement la page demandée et ses dépendances utiles : composants, géométrie, événements, zones tactiles, timers, variables, scripts, polices et images.
 
 Aucune modification du maître ni confirmation intermédiaire. Toute modification dans Nextion Editor invalide le cache correspondant. Une extraction historique ne remplace jamais le maître. Les dépendances dynamiques non résolues restent à contrôler lors de la validation.
