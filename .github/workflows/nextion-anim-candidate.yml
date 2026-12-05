@@ -3,6 +3,11 @@ name: Nextion Anim 5in+7in — candidate validation (NO PUBLISH)
 on:
   workflow_dispatch:
     inputs:
+      hmi:
+        description: 'HMI master path (800x480)'
+        type: string
+        required: true
+        default: nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.HMI
       compile_tft:
         description: 'Compile candidate TFTs only after native HMI visual approval'
         type: boolean
@@ -19,6 +24,8 @@ jobs:
   preview:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      SELECTED_HMI: ${{ inputs.hmi }}
     steps:
       - name: Checkout branch with official untouched HMIs
         uses: actions/checkout@v5
@@ -49,13 +56,15 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .pio/anim-extraction-cache
-          key: anim-extract-v1-${{ runner.os }}-${{ hashFiles('nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.HMI', 'nextion/scripts/extract_hmi_cached.py', 'nextion/scripts/hmi_build_cache.py', '.github/workflows/nextion-anim-candidate.yml') }}
+          key: anim-extract-v1-${{ runner.os }}-${{ hashFiles(inputs.hmi, 'nextion/scripts/extract_hmi_cached.py', 'nextion/scripts/hmi_build_cache.py', '.github/workflows/nextion-anim-candidate.yml') }}
       - name: Extract current HMI master first
         run: |
           set -euo pipefail
           nx=.pio/nextion-nxwright-venv/bin/nxwright
           mkdir -p .pio/anim-candidate
-          master=nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.HMI
+          master="$SELECTED_HMI"
+          test -f "$master"
+          case "$master" in nextion/releases/*.HMI) ;; *) echo 'Select a release HMI'; exit 1;; esac
           sha256sum "$master" | tee .pio/anim-candidate/origin-before.sha
           py=.pio/nextion-nxwright-venv/bin/python
           version=$("$py" -c 'import importlib.metadata as m; print(m.distribution("nxwright").read_text("direct_url.json"))')
@@ -85,7 +94,7 @@ jobs:
           PY
       - name: Stage incremental wallpaper candidate
         run: |
-          .pio/nextion-nxwright-venv/bin/python nextion/scripts/build_anim_candidate.py --origin-extracted .pio/anim-candidate/origin --out .pio/anim-candidate/anim-source
+          .pio/nextion-nxwright-venv/bin/python nextion/scripts/build_anim_candidate.py --hmi "$SELECTED_HMI" --origin-extracted .pio/anim-candidate/origin --out .pio/anim-candidate/anim-source
           .pio/nextion-nxwright-venv/bin/python nextion/scripts/audit_anim_extraction.py .pio/anim-candidate/anim-source > .pio/anim-candidate/staged-anim-inventory.json
       - name: Report incremental changes
         run: |
