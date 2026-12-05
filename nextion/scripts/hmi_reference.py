@@ -405,7 +405,63 @@ def select_master(model=None, hmi=None):
 
 
 def select_page(names, page=None):
+    import re
     while True:
+        if page is None:
+            print("Pages disponibles : " + ", ".join(names))
+            page = input("Nom de la page à modifier : ").strip()
+        if page in names:
+            return page, False
+        choice = missing_choice("Page", page)
+        if choice == "a":
+            raise ValueError("Préparation annulée")
+        if choice == "n":
+            if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,13}", page):
+                raise ValueError("Nom de page Nextion invalide")
+            return page, True
+        page = None
+
+
+def prepare_creation(model, hmi, page):
+    import re
+    if model is None:
+        model = input("Modèle Nextion (" + ", ".join(MODEL_SET) + ") : ").strip()
+    if model not in MODEL_SET:
+        raise ValueError("Modèle HMI inconnu")
+    version = input("Version du nouveau HMI : ").strip()
+    if not re.fullmatch(r"\d+\.\d+\.\d+", version):
+        raise ValueError("Version invalide")
+    if page is None:
+        page = input("Nom de la page à créer : ").strip()
+    if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,13}", page):
+        raise ValueError("Nom de page Nextion invalide")
+    dest = EDIT_ROOT / "new" / hmi
+    dest.mkdir(parents=True, exist_ok=False)
+    plan = {"format": 1, "hmi": hmi, "model": model, "version": version,
+            "resolution": [480, 320] if model == SMALL else [800, 480],
+            "page": page, "create_hmi": True, "create_page": True,
+            "page_index": None, "status": "CREATION_PLANNED"}
+    (dest / "origin.json").write_text(json.dumps(plan, indent=2) + "\n", encoding="utf-8")
+
+
+def prepare(model=None, *, hmi=None, page=None):
+    model, hmi, create = select_master(model, hmi)
+    if create:
+        prepare_creation(model, hmi, page)
+        return
+    official = tracking.hmi_path(ROOT, model)
+    dest = EDIT_ROOT / model
+    if dest.exists():
+        raise RuntimeError(f"Existing nxwright edit workspace: {dest}")
+    nx = legacy.nxwright_path()
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        from audit_anim_extraction import inventory, page_names
+        from extract_hmi_cached import extract
+        before = _sha(official)
+        extract(official, dest / "source", nx, str(nx),
+                EDIT_ROOT / "cache" / (model + ".json"))
+        names = page_names(dest / "source")
         page, create_page = select_page(names, page)
         report = inventory(dest / "source", selected=[names[0] if create_page else page], master=official)
         if create_page:
@@ -414,19 +470,15 @@ def select_page(names, page=None):
             report["new_page_index"] = len(names)
         if _sha(official) != before:
             raise RuntimeError("HMI modifié pendant la préparation")
-        (dest / "inventory.json").write_text(json.dumps(report, indent=2, default=str) + "\n",
-                                             encoding="utf-8")
-        metadata = {
-            "format": 1, "model": model, "hmi_sha256": before,
-            "page": page, "hmi": official.name,
-            "create_page": create_page, "page_index": len(names) if create_page else names.index(page),
-        }
-        (dest / "origin.json").write_text(json.dumps(metadata, indent=2) + "\n",
-                                          encoding="utf-8")
+        (dest / "inventory.json").write_text(json.dumps(report, indent=2, default=str) + "\n", encoding="utf-8")
+        metadata = {"format": 1, "model": model, "hmi_sha256": before,
+                    "page": page, "hmi": official.name, "create_page": create_page,
+                    "page_index": len(names) if create_page else names.index(page)}
+        (dest / "origin.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
     except BaseException:
         shutil.rmtree(dest, ignore_errors=True)
         raise
-    print(f"[NEXTION HMI] Edit this DECOMPOSITION, not the canonical source: {dest / 'source'}")
+    print(f"[NEXTION HMI] Edit this DECOMPOSITION: {dest / 'source'}")
 
 
 def apply(model: str, *, publish: bool = True) -> None:
