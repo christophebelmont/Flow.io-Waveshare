@@ -12,6 +12,7 @@ import hashlib
 import json
 from pathlib import Path
 import struct
+import zipfile
 
 CANDIDATE_DIR = Path("nextion/candidates/dual-home-7.0.0")
 ACTIVE_FILE = CANDIDATE_DIR / "ACTIVE.json"
@@ -56,7 +57,24 @@ def active_candidate_sources(root: Path, version: str) -> dict[str, Path]:
 
     directory = marker.parent
     hmi = directory / f"FlowIO_Nextion_NX8048P050_011-{version}.HMI"
-    if not hmi.is_file() or _sha256(hmi) != config["hmi_sha256"]:
+    archive = config.get("hmi_archive")
+    if archive is None:
+        hmi_sha = _sha256(hmi) if hmi.is_file() else None
+    else:
+        if archive != hmi.name + ".zip":
+            raise RuntimeError("Invalid Nextion dual-Home HMI archive name")
+        try:
+            with zipfile.ZipFile(directory / archive) as zipped:
+                if zipped.namelist() != [hmi.name]:
+                    raise ValueError("unexpected HMI archive contents")
+                with zipped.open(hmi.name) as stream:
+                    digest = hashlib.sha256()
+                    for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                        digest.update(chunk)
+                hmi_sha = digest.hexdigest()
+        except (OSError, ValueError, RuntimeError, zipfile.BadZipFile) as error:
+            raise RuntimeError("Nextion dual-Home HMI archive missing/corrupted; refusing Origin fallback") from error
+    if hmi_sha != config["hmi_sha256"]:
         raise RuntimeError("Nextion dual-Home HMI missing/corrupted; refusing Origin fallback")
 
     selected = {}

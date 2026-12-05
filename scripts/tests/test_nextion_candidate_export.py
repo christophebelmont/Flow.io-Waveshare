@@ -94,7 +94,7 @@ def isolated_simulations() -> None:
         for model in MODELS:
             shutil.copyfile(RELEASE_DIR / NAMES[model], release / NAMES[model])
         for file in CANDIDATE.iterdir():
-            if file.suffix in (".tft", ".HMI", ".json"):
+            if file.suffix in (".tft", ".HMI", ".json", ".zip"):
                 shutil.copyfile(file, candidate / file.name)
         for file in (ROOT / SMALL_CANDIDATE_DIR).iterdir():
             if file.suffix in (".tft", ".HMI", ".json"):

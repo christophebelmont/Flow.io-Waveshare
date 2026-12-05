@@ -112,3 +112,7 @@ These are still test candidates. After `git pull --ff-only`, run
 (SHA-256 and model), then **force** the TFT update because all candidates
 still carry version 7.0.0. Actual screen and PAC hardware behavior must be
 validated before any official OTA release promotion.
+
+## Candidat actif OTA de test — 2026-12-05
+
+Les TFT 5/7 du candidat [20261205](../dual-home-7.0.0-20261205/) sont actifs. Le HMI ZIP contient le HMI exact validé par SHA; le sélecteur refuse toute divergence. Aucun changement du 3,5 pouces ou des releases historiques.
