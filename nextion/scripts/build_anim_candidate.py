@@ -1244,10 +1244,14 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--origin-extracted", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--hmi", type=Path, default=MASTER, help="Selected original HMI master")
     args = parser.parse_args()
-    digest_before = hashlib.sha256(MASTER.read_bytes()).hexdigest()
+    master = args.hmi.resolve(strict=True)
+    if master.suffix.lower() != ".hmi" or not master.is_file():
+        parser.error("--hmi must identify an existing HMI file")
+    digest_before = hashlib.sha256(master.read_bytes()).hexdigest()
     stage(args.origin_extracted.resolve(), args.out.resolve())
-    if hashlib.sha256(MASTER.read_bytes()).hexdigest() != digest_before:
+    if hashlib.sha256(master.read_bytes()).hexdigest() != digest_before:
         raise AssertionError("BUG: Origin HMI was modified")
     print("[NEXTION ANIM] PASS: master HMI SHA256 unchanged")
 
