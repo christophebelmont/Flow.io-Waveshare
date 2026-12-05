@@ -60,4 +60,19 @@ Avant fabrication finale, vérifier les chemins actifs PlatformIO, Python, tests
 
 Tester les refus : fond absent/modifié/ancien, retouche statique pendant le build, extraction périmée, promotion sans validation du HMI exact. Tester également le cas nominal. Aucun échec ne doit modifier le manifeste suivi ni publier. La migration n'est déclarée terminée qu'après exécution des tests.
 
-Pour Anim, branche feature/nextion-anim-skin-20261202, les anciens PNG et AVIF ne constituent pas une approbation active. Le fond historique anim-piping-revised-preview-20261204-800x480.png (613d494) et anim-owner-approved-final-20261204.png doivent être distingués du dernier fond réellement validé ; résoudre le verrou avant fabrication. L'approbation de cette procédure ne valide aucun nouveau fond, HMI ou TFT. 
+Pour Anim, branche feature/nextion-anim-skin-20261202, les anciens PNG et AVIF ne constituent pas une approbation active. Le fond historique anim-piping-revised-preview-20261204-800x480.png (613d494) et anim-owner-approved-final-20261204.png doivent être distingués du dernier fond réellement validé ; résoudre le verrou avant fabrication. L'approbation de cette procédure ne valide aucun nouveau fond, HMI ou TFT.
+
+## Bilan de migration — chantier 1 : audit statique (2026-12-05)
+
+Base auditée : c961bbba7b91ad8619a4dfaadfb44995d3904633. Inventaire des 30 derniers commits, inspection des 82 scripts Python de nextion/scripts et des 16 workflows Nextion, recoupement des imports et références statiques. Les 15 dernières exécutions CI examinées comptent 3 succès, 9 échecs et 3 annulations ; le run 47511999615 échoue à la préparation Anim. Aucun résultat CI du commit de base n'a été constaté lors de cet audit.
+
+Constats bloquants :
+- ANIM_APPROVED_REFERENCE.json ne contient pas le verrou final_native_wallpaper attendu par validate_hmi.py ; ne pas inventer une approbation.
+- L'ancien workflow nextion-dual-home-candidate.yml reste actif ; le nouveau workflow nextion-anim-candidate.yml ne transmet pas les preuves géométriques obligatoires au validateur HMI.
+- L'inventaire actuel est spécifique à Anim page 10 et la fabrication incrémentale active ne traite que le fond.
+- Les générateurs graphiques historiques restent référencés par run_nextion.py, les workflows et des tests ; aucune suppression directe n'est sûre.
+- La conformité de la publication et du manifeste reste à démontrer par les tests.
+
+Architecture cible proposée, sans nouveau script : hmi_reference.py comme orchestrateur unique ; extract_hmi_cached.py pour l'extraction ; validate_hmi.py pour les contrôles ; build_anim_candidate.py et hmi_geometry.py pour les modifications et calibrations ; hmi_reference_preview.py pour la simulation et la comparaison ; compilation existante par modèle ; nextion_git_publish.py et refresh_nextion_manifest.py pour la publication. Adapter les dépendances avant suppression des chemins historiques. Préserver les outils de conception utiles, hors fabrication automatique.
+
+Statut : chantier 1 (audit statique) clôturé. Ce statut ne valide pas la phase 1 de fabrication elle-même ni les phases suivantes. Les dépendances dynamiques, tests unitaires, simulation complète et validation matérielle restent à vérifier pendant les chantiers suivants. Aucun HMI, TFT, PNG ou manifeste modifié par cet audit.
