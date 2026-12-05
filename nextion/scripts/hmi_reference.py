@@ -372,7 +372,22 @@ def compile_from_hmi(*, force: bool = False,
         _publish_github()
 
 
-def prepare(model: str) -> None:
+def select_master(model=None, hmi=None):
+    """Select an official master by exact filename or existing model option."""
+    masters = {m: tracking.hmi_path(ROOT, m) for m in MODEL_SET}
+    if model is None and hmi is None:
+        print("HMI disponibles : " + ", ".join(p.name for p in masters.values()))
+        hmi = input("Nom du HMI à modifier : ").strip()
+    if hmi is not None:
+        matches = [m for m, p in masters.items() if p.name == hmi]
+        if len(matches) != 1 or (model is not None and model != matches[0]):
+            raise ValueError("HMI inconnu ou incompatible avec --model")
+        model = matches[0]
+    return model
+
+
+def prepare(model: str | None = None, *, hmi=None, page=None) -> None:
+    model = select_master(model, hmi)
     if model not in MODEL_SET:
         raise ValueError(f"Invalid HMI model: {model}")
     official = tracking.hmi_path(ROOT, model)
@@ -383,9 +398,28 @@ def prepare(model: str) -> None:
     nx = legacy.nxwright_path()
     dest.parent.mkdir(parents=True, exist_ok=True)
     try:
-        _extract(nx, official, dest / "source")
+        from audit_anim_extraction import inventory
+        from extract_hmi_cached import extract
+        before = _sha(official)
+        extract(official, dest / "source", nx, str(nx),
+                EDIT_ROOT / "cache" / (model + ".json"))
+        report = inventory(dest / "source", master=official)
+        names = [p["name"] for p in report["pages"]]
+        if page is None:
+            print("Pages disponibles : " + ", ".join(names))
+            page = input("Nom de la page à modifier : ").strip()
+        if page not in names:
+            raise ValueError("Page inconnue : " + page)
+        if _sha(official) != before:
+            raise RuntimeError("HMI modifié pendant la préparation")
+        report["selected_pages"] = [page]
+        for item in report["pages"]:
+            item["selected"] = item["name"] == page
+        (dest / "inventory.json").write_text(json.dumps(report, indent=2, default=str) + "\n",
+                                             encoding="utf-8")
         metadata = {
-            "format": 1, "model": model, "hmi_sha256": _sha(official),
+            "format": 1, "model": model, "hmi_sha256": before,
+            "page": page, "hmi": official.name,
         }
         (dest / "origin.json").write_text(json.dumps(metadata, indent=2) + "\n",
                                           encoding="utf-8")
@@ -418,19 +452,23 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("compile", "force", "prepare", "apply"))
     parser.add_argument("--model", choices=MODEL_SET)
+    parser.add_argument("--hmi", help="Nom exact du HMI maître")
+    parser.add_argument("--page", help="Nom exact de la page à modifier")
     parser.add_argument("--no-publish", action="store_true",
                         help="Validate and update local artifacts without committing or pushing")
     args = parser.parse_args()
     if args.action in ("prepare", "apply"):
-        if not args.model:
-            parser.error("--model is required for prepare/apply")
+        if args.action == "apply" and not args.model:
+            parser.error("--model is required for apply")
+        if args.action == "apply" and (args.hmi or args.page):
+            parser.error("--hmi and --page are only supported with prepare")
         if args.action == "prepare":
             if args.no_publish:
                 parser.error("prepare never publishes; --no-publish is unnecessary")
-            prepare(args.model)
+            prepare(args.model, hmi=args.hmi, page=args.page)
         else:
             apply(args.model, publish=not args.no_publish)
-    elif args.model:
+    elif args.model or args.hmi or args.page:
         parser.error("--model is only supported with prepare/apply")
     else:
         compile_from_hmi(force=args.action == "force", publish=not args.no_publish)
