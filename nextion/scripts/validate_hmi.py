@@ -5,9 +5,12 @@ import json
 from pathlib import Path
 from PIL import Image, ImageChops
 
+from hmi_geometry import validate_rect, validate_touch, validate_frame_geometry, gauge_angle, needle_tip
+import math
+
 ROOT = Path(__file__).resolve().parents[2]
 
-def validate(root, extracted=None):
+def validate(root, extracted=None, layout=None):
     checks = {}
     def check(name, fn):
         try:
@@ -40,6 +43,46 @@ def validate(root, extracted=None):
         check("extracted_wallpaper", compare)
     else:
         checks["extracted_wallpaper"] = {"status": "SKIP"}
+    if layout is not None:
+        def load():
+            data = json.loads(Path(layout).read_text(encoding="utf-8"))
+            require(data["width"] == 800 and data["height"] == 480, "Wrong layout dimensions")
+            lock = json.loads((root / "nextion/skins/ANIM_APPROVED_REFERENCE.json").read_text(encoding="utf-8"))["final_native_wallpaper"]
+            require(data["wallpaper_sha256"] == lock["sha256"], "Layout belongs to another wallpaper")
+            return data
+        def components():
+            items = load()["components"]
+            require(bool(items), "No components")
+            names = set()
+            for item in items:
+                require(item["name"] not in names, "Duplicate component")
+                names.add(item["name"])
+                validate_rect(item["rect"], 800, 480)
+        def touches():
+            items = load()["touch_zones"]
+            require(bool(items), "No touch zones")
+            for item in items:
+                validate_touch(item["button"], item["touch"], 800, 480)
+        def animations():
+            items = load()["animations"]
+            require(bool(items), "No animations")
+            for item in items:
+                validate_frame_geometry(item["frames"])
+        def gauges():
+            items = load()["gauges"]
+            require(len(items) == 3 and {g["name"] for g in items} == {"ph", "orp", "pressure"}, "Expected three gauges")
+            for g in items:
+                lo, hi = g["minimum"], g["maximum"]
+                samples = g["samples"]
+                require(len(samples) == 5, "Expected five measured needle positions")
+                for i, sample in enumerate(samples):
+                    value = lo + (hi-lo)*i/4
+                    require(math.isclose(sample["value"], value), "Wrong sample value")
+                    angle = gauge_angle(value, lo, hi, g["start_angle"], g["sweep"])
+                    tip = needle_tip(g["center"], g["radius"], angle)
+                    require(math.dist(tip, sample["tip"]) <= 1, f"Needle mismatch: {g['name']} at {value}")
+        for name, fn in (("layout_binding", load), ("layout_components", components), ("layout_touch_zones", touches), ("layout_animations", animations), ("layout_gauges", gauges)):
+            check(name, fn)
     for name in ("components", "touch_zones", "animations", "gauges", "hmi_roundtrip", "tft_models", "ota_promotion"):
         checks[name] = {"status": "SKIP", "detail": "Not implemented in this validator"}
     return checks
@@ -48,10 +91,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--extracted", type=Path)
+    parser.add_argument("--layout", type=Path)
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--require-complete", action="store_true")
     args = parser.parse_args()
-    checks = validate(args.root, args.extracted)
+    checks = validate(args.root, args.extracted, args.layout)
     if args.json:
         print(json.dumps(checks, indent=2))
     else:
