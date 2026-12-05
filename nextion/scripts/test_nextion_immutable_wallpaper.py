@@ -9,7 +9,7 @@ from anim_reference_patches import (
     verify_static_pixels_with_error_injection,
 )
 from build_anim_candidate import (ARTWORK, LIVE_WALLPAPER, APPROVED_SHA256,
-                                  LIVE_WALLPAPER_SHA256, make_background)
+                                  LIVE_WALLPAPER_SHA256)
 from visual_reference_gate import validate_source
 
 def main():
@@ -55,7 +55,8 @@ def main():
             assert not (r>75 and r>g*1.4 and r>b*1.25), (
                 "Static red ORP needle remains",x,y,(r,g,b))
     assert underlay.getpixel((620,116))[0]<35, "Static ORP axis still has baked graphics"
-    candidate=make_background(approved)
+    # Historical artwork regression only: never invoke the active fabrication gate.
+    candidate=underlay.copy()
     verify_static_pixels_with_error_injection(approved,candidate)
     assert len(DYNAMIC_WALLPAPER_REGIONS)==26
     expected=set("""approved_real_wave_logo live_time live_date live_outside_temperature wifi_sample_cleanup

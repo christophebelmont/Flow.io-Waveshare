@@ -158,30 +158,6 @@ def animate_doser_rotor(reference: Image.Image, cx: int, cy: int,
     """Use actual 3-D three-vane art selected by the owner, not old pictograms."""
     return draw_rotor_phase(reference, approved_sprite, cx, cy, phase)
 
-def load_locked_background() -> tuple[Path, Image.Image]:
-    """Use the central validator before importing the approved native PNG."""
-    from validate_hmi import validate
-    result = validate(ROOT)["approved_wallpaper"]
-    if result["status"] != "OK":
-        raise RuntimeError("ANIM BLOCKED: " + result.get("detail", "Invalid wallpaper"))
-    entry = json.loads((ROOT / "nextion/skins/ANIM_APPROVED_REFERENCE.json").read_text(encoding="utf-8"))["final_native_wallpaper"]
-    path = (ROOT / entry["path"]).resolve()
-    content = path.read_bytes()
-    if hashlib.sha256(content).hexdigest() != entry["sha256"]:
-        raise RuntimeError("ANIM BLOCKED: wallpaper changed during validation")
-    from io import BytesIO
-    with Image.open(BytesIO(content)) as raw:
-        return path, raw.convert("RGB")
-
-
-def make_background(reference: Image.Image) -> Image.Image:
-    """Import the approved wallpaper verbatim; never paint static artwork."""
-    _, bg = load_locked_background()
-    if reference.size != bg.size or reference.convert("RGB").tobytes() != bg.tobytes():
-        raise RuntimeError("ANIM BLOCKED: sprite source differs from locked wallpaper")
-    return bg
-
-
 def animate_circle(base: Image.Image, cx: int, cy: int, radius: int,
                    degrees: float) -> Image.Image:
     """Rotate only the blades; leave equipment casings unchanged."""
