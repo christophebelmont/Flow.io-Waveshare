@@ -42,8 +42,16 @@ def audit(source):
         "unverified": ["numeric picture references", "runtime touch behavior", "animation pivots", "needle calibration"]
     }
 
+def page_names(source):
+    """Read only the page registry before asking for the target."""
+    pages = tomllib.loads((Path(source) / "app.toml").read_text(encoding="utf-8"))["pages"]
+    if not pages or len(set(pages)) != len(pages):
+        raise ValueError("Invalid page inventory")
+    return pages
+
+
 def inventory(source, selected=None, master=None):
-    """Inventory all extracted pages; selection never changes the source."""
+    """Detail selected pages and direct page dependencies only."""
     source = Path(source)
     app = tomllib.loads((source / "app.toml").read_text(encoding="utf-8"))
     pages = app["pages"]
@@ -53,7 +61,13 @@ def inventory(source, selected=None, master=None):
     if not set(selected).issubset(pages):
         raise ValueError("Unknown selected page")
     result = []
+    pending = set(selected)
+    for name in selected:
+        code = (source / "pages" / (name + ".nx")).read_text(encoding="utf-8")
+        pending.update(p for p in pages if re.search(r"(?<!\w)" + re.escape(p) + r"(?!\w)", code))
     for index, name in enumerate(pages):
+        if name not in pending:
+            continue
         page = source / "pages" / (name + ".page.toml")
         events = source / "pages" / (name + ".nx")
         raw = page.read_text(encoding="utf-8")
@@ -86,9 +100,9 @@ def inventory(source, selected=None, master=None):
             "master": str(master) if master else None,
             "master_sha256": hashlib.sha256(Path(master).read_bytes()).hexdigest() if master else None,
             "pictures": app.get("pictures", []), "fonts": app.get("fonts", []),
-            "pages": result, "selected_pages": selected,
+            "pages": result, "page_names": pages, "selected_pages": selected,
             "status": "INVENTORY_ONLY",
-            "unverified": ["dynamic dependencies", "numeric resource references",
+            "unverified": ["transitive and dynamic dependencies", "numeric resource references",
                            "master/extraction correspondence (verified by extraction pipeline)",
                            "runtime behavior"]}
 

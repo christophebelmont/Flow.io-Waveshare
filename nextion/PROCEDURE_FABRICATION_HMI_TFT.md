@@ -4,7 +4,12 @@ Procédure unique approuvée le 5 décembre 2026. Remplace les versions précéd
 
 ## 1. Préparation et extraction
 
-Demander le nom du fichier HMI à modifier, sauf s'il est déjà communiqué. Localiser le HMI maître et identifier sa version, son modèle et sa résolution. Préserver l'original et son SHA-256. Extraire d'abord avec NXWright (ou réutiliser un cache vérifié par SHA, version/configuration de l'outil et inventaire complet). Inventorier pages, composants, géométrie, événements, zones tactiles, timers, variables, scripts, macros, polices, images et dépendances globales. Identifier avec l'utilisateur les pages à modifier, sauf si elles sont déjà connues. Ne rien modifier pendant cette phase. Réconcilier toute modification faite dans Nextion Editor. Une extraction historique ne remplace jamais le maître. Pour une création, partir d'un projet Nextion natif autorisé.
+1. Demander le nom du HMI à modifier uniquement si inconnu. Vérifier son existence.
+2. Extraire le HMI avec NXWright ou réutiliser son cache vérifié. Préserver le maître et son SHA-256 ; identifier automatiquement modèle, version et résolution.
+3. Lire la liste des pages du HMI extrait et demander le nom de la page à modifier uniquement si inconnu. Vérifier son existence.
+4. Analyser en détail uniquement la page demandée et ses dépendances utiles : composants, géométrie, événements, zones tactiles, timers, variables, scripts, polices et images.
+
+Aucune modification du maître ni confirmation intermédiaire. Toute modification dans Nextion Editor invalide le cache correspondant. Une extraction historique ne remplace jamais le maître. Les dépendances dynamiques non résolues restent à contrôler lors de la validation.
 
 ## 2. Choix et validation du fond graphique
 

@@ -391,6 +391,8 @@ def prepare(model: str | None = None, *, hmi=None, page=None) -> None:
     if model not in MODEL_SET:
         raise ValueError(f"Invalid HMI model: {model}")
     official = tracking.hmi_path(ROOT, model)
+    if not official.is_file():
+        raise FileNotFoundError(official)
     dest = EDIT_ROOT / model
     if dest.exists():
         raise RuntimeError(f"Existing nxwright edit workspace: {dest}. "
@@ -398,23 +400,20 @@ def prepare(model: str | None = None, *, hmi=None, page=None) -> None:
     nx = legacy.nxwright_path()
     dest.parent.mkdir(parents=True, exist_ok=True)
     try:
-        from audit_anim_extraction import inventory
+        from audit_anim_extraction import inventory, page_names
         from extract_hmi_cached import extract
         before = _sha(official)
         extract(official, dest / "source", nx, str(nx),
                 EDIT_ROOT / "cache" / (model + ".json"))
-        report = inventory(dest / "source", master=official)
-        names = [p["name"] for p in report["pages"]]
+        names = page_names(dest / "source")
         if page is None:
             print("Pages disponibles : " + ", ".join(names))
             page = input("Nom de la page à modifier : ").strip()
         if page not in names:
             raise ValueError("Page inconnue : " + page)
+        report = inventory(dest / "source", selected=[page], master=official)
         if _sha(official) != before:
             raise RuntimeError("HMI modifié pendant la préparation")
-        report["selected_pages"] = [page]
-        for item in report["pages"]:
-            item["selected"] = item["name"] == page
         (dest / "inventory.json").write_text(json.dumps(report, indent=2, default=str) + "\n",
                                              encoding="utf-8")
         metadata = {
