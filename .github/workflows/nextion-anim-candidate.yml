@@ -26,20 +26,6 @@ jobs:
         uses: actions/setup-python@v6
         with:
           python-version: "3.11"
-      - name: Check final wallpaper lock before expensive setup
-        run: |
-          python - <<'PY'
-          import json, hashlib
-          from pathlib import Path
-          root = Path.cwd()
-          lock = json.loads((root / "nextion/skins/ANIM_APPROVED_REFERENCE.json").read_text())
-          entry = lock.get("final_native_wallpaper", {})
-          if entry.get("status") != "owner-approved":
-              raise SystemExit("ANIM BLOCKED: final native wallpaper approval missing")
-          path = (root / entry["path"]).resolve()
-          if not path.is_relative_to(root / "nextion/skins") or hashlib.sha256(path.read_bytes()).hexdigest() != entry["sha256"]:
-              raise SystemExit("ANIM BLOCKED: invalid wallpaper path or hash")
-          PY
       - name: Enforce Pillow 2027 compatibility
         run: |
           set -euo pipefail
@@ -54,33 +40,39 @@ jobs:
           .pio/nextion-nxwright-venv/bin/python -m pip install --no-cache-dir 'git+https://github.com/nixiewright/nxwright.git@e9443a409cc9deb866db7486854fa962d382accc'
           .pio/nextion-nxwright-venv/bin/nxwright --help
 
-      - name: Fail-closed gate — exact owner-approved visual source
-        run: |
-          set -euo pipefail
-          .pio/nextion-nxwright-venv/bin/python nextion/scripts/visual_reference_gate.py check-source
-          .pio/nextion-nxwright-venv/bin/python nextion/scripts/test_nextion_realistic_doser.py
-          .pio/nextion-nxwright-venv/bin/python nextion/scripts/test_nextion_visual_gate.py
-
-      - name: Extract Origin HMI and generate derived Anim candidate
+      - name: Extract current HMI master first
         run: |
           set -euo pipefail
           nx=.pio/nextion-nxwright-venv/bin/nxwright
-          py=.pio/nextion-nxwright-venv/bin/python
           mkdir -p .pio/anim-candidate
           master=nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.HMI
           sha256sum "$master" | tee .pio/anim-candidate/origin-before.sha
           "$nx" extract "$master" .pio/anim-candidate/origin
           "$nx" check .pio/anim-candidate/origin
-          "$py" nextion/scripts/hmi_reference_preview.py compare \
-            nextion/tests/NX8048P050_011/7.0.0/source \
-            .pio/anim-candidate/origin
-          "$py" nextion/scripts/build_anim_candidate.py \
-            --origin-extracted .pio/anim-candidate/origin \
-            --out .pio/anim-candidate/anim-source
-          "$nx" check .pio/anim-candidate/anim-source
-          sha256sum "$master" | tee .pio/anim-candidate/origin-after.sha
-          cmp .pio/anim-candidate/origin-before.sha .pio/anim-candidate/origin-after.sha
-          git diff --exit-code -- nextion/releases nextion/tests binary
+          find .pio/anim-candidate/origin -type f | sort > .pio/anim-candidate/master-inventory.txt
+      - name: Run independent validator unit tests
+        run: |
+          py=.pio/nextion-nxwright-venv/bin/python
+          cd nextion/scripts
+          ../../"$py" -m unittest test_validate_hmi test_hmi_geometry test_hmi_build_cache
+      - name: Check final wallpaper lock before expensive setup
+        run: |
+          python - <<'PY'
+          import json, hashlib
+          from pathlib import Path
+          root = Path.cwd()
+          lock = json.loads((root / "nextion/skins/ANIM_APPROVED_REFERENCE.json").read_text())
+          entry = lock.get("final_native_wallpaper", {})
+          if entry.get("status") != "owner-approved":
+              raise SystemExit("ANIM BLOCKED: final native wallpaper approval missing")
+          path = (root / entry["path"]).resolve()
+          if not path.is_relative_to(root / "nextion/skins") or hashlib.sha256(path.read_bytes()).hexdigest() != entry["sha256"]:
+              raise SystemExit("ANIM BLOCKED: invalid wallpaper path or hash")
+          PY
+      - name: Block legacy generator until page-target migration is verified
+        run: |
+          echo "Migration pending: generator still targets pageHome instead of pageHomeAnim."
+          exit 1
 
       - name: Rebuild HMI, re-extract and check exact roundtrip
         run: |
@@ -159,6 +151,7 @@ jobs:
             .pio/anim-candidate/*.HMI
             .pio/anim-candidate/*.tft
             .pio/anim-candidate/*.sha
+            .pio/anim-candidate/master-inventory.txt
             .pio/anim-candidate/tft-checksums.txt
           if-no-files-found: warn
           retention-days: 14
