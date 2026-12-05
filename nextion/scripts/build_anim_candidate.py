@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import colorsys
 import hashlib
+import json
 import math
 from pathlib import Path
 from random import Random
@@ -213,32 +214,30 @@ def move_approved_thermometer(background: Image.Image,
     background.paste(crop,(source_box[0],source_box[1]+dy),mask)
 
 
+def load_locked_background() -> tuple[Path, Image.Image]:
+    """Fail closed until the final native wallpaper is explicitly approved."""
+    lock = json.loads((ROOT / "nextion/skins/ANIM_APPROVED_REFERENCE.json").read_text(encoding="utf-8"))
+    entry = lock.get("final_native_wallpaper", {})
+    if entry.get("status") != "owner-approved":
+        raise RuntimeError("ANIM BLOCKED: final native wallpaper has not been explicitly approved")
+    if (entry.get("page"), entry.get("width"), entry.get("height")) != ("pageHomeAnim", 800, 480):
+        raise RuntimeError("ANIM BLOCKED: wrong wallpaper page or geometry")
+    path = (ROOT / entry["path"]).resolve()
+    if not path.is_relative_to(ROOT / "nextion/skins") or path.suffix.lower() != ".png":
+        raise RuntimeError("ANIM BLOCKED: invalid native wallpaper path")
+    if hashlib.sha256(path.read_bytes()).hexdigest() != entry["sha256"]:
+        raise RuntimeError("ANIM BLOCKED: wallpaper SHA-256 mismatch")
+    with Image.open(path) as raw:
+        if raw.format != "PNG" or raw.size != OUT:
+            raise RuntimeError("ANIM BLOCKED: wallpaper must be native 800x480 PNG")
+        return path, raw.convert("RGB")
+
+
 def make_background(reference: Image.Image) -> Image.Image:
-    """Stage exact approved 800x480 artwork; no Python redraw of the full scene."""
-    if reference.size != OUT:
-        raise ValueError(f"Expected owner-approved 800x480 PNG; got {reference.size}")
-    actual = hashlib.sha256(ARTWORK.read_bytes()).hexdigest()
-    if actual != APPROVED_SHA256:
-        raise AssertionError(f"Wrong approved source artwork: {actual}")
-    if not LIVE_WALLPAPER.is_file():
-        raise FileNotFoundError(f"Missing approved local live-data underlay: {LIVE_WALLPAPER}")
-    actual = hashlib.sha256(LIVE_WALLPAPER.read_bytes()).hexdigest()
-    if actual != LIVE_WALLPAPER_SHA256:
-        raise AssertionError(f"Live-data underlay differs from approved bounded edit: {actual}")
-    with Image.open(LIVE_WALLPAPER) as raw:
-        if raw.size != OUT:
-            raise AssertionError(f"Underlay changed screen geometry: {raw.size}")
-        bg = raw.convert("RGB")
-    assert_stationary_artwork_preserved(reference.convert("RGB"), bg)
-    # Validated 90-degree elbow: one of two sprites follows confirmed bit12.
-    bg.paste(load_approved_valve_states()[0], (VALVE_X, VALVE_Y))
-    # The approved same 40px OFF state is part of the native background;
-    # rendering this in four bounded locations avoids page-load flashes.
-    icons = load_shared_power_icons(POWER_ARTWORK)
-    for name,x,y,_bit in POWER_SWITCHES:
-        bg.paste(shared_power_switch_tile(reference,name,x,y,False,icons),
-                 (x,y))
-    assert_stationary_artwork_preserved(reference.convert("RGB"), bg)
+    """Import the approved wallpaper verbatim; never paint static artwork."""
+    _, bg = load_locked_background()
+    if reference.size != bg.size or reference.convert("RGB").tobytes() != bg.tobytes():
+        raise RuntimeError("ANIM BLOCKED: sprite source differs from locked wallpaper")
     return bg
 
 
@@ -1187,17 +1186,14 @@ def stage(origin_source: Path, dest: Path) -> None:
     app = tomllib.loads((origin_source / "app.toml").read_text(encoding="utf-8"))
     if app.get("screen") != "NX8048P050" or "pageHome" not in app.get("pages", []):
         raise RuntimeError("This Anim candidate requires the actual Origin 5/7-inch HMI")
-    if not ARTWORK.is_file():
-        raise FileNotFoundError(f"approved 800x480 artwork missing: {ARTWORK}")
-    atlas = Image.open(ARTWORK).convert("RGB")
-    if atlas.size != OUT:
-        raise RuntimeError(f"Anim artwork size must be 800x480: {atlas.size}")
+    locked_path, atlas = load_locked_background()
+    print(f"[NEXTION ANIM] Locked native wallpaper: {locked_path}")
     # No tracked release file is written; this folder is disposable.
     shutil.copytree(origin_source, dest)
     append_anim_date_font(dest)
     bg_id, anim_id = append_picture(dest / "app.toml")
     wallpaper = make_background(atlas)
-    wallpaper.save(dest / "pictures" / (bg_id + ".png"))
+    shutil.copyfile(locked_path, dest / "pictures" / (bg_id + ".png"))
     with Image.open(dest / "pictures/picture-0014.png") as original_wifi:
         make_atlas(atlas, wallpaper, original_wifi).save(
             dest / "pictures" / (anim_id + ".png"))
