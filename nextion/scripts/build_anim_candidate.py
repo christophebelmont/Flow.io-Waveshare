@@ -1200,23 +1200,36 @@ def stage(origin_source: Path, dest: Path) -> None:
     pictures = app["pictures"]
     if old_id not in pictures:
         raise RuntimeError("Anim background is not registered")
-    number = max(int(p.split("-")[-1]) for p in pictures) + 1
-    new_id = f"picture-{number:04}"
-    if (origin_source / "pictures" / (new_id + ".png")).exists():
-        raise RuntimeError("Picture ID collision")
+    approved_bytes = locked_path.read_bytes()
+    # Prefer the currently referenced picture; otherwise reuse an exact registered asset.
+    candidates = [old_id] + [p for p in pictures if p != old_id]
+    new_id = next((p for p in candidates
+                   if (origin_source / "pictures" / (p + ".png")).is_file()
+                   and (origin_source / "pictures" / (p + ".png")).read_bytes() == approved_bytes), None)
+    if new_id == old_id:
+        shutil.copytree(origin_source, dest)
+        print("[NEXTION ANIM] Unchanged wallpaper: no resource or page modification")
+        return
     app_text = (origin_source / "app.toml").read_text(encoding="utf-8")
-    pattern = r"(?ms)^pictures = \[(.*?)^\]"
-    listing = re.search(pattern, app_text)
-    if not listing:
-        raise RuntimeError("Missing picture inventory")
-    updated = app_text[:listing.start()] + "pictures = [" + listing.group(1).rstrip() + f'\n    "{new_id}",\n]' + app_text[listing.end():]
-    if tomllib.loads(updated)["pictures"] != pictures + [new_id]:
-        raise RuntimeError("Unexpected picture inventory change")
+    updated = app_text
+    add_picture = new_id is None
+    if add_picture:
+        number = max(int(p.split("-")[-1]) for p in pictures) + 1
+        new_id = f"picture-{number:04}"
+        if (origin_source / "pictures" / (new_id + ".png")).exists():
+            raise RuntimeError("Picture ID collision")
+        listing = re.search(r"(?ms)^pictures = \[(.*?)^\]", app_text)
+        if not listing:
+            raise RuntimeError("Missing picture inventory")
+        updated = app_text[:listing.start()] + "pictures = [" + listing.group(1).rstrip() + f'\n    "{new_id}",\n]' + app_text[listing.end():]
+        if tomllib.loads(updated)["pictures"] != pictures + [new_id]:
+            raise RuntimeError("Unexpected picture inventory change")
     shutil.copytree(origin_source, dest)
-    (dest / "app.toml").write_text(updated, encoding="utf-8")
+    if add_picture:
+        (dest / "app.toml").write_text(updated, encoding="utf-8")
+        shutil.copyfile(locked_path, dest / "pictures" / (new_id + ".png"))
     new_header = header[:match.start()] + f'pic = "{new_id}"' + header[match.end():]
     (dest / "pages/pageHomeAnim.page.toml").write_text(new_header + "".join("\n" + chunk for chunk in chunks), encoding="utf-8")
-    shutil.copyfile(locked_path, dest / "pictures" / (new_id + ".png"))
     # Existing sprite/event references remain untouched: this is a wallpaper-only stage.
     allowed = {"app.toml", "pages/pageHomeAnim.page.toml"}
     for original in origin_source.rglob("*"):
