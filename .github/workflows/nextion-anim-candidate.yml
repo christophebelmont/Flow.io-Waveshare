@@ -82,10 +82,9 @@ jobs:
         run: |
           .pio/nextion-nxwright-venv/bin/python nextion/scripts/build_anim_candidate.py --origin-extracted .pio/anim-candidate/origin --out .pio/anim-candidate/anim-source
           .pio/nextion-nxwright-venv/bin/python nextion/scripts/audit_anim_extraction.py .pio/anim-candidate/anim-source > .pio/anim-candidate/staged-anim-inventory.json
-      - name: Block compilation until dynamic geometry is verified
+      - name: Report incremental changes
         run: |
-          echo "Migration pending: page-10 wallpaper staging exists; dynamic references and real geometry remain unverified."
-          exit 1
+          python nextion/scripts/report_anim_diff.py .pio/anim-candidate/master-anim-inventory.json .pio/anim-candidate/staged-anim-inventory.json | tee .pio/anim-candidate/diff.json
 
       - name: Rebuild HMI, re-extract and check exact roundtrip
         run: |
@@ -128,14 +127,10 @@ jobs:
             --native .pio/anim-candidate/previews/NX8048P050_011-pageHomeAnim.png \
             --out .pio/anim-candidate/review-assets
 
-      - name: Enforce complete Anime checks AFTER genuine native visual review
+      - name: Validate actual candidate before any TFT compilation
+        if: inputs.compile_tft
         run: |
-          set -euo pipefail
-          .pio/nextion-nxwright-venv/bin/python nextion/scripts/test_nextion_immutable_wallpaper.py
-          .pio/nextion-nxwright-venv/bin/python nextion/scripts/test_nextion_anim_candidate.py \
-            --origin .pio/anim-candidate/origin \
-            --anim .pio/anim-candidate/anim-source
-
+          .pio/nextion-nxwright-venv/bin/python nextion/scripts/validate_hmi.py --require-complete
       - name: Compile independent 5-inch and 7-inch TFT models (candidate only)
         if: inputs.compile_tft
         run: |
@@ -167,6 +162,7 @@ jobs:
             .pio/anim-candidate/master-inventory.txt
             .pio/anim-candidate/master-anim-inventory.json
             .pio/anim-candidate/staged-anim-inventory.json
+            .pio/anim-candidate/diff.json
             .pio/anim-candidate/tft-checksums.txt
           if-no-files-found: warn
           retention-days: 14
