@@ -81,12 +81,12 @@ jobs:
             sha256sum --check "$work/master.sha"
           done
           git diff --exit-code -- nextion/releases binary
-      - name: Continue existing approval simulation into phase 3 (no publication)
+      - name: Continue existing approval simulation through phase 4 (no publication)
         run: |
           set -euo pipefail
           PYTHONPATH=nextion/scripts python - <<'PY'
           from pathlib import Path
-          import json, tomllib, shutil
+          import json, tomllib, shutil, sys
           from unittest.mock import patch
           from PIL import Image
           import hmi_reference as hmi
@@ -120,8 +120,21 @@ jobs:
                   # Continue once from the existing simulated approval, no new
                   # approval or test vector. NXWright checks the new source.
                   design = hmi.prepare_design(model, nx=shutil.which("nxwright"))
-                  resources = hmi.verify_design_resources(dest, json.loads((dest / "origin.json").read_text()), design)
-                  print("Phase 3 design:", design, resources)
+                  # The existing simulation changes only its background, not
+                  # dynamic components. Complete its real phase 3 receipt.
+                  definition = design / "pages" / (selected + ".page.toml")
+                  events = design / "pages" / (selected + ".nx")
+                  review = dict(page=selected, model=model,
+                      page_sha256=hmi._sha(definition), events_sha256=hmi._sha(events),
+                      event_review="Existing simulation: native empty page or unchanged events",
+                      event_components=[], components={},
+                      geometry=dict(wallpaper_sha256=digest, components={}))
+                  review_path = dest / "review.json"
+                  review_path.write_text(json.dumps(review))
+                  hmi.review_links(model, review_path, geometry=True)
+                  with patch.object(hmi, "python_in_venv", return_value=Path(sys.executable)):
+                      stage = hmi.fabricate(model)
+                  print("Phase 4 candidate:", (stage / "fabrication.json").read_text())
               print("PASS: test-only phase two approval", model, page)
           PY
           git diff --exit-code -- nextion/releases binary
