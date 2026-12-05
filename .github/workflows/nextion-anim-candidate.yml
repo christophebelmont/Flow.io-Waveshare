@@ -95,13 +95,21 @@ jobs:
               source = dest / "second"
               pages = tomllib.loads((source / "app.toml").read_text())["pages"]
               page = "pageHomeAnim" if "pageHomeAnim" in pages else "testNewPage"
-              (dest / "origin.json").write_text(json.dumps(dict(model=model, page=page, create_page=page not in pages)))
-              (dest / "inventory.json").write_text(json.dumps(dict(resolution=size)))
+              from audit_anim_extraction import inventory
+              from unittest.mock import patch
+              with patch("builtins.input", side_effect=["n"] if page not in pages else AssertionError("Unexpected question")):
+                  selected, create = hmi.select_page(pages, page)
+              report = inventory(source, selected=[pages[0] if create else selected])
+              (dest / "origin.json").write_text(json.dumps(dict(model=model, page=selected, create_page=create)))
+              (dest / "inventory.json").write_text(json.dumps(report))
               candidate = dest / "test-only.png"
               Image.new("RGB", size, "navy").save(candidate)
               import hashlib
               digest = hashlib.sha256(candidate.read_bytes()).hexdigest()
-              with patch.object(hmi, "EDIT_ROOT", root):
+              with patch.object(hmi, "EDIT_ROOT", root), patch("builtins.input", side_effect=AssertionError("Phase 2 repeated a known question")):
+                  if not create:
+                      import shutil
+                      shutil.copytree(source, dest / "source")
                   hmi.prepare_wallpaper(model, png=candidate, approved_sha=digest)
                   png, lock = read_wallpaper_lock(dest / "wallpaper.json")
                   assert png.read_bytes() == candidate.read_bytes()
