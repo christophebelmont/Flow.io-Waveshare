@@ -102,7 +102,36 @@ def _check_link_evidence(root, target, evidence):
         raise ValueError(f"No implementation evidence for {target}")
 
 
-def validate_component_links(root, workspace, source, review):
+# Conservative dependency boundary: geometry-only changes can reuse a
+# contract; changes to native event code or firmware sources require review.
+def contract_context(root, source):
+    root, source = Path(root), Path(source)
+    files = []
+    for folder in ("src", "include", "shared", "lib",
+                   "NextionRemoteDisplay/src", "NextionRemoteDisplay/include",
+                   "NextionRemoteDisplay/lib"):
+        files.extend(p for p in (root / folder).rglob("*") if p.is_file())
+    files.extend(p for p in (root / "platformio.ini", root / "NextionRemoteDisplay/platformio.ini") if p.is_file())
+    native = sorted(p for p in (source / "pages").glob("*.nx") if p.is_file())
+    if (source / "program.nx").is_file():
+        native.append(source / "program.nx")
+    import tomllib
+    app = tomllib.loads((source / "app.toml").read_text(encoding="utf-8"))
+    data = {
+        "firmware": {p.relative_to(root).as_posix(): _digest(p) for p in sorted(set(files))},
+        "native_events": {p.relative_to(source).as_posix(): _digest(p) for p in native},
+        "page_order": app["pages"],
+        "globals": {p.name: _digest(p) for p in (source / "pages").glob("globals.page.toml")},
+    }
+    return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
+
+
+def contract_signature(component, context):
+    semantic = {k: v for k, v in component.items() if k not in ("x", "y", "w", "h")}
+    return hashlib.sha256(json.dumps([context, semantic], sort_keys=True).encode()).hexdigest()
+
+
+def validate_component_links(root, workspace, source, review, *, registry=None, clean_unused=False):
     """Phase 3.3: enforce review coverage and freshness, never infer C++ semantics.
 
     The designer inspects real implementation and records evidence for each
@@ -148,9 +177,23 @@ def validate_component_links(root, workspace, source, review):
         if not isinstance(event_components, list) or not set(event_components) <= current.keys():
             raise ValueError("Invalid event component inventory")
         changed.update(event_components)
-    entries = review["components"]
-    if not isinstance(entries, dict) or set(entries) != changed:
+    supplied = review["components"]
+    if not isinstance(supplied, dict) or not set(supplied) <= changed:
         raise ValueError(f"Review must cover exactly changed components: {sorted(changed)}")
+    entries = dict(supplied)
+    reused = []
+    if registry is not None:
+        if registry.get("schema") != 1 or registry.get("model") != model or registry.get("page") != page:
+            raise ValueError("Contract registry belongs to another page or model")
+        saved = dict(registry["components"])
+        context = contract_context(root, source)
+        for name in sorted(changed - entries.keys()):
+            record = saved.get(name)
+            if record and record["signature"] == contract_signature(current[name], context):
+                entries[name] = record["contract"]
+                reused.append(name)
+    if set(entries) != changed:
+        raise ValueError(f"Review must cover exactly changed components: {sorted(changed - entries.keys())} require review")
 
     gaps = []
     for name, entry in entries.items():
@@ -175,10 +218,21 @@ def validate_component_links(root, workspace, source, review):
                                  "target": target, "proposal": _required_text(result, "proposal")})
                 elif result["status"] != "verified":
                     raise ValueError(f"Unverified access: {name}/{direction}/{target}")
-    return {"page": page, "model": model, "wallpaper_sha256": lock["sha256"],
-            "reviewed_components": sorted(changed), "missing": gaps,
-            "status": "PROPOSALS_REQUIRED" if gaps else "SOURCE_REVIEW_COMPLETE",
-            "runtime_tested": False}
+    result = {"page": page, "model": model, "wallpaper_sha256": lock["sha256"],
+              "reviewed_components": sorted(changed), "reused_contracts": reused,
+              "missing": gaps, "status": "PROPOSALS_REQUIRED" if gaps else "SOURCE_REVIEW_COMPLETE",
+              "runtime_tested": False}
+    if registry is not None and not gaps:
+        for name, entry in entries.items():
+            saved[name] = {"signature": contract_signature(current[name], context), "contract": entry}
+        unused = sorted(set(saved) - current.keys())
+        result["unused_contracts"] = unused
+        result["removed_contracts"] = unused if clean_unused else []
+        if clean_unused:
+            for name in unused:
+                del saved[name]
+        result["contract_registry"] = dict(schema=1, model=model, page=page, components=saved)
+    return result
 
 
 def validate_design_geometry(source, review, link_report):

@@ -440,6 +440,17 @@ def prepare_release(stages, base_manifest, destination):
         shutil.copytree(folder / "previews", release / f"{stem}.previews")
         for evidence in ("fabrication.json", "ota-review.json"):
             shutil.copy2(folder / evidence, release / f"{stem}.{evidence}")
+        receipt = json.loads((folder / "fabrication.json").read_text(encoding="utf-8"))
+        if receipt.get("contract_registry_sha256"):
+            registry = folder / "component-contracts.json"
+            if not registry.is_file() or _sha(registry) != receipt["contract_registry_sha256"]:
+                raise PublicationError("Registre des contrats modifié après fabrication")
+            data = json.loads(registry.read_text(encoding="utf-8"))
+            if (data.get("schema"), data.get("model"), data.get("page")) != (1, model, receipt["page"]):
+                raise PublicationError("Registre des contrats hors périmètre")
+            target = destination / "nextion/component-contracts" / model / (receipt["page"] + ".json")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(registry, target)
     for entry in current:
         file, record = tfts[entry["display_compatibility"]]
         if entry["path"] != file.name or entry["kind"] != "nextion-tft" or entry["target"] != "nextion":
@@ -470,6 +481,14 @@ def commit_release_package(worktree, package):
                     old = existing / file.relative_to(directory)
                     if not old.is_file() or _sha(old) != _sha(file):
                         raise PublicationError(f"Version historique protégée : {directory.name}")
+    # Do not overwrite a registry changed by another publication since phase 3.
+    for receipt_file in (package / "nextion/releases").glob("*/*.fabrication.json"):
+        receipt = json.loads(receipt_file.read_text(encoding="utf-8"))
+        if receipt.get("contract_registry_sha256"):
+            target = worktree / "nextion/component-contracts" / receipt["model"] / (receipt["page"] + ".json")
+            current = _sha(target) if target.is_file() else None
+            if current not in (receipt.get("contract_registry_base_sha256"), receipt["contract_registry_sha256"]):
+                raise PublicationError(f"Registre de contrats concurrent : {target}")
     for file in files:
         rel = file.relative_to(package)
         if rel.parts[0] == "binary":

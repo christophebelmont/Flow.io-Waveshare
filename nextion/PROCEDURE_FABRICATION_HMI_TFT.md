@@ -49,12 +49,16 @@ Vérifier dans les sources réelles la disponibilité de chaque accès dans Flow
 
 Si un accès manque, proposer précisément les ajouts nécessaires dans Flow.io et/ou RemoteDisplay, en privilégiant le code partagé et la compatibilité des anciens HMI. Attendre l'accord uniquement sur ces nouveaux ajouts. Après accord, implémenter et tester les accès concernés sur les deux transports. Ne pas déclarer un composant raccordé tant que son contrat nécessaire n'est pas satisfait. Le fond validé reste inchangé.
 
+**Réemploi des contrats validés :** conserver les contrats par modèle, page et nom de composant dans `nextion/component-contracts/<modèle>/<page>.json`. Lors de la revue, omettre les contrats déjà validés si leur signature (propriétés natives hors rectangle, événements/programme, variables globales, ordre des pages et sources firmware Flow.io/RemoteDisplay) est inchangée. Le validateur contrôle les preuves SHA et complète la revue automatiquement ; la géométrie reste vérifiée pour les composants déplacés. Toute dépendance modifiée invalide le réemploi et impose uniquement la revue concernée. Par prudence, un changement des événements natifs ou du code firmware invalide le cache de cette page ; il ne suffit jamais de retrouver un nom identique. Le registre est lié au reçu phase 3, archivé en phase 4 et publié avec les preuves en phase 6 ; une modification concurrente bloque l'écrasement.
+
+**Contrats inutilisés :** conserver par défaut les contrats de composants absents ou inutilisés ; les signaler sans les effacer. Uniquement sur demande explicite du propriétaire, utiliser `finish-design --clean-unused-contracts` pour supprimer les contrats des composants absents de la page native courante. Ne pas nettoyer les contrats d'autres pages ni supprimer un contrat actif.
+
 **Contrôle automatisé de la revue 3.3** : après édition du dossier de travail, exécuter
 `python nextion/scripts/hmi_reference.py links --model NX8048P050_011 --review revue.json`.
 Pour un nouveau HMI, préciser son nom avec `--hmi` ; `--design-source` permet de désigner une copie de travail différente du dossier `design` préparé. Aucun de ces paramètres ne publie, ne compile ou ne modifie une source.
 Le contrôle vérifie le maître (si existant), le verrou, la résolution, l'ID de page et l'import du PNG à l'octet. Il déduit les composants modifiés en comparant les définitions TOML à l'inventaire phase 1. Les modifications d'événements doivent aussi être examinées et leurs composants concernés déclarés. Les composants inchangés ne sont pas réaudités.
 
-Le fichier de revue, préparé par le concepteur après inspection des implémentations, contient :
+Le fichier de revue, préparé par le concepteur après inspection des implémentations, contient (les contrats réutilisables peuvent être omis) :
 - `page`, `model`, `page_sha256`, `events_sha256` (fichiers natifs de travail) ;
 - si les événements changent : `event_review` (conclusions, y compris dépendances et événements globaux concernés) et `event_components` (liste des composants concernés) ;
 - `components`, objet indexé par nom Nextion ; pour chaque composant modifié, `purpose`, `access` (LOCAL, READ, WRITE ou READ_WRITE) et `directions` (objet vide pour LOCAL, sinon clés read et/ou write) ;

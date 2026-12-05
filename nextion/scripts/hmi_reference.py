@@ -726,7 +726,7 @@ def verify_design_resources(workspace, origin, source):
             "new_duplicate_pngs": 0, "existing_ids_preserved": True}
 
 
-def review_links(model, review_path, *, hmi=None, source=None, geometry=False):
+def review_links(model, review_path, *, hmi=None, source=None, geometry=False, clean_unused=False):
     """Review phase 3 links without rebuilding, compiling or publishing."""
     from validate_hmi import validate_component_links, validate_design_geometry
     dest, origin = edit_workspace(model, hmi)
@@ -734,7 +734,21 @@ def review_links(model, review_path, *, hmi=None, source=None, geometry=False):
         raise RuntimeError("HMI maître modifié depuis la phase 1")
     source = source or dest / "design"
     review = json.loads(Path(review_path).read_text(encoding="utf-8"))
-    report = validate_component_links(ROOT, dest, source, review)
+    registry_path = ROOT / "nextion/component-contracts" / model / (origin["page"] + ".json")
+    local_registry = dest / "component-contracts.json"
+    base_registry_sha = _sha(registry_path) if registry_path.is_file() else None
+    previous_receipt_path = dest / "design-review.json"
+    previous_receipt = (json.loads(previous_receipt_path.read_text(encoding="utf-8"))
+                        if previous_receipt_path.is_file() else {})
+    reuse_local = (local_registry.is_file()
+                   and previous_receipt.get("contract_registry_sha256") == _sha(local_registry)
+                   and previous_receipt.get("contract_registry_base_sha256") == base_registry_sha)
+    registry_source = local_registry if reuse_local else registry_path
+    registry = (json.loads(registry_source.read_text(encoding="utf-8")) if registry_source.is_file()
+                else dict(schema=1, model=model, page=origin["page"], components={}))
+    report = validate_component_links(ROOT, dest, source, review, registry=registry,
+                                      clean_unused=clean_unused)
+    updated_registry = report.pop("contract_registry", None)
     print(json.dumps(report, indent=2, ensure_ascii=False))
     if report["missing"]:
         raise RuntimeError("Accès manquants : soumettre les propositions au propriétaire")
@@ -744,6 +758,11 @@ def review_links(model, review_path, *, hmi=None, source=None, geometry=False):
         nx = shutil.which("nxwright") or legacy.nxwright_path()
         run(nx, "check", source)
         report["source_files"] = source_fingerprints(source)
+        if updated_registry is None:
+            raise RuntimeError("Registre de contrats non validé")
+        local_registry.write_text(json.dumps(updated_registry, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        report["contract_registry_sha256"] = _sha(local_registry)
+        report["contract_registry_base_sha256"] = base_registry_sha
         report["status"] = "DESIGN_SOURCE_REVIEW_COMPLETE"
         (dest / "design-review.json").write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n",
                                                  encoding="utf-8")
@@ -766,7 +785,13 @@ def fabricate(model, *, hmi=None, source=None):
     if receipt["wallpaper_sha256"] != _sha(dest / "approved-wallpaper.png"):
         raise RuntimeError("Fond verrouillé modifié")
     nx = Path(shutil.which("nxwright") or legacy.nxwright_path()).resolve()
+    registry = dest / "component-contracts.json"
+    if receipt.get("contract_registry_sha256") and (
+            not registry.is_file() or _sha(registry) != receipt["contract_registry_sha256"]):
+        raise RuntimeError("Contrats modifiés depuis la phase 3")
     stage = Path(tempfile.mkdtemp(prefix="phase4-", dir=dest))
+    if receipt.get("contract_registry_sha256"):
+        shutil.copy2(registry, stage / "component-contracts.json")
     candidate = stage / _asset_name(model, "HMI")
     recovered = stage / "extracted"
     run(nx, "build", source, candidate)
@@ -787,6 +812,9 @@ def fabricate(model, *, hmi=None, source=None):
               "extracted_files": source_fingerprints(recovered),
               "artifacts": {p.relative_to(stage).as_posix(): {"sha256": _sha(p),
                             "size": p.stat().st_size} for p in artifacts}}
+    if receipt.get("contract_registry_sha256"):
+        report["contract_registry_sha256"] = receipt["contract_registry_sha256"]
+        report["contract_registry_base_sha256"] = receipt.get("contract_registry_base_sha256")
     (stage / "fabrication.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(f"[NEXTION HMI] Candidat non publié, validation graphique requise : {stage}")
     return stage
@@ -865,11 +893,15 @@ def main():
     parser.add_argument("--png", type=Path)
     parser.add_argument("--approved-sha")
     parser.add_argument("--show", action="store_true", help="Afficher les PNG dans la visionneuse locale")
+    parser.add_argument("--clean-unused-contracts", action="store_true",
+                        help="Explicit owner request only: remove contracts of absent components")
     parser.add_argument("--review", type=Path, help="Phase 3.3 reviewed component contracts (JSON)")
     parser.add_argument("--design-source", type=Path, help="Phase 3 working source, default phase 3 design tree")
     parser.add_argument("--stage", type=Path, help="Phase 4 candidate folder")
     parser.add_argument("--release-stages", type=Path, nargs=2, help="Two verified phase 5 candidate folders")
     args = parser.parse_args()
+    if args.clean_unused_contracts and args.action != "finish-design":
+        parser.error("--clean-unused-contracts requires finish-design")
     if args.action == "publish-release":
         if not args.release_stages or any((args.stage, args.model, args.hmi, args.page, args.review, args.design_source, args.png, args.background_choice, args.approved_sha, args.show)):
             parser.error("publish-release requires --release-stages (two verified candidates)")
@@ -899,7 +931,7 @@ def main():
         if not args.model or not args.review:
             parser.error("--model and --review required for links")
         review_links(args.model, args.review, hmi=args.hmi, source=args.design_source,
-                     geometry=args.action == "finish-design")
+                     geometry=args.action == "finish-design", clean_unused=args.clean_unused_contracts)
         return
     if args.review or args.design_source:
         parser.error("Link review options require links action")
