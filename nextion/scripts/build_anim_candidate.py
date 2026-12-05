@@ -215,21 +215,18 @@ def move_approved_thermometer(background: Image.Image,
 
 
 def load_locked_background() -> tuple[Path, Image.Image]:
-    """Fail closed until the final native wallpaper is explicitly approved."""
-    lock = json.loads((ROOT / "nextion/skins/ANIM_APPROVED_REFERENCE.json").read_text(encoding="utf-8"))
-    entry = lock.get("final_native_wallpaper", {})
-    if entry.get("status") != "owner-approved":
-        raise RuntimeError("ANIM BLOCKED: final native wallpaper has not been explicitly approved")
-    if (entry.get("page"), entry.get("width"), entry.get("height")) != ("pageHomeAnim", 800, 480):
-        raise RuntimeError("ANIM BLOCKED: wrong wallpaper page or geometry")
+    """Use the central validator before importing the approved native PNG."""
+    from validate_hmi import validate
+    result = validate(ROOT)["approved_wallpaper"]
+    if result["status"] != "OK":
+        raise RuntimeError("ANIM BLOCKED: " + result.get("detail", "Invalid wallpaper"))
+    entry = json.loads((ROOT / "nextion/skins/ANIM_APPROVED_REFERENCE.json").read_text(encoding="utf-8"))["final_native_wallpaper"]
     path = (ROOT / entry["path"]).resolve()
-    if not path.is_relative_to(ROOT / "nextion/skins") or path.suffix.lower() != ".png":
-        raise RuntimeError("ANIM BLOCKED: invalid native wallpaper path")
-    if hashlib.sha256(path.read_bytes()).hexdigest() != entry["sha256"]:
-        raise RuntimeError("ANIM BLOCKED: wallpaper SHA-256 mismatch")
-    with Image.open(path) as raw:
-        if raw.format != "PNG" or raw.size != OUT:
-            raise RuntimeError("ANIM BLOCKED: wallpaper must be native 800x480 PNG")
+    content = path.read_bytes()
+    if hashlib.sha256(content).hexdigest() != entry["sha256"]:
+        raise RuntimeError("ANIM BLOCKED: wallpaper changed during validation")
+    from io import BytesIO
+    with Image.open(BytesIO(content)) as raw:
         return path, raw.convert("RGB")
 
 
