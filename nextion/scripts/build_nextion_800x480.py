@@ -110,7 +110,8 @@ def screen_of(source: Path) -> str:
 
 
 def build(args: argparse.Namespace, *, destination: Path | None = None,
-          build_hmi: bool = True) -> None:
+          build_hmi: bool = True, runner=None) -> None:
+    invoke = runner or run
     if args.migrate_6 and (args.source is not None or args.legacy_hmi is not None):
         raise ValueError("--migrate-6 cannot be combined with --source/--legacy-hmi")
     if args.migrate_6 and args.version != "7.0.0":
@@ -123,7 +124,7 @@ def build(args: argparse.Namespace, *, destination: Path | None = None,
     if getattr(args, "ignore_editor_sync", False):
         print("[NEXTION 800x480] Explicit force: bypassing Editor provenance only.")
     else:
-        run(sys.executable, ROOT / "nextion/scripts/check_editor_sync.py", "--model", CANONICAL)
+        invoke(sys.executable, ROOT / "nextion/scripts/check_editor_sync.py", "--model", CANONICAL)
     nxwright = args.nxwright
     if nxwright is None:
         nxwright = ROOT / ".pio" / "nextion-nxwright-venv" / (
@@ -157,7 +158,7 @@ def build(args: argparse.Namespace, *, destination: Path | None = None,
         stage = Path(tmp)
         original = stage / "shared"
         if args.legacy_hmi or args.migrate_6:
-            run(nxwright, "extract", source.resolve(), original)
+            invoke(nxwright, "extract", source.resolve(), original)
         else:
             if not source.is_dir():
                 raise ValueError("--source must point to an editable nxwright folder")
@@ -168,12 +169,12 @@ def build(args: argparse.Namespace, *, destination: Path | None = None,
             copy = stage / model
             shutil.copytree(original, copy)
             if screen_of(copy) != target:
-                run(nxwright, "device", copy, "--screen", target)
+                invoke(nxwright, "device", copy, "--screen", target)
             if screen_of(copy) != target:
                 raise RuntimeError(f"nxwright did not set model {target}")
-            run(nxwright, "check", copy)
+            invoke(nxwright, "check", copy)
             if model == CANONICAL and build_hmi:
-                run(nxwright, "build", copy, stage / hmi_name(args.version))
+                invoke(nxwright, "build", copy, stage / hmi_name(args.version))
             staged_tft = stage / tft_name(model, args.version)
             # Original 6.0 uses dynamic gauge .pco2 assignments on P-series.
             # The pinned nxwright gauge mapper has a narrow omission here:
@@ -186,8 +187,8 @@ def build(args: argparse.Namespace, *, destination: Path | None = None,
                        "compile", copy, staged_tft]
             if args.download:
                 command.append("--download")
-            run(*command)
-            run(nxwright, "tft-read", staged_tft)  # checks internal integrity
+            invoke(*command)
+            invoke(nxwright, "tft-read", staged_tft)  # checks internal integrity
             details = validate_tft(staged_tft, model)
             if details["size"] > MAX_OTA_BYTES:
                 raise ValueError(

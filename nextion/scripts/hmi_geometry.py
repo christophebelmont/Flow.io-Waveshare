@@ -50,6 +50,15 @@ def segmented_gauge_angle(value, anchors):
     raise AssertionError("Clamped value outside measured scale")
 
 
+def required_gauge_samples(anchors, thresholds):
+    """Test inputs derive from measured scale; never predict observed pixels."""
+    lo, hi = anchors[0][0], anchors[-1][0]
+    values = [lo + (hi-lo)*i/4 for i in range(5)]
+    values += [value for value, _ in anchors] + list(thresholds)
+    values += [lo-(hi-lo), hi+(hi-lo), None]
+    return list(dict.fromkeys(values))
+
+
 def validate_measured_gauge(gauge, width, height):
     """Validate separately measured anchors and observed needle positions."""
     anchors = gauge["anchors"]
@@ -63,9 +72,7 @@ def validate_measured_gauge(gauge, width, height):
     thresholds = gauge["thresholds"]
     if not all(math.isfinite(v) and lo <= v <= hi for v in thresholds):
         raise ValueError("Threshold outside measured scale")
-    required = [lo + (hi-lo)*i/4 for i in range(5)]
-    required += [value for value, _ in anchors] + thresholds
-    required += [lo-(hi-lo), hi+(hi-lo), None]
+    required = required_gauge_samples(anchors, thresholds)
     samples = gauge["samples"]
     for value in required:
         if not any(s["value"] == value for s in samples):

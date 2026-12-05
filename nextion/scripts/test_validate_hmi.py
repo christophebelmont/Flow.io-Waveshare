@@ -280,6 +280,67 @@ class ComponentLinkTests(unittest.TestCase):
         self.review["components"].clear()
         self.assertEqual(self.check()["reviewed_components"], [])
 
+    def test_plan_generates_hashes_and_shared_evidence(self):
+        from validate_hmi import build_review_plan, validate_component_links
+        result = validate_component_links(self.root, self.work, self.source, self.review,
+                                         registry=dict(schema=1, model="small", page="home", components={}))
+        registry = result["contract_registry"]
+        review, plan = build_review_plan(self.root, self.work, self.source, registry)
+        self.assertEqual(review["page_sha256"], self.digest(self.definition))
+        self.assertEqual(len(review["evidence_catalog"]), 3)
+        self.assertEqual(plan["reuse_contracts"], ["pump"])
+        self.assertEqual(plan["contracts_required"], [])
+        self.assertTrue(plan["events_require_review"])
+        review.update(event_review="Reviewed simulator fixture", event_components=["pump"])
+        result = validate_component_links(self.root, self.work, self.source, review, registry=registry)
+        self.assertEqual(result["reused_contracts"], ["pump"])
+
+    def test_evidence_aliases_are_checked(self):
+        from validate_hmi import validate_component_links
+        catalog = {k: v["evidence"][0] for k, v in self.targets.items()}
+        self.review["evidence_catalog"] = catalog
+        for direction in self.review["components"]["pump"]["directions"].values():
+            for target, value in direction["targets"].items():
+                value["evidence"] = [target]
+        self.assertEqual(self.check()["status"], "SOURCE_REVIEW_COMPLETE")
+        catalog["uart"]["sha256"] = "incorrect"
+        with self.assertRaisesRegex(ValueError, "Stale"):
+            self.check()
+
+    def test_blank_line_reuse_legacy_migration_and_real_change(self):
+        import shutil
+        from validate_hmi import (contract_context, contract_signature, reusable_contract,
+                                  event_digest, geometry_signature, geometry_record_matches)
+        old = self.work / "baseline"
+        shutil.copytree(self.source, old)
+        component = dict(name="pump", type="text", x=1, y=1, font="old")
+        record = dict(contract=self.review["components"]["pump"],
+                      signature=contract_signature(component, contract_context(self.root, old, legacy=True), legacy=True))
+        baseline = (old, component, contract_context(self.root, old, legacy=True), contract_context(self.root, old))
+        self.events.write_text(self.events.read_text()+"\n")
+        self.assertEqual(event_digest(self.events), event_digest(old/"pages/home.nx"))
+        moved = dict(component, font="new", x=2)
+        self.assertTrue(reusable_contract(self.root, self.source, moved, record,
+                                        contract_context(self.root, self.source), baseline))
+        spec = {"kind":"visual"}
+        wall = self.digest(self.png)
+        geo = dict(spec=spec, signature=geometry_signature(old, {"pump":component}, "pump", spec,
+                    wall, self.digest(old/"pages/home.nx")))
+        self.assertTrue(geometry_record_matches(self.source, {"pump":component}, "pump", geo,
+                        wall, self.events, old/"pages/home.nx"))
+        self.events.write_text("on pump.touch_release:\n  printh 01\n")
+        self.assertFalse(reusable_contract(self.root, self.source, moved, record,
+                                         contract_context(self.root, self.source), baseline))
+        self.assertFalse(geometry_record_matches(self.source, {"pump":component}, "pump", geo,
+                         wall, self.events, old/"pages/home.nx"))
+        self.assertTrue(reusable_contract(self.root, self.source, moved, record,
+                        contract_context(self.root,self.source), baseline, "home"))
+        self.assertFalse(reusable_contract(self.root, self.source, dict(moved, txt="different"), record,
+                        contract_context(self.root,self.source), baseline, "home"))
+        (self.root / self.targets["flowio"]["evidence"][0]["path"]).write_text("changed firmware")
+        self.assertFalse(reusable_contract(self.root, self.source, moved, record,
+                        contract_context(self.root,self.source), baseline, "home"))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -370,17 +370,9 @@ def publish(root: Path, version: str = "7.0.0") -> str | None:
 
 
 
-def prepare_release(stages, base_manifest, destination):
-    """Assemble a phase 6 package, without touching a working release."""
-    import shutil
-    from hmi_reference import VERSION, _asset_name, source_fingerprints
-    destination = Path(destination)
-    if destination.exists():
-        raise PublicationError("Le dossier de publication doit être neuf")
-    manifest = json.loads(Path(base_manifest).read_text(encoding="utf-8"))
-    if manifest.get("schema") != "flowio.firmware-manifest.v2":
-        raise PublicationError("Schéma manifeste inconnu")
-    entries = manifest["artifacts"]["nextion"]
+def verified_stages(stages):
+    """Re-use the same exact receipt and native artifact checks for both paths."""
+    from hmi_reference import _asset_name, source_fingerprints
     models = {}
     tfts = {}
     for folder in stages:
@@ -414,6 +406,21 @@ def prepare_release(stages, base_manifest, destination):
                 raise PublicationError(f"TFT non apparié : {name}")
             tfts[target] = (folder / name, ota["tfts"][target])
         models[model] = folder
+    return models, tfts
+
+
+def prepare_release(stages, base_manifest, destination):
+    """Assemble a phase 6 package, without touching a working release."""
+    import shutil
+    from hmi_reference import VERSION, _asset_name
+    destination = Path(destination)
+    if destination.exists():
+        raise PublicationError("Le dossier de publication doit être neuf")
+    manifest = json.loads(Path(base_manifest).read_text(encoding="utf-8"))
+    if manifest.get("schema") != "flowio.firmware-manifest.v2":
+        raise PublicationError("Schéma manifeste inconnu")
+    entries = manifest["artifacts"]["nextion"]
+    models, tfts = verified_stages(stages)
     if set(models) != set(HMI_MODELS) or set(tfts) != set(MODELS):
         raise PublicationError("Deux HMI et trois TFT vérifiés requis")
     current = [e for e in entries if e.get("version") == VERSION]
@@ -464,6 +471,167 @@ def prepare_release(stages, base_manifest, destination):
     (destination / "nextion/ota-published-manifest.json").write_text(payload, encoding="utf-8")
     print(f"[NEXTION] Phase 6 package: {destination}")
     return destination
+
+
+def prepare_candidate(root, stage, destination, approval_path):
+    """Prepare a targeted OTA package for the authenticated Git transport.
+
+    No remote mutation and no change to the working tree. The owner approval
+    is tied to the HMI, locked background and exact runtime captures.
+    """
+    import shutil
+    import zipfile
+    from datetime import datetime, timezone
+    from hmi_reference import VERSION, _asset_name
+    from nextion_tft_selection import (CANDIDATE_DIR, SMALL_CANDIDATE_DIR,
+        active_candidate_sources, active_small_candidate_source)
+    root, stage, destination = (Path(p).resolve() for p in (root, stage, destination))
+    if destination.exists():
+        raise PublicationError("Le dossier de publication doit être neuf")
+    models, tfts = verified_stages([stage])
+    model = next(iter(models))
+    receipt = json.loads((stage / "fabrication.json").read_text(encoding="utf-8"))
+    master = _asset_name(model, "HMI")
+    approval = json.loads(Path(approval_path).read_text(encoding="utf-8"))
+    if (approval.get("approved_hmi_sha256") != receipt["artifacts"][master]["sha256"]
+            or approval.get("wallpaper_sha256") != receipt["wallpaper_sha256"]
+            or not isinstance(approval.get("owner_approval"), str)
+            or not approval["owner_approval"].strip()
+            or approval.get("visual_comparison_passed") is not True
+            or approval.get("runtime_review_passed") is not True):
+        raise PublicationError("Approbation exacte du fond, HMI et revue visuelle/dynamique obligatoire")
+    evidence = approval.get("runtime_files", {})
+    if not isinstance(evidence, dict) or not evidence or not any(n.endswith(".png") for n in evidence):
+        raise PublicationError("Captures natives dynamiques manquantes")
+    for name, sha in evidence.items():
+        path = (stage / name).resolve()
+        if not path.is_relative_to((stage / "runtime-validation").resolve()) or not path.is_file() or _sha(path) != sha:
+            raise PublicationError(f"Preuve dynamique modifiée : {name}")
+    report_path = stage / "runtime-validation/runtime-report.json"
+    if not report_path.is_file() or evidence.get("runtime-validation/runtime-report.json") != _sha(report_path):
+        raise PublicationError("Reçu de simulation dynamique absent ou non approuvé")
+    runtime = json.loads(report_path.read_text(encoding="utf-8"))
+    if (runtime.get("status") != "RUNTIME_SCENARIOS_PASSED"
+            or runtime.get("hmi_sha256") != receipt["artifacts"][master]["sha256"]
+            or runtime.get("fabrication_sha256") != _sha(stage / "fabrication.json")
+            or (runtime.get("model"), runtime.get("page")) != (model, receipt["page"])):
+        raise PublicationError("Reçu de simulation non lié au HMI exact")
+    for name, sha in runtime["captures"].items():
+        if evidence.get("runtime-validation/" + name + ".png") != sha:
+            raise PublicationError("Capture dynamique non approuvée")
+    if evidence.get("runtime-validation/scenario.json") != runtime["scenario_sha256"]:
+        raise PublicationError("Scénario dynamique non archivé")
+    target_rel = SMALL_CANDIDATE_DIR if model == HMI_MODELS[0] else CANDIDATE_DIR
+    # Require an existing explicit active candidate; do not silently create
+    # an OTA opt-in on an unrelated branch.
+    marker_path = root / target_rel / "ACTIVE.json"
+    old = json.loads(marker_path.read_text(encoding="utf-8"))
+    if model == HMI_MODELS[0]:
+        prior_tfts = {model: active_small_candidate_source(root, VERSION)}
+    else:
+        prior_tfts = active_candidate_sources(root, VERSION)
+    wallpaper = stage / "approved-wallpaper.png"
+    if not wallpaper.is_file() or _sha(wallpaper) != receipt["wallpaper_sha256"]:
+        raise PublicationError("Fond approuvé absent ou modifié")
+    design = stage / "design-review.json"
+    if not design.is_file() or _sha(design) != receipt["design_review_sha256"]:
+        raise PublicationError("Reçu de conception absent ou modifié")
+    current_sha = receipt["artifacts"][master]["sha256"]
+    archive_rel = target_rel.parent / (target_rel.name + "-" + current_sha[:16])
+    if (root / archive_rel).exists():
+        raise PublicationError("Archive candidate déjà existante")
+    registry = stage / "component-contracts.json"
+    registry_rel = Path("nextion/component-contracts") / model / (receipt["page"] + ".json")
+    if receipt.get("contract_registry_sha256"):
+        if not registry.is_file() or _sha(registry) != receipt["contract_registry_sha256"]:
+            raise PublicationError("Registre modifié depuis la fabrication")
+        installed = root / registry_rel
+        if (_sha(installed) if installed.is_file() else None) not in (
+                receipt.get("contract_registry_base_sha256"), receipt["contract_registry_sha256"]):
+            raise PublicationError("Registre concurrent")
+    base = root / "nextion/ota-published-manifest.json"
+    manifest = json.loads(base.read_text(encoding="utf-8"))
+    if manifest.get("schema") != "flowio.firmware-manifest.v2":
+        raise PublicationError("Schéma manifeste inconnu")
+    entries = manifest["artifacts"]["nextion"]
+    for target, (path, record) in tfts.items():
+        matched = [e for e in entries if e.get("version") == VERSION and e.get("display_compatibility") == target]
+        if len(matched) != 1 or matched[0].get("path") != path.name or matched[0].get("kind") != "nextion-tft" or matched[0].get("target") != "nextion":
+            raise PublicationError(f"Entrée manifeste non canonique : {target}")
+        matched[0].update(size=record["size"], sha256=record["sha256"],
+                          build_date=datetime.now(timezone.utc).isoformat())
+    active = destination / target_rel
+    archive = destination / archive_rel
+    # Retain the previous selectable HMI/TFT even if it had no separate
+    # archive before this operation. Never overwrite an existing archive.
+    prior_rel = target_rel.parent / (target_rel.name + "-" + old["hmi_sha256"][:16])
+    if old["hmi_sha256"] != current_sha and not (root / prior_rel).exists():
+        prior_archive = destination / prior_rel
+        prior_archive.mkdir(parents=True)
+        prior_hmi = marker_path.parent / old.get("hmi_archive", master)
+        for path in (marker_path, prior_hmi, *prior_tfts.values()):
+            shutil.copy2(path, prior_archive / path.name)
+    active.mkdir(parents=True)
+    archive.mkdir(parents=True)
+    if model == HMI_MODELS[0]:
+        shutil.copy2(stage / master, active / master)
+        old.update(hmi_sha256=current_sha, tft_sha256=tfts[model][1]["sha256"], tft_size=tfts[model][1]["size"])
+    else:
+        zipped = master + ".zip"
+        with zipfile.ZipFile(active / zipped, "w", compression=zipfile.ZIP_DEFLATED) as z:
+            z.write(stage / master, master)
+        with zipfile.ZipFile(active / zipped) as z:
+            import hashlib
+            if hashlib.sha256(z.read(master)).hexdigest() != current_sha:
+                raise PublicationError("Archive HMI invalide")
+        old.update(hmi_sha256=current_sha, hmi_archive=zipped,
+                   sha256={target: record["sha256"] for target, (_, record) in tfts.items()})
+    for target, (path, record) in tfts.items():
+        shutil.copy2(path, active / path.name)
+    for path in active.iterdir():
+        shutil.copy2(path, archive / path.name)
+    (active / "ACTIVE.json").write_text(json.dumps(old, indent=2) + "\n", encoding="utf-8")
+    if model == HMI_MODELS[0]:
+        # Small model has a release header reference; reuse the selector's
+        # hardware identity check without copying the release into the package.
+        reference = root / "nextion/releases" / VERSION / tfts[model][0].name
+        def header(path):
+            with path.open("rb") as stream:
+                return stream.read(0x32)
+        actual, expected = header(active / tfts[model][0].name), header(reference)
+        if len(actual) != 0x32 or actual[0x0c:0x10] != expected[0x0c:0x10] or actual[0x2e:0x32] != expected[0x2e:0x32]:
+            raise PublicationError("TFT compact : identité matérielle invalide")
+    else:
+        active_candidate_sources(destination, VERSION)
+    shutil.copytree(stage / "extracted", archive / Path(master).stem)
+    shutil.copytree(stage / "previews", archive / "previews")
+    shutil.copy2(wallpaper, archive / wallpaper.name)
+    for name in ("fabrication.json", "ota-review.json", "design-review.json", "link-review.json",
+                 "wallpaper.json", *evidence):
+        target = archive / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(stage / name, target)
+    (archive / "approval.json").write_text(json.dumps(approval, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    if receipt.get("contract_registry_sha256"):
+        target = destination / registry_rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(registry, target)
+        shutil.copy2(registry, archive / registry.name)
+    dest_manifest = destination / "nextion/ota-published-manifest.json"
+    dest_manifest.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    from hmi_build_cache import inventory
+    files = inventory(destination, sorted(p for p in destination.rglob("*") if p.is_file()))
+    # Group identical Git blobs, including archived copies of the same TFT.
+    # The connector needs one upload per unique object, not per path.
+    blobs = {}
+    for name in files:
+        blob = _git(root, "hash-object", str(destination / name))
+        blobs.setdefault(blob, []).append(name)
+    plan = dict(status="CANDIDATE_PACKAGE_READY_NOT_PUBLISHED", files=files,
+                git_blobs=blobs, base_commit=_git(root, "rev-parse", "HEAD"),
+                base_manifest_sha256=_sha(base), base_active_sha256=_sha(marker_path))
+    print(f"[NEXTION] Colis OTA isolé : {destination} ; {len(files)} fichiers, aucune publication")
+    return plan
 
 
 def commit_release_package(worktree, package):

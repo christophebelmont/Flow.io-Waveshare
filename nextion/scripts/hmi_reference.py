@@ -1,21 +1,11 @@
 #!/usr/bin/env python3
 """HMI is the single Nextion project of record.
 
-Normal PlatformIO builds:
-  1. Check the two official HMI fingerprints; use a verified cache if unchanged.
-  2. Extract each official HMI with the pinned nxwright.
-  3. Check and roundtrip it without regenerating/overwriting native pictures.
-  4. Compile the 3.5 TFT and the two native 5/7 TFT variants.
-  5. Preview all pages using nxwright's simulator.
-  6. Only after all validation: synchronize the derived nxwright trees,
-     publish corresponding TFTs/manifest and update two pairing receipts.
-
-For work performed by ChatGPT or other scripted editors:
-  python nextion/scripts/hmi_reference.py prepare --model NX4832K035_011
-  # Change ONLY the extracted work tree under .pio/nextion-hmi-edit/<model>/source
-  python nextion/scripts/hmi_reference.py apply --model NX4832K035_011
-
-No background service. Successful local builds commit/push checked Nextion artifacts.
+Official six-phase procedure: nextion/PROCEDURE_FABRICATION_HMI_TFT.md.
+Use prepare, wallpaper, design/plan-review/finish-design, fabricate/runtime,
+verify-tft, then prepare-candidate or publish-release. User approval of the
+exact changed background and final HMI remains mandatory. Experimental
+outputs stay isolated; this script never flashes hardware.
 """
 from __future__ import annotations
 
@@ -58,11 +48,21 @@ class Candidate:
     promote_hmi: bool
 
 
-def run(*arguments: object) -> None:
+def run(*arguments: object, log_file=None) -> None:
     argv = [str(x) for x in arguments]
     print("[NEXTION HMI] " + " ".join(argv), flush=True)
     try:
-        subprocess.run(argv, cwd=ROOT, check=True)
+        if log_file is None:
+            subprocess.run(argv, cwd=ROOT, check=True)
+        else:
+            env = dict(os.environ, PYTHONWARNINGS="default")
+            with Path(log_file).open("a", encoding="utf-8") as log:
+                log.write("\n$ " + " ".join(argv) + "\n")
+                log.flush()
+                subprocess.run(argv, cwd=ROOT, check=True, stdout=log, stderr=subprocess.STDOUT, env=env)
+            # Reject deprecated Python/Pillow APIs; do not silence warnings.
+            if "DeprecationWarning:" in Path(log_file).read_text(encoding="utf-8", errors="replace"):
+                raise RuntimeError(f"Dépréciation Python à corriger : {log_file}")
     except FileNotFoundError as error:
         raise RuntimeError(
             f"ÉTAPE EXTERNE : outil introuvable ({argv[0]}). "
@@ -83,7 +83,8 @@ def run(*arguments: object) -> None:
             guidance = "Consulter le diagnostic de l'outil juste au-dessus."
         raise RuntimeError(
             f"ÉTAPE EXTERNE ÉCHOUÉE ({command or exe}, code {error.returncode}). "
-            + guidance + " Aucun push GitHub n'a été exécuté.") from error
+            + guidance + (f" Journal : {log_file}." if log_file else "")
+            + " Aucun push GitHub n'a été exécuté.") from error
 
 
 def python_in_venv() -> Path:
@@ -141,17 +142,20 @@ def _paths_to_back_up() -> list[Path]:
     return result
 
 
-def _check_editable_source(src: Path, nx: Path) -> None:
+def _check_editable_source(src: Path, nx: Path, *, runner=None) -> None:
     if not (src / "app.toml").is_file():
         raise RuntimeError(f"No editable Nextion source at {src}")
-    run(nx, "check", src)
+    (runner or run)(nx, "check", src)
 
 
-def _extract(nx: Path, binary: Path, target: Path) -> None:
+def _extract(nx: Path, binary: Path, target: Path, *, runner=None) -> None:
     if not binary.is_file() or binary.stat().st_size < 4096:
         raise RuntimeError(f"Official HMI missing/too small: {binary}")
-    run(nx, "extract", binary, target)
-    _check_editable_source(target, nx)
+    (runner or run)(nx, "extract", binary, target)
+    if runner is None:
+        _check_editable_source(target, nx)
+    else:
+        _check_editable_source(target, nx, runner=runner)
 
 
 def _verified_roundtrip(nx: Path, src: Path, output_hmi: Path, model: str,
@@ -167,9 +171,10 @@ def _verified_roundtrip(nx: Path, src: Path, output_hmi: Path, model: str,
     print(f"[NEXTION HMI] {model}: reconstructed HMI and all pages verified", flush=True)
 
 
-def _compile_small(nx: Path, source: Path, output: Path) -> None:
-    run(nx, "compile", source, output, "--download")
-    run(nx, "tft-read", output)
+def _compile_small(nx: Path, source: Path, output: Path, *, runner=None) -> None:
+    invoke = runner or run
+    invoke(nx, "compile", source, output, "--download")
+    invoke(nx, "tft-read", output)
     if output.stat().st_size < 4096 or output.stat().st_size > 6 * 1024 * 1024:
         raise RuntimeError(f"Unexpected 3.5 TFT size: {output.stat().st_size}")
 
@@ -488,7 +493,17 @@ def prepare(model=None, *, hmi=None, page=None):
     official = manufacturing_master(model)
     dest = EDIT_ROOT / model
     if dest.exists():
-        raise RuntimeError(f"Existing nxwright edit workspace: {dest}")
+        existing = json.loads((dest / "origin.json").read_text(encoding="utf-8"))
+        inventory = json.loads((dest / "inventory.json").read_text(encoding="utf-8"))
+        valid = (existing.get("hmi_sha256") == _sha(official)
+                 and existing.get("model") == model
+                 and existing.get("hmi") == official.name
+                 and (page is None or page == existing.get("page"))
+                 and inventory.get("source_files") == source_fingerprints(dest / "source"))
+        if valid:
+            print(f"[NEXTION HMI] Extraction vérifiée réutilisée : {dest / 'source'}")
+            return
+        raise RuntimeError(f"Existing nxwright edit workspace preserved: {dest}")
     nx = legacy.nxwright_path()
     dest.parent.mkdir(parents=True, exist_ok=True)
     try:
@@ -515,7 +530,7 @@ def prepare(model=None, *, hmi=None, page=None):
     except BaseException:
         shutil.rmtree(dest, ignore_errors=True)
         raise
-    print(f"[NEXTION HMI] Edit this DECOMPOSITION: {dest / 'source'}")
+    print(f"[NEXTION HMI] Extraction : {dest / 'source'} ; page {page}, {len(names)} pages")
 
 
 def source_fingerprints(source):
@@ -762,6 +777,23 @@ def verify_design_resources(workspace, origin, source):
             "new_duplicate_pngs": 0, "existing_ids_preserved": True}
 
 
+def plan_review(model, *, hmi=None, source=None):
+    """Prepare review inputs once, printing only reuse and outstanding work."""
+    from validate_hmi import build_review_plan
+    dest, origin = edit_workspace(model, hmi)
+    if not origin.get("create_hmi") and origin["hmi_sha256"] != _sha(manufacturing_master(model)):
+        raise RuntimeError("HMI maître modifié depuis la phase 1")
+    source = source or dest / "design"
+    path = ROOT / "nextion/component-contracts" / model / (origin["page"] + ".json")
+    registry = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    review, report = build_review_plan(ROOT, dest, source, registry)
+    for filename, data in (("review-template.json", review), ("review-plan.json", report)):
+        (dest / filename).write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(json.dumps(report, ensure_ascii=False))
+    print(f"[NEXTION HMI] Revue à compléter : {dest / 'review-template.json'}")
+    return report
+
+
 def review_links(model, review_path, *, hmi=None, source=None, geometry=False, clean_unused=False):
     """Review phase 3 links without rebuilding, compiling or publishing."""
     from validate_hmi import validate_component_links, validate_design_geometry
@@ -794,8 +826,14 @@ def review_links(model, review_path, *, hmi=None, source=None, geometry=False, c
         print(json.dumps(report["missing"], indent=2, ensure_ascii=False))
         raise RuntimeError("Accès manquants : soumettre les propositions au propriétaire")
     if geometry:
+        baseline_events = None
+        if not origin.get("create_hmi") and not origin.get("create_page"):
+            baseline = dest / "source"
+            inventory = json.loads((dest / "inventory.json").read_text(encoding="utf-8"))
+            if inventory.get("source_files") == source_fingerprints(baseline):
+                baseline_events = baseline / "pages" / (origin["page"] + ".nx")
         report["geometry"] = validate_design_geometry(source, review, report,
-                                                      registry=updated_registry, clean_unused=clean_unused)
+            registry=updated_registry, clean_unused=clean_unused, baseline_events=baseline_events)
         print(f"[NEXTION HMI] Géométrie : {len(report['geometry']['reused_geometry'])} réutilisées, "
               f"{report['geometry']['components']} contrôlées")
         report["resources"] = verify_design_resources(dest, origin, source)
@@ -812,6 +850,63 @@ def review_links(model, review_path, *, hmi=None, source=None, geometry=False, c
                                                  encoding="utf-8")
         print("[NEXTION HMI] Phase 3 source review complete; phase 4 required")
     return report
+
+
+def fabrication_cache_key(nx, receipt_path, source, model):
+    """Cache only reproducible native bitmap/font projects and cached firmware.
+
+    If the tool environment cannot be completely fingerprinted, compile rather
+    than guessing. Approval is never part of this cache.
+    """
+    import tomllib
+    from hmi_build_cache import inventory
+    app = tomllib.loads((source / "app.toml").read_text(encoding="utf-8"))
+    if app.get("sounds") or app.get("videos") or any(p.suffix == ".svg" for p in source.rglob("*")):
+        return None
+    try:
+        command = [str(python_in_venv()), "-c",
+            "import json,sysconfig; from nxwright.project.picture_cache import cache_folder; "
+            "p=cache_folder(); print(json.dumps([sysconfig.get_paths()['purelib'],str(p/'firmware') if p else None]))"]
+        site, firmware = json.loads(subprocess.check_output(command, cwd=ROOT, text=True))
+        if not firmware or not Path(firmware).is_dir() or not any(Path(firmware).rglob("*.bin")):
+            return None
+        def files(root):
+            root = Path(root)
+            return inventory(root, sorted(p for p in root.rglob("*")
+                if p.is_file() and "__pycache__" not in p.parts and p.suffix != ".pyc"))
+        script_dir = ROOT / "nextion/scripts"
+        inputs = dict(model=model, version=VERSION, review=_sha(receipt_path),
+            source=source_fingerprints(source), nxwright=_sha(nx),
+            python=_sha(python_in_venv()), packages=files(site),
+            firmware=files(firmware), scripts=files(script_dir),
+            platform=sys.platform)
+        return hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
+    except (OSError, ValueError, subprocess.CalledProcessError):
+        return None
+
+
+def cached_fabrication(dest, key, receipt_path):
+    if key is None:
+        return None
+    for stage in sorted(dest.glob("phase4-*"), reverse=True):
+        try:
+            cached = json.loads((stage / "cache-key.json").read_text(encoding="utf-8"))
+            receipt_file = stage / "fabrication.json"
+            receipt = json.loads(receipt_file.read_text(encoding="utf-8"))
+            if (cached != {"key": key, "receipt_sha256": _sha(receipt_file)}
+                    or receipt["design_review_sha256"] != _sha(receipt_path)
+                    or receipt["extracted_files"] != source_fingerprints(stage / "extracted")
+                    or _sha(stage / "approved-wallpaper.png") != receipt["wallpaper_sha256"]
+                    or _sha(stage / "design-review.json") != receipt["design_review_sha256"]):
+                continue
+            if receipt.get("contract_registry_sha256") and _sha(stage / "component-contracts.json") != receipt["contract_registry_sha256"]:
+                continue
+            if all((stage / name).stat().st_size == data["size"] and
+                   _sha(stage / name) == data["sha256"] for name, data in receipt["artifacts"].items()):
+                return stage
+        except (OSError, KeyError, ValueError):
+            continue
+    return None
 
 
 def fabricate(model, *, hmi=None, source=None):
@@ -833,22 +928,32 @@ def fabricate(model, *, hmi=None, source=None):
     if receipt.get("contract_registry_sha256") and (
             not registry.is_file() or _sha(registry) != receipt["contract_registry_sha256"]):
         raise RuntimeError("Contrats modifiés depuis la phase 3")
+    cache_key = fabrication_cache_key(nx, receipt_path, source, model)
+    cached = cached_fabrication(dest, cache_key, receipt_path)
+    if cached is not None:
+        print(f"[NEXTION HMI] Cache de fabrication vérifié, approbation obligatoire : {cached}")
+        return cached
     stage = Path(tempfile.mkdtemp(prefix="phase4-", dir=dest))
+    shutil.copy2(dest / "approved-wallpaper.png", stage / "approved-wallpaper.png")
+    for name in ("wallpaper.json", "design-review.json", "link-review.json"):
+        shutil.copy2(dest / name, stage / name)
     if receipt.get("contract_registry_sha256"):
         shutil.copy2(registry, stage / "component-contracts.json")
+    from functools import partial
+    invoke = partial(run, log_file=stage / "fabrication.log")
     candidate = stage / _asset_name(model, "HMI")
     recovered = stage / "extracted"
-    run(nx, "build", source, candidate)
-    _extract(nx, candidate, recovered)
-    run(python_in_venv(), NEXTION_PREVIEW, "compare", source, recovered)
-    run(python_in_venv(), NEXTION_PREVIEW, "preview", recovered,
+    invoke(nx, "build", source, candidate)
+    _extract(nx, candidate, recovered, runner=invoke)
+    invoke(python_in_venv(), NEXTION_PREVIEW, "compare", source, recovered)
+    invoke(python_in_venv(), NEXTION_PREVIEW, "preview", recovered,
         stage / "previews", "--model", model, "--page", origin["page"])
     if model == SMALL:
-        _compile_small(nx, recovered, stage / _asset_name(model, "tft"))
+        _compile_small(nx, recovered, stage / _asset_name(model, "tft"), runner=invoke)
     else:
         large.build(argparse.Namespace(migrate_6=False, source=recovered,
                     legacy_hmi=None, version=VERSION, ignore_editor_sync=True,
-                    nxwright=nx, download=True), destination=stage, build_hmi=False)
+                    nxwright=nx, download=True), destination=stage, build_hmi=False, runner=invoke)
     artifacts = [candidate, *sorted(stage.glob("*.tft")), *sorted((stage / "previews").glob("*.png"))]
     report = {"status": "GRAPHIC_APPROVAL_REQUIRED", "model": model,
               "page": origin["page"], "wallpaper_sha256": receipt["wallpaper_sha256"],
@@ -860,8 +965,63 @@ def fabricate(model, *, hmi=None, source=None):
         report["contract_registry_sha256"] = receipt["contract_registry_sha256"]
         report["contract_registry_base_sha256"] = receipt.get("contract_registry_base_sha256")
     (stage / "fabrication.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    final_key = fabrication_cache_key(nx, receipt_path, source, model)
+    if final_key is not None and (cache_key is None or cache_key == final_key):
+        (stage / "cache-key.json").write_text(json.dumps(
+            {"key": final_key, "receipt_sha256": _sha(stage / "fabrication.json")}) + "\n", encoding="utf-8")
     print(f"[NEXTION HMI] Candidat non publié, validation graphique requise : {stage}")
     return stage
+
+
+def runtime_stage(stage, scenario):
+    """Bind actual simulator captures to the exact phase-4 HMI and source."""
+    stage = Path(stage).resolve()
+    receipt_path = stage / "fabrication.json"
+    receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+    if receipt["extracted_files"] != source_fingerprints(stage / "extracted"):
+        raise RuntimeError("Extraction de fabrication modifiée")
+    master = stage / _asset_name(receipt["model"], "HMI")
+    if _sha(master) != receipt["artifacts"][master.name]["sha256"]:
+        raise RuntimeError("HMI de fabrication modifié")
+    directory = stage / "runtime-validation"
+    run(python_in_venv(), NEXTION_PREVIEW, "runtime", stage / "extracted", directory,
+        "--model", receipt["model"], "--page", receipt["page"], "--scenario", scenario)
+    shutil.copy2(scenario, directory / "scenario.json")
+    result_path = directory / "runtime-report.json"
+    result = json.loads(result_path.read_text(encoding="utf-8"))
+    if _sha(directory / "scenario.json") != result["scenario_sha256"]:
+        raise RuntimeError("Scénario modifié pendant les essais")
+    result["hmi_sha256"] = _sha(master)
+    result["fabrication_sha256"] = _sha(receipt_path)
+    result_path.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    print(f"[NEXTION HMI] Captures dynamiques : {directory}")
+
+
+def firmware_impact(base):
+    """Conservative source diff; unknown base never means NO."""
+    def git(*args):
+        return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
+    try:
+        reference = git("rev-parse", "--verify", base + "^{commit}")
+        changed = set(git("diff", "--name-only", reference, "--").splitlines())
+        changed.update(git("ls-files", "--others", "--exclude-standard").splitlines())
+    except subprocess.CalledProcessError:
+        return dict(base=base, flowio="À VÉRIFIER", remotedisplay="À VÉRIFIER",
+                    reason="Base firmware compatible non disponible")
+    # All non-Nextion source/configuration paths remain conservative.
+    # Root build scripts and shared code may affect both builds.
+    known = {"README.md", "AGENTS.md", "LICENSE", "MIGRATION.md"}
+    paths = [p for p in sorted(changed) if p not in known
+             and not p.startswith(("nextion/", "docs/"))]
+    flow = [p for p in paths if not p.startswith("NextionRemoteDisplay/")]
+    remote = paths  # RemoteDisplay also embeds assets from the root data tree.
+    # RemoteDisplay deliberately reuses Flow.io and shared build inputs.
+    return dict(base=reference, flowio="OUI" if flow else "NON",
+                remotedisplay="OUI" if remote else "NON",
+                flowio_paths=flow, remotedisplay_paths=remote,
+                commands=(["pio run -e Flowio-waveshare-esp32-s3"] if flow else []) +
+                         (["pio run -e NextionRemoteDisplay"] if remote else []),
+                condition="Firmware installé issu de cette base compatible")
 
 
 def verify_tft(stage, approved_sha):
@@ -927,7 +1087,7 @@ def apply(model: str, *, publish: bool = True) -> None:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("compile", "force", "prepare", "apply", "wallpaper", "design", "links", "finish-design", "fabricate", "verify-tft", "publish-release"))
+    parser.add_argument("action", choices=("compile", "force", "prepare", "apply", "wallpaper", "design", "plan-review", "links", "finish-design", "fabricate", "runtime", "verify-tft", "prepare-candidate", "firmware-impact", "publish-release"))
     parser.add_argument("--model", choices=MODEL_SET)
     parser.add_argument("--hmi", help="Nom exact du HMI maître")
     parser.add_argument("--page", help="Nom exact de la page à modifier")
@@ -943,7 +1103,32 @@ def main():
     parser.add_argument("--design-source", type=Path, help="Phase 3 working source, default phase 3 design tree")
     parser.add_argument("--stage", type=Path, help="Phase 4 candidate folder")
     parser.add_argument("--release-stages", type=Path, nargs=2, help="Two verified phase 5 candidate folders")
+    parser.add_argument("--scenario", type=Path)
+    parser.add_argument("--approval", type=Path)
+    parser.add_argument("--destination", type=Path)
+    parser.add_argument("--base")
     args = parser.parse_args()
+    if args.action == "firmware-impact":
+        if not args.base:
+            parser.error("firmware-impact requires --base (compatible Git reference)")
+        print(json.dumps(firmware_impact(args.base), ensure_ascii=False))
+        return
+    if args.action == "runtime":
+        if not args.stage or not args.scenario:
+            parser.error("runtime requires --stage and --scenario")
+        runtime_stage(args.stage, args.scenario)
+        return
+    if args.action == "prepare-candidate":
+        if not args.stage or not args.approval or not args.destination:
+            parser.error("prepare-candidate requires --stage --approval --destination")
+        from nextion_git_publish import prepare_candidate
+        report = prepare_candidate(ROOT, args.stage, args.destination, args.approval)
+        plan = args.destination.parent / (args.destination.name + ".publication-plan.json")
+        plan.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        print(f"[NEXTION] Plan de transfert : {plan}")
+        return
+    if any((args.scenario, args.approval, args.destination, args.base)):
+        parser.error("Options réservées aux contrôles runtime, candidat et firmware")
     if args.clean_unused_contracts and args.action != "finish-design":
         parser.error("--clean-unused-contracts requires finish-design")
     if args.action == "publish-release":
@@ -970,6 +1155,11 @@ def main():
         if not args.model or args.review or args.design_source or args.page or args.no_publish or args.png or args.approved_sha or args.background_choice or args.show:
             parser.error("design requires --model and optionally --hmi; it never publishes")
         prepare_design(args.model, hmi=args.hmi)
+        return
+    if args.action == "plan-review":
+        if not args.model or args.review or args.page or args.png or args.approved_sha or args.background_choice or args.show:
+            parser.error("plan-review requires --model; optional --hmi/--design-source")
+        plan_review(args.model, hmi=args.hmi, source=args.design_source)
         return
     if args.action in ("links", "finish-design"):
         if not args.model or not args.review:

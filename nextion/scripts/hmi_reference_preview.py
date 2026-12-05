@@ -115,6 +115,90 @@ def render(source: Path, output: Path, model: str, page_name=None) -> None:
         encoding="utf-8")
 
 
+def runtime(source: Path, output: Path, model: str, page: str, scenario: Path):
+    """Run declared simulator scenarios using the native component geometry.
+
+    The designer supplies semantic inputs/expected outputs and measured masks.
+    No state, coordinate, protocol command or gauge calibration is invented.
+    """
+    from PIL import ImageChops, ImageDraw
+    from hmi_geometry import validate_rect
+    data = json.loads(scenario.read_text(encoding="utf-8"))
+    if (data["model"], data["page"]) != (model, page) or not data["cases"]:
+        raise ValueError("Runtime scenario belongs to another page or is empty")
+    definition = tomllib.loads((source / "pages" / (page + ".page.toml")).read_text(encoding="utf-8"))
+    size = (definition["page"]["w"], definition["page"]["h"])
+    components = {c["name"]: c for c in definition.get("component", [])}
+    output.mkdir(parents=True, exist_ok=False)
+    images = {}
+    results = {}
+    def rectangle(value):
+        if isinstance(value, str):
+            c = components[value]
+            value = [c[k] for k in ("x", "y", "w", "h")]
+        validate_rect(value, *size)
+        x, y, w, h = value
+        return x, y, x+w, y+h
+    sim = HeadlessSimulation(source, page=page)
+    try:
+        for case in data["cases"]:
+            name = case["name"]
+            if not re.fullmatch(r"[A-Za-z0-9_-]+", name) or name in images:
+                raise ValueError("Invalid or duplicate runtime case")
+            start = sim.log()
+            offset = start[-1]["number"] if start else 0
+            for item in case.get("steps", []):
+                if set(item) == {"send"}:
+                    sim.send(item["send"])
+                elif set(item) == {"wait_ms"} and type(item["wait_ms"]) is int and 0 <= item["wait_ms"] <= 10000:
+                    sim.wait(item["wait_ms"])
+                elif set(item) == {"touch"}:
+                    x, y, x2, y2 = rectangle(item["touch"])
+                    sim.press((x+x2)//2, (y+y2)//2)
+                    sim.release()
+                else:
+                    raise ValueError("Unknown simulator step")
+            expected = case.get("values", {})
+            if expected and sim.values(list(expected)) != expected:
+                raise RuntimeError(f"{name}: runtime values differ")
+            lines = [entry["line"] for entry in sim.log(after=offset)]
+            if any(line not in lines for line in case.get("serial", [])):
+                raise RuntimeError(f"{name}: expected serial output missing")
+            frame = sim.screen()
+            if frame["page"] != page:
+                raise RuntimeError(f"{name}: unexpected page")
+            image = Image.open(BytesIO(frame["png"])).convert("RGB")
+            if image.size != size:
+                raise RuntimeError("Unexpected runtime screen dimensions")
+            for check in case.get("pixels", []):
+                old = images[check["against"]]
+                diff = ImageChops.difference(old, image)
+                if "outside" in check:
+                    mask = Image.new("L", size, 255)
+                    draw = ImageDraw.Draw(mask)
+                    for region in check["outside"]:
+                        x, y, x2, y2 = rectangle(region)
+                        draw.rectangle((x,y,x2-1,y2-1), fill=0)
+                    bbox = ImageChops.multiply(diff, mask.convert("RGB")).getbbox()
+                    if bbox:
+                        raise RuntimeError(f"{name}: static pixels changed outside approved regions: {bbox}")
+                else:
+                    bbox = diff.crop(rectangle(check["region"])).getbbox()
+                    if bool(bbox) != check["changed"]:
+                        raise RuntimeError(f"{name}: unexpected pixel state in {check['region']}")
+            path = output / (name + ".png")
+            image.save(path)
+            images[name] = image
+            results[name] = hashlib.sha256(path.read_bytes()).hexdigest()
+        (output / "runtime-report.json").write_text(json.dumps(
+            dict(status="RUNTIME_SCENARIOS_PASSED", model=model, page=page,
+                 scenario_sha256=hashlib.sha256(scenario.read_bytes()).hexdigest(),
+                 captures=results), indent=2) + "\n", encoding="utf-8")
+        print(f"[NEXTION HMI] {len(results)} scénarios dynamiques vérifiés")
+    finally:
+        sim.stop()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="action", required=True)
@@ -127,10 +211,18 @@ def main():
     preview.add_argument("output", type=Path)
     preview.add_argument("--model", required=True)
     preview.add_argument("--page")
+    dynamic = sub.add_parser("runtime")
+    dynamic.add_argument("source", type=Path)
+    dynamic.add_argument("output", type=Path)
+    dynamic.add_argument("--model", required=True)
+    dynamic.add_argument("--page", required=True)
+    dynamic.add_argument("--scenario", type=Path, required=True)
     args = parser.parse_args()
     if args.action == "compare":
         compare(args.original, args.rebuilt,
                 canonical_text_center_defaults=args.canonical_text_center_defaults)
+    elif args.action == "runtime":
+        runtime(args.source, args.output, args.model, args.page, args.scenario)
     else:
         render(args.source, args.output, args.model, args.page)
 

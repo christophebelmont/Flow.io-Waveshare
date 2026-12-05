@@ -1,0 +1,215 @@
+{
+  "model": "NX8048P050_011",
+  "page": "pageHomeAnim",
+  "cases": [
+    {
+      "name": "off",
+      "steps": [
+        {
+          "send": "globals.vaStates.val=0"
+        },
+        {
+          "send": "click bUpdateBt,1"
+        }
+      ],
+      "values": {
+        "globals.vaStates.val": 0
+      }
+    },
+    {
+      "name": "light",
+      "steps": [
+        {
+          "send": "globals.vaStates.val=1024"
+        },
+        {
+          "send": "click bUpdateBt,1"
+        }
+      ],
+      "values": {
+        "globals.vaStates.val": 1024
+      },
+      "pixels": [
+        {
+          "against": "off",
+          "region": "animEclairage",
+          "changed": true
+        },
+        {
+          "against": "off",
+          "region": "animFiltration",
+          "changed": false
+        },
+        {
+          "against": "off",
+          "outside": [
+            "animEclairage"
+          ],
+          "changed": false
+        }
+      ]
+    },
+    {
+      "name": "off-again",
+      "steps": [
+        {
+          "send": "globals.vaStates.val=0"
+        },
+        {
+          "send": "click bUpdateBt,1"
+        }
+      ],
+      "pixels": [
+        {
+          "against": "off",
+          "region": "animEclairage",
+          "changed": false
+        }
+      ]
+    },
+    {
+      "name": "flow",
+      "steps": [
+        {
+          "send": "globals.vaAnFlow.txt=\"6.00\""
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ],
+      "values": {
+        "tAnFlow.txt": "100 l/min"
+      }
+    },
+    {
+      "name": "touch-filter",
+      "steps": [
+        {
+          "touch": "animFiltration"
+        }
+      ],
+      "serial": [
+        "SIM SEND: 23 03 60 09 01"
+      ]
+    },
+    {
+      "name": "mode-manual",
+      "steps": [
+        {
+          "send": "globals.vaStates.val=0"
+        },
+        {
+          "send": "click bUpdateBt,1"
+        }
+      ],
+      "values": {
+        "tMode.txt": "Mode: Manuel"
+      }
+    },
+    {
+      "name": "mode-auto",
+      "steps": [
+        {
+          "send": "globals.vaStates.val=8"
+        },
+        {
+          "send": "click bUpdateBt,1"
+        }
+      ],
+      "values": {
+        "tMode.txt": "Mode: Auto"
+      }
+    },
+    {
+      "name": "mode-winter",
+      "steps": [
+        {
+          "send": "globals.vaStates.val=72"
+        },
+        {
+          "send": "click bUpdateBt,1"
+        }
+      ],
+      "values": {
+        "tMode.txt": "Mode: Hiver"
+      }
+    },
+    {
+      "name": "readings",
+      "steps": [
+        {
+          "send": "globals.vaAnIdx.txt=\"012345678\""
+        },
+        {
+          "send": "globals.vaAnPHpc.txt=\"85\""
+        },
+        {
+          "send": "globals.vaAnORpc.txt=\"75\""
+        },
+        {
+          "send": "globals.vaAnRPM.txt=\"2460\""
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ],
+      "values": {
+        "tAnIdx.txt": "012345678",
+        "tAnPHLevel.txt": "85%",
+        "tAnORLevel.txt": "75%",
+        "tAnRPM.txt": "2460 RPM"
+      }
+    },
+    {
+      "name": "unavailable",
+      "steps": [
+        {
+          "send": "globals.vaAnFlow.txt=\"--\""
+        },
+        {
+          "send": "globals.vaAnRPM.txt=\"--\""
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ],
+      "values": {
+        "tAnFlow.txt": "--",
+        "tAnRPM.txt": "--"
+      }
+    },
+    {
+      "name": "touch-mode",
+      "steps": [
+        {
+          "touch": "animMode"
+        }
+      ],
+      "serial": [
+        "SIM SEND: 23 03 60 0A 01"
+      ]
+    },
+    {
+      "name": "touch-light",
+      "steps": [
+        {
+          "touch": "animEclairage"
+        }
+      ],
+      "serial": [
+        "SIM SEND: 23 03 60 0E 01"
+      ]
+    },
+    {
+      "name": "touch-valve",
+      "steps": [
+        {
+          "touch": "animValve"
+        }
+      ],
+      "serial": [
+        "SIM SEND: 23 03 60 13 01"
+      ]
+    }
+  ]
+}

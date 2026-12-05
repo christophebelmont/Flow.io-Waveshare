@@ -104,7 +104,17 @@ def _check_link_evidence(root, target, evidence):
 
 # Conservative dependency boundary: geometry-only changes can reuse a
 # contract; changes to native event code or firmware sources require review.
-def contract_context(root, source, dependencies=None):
+def event_digest(path):
+    """Ignore only blank lines; preserve every nonempty line and its indentation.
+
+    Nextion event files have line-based instructions, not multiline strings.
+    Do not strip comments, tokens, or whitespace inside instructions.
+    """
+    return hashlib.sha256("\n".join(line for line in path.read_text(encoding="utf-8").splitlines()
+                                      if line.strip()).encode()).hexdigest()
+
+
+def contract_context(root, source, dependencies=None, *, legacy=False, event_override=None):
     root, source = Path(root), Path(source)
     files = []
     if dependencies is None:
@@ -127,19 +137,29 @@ def contract_context(root, source, dependencies=None):
     app = tomllib.loads((source / "app.toml").read_text(encoding="utf-8"))
     data = {
         "firmware": {p.relative_to(root).as_posix(): _digest(p) for p in sorted(set(files))},
-        "native_events": {p.relative_to(source).as_posix(): _digest(p) for p in native},
+        "native_events": {p.relative_to(source).as_posix(): (_digest(p) if legacy else event_digest(p)) for p in native},
         "page_order": app["pages"],
         "globals": {p.name: _digest(p) for p in (source / "pages").glob("globals.page.toml")},
     }
+    if event_override is not None:
+        path, digest = event_override
+        if path not in data["native_events"]:
+            raise ValueError("Unknown native event scope")
+        data["native_events"][path] = digest
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
 
 
-def contract_signature(component, context):
-    semantic = {k: v for k, v in component.items() if k not in ("x", "y", "w", "h")}
+def contract_signature(component, context, *, legacy=False):
+    omitted = {"x", "y", "w", "h"}
+    # A native text's presentation is checked by geometry/runtime, not by
+    # the UART/UDP access review. Keep text, length, type and all other fields.
+    if not legacy and component.get("type") == "text":
+        omitted.update(("font", "pco", "bco", "xcen", "ycen"))
+    semantic = {k: v for k, v in component.items() if k not in omitted}
     return hashlib.sha256(json.dumps([context, semantic], sort_keys=True).encode()).hexdigest()
 
 
-def contract_entry_context(root, source, entry, broad_context):
+def contract_entry_context(root, source, entry, broad_context, *, legacy=False, event_override=None):
     dependencies = entry.get("dependencies")
     if dependencies is None:
         return broad_context
@@ -150,7 +170,152 @@ def contract_entry_context(root, source, entry, broad_context):
                 for target in direction["targets"].values() for item in target["evidence"]}
     if not evidence <= set(dependencies):
         raise ValueError("Explicit dependencies must include all transport evidence")
-    return contract_context(root, source, dependencies)
+    return contract_context(root, source, dependencies, legacy=legacy, event_override=event_override)
+
+
+def reusable_contract(root, source, component, record, context, baseline=None, reviewed_unaffected_page=None):
+    """Migrate only records proven against the exact verified baseline.
+
+    Unverified historical entries remain stale. A change to firmware or any
+    nonblank native instruction still invalidates implicit dependencies.
+    """
+    entry = record["contract"]
+    candidate = contract_signature(component, contract_entry_context(root, source, entry, context))
+    if record.get("signature") == candidate:
+        return True
+    if baseline is None:
+        return False
+    old_source, old_component, old_context, new_context = baseline
+    old_legacy = contract_entry_context(root, old_source, entry, old_context, legacy=True)
+    old_normal = contract_entry_context(root, old_source, entry, new_context)
+    if record.get("signature") not in (contract_signature(old_component, old_legacy, legacy=True),
+                                       contract_signature(old_component, old_normal)):
+        return False
+    if candidate == contract_signature(old_component, old_normal):
+        return True
+    if reviewed_unaffected_page is None:
+        return False
+    # The designer explicitly reviewed the complete event delta and excluded
+    # this component. Substitute only the old target-page event digest, not
+    # globals, other pages, firmware, program, or component semantics.
+    rel = f"pages/{reviewed_unaffected_page}.nx"
+    override = (rel, event_digest(old_source / rel))
+    adjusted = contract_context(root, source, event_override=override)
+    adjusted = contract_entry_context(root, source, entry, adjusted, event_override=override)
+    return contract_signature(component, adjusted) == contract_signature(old_component, old_normal)
+
+
+def review_delta(workspace, source, page, current, events):
+    """Single source for review coverage and the machine-generated plan."""
+    origin = json.loads((workspace / "origin.json").read_text(encoding="utf-8"))
+    previous, previous_events = {}, None
+    if not origin.get("create_hmi") and not origin.get("create_page"):
+        inventory = json.loads((workspace / "inventory.json").read_text(encoding="utf-8"))
+        old = next(p for p in inventory["pages"] if p["name"] == page)
+        previous = {c["name"]: c for c in old["components"]}
+        previous_events = old["events_sha256"]
+        # The extraction is protected by the phase 1 receipt. Only compare
+        # semantic events when the original file is available and hash-valid.
+        old_events = workspace / "source" / "pages" / (page + ".nx")
+        if old_events.is_file() and _digest(old_events) == previous_events:
+            if event_digest(old_events) == event_digest(events):
+                previous_events = _digest(events)
+    changed = {name for name, value in current.items() if previous.get(name) != value}
+    return changed, previous, previous_events != _digest(events)
+
+
+def build_review_plan(root, workspace, source, registry):
+    """Generate hashes and a minimal skeleton, never fabricate a contract."""
+    import tomllib
+    root, workspace, source = map(Path, (root, workspace, source))
+    origin = json.loads((workspace / "origin.json").read_text(encoding="utf-8"))
+    page = origin["page"]
+    definition = source / "pages" / (page + ".page.toml")
+    events = source / "pages" / (page + ".nx")
+    current = {c["name"]: c for c in tomllib.loads(definition.read_text(encoding="utf-8")).get("component", [])}
+    changed, previous, events_changed = review_delta(workspace, source, page, current, events)
+    _, lock = read_wallpaper_lock(workspace / "wallpaper.json")
+    review = dict(page=page, model=origin["model"], page_sha256=_digest(definition),
+                  events_sha256=_digest(events), components={},
+                  geometry=dict(wallpaper_sha256=lock["sha256"], components={}))
+    if events_changed:
+        # Explicit semantic review still required; no guessing event ownership.
+        review.update(event_review="", event_components=[])
+    saved = registry.get("components", {})
+    catalog = {}
+    for record in saved.values():
+        for direction in record["contract"]["directions"].values():
+            for target in direction["targets"].values():
+                for evidence in target["evidence"]:
+                    key = hashlib.sha256(json.dumps(evidence, sort_keys=True).encode()).hexdigest()
+                    catalog[key] = evidence
+    if catalog:
+        review["evidence_catalog"] = catalog
+    context = contract_context(root, source)
+    baseline = verified_contract_baseline(root, workspace, previous)
+    baseline_events = (workspace / "source/pages" / (page + ".nx")) if baseline else None
+    reusable = []
+    for name in sorted(changed):
+        record = saved.get(name)
+        if record:
+            try:
+                if reusable_contract(root, source, current[name], record, context, baseline.get(name)):
+                    reusable.append(name)
+            except (ValueError, OSError, KeyError):
+                pass
+    geometry_required = set(changed)
+    reusable_geometry = []
+    for name, record in registry.get("geometry", {}).items():
+        if name not in current:
+            continue
+        try:
+            valid = geometry_record_matches(source, current, name, record, lock["sha256"], events, baseline_events)
+        except (ValueError, OSError, KeyError):
+            valid = False
+        if valid:
+            reusable_geometry.append(name)
+        else:
+            geometry_required.add(name)
+    from hmi_geometry import required_gauge_samples
+    gauges = {name: required_gauge_samples(record["spec"]["anchors"], record["spec"]["thresholds"])
+              for name, record in registry.get("geometry", {}).items()
+              if name in geometry_required and name not in reusable_geometry
+              and record["spec"]["kind"] == "gauge"}
+    return review, dict(changed=sorted(changed), removed=sorted(set(previous)-current.keys()),
+                        events_require_review=events_changed, reuse_contracts=reusable,
+                        contracts_required=sorted(changed-set(reusable)),
+                        geometry_required=sorted(geometry_required-set(reusable_geometry)),
+                        reusable_geometry=sorted(set(reusable_geometry)&geometry_required),
+                        unchanged_geometry_count=len(set(reusable_geometry)-geometry_required),
+                        gauge_sample_inputs=gauges)
+
+
+def verified_contract_baseline(root, workspace, previous):
+    baseline = workspace / "source"
+    inventory_path = workspace / "inventory.json"
+    if not previous or not inventory_path.is_file() or not baseline.is_dir():
+        return {}
+    from hmi_build_cache import inventory
+    expected = json.loads(inventory_path.read_text(encoding="utf-8")).get("source_files")
+    actual = inventory(baseline, sorted(p for p in baseline.rglob("*") if p.is_file()))
+    if expected != actual:
+        return {}
+    old = contract_context(root, baseline, legacy=True)
+    normal = contract_context(root, baseline)
+    return {name: (baseline, component, old, normal) for name, component in previous.items()}
+
+
+def expand_evidence(review):
+    """Optional content-addressed evidence aliases; validate resolved evidence normally."""
+    from copy import deepcopy
+    review = deepcopy(review)
+    catalog = review.pop("evidence_catalog", {})
+    for entry in review["components"].values():
+        for direction in entry["directions"].values():
+            for target in direction["targets"].values():
+                target["evidence"] = [catalog[item] if isinstance(item, str) else item
+                                      for item in target["evidence"]]
+    return review
 
 
 def validate_component_links(root, workspace, source, review, *, registry=None, clean_unused=False):
@@ -186,19 +351,15 @@ def validate_component_links(root, workspace, source, review, *, registry=None, 
     current = {c["name"]: c for c in data.get("component", [])}
     if len(current) != len(data.get("component", [])):
         raise ValueError("Duplicate component names")
-    previous, previous_events = {}, None
-    if not origin.get("create_hmi") and not origin.get("create_page"):
-        inventory = json.loads((workspace / "inventory.json").read_text(encoding="utf-8"))
-        old = next(p for p in inventory["pages"] if p["name"] == page)
-        previous = {c["name"]: c for c in old["components"]}
-        previous_events = old["events_sha256"]
-    changed = {name for name, value in current.items() if previous.get(name) != value}
-    if previous_events != _digest(events):
+    changed, previous, events_changed = review_delta(workspace, source, page, current, events)
+    event_components = []
+    if events_changed:
         _required_text(review, "event_review")
         event_components = review["event_components"]
         if not isinstance(event_components, list) or not set(event_components) <= current.keys():
             raise ValueError("Invalid event component inventory")
         changed.update(event_components)
+    review = expand_evidence(review)
     supplied = review["components"]
     if not isinstance(supplied, dict) or not set(supplied) <= changed:
         raise ValueError(f"Review must cover exactly changed components: {sorted(changed)}")
@@ -209,14 +370,18 @@ def validate_component_links(root, workspace, source, review, *, registry=None, 
             raise ValueError("Contract registry belongs to another page or model")
         saved = dict(registry["components"])
         context = contract_context(root, source)
+        baseline = verified_contract_baseline(root, workspace, previous)
         for name in sorted(changed - entries.keys()):
             record = saved.get(name)
             if record:
                 try:
-                    entry_context = contract_entry_context(root, source, record["contract"], context)
+                    unaffected = (page if events_changed and name not in event_components
+                                  and review.get("event_impact_complete") is True else None)
+                    valid = reusable_contract(root, source, current[name], record, context,
+                                              baseline.get(name), unaffected)
                 except ValueError:
                     continue  # a missing dependency requires a fresh explicit review
-                if record["signature"] == contract_signature(current[name], entry_context):
+                if valid:
                     entries[name] = record["contract"]
                     reused.append(name)
     if set(entries) != changed:
@@ -279,7 +444,18 @@ def geometry_signature(source, components, name, spec, wallpaper_sha, events_sha
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
 
 
-def validate_design_geometry(source, review, link_report, *, registry=None, clean_unused=False):
+def geometry_record_matches(source, components, name, record, wallpaper_sha, events, baseline_events=None):
+    digest = event_digest(events)
+    spec = record["spec"]
+    signature = record["signature"]
+    candidates = [digest, _digest(events)]
+    if baseline_events is not None and event_digest(baseline_events) == digest:
+        candidates.append(_digest(baseline_events))
+    return any(signature == geometry_signature(source, components, name, spec, wallpaper_sha, value)
+               for value in candidates)
+
+
+def validate_design_geometry(source, review, link_report, *, registry=None, clean_unused=False, baseline_events=None):
     """Phase 3.2/3.4: use native component rectangles and registered frames.
 
     Measurements are explicitly supplied by the designer. This checks their
@@ -296,6 +472,7 @@ def validate_design_geometry(source, review, link_report, *, registry=None, clea
     data = tomllib.loads(definition.read_text(encoding="utf-8"))
     width, height = data["page"]["w"], data["page"]["h"]
     components = {c["name"]: c for c in data.get("component", [])}
+    events = source / "pages" / (page + ".nx")
     plan = review["geometry"]
     if plan["wallpaper_sha256"] != link_report["wallpaper_sha256"]:
         raise ValueError("Measurements belong to another wallpaper")
@@ -307,11 +484,11 @@ def validate_design_geometry(source, review, link_report, *, registry=None, clea
         if name not in components:
             continue
         try:
-            signature = geometry_signature(source, components, name, record["spec"],
-                plan["wallpaper_sha256"], review["events_sha256"])
+            signature = geometry_record_matches(source, components, name, record,
+                plan["wallpaper_sha256"], events, baseline_events)
         except (ValueError, KeyError, OSError):
             signature = None
-        if signature != record["signature"]:
+        if not signature:
             required.add(name)
     supplied = plan["components"]
     if not isinstance(supplied, dict) or not set(supplied) <= required:
@@ -322,11 +499,11 @@ def validate_design_geometry(source, review, link_report, *, registry=None, clea
         record = saved.get(name)
         if record:
             try:
-                signature = geometry_signature(source, components, name, record["spec"],
-                    plan["wallpaper_sha256"], review["events_sha256"])
+                signature = geometry_record_matches(source, components, name, record,
+                    plan["wallpaper_sha256"], events, baseline_events)
             except (ValueError, KeyError, OSError):
                 continue
-            if signature == record["signature"]:
+            if signature:
                 specs[name] = record["spec"]
                 reused.append(name)
     if set(specs) != required:
@@ -409,7 +586,7 @@ def validate_design_geometry(source, review, link_report, *, registry=None, clea
     if registry is not None:
         for name, spec in specs.items():
             saved[name] = {"signature": geometry_signature(source, components, name, spec,
-                plan["wallpaper_sha256"], review["events_sha256"]), "spec": spec}
+                plan["wallpaper_sha256"], event_digest(events)), "spec": spec}
         unused = sorted(set(saved) - components.keys())
         result["unused_geometry"] = unused
         result["removed_geometry"] = unused if clean_unused else []
