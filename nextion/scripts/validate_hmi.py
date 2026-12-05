@@ -74,10 +74,16 @@ def validate(root, extracted=None, layout=None):
             for g in items:
                 lo, hi = g["minimum"], g["maximum"]
                 samples = g["samples"]
-                require(len(samples) == 5, "Expected five measured needle positions")
-                for i, sample in enumerate(samples):
-                    value = lo + (hi-lo)*i/4
-                    require(math.isclose(sample["value"], value), "Wrong sample value")
+                require(hi > lo, "Invalid gauge range")
+                required_values = [lo + (hi-lo)*i/4 for i in range(5)]
+                required_values.extend(g.get("graduations", []))
+                required_values.extend(g.get("thresholds", []))
+                for value in required_values:
+                    require(any(math.isclose(s["value"], value, abs_tol=1e-8) for s in samples),
+                            f"Missing measured needle position: {g['name']} at {value}")
+                for sample in samples:
+                    value = sample["value"]
+                    require(math.isfinite(value) and lo <= value <= hi, "Invalid sample value")
                     angle = gauge_angle(value, lo, hi, g["start_angle"], g["sweep"])
                     tip = needle_tip(g["center"], g["radius"], angle)
                     require(math.dist(tip, sample["tip"]) <= 1, f"Needle mismatch: {g['name']} at {value}")
