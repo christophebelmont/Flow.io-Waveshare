@@ -489,10 +489,6 @@ def prepare_wallpaper(model, choice=None, png=None, approved_sha=None, hmi=None)
     new_dest = EDIT_ROOT / "new" / hmi if hmi else None
     dest = new_dest if new_dest and new_dest.is_dir() else EDIT_ROOT / model
     origin = json.loads((dest / "origin.json").read_text(encoding="utf-8"))
-    if origin["model"] != model or (hmi and origin["hmi"] != hmi):
-        raise ValueError("Workspace HMI incompatible")
-    if not origin.get("create_hmi") and _sha(tracking.hmi_path(ROOT, model)) != origin["hmi_sha256"]:
-        raise RuntimeError("HMI modifié depuis la phase 1")
     size = origin["resolution"] if origin.get("create_hmi") else json.loads((dest / "inventory.json").read_text(encoding="utf-8"))["resolution"]
     page = origin["page"]
     saved = dest / "wallpaper.json"
