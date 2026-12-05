@@ -85,3 +85,7 @@ Constats bloquants :
 Architecture cible proposée, sans nouveau script : hmi_reference.py comme orchestrateur unique ; extract_hmi_cached.py pour l'extraction ; validate_hmi.py pour les contrôles ; build_anim_candidate.py et hmi_geometry.py pour les modifications et calibrations ; hmi_reference_preview.py pour la simulation et la comparaison ; compilation existante par modèle ; nextion_git_publish.py et refresh_nextion_manifest.py pour la publication. Adapter les dépendances avant suppression des chemins historiques. Préserver les outils de conception utiles, hors fabrication automatique.
 
 Statut : chantier 1 (audit statique) clôturé. Ce statut ne valide pas la phase 1 de fabrication elle-même ni les phases suivantes. Les dépendances dynamiques, tests unitaires, simulation complète et validation matérielle restent à vérifier pendant les chantiers suivants. Aucun HMI, TFT, PNG ou manifeste modifié par cet audit.
+
+### Bilan phases 1 et 2 (5 décembre 2026)
+
+Le run 47516623119 valide 32 tests, les deux extractions réelles et la transmission de la décision de création sans nouvelle question. Le workflow Dual Home redondant est supprimé. La validation active exige le verrou explicite de phase 2 ; aucune approbation de production n'est déduite des simulations. La création native et la fabrication restent en phase 3. La clôture du nettoyage est conditionnée au succès des tests du présent changement.

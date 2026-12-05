@@ -13,16 +13,15 @@ class WallpaperValidationTests(unittest.TestCase):
         self.root = Path(self.tmp.name)
         self.skins = self.root / "nextion/skins"
         self.skins.mkdir(parents=True)
-        self.png = self.skins / "native.png"
+        self.png = self.root / "approved-wallpaper.png"
         Image.new("RGB", (800, 480), "navy").save(self.png)
         self.lock = dict(status="owner-approved", page="pageHomeAnim",
-                         width=800, height=480, path="nextion/skins/native.png",
+                         width=800, height=480, model="NX8048P050_011", path=str(self.png),
                          sha256=hashlib.sha256(self.png.read_bytes()).hexdigest())
         self.write_lock()
 
     def write_lock(self):
-        (self.skins / "ANIM_APPROVED_REFERENCE.json").write_text(
-            json.dumps({"final_native_wallpaper": self.lock}), encoding="utf-8")
+        (self.root / "wallpaper.json").write_text(json.dumps(self.lock), encoding="utf-8")
 
     def test_native_png_lock_both_sizes(self):
         from validate_hmi import check_native_png, lock_background
@@ -77,7 +76,7 @@ class WallpaperValidationTests(unittest.TestCase):
         target.write_bytes(self.png.read_bytes())
         lock = self.root / "wallpaper.json"
         lock.write_text(json.dumps(lock_background(target, (800, 480), "pageHomeAnim", "NX8048P050_011", self.lock["sha256"])))
-        (self.skins / "ANIM_APPROVED_REFERENCE.json").unlink()
+        self.assertEqual(validate(self.root)["approved_wallpaper"]["status"], "FAIL")
         self.assertEqual(validate(self.root, target, wallpaper_lock=lock)["extracted_wallpaper"]["status"], "OK")
         Image.new("RGB", (800, 480), "red").save(target)
         self.assertEqual(validate(self.root, wallpaper_lock=lock)["approved_wallpaper"]["status"], "FAIL")
@@ -112,38 +111,38 @@ class WallpaperValidationTests(unittest.TestCase):
                     self.assertEqual((dest / "approved-wallpaper.png").read_bytes(), candidate.read_bytes())
 
     def test_valid(self):
-        result = validate(self.root, self.png)
+        result = validate(self.root, self.png, wallpaper_lock=self.root / "wallpaper.json")
         self.assertEqual(result["approved_wallpaper"]["status"], "OK")
         self.assertEqual(result["extracted_wallpaper"]["status"], "OK")
 
     def test_missing(self):
         self.png.unlink()
-        self.assertEqual(validate(self.root)["approved_wallpaper"]["status"], "FAIL")
+        self.assertEqual(validate(self.root, wallpaper_lock=self.root / "wallpaper.json")["approved_wallpaper"]["status"], "FAIL")
 
     def test_changed(self):
         Image.new("RGB", (800, 480), "red").save(self.png)
-        self.assertEqual(validate(self.root)["approved_wallpaper"]["status"], "FAIL")
+        self.assertEqual(validate(self.root, wallpaper_lock=self.root / "wallpaper.json")["approved_wallpaper"]["status"], "FAIL")
 
     def test_wrong_resolution_even_with_matching_hash(self):
         Image.new("RGB", (480, 320)).save(self.png)
         self.lock["sha256"] = hashlib.sha256(self.png.read_bytes()).hexdigest()
         self.write_lock()
-        self.assertEqual(validate(self.root)["approved_wallpaper"]["status"], "FAIL")
+        self.assertEqual(validate(self.root, wallpaper_lock=self.root / "wallpaper.json")["approved_wallpaper"]["status"], "FAIL")
 
     def test_unapproved(self):
         self.lock["status"] = "draft"
         self.write_lock()
-        self.assertEqual(validate(self.root)["approved_wallpaper"]["status"], "FAIL")
+        self.assertEqual(validate(self.root, wallpaper_lock=self.root / "wallpaper.json")["approved_wallpaper"]["status"], "FAIL")
 
     def test_extracted_one_pixel_changed(self):
         other = self.root / "extracted.png"
         with Image.open(self.png) as im:
             im.putpixel((400, 240), (255, 0, 0))
             im.save(other)
-        self.assertEqual(validate(self.root, other)["extracted_wallpaper"]["status"], "FAIL")
+        self.assertEqual(validate(self.root, other, wallpaper_lock=self.root / "wallpaper.json")["extracted_wallpaper"]["status"], "FAIL")
 
     def test_missing_extraction_is_not_success(self):
-        self.assertEqual(validate(self.root)["extracted_wallpaper"]["status"], "SKIP")
+        self.assertEqual(validate(self.root, wallpaper_lock=self.root / "wallpaper.json")["extracted_wallpaper"]["status"], "SKIP")
 
 
     def gauge_layout(self):
@@ -164,7 +163,7 @@ class WallpaperValidationTests(unittest.TestCase):
     def gauge_status(self, data):
         path = self.root / "layout.json"
         path.write_text(json.dumps(data), encoding="utf-8")
-        return validate(self.root, self.png, path)["gauges"]["status"]
+        return validate(self.root, self.png, path, wallpaper_lock=self.root / "wallpaper.json")["gauges"]["status"]
 
     def test_gauge_samples_complete(self):
         self.assertEqual(self.gauge_status(self.gauge_layout()), "OK")

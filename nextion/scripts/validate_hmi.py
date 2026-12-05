@@ -72,26 +72,19 @@ def validate(root, extracted=None, layout=None, staged_source=None, rebuilt_sour
     def require(condition, message):
         if not condition:
             raise ValueError(message)
+    approved = None
+    lock = None
     def wallpaper():
-        if wallpaper_lock is not None:
-            path, lock = read_wallpaper_lock(wallpaper_lock)
-            with Image.open(path) as im:
-                return im.convert("RGB")
-        lock = json.loads((root / "nextion/skins/ANIM_APPROVED_REFERENCE.json").read_text(encoding="utf-8"))["final_native_wallpaper"]
-        require(lock["status"] == "owner-approved", "Wallpaper not approved")
-        require(lock["page"] == "pageHomeAnim", "Wrong page")
-        require((lock["width"], lock["height"]) == (800, 480), "Wrong locked dimensions")
-        path = (root / lock["path"]).resolve()
-        require(path.is_relative_to((root / "nextion/skins").resolve()), "Invalid wallpaper path")
-        require(path.suffix.lower() == ".png", "Expected PNG")
-        require(check_native_png(path, (lock["width"], lock["height"])) == lock["sha256"], "SHA-256 mismatch")
+        nonlocal approved, lock
+        require(wallpaper_lock is not None, "Explicit phase 2 wallpaper lock required")
+        path, lock = read_wallpaper_lock(wallpaper_lock)
         with Image.open(path) as im:
-            require(im.format == "PNG" and im.size == (800, 480), "Invalid native PNG")
-            return im.convert("RGB")
+            approved = im.convert("RGB")
     check("approved_wallpaper", wallpaper)
     if extracted is not None:
         def compare():
-            expected = wallpaper()
+            require(approved is not None, "Wallpaper approval unavailable")
+            expected = approved
             with Image.open(extracted) as actual:
                 require(actual.size == expected.size, "Extracted image size mismatch")
                 require(ImageChops.difference(expected, actual.convert("RGB")).getbbox() is None, "Extracted pixels differ")
@@ -102,7 +95,7 @@ def validate(root, extracted=None, layout=None, staged_source=None, rebuilt_sour
         def load():
             data = json.loads(Path(layout).read_text(encoding="utf-8"))
             require(data["width"] == 800 and data["height"] == 480, "Wrong layout dimensions")
-            lock = read_wallpaper_lock(wallpaper_lock)[1] if wallpaper_lock is not None else json.loads((root / "nextion/skins/ANIM_APPROVED_REFERENCE.json").read_text(encoding="utf-8"))["final_native_wallpaper"]
+            require(lock is not None, "Wallpaper approval unavailable")
             require(data["wallpaper_sha256"] == lock["sha256"], "Layout belongs to another wallpaper")
             return data
         def components():
@@ -164,7 +157,7 @@ def validate(root, extracted=None, layout=None, staged_source=None, rebuilt_sour
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=ROOT)
-    parser.add_argument("--wallpaper-lock", type=Path)
+    parser.add_argument("--wallpaper-lock", type=Path, required=True)
     parser.add_argument("--extracted", type=Path)
     parser.add_argument("--layout", type=Path)
     parser.add_argument("--staged-source", type=Path)
