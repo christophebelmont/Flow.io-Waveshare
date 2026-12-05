@@ -112,9 +112,7 @@ jobs:
           sha256sum --check .pio/anim-candidate/origin-before.sha
           "$py" nextion/scripts/audit_anim_extraction.py .pio/anim-candidate/anim-reextracted > .pio/anim-candidate/readback-inventory.json
           bg=$("$py" -c 'import json; print(json.load(open(".pio/anim-candidate/readback-inventory.json"))["background"])')
-          "$py" nextion/scripts/validate_hmi.py --phase wallpaper --require-complete --json --extracted ".pio/anim-candidate/anim-reextracted/pictures/$bg.png" | tee .pio/anim-candidate/readback-validation.json
-          "$py" nextion/scripts/hmi_reference_preview.py compare \
-            .pio/anim-candidate/anim-source .pio/anim-candidate/anim-reextracted --canonical-text-center-defaults
+          "$py" nextion/scripts/validate_hmi.py --phase wallpaper --require-complete --json --staged-source .pio/anim-candidate/anim-source --rebuilt-source .pio/anim-candidate/anim-reextracted --extracted ".pio/anim-candidate/anim-reextracted/pictures/$bg.png" | tee .pio/anim-candidate/readback-validation.json
 
       - name: Simulate every HMI page including true native pageHomeAnim
         run: |
@@ -142,7 +140,7 @@ jobs:
           test -n "$APPROVED_HMI_SHA256" && test "$actual" = "$APPROVED_HMI_SHA256" || { echo 'Candidate HMI approval missing or SHA-256 mismatch'; exit 1; }
           py=.pio/nextion-nxwright-venv/bin/python
           bg=$("$py" -c 'import json; print(json.load(open(".pio/anim-candidate/readback-inventory.json"))["background"])' )
-          "$py" nextion/scripts/validate_hmi.py --phase hmi --require-complete --extracted ".pio/anim-candidate/anim-reextracted/pictures/$bg.png"
+          "$py" nextion/scripts/validate_hmi.py --phase hmi --require-complete --staged-source .pio/anim-candidate/anim-source --rebuilt-source .pio/anim-candidate/anim-reextracted --extracted ".pio/anim-candidate/anim-reextracted/pictures/$bg.png"
       - name: Compile independent 5-inch and 7-inch TFT models (candidate only)
         if: inputs.compile_tft
         run: |
