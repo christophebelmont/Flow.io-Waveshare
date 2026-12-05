@@ -140,7 +140,9 @@ jobs:
           set -euo pipefail
           actual=$(cut -d ' ' -f 1 .pio/anim-candidate/candidate.sha)
           test -n "$APPROVED_HMI_SHA256" && test "$actual" = "$APPROVED_HMI_SHA256" || { echo 'Candidate HMI approval missing or SHA-256 mismatch'; exit 1; }
-          .pio/nextion-nxwright-venv/bin/python nextion/scripts/validate_hmi.py --phase hmi --require-complete
+          py=.pio/nextion-nxwright-venv/bin/python
+          bg=$("$py" -c 'import json; print(json.load(open(".pio/anim-candidate/readback-inventory.json"))["background"])' )
+          "$py" nextion/scripts/validate_hmi.py --phase hmi --require-complete --extracted ".pio/anim-candidate/anim-reextracted/pictures/$bg.png"
       - name: Compile independent 5-inch and 7-inch TFT models (candidate only)
         if: inputs.compile_tft
         run: |
