@@ -92,6 +92,12 @@ jobs:
           set -euo pipefail
           python nextion/scripts/report_anim_diff.py .pio/anim-candidate/master-anim-inventory.json .pio/anim-candidate/staged-anim-inventory.json --wallpaper-only | tee .pio/anim-candidate/diff.json
 
+      - name: Validate staged wallpaper pixels
+        run: |
+          set -euo pipefail
+          py=.pio/nextion-nxwright-venv/bin/python
+          bg=$("$py" -c 'import json; print(json.load(open(".pio/anim-candidate/staged-anim-inventory.json"))["background"])')
+          "$py" nextion/scripts/validate_hmi.py --phase wallpaper --require-complete --extracted ".pio/anim-candidate/anim-source/pictures/$bg.png"
       - name: Rebuild HMI, re-extract and check exact roundtrip
         run: |
           set -euo pipefail
@@ -136,7 +142,7 @@ jobs:
       - name: Validate actual candidate before any TFT compilation
         if: inputs.compile_tft
         run: |
-          .pio/nextion-nxwright-venv/bin/python nextion/scripts/validate_hmi.py --require-complete
+          .pio/nextion-nxwright-venv/bin/python nextion/scripts/validate_hmi.py --phase hmi --require-complete
       - name: Compile independent 5-inch and 7-inch TFT models (candidate only)
         if: inputs.compile_tft
         run: |
