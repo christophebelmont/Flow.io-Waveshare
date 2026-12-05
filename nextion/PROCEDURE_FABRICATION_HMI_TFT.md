@@ -25,11 +25,21 @@ Présenter le PNG exact destiné au HMI et obtenir l'approbation si le fond chan
 
 ## 3. Conception HMI
 
+Quatre sous-étapes : préparer le HMI de travail et importer le fond figé ; concevoir les composants dynamiques ; raccorder les interactions et vérifier les accès READ/WRITE ; optimiser et finaliser les sources. Aucune nouvelle collecte des informations connues ni compilation TFT.
+
 Travailler sur une copie de l'extraction vérifiée. Pour Anim, cibler pageHomeAnim (ID 10), préserver pageHomeOrigin et les autres pages. Importer le fond verrouillé, modifier seulement les composants, textes, unités, zones tactiles, événements et références nécessaires. Préserver les ressources hors périmètre ; réutiliser les ressources identiques et générer seulement les états dynamiques utiles. Les valeurs et commandes restent des composants Nextion, non une page aplatie.
 
 Calibrer les cadrans **avant** de générer leurs aiguilles : mesurer sur le fond réel les graduations, seuils, unités, centre, rayon et angles. Établir la correspondance valeur → angle → pixel (interpolation par segments si nécessaire), vérifier conversion Flow.io, quantification, orientation, clamp et valeurs indisponibles. Tester minimum, quartiles, maximum, toutes les graduations importantes, seuils de couleur, valeurs intermédiaires et hors plage. Ne pas partager aveuglément la calibration entre résolutions.
 
 Pour Anim 800 × 480, références à confirmer sur le fond verrouillé : pH 6,5–8,5 (vert 7,0–7,6), ORP 600–800 mV, pression 0–2,5 bar (orange dès 1,2). Le dessin réel prévaut. Vérifier axes PAC/filtration/doseuses, fluidité, indépendance des équipements et états confirmés par Flow.io. Optimiser les ressources sans dégrader le rendu.
+
+### 3.3 — Contrat Flow.io / RemoteDisplay
+
+Pour chaque composant nouveau ou modifié, identifier les accès nécessaires : READ (valeur/état), WRITE (commande), ou READ + WRITE (commande et retour d'état réel). Réutiliser les contrats déjà établis ; ne pas réauditer les composants inchangés.
+
+Vérifier dans les sources réelles la disponibilité de chaque accès dans Flow.io, le transport Nextion local et RemoteDisplay (UDP), ainsi que les types, unités, conversions, droits, sécurités et confirmations d'état. Enregistrer les références du code et les accès manquants. Ne pas inventer de donnée ou de commande.
+
+Si un accès manque, proposer précisément les ajouts nécessaires dans Flow.io et/ou RemoteDisplay, en privilégiant le code partagé et la compatibilité des anciens HMI. Attendre l'accord uniquement sur ces nouveaux ajouts. Après accord, implémenter et tester les accès concernés sur les deux transports. Ne pas déclarer un composant raccordé tant que son contrat nécessaire n'est pas satisfait. Le fond validé reste inchangé.
 
 ## 4. Fabrication et validation HMI
 
