@@ -1,0 +1,102 @@
+# Procédure de fabrication Nextion — HMI maître (version de travail du 5 décembre 2026)
+
+> **Champ d'application :** création et modification des écrans Flow.io, notamment le skin Anim.
+> **Priorité :** ces décisions utilisateur prévalent sur les anciennes descriptions contradictoires du processus. Les exigences de tests existantes restent applicables lorsqu'elles ne contredisent pas ce document.
+> **Statut :** règles approuvées ; ne pas confondre leur transcription avec un pipeline déjà testé de bout en bout.
+
+## 1. Choisir création ou modification
+
+- **Nouveau HMI :** créer un projet Nextion natif.
+- **HMI existant :** partir du HMI officiel et ne modifier que les éléments demandés.
+- Le **HMI final** est l'unique source de vérité technique, quel que soit l'outil qui l'a créé (Nextion Editor, ChatGPT ou autre). Les sources intermédiaires ne remplacent pas le HMI.
+
+## 2. Décompiler d'abord le HMI existant
+
+- Préserver l'original intact et relever son empreinte SHA-256.
+- Extraire avec **NXWright**, outil du processus actuel, **toutes** les pages, composants, événements, scripts/codes, macros, images, polices, variables et ressources globales.
+- Vérifier que l'extraction est complète ; réconcilier toute modification plus récente provenant de Nextion Editor.
+- Arrêter si les sources sont incomplètes, divergentes ou ambiguës : ne jamais reconstruire silencieusement depuis une extraction périmée.
+
+## 3. Identifier la page et faire valider le fond
+
+- Identifier le nom et l'identifiant de la page travaillée.
+- Si elle possède une image de fond, extraire et **afficher le vrai fond natif présent dans le HMI**, distinct du rendu de la page avec ses widgets superposés.
+- Demander si le fond doit être corrigé **avant** de travailler sur les autres composants.
+- Toutes les retouches se font **exclusivement à la résolution de l'image du HMI** : pas d'image de travail agrandie, d'extrapolation, d'upscaling, d'aller-retour haute résolution ou de redimensionnement de production.
+- Conserver le PNG exact approuvé et sa taille/empreinte ; ne pas présumer qu'un ancien fichier appelé « approved » est le dernier approuvé.
+- Une fois validé, le fond est **figé**. Pas de reconstruction, régénération, redessin ou adaptation Python lors de la fabrication HMI. Toute nouvelle retouche de fond exige une nouvelle validation.
+
+## 4. Concevoir séparément les éléments dynamiques
+
+Une fois le fond validé, proposer le travail sur :
+- composants et valeurs ;
+- boutons et zones tactiles, dont les états ON/OFF ;
+- textes, polices, unités et alignements ;
+- animations et images d'état.
+
+Préserver les composants/événements non concernés. Garder les informations vivantes et commandes dans des composants Nextion, **pas** incrustées en permanence dans le fond. Présenter les modifications visuelles pour validation ; ne changer l'état visuel d'une commande qu'après confirmation Flow.io lorsque cela s'applique.
+
+## 5. Fabriquer et vérifier le HMI avec NXWright
+
+- Repartir du HMI maître réconcilié ou d'un nouveau projet autorisé.
+- Modifier l'extraction de travail, réintégrer **sans altération** le fond validé, les widgets, textes, codes, macros et animations approuvés.
+- Reconstruire le **vrai HMI éditable** avec NXWright, puis réextraire le HMI produit.
+- Comparer les ressources du HMI réextrait à celles attendues ; pour le fond immuable, comparer les pixels ou les données images à l'identique, et vérifier la résolution. Un SHA du conteneur HMI ne remplace pas un contrôle d'image.
+- Examiner les **vrais rendus natifs** de la page modifiée, y compris les états ON/OFF et animations pertinents, côte à côte avec la référence graphique. Vérifier également les pages non concernées, identifiants, scripts, macros, polices et événements.
+- Corriger et recommencer en cas d'écart. **Pas de commit/push d'un candidat HMI/TFT non conforme**, même si la CI est verte. Exécuter également les tests Pillow/compatibilité existants.
+- Ne pas fabriquer le HMI par simple image aplatie de la page.
+
+## 6. Sauver les HMI par numéro de version
+
+Enregistrer les HMI finaux dans `nextion/releases/x.x.x/`, où `x.x.x` est la version Nextion. Ne jamais écraser une release historique déjà publiée.
+
+Il y a **deux HMI maîtres pour trois écrans** :
+- 3,5 pouces : `NX4832K035_011`, 480 × 320 ;
+- 5 et 7 pouces : **un HMI commun** 800 × 480, nommé selon le modèle canonique `NX8048P050_011`.
+
+## 7. Archiver la décompilation du HMI final
+
+Dans le même répertoire de version, créer pour chaque HMI un dossier dont le nom est **exactement celui du HMI sans l'extension**. Y enregistrer **l'intégralité de la décompilation du HMI final par NXWright**, sans renommer ni réorganiser artificiellement ses fichiers : PNG, pages, scripts, macros, polices, métadonnées et tous les autres fichiers extraits.
+
+**Cet export est une sauvegarde seulement**, pas une seconde source de vérité et pas une invitation à compiler depuis une source périmée.
+
+## 8. Compiler les TFT propres aux matériels
+
+À partir des HMI finaux :
+- produire un TFT pour `NX4832K035_011` (3,5 pouces) ;
+- produire **séparément** un TFT pour `NX8048P050_011` (5 pouces) ;
+- produire **séparément** un TFT pour `NX8048P070_011` (7 pouces), depuis **le même HMI 800 × 480**.
+
+Il est interdit de créer le TFT d'un modèle en renommant celui de l'autre. Vérifier l'identifiant matériel interne des TFT, la réussite de la compilation et les empreintes des fichiers. Copier les trois TFT sous `nextion/releases/x.x.x/` à côté des deux HMI et de leurs archives d'extraction.
+
+## 9. Vérifier explicitement les tailles et l'OTA
+
+Pour **chaque** TFT construit, afficher :
+- modèle, fichier, version, taille exacte en octets et en Mio, SHA-256 ;
+- identifiant de modèle vérifié, limites matérielles de taille et résultat des contrôles OTA Flow.io (taille offerte, stockage/transfert, programmation UART et intégrité).
+
+Une taille ou un SHA correct **ne prouve pas** à lui seul l'OTA sur le matériel. Signaler séparément « validation logicielle » et « OTA matériel testé ». Bloquer la publication si une limite ou une incompatibilité est constatée.
+
+## 10. Publier dans binary et gérer le manifeste sans conflits Git
+
+- Après validation, copier les TFT de la release vers `binary/`, avec leur nom de modèle et de version.
+- Mettre à jour `binary/manifest.json` selon son **schéma existant** en conservant toutes les entrées **Flow.io (firmware et SPIFFS)** et **RemoteDisplay** déjà présentes et valides ; ne remplacer que les entrées Nextion concernées.
+- Les tailles, modèles et SHA-256 du manifeste doivent correspondre aux **fichiers effectivement publiés**. Vérifier le manifeste et les trois entrées Nextion avant promotion.
+- **Génération locale :** produire le manifeste de travail dans une zone temporaire/ignorée ou autrement sans modifier le manifeste Git suivi ; la simple compilation ne doit ni salir l'index ni bloquer `git pull --ff-only`.
+- **Publication :** seul le mécanisme de publication contrôle et écrit le manifeste versionné ; récupérer la dernière version distante, préserver les entrées tierces, puis publier fichiers et manifeste ensemble, sans force-push. En cas de changement concurrent, régénérer depuis la dernière base et recommencer prudemment.
+- **Clone :** `binary/manifest.json` doit être présent sur GitHub pour un nouveau `git clone`. Ne pas s'appuyer durablement sur `skip-worktree` / `assume-unchanged` pour contourner les conflits.
+- Une garantie absolue de succès d'un `git push` concurrent n'est pas possible ; les échecs Git doivent être détectés, explicites et ne jamais entraîner la perte de données.
+
+## Première application — skin Anim
+
+- **Branche :** `feature/nextion-anim-skin-20261202`.
+- **HMI existant :** utiliser l'officiel de la release, extraire et réconcilier avec NXWright avant modification.
+- **Page :** identifier précisément `pageHomeAnim` dans le HMI extrait (conserver `pageHomeOrigin` et les autres pages).
+- **Fond à proposer à la validation :** `nextion/skins/anim-piping-revised-preview-20261204-800x480.png`, sauvegardé par le commit `613d494`. Cette image est un **aperçu approuvé**, non la preuve qu'elle a déjà été intégrée fidèlement dans un HMI.
+- **Garde-fou :** vérifier l'image réellement utilisée par les scripts Anim ; ne jamais reprendre sans examen l'ancien `anim-artwork-800x480.avif`. Conserver le PNG natif 800 × 480 inchangé après validation.
+- **Essai :** bâtir d'abord une version expérimentale sans publication OTA ni remplacement de la release. Lire le HMI produit avec NXWright, afficher ses vrais rendus de pages et ne poursuivre vers TFT/release/manifest qu'après conformité visuelle et technique.
+- **État initial :** cette procédure consigne les décisions ; elle ne constitue pas un résultat de compilation et ne certifie pas encore un HMI Anim conforme.
+
+## Critères de fin d'essai
+
+Une fabrication n'est « terminée » que lorsque les deux HMI attendus (selon les modifications concernées), leurs archives NXWright, les trois TFT, le tableau des tailles/empreintes, la preuve visuelle et le manifeste préservant Flow.io et RemoteDisplay ont été contrôlés, et que les validations utilisateur requises sont acquises. Aucun test matériel non exécuté ne doit être présenté comme réussi.
