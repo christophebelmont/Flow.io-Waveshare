@@ -113,6 +113,15 @@ git pull --ff-only
 pio run -e nextion -t manifest
 ```
 
+**Impact firmware à afficher systématiquement :** dans chaque compte rendu de publication, y compris pour un simple essai OTA, indiquer séparément si Flow.io (ESP32-S3) et RemoteDisplay (ESP32) doivent être recompilés et mis à jour : OUI, NON ou À VÉRIFIER (avec la raison et la version de référence). Vérifier les changements réels depuis la base firmware compatible, notamment les sources propres à chaque cible, les dépendances partagées, les contrats UART/UDP, la configuration et les versions ; un changement purement HMI/TFT compatible ne nécessite pas de recompilation ESP32. Ne pas déduire l'absence de recompilation d'une simple réussite du build Nextion. Si la version installée est inconnue, préciser la condition de compatibilité.
+
+Pour chaque cible nécessitant une recompilation, afficher en plus la commande correspondante à la racine du dépôt :
+
+- Flow.io (et SPIFFS) : `pio run -e Flowio-waveshare-esp32-s3`.
+- RemoteDisplay : `pio run -e NextionRemoteDisplay`.
+
+Indiquer ensuite explicitement quels firmwares doivent être installés et dans quel ordre par rapport à l'OTA TFT, selon la compatibilité des versions. Une compilation seule ne met pas à jour le matériel. Si aucune recompilation n'est requise, le dire expressément pour les deux cibles et conserver uniquement les deux commandes de synchronisation Nextion ci-dessus.
+
 **OTA de test :** lorsque le propriétaire demande la publication après présentation du rendu et réussite des contrôles TFT, rendre immédiatement les TFT sélectionnés disponibles pour l'OTA sur la branche de test. Activer le candidat par le mécanisme existant `ACTIVE.json`, générer localement les TFT concernés dans `binary/` (jamais suivis par Git), mettre à jour leurs seules entrées dans `nextion/ota-published-manifest.json` et vérifier la régénération de `binary/manifest.json` par `pio run -e nextion -t manifest` (ou son orchestrateur Python). Utiliser le connecteur GitHub authentifié et vérifier le commit distant. Aucun essai matériel préalable n'est exigé pour cette publication de test : c'est précisément l'OTA qui permet cet essai. Préserver les modèles non concernés et les releases historiques ; ne pas déclarer l'OTA physique validé avant le retour du propriétaire. Le sélecteur vérifie également le SHA du HMI décompressé si un ZIP est nécessaire au transfert.
 
 Après tous les contrôles et approbations requis, enregistrer les HMI et TFT dans nextion/releases/x.x.x/. Archiver l'intégralité de l'extraction NXWright finale dans un dossier portant exactement le nom du HMI sans extension, sans réorganisation. Cette archive est une sauvegarde, pas une seconde source de vérité. Ne jamais écraser une release historique publiée.
