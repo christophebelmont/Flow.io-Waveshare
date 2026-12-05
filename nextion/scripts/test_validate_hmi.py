@@ -55,7 +55,7 @@ class WallpaperValidationTests(unittest.TestCase):
                     self.assertEqual((dest / "approved-wallpaper.png").read_bytes(), png.read_bytes())
                     hmi.prepare_wallpaper(model, hmi="new.HMI")
                     Image.new("RGB", size, "red").save(dest / "approved-wallpaper.png")
-                    with self.assertRaises(RuntimeError):
+                    with self.assertRaises(ValueError):
                         hmi.prepare_wallpaper(model, hmi="new.HMI")
 
     def test_existing_background_can_be_smaller_than_page(self):
@@ -81,6 +81,35 @@ class WallpaperValidationTests(unittest.TestCase):
         self.assertEqual(validate(self.root, target, wallpaper_lock=lock)["extracted_wallpaper"]["status"], "OK")
         Image.new("RGB", (800, 480), "red").save(target)
         self.assertEqual(validate(self.root, wallpaper_lock=lock)["approved_wallpaper"]["status"], "FAIL")
+
+    def test_phase_two_visual_review_and_approval(self):
+        from unittest.mock import patch
+        import hmi_reference as hmi
+        for model, size in ((hmi.SMALL, (480, 320)), (hmi.BIG, (800, 480))):
+            with self.subTest(model=model), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                dest = root / model
+                source = dest / "source"
+                (source / "pages").mkdir(parents=True)
+                (source / "pictures").mkdir()
+                (source / "app.toml").write_text('pages = ["home"]\npictures = ["picture-0001"]\n')
+                (source / "pages/home.page.toml").write_text('[page]\npic = "picture-0001"\n')
+                current = source / "pictures/picture-0001.png"
+                Image.new("RGB", size).save(current)
+                (dest / "origin.json").write_text(json.dumps(dict(page="home", model=model)))
+                (dest / "inventory.json").write_text(json.dumps(dict(resolution=size)))
+                candidate = root / "candidate.png"
+                Image.new("RGB", size, "blue").save(candidate)
+                digest = hashlib.sha256(candidate.read_bytes()).hexdigest()
+                with patch.object(hmi, "EDIT_ROOT", root), patch("PIL.Image.Image.show") as viewer, patch("builtins.input", side_effect=["i", str(candidate)]):
+                    hmi.prepare_wallpaper(model, show=True)
+                    self.assertEqual(viewer.call_count, 2)
+                    self.assertFalse((dest / "wallpaper.json").exists())
+                    hmi.prepare_wallpaper(model, png=candidate, approved_sha=digest)
+                    self.assertEqual(viewer.call_count, 2)
+                    hmi.prepare_wallpaper(model, show=True)
+                    self.assertEqual(viewer.call_count, 2)
+                    self.assertEqual((dest / "approved-wallpaper.png").read_bytes(), candidate.read_bytes())
 
     def test_valid(self):
         result = validate(self.root, self.png)

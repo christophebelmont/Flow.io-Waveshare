@@ -483,7 +483,7 @@ def prepare(model=None, *, hmi=None, page=None):
 
 def prepare_wallpaper(model, choice=None, png=None, approved_sha=None, hmi=None, *, show=False):
     """Phase 2: reuse prepared source; never modify a native image."""
-    from validate_hmi import native_background, check_native_png, lock_background
+    from validate_hmi import native_background, check_native_png, lock_background, read_wallpaper_lock
     if hmi and (Path(hmi).name != hmi or "/" in hmi or chr(92) in hmi):
         raise ValueError("Nom HMI invalide")
     new_dest = EDIT_ROOT / "new" / hmi if hmi else None
@@ -493,14 +493,9 @@ def prepare_wallpaper(model, choice=None, png=None, approved_sha=None, hmi=None,
     page = origin["page"]
     saved = dest / "wallpaper.json"
     if choice is None and png is None and approved_sha is None and saved.is_file():
-        lock = json.loads(saved.read_text(encoding="utf-8"))
-        target = dest / "approved-wallpaper.png"
-        if (lock["status"] == "owner-approved" and lock["page"] == page and
-                lock["model"] == model and lock["path"] == str(target) and
-                lock["sha256"] == check_native_png(target, size)):
-            print(f"Fond déjà approuvé : {target}")
-            return
-        raise RuntimeError("Verrou du fond invalide")
+        target, lock = read_wallpaper_lock(saved)
+        print(f"Fond déjà approuvé : {target}")
+        return
     current = None if origin.get("create_page") else native_background(dest / "source", page)
     print("Fond natif : " + (str(current) if current else "aucun PNG natif"))
     if show and current is not None and choice is None and png is None:
