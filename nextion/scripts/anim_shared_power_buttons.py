@@ -12,7 +12,7 @@ from PIL import Image
 
 SIZE = 40
 SWITCHES = (
-    ("filtration", 334, 316, 1),
+    ("filtration", 385, 216, 1),
     ("ph", 170, 266, 2),
     ("orp", 250, 266, 4),
     ("pac", 585, 268, 2048),
@@ -38,25 +38,8 @@ def switch_tile(reference: Image.Image, name: str, x: int, y: int,
     if not (0 <= x < x+SIZE <= 800 and 0 <= y < y+SIZE <= 480):
         raise AssertionError("Switch outside approved 800x480 screen")
     tile = reference.crop((x,y,x+SIZE,y+SIZE)).convert("RGB")
-    pixels = tile.load()
-    if name == "filtration":
-        # Erase only the old square control from the navy wallpaper.
-        for yy in range(318,350):
-            left=reference.getpixel((330,yy))
-            right=reference.getpixel((376,yy))
-            for xx in range(338,370):
-                t=(xx-338)/31
-                pixels[xx-x,yy-y]=tuple(round((1-t)*left[k]+t*right[k])
-                                         for k in range(3))
-    elif name == "pac":
-        # Remove the old square but preserve the 3-D white PAC cabinet.
-        for yy in range(272,304):
-            left=reference.getpixel((586,yy))
-            right=reference.getpixel((623,yy))
-            for xx in range(589,621):
-                t=(xx-589)/31
-                pixels[xx-x,yy-y]=tuple(round((1-t)*left[k]+t*right[k])
-                                         for k in range(3))
+    # Never repaint, erase or extrapolate any cabinet or pipe pixels.
+    # The approved native 40px symbol is an overlay on the untouched tile.
     # Original small doseuse rings fit under the 40px opaque round controls.
     source_x = SIZE if enabled else 0
     icon = icons.crop((source_x,0,source_x+SIZE,SIZE)).convert("RGBA")

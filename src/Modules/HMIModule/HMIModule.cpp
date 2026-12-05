@@ -243,6 +243,21 @@ static uint16_t gaugePercentForNextion35V7_(float value, HmiHomeGaugeField field
     return (uint16_t)lroundf(percent);
 }
 
+// The dual 800x480 Anim dials have different physical endpoints from the
+// 3.5in V7 HMI. Send the SAME 0..280 Nextion needle domain, but scale
+// to the actual graduations painted on pageHomeAnim: pH 6.5..8.5,
+// ORP 600..800 mV. Do not modify the original 3.5in or legacy behavior.
+static uint16_t gaugePercentForNextionAnim800_(float value, HmiHomeGaugeField field)
+{
+    const float minimum = field == HmiHomeGaugeField::PhPercent ? 6.5f : 600.0f;
+    const float maximum = field == HmiHomeGaugeField::PhPercent ? 8.5f : 800.0f;
+    if (!isfinite(value)) return 140U;
+    const float normalized = ((value - minimum) / (maximum - minimum)) * 280.0f;
+    if (normalized <= 0.0f) return 0U;
+    if (normalized >= 280.0f) return 280U;
+    return (uint16_t)lroundf(normalized);
+}
+
 static inline uint8_t normalizeLedPage_(uint8_t page)
 {
     return (page == 2U) ? 2U : 1U;
@@ -1651,15 +1666,18 @@ bool HMIModule::publishHomeGaugePercent_(HmiHomeGaugeField field)
     const bool hasValue = dsSvc_ && dsSvc_->store &&
         readSharedAnalogValue_(dsSvc_->store, ioId, rawValue);
 
-    // V7 currently belongs to NX4832K035 only. The new atlas is painted
-    // with absolute physical 6.0..8.5 pH and 550..850 mV ORP scales.
-    // On V2/V6 (5in/7in) preserve the existing ±30% PID-relative needle.
+    // V7 3.5in and dual 5/7in Anim pages use different *fixed* dial
+    // endpoints. Legacy V2/V6 gauges retain their ±30% PID-relative scale.
+    // Only the explicit Anim selection selects the new 800x480 mapping.
     const bool usesAbsoluteBands = driver_->hasDisplayVersion() &&
         driver_->displayVersion() &&
         strcmp(driver_->displayVersion(), "7.0.0") == 0;
+    const bool usesAnim800Bands = usesAbsoluteBands &&
+        strcmp(cfgData_.nextionHomeSkin, "anim") == 0;
     const uint16_t percent = !hasValue ? 140U :
-        (usesAbsoluteBands ? gaugePercentForNextion35V7_(rawValue, field)
-                           : gaugePercentFromSetpoint_(rawValue, setpoint));
+        (usesAnim800Bands ? gaugePercentForNextionAnim800_(rawValue, field)
+         : usesAbsoluteBands ? gaugePercentForNextion35V7_(rawValue, field)
+         : gaugePercentFromSetpoint_(rawValue, setpoint));
     return driver_->publishHomeGaugePercent(field, percent);
 }
 

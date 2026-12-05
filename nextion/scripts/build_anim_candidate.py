@@ -92,10 +92,10 @@ FILTRATION_TIMER_MS = 50
 # tearing the fan. A 76px crop + a 33px rotor fits fully within the picture
 # and keeps the stationary metallic rim/casing outside the animated disk.
 PAC_FAN_X, PAC_FAN_Y, PAC_FAN_SIZE = 510, 227, 76
-PAC_FAN_CX, PAC_FAN_CY, PAC_FAN_RADIUS = 37, 37, 33
+PAC_FAN_CX, PAC_FAN_CY, PAC_FAN_RADIUS = 36, 40, 33
 PAC_FAN_ATLAS_Y = 152
 PAC_FAN_FRAMES = 8
-PAC_FAN_STEP_DEGREES = 15
+PAC_FAN_STEP_DEGREES = 7.5
 # Every equipment switch uses the SAME sprite dimensions and colors.
 # Exactly two reusable ON/OFF graphics in one resource, all 40px.
 POWER_SIZE = SHARED_POWER_SIZE
@@ -294,8 +294,8 @@ def make_atlas(reference: Image.Image, wallpaper: Image.Image,
                           PAC_FAN_X+PAC_FAN_SIZE, PAC_FAN_Y+PAC_FAN_SIZE))
     # Rotate the complete blade disk around the true illuminated hub, not
     # the square sprite centre. Preserve the hub and fixed outer grille.
-    # Six blades repeat every 60 degrees; 15-degree phases provide smooth,
-    # forward-only motion without the old visually choppy 45-degree jumps.
+    # Six blades repeat every 60 degrees; 8 x 7.5-degree phases cover
+    # exactly one repeat period, without a 45-degree jump at wraparound.
     hub_mask = Image.new("L", fan.size, 0)
     ImageDraw.Draw(hub_mask).ellipse((PAC_FAN_CX-5, PAC_FAN_CY-5,
                                       PAC_FAN_CX+5, PAC_FAN_CY+5), fill=255)
@@ -699,10 +699,10 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
     motor_state = (
         "    if(sys1==1)\n"
         "    {\n"
-        f"      xpic 334,316,{POWER_SIZE},{POWER_SIZE},{POWER_SIZE},{POWER_ATLAS_Y},@pic({animation})\n"
+        f"      xpic {POWER_SWITCHES[0][1]},{POWER_SWITCHES[0][2]},{POWER_SIZE},{POWER_SIZE},{POWER_SIZE},{POWER_ATLAS_Y},@pic({animation})\n"
         "    }else\n"
         "    {\n"
-        f"      xpic 334,316,{POWER_SIZE},{POWER_SIZE},0,{POWER_ATLAS_Y},@pic({animation})\n"
+        f"      xpic {POWER_SWITCHES[0][1]},{POWER_SWITCHES[0][2]},{POWER_SIZE},{POWER_SIZE},0,{POWER_ATLAS_Y},@pic({animation})\n"
         "    }\n"
     )
     s = s.replace(marker, marker + needle_off + motor_state, 1)

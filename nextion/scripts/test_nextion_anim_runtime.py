@@ -78,7 +78,7 @@ def main() -> None:
         # after an actual external Flow.io vaStates update. The controls
         # share a graphical source but retain four different confirmed bits.
         control_regions={
-            "filtration":(334,316,374,356),
+            "filtration":(385,216,425,256),
             "ph":(170,266,210,306),
             "orp":(250,266,290,306),
             "pac":(585,268,625,308),

@@ -41,7 +41,7 @@ DYNAMIC_WALLPAPER_REGIONS = {
     "pac_setpoint_digits": (589, 238, 615, 269),
     # Only the four 40px controls authorized by the owner; never make
     # the entire PAC, pump or doseuse housing mutable.
-    "filtration_power_switch": (334, 316, 374, 356),
+    "filtration_power_switch": (385, 216, 425, 256),
     "ph_power_switch": (170, 266, 210, 306),
     "orp_power_switch": (250, 266, 290, 306),
     "pac_power_switch": (585, 268, 625, 308),

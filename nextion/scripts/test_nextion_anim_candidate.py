@@ -139,7 +139,7 @@ def verify(origin: Path, anim: Path) -> None:
     # on the pump/PAC casing or outside the Filtration/Chauffage capsules.
     state = candidate_events["bUpdateBt.down"]
     approved_switches=(
-        ("filtration",334,316,0,1),
+        ("filtration",385,216,0,1),
         ("ph",170,266,80,2),
         ("orp",250,266,160,4),
         ("pac",585,268,240,2048),
@@ -170,8 +170,8 @@ def verify(origin: Path, anim: Path) -> None:
     )
     from PIL import ImageDraw
     assert (PAC_FAN_X, PAC_FAN_Y, PAC_FAN_SIZE) == (510, 227, 76)
-    assert (PAC_FAN_X + PAC_FAN_CX, PAC_FAN_Y + PAC_FAN_CY) == (547, 264)
-    assert PAC_FAN_RADIUS >= 32 and PAC_FAN_STEP_DEGREES <= 15
+    assert (PAC_FAN_X + PAC_FAN_CX, PAC_FAN_Y + PAC_FAN_CY) == (546, 267)
+    assert PAC_FAN_RADIUS >= 32 and PAC_FAN_FRAMES * PAC_FAN_STEP_DEGREES == 60
     with Image.open(ARTWORK) as raw:
         source_fan = raw.convert("RGB").crop((
             PAC_FAN_X, PAC_FAN_Y,
@@ -370,7 +370,7 @@ def verify(origin: Path, anim: Path) -> None:
     from anim_shared_power_buttons import load_icons, switch_tile
     assert POWER_SIZE==40
     assert POWER_SWITCHES==(
-        ("filtration",334,316,1),("ph",170,266,2),
+        ("filtration",385,216,1),("ph",170,266,2),
         ("orp",250,266,4),("pac",585,268,2048))
     shared=load_icons(POWER_ARTWORK)
     assert shared.size==(80,40)
@@ -513,7 +513,7 @@ def verify(origin: Path, anim: Path) -> None:
     # motor/pump tile. Read-only telemetry must never trigger equipment.
     for name in ("animFiltSw", "animChauffage"):
         assert name not in components and name+".down" not in candidate_events
-    for name, x, y in (("animFiltration", 334, 316),
+    for name, x, y in (("animFiltration", 385, 216),
                         ("animPH", 170, 266),
                         ("animTraitement", 250, 266),
                         ("animPACpower", 585, 268)):
