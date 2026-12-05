@@ -58,5 +58,44 @@ class WallpaperValidationTests(unittest.TestCase):
     def test_missing_extraction_is_not_success(self):
         self.assertEqual(validate(self.root)["extracted_wallpaper"]["status"], "SKIP")
 
+
+    def gauge_layout(self):
+        from hmi_geometry import gauge_angle, needle_tip
+        gauges = []
+        for name in ("ph", "orp", "pressure"):
+            g = dict(name=name, minimum=0, maximum=4, center=[100, 100],
+                     radius=50, start_angle=180, sweep=180,
+                     graduations=[0, 1, 2, 3, 4], thresholds=[1.2])
+            g["samples"] = [
+                dict(value=v, tip=needle_tip(g["center"], g["radius"],
+                     gauge_angle(v, 0, 4, 180, 180)))
+                for v in (0, 1, 2, 3, 4, 1.2)]
+            gauges.append(g)
+        return dict(width=800, height=480,
+                    wallpaper_sha256=self.lock["sha256"], gauges=gauges)
+
+    def gauge_status(self, data):
+        path = self.root / "layout.json"
+        path.write_text(json.dumps(data), encoding="utf-8")
+        return validate(self.root, self.png, path)["gauges"]["status"]
+
+    def test_gauge_samples_complete(self):
+        self.assertEqual(self.gauge_status(self.gauge_layout()), "OK")
+
+    def test_gauge_missing_threshold_sample(self):
+        data = self.gauge_layout()
+        data["gauges"][0]["samples"].pop()
+        self.assertEqual(self.gauge_status(data), "FAIL")
+
+    def test_gauge_wrong_needle_tip(self):
+        data = self.gauge_layout()
+        data["gauges"][0]["samples"][0]["tip"] = [0, 0]
+        self.assertEqual(self.gauge_status(data), "FAIL")
+
+    def test_gauge_missing_graduations(self):
+        data = self.gauge_layout()
+        del data["gauges"][0]["graduations"]
+        self.assertEqual(self.gauge_status(data), "FAIL")
+
 if __name__ == "__main__":
     unittest.main()
