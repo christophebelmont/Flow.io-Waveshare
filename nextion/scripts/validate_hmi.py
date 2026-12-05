@@ -81,10 +81,10 @@ def validate(root, extracted=None, layout=None):
                     angle = gauge_angle(value, lo, hi, g["start_angle"], g["sweep"])
                     tip = needle_tip(g["center"], g["radius"], angle)
                     require(math.dist(tip, sample["tip"]) <= 1, f"Needle mismatch: {g['name']} at {value}")
-        for name, fn in (("layout_binding", load), ("layout_components", components), ("layout_touch_zones", touches), ("layout_animations", animations), ("layout_gauges", gauges)):
+        for name, fn in (("layout_binding", load), ("components", components), ("touch_zones", touches), ("animations", animations), ("gauges", gauges)):
             check(name, fn)
     for name in ("components", "touch_zones", "animations", "gauges", "hmi_roundtrip", "tft_models", "ota_promotion"):
-        checks[name] = {"status": "SKIP", "detail": "Not implemented in this validator"}
+        checks.setdefault(name, {"status": "SKIP", "detail": "No validation evidence supplied"})
     return checks
 
 def main():
@@ -103,6 +103,8 @@ def main():
         for name, result in checks.items():
             print(f"{result['status']:4} {name} {result.get('detail', '')}")
     required = {"approved_wallpaper"}
+    if args.phase == "wallpaper":
+        required.add("extracted_wallpaper")
     if args.phase != "wallpaper":
         required.update(("components", "touch_zones", "animations", "gauges"))
     if args.phase in ("hmi", "tft", "promotion"):
