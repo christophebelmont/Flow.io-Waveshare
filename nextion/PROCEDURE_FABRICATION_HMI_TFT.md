@@ -170,3 +170,7 @@ Simulation technique réussie : [run 47521873544](https://github.com/stephdust/F
 ### Nettoyage complémentaire phases 3–4 (5 décembre 2026)
 
 Audit de 376 fichiers de code Python, workflows, configurations et documentation : les anciens modules de retouche graphique statique anim_header_live.py, anim_ph_thresholds.py et anim_visual_fixes.py n'ont plus de référence extérieure ni de consommateur. Ils sont supprimés ; le fond verrouillé n'est jamais retouché par la fabrication. Les outils de rendu natif, de compilation et les scripts encore référencés par d'autres workflows, tests ou chemins de fabrication sont conservés. Les validations acquises restent inchangées.
+
+### Bilan phase 6 (5 décembre 2026)
+
+Simulation technique réussie : [run 47522495869](https://github.com/stephdust/Flow.io-Waveshare/actions/runs/47522495869), implémentation `d68f23721dd4b374eb4cf3a97d9a83709626f1c3`. Colis contenant les deux HMI, les trois TFT, les deux extractions natives intégrales, les aperçus et reçus de fabrication/OTA, ainsi que le manifeste mis à jour. Commit Git isolé de simulation `eafb43977f4db57e3ac09c14e7de367c06c72170` (non poussé). Aucun nouveau test créé ; fond et releases de production inchangés. Le processus générique des six phases est exercé jusqu'au commit local isolé. Restent, pour une fabrication réelle, la conception dynamique spécifique, l'approbation graphique propriétaire, l'essai OTA physique et le push de publication autorisé. La simulation n'établit pas la réussite d'un push réel ni la validation d'un écran de production.
