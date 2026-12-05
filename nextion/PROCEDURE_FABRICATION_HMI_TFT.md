@@ -143,3 +143,17 @@ Une fabrication n'est « terminée » que lorsque les deux HMI attendus (selon l
 4. Ne pas présenter de résultat partiel comme une fabrication terminée. Si une étape irréalisable bloque réellement, rapporter précisément l'étape, les vérifications faites et les artefacts disponibles, puis laisser le reste inchangé.
 5. Respecter les validations utilisateur explicitement requises pour l'image de fond et les éléments visuels : elles n'autorisent pas une publication finale anticipée. L'essai peut aller jusqu'à un aperçu prêt à valider sans créer de commit HMI/TFT ou mettre à jour le manifeste OTA.
 6. Minimiser les messages de progression et les tâches redondantes, sans omettre les contrôles bloquants définis par les étapes précédentes.
+
+## 14. Informer pendant les opérations longues
+
+**Principe :** lorsque l'exécution prend du temps et que l'utilisateur attend, ChatGPT doit expliquer clairement les étapes en cours sans interrompre le travail ni attendre une question de suivi.
+
+1. Au début d'une opération comportant plusieurs phases, annoncer brièvement le plan concret et les éventuels verrous connus.
+2. En cas d'attente notable, donner régulièrement des nouvelles utiles (environ toutes les 20 secondes si le travail continue) : phase en cours, opération réussie ou échec rencontré, étape suivante.
+3. Privilégier les informations vérifiées et durables ; ne pas inventer une progression, un pourcentage ou une durée restante.
+4. Ne pas répéter des messages génériques (« je travaille ») et ne pas noyer l'utilisateur sous les logs. Ne montrer les détails techniques qu'en cas d'erreur ou de décision pertinente.
+5. Ces messages sont **informatifs, non bloquants** : poursuivre les commandes, les essais et les corrections réalisables sans demander de confirmation inutile.
+6. À la fin, récapituler le résultat effectivement obtenu, les contrôles exécutés, les fichiers ou commits produits, ainsi que tout point restant à valider.
+7. Si une phase ne peut pas être exécutée, expliquer précisément le blocage et les solutions déjà tentées ; ne jamais présenter une simple étape annoncée comme terminée.
+
+**Objectif :** garder l'utilisateur informé pendant la fabrication HMI/TFT, sans accroître inutilement le nombre de messages ou la consommation de tokens.
