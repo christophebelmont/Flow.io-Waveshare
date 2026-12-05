@@ -24,7 +24,11 @@ def native_background(source, page):
     if pic not in app.get("pictures", []):
         raise ValueError("Fond non enregistré")
     path = source / "pictures" / (pic + ".png")
-    check_native_png(path, (header["w"], header["h"]))
+    # Existing native resources can be smaller than the page. Do not resize.
+    with Image.open(path) as im:
+        if im.format != "PNG":
+            raise ValueError("Ressource de fond non PNG")
+        im.verify()
     return path
 
 

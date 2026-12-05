@@ -58,6 +58,19 @@ class WallpaperValidationTests(unittest.TestCase):
                     with self.assertRaises(RuntimeError):
                         hmi.prepare_wallpaper(model, hmi="new.HMI")
 
+    def test_existing_background_can_be_smaller_than_page(self):
+        from validate_hmi import native_background, check_native_png
+        source = self.root / "source"
+        (source / "pages").mkdir(parents=True)
+        (source / "pictures").mkdir()
+        (source / "app.toml").write_text('pages = ["home"]\npictures = ["picture-0001"]\n')
+        (source / "pages/home.page.toml").write_text('[page]\nw = 800\nh = 480\npic = "picture-0001"\n')
+        png = source / "pictures/picture-0001.png"
+        Image.new("RGB", (320, 240)).save(png)
+        self.assertEqual(native_background(source, "home"), png)
+        with self.assertRaises(ValueError):
+            check_native_png(png, (800, 480))
+
     def test_valid(self):
         result = validate(self.root, self.png)
         self.assertEqual(result["approved_wallpaper"]["status"], "OK")
