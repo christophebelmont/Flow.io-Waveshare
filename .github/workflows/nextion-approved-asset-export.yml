@@ -1,0 +1,36 @@
+name: Export exact approved Anim PNG (no publication)
+
+on:
+  push:
+    branches:
+      - feature/nextion-anim-skin-20261202
+    paths:
+      - .github/workflows/nextion-approved-asset-export.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  export-source:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify native approved source without transformations
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import struct,hashlib
+          p=Path("nextion/skins/anim-piping-revised-preview-20261204-800x480.png")
+          data=p.read_bytes()
+          assert data[:8] == b"\x89PNG\r\n\x1a\n", "Not PNG"
+          w,h = struct.unpack(">II", data[16:24])
+          assert (w,h)==(800,480), f"Wrong dimensions {w}x{h}"
+          print(f"EXACT_INPUT={p} {w}x{h} {len(data)} bytes SHA256={hashlib.sha256(data).hexdigest()}")
+          PY
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Nextion-Anim-approved-source-613d494
+          path: nextion/skins/anim-piping-revised-preview-20261204-800x480.png
+          if-no-files-found: error
+          retention-days: 7
