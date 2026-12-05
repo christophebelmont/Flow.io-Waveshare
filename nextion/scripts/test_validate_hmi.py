@@ -183,5 +183,103 @@ class WallpaperValidationTests(unittest.TestCase):
         del data["gauges"][0]["graduations"]
         self.assertEqual(self.gauge_status(data), "FAIL")
 
+class ComponentLinkTests(unittest.TestCase):
+    def setUp(self):
+        from validate_hmi import LINK_TARGETS
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.work = self.root / "work"
+        self.source = self.work / "source"
+        (self.source / "pages").mkdir(parents=True)
+        (self.source / "pictures").mkdir()
+        self.png = self.work / "approved-wallpaper.png"
+        Image.new("RGB", (480, 320), "navy").save(self.png)
+        self.picture = self.source / "pictures/picture-0000.png"
+        self.picture.write_bytes(self.png.read_bytes())
+        (self.work / "wallpaper.json").write_text(json.dumps(dict(
+            status="owner-approved", model="small", page="home", width=480,
+            height=320, sha256=self.digest(self.png))))
+        (self.work / "origin.json").write_text(json.dumps(dict(
+            model="small", page="home", page_index=0, create_page=True)))
+        (self.source / "app.toml").write_text('pages = ["home"]\npictures = ["picture-0000"]\n')
+        self.definition = self.source / "pages/home.page.toml"
+        self.definition.write_text('[page]\nname="home"\nw=480\nh=320\npic="picture-0000"\n'
+                                   '[[component]]\nname="pump"\n')
+        self.events = self.source / "pages/home.nx"
+        self.events.write_text("on pump.touch_release:\n  // test only\n")
+        self.targets = {}
+        for target, prefix in LINK_TARGETS.items():
+            path = self.root / prefix / (target + ".cpp")
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("// simulated implementation\n")
+            self.targets[target] = dict(status="verified", evidence=[dict(
+                path=path.relative_to(self.root).as_posix(),
+                sha256=self.digest(path), lines=[1, 1])])
+        import copy
+        contract = dict(type="bool", unit="none", conversion="identity", validity="known state",
+                        permissions="configured", safety="server", confirmation="actual state")
+        self.review = dict(page="home", model="small", page_sha256=self.digest(self.definition),
+                           events_sha256=self.digest(self.events),
+                           event_review="Test-only event inspection", event_components=["pump"],
+                           components={"pump": dict(access="READ_WRITE", purpose="pump toggle",
+                               directions={d: dict(contract, targets=copy.deepcopy(self.targets))
+                                           for d in ("read", "write")})})
+
+    @staticmethod
+    def digest(path):
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+
+    def check(self):
+        from validate_hmi import validate_component_links
+        return validate_component_links(self.root, self.work, self.source, self.review)
+
+    def test_both_directions_and_three_targets(self):
+        result = self.check()
+        self.assertEqual(result["status"], "SOURCE_REVIEW_COMPLETE")
+        self.assertFalse(result["runtime_tested"])
+        self.assertEqual(self.png.read_bytes(), self.picture.read_bytes())
+
+    def test_missing_access_returns_proposal(self):
+        result = self.review["components"]["pump"]["directions"]["write"]["targets"]["remotedisplay"]
+        result.update(status="missing", proposal="Add validated command forwarding")
+        report = self.check()
+        self.assertEqual(report["status"], "PROPOSALS_REQUIRED")
+        self.assertEqual(report["missing"][0]["target"], "remotedisplay")
+
+    def test_absent_component_review_is_rejected(self):
+        self.review["components"].clear()
+        with self.assertRaisesRegex(ValueError, "exactly changed"):
+            self.check()
+
+    def test_missing_transport_is_rejected(self):
+        del self.review["components"]["pump"]["directions"]["read"]["targets"]["uart"]
+        with self.assertRaisesRegex(ValueError, "Missing transport"):
+            self.check()
+
+    def test_changed_firmware_invalidates_review(self):
+        (self.root / self.targets["flowio"]["evidence"][0]["path"]).write_text("// changed")
+        with self.assertRaisesRegex(ValueError, "Stale"):
+            self.check()
+
+    def test_changed_events_invalidate_review(self):
+        self.events.write_text("// changed")
+        with self.assertRaisesRegex(ValueError, "modified page"):
+            self.check()
+
+    def test_changed_wallpaper_is_rejected(self):
+        Image.new("RGB", (480, 320), "red").save(self.picture)
+        with self.assertRaisesRegex(ValueError, "byte-for-byte"):
+            self.check()
+
+    def test_unchanged_component_is_not_reaudited(self):
+        (self.work / "origin.json").write_text(json.dumps(dict(
+            model="small", page="home", page_index=0, create_page=False)))
+        (self.work / "inventory.json").write_text(json.dumps(dict(pages=[dict(
+            name="home", components=[dict(name="pump")], events_sha256=self.digest(self.events))])))
+        self.review["components"].clear()
+        self.assertEqual(self.check()["reviewed_components"], [])
+
+
 if __name__ == "__main__":
     unittest.main()

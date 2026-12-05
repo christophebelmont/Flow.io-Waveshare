@@ -54,10 +54,12 @@ jobs:
           python-version: "3.11"
       - name: Install pinned NXWright
         run: python -m pip install 'git+https://github.com/nixiewright/nxwright.git@e9443a409cc9deb866db7486854fa962d382accc' Pillow
-      - name: Test preparation and cache policies
+      - name: Test phases 1–3 preparation, cache and link review policies
         run: |
           cd nextion/scripts
           python -m unittest test_hmi_reference_policy test_hmi_build_cache test_validate_hmi
+      - name: Check Pillow compatibility
+        run: python nextion/scripts/test_nextion_pillow_compat.py
       - name: Verify shared HMI command contract
         run: python scripts/tests/test_shared_hmi_contract.py
       - name: Extract both native HMI families and verify cache reuse

@@ -61,6 +61,126 @@ def read_wallpaper_lock(lock_path):
     return path, lock
 
 
+# Each direction has three separate evidence chains. A protocol enum alone
+# does not establish availability of the value or its command handler.
+LINK_TARGETS = {
+    "flowio": "src/",
+    "uart": "src/Modules/HMIModule/Drivers/",
+    "remotedisplay": "NextionRemoteDisplay/src/",
+}
+
+
+def _digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _required_text(record, key):
+    value = record.get(key)
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"Missing review detail: {key}")
+    return value
+
+
+def _check_link_evidence(root, target, evidence):
+    """Bind a source review to its exact source files and line ranges."""
+    if not isinstance(evidence, list) or not evidence:
+        raise ValueError(f"Missing source evidence for {target}")
+    has_target = False
+    for item in evidence:
+        relative = Path(item["path"])
+        path = (root / relative).resolve()
+        if relative.is_absolute() or not path.is_relative_to(root):
+            raise ValueError("Evidence outside repository")
+        if not path.is_file() or _digest(path) != item["sha256"]:
+            raise ValueError(f"Stale or missing source evidence: {relative}")
+        first, last = item["lines"]
+        if not (type(first) is int and type(last) is int and
+                1 <= first <= last <= len(path.read_text(encoding="utf-8").splitlines())):
+            raise ValueError(f"Invalid source line range: {relative}")
+        has_target |= relative.as_posix().startswith(LINK_TARGETS[target])
+    if not has_target:
+        raise ValueError(f"No implementation evidence for {target}")
+
+
+def validate_component_links(root, workspace, source, review):
+    """Phase 3.3: enforce review coverage and freshness, never infer C++ semantics.
+
+    The designer inspects real implementation and records evidence for each
+    direction. Missing capabilities remain proposals, not automatic firmware edits.
+    """
+    import tomllib
+    root, workspace, source = (Path(p).resolve() for p in (root, workspace, source))
+    origin = json.loads((workspace / "origin.json").read_text(encoding="utf-8"))
+    approved, lock = read_wallpaper_lock(workspace / "wallpaper.json")
+    page, model = origin["page"], origin["model"]
+    if (lock["page"], lock["model"]) != (page, model):
+        raise ValueError("Wallpaper belongs to another page or model")
+    app = tomllib.loads((source / "app.toml").read_text(encoding="utf-8"))
+    if page not in app["pages"]:
+        raise ValueError("Phase 3 page not yet created")
+    if origin.get("page_index") is not None and app["pages"].index(page) != origin["page_index"]:
+        raise ValueError("Page index differs from phase 1")
+    definition = source / "pages" / (page + ".page.toml")
+    events = source / "pages" / (page + ".nx")
+    data = tomllib.loads(definition.read_text(encoding="utf-8"))
+    if [data["page"]["w"], data["page"]["h"]] != [lock["width"], lock["height"]]:
+        raise ValueError("Page resolution differs from phase 2")
+    background = native_background(source, page)
+    if background is None or background.read_bytes() != approved.read_bytes():
+        raise ValueError("Approved wallpaper not imported byte-for-byte")
+    if (review["page"], review["model"], review["page_sha256"], review["events_sha256"]) != (
+            page, model, _digest(definition), _digest(events)):
+        raise ValueError("Component review belongs to different or modified page sources")
+
+    current = {c["name"]: c for c in data.get("component", [])}
+    if len(current) != len(data.get("component", [])):
+        raise ValueError("Duplicate component names")
+    previous, previous_events = {}, None
+    if not origin.get("create_hmi") and not origin.get("create_page"):
+        inventory = json.loads((workspace / "inventory.json").read_text(encoding="utf-8"))
+        old = next(p for p in inventory["pages"] if p["name"] == page)
+        previous = {c["name"]: c for c in old["components"]}
+        previous_events = old["events_sha256"]
+    changed = {name for name, value in current.items() if previous.get(name) != value}
+    if previous_events != _digest(events):
+        _required_text(review, "event_review")
+        event_components = review["event_components"]
+        if not isinstance(event_components, list) or not set(event_components) <= current.keys():
+            raise ValueError("Invalid event component inventory")
+        changed.update(event_components)
+    entries = review["components"]
+    if not isinstance(entries, dict) or set(entries) != changed:
+        raise ValueError(f"Review must cover exactly changed components: {sorted(changed)}")
+
+    gaps = []
+    for name, entry in entries.items():
+        access = entry["access"]
+        _required_text(entry, "purpose")
+        if access not in ("LOCAL", "READ", "WRITE", "READ_WRITE"):
+            raise ValueError(f"Invalid access for {name}")
+        directions = {"LOCAL": (), "READ": ("read",), "WRITE": ("write",),
+                      "READ_WRITE": ("read", "write")}[access]
+        if set(entry["directions"]) != set(directions):
+            raise ValueError(f"Incorrect review directions for {name}")
+        for direction in directions:
+            contract = entry["directions"][direction]
+            for key in ("type", "unit", "conversion", "validity", "permissions", "safety", "confirmation"):
+                _required_text(contract, key)
+            if set(contract["targets"]) != set(LINK_TARGETS):
+                raise ValueError(f"Missing transport review for {name}/{direction}")
+            for target, result in contract["targets"].items():
+                _check_link_evidence(root, target, result["evidence"])
+                if result["status"] == "missing":
+                    gaps.append({"component": name, "direction": direction,
+                                 "target": target, "proposal": _required_text(result, "proposal")})
+                elif result["status"] != "verified":
+                    raise ValueError(f"Unverified access: {name}/{direction}/{target}")
+    return {"page": page, "model": model, "wallpaper_sha256": lock["sha256"],
+            "reviewed_components": sorted(changed), "missing": gaps,
+            "status": "PROPOSALS_REQUIRED" if gaps else "SOURCE_REVIEW_COMPLETE",
+            "runtime_tested": False}
+
+
 def validate(root, extracted=None, layout=None, staged_source=None, rebuilt_source=None, wallpaper_lock=None):
     checks = {}
     def check(name, fn):

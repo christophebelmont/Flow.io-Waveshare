@@ -41,6 +41,26 @@ Vérifier dans les sources réelles la disponibilité de chaque accès dans Flow
 
 Si un accès manque, proposer précisément les ajouts nécessaires dans Flow.io et/ou RemoteDisplay, en privilégiant le code partagé et la compatibilité des anciens HMI. Attendre l'accord uniquement sur ces nouveaux ajouts. Après accord, implémenter et tester les accès concernés sur les deux transports. Ne pas déclarer un composant raccordé tant que son contrat nécessaire n'est pas satisfait. Le fond validé reste inchangé.
 
+**Contrôle automatisé de la revue 3.3** : après édition du dossier de travail, exécuter
+`python nextion/scripts/hmi_reference.py links --model NX8048P050_011 --review revue.json`.
+Pour un nouveau HMI, préciser son nom avec `--hmi` ; `--design-source` permet de désigner une copie de travail différente du dossier `source` préparé. Aucun de ces paramètres ne publie, ne compile ou ne modifie une source.
+Le contrôle vérifie le maître (si existant), le verrou, la résolution, l'ID de page et l'import du PNG à l'octet. Il déduit les composants modifiés en comparant les définitions TOML à l'inventaire phase 1. Les modifications d'événements doivent aussi être examinées et leurs composants concernés déclarés. Les composants inchangés ne sont pas réaudités.
+
+Le fichier de revue, préparé par le concepteur après inspection des implémentations, contient :
+- `page`, `model`, `page_sha256`, `events_sha256` (fichiers natifs de travail) ;
+- si les événements changent : `event_review` (conclusions, y compris dépendances et événements globaux concernés) et `event_components` (liste des composants concernés) ;
+- `components`, objet indexé par nom Nextion ; pour chaque composant modifié, `purpose`, `access` (LOCAL, READ, WRITE ou READ_WRITE) et `directions` (objet vide pour LOCAL, sinon clés read et/ou write) ;
+- pour chaque direction : `type`, `unit`, `conversion`, `validity`, `permissions`, `safety`, `confirmation` (décrire explicitement les points non applicables), et `targets` contenant les trois clés flowio, uart, remotedisplay ;
+- chaque cible comporte `status` (verified ou missing), `evidence` (liste de références avec path relatif au dépôt, sha256 du fichier et lines [première, dernière]), et `proposal` si missing. Une preuve missing documente le code inspecté et la raison de l'absence, non un accès fictif.
+
+La commande échoue si un accès est manquant, imprécis ou si sa preuve est périmée. Le rapport JSON énumère les propositions (`PROPOSALS_REQUIRED`). `SOURCE_REVIEW_COMPLETE` signifie couverture et intégrité des preuves d'une revue du code ; il ne signifie ni analyse sémantique automatique de C++, ni validation d'exécution des commandes. La revue humaine/agent du code et les tests fonctionnels des deux transports restent indispensables. Les changements de dépendances globales et leur impact doivent être identifiés par le concepteur ; ce contrôle ne déduit pas automatiquement tous les effets des scripts Nextion. Il ne déclenche pas le chemin historique apply/compile.
+
+**Premiers constats sur les sources à la base f4db247 :**
+- Vanne de remplissage : état réel bit 12 (HMIModule.cpp, buildHomeStateBits_), commande HomeFillingToggle 19 (executeHmiCommand_, refus si lecture impossible), routée par PoolLogicCommands.cpp vers pooldevice.write. Les deux NextionDriver décodent l'action ; RemoteHmiUdpDriver et FlowConnectDisplayUdpClientModule transportent l'état et l'événement. L'absence d'état est néanmoins encodée avec le bit à zéro : pour une indication distincte OFF/inconnu, proposer une validité explicite compatible v7. L'essai matériel n'est pas réalisé.
+- WeatherCode : les deux drivers exposent le champ et UDP HomeText le transporte, mais HMIModule.cpp laisse volontairement la valeur indisponible. Si le nouveau composant exige la météo, proposer une source fraîche, horodatée et explicite côté Flow.io, puis tester la propagation UART et UDP (le transport existe).
+- PAC : PacSetpointC est une lecture de la consigne demandée (le code actuel utilise %.0f°) ; aucun accès Home dédié à l'écriture de cette consigne n'est déclaré dans HmiCommandIds.h. Si une commande sur Home est demandée, proposer un contrat validant bornes, droits et retour de consigne côté Flow.io et son routage sur les deux afficheurs ; ne pas confondre température mesurée, consigne et marche.
+- Aucun ajout firmware n'est décidé par ces constats. Une nouvelle fonction de pilotage fera l'objet d'une proposition et d'une approbation explicite.
+
 ## 4. Fabrication et validation HMI
 
 Avant reconstruction, contrôler automatiquement le verrou du fond, la géométrie, les chevauchements, les références, commandes, variables, timers et le périmètre des modifications. Dériver les métadonnées des sources de travail, non d'un layout manuel concurrent.

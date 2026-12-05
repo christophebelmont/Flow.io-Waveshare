@@ -539,6 +539,26 @@ def prepare_wallpaper(model, choice=None, png=None, approved_sha=None, hmi=None,
     (dest / "wallpaper.json").write_text(json.dumps(lock, indent=2) + "\n", encoding="utf-8")
 
 
+def review_links(model, review_path, *, hmi=None, source=None):
+    """Review phase 3 links without rebuilding, compiling or publishing."""
+    from validate_hmi import validate_component_links
+    if hmi and (Path(hmi).name != hmi or "/" in hmi or chr(92) in hmi):
+        raise ValueError("Nom HMI invalide")
+    new_dest = EDIT_ROOT / "new" / hmi if hmi else None
+    dest = new_dest if new_dest and new_dest.is_dir() else EDIT_ROOT / model
+    origin = json.loads((dest / "origin.json").read_text(encoding="utf-8"))
+    if origin["model"] != model:
+        raise ValueError("Modèle différent de la phase 1")
+    if not origin.get("create_hmi") and origin["hmi_sha256"] != _sha(tracking.hmi_path(ROOT, model)):
+        raise RuntimeError("HMI maître modifié depuis la phase 1")
+    report = validate_component_links(ROOT, dest, source or dest / "source",
+                                      json.loads(Path(review_path).read_text(encoding="utf-8")))
+    print(json.dumps(report, indent=2, ensure_ascii=False))
+    if report["missing"]:
+        raise RuntimeError("Accès manquants : soumettre les propositions au propriétaire")
+    return report
+
+
 def apply(model: str, *, publish: bool = True) -> None:
     if model not in MODEL_SET:
         raise ValueError(f"Invalid HMI model: {model}")
@@ -564,7 +584,7 @@ def apply(model: str, *, publish: bool = True) -> None:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("compile", "force", "prepare", "apply", "wallpaper"))
+    parser.add_argument("action", choices=("compile", "force", "prepare", "apply", "wallpaper", "links"))
     parser.add_argument("--model", choices=MODEL_SET)
     parser.add_argument("--hmi", help="Nom exact du HMI maître")
     parser.add_argument("--page", help="Nom exact de la page à modifier")
@@ -574,7 +594,16 @@ def main():
     parser.add_argument("--png", type=Path)
     parser.add_argument("--approved-sha")
     parser.add_argument("--show", action="store_true", help="Afficher les PNG dans la visionneuse locale")
+    parser.add_argument("--review", type=Path, help="Phase 3.3 reviewed component contracts (JSON)")
+    parser.add_argument("--design-source", type=Path, help="Phase 3 working source, default prepared source")
     args = parser.parse_args()
+    if args.action == "links":
+        if not args.model or not args.review:
+            parser.error("--model and --review required for links")
+        review_links(args.model, args.review, hmi=args.hmi, source=args.design_source)
+        return
+    if args.review or args.design_source:
+        parser.error("Link review options require links action")
     if args.action == "wallpaper":
         if not args.model:
             parser.error("--model required for wallpaper")
