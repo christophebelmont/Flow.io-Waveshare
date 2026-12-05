@@ -118,3 +118,17 @@ Une fabrication n'est « terminée » que lorsque les deux HMI attendus (selon l
 10. **Cache conservateur :** au moindre doute sur les entrées, la version de l'outil ou la traçabilité, recalculer la phase en question plutôt que de déclarer arbitrairement un résultat réussi.
 
 **Interface ChatGPT cible :** présentation du fond, collecte des choix de conception, contrôle du rapport d'exception et comparaison visuelle finale. Le reste est exécuté par le pipeline reproductible.
+
+## 12. Afficher uniquement des images conformes au travail en cours
+
+**Règle bloquante :** ne jamais afficher à l'utilisateur une image qui ne correspond pas exactement à la page, au fond, à la version et à la modification en cours. Ne pas présenter une image approximative ou recréée comme le résultat d'une retouche du fichier de référence.
+
+1. Avant tout affichage, identifier le **fichier d'entrée réellement utilisé**, son origine (HMI extrait ou image validée), son modèle, sa page et sa résolution native.
+2. Si l'utilisateur demande une correction localisée, **modifier exclusivement l'image de référence concernée et les zones demandées**. Conserver les autres pixels, dimensions, mises en page et ressources ; vérifier les écarts hors périmètre avant présentation.
+3. Ne pas remplacer le fond par une image imaginée, un rendu génératif recomposé, une ancienne version ou une illustration simplement similaire. Ne jamais présenter comme « fond modifié » une image obtenue à partir d'une autre composition.
+4. **Pas d'extrapolation ni de redimensionnement** : travailler et présenter les sorties à la résolution native du fond présent dans le HMI, conformément à l'étape 3.
+5. Lorsque le véritable fichier source n'est pas accessible ou qu'une modification fidèle est impossible, **le signaler clairement et ne pas afficher de substitut trompeur**. Reprendre uniquement à partir du fichier authentique et des modifications autorisées.
+6. Avant l'affichage, vérifier automatiquement la résolution, la provenance, la correspondance avec le fichier validé et, pour une retouche locale, l'absence de changement hors des régions autorisées. En cas d'échec, ne pas afficher l'image comme un résultat conforme.
+7. Étiqueter explicitement toute proposition exploratoire comme telle si elle est demandée ; elle ne constitue jamais une validation du fond HMI, ni une source de remplacement.
+
+**Application immédiate au skin Anim :** la correction des raccords pH/ORP et des libellés doit être appliquée sur le **fond 800 × 480 approuvé du 4 décembre 2026**. L'illustration de tableau de bord recomposée présentée par erreur le 5 décembre ne doit être ni réutilisée ni publiée comme fond Anim.
