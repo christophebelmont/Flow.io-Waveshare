@@ -187,3 +187,26 @@ Ces valeurs sont les **bornes de référence identifiées sur le dessin de trava
 **Livrable de contrôle compact :** un tableau par cadran avec valeur envoyée, repère visé, angle attendu, angle et centre obtenus, statut PASS/FAIL, et les captures natives seulement pour les points significatifs. Conserver les captures et mesures détaillées comme artefacts, sans les déverser dans le chat.
 
 **Rappel de dépendance critique :** le candidat Anim précédent compilait encore à partir de `nextion/skins/anim-owner-approved-final-20261204.png` ; il ne devient pas un HMI final conforme en vertu de ses anciens tests. Avant toute nouvelle construction, mettre à jour le verrou sur le dernier **PNG 800 × 480 réellement validé**, puis confirmer identité pixel-à-pixel du fond inséré. Si ce dernier PNG n'existe pas dans les sources, le reconstruire fidèlement à partir du fond natif et des retouches validées, **sans recomposer l'interface ni extrapoler**, et présenter son contrôle visuel avant de poursuivre.
+
+
+## 16. Neutraliser les comportements hérités — migration obligatoire du pipeline
+
+La conformité documentaire ne suffit pas. Avant toute fabrication, auditer les points d'entrée PlatformIO, scripts Python, tests, workflows CI et mécanismes de publication réellement invoqués, y compris leurs appels indirects. La présente procédure prévaut sur leurs anciens comportements.
+
+| Comportement hérité | Remplacement obligatoire |
+| --- | --- |
+| Fond reconstruit, retouché ou complété pendant le build | Charger exclusivement le PNG natif définitif validé ; aucune composition statique pendant le build |
+| Ancien fichier approved, AVIF ou fond intermédiaire choisi par défaut | Résoudre un unique verrou page/modèle/résolution/chemin/SHA-256 ; échouer si absent ou divergent |
+| Boutons, tuyaux, vanne ou autres éléments statiques repeints automatiquement | Intégrer les retouches statiques avant validation du fond ; produire séparément les seuls états dynamiques |
+| Tests qui reconstruisent le décor ou acceptent des zones statiques modifiées | Comparer les pixels du fond chargé et réextrait ; tester séparément les composants dynamiques |
+| Calibration héritée des cadrans | Appliquer les mesures et tests de l'étape 15 sur le fond effectivement verrouillé |
+| Compilation depuis une extraction périmée | Utiliser le HMI maître réconcilié ou un cache identifié par ses entrées |
+| Publication déclenchée par une simple compilation réussie | Séparer essai, validation et promotion ; publication explicitement conditionnée aux preuves et validations requises |
+| Manifeste suivi modifié par le build local | Manifeste de travail ignoré ; seul le mécanisme de promotion modifie le manifeste suivi |
+| Contrôles et compilations répétés sans changement des entrées | Mutualiser les contrôles et réutiliser les résultats traçables selon l'étape 11 |
+
+**Migration Anim :** auditer en priorité `nextion/scripts/build_anim_candidate.py` (notamment `make_background` et ses appels), `nextion/skins/ANIM_APPROVED_REFERENCE.json`, les modules graphiques appelés, les tests Anim et les workflows `.github/workflows/nextion-anim-candidate.yml` et `.github/workflows/nextion-nxwright-redesign.yml`. Les anciens utilitaires de dessin peuvent être conservés pour une phase de conception explicite, mais ne doivent plus être accessibles depuis le chemin de fabrication du fond validé. Ne pas supprimer les fonctions nécessaires aux sprites dynamiques.
+
+**Contrôle bloquant avant exécution :** inventorier les chemins actifs, corriger ou désactiver les chemins incompatibles et adapter les tests qui imposent l'ancien comportement. Ajouter des tests négatifs : fond absent ou modifié, ancien fond sélectionné, modification statique pendant la fabrication, extraction périmée et tentative de promotion sans validation. Chaque cas doit échouer sans publication ni modification du manifeste suivi. Vérifier également le cas nominal avec le fond exact. Ne pas déclarer la migration achevée avant exécution de ces contrôles ; une modification de la présente procédure seule ne vaut pas migration des scripts.
+
+**Ordre de migration :** verrouiller le fond définitif, neutraliser les retouches héritées, adapter les tests, vérifier les points d'entrée et la publication, puis seulement fabriquer un candidat non publié. Conserver un rapport compact des chemins audités, corrections, tests et blocages restants.
