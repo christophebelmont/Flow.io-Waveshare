@@ -69,22 +69,22 @@ La commande échoue si un accès est manquant, imprécis ou si sa preuve est pé
 - PAC : PacSetpointC est une lecture de la consigne demandée (le code actuel utilise %.0f°) ; aucun accès Home dédié à l'écriture de cette consigne n'est déclaré dans HmiCommandIds.h. Si une commande sur Home est demandée, proposer un contrat validant bornes, droits et retour de consigne côté Flow.io et son routage sur les deux afficheurs ; ne pas confondre température mesurée, consigne et marche.
 - Aucun ajout firmware n'est décidé par ces constats. Une nouvelle fonction de pilotage fera l'objet d'une proposition et d'une approbation explicite.
 
-## 4. Fabrication et validation HMI
+## 4. Fabrication HMI/TFT et validation graphique
 
-Avant reconstruction, contrôler automatiquement le verrou du fond, la géométrie, les chevauchements, les références, commandes, variables, timers et le périmètre des modifications. Dériver les métadonnées des sources de travail, non d'un layout manuel concurrent.
+4.1 — Exécuter `hmi_reference.py fabricate --model <modèle>` (avec `--hmi` ou `--design-source` si nécessaire). Consommer le reçu `design-review.json` de la phase 3 et vérifier uniquement son intégrité, le maître et le fond verrouillé. Reconstruire le HMI avec NXWright, réextraire le HMI véritable et comparer les sources et pixels via le contrôle de roundtrip existant.
 
-Reconstruire uniquement les HMI affectés avec NXWright, puis réextraire indépendamment le véritable HMI obtenu. Comparer les pixels du fond à l'identique, la résolution, les ressources et les pages hors périmètre. Générer les rendus natifs des pages affectées et dépendances, vérifier les états dynamiques, rejouer les contrôles de calibration sur le HMI reconstruit (angle, pivot, graduation, absence de masquage), tester les événements et les tests Pillow/compatibilité applicables. Distinguer rendu, simulation d'interactions et essai matériel. Un test de calcul seul ne suffit pas.
+4.2 — Générer le PNG natif de la page modifiée depuis le HMI réextrait et compiler les TFT concernés (5 et 7 pouces depuis le même HMI). Conserver les fichiers dans un dossier isolé `phase4-*` ; aucun écrasement des sources ou artefacts officiels. Le rapport `fabrication.json` identifie les fichiers exacts par taille et SHA-256.
 
-Corriger les écarts et relancer les contrôles affectés. Obtenir l'approbation utilisateur si le rendu ou les interactions changent ; lier cette approbation au SHA-256 du HMI exact. Ne pas reconstruire silencieusement après approbation. Aucun candidat non conforme ne doit être publié.
+4.3 — Présenter le PNG natif et comparer au fond approuvé, examiner les états dynamiques et interactions concernés selon la revue de phase 3. L'approbation graphique doit porter sur le SHA du HMI exact. Le statut GRAPHIC_APPROVAL_REQUIRED ne constitue pas une approbation. Ne pas refaire les contrôles inchangés ; corriger uniquement les écarts et reprendre les opérations dépendantes. Aucun commit de HMI/TFT avant approbation ; la publication reste en phase 6.
 
-## 5. Compilation et contrôles TFT
+## 5. Contrôles TFT et compatibilité OTA
 
 Deux HMI maîtres, trois modèles :
 - NX4832K035_011 : 3,5 pouces, 480 × 320.
 - NX8048P050_011 : HMI commun 5 et 7 pouces, 800 × 480.
 - Compiler indépendamment les TFT NX8048P050_011 et NX8048P070_011 depuis ce même HMI commun.
 
-Compiler uniquement les modèles affectés depuis les HMI validés ; jamais renommer un TFT pour un autre modèle. Réutiliser les caches vérifiés par HMI, modèle, compilateur et configuration. Contrôler réussite, identifiant matériel interne, taille exacte, limites matérielles, SHA-256 et compatibilité OTA Flow.io (offre, stockage, transfert, UART, intégrité). Bloquer toute incompatibilité. Rapporter séparément validation logicielle et OTA matériel effectivement testé ; ne jamais prétendre avoir testé le matériel sans preuve.
+Réutiliser les TFT de phase 4 liés au HMI approuvé et vérifier leur intégrité ; recompiler uniquement les modèles affectés si les entrées ont changé. Ne jamais renommer un TFT pour un autre modèle. Réutiliser les caches vérifiés par HMI, modèle, compilateur et configuration. Contrôler réussite, identifiant matériel interne, taille exacte, limites matérielles, SHA-256 et compatibilité OTA Flow.io (offre, stockage, transfert, UART, intégrité). Bloquer toute incompatibilité. Rapporter séparément validation logicielle et OTA matériel effectivement testé ; ne jamais prétendre avoir testé le matériel sans preuve.
 
 ## 6. Publication
 

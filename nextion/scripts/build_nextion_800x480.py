@@ -109,7 +109,8 @@ def screen_of(source: Path) -> str:
     return model
 
 
-def build(args: argparse.Namespace) -> None:
+def build(args: argparse.Namespace, *, destination: Path | None = None,
+          build_hmi: bool = True) -> None:
     if args.migrate_6 and (args.source is not None or args.legacy_hmi is not None):
         raise ValueError("--migrate-6 cannot be combined with --source/--legacy-hmi")
     if args.migrate_6 and args.version != "7.0.0":
@@ -171,7 +172,7 @@ def build(args: argparse.Namespace) -> None:
             if screen_of(copy) != target:
                 raise RuntimeError(f"nxwright did not set model {target}")
             run(nxwright, "check", copy)
-            if model == CANONICAL:
+            if model == CANONICAL and build_hmi:
                 run(nxwright, "build", copy, stage / hmi_name(args.version))
             staged_tft = stage / tft_name(model, args.version)
             # Original 6.0 uses dynamic gauge .pco2 assignments on P-series.
@@ -197,9 +198,9 @@ def build(args: argparse.Namespace) -> None:
         if results[0]["sha256"] == results[1]["sha256"]:
             raise ValueError("5-inch and 7-inch TFT images are identical: unsafe")
         # Only after BOTH model-specific TFTs and the one HMI are checked:
-        destination = output_dir(args.version)
+        destination = destination or output_dir(args.version)
         destination.mkdir(parents=True, exist_ok=True)
-        for file in [stage / hmi_name(args.version)] + [
+        for file in ([stage / hmi_name(args.version)] if build_hmi else []) + [
             stage / tft_name(model, args.version) for model in MODELS
         ]:
             final = destination / file.name
@@ -243,3 +244,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+

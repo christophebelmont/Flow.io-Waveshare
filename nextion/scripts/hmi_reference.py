@@ -751,6 +751,46 @@ def review_links(model, review_path, *, hmi=None, source=None, geometry=False):
     return report
 
 
+def fabricate(model, *, hmi=None, source=None):
+    """Phase 4: consume the phase 3 receipt; stage only, never publish."""
+    dest, origin = edit_workspace(model, hmi)
+    source = Path(source or dest / "design").resolve()
+    receipt_path = dest / "design-review.json"
+    receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+    if (receipt["status"] != "DESIGN_SOURCE_REVIEW_COMPLETE"
+            or receipt["model"] != model or receipt["page"] != origin["page"]
+            or receipt["source_files"] != source_fingerprints(source)):
+        raise RuntimeError("Sources modifiées : reprendre la phase 3 concernée")
+    if not origin.get("create_hmi") and origin["hmi_sha256"] != _sha(tracking.hmi_path(ROOT, model)):
+        raise RuntimeError("HMI maître modifié depuis la phase 1")
+    if receipt["wallpaper_sha256"] != _sha(dest / "approved-wallpaper.png"):
+        raise RuntimeError("Fond verrouillé modifié")
+    nx = Path(shutil.which("nxwright") or legacy.nxwright_path()).resolve()
+    stage = Path(tempfile.mkdtemp(prefix="phase4-", dir=dest))
+    candidate = stage / _asset_name(model, "HMI")
+    recovered = stage / "extracted"
+    run(nx, "build", source, candidate)
+    _extract(nx, candidate, recovered)
+    run(python_in_venv(), NEXTION_PREVIEW, "compare", source, recovered)
+    run(python_in_venv(), NEXTION_PREVIEW, "preview", recovered,
+        stage / "previews", "--model", model, "--page", origin["page"])
+    if model == SMALL:
+        _compile_small(nx, recovered, stage / _asset_name(model, "tft"))
+    else:
+        large.build(argparse.Namespace(migrate_6=False, source=recovered,
+                    legacy_hmi=None, version=VERSION, ignore_editor_sync=True,
+                    nxwright=nx, download=True), destination=stage, build_hmi=False)
+    artifacts = [candidate, *sorted(stage.glob("*.tft")), *sorted((stage / "previews").glob("*.png"))]
+    report = {"status": "GRAPHIC_APPROVAL_REQUIRED", "model": model,
+              "page": origin["page"], "wallpaper_sha256": receipt["wallpaper_sha256"],
+              "design_review_sha256": _sha(receipt_path),
+              "artifacts": {p.relative_to(stage).as_posix(): {"sha256": _sha(p),
+                            "size": p.stat().st_size} for p in artifacts}}
+    (stage / "fabrication.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    print(f"[NEXTION HMI] Candidat non publié, validation graphique requise : {stage}")
+    return stage
+
+
 def apply(model: str, *, publish: bool = True) -> None:
     if model not in MODEL_SET:
         raise ValueError(f"Invalid HMI model: {model}")
@@ -778,7 +818,7 @@ def apply(model: str, *, publish: bool = True) -> None:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("compile", "force", "prepare", "apply", "wallpaper", "design", "links", "finish-design"))
+    parser.add_argument("action", choices=("compile", "force", "prepare", "apply", "wallpaper", "design", "links", "finish-design", "fabricate"))
     parser.add_argument("--model", choices=MODEL_SET)
     parser.add_argument("--hmi", help="Nom exact du HMI maître")
     parser.add_argument("--page", help="Nom exact de la page à modifier")
@@ -791,6 +831,11 @@ def main():
     parser.add_argument("--review", type=Path, help="Phase 3.3 reviewed component contracts (JSON)")
     parser.add_argument("--design-source", type=Path, help="Phase 3 working source, default phase 3 design tree")
     args = parser.parse_args()
+    if args.action == "fabricate":
+        if not args.model or args.review or args.page or args.png or args.approved_sha or args.background_choice or args.show:
+            parser.error("fabricate requires --model; optional --hmi/--design-source; never publishes")
+        fabricate(args.model, hmi=args.hmi, source=args.design_source)
+        return
     if args.action == "design":
         if not args.model or args.review or args.design_source or args.page or args.no_publish or args.png or args.approved_sha or args.background_choice or args.show:
             parser.error("design requires --model and optionally --hmi; it never publishes")

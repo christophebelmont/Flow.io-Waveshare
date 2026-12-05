@@ -78,12 +78,16 @@ def compare(original: Path, rebuilt: Path,
     print(f"[HMI MASTER] Roundtrip source equivalence verified: {len(a)} items")
 
 
-def render(source: Path, output: Path, model: str) -> None:
+def render(source: Path, output: Path, model: str, page_name=None) -> None:
     app = tomllib.loads((source / "app.toml").read_text(encoding="utf-8"))
     pages = app.get("pages")
     expected = (480, 320) if model == "NX4832K035_011" else (800, 480)
     if not isinstance(pages, list) or not pages:
         raise RuntimeError("HMI has no valid page list")
+    if page_name is not None:
+        if page_name not in pages:
+            raise ValueError(f"Unknown page: {page_name}")
+        pages = [page_name]
     output.mkdir(parents=True, exist_ok=True)
     records = []
     for page in pages:
@@ -122,13 +126,15 @@ def main():
     preview.add_argument("source", type=Path)
     preview.add_argument("output", type=Path)
     preview.add_argument("--model", required=True)
+    preview.add_argument("--page")
     args = parser.parse_args()
     if args.action == "compare":
         compare(args.original, args.rebuilt,
                 canonical_text_center_defaults=args.canonical_text_center_defaults)
     else:
-        render(args.source, args.output, args.model)
+        render(args.source, args.output, args.model, args.page)
 
 
 if __name__ == "__main__":
     main()
+
