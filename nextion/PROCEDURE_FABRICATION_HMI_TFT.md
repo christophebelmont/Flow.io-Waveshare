@@ -132,3 +132,14 @@ Une fabrication n'est « terminée » que lorsque les deux HMI attendus (selon l
 7. Étiqueter explicitement toute proposition exploratoire comme telle si elle est demandée ; elle ne constitue jamais une validation du fond HMI, ni une source de remplacement.
 
 **Application immédiate au skin Anim :** la correction des raccords pH/ORP et des libellés doit être appliquée sur le **fond 800 × 480 approuvé du 4 décembre 2026**. L'illustration de tableau de bord recomposée présentée par erreur le 5 décembre ne doit être ni réutilisée ni publiée comme fond Anim.
+
+## 13. Exécuter jusqu'au résultat, sans interruptions inutiles
+
+**Principe :** une fois le travail autorisé, exécuter toutes les étapes techniquement réalisables jusqu'à un livrable conforme, sans redemander les informations déjà fournies ni s'arrêter pour des validations intermédiaires non essentielles.
+
+1. Récupérer directement les sources authentiques déjà identifiées dans le dépôt GitHub ou dans les fichiers fournis, plutôt que demander inutilement de les renvoyer.
+2. Enchaîner automatiquement extraction, retouches strictement limitées au périmètre, contrôles, construction et préparation de la validation, avec arrêt sur **vrai blocage technique ou sécurité** seulement.
+3. En cas d'échec d'une méthode d'accès ou d'un script, rechercher les autres moyens autorisés avant de déclarer le travail impossible ; conserver toutes les preuves et ne jamais remplacer le fichier authentique par une invention.
+4. Ne pas présenter de résultat partiel comme une fabrication terminée. Si une étape irréalisable bloque réellement, rapporter précisément l'étape, les vérifications faites et les artefacts disponibles, puis laisser le reste inchangé.
+5. Respecter les validations utilisateur explicitement requises pour l'image de fond et les éléments visuels : elles n'autorisent pas une publication finale anticipée. L'essai peut aller jusqu'à un aperçu prêt à valider sans créer de commit HMI/TFT ou mettre à jour le manifeste OTA.
+6. Minimiser les messages de progression et les tâches redondantes, sans omettre les contrôles bloquants définis par les étapes précédentes.
