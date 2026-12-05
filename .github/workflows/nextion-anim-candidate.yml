@@ -32,12 +32,17 @@ jobs:
           python -m py_compile nextion/scripts/build_anim_candidate.py nextion/scripts/test_nextion_anim_candidate.py nextion/scripts/anim_realistic_doser.py
           python nextion/scripts/test_nextion_pillow_compat.py
 
+      - name: Cache Python downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: nxwright-pip-${{ runner.os }}-${{ hashFiles('.github/workflows/nextion-anim-candidate.yml') }}
       - name: Install EXACT pinned nxwright
         run: |
           set -euo pipefail
           python -m venv .pio/nextion-nxwright-venv
           .pio/nextion-nxwright-venv/bin/python -m pip install --upgrade pip
-          .pio/nextion-nxwright-venv/bin/python -m pip install --no-cache-dir 'git+https://github.com/nixiewright/nxwright.git@e9443a409cc9deb866db7486854fa962d382accc'
+          .pio/nextion-nxwright-venv/bin/python -m pip install 'git+https://github.com/nixiewright/nxwright.git@e9443a409cc9deb866db7486854fa962d382accc'
           .pio/nextion-nxwright-venv/bin/nxwright --help
 
       - name: Restore verified extraction cache
@@ -84,7 +89,8 @@ jobs:
           .pio/nextion-nxwright-venv/bin/python nextion/scripts/audit_anim_extraction.py .pio/anim-candidate/anim-source > .pio/anim-candidate/staged-anim-inventory.json
       - name: Report incremental changes
         run: |
-          python nextion/scripts/report_anim_diff.py .pio/anim-candidate/master-anim-inventory.json .pio/anim-candidate/staged-anim-inventory.json | tee .pio/anim-candidate/diff.json
+          set -euo pipefail
+          python nextion/scripts/report_anim_diff.py .pio/anim-candidate/master-anim-inventory.json .pio/anim-candidate/staged-anim-inventory.json --wallpaper-only | tee .pio/anim-candidate/diff.json
 
       - name: Rebuild HMI, re-extract and check exact roundtrip
         run: |
