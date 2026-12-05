@@ -1191,27 +1191,40 @@ def stage(origin_source: Path, dest: Path) -> None:
     events = origin_source / "pages/pageHomeAnim.nx"
     if not target.is_file() or not events.is_file():
         raise RuntimeError("Missing extracted Anim page files")
-    # Legacy Origin-to-Anim transformations are not safe to replay on an existing Anim page.
-    raise RuntimeError("Page 10 identified; incremental Anim migration required before generation")
-    locked_path, atlas = load_locked_background()
-    print(f"[NEXTION ANIM] Locked native wallpaper: {locked_path}")
-    # No tracked release file is written; this folder is disposable.
+    locked_path, _ = load_locked_background()
+    header, chunks = split_components(target)
+    match = re.search(r'(?m)^pic = "(picture-\d+)"$', header)
+    if not match:
+        raise RuntimeError("Anim page has no explicit picture background")
+    old_id = match.group(1)
+    pictures = app["pictures"]
+    if old_id not in pictures:
+        raise RuntimeError("Anim background is not registered")
+    number = max(int(p.split("-")[-1]) for p in pictures) + 1
+    new_id = f"picture-{number:04}"
+    if (origin_source / "pictures" / (new_id + ".png")).exists():
+        raise RuntimeError("Picture ID collision")
+    app_text = (origin_source / "app.toml").read_text(encoding="utf-8")
+    pattern = r"(?ms)^pictures = \[(.*?)^\]"
+    listing = re.search(pattern, app_text)
+    if not listing:
+        raise RuntimeError("Missing picture inventory")
+    updated = app_text[:listing.start()] + "pictures = [" + listing.group(1).rstrip() + f'\n    "{new_id}",\n]' + app_text[listing.end():]
+    if tomllib.loads(updated)["pictures"] != pictures + [new_id]:
+        raise RuntimeError("Unexpected picture inventory change")
     shutil.copytree(origin_source, dest)
-    append_anim_date_font(dest)
-    bg_id, anim_id = append_picture(dest / "app.toml")
-    wallpaper = make_background(atlas)
-    shutil.copyfile(locked_path, dest / "pictures" / (bg_id + ".png"))
-    with Image.open(dest / "pictures/picture-0014.png") as original_wifi:
-        make_atlas(atlas, wallpaper, original_wifi).save(
-            dest / "pictures" / (anim_id + ".png"))
-    append_anim_globals(dest / "pages/globals.page.toml")
-    replace_geometry(dest / "pages/pageHome.page.toml", bg_id)
-    adapt_events(dest / "pages/pageHome.nx", bg_id, anim_id)
-    # Backstop: original HMI & artist-approved 3.5 sprites never mutated.
-    print(f"[NEXTION ANIM] Candidate ONLY: {dest}")
-    print(f"[NEXTION ANIM] Origin remains master: {MASTER}")
-    print(f"[NEXTION ANIM] new picture ids: {bg_id}, {anim_id}")
-    print("[NEXTION ANIM] Not yet compiled or approved; never put in OTA manifest.")
+    (dest / "app.toml").write_text(updated, encoding="utf-8")
+    new_header = header[:match.start()] + f'pic = "{new_id}"' + header[match.end():]
+    (dest / "pages/pageHomeAnim.page.toml").write_text(new_header + "".join("\n" + chunk for chunk in chunks), encoding="utf-8")
+    shutil.copyfile(locked_path, dest / "pictures" / (new_id + ".png"))
+    # Existing sprite/event references remain untouched: this is a wallpaper-only stage.
+    allowed = {"app.toml", "pages/pageHomeAnim.page.toml"}
+    for original in origin_source.rglob("*"):
+        if original.is_file():
+            rel = original.relative_to(origin_source)
+            if rel.as_posix() not in allowed and original.read_bytes() != (dest / rel).read_bytes():
+                raise RuntimeError(f"Unexpected change: {rel}")
+    print(f"[NEXTION ANIM] Wallpaper-only candidate: {dest}; dynamic geometry not yet validated")
 
 
 def main() -> None:
