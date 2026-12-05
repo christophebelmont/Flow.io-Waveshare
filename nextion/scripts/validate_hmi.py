@@ -10,7 +10,7 @@ import math
 
 ROOT = Path(__file__).resolve().parents[2]
 
-def validate(root, extracted=None, layout=None):
+def validate(root, extracted=None, layout=None, staged_source=None, rebuilt_source=None):
     checks = {}
     def check(name, fn):
         try:
@@ -94,6 +94,14 @@ def validate(root, extracted=None, layout=None):
                     require(math.dist(tip, sample["tip"]) <= 1, f"Needle mismatch: {g['name']} at {value}")
         for name, fn in (("layout_binding", load), ("components", components), ("touch_zones", touches), ("animations", animations), ("gauges", gauges)):
             check(name, fn)
+    if staged_source is not None or rebuilt_source is not None:
+        def roundtrip():
+            require(staged_source is not None and rebuilt_source is not None, "Both source trees required")
+            require(Path(staged_source).is_dir() and Path(rebuilt_source).is_dir(), "Missing source tree")
+            require(all((Path(p) / "app.toml").is_file() for p in (staged_source, rebuilt_source)), "Missing app.toml")
+            from hmi_reference_preview import compare
+            compare(Path(staged_source), Path(rebuilt_source), canonical_text_center_defaults=True)
+        check("hmi_roundtrip", roundtrip)
     for name in ("components", "touch_zones", "animations", "gauges", "hmi_roundtrip", "tft_models", "ota_promotion"):
         checks.setdefault(name, {"status": "SKIP", "detail": "No validation evidence supplied"})
     return checks
@@ -103,11 +111,13 @@ def main():
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--extracted", type=Path)
     parser.add_argument("--layout", type=Path)
+    parser.add_argument("--staged-source", type=Path)
+    parser.add_argument("--rebuilt-source", type=Path)
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--require-complete", action="store_true")
     parser.add_argument("--phase", choices=("wallpaper", "source", "hmi", "tft", "promotion"), default="promotion")
     args = parser.parse_args()
-    checks = validate(args.root, args.extracted, args.layout)
+    checks = validate(args.root, args.extracted, args.layout, args.staged_source, args.rebuilt_source)
     if args.json:
         print(json.dumps(checks, indent=2))
     else:
