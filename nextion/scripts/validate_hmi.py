@@ -76,8 +76,13 @@ def validate(root, extracted=None, layout=None):
                 samples = g["samples"]
                 require(hi > lo, "Invalid gauge range")
                 required_values = [lo + (hi-lo)*i/4 for i in range(5)]
-                required_values.extend(g.get("graduations", []))
-                required_values.extend(g.get("thresholds", []))
+                graduations = g["graduations"]
+                thresholds = g["thresholds"]
+                require(isinstance(graduations, list) and len(graduations) >= 2, "Missing measured graduations")
+                require(isinstance(thresholds, list), "Missing threshold inventory")
+                require(all(math.isfinite(v) and lo <= v <= hi for v in graduations + thresholds), "Graduation or threshold outside range")
+                required_values.extend(graduations)
+                required_values.extend(thresholds)
                 for value in required_values:
                     require(any(math.isclose(s["value"], value, abs_tol=1e-8) for s in samples),
                             f"Missing measured needle position: {g['name']} at {value}")
