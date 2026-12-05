@@ -10,6 +10,41 @@ import math
 
 ROOT = Path(__file__).resolve().parents[2]
 
+def native_background(source, page):
+    """Return the exact registered PNG, never a composite preview."""
+    import tomllib
+    source = Path(source)
+    app = tomllib.loads((source / "app.toml").read_text(encoding="utf-8"))
+    if page not in app["pages"]:
+        raise ValueError("Page inconnue")
+    header = tomllib.loads((source / "pages" / (page + ".page.toml")).read_text(encoding="utf-8"))["page"]
+    pic = header.get("pic")
+    if pic is None:
+        return None
+    if pic not in app.get("pictures", []):
+        raise ValueError("Fond non enregistré")
+    path = source / "pictures" / (pic + ".png")
+    check_native_png(path, (header["w"], header["h"]))
+    return path
+
+
+def check_native_png(path, size):
+    path = Path(path)
+    with Image.open(path) as im:
+        if im.format != "PNG" or im.size != tuple(size):
+            raise ValueError("PNG ou résolution native invalide")
+        im.verify()
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def lock_background(path, size, page, model, approved_sha):
+    digest = check_native_png(path, size)
+    if digest != approved_sha:
+        raise ValueError("SHA-256 du PNG approuvé différent")
+    return dict(status="owner-approved", page=page, model=model,
+                width=size[0], height=size[1], path=str(path), sha256=digest)
+
+
 def validate(root, extracted=None, layout=None, staged_source=None, rebuilt_source=None):
     checks = {}
     def check(name, fn):
@@ -29,7 +64,7 @@ def validate(root, extracted=None, layout=None, staged_source=None, rebuilt_sour
         path = (root / lock["path"]).resolve()
         require(path.is_relative_to((root / "nextion/skins").resolve()), "Invalid wallpaper path")
         require(path.suffix.lower() == ".png", "Expected PNG")
-        require(hashlib.sha256(path.read_bytes()).hexdigest() == lock["sha256"], "SHA-256 mismatch")
+        require(check_native_png(path, (lock["width"], lock["height"])) == lock["sha256"], "SHA-256 mismatch")
         with Image.open(path) as im:
             require(im.format == "PNG" and im.size == (800, 480), "Invalid native PNG")
             return im.convert("RGB")

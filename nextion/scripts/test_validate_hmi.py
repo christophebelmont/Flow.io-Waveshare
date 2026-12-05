@@ -24,6 +24,18 @@ class WallpaperValidationTests(unittest.TestCase):
         (self.skins / "ANIM_APPROVED_REFERENCE.json").write_text(
             json.dumps({"final_native_wallpaper": self.lock}), encoding="utf-8")
 
+    def test_native_png_lock_both_sizes(self):
+        from validate_hmi import check_native_png, lock_background
+        for size in ((480, 320), (800, 480)):
+            Image.new("RGB", size).save(self.png)
+            digest = check_native_png(self.png, size)
+            lock = lock_background(self.png, size, "home", "model", digest)
+            self.assertEqual(lock["sha256"], digest)
+            with self.assertRaises(ValueError):
+                lock_background(self.png, size, "home", "model", "wrong")
+            with self.assertRaises(ValueError):
+                check_native_png(self.png, (1, 1))
+
     def test_valid(self):
         result = validate(self.root, self.png)
         self.assertEqual(result["approved_wallpaper"]["status"], "OK")

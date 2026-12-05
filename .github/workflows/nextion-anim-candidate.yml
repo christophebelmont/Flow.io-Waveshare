@@ -11,6 +11,8 @@ on:
       - "nextion/scripts/hmi_build_cache.py"
       - "nextion/scripts/test_hmi_reference_policy.py"
       - "nextion/scripts/test_hmi_build_cache.py"
+      - "nextion/scripts/validate_hmi.py"
+      - "nextion/scripts/test_validate_hmi.py"
       - ".github/workflows/nextion-anim-candidate.yml"
   workflow_dispatch:
     inputs:
@@ -50,7 +52,7 @@ jobs:
       - name: Test preparation and cache policies
         run: |
           cd nextion/scripts
-          python -m unittest test_hmi_reference_policy test_hmi_build_cache
+          python -m unittest test_hmi_reference_policy test_hmi_build_cache test_validate_hmi
       - name: Extract both native HMI families and verify cache reuse
         run: |
           set -euo pipefail

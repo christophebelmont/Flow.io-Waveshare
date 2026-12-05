@@ -481,6 +481,45 @@ def prepare(model=None, *, hmi=None, page=None):
     print(f"[NEXTION HMI] Edit this DECOMPOSITION: {dest / 'source'}")
 
 
+def prepare_wallpaper(model, choice=None, png=None, approved_sha=None):
+    """Phase 2: reuse prepared source; never modify a native image."""
+    from validate_hmi import native_background, check_native_png, lock_background
+    dest = EDIT_ROOT / model
+    origin = json.loads((dest / "origin.json").read_text(encoding="utf-8"))
+    report = json.loads((dest / "inventory.json").read_text(encoding="utf-8"))
+    size = report["resolution"]
+    page = origin["page"]
+    current = None if origin.get("create_page") else native_background(dest / "source", page)
+    print("Fond natif : " + (str(current) if current else "aucun PNG natif"))
+    if choice is None:
+        choice = input("Fond souhaité : conserver (c), importer/modifier/créer (i), annuler (a) : ").strip().lower()
+    if choice == "a":
+        return
+    if choice == "c":
+        if current is None:
+            raise ValueError("Aucun fond PNG à conserver")
+        png = current
+    elif choice == "i":
+        png = Path(png or input("Chemin du PNG définitif : ").strip())
+    else:
+        raise ValueError("Choix de fond invalide")
+    digest = check_native_png(png, size)
+    print(f"PNG exact à présenter : {png} ; SHA-256 : {digest}")
+    if approved_sha is None:
+        print("Validation utilisateur requise ; relancer avec --approved-sha après présentation du PNG.")
+        return
+    lock = lock_background(png, size, page, model, approved_sha)
+    target = dest / "approved-wallpaper.png"
+    if target.exists() and _sha(target) != digest:
+        raise RuntimeError("Fond déjà verrouillé différent ; nouvelle préparation requise")
+    if not target.exists():
+        shutil.copyfile(png, target)
+    if _sha(target) != digest:
+        raise RuntimeError("Copie du PNG différente")
+    lock["path"] = str(target)
+    (dest / "wallpaper.json").write_text(json.dumps(lock, indent=2) + "\n", encoding="utf-8")
+
+
 def apply(model: str, *, publish: bool = True) -> None:
     if model not in MODEL_SET:
         raise ValueError(f"Invalid HMI model: {model}")
@@ -506,13 +545,23 @@ def apply(model: str, *, publish: bool = True) -> None:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("compile", "force", "prepare", "apply"))
+    parser.add_argument("action", choices=("compile", "force", "prepare", "apply", "wallpaper"))
     parser.add_argument("--model", choices=MODEL_SET)
     parser.add_argument("--hmi", help="Nom exact du HMI maître")
     parser.add_argument("--page", help="Nom exact de la page à modifier")
     parser.add_argument("--no-publish", action="store_true",
                         help="Validate and update local artifacts without committing or pushing")
+    parser.add_argument("--background-choice", choices=("c", "i", "a"))
+    parser.add_argument("--png", type=Path)
+    parser.add_argument("--approved-sha")
     args = parser.parse_args()
+    if args.action == "wallpaper":
+        if not args.model:
+            parser.error("--model required for wallpaper")
+        prepare_wallpaper(args.model, args.background_choice, args.png, args.approved_sha)
+        return
+    if args.background_choice or args.png or args.approved_sha:
+        parser.error("Wallpaper options require wallpaper action")
     if args.action in ("prepare", "apply"):
         if args.action == "apply" and not args.model:
             parser.error("--model is required for apply")
