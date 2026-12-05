@@ -71,6 +71,17 @@ class WallpaperValidationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             check_native_png(png, (800, 480))
 
+    def test_phase_two_lock_is_used_by_validator(self):
+        from validate_hmi import lock_background
+        target = self.root / "approved-wallpaper.png"
+        target.write_bytes(self.png.read_bytes())
+        lock = self.root / "wallpaper.json"
+        lock.write_text(json.dumps(lock_background(target, (800, 480), "pageHomeAnim", "NX8048P050_011", self.lock["sha256"])))
+        (self.skins / "ANIM_APPROVED_REFERENCE.json").unlink()
+        self.assertEqual(validate(self.root, target, wallpaper_lock=lock)["extracted_wallpaper"]["status"], "OK")
+        Image.new("RGB", (800, 480), "red").save(target)
+        self.assertEqual(validate(self.root, wallpaper_lock=lock)["approved_wallpaper"]["status"], "FAIL")
+
     def test_valid(self):
         result = validate(self.root, self.png)
         self.assertEqual(result["approved_wallpaper"]["status"], "OK")

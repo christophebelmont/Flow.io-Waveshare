@@ -21,6 +21,10 @@ on:
         type: string
         required: true
         default: nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.HMI
+      wallpaper_lock:
+        description: 'Repository path to phase 2 wallpaper.json and sibling approved-wallpaper.png'
+        type: string
+        required: true
       approved_hmi_sha256:
         description: 'SHA-256 of the visually approved candidate HMI'
         type: string
@@ -78,6 +82,7 @@ jobs:
     timeout-minutes: 30
     env:
       SELECTED_HMI: ${{ inputs.hmi }}
+      WALLPAPER_LOCK: ${{ inputs.wallpaper_lock }}
       APPROVED_HMI_SHA256: ${{ inputs.approved_hmi_sha256 }}
     steps:
       - name: Checkout branch with official untouched HMIs
@@ -133,7 +138,7 @@ jobs:
           ../../"$py" -m unittest test_validate_hmi test_hmi_geometry test_hmi_build_cache
       - name: Stage incremental wallpaper candidate (phase 2 only)
         run: |
-          .pio/nextion-nxwright-venv/bin/python nextion/scripts/build_anim_candidate.py --hmi "$SELECTED_HMI" --origin-extracted .pio/anim-candidate/origin --out .pio/anim-candidate/anim-source
+          .pio/nextion-nxwright-venv/bin/python nextion/scripts/build_anim_candidate.py --wallpaper-lock "$WALLPAPER_LOCK" --hmi "$SELECTED_HMI" --origin-extracted .pio/anim-candidate/origin --out .pio/anim-candidate/anim-source
           .pio/nextion-nxwright-venv/bin/python nextion/scripts/audit_anim_extraction.py .pio/anim-candidate/anim-source > .pio/anim-candidate/staged-anim-inventory.json
       - name: Report incremental changes
         run: |
@@ -145,7 +150,7 @@ jobs:
           set -euo pipefail
           py=.pio/nextion-nxwright-venv/bin/python
           bg=$("$py" -c 'import json; print(json.load(open(".pio/anim-candidate/staged-anim-inventory.json"))["background"])')
-          "$py" nextion/scripts/validate_hmi.py --phase wallpaper --require-complete --extracted ".pio/anim-candidate/anim-source/pictures/$bg.png"
+          "$py" nextion/scripts/validate_hmi.py --wallpaper-lock "$WALLPAPER_LOCK" --phase wallpaper --require-complete --extracted ".pio/anim-candidate/anim-source/pictures/$bg.png"
       - name: Rebuild HMI, re-extract and check exact roundtrip
         run: |
           set -euo pipefail
@@ -160,7 +165,7 @@ jobs:
           sha256sum --check .pio/anim-candidate/origin-before.sha
           "$py" nextion/scripts/audit_anim_extraction.py .pio/anim-candidate/anim-reextracted > .pio/anim-candidate/readback-inventory.json
           bg=$("$py" -c 'import json; print(json.load(open(".pio/anim-candidate/readback-inventory.json"))["background"])')
-          "$py" nextion/scripts/validate_hmi.py --phase wallpaper --require-complete --json --staged-source .pio/anim-candidate/anim-source --rebuilt-source .pio/anim-candidate/anim-reextracted --extracted ".pio/anim-candidate/anim-reextracted/pictures/$bg.png" | tee .pio/anim-candidate/readback-validation.json
+          "$py" nextion/scripts/validate_hmi.py --wallpaper-lock "$WALLPAPER_LOCK" --phase wallpaper --require-complete --json --staged-source .pio/anim-candidate/anim-source --rebuilt-source .pio/anim-candidate/anim-reextracted --extracted ".pio/anim-candidate/anim-reextracted/pictures/$bg.png" | tee .pio/anim-candidate/readback-validation.json
 
       - name: Simulate every HMI page including true native pageHomeAnim
         run: |
@@ -189,7 +194,7 @@ jobs:
           py=.pio/nextion-nxwright-venv/bin/python
           bg=$("$py" -c 'import json; print(json.load(open(".pio/anim-candidate/readback-inventory.json"))["background"])' )
           # Geometry evidence is mandatory; do not silently treat wallpaper validation as HMI validation.
-          "$py" nextion/scripts/validate_hmi.py --phase hmi --require-complete --staged-source .pio/anim-candidate/anim-source --rebuilt-source .pio/anim-candidate/anim-reextracted --extracted ".pio/anim-candidate/anim-reextracted/pictures/$bg.png"
+          "$py" nextion/scripts/validate_hmi.py --wallpaper-lock "$WALLPAPER_LOCK" --phase hmi --require-complete --staged-source .pio/anim-candidate/anim-source --rebuilt-source .pio/anim-candidate/anim-reextracted --extracted ".pio/anim-candidate/anim-reextracted/pictures/$bg.png"
       - name: Compile independent 5-inch and 7-inch TFT models (candidate only)
         if: inputs.compile_tft
         run: |

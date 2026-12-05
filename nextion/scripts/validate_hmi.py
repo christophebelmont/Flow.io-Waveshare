@@ -61,7 +61,7 @@ def read_wallpaper_lock(lock_path):
     return path, lock
 
 
-def validate(root, extracted=None, layout=None, staged_source=None, rebuilt_source=None):
+def validate(root, extracted=None, layout=None, staged_source=None, rebuilt_source=None, wallpaper_lock=None):
     checks = {}
     def check(name, fn):
         try:
@@ -73,6 +73,10 @@ def validate(root, extracted=None, layout=None, staged_source=None, rebuilt_sour
         if not condition:
             raise ValueError(message)
     def wallpaper():
+        if wallpaper_lock is not None:
+            path, lock = read_wallpaper_lock(wallpaper_lock)
+            with Image.open(path) as im:
+                return im.convert("RGB")
         lock = json.loads((root / "nextion/skins/ANIM_APPROVED_REFERENCE.json").read_text(encoding="utf-8"))["final_native_wallpaper"]
         require(lock["status"] == "owner-approved", "Wallpaper not approved")
         require(lock["page"] == "pageHomeAnim", "Wrong page")
@@ -98,7 +102,7 @@ def validate(root, extracted=None, layout=None, staged_source=None, rebuilt_sour
         def load():
             data = json.loads(Path(layout).read_text(encoding="utf-8"))
             require(data["width"] == 800 and data["height"] == 480, "Wrong layout dimensions")
-            lock = json.loads((root / "nextion/skins/ANIM_APPROVED_REFERENCE.json").read_text(encoding="utf-8"))["final_native_wallpaper"]
+            lock = read_wallpaper_lock(wallpaper_lock)[1] if wallpaper_lock is not None else json.loads((root / "nextion/skins/ANIM_APPROVED_REFERENCE.json").read_text(encoding="utf-8"))["final_native_wallpaper"]
             require(data["wallpaper_sha256"] == lock["sha256"], "Layout belongs to another wallpaper")
             return data
         def components():
@@ -160,6 +164,7 @@ def validate(root, extracted=None, layout=None, staged_source=None, rebuilt_sour
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=ROOT)
+    parser.add_argument("--wallpaper-lock", type=Path)
     parser.add_argument("--extracted", type=Path)
     parser.add_argument("--layout", type=Path)
     parser.add_argument("--staged-source", type=Path)
@@ -168,7 +173,7 @@ def main():
     parser.add_argument("--require-complete", action="store_true")
     parser.add_argument("--phase", choices=("wallpaper", "source", "hmi", "tft", "promotion"), default="promotion")
     args = parser.parse_args()
-    checks = validate(args.root, args.extracted, args.layout, args.staged_source, args.rebuilt_source)
+    checks = validate(args.root, args.extracted, args.layout, args.staged_source, args.rebuilt_source, args.wallpaper_lock)
     if args.json:
         print(json.dumps(checks, indent=2))
     else:
