@@ -50,12 +50,15 @@ jobs:
           "$nx" extract "$master" .pio/anim-candidate/origin
           "$nx" check .pio/anim-candidate/origin
           find .pio/anim-candidate/origin -type f | sort > .pio/anim-candidate/master-inventory.txt
+      - name: Inventory actual Anim page before modification
+        run: |
+          .pio/nextion-nxwright-venv/bin/python nextion/scripts/audit_anim_extraction.py .pio/anim-candidate/origin > .pio/anim-candidate/master-anim-inventory.json
       - name: Run independent validator unit tests
         run: |
           py=.pio/nextion-nxwright-venv/bin/python
           cd nextion/scripts
           ../../"$py" -m unittest test_validate_hmi test_hmi_geometry test_hmi_build_cache
-      - name: Check final wallpaper lock before expensive setup
+      - name: Check final wallpaper lock before modification
         run: |
           python - <<'PY'
           import json, hashlib
@@ -71,7 +74,7 @@ jobs:
           PY
       - name: Block legacy generator until page-target migration is verified
         run: |
-          echo "Migration pending: generator still targets pageHome instead of pageHomeAnim."
+          echo "Migration pending: page-10 wallpaper staging exists; dynamic references and real geometry remain unverified."
           exit 1
 
       - name: Rebuild HMI, re-extract and check exact roundtrip
@@ -89,7 +92,7 @@ jobs:
           from pathlib import Path
           import difflib
           base=Path(".pio/anim-candidate")
-          for rel in ("pages/pageHome.nx", "pages/pageHome.page.toml"):
+          for rel in ("pages/pageHomeAnim.nx", "pages/pageHomeAnim.page.toml"):
               a=(base/"anim-source"/rel).read_text(encoding="utf-8").splitlines(keepends=True)
               b=(base/"anim-reextracted"/rel).read_text(encoding="utf-8").splitlines(keepends=True)
               diff=list(difflib.unified_diff(a,b,fromfile=f"staged/{rel}",tofile=f"readback/{rel}"))
@@ -99,7 +102,7 @@ jobs:
           "$py" nextion/scripts/hmi_reference_preview.py compare \
             .pio/anim-candidate/anim-source .pio/anim-candidate/anim-reextracted --canonical-text-center-defaults
 
-      - name: Simulate every HMI page including true native pageHome
+      - name: Simulate every HMI page including true native pageHomeAnim
         run: |
           set -euo pipefail
           py=.pio/nextion-nxwright-venv/bin/python
@@ -112,7 +115,7 @@ jobs:
         run: |
           set -euo pipefail
           .pio/nextion-nxwright-venv/bin/python nextion/scripts/visual_reference_gate.py review \
-            --native .pio/anim-candidate/previews/NX8048P050_011-pageHome.png \
+            --native .pio/anim-candidate/previews/NX8048P050_011-pageHomeAnim.png \
             --out .pio/anim-candidate/review-assets
 
       - name: Enforce complete Anime checks AFTER genuine native visual review
@@ -152,6 +155,7 @@ jobs:
             .pio/anim-candidate/*.tft
             .pio/anim-candidate/*.sha
             .pio/anim-candidate/master-inventory.txt
+            .pio/anim-candidate/master-anim-inventory.json
             .pio/anim-candidate/tft-checksums.txt
           if-no-files-found: warn
           retention-days: 14
