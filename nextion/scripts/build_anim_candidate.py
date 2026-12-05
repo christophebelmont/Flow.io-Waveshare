@@ -8,26 +8,21 @@ Output is a separate disposable candidate. This is NOT a release builder.
 from __future__ import annotations
 
 import argparse
-import colorsys
 import hashlib
 import json
 import math
 from pathlib import Path
-from random import Random
 import re
 import shutil
 import tomllib
 
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 from font_compat import load_font
-from anim_reference_patches import assert_stationary_artwork_preserved
 from anim_water_clean import clean_temperature_water
-from anim_header_live import prepare_live_header
 from anim_realistic_doser import (load_realistic_rotors, draw_rotor_phase,
                                   PIVOTS as REAL_DOSER_PIVOTS,
                                   PHASES as REAL_DOSER_PHASES,
                                   DEGREES_PER_FRAME as REAL_DOSER_STEP)
-from anim_ph_thresholds import correct_ph_arc
 from anim_shared_power_buttons import (SIZE as SHARED_POWER_SIZE,
     SWITCHES as SHARED_POWER_SWITCHES, load_icons as load_shared_power_icons,
     switch_tile as shared_power_switch_tile)
