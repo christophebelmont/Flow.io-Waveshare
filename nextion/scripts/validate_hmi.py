@@ -94,6 +94,7 @@ def main():
     parser.add_argument("--layout", type=Path)
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--require-complete", action="store_true")
+    parser.add_argument("--phase", choices=("wallpaper", "source", "hmi", "tft", "promotion"), default="promotion")
     args = parser.parse_args()
     checks = validate(args.root, args.extracted, args.layout)
     if args.json:
@@ -101,7 +102,16 @@ def main():
     else:
         for name, result in checks.items():
             print(f"{result['status']:4} {name} {result.get('detail', '')}")
-    return int(any(c["status"] == "FAIL" or (args.require_complete and c["status"] != "OK") for c in checks.values()))
+    required = {"approved_wallpaper"}
+    if args.phase != "wallpaper":
+        required.update(("components", "touch_zones", "animations", "gauges"))
+    if args.phase in ("hmi", "tft", "promotion"):
+        required.update(("extracted_wallpaper", "hmi_roundtrip"))
+    if args.phase in ("tft", "promotion"):
+        required.add("tft_models")
+    if args.phase == "promotion":
+        required.add("ota_promotion")
+    return int(any(c["status"] == "FAIL" or (args.require_complete and name in required and c["status"] != "OK") for name, c in checks.items()))
 
 if __name__ == "__main__":
     raise SystemExit(main())
