@@ -62,3 +62,9 @@ Les deux workflows déclenchés sur `a1255a9b` sont **rouges** au moment de ce c
 3. Vérifier les valeurs dynamiques (en particulier consigne PAC entière `28°`, avec des tests `20°`/`30°`), la visibilité des points de `7.5` et `700`, les vrais états du spot et l'absence de cadre Filtration.
 4. Extraction/reconstruction/réextraction NXWright, compatibilité Pillow, prévisualisations **réelles** des états, vérification des binaires TFT **5″ et 7″**, et revue visuelle 1:1 avant tout commit candidat.
 5. Tester sur matériel avant la promotion vers `dev`, Origin ou l'OTA de production. Une validation graphique d'aperçu n'est pas une validation HMI native.
+
+## Report du 5 décembre 2026
+
+- Référence fournie par le propriétaire : `Interface de piscine flow.io restaurée (2).webp`. Convertir à 800×480 avant toute intervention graphique, sans recomposer le décor.
+- Correction reportée explicitement : ajouter le bouton ON/OFF au-dessus de la pompe de filtration, en réutilisant exactement le dessin des autres boutons. Ne pas bloquer la fabrication candidate pour cette seule correction.
+- La fabrication doit utiliser le pipeline optimisé, sans publication OTA avant validation. Ne pas déclarer un ancien fond comme référence définitive.
