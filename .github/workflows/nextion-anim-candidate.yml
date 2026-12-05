@@ -40,6 +40,11 @@ jobs:
           .pio/nextion-nxwright-venv/bin/python -m pip install --no-cache-dir 'git+https://github.com/nixiewright/nxwright.git@e9443a409cc9deb866db7486854fa962d382accc'
           .pio/nextion-nxwright-venv/bin/nxwright --help
 
+      - name: Restore verified extraction cache
+        uses: actions/cache@v4
+        with:
+          path: .pio/anim-extraction-cache
+          key: anim-extract-v1-${{ runner.os }}-${{ hashFiles('nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.HMI', 'nextion/scripts/extract_hmi_cached.py', 'nextion/scripts/hmi_build_cache.py', '.github/workflows/nextion-anim-candidate.yml') }}
       - name: Extract current HMI master first
         run: |
           set -euo pipefail
@@ -47,8 +52,9 @@ jobs:
           mkdir -p .pio/anim-candidate
           master=nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.HMI
           sha256sum "$master" | tee .pio/anim-candidate/origin-before.sha
-          "$nx" extract "$master" .pio/anim-candidate/origin
-          "$nx" check .pio/anim-candidate/origin
+          py=.pio/nextion-nxwright-venv/bin/python
+          version=$("$py" -c 'import importlib.metadata as m; print(m.distribution("nxwright").read_text("direct_url.json"))')
+          "$py" nextion/scripts/extract_hmi_cached.py "$master" .pio/anim-candidate/origin --nxwright "$nx" --version "$version" --record .pio/anim-extraction-cache/master.json
           find .pio/anim-candidate/origin -type f | sort > .pio/anim-candidate/master-inventory.txt
       - name: Inventory actual Anim page before modification
         run: |
@@ -72,7 +78,11 @@ jobs:
           if not path.is_relative_to(root / "nextion/skins") or hashlib.sha256(path.read_bytes()).hexdigest() != entry["sha256"]:
               raise SystemExit("ANIM BLOCKED: invalid wallpaper path or hash")
           PY
-      - name: Block legacy generator until page-target migration is verified
+      - name: Stage incremental wallpaper candidate
+        run: |
+          .pio/nextion-nxwright-venv/bin/python nextion/scripts/build_anim_candidate.py --origin-extracted .pio/anim-candidate/origin --out .pio/anim-candidate/anim-source
+          .pio/nextion-nxwright-venv/bin/python nextion/scripts/audit_anim_extraction.py .pio/anim-candidate/anim-source > .pio/anim-candidate/staged-anim-inventory.json
+      - name: Block compilation until dynamic geometry is verified
         run: |
           echo "Migration pending: page-10 wallpaper staging exists; dynamic references and real geometry remain unverified."
           exit 1
@@ -156,6 +166,7 @@ jobs:
             .pio/anim-candidate/*.sha
             .pio/anim-candidate/master-inventory.txt
             .pio/anim-candidate/master-anim-inventory.json
+            .pio/anim-candidate/staged-anim-inventory.json
             .pio/anim-candidate/tft-checksums.txt
           if-no-files-found: warn
           retention-days: 14
