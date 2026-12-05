@@ -226,3 +226,98 @@ La conformité documentaire ne suffit pas. Avant toute fabrication, auditer les 
 6. Compiler les TFT candidats par modèle après validation visuelle liée au SHA du HMI candidat ; ne promouvoir qu’après contrôles matériels et OTA requis.
 
 Audit du 5 décembre : le générateur historique cible encore pageHome et non pageHomeAnim ; le workflow compare l’extraction à une archive historique, utilise des tests graphiques hérités et ne lie pas son option de compilation à une approbation du HMI exact. Ces chemins ne sont pas conformes. Les nouveaux modules de validation et cache sont des briques non encore intégrées ni testées. Ne pas activer la fabrication finale tant que ces écarts ne sont pas résolus. Un layout fourni manuellement ne constitue pas une preuve de conformité du HMI. Les tests de cinq positions ne remplacent pas les seuils et graduations additionnels de l’étape 15.
+
+## 18. Processus cible validé par le propriétaire — 5 décembre 2026
+
+Les dix phases et les 68 opérations suivantes constituent la spécification approuvée. Leur implémentation et leur validation technique restent distinctes de cette approbation. En cas de contradiction avec une règle historique, appliquer cette séquence, sans affaiblir les contrôles de sécurité.
+
+### Phase 1 — Préparation
+1. Identifier le HMI maître, unique source de vérité.
+2. Déterminer les modèles, pages et composants concernés.
+3. Vérifier les versions des outils et dépendances; installer seulement si nécessaire.
+4. Calculer les SHA-256 des entrées.
+5. Consulter les caches.
+
+### Phase 2 — Extraction et analyse
+6. Extraire le HMI par NXWright ou réutiliser son extraction vérifiée.
+7. Vérifier intégrité et correspondance au maître.
+8. Inventorier noms et identifiants des pages.
+9. Inventorier composants, géométrie, propriétés, variables, polices et images.
+10. Inventorier événements, zones tactiles et timers.
+11. Identifier les dépendances partagées.
+
+### Phase 3 — Conception graphique (si nécessaire)
+12. Partir du fond existant du HMI.
+13. Travailler en résolution native : 480×320 ou 800×480.
+14. Modifier uniquement le dessin demandé.
+15. Intégrer définitivement les éléments statiques.
+16. Préparer les zones dynamiques sans valeurs de démonstration indésirables.
+17. Présenter le véritable PNG natif destiné au HMI.
+18. Obtenir l'approbation utilisateur.
+19. Verrouiller chemin, résolution et SHA-256 du PNG. Aucune retouche ultérieure pendant la fabrication.
+
+### Phase 4 — Modification incrémentale
+20. Créer une copie de travail.
+21. Cibler la page concernée (Anim : pageHomeAnim, ID 10).
+22. Importer directement le PNG approuvé.
+23. Réutiliser les ressources identiques.
+24. Modifier uniquement les composants concernés.
+25. Adapter les zones tactiles.
+26. Adapter les événements nécessaires.
+27. Corriger les références graphiques, notamment celles vers l'ancien fond.
+28. Préserver toutes les autres pages et ressources hors périmètre.
+
+### Phase 5 — Animations et composants dynamiques
+29. Identifier les animations affectées.
+30. Mutualiser les ressources identiques, notamment ON/OFF.
+31. Générer seulement les images dynamiques nécessaires.
+32. Vérifier les axes de rotation PAC, filtration et doseuses.
+33. Vérifier fluidité et stabilité des transitions.
+34. Vérifier les états réels confirmés par Flow.io.
+35. Vérifier l'indépendance des équipements.
+36. Optimiser les ressources sans dégrader le rendu.
+
+### Phase 6 — Calibration
+37. Lire les bornes du véritable dessin approuvé.
+38. Identifier centre, rayon et angles.
+39. Calculer les positions des aiguilles.
+40. Tester minimum, quartiles et maximum.
+41. Tester les dépassements de plage.
+42. Vérifier visuellement les aiguilles sur les graduations réelles.
+
+### Phase 7 — Contrôles avant reconstruction
+43. Vérifier résolution, SHA-256 et pixels du fond.
+44. Vérifier dimensions, positions et chevauchements.
+45. Vérifier les références de ressources.
+46. Vérifier commandes, variables et timers.
+47. Comparer les sources et contrôler le périmètre.
+48. Produire un rapport différentiel compact; arrêter sur erreur bloquante.
+
+### Phase 8 — Reconstruction et validation HMI
+49. Consulter le cache HMI.
+50. Reconstruire uniquement si nécessaire.
+51. Réextraire indépendamment le véritable HMI obtenu.
+52. Comparer les extractions.
+53. Vérifier la préservation des autres pages.
+54. Générer les aperçus natifs des pages affectées, dépendances comprises.
+55. Vérifier le rendu et les états dynamiques.
+56. Obtenir l'approbation utilisateur si le rendu ou les interactions changent.
+57. Lier cette approbation au SHA-256 du HMI exact.
+
+### Phase 9 — Compilation TFT
+58. Identifier les modèles affectés.
+59. Consulter les caches par HMI, modèle et compilateur.
+60. Compiler indépendamment les TFT nécessaires (deux HMI maîtres, trois modèles).
+61. Vérifier modèle, taille et intégrité des binaires.
+62. Calculer les SHA-256 OTA.
+
+### Phase 10 — Publication
+63. Vérifier toutes les validations obligatoires.
+64. Archiver l'extraction exacte du HMI final.
+65. Préparer la publication des HMI et TFT validés.
+66. Actualiser uniquement les entrées Nextion du manifeste OTA, préserver Flow.io et RemoteDisplay.
+67. Publier par commit cohérent.
+68. Produire le rapport final : fichiers, résultats, tailles, durées et caches.
+
+### Règles transversales approuvées
+Un orchestrateur unique; étapes conditionnelles; caches vérifiés des dépendances, extractions, HMI et TFT par modèle; modifications incrémentales; mutualisation des ressources; suppression du code historique inutile; rapports courts et détails sur erreur; mesure des durées; arrêt immédiat sur erreur bloquante. Les deux validations manuelles sont le PNG natif lorsque le dessin change et le rendu HMI lorsque l'apparence ou les interactions changent. Les autres opérations s'enchaînent automatiquement. Une approbation de procédure ne vaut ni approbation d'un nouveau fond ni réussite des tests ni autorisation de publier un artefact non validé.
