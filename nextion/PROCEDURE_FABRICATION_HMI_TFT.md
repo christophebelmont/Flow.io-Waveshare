@@ -24,6 +24,7 @@
 - Demander si le fond doit être corrigé **avant** de travailler sur les autres composants.
 - Toutes les retouches se font **exclusivement à la résolution de l'image du HMI** : pas d'image de travail agrandie, d'extrapolation, d'upscaling, d'aller-retour haute résolution ou de redimensionnement de production.
 - Conserver le PNG exact approuvé et sa taille/empreinte ; ne pas présumer qu'un ancien fichier appelé « approved » est le dernier approuvé.
+- **Verrou de source avant fabrication :** identifier le dernier fond validé **dans sa résolution native**, relever son chemin et SHA-256 ; comparer avec le PNG effectivement chargé par NXWright et avec le fond réextrait du HMI candidat. Si le fond a changé après la dernière validation, **arrêter la fabrication** jusqu'à réconciliation. Aucun ancien PNG, aperçu recomposé ou image agrandie ne peut servir de substitut.
 - Une fois validé, le fond est **figé**. Pas de reconstruction, régénération, redessin ou adaptation Python lors de la fabrication HMI. Toute nouvelle retouche de fond exige une nouvelle validation.
 
 ## 4. Concevoir séparément les éléments dynamiques
@@ -43,6 +44,7 @@ Préserver les composants/événements non concernés. Garder les informations v
 - Reconstruire le **vrai HMI éditable** avec NXWright, puis réextraire le HMI produit.
 - Comparer les ressources du HMI réextrait à celles attendues ; pour le fond immuable, comparer les pixels ou les données images à l'identique, et vérifier la résolution. Un SHA du conteneur HMI ne remplace pas un contrôle d'image.
 - Examiner les **vrais rendus natifs** de la page modifiée, y compris les états ON/OFF et animations pertinents, côte à côte avec la référence graphique. Vérifier également les pages non concernées, identifiants, scripts, macros, polices et événements.
+- **Pour tous les cadrans à aiguille :** contrôler leurs angles avec les graduations *réellement présentes sur le fond validé*, en tenant compte des plages physiques, des couleurs et des unités, selon la procédure détaillée à l'étape 15. Ne pas accepter une aiguille simplement mobile si elle vise une mauvaise graduation.
 - Corriger et recommencer en cas d'écart. **Pas de commit/push d'un candidat HMI/TFT non conforme**, même si la CI est verte. Exécuter également les tests Pillow/compatibilité existants.
 - Ne pas fabriquer le HMI par simple image aplatie de la page.
 
@@ -157,3 +159,31 @@ Une fabrication n'est « terminée » que lorsque les deux HMI attendus (selon l
 7. Si une phase ne peut pas être exécutée, expliquer précisément le blocage et les solutions déjà tentées ; ne jamais présenter une simple étape annoncée comme terminée.
 
 **Objectif :** garder l'utilisateur informé pendant la fabrication HMI/TFT, sans accroître inutilement le nombre de messages ou la consommation de tokens.
+
+
+## 15. Alignement obligatoire des aiguilles sur les graduations du fond validé
+
+**Règle bloquante dès la conception :** le dessin de fond validé est la référence graphique des cadrans. **Les bornes, graduations et zones de couleur réellement visibles dans cette image déterminent le positionnement des aiguilles** ; les anciens calculs, la plage d'un autre modèle ou une échelle liée à la consigne ne doivent pas prévaloir.
+
+1. **Lire le fond natif authentique** associé à la page et identifier pour chaque cadran : unité, minimum, maximum, graduations intermédiaires, seuils/zones de couleur, centre réel de rotation, rayon, angle de départ et angle de fin. Ne pas déduire ces paramètres d'un ancien programme sans comparaison avec l'image.
+2. **Tracer une correspondance vérifiable valeur → angle → pixel** ; pour une échelle linéaire : `position = clamp((valeur - minimum) / (maximum - minimum), 0, 1)`, puis interpoler les angles **mesurés sur le fond**. Pour une échelle non linéaire, calibrer par segments entre graduations réelles, sans imposer une interpolation globale.
+3. **Vérifier la chaîne complète Flow.io → variable du HMI → dessin** : unité reçue, conversion, clamp, quantification, formule, orientation, pivot et coordonnées. Contrôler aussi les valeurs indisponibles pour éviter une aiguille fictive.
+4. **Tests systématiques pour chaque cadran :** minimum, milieu, maximum, **toutes les graduations importantes**, seuils de changement de couleur et deux valeurs intermédiaires. Générer les vrais rendus NXWright pour ces mesures (pas une simulation dessinée indépendamment).
+5. **Comparer visuellement ces rendus à l'image de fond validée :** l'aiguille doit viser le repère correspondant, tourner autour de son centre sans désaxage, ne pas dépasser l'arc ou recouvrir les textes. Les composants et zones tactiles ne doivent pas masquer les graduations.
+6. **Ne pas réutiliser aveuglément une calibration entre 3,5″ et 5″/7″.** Les 5″/7″ partagent leur fond 800 × 480 et leur HMI, mais la calibration doit être vérifiée pour cette page indépendamment de celle du 3,5″.
+7. **Après compilation, réextraire le HMI réellement produit** et rejouer les contrôles d'aiguilles à partir du programme compilé ; le succès d'un test de calcul seul ne suffit pas.
+8. **Arrêt si non conforme :** toute discordance entre les graduations visibles, les données Flow.io et l'angle réel empêche la validation, la fabrication finale et la publication des TFT. Corriger la cause et relancer les tests ciblés.
+
+### Application à la page `pageHomeAnim` 800 × 480
+
+| Cadran | Borne basse visible | Repère central | Borne haute visible | Tests additionnels |
+| --- | --- | --- | --- | --- |
+| pH | 6,5 | 7,5 | 8,5 | 7,0 et 7,6 (zone verte), autres repères réellement visibles |
+| ORP | 600 mV | 700 mV | 800 mV | Repères intermédiaires et changements de couleur du fond |
+| Pression | 0 bar | 1,25 bar | 2,5 bar | 1,2 bar (début orange), autres seuils visibles |
+
+Ces valeurs sont les **bornes de référence identifiées sur le dessin de travail** ; si le dernier fond validé présente une graduation différente, ce dernier prévaut et les tests doivent être actualisés avant la fabrication.
+
+**Livrable de contrôle compact :** un tableau par cadran avec valeur envoyée, repère visé, angle attendu, angle et centre obtenus, statut PASS/FAIL, et les captures natives seulement pour les points significatifs. Conserver les captures et mesures détaillées comme artefacts, sans les déverser dans le chat.
+
+**Rappel de dépendance critique :** le candidat Anim précédent compilait encore à partir de `nextion/skins/anim-owner-approved-final-20261204.png` ; il ne devient pas un HMI final conforme en vertu de ses anciens tests. Avant toute nouvelle construction, mettre à jour le verrou sur le dernier **PNG 800 × 480 réellement validé**, puis confirmer identité pixel-à-pixel du fond inséré. Si ce dernier PNG n'existe pas dans les sources, le reconstruire fidèlement à partir du fond natif et des retouches validées, **sans recomposer l'interface ni extrapoler**, et présenter son contrôle visuel avant de poursuivre.
