@@ -134,7 +134,6 @@ class GitHubPublicationTests(unittest.TestCase):
         self._change_checked_files()
         paths = pub._artifact_paths("7.0.0")
         git(self.root, "add", "-A", "--", *[x for x in paths if not x.startswith("binary/")])
-        git(self.root, "add", "-f", "-A", "--", *[x for x in paths if x.startswith("binary/")])
         git(self.root, "commit", "-m", "local HMI work")
         head = git(self.root, "rev-parse", "HEAD")
         remote = git(self.root, "rev-parse", "origin/dev")
@@ -363,7 +362,8 @@ class GitHubPublicationTests(unittest.TestCase):
         self.assertNotIn("src/firmware.cpp", files)
         self.assertNotIn("binary/manifest.json", files)
         for model in pub.MODELS:
-            self.assertIn(f"binary/FlowIO_Nextion_{model}-7.0.0.tft", files)
+            self.assertIn(f"nextion/releases/7.0.0/FlowIO_Nextion_{model}-7.0.0.tft", files)
+            self.assertNotIn(f"binary/FlowIO_Nextion_{model}-7.0.0.tft", files)
         self.assertEqual(git(self.root, "rev-parse", "origin/dev"),
                          git(self.root, "rev-parse", "HEAD"))
         self.assertEqual(git(self.root, "diff", "--cached", "--name-only"),
@@ -382,7 +382,6 @@ class GitHubPublicationTests(unittest.TestCase):
         self._change_checked_files()
         paths = pub._artifact_paths("7.0.0")
         git(self.root, "add", "-A", "--", *[x for x in paths if not x.startswith("binary/")])
-        git(self.root, "add", "-f", "-A", "--", *[x for x in paths if x.startswith("binary/")])
         git(self.root, "commit", "-m", "manual approved HMI update")
         expected_head = git(self.root, "rev-parse", "HEAD")
         pub.publish(self.root)

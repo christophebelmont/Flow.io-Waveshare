@@ -99,10 +99,9 @@ def _artifact_paths(version: str) -> list[str]:
         ))
     for model in MODELS:
         name = f"FlowIO_Nextion_{model}-{version}.tft"
-        result.extend((f"{release}/{name}", f"binary/{name}"))
-    # The tracked Git manifest is a clone-time seed. Its live copy is
-    # regenerated after every build and protected by skip-worktree, never
-    # committed automatically. Publishing only HMI/TFT files preserves pulls.
+        result.append(f"{release}/{name}")
+    # binary/ is entirely generated. Only canonical Nextion sources and
+    # release artifacts may enter Git, never their HTTP export copies.
     return result
 
 
@@ -323,13 +322,8 @@ def publish(root: Path, version: str = "7.0.0") -> str | None:
     if not _can_publish(root, branch):
         return None
 
-    # binary/manifest.json is a tracked clone-time seed, not a release
-    # artifact to push after each local firmware build. Only changed HMI,
-    # nxwright and the three validated TFTs are eligible for automatic Git.
-    binary_paths = [item for item in paths if item.startswith("binary/")]
-    source_paths = [item for item in paths if not item.startswith("binary/")]
-    _git(root, "add", "-A", "--", *source_paths)
-    _git(root, "add", "-f", "-A", "--", *binary_paths)
+    # Never force-add generated HTTP copies or their manifest.
+    _git(root, "add", "-A", "--", *paths)
     changed = _git(root, "diff", "--cached", "--name-only", "--", *paths)
     if changed:
         # --only excludes any unrelated changes that a developer staged
@@ -478,8 +472,8 @@ def commit_release_package(worktree, package):
                         raise PublicationError(f"Version historique protégée : {directory.name}")
     for file in files:
         rel = file.relative_to(package)
-        if rel.as_posix() == "binary/manifest.json":
-            continue  # generated locally; tracked snapshot is authoritative
+        if rel.parts[0] == "binary":
+            continue  # generated HTTP copies; canonical releases and snapshot are tracked
         dest = worktree / rel
         if rel.parts[:2] == ("nextion", "releases") and dest.exists() and _sha(dest) != _sha(file):
             raise PublicationError(f"Version historique protégée : {rel}")

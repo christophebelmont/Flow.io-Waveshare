@@ -204,3 +204,7 @@ La CI exécute ce test sous Linux, Windows et macOS (Python 3.14 pour
 Windows et macOS), puis lance
 également la compilation HMI/TFT complète sur le runner Windows.
 Aucune police n'est ajoutée au dépôt.
+
+### Copies OTA locales (anti-conflit Git)
+
+Les TFT canoniques sont versionnés dans `nextion/releases/` et `nextion/candidates/`. Aucun fichier de `binary/` ne doit être suivi par Git. Après un clone ou pull, `pio run -e nextion -t manifest` recrée les TFT actifs, historiques et le manifeste local, sans recompilation.

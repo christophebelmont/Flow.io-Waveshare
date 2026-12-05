@@ -612,11 +612,17 @@ def _export_nextion_release(*, manifest_destination=None):
         print("[export_binaries] TEST candidate TFTs selected: "
               + ", ".join(sorted(active_sources)), flush=True)
 
-    for src in selected_files:
+    # Rehydrate historical OTA releases on a clean clone too. All canonical
+    # files remain versioned outside the generated binary/ directory.
+    sources = [(src, version) for src in selected_files]
+    for folder in sorted(release_dir.parent.iterdir()):
+        if folder != release_dir and folder.is_dir():
+            sources.extend((src, folder.name) for src in sorted(folder.glob("*.tft")))
+    for src, expected_version in sources:
         parsed = _parse_nextion_filename(src.name)
-        if parsed["version"] != version:
+        if parsed["version"] != expected_version:
             raise RuntimeError(
-                f"version TFT incohérente pour '{src.name}': {parsed['version']} != {version}"
+                f"version TFT incohérente pour '{src.name}': {parsed['version']} != {expected_version}"
             )
         dst = _binary_dir() / src.name
         # Writing to a temp file prevents a manifest from pointing to a
