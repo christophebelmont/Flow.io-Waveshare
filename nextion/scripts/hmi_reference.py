@@ -503,6 +503,8 @@ def prepare_wallpaper(model, choice=None, png=None, approved_sha=None, hmi=None)
         raise RuntimeError("Verrou du fond invalide")
     current = None if origin.get("create_page") else native_background(dest / "source", page)
     print("Fond natif : " + (str(current) if current else "aucun PNG natif"))
+    if choice is None and png is not None:
+        choice = "i"
     if choice is None:
         choice = input("Fond souhaité : conserver (c), importer/modifier/créer (i), annuler (a) : ").strip().lower()
     if choice == "a":
@@ -517,6 +519,8 @@ def prepare_wallpaper(model, choice=None, png=None, approved_sha=None, hmi=None)
         raise ValueError("Choix de fond invalide")
     digest = check_native_png(png, size)
     print(f"PNG exact à présenter : {png} ; SHA-256 : {digest}")
+    if choice == "c" and approved_sha is None:
+        approved_sha = digest  # Explicitly retaining the existing native background.
     if approved_sha is None:
         print("Validation utilisateur requise ; relancer avec --approved-sha après présentation du PNG.")
         return

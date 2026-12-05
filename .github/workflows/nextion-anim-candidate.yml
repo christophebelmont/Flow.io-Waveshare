@@ -68,6 +68,7 @@ jobs:
             grep 'CACHE HIT' "$work/second.log"
             page=$(python -c 'import sys,tomllib; from pathlib import Path; print(tomllib.loads((Path(sys.argv[1])/"app.toml").read_text())["pages"][1])' "$work/second")
             python nextion/scripts/audit_anim_extraction.py "$work/second" --page "$page" --master "$master" > "$work/inventory.json"
+            PYTHONPATH=nextion/scripts python -c 'import sys,tomllib; from pathlib import Path; from validate_hmi import native_background; s=Path(sys.argv[1]); pages=tomllib.loads((s/"app.toml").read_text())["pages"]; found=[native_background(s,p) for p in pages]; print("Native backgrounds:", [str(p) for p in found if p])' "$work/second"
             sha256sum --check "$work/master.sha"
           done
           git diff --exit-code -- nextion/releases binary

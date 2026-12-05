@@ -36,6 +36,28 @@ class WallpaperValidationTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check_native_png(self.png, (1, 1))
 
+    def test_phase_two_new_hmi_import_and_reuse(self):
+        from unittest.mock import patch
+        import hmi_reference as hmi
+        for model, size in ((hmi.SMALL, (480, 320)), (hmi.BIG, (800, 480))):
+            with self.subTest(model=model), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                dest = root / "new" / "new.HMI"
+                dest.mkdir(parents=True)
+                (dest / "origin.json").write_text(json.dumps(dict(model=model, hmi="new.HMI", page="home", create_hmi=True, create_page=True, resolution=size)))
+                png = root / "input.png"
+                Image.new("RGB", size).save(png)
+                digest = hashlib.sha256(png.read_bytes()).hexdigest()
+                with patch.object(hmi, "EDIT_ROOT", root), patch("builtins.input", side_effect=AssertionError("Unexpected question")):
+                    hmi.prepare_wallpaper(model, png=png, hmi="new.HMI")
+                    self.assertFalse((dest / "wallpaper.json").exists())
+                    hmi.prepare_wallpaper(model, png=png, approved_sha=digest, hmi="new.HMI")
+                    self.assertEqual((dest / "approved-wallpaper.png").read_bytes(), png.read_bytes())
+                    hmi.prepare_wallpaper(model, hmi="new.HMI")
+                    Image.new("RGB", size, "red").save(dest / "approved-wallpaper.png")
+                    with self.assertRaises(RuntimeError):
+                        hmi.prepare_wallpaper(model, hmi="new.HMI")
+
     def test_valid(self):
         result = validate(self.root, self.png)
         self.assertEqual(result["approved_wallpaper"]["status"], "OK")
