@@ -100,3 +100,21 @@ Une taille ou un SHA correct **ne prouve pas** à lui seul l'OTA sur le matérie
 ## Critères de fin d'essai
 
 Une fabrication n'est « terminée » que lorsque les deux HMI attendus (selon les modifications concernées), leurs archives NXWright, les trois TFT, le tableau des tailles/empreintes, la preuve visuelle et le manifeste préservant Flow.io et RemoteDisplay ont été contrôlés, et que les validations utilisateur requises sont acquises. Aucun test matériel non exécuté ne doit être présenté comme réussi.
+
+
+## 11. Économie de temps et de tokens ChatGPT
+
+**Objectif :** minimiser les appels ChatGPT, les recompilations et les transferts de logs, tout en conservant toutes les vérifications bloquantes de conformité et de sécurité.
+
+1. **Orchestration par un seul point d'entrée :** une commande/script doit déclencher les phases requises, résumer leur statut, arrêter au premier échec bloquant et conserver des artefacts vérifiables. Ne pas demander à ChatGPT de piloter chaque sous-étape séparément.
+2. **Extraction avec cache fiable :** ne décompiler que si le SHA-256 du HMI maître ou la version NXWright/configuration pertinente a changé ; conserver les résultats sous `.pio/` et vérifier la cohérence du cache. Pour un HMI modifié dans Nextion Editor, décompiler de nouveau.
+3. **Reconstruction incrémentale :** ne reconstruire que les HMI affectés ; si le HMI commun 800 × 480 change, compiler les deux TFT matériels. Si le fond et les sources sont inchangés, éviter les compilations répétitives. Pour toute publication, revérifier tous les fichiers réellement publiés.
+4. **Vérifications automatiques locales :** SHA, pixels immuables, résolution, inventaire de pages, codes, macros, événements, identifiants TFT, taille/limites, checks Pillow, JSON, préservation Flow.io/RemoteDisplay et cohérence OTA s'exécutent sans raisonnement manuel du modèle.
+5. **Contrôles visuels pertinents :** générer les images natives nécessaires et une comparaison de la page affectée, avec ses états modifiés ; détecter automatiquement les régressions hors périmètre sur les autres pages. ChatGPT inspecte les différences et preuves pertinentes, et demande la validation utilisateur quand elle est requise. Ne jamais prétendre remplacer cette validation par un test automatisé.
+6. **Rapport court et déterministe :** en sortie normale, afficher un récapitulatif structuré de quelques lignes : HMI/page/version, fond et SHA, fichiers HMI/TFT et tailles, résultat des tests, variations autorisées, erreurs bloquantes, destination et statut de publication. Les logs détaillés restent sur disque comme artefacts, montrés uniquement si une anomalie le justifie.
+7. **Échec rapide, pas de tests redondants :** exécuter d'abord les préconditions économiques (présence/fond exact, schéma, empreintes), puis les opérations NXWright coûteuses, puis les contrôles OTA et la publication. Mutualiser les contrôles identiques plutôt que les répéter dans chaque script.
+8. **Git sans bruit :** aucune succession de commits de test ni push pour déclencher un essai. Utiliser un dossier temporaire ou une exécution CI en lecture seule ; un seul commit de publication après validation complète.
+9. **Maintien des garde-fous :** cache et automatisation ne doivent jamais contourner la comparaison avec le **dernier** fond validé, la lecture du HMI réellement reconstruit, la vérification des TFT indépendants, l'intégrité de la release ni la préservation des autres entrées du manifeste.
+10. **Cache conservateur :** au moindre doute sur les entrées, la version de l'outil ou la traçabilité, recalculer la phase en question plutôt que de déclarer arbitrairement un résultat réussi.
+
+**Interface ChatGPT cible :** présentation du fond, collecte des choix de conception, contrôle du rapport d'exception et comparaison visuelle finale. Le reste est exécuté par le pipeline reproductible.
