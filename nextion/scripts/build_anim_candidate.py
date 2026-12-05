@@ -683,6 +683,12 @@ def adapt_events(path: Path, background: str, animation: str) -> None:
         "  sys0*=60\n"
         "  sys0+=60\n"
         f"  xpic {PUMP_CORE_X},{PUMP_CORE_Y},60,60,sys0,0,@pic({animation})\n"
+        # The approved filtration button above the pump overlaps the outer
+        # 60x60 rotor tile. Keep its actual ON image on top every timer tick.
+        "  sys1=globals.vaStates.val\n"
+        "  sys1%=2\n"
+        f"  sys1*={POWER_SIZE}\n"
+        f"  xpic {POWER_SWITCHES[0][1]},{POWER_SWITCHES[0][2]},{POWER_SIZE},{POWER_SIZE},sys1,{POWER_ATLAS_Y},@pic({animation})\n"
     )
     s = s.replace("  varPROP00%=10\n",
                   f"  varPROP00%={FILTER_ANIM_FRAMES}\n" + motor, 1)

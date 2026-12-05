@@ -462,6 +462,10 @@ def main() -> None:
         assert pixels_changed(start_filter,moving_filter,FILTER)>25, (
             "50ms rotor failed to advance within 60ms")
         sim.wait(60)
+        # The moving rotor must not repaint the 40px ON/OFF icon that sits
+        # above the filter housing; only the real telemetry can change it.
+        assert pixels_changed(start_filter,moving_filter,control_regions["filtration"])==0, (
+            "Filtration rotor timer erased the shared ON/OFF button")
         moving_filter_twice=screenshot("42-filtration-rotor-after-120ms")
         assert pixels_changed(moving_filter,moving_filter_twice,FILTER)>25, (
             "Smooth fast rotor must advance at BOTH 50ms intervals")

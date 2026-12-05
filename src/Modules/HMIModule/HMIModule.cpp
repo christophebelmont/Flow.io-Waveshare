@@ -1672,7 +1672,12 @@ bool HMIModule::publishHomeGaugePercent_(HmiHomeGaugeField field)
     const bool usesAbsoluteBands = driver_->hasDisplayVersion() &&
         driver_->displayVersion() &&
         strcmp(driver_->displayVersion(), "7.0.0") == 0;
-    const bool usesAnim800Bands = usesAbsoluteBands &&
+    HmiDisplayIdentity activeScreen{};
+    const bool hasActiveScreen = getActiveDisplayIdentity_(&activeScreen);
+    const bool isDual800Screen = hasActiveScreen &&
+        (strcmp(activeScreen.compatibility, "NX8048P050_011") == 0 ||
+         strcmp(activeScreen.compatibility, "NX8048P070_011") == 0);
+    const bool usesAnim800Bands = usesAbsoluteBands && isDual800Screen &&
         strcmp(cfgData_.nextionHomeSkin, "anim") == 0;
     const uint16_t percent = !hasValue ? 140U :
         (usesAnim800Bands ? gaugePercentForNextionAnim800_(rawValue, field)
