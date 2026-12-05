@@ -17,6 +17,9 @@
 - Vérifier que l'extraction est complète ; réconcilier toute modification plus récente provenant de Nextion Editor.
 - Arrêter si les sources sont incomplètes, divergentes ou ambiguës : ne jamais reconstruire silencieusement depuis une extraction périmée.
 
+- Le cache d’extraction doit être lié au SHA-256 du HMI maître, à la version exacte de NXWright et à l’inventaire complet des fichiers extraits. Une archive historique divergente ne bloque pas une modification légitime du maître et ne le remplace jamais.
+- Inventorier immédiatement les pages, composants, événements et ressources du HMI extrait avant toute modification. Si pageHomeAnim existe, la modifier directement sans recréer pageHome ni écraser pageHomeOrigin.
+
 ## 3. Identifier la page et faire valider le fond
 
 - Identifier le nom et l'identifiant de la page travaillée.
@@ -36,6 +39,8 @@ Une fois le fond validé, proposer le travail sur :
 - animations et images d'état.
 
 Préserver les composants/événements non concernés. Garder les informations vivantes et commandes dans des composants Nextion, **pas** incrustées en permanence dans le fond. Présenter les modifications visuelles pour validation ; ne changer l'état visuel d'une commande qu'après confirmation Flow.io lorsque cela s'applique.
+
+- Générer les métadonnées géométriques depuis l’extraction de travail, jamais depuis un layout manuel concurrent. Les mesures graphiques complémentaires sont liées au SHA du fond et les mesures de rendu à l’artefact effectivement contrôlé. Valider avant reconstruction, puis vérifier indépendamment après réextraction.
 
 ## 5. Fabriquer et vérifier le HMI avec NXWright
 
@@ -210,3 +215,14 @@ La conformité documentaire ne suffit pas. Avant toute fabrication, auditer les 
 **Contrôle bloquant avant exécution :** inventorier les chemins actifs, corriger ou désactiver les chemins incompatibles et adapter les tests qui imposent l'ancien comportement. Ajouter des tests négatifs : fond absent ou modifié, ancien fond sélectionné, modification statique pendant la fabrication, extraction périmée et tentative de promotion sans validation. Chaque cas doit échouer sans publication ni modification du manifeste suivi. Vérifier également le cas nominal avec le fond exact. Ne pas déclarer la migration achevée avant exécution de ces contrôles ; une modification de la présente procédure seule ne vaut pas migration des scripts.
 
 **Ordre de migration :** verrouiller le fond définitif, neutraliser les retouches héritées, adapter les tests, vérifier les points d'entrée et la publication, puis seulement fabriquer un candidat non publié. Conserver un rapport compact des chemins audités, corrections, tests et blocages restants.
+
+## 17. Audit de migration — ordre d’exécution obligatoire
+
+1. Identifier le HMI maître actuel et son SHA ; extraire ou vérifier son cache complet.
+2. Inventorier l’existant et résoudre la page cible sans ambiguïté ; préserver les autres pages.
+3. Vérifier le verrou graphique et appliquer uniquement les changements autorisés.
+4. Générer les données de contrôle depuis les sources de travail ; vérifier géométrie, événements, ressources et calibration avant reconstruction.
+5. Reconstruire puis réextraire ; comparer les ressources, le fond et les pages hors périmètre ; produire les rendus natifs et les mesures indépendantes.
+6. Compiler les TFT candidats par modèle après validation visuelle liée au SHA du HMI candidat ; ne promouvoir qu’après contrôles matériels et OTA requis.
+
+Audit du 5 décembre : le générateur historique cible encore pageHome et non pageHomeAnim ; le workflow compare l’extraction à une archive historique, utilise des tests graphiques hérités et ne lie pas son option de compilation à une approbation du HMI exact. Ces chemins ne sont pas conformes. Les nouveaux modules de validation et cache sont des briques non encore intégrées ni testées. Ne pas activer la fabrication finale tant que ces écarts ne sont pas résolus. Un layout fourni manuellement ne constitue pas une preuve de conformité du HMI. Les tests de cinq positions ne remplacent pas les seuils et graduations additionnels de l’étape 15.
