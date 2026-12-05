@@ -4,11 +4,11 @@ Procédure unique approuvée le 5 décembre 2026. Remplace les versions précéd
 
 ## 1. Préparation et extraction
 
-Identifier le HMI maître, les modèles et pages concernés. Préserver l'original et son SHA-256. Extraire d'abord avec NXWright (ou réutiliser un cache vérifié par SHA, version/configuration de l'outil et inventaire complet). Inventorier pages, composants, géométrie, événements, zones tactiles, timers, variables, scripts, macros, polices, images et dépendances globales. Réconcilier toute modification faite dans Nextion Editor. Une extraction historique ne remplace jamais le maître. Pour une création, partir d'un projet Nextion natif autorisé.
+Demander le nom du fichier HMI à modifier, sauf s'il est déjà communiqué. Localiser le HMI maître et identifier sa version, son modèle et sa résolution. Préserver l'original et son SHA-256. Extraire d'abord avec NXWright (ou réutiliser un cache vérifié par SHA, version/configuration de l'outil et inventaire complet). Inventorier pages, composants, géométrie, événements, zones tactiles, timers, variables, scripts, macros, polices, images et dépendances globales. Identifier avec l'utilisateur les pages à modifier, sauf si elles sont déjà connues. Ne rien modifier pendant cette phase. Réconcilier toute modification faite dans Nextion Editor. Une extraction historique ne remplace jamais le maître. Pour une création, partir d'un projet Nextion natif autorisé.
 
-## 2. Fond graphique (conditionnel)
+## 2. Choix et validation du fond graphique
 
-Extraire le véritable fond natif du HMI, distinct du rendu avec widgets. Ne modifier que les zones demandées, à la résolution native (480 × 320 ou 800 × 480), sans extrapolation ni redimensionnement. Intégrer définitivement les éléments statiques et réserver les zones dynamiques. Vérifier la provenance, les dimensions et l'absence de changements hors périmètre.
+Extraire et présenter le véritable fond natif du HMI, distinct du rendu avec widgets. Déterminer avec l'utilisateur le fond souhaité : conserver le fond existant, utiliser un autre fond fourni ou déjà validé, ou créer/modifier un fond. Ne pas redemander un choix déjà explicite ni une approbation encore valide. Ne modifier que les zones demandées, à la résolution native (480 × 320 ou 800 × 480), sans extrapolation ni redimensionnement. Intégrer définitivement les éléments statiques et réserver les zones dynamiques. Vérifier la provenance, les dimensions et l'absence de changements hors périmètre.
 
 Présenter le PNG exact destiné au HMI et obtenir l'approbation si le fond change ou n'a pas encore été approuvé. Verrouiller un unique chemin, modèle/page, résolution et SHA-256 du dernier fond approuvé. Si absent ou divergent, revenir à la conception et obtenir une nouvelle approbation ; aucun substitut ou ancien aperçu ne peut être utilisé. Le build importe ce PNG sans aucune retouche, reconstruction ou composition statique.
 
