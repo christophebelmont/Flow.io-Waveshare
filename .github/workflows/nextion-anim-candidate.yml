@@ -1,6 +1,17 @@
 name: Nextion Anim 5in+7in — candidate validation (NO PUBLISH)
 
 on:
+  push:
+    branches:
+      - feature/nextion-anim-skin-20261202
+    paths:
+      - "nextion/scripts/hmi_reference.py"
+      - "nextion/scripts/audit_anim_extraction.py"
+      - "nextion/scripts/extract_hmi_cached.py"
+      - "nextion/scripts/hmi_build_cache.py"
+      - "nextion/scripts/test_hmi_reference_policy.py"
+      - "nextion/scripts/test_hmi_build_cache.py"
+      - ".github/workflows/nextion-anim-candidate.yml"
   workflow_dispatch:
     inputs:
       hmi:
@@ -25,7 +36,41 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  phase-one:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Install pinned NXWright
+        run: python -m pip install 'git+https://github.com/nixiewright/nxwright.git@e9443a409cc9deb866db7486854fa962d382accc' Pillow
+      - name: Test preparation and cache policies
+        run: |
+          cd nextion/scripts
+          python -m unittest test_hmi_reference_policy test_hmi_build_cache
+      - name: Extract both native HMI families and verify cache reuse
+        run: |
+          set -euo pipefail
+          mkdir -p .pio/phase-one
+          for model in NX4832K035_011 NX8048P050_011; do
+            master="nextion/releases/7.0.0/FlowIO_Nextion_${model}-7.0.0.HMI"
+            work=".pio/phase-one/$model"
+            mkdir -p "$work"
+            sha256sum "$master" > "$work/master.sha"
+            for pass in first second; do
+              python nextion/scripts/extract_hmi_cached.py "$master" "$work/$pass" --nxwright "$(command -v nxwright)" --version e9443a409cc9deb866db7486854fa962d382accc --record "$work/cache.json" | tee "$work/$pass.log"
+            done
+            grep 'CACHE HIT' "$work/second.log"
+            page=$(python -c 'import sys,tomllib; from pathlib import Path; print(tomllib.loads((Path(sys.argv[1])/"app.toml").read_text())["pages"][1])' "$work/second")
+            python nextion/scripts/audit_anim_extraction.py "$work/second" --page "$page" --master "$master" > "$work/inventory.json"
+            sha256sum --check "$work/master.sha"
+          done
+          git diff --exit-code -- nextion/releases binary
   preview:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
