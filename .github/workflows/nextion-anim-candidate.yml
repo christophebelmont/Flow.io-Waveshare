@@ -81,12 +81,12 @@ jobs:
             sha256sum --check "$work/master.sha"
           done
           git diff --exit-code -- nextion/releases binary
-      - name: Simulate phase two approval on actual extracted HMI (no publication)
+      - name: Continue existing approval simulation into phase 3 (no publication)
         run: |
           set -euo pipefail
           PYTHONPATH=nextion/scripts python - <<'PY'
           from pathlib import Path
-          import json, tomllib
+          import json, tomllib, shutil
           from unittest.mock import patch
           from PIL import Image
           import hmi_reference as hmi
@@ -102,20 +102,26 @@ jobs:
               with patch("builtins.input", side_effect=["n"] if page not in pages else AssertionError("Unexpected question")):
                   selected, create = hmi.select_page(pages, page)
               report = inventory(source, selected=[pages[0] if create else selected])
-              (dest / "origin.json").write_text(json.dumps(dict(model=model, page=selected, create_page=create)))
+              master = Path("nextion/releases/7.0.0") / f"FlowIO_Nextion_{model}-7.0.0.HMI"
+              (dest / "origin.json").write_text(json.dumps(dict(model=model, page=selected, create_page=create,
+                  hmi=master.name, hmi_sha256=hmi._sha(master),
+                  page_index=len(pages) if create else pages.index(selected))))
+              report["source_files"] = hmi.source_fingerprints(source)
               (dest / "inventory.json").write_text(json.dumps(report))
               candidate = dest / "test-only.png"
               Image.new("RGB", size, "navy").save(candidate)
               import hashlib
               digest = hashlib.sha256(candidate.read_bytes()).hexdigest()
               with patch.object(hmi, "EDIT_ROOT", root), patch("builtins.input", side_effect=AssertionError("Phase 2 repeated a known question")):
-                  if not create:
-                      import shutil
-                      shutil.copytree(source, dest / "source")
+                  shutil.copytree(source, dest / "source")
                   hmi.prepare_wallpaper(model, png=candidate, approved_sha=digest)
                   png, lock = read_wallpaper_lock(dest / "wallpaper.json")
                   assert png.read_bytes() == candidate.read_bytes()
-                  assert validate(Path.cwd(), png, wallpaper_lock=dest / "wallpaper.json")["extracted_wallpaper"]["status"] == "OK"
+                  # Continue once from the existing simulated approval, no new
+                  # approval or test vector. NXWright checks the new source.
+                  design = hmi.prepare_design(model, nx=shutil.which("nxwright"))
+                  resources = hmi.verify_design_resources(dest, json.loads((dest / "origin.json").read_text()), design)
+                  print("Phase 3 design:", design, resources)
               print("PASS: test-only phase two approval", model, page)
           PY
           git diff --exit-code -- nextion/releases binary
@@ -275,3 +281,4 @@ jobs:
             .pio/anim-candidate/tft-checksums.txt
           if-no-files-found: warn
           retention-days: 14
+

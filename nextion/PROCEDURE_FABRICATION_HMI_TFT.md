@@ -33,6 +33,12 @@ Calibrer les cadrans **avant** de générer leurs aiguilles : mesurer sur le fon
 
 Pour Anim 800 × 480, références à confirmer sur le fond verrouillé : pH 6,5–8,5 (vert 7,0–7,6), ORP 600–800 mV, pression 0–2,5 bar (orange dès 1,2). Le dessin réel prévaut. Vérifier axes PAC/filtration/doseuses, fluidité, indépendance des équipements et états confirmés par Flow.io. Optimiser les ressources sans dégrader le rendu.
 
+**Préparation effective (3.1).** Dans l'environnement Python NXWright épinglé, exécuter `hmi_reference.py design --model <modèle>` (et `--hmi <nom>` pour une création). Cette commande consomme les décisions et le verrou existants : copie isolée `design/`, création native par NXWright si prévue, import strictement identique du PNG, réemploi d'une image identique ou ajout en fin de registre. Les sources d'extraction restent intactes. Un ancien espace de travail dépourvu du reçu SHA des fichiers doit être réextrait avant conception ; ne pas contourner cette vérification.
+
+**Finalisation (3.2 à 3.4).** Compléter les composants dynamiques dans `design/`. Utiliser la même revue JSON de raccordement avec une rubrique `geometry` : SHA du fond et objet `components` indexé par les composants concernés. Chaque entrée indique kind (visual, nonvisual, touch, animation, gauge). Les rectangles viennent du TOML natif ; touch désigne le nom de la zone par zone ; animation décrit frames (picture, rect de découpe dans l'image, pivot local mesuré) ; gauge fournit anchors (couples valeur/angle mesurés, angles continus en degrés), center, radius, thresholds et samples (valeur/tip observé, null pour état indisponible). nonvisual exige une raison. Le concepteur mesure réellement les graduations et positions ; le contrôle ne les invente pas.
+
+Exécuter `hmi_reference.py finish-design --model <modèle> --review revue.json` : raccordements, géométrie, ressources et check NXWright. Les images strictement identiques sont réutilisées, les anciens IDs et ressources ne sont pas supprimés ni renumérotés. Les pages hors périmètre restent intactes. Aucun nouveau test automatique ajouté ; réutiliser les validations existantes, contrôler seulement les nouveaux résultats. Le rapport est une validation de sources, pas une approbation graphique, une simulation d'interactions ou une compilation TFT.
+
 ### 3.3 — Contrat Flow.io / RemoteDisplay
 
 Pour chaque composant nouveau ou modifié, identifier les accès nécessaires : READ (valeur/état), WRITE (commande), ou READ + WRITE (commande et retour d'état réel). Réutiliser les contrats déjà établis ; ne pas réauditer les composants inchangés.
@@ -43,7 +49,7 @@ Si un accès manque, proposer précisément les ajouts nécessaires dans Flow.io
 
 **Contrôle automatisé de la revue 3.3** : après édition du dossier de travail, exécuter
 `python nextion/scripts/hmi_reference.py links --model NX8048P050_011 --review revue.json`.
-Pour un nouveau HMI, préciser son nom avec `--hmi` ; `--design-source` permet de désigner une copie de travail différente du dossier `source` préparé. Aucun de ces paramètres ne publie, ne compile ou ne modifie une source.
+Pour un nouveau HMI, préciser son nom avec `--hmi` ; `--design-source` permet de désigner une copie de travail différente du dossier `design` préparé. Aucun de ces paramètres ne publie, ne compile ou ne modifie une source.
 Le contrôle vérifie le maître (si existant), le verrou, la résolution, l'ID de page et l'import du PNG à l'octet. Il déduit les composants modifiés en comparant les définitions TOML à l'inventaire phase 1. Les modifications d'événements doivent aussi être examinées et leurs composants concernés déclarés. Les composants inchangés ne sont pas réaudités.
 
 Le fichier de revue, préparé par le concepteur après inspection des implémentations, contient :
@@ -127,3 +133,4 @@ Statut : chantier 1 (audit statique) clôturé. Ce statut ne valide pas la phase
 **Preuves :** [run 47516623119](https://github.com/stephdust/Flow.io-Waveshare/actions/runs/47516623119) : transmission de la décision de création sans nouvelle question ; [run 47516770084](https://github.com/stephdust/Flow.io-Waveshare/actions/runs/47516770084) : suppression du verrou implicite ; [run 47517067484](https://github.com/stephdust/Flow.io-Waveshare/actions/runs/47517067484) : 32 tests réussis, deux familles HMI extraites, intégrité des maîtres et approbations simulées 480 × 320 et 800 × 480. Le workflow Dual Home redondant, les anciens chargeurs et le test graphique spécifique sont supprimés. Les 18 workflows et les principaux scripts de fabrication contrôlés ne référencent plus le test supprimé ; la commande résiduelle de la procédure archivée est retirée.
 
 **Limites :** la présentation réelle, la fabrication native de nouvelles pages/HMI et le cycle complet jusqu'au TFT restent à éprouver. Aucun PNG de production n'est approuvé par les simulations. Les phases 3 à 6 restent à finaliser. Aucun HMI, TFT ni fond validé modifié par ce nettoyage.
+

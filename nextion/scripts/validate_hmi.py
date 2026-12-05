@@ -181,6 +181,82 @@ def validate_component_links(root, workspace, source, review):
             "runtime_tested": False}
 
 
+def validate_design_geometry(source, review, link_report):
+    """Phase 3.2/3.4: use native component rectangles and registered frames.
+
+    Measurements are explicitly supplied by the designer. This checks their
+    consistency, not visual fidelity or runtime behavior (phase 4).
+    """
+    import tomllib
+    from hmi_geometry import validate_measured_gauge
+    source = Path(source)
+    page = link_report["page"]
+    definition = source / "pages" / (page + ".page.toml")
+    if _digest(definition) != review["page_sha256"] or _digest(
+            source / "pages" / (page + ".nx")) != review["events_sha256"]:
+        raise ValueError("Design changed since link review")
+    data = tomllib.loads(definition.read_text(encoding="utf-8"))
+    width, height = data["page"]["w"], data["page"]["h"]
+    components = {c["name"]: c for c in data.get("component", [])}
+    plan = review["geometry"]
+    if plan["wallpaper_sha256"] != link_report["wallpaper_sha256"]:
+        raise ValueError("Measurements belong to another wallpaper")
+    if set(plan["components"]) != set(link_report["reviewed_components"]):
+        raise ValueError("Geometry review must cover changed components")
+    def rect(name):
+        c = components[name]
+        bounds = [c[k] for k in ("x", "y", "w", "h")]
+        validate_rect(bounds, width, height)
+        return bounds
+
+    app = tomllib.loads((source / "app.toml").read_text(encoding="utf-8"))
+    touches = {}
+    animation_count = gauge_count = 0
+    for name, spec in plan["components"].items():
+        kind = spec["kind"]
+        c = components[name]
+        if kind == "nonvisual":
+            _required_text(spec, "reason")
+            if all(k in c for k in ("x", "y", "w", "h")):
+                raise ValueError(f"Visual component classified nonvisual: {name}")
+            continue
+        if kind not in ("visual", "touch", "animation", "gauge"):
+            raise ValueError(f"Unknown geometry kind: {kind}")
+        bounds = rect(name)
+        if c.get("type") == "gauge" and kind != "gauge":
+            raise ValueError(f"Missing calibration: {name}")
+        if kind == "touch":
+            zone = rect(spec["zone"])
+            validate_touch(bounds, zone, width, height)
+            touches[spec["zone"]] = zone
+        elif kind == "animation":
+            frames = []
+            for frame in spec["frames"]:
+                picture = frame["picture"]
+                if picture not in app.get("pictures", []):
+                    raise ValueError(f"Unregistered animation resource: {picture}")
+                with Image.open(source / "pictures" / (picture + ".png")) as image:
+                    if image.format != "PNG":
+                        raise ValueError("Animation resource is not native PNG")
+                    validate_rect(frame["rect"], *image.size)
+                if frame["rect"][2:] != bounds[2:]:
+                    raise ValueError(f"Frame size differs from component: {name}")
+                frames.append({"size": frame["rect"][2:], "pivot": frame["pivot"]})
+            validate_frame_geometry(frames)
+            animation_count += 1
+        elif kind == "gauge":
+            validate_measured_gauge(spec, width, height)
+            gauge_count += 1
+    zones = list(touches.items())
+    for i, (name, (x, y, w, h)) in enumerate(zones):
+        for other, (a, b, c, d) in zones[i+1:]:
+            if x < a+c and a < x+w and y < b+d and b < y+h:
+                raise ValueError(f"Touch zones overlap: {name}, {other}")
+    return {"status": "GEOMETRY_REVIEW_COMPLETE", "components": len(plan["components"]),
+            "gauges": gauge_count, "animations": animation_count, "touch_zones": len(zones),
+            "runtime_tested": False}
+
+
 def validate(root, extracted=None, layout=None, staged_source=None, rebuilt_source=None, wallpaper_lock=None):
     checks = {}
     def check(name, fn):
@@ -214,8 +290,8 @@ def validate(root, extracted=None, layout=None, staged_source=None, rebuilt_sour
     if layout is not None:
         def load():
             data = json.loads(Path(layout).read_text(encoding="utf-8"))
-            require(data["width"] == 800 and data["height"] == 480, "Wrong layout dimensions")
             require(lock is not None, "Wallpaper approval unavailable")
+            require((data["width"], data["height"]) == (lock["width"], lock["height"]), "Wrong layout dimensions")
             require(data["wallpaper_sha256"] == lock["sha256"], "Layout belongs to another wallpaper")
             return data
         def components():
@@ -225,12 +301,12 @@ def validate(root, extracted=None, layout=None, staged_source=None, rebuilt_sour
             for item in items:
                 require(item["name"] not in names, "Duplicate component")
                 names.add(item["name"])
-                validate_rect(item["rect"], 800, 480)
+                validate_rect(item["rect"], lock["width"], lock["height"])
         def touches():
             items = load()["touch_zones"]
             require(bool(items), "No touch zones")
             for item in items:
-                validate_touch(item["button"], item["touch"], 800, 480)
+                validate_touch(item["button"], item["touch"], lock["width"], lock["height"])
         def animations():
             items = load()["animations"]
             require(bool(items), "No animations")
@@ -307,3 +383,4 @@ def main():
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

@@ -470,6 +470,7 @@ def prepare(model=None, *, hmi=None, page=None):
             report["new_page_index"] = len(names)
         if _sha(official) != before:
             raise RuntimeError("HMI modifié pendant la préparation")
+        report["source_files"] = source_fingerprints(dest / "source")
         (dest / "inventory.json").write_text(json.dumps(report, indent=2, default=str) + "\n", encoding="utf-8")
         metadata = {"format": 1, "model": model, "hmi_sha256": before,
                     "page": page, "hmi": official.name, "create_page": create_page,
@@ -479,6 +480,148 @@ def prepare(model=None, *, hmi=None, page=None):
         shutil.rmtree(dest, ignore_errors=True)
         raise
     print(f"[NEXTION HMI] Edit this DECOMPOSITION: {dest / 'source'}")
+
+
+def source_fingerprints(source):
+    """Use the same inventory primitive as the verified extraction cache."""
+    from hmi_build_cache import inventory
+    source = Path(source).resolve()
+    return inventory(source, sorted(p for p in source.rglob("*") if p.is_file()))
+
+
+def edit_workspace(model, hmi=None):
+    if model not in MODEL_SET:
+        raise ValueError("Modèle HMI invalide")
+    if hmi and (Path(hmi).name != hmi or "/" in hmi or chr(92) in hmi):
+        raise ValueError("Nom HMI invalide")
+    new_dest = EDIT_ROOT / "new" / hmi if hmi else None
+    dest = new_dest if new_dest and new_dest.is_dir() else EDIT_ROOT / model
+    origin = json.loads((dest / "origin.json").read_text(encoding="utf-8"))
+    if origin["model"] != model or (hmi and origin.get("hmi") != hmi):
+        raise ValueError("HMI ou modèle différent de la phase 1")
+    return dest, origin
+
+
+def import_picture(nx, source, picture):
+    """Reuse identical bytes without renumbering any existing picture ID."""
+    from nxwright.source.source_folder import read_app
+    from hmi_build_cache import digest
+    old = read_app(source)
+    pictures = old.get("pictures", [])
+    expected = digest(picture)
+    for name in pictures:
+        existing = source / "pictures" / (name + ".png")
+        if existing.is_file() and digest(existing) == expected:
+            return name
+    # The native importer appends a resource, never replaces one.
+    # Use a free deterministic name (also on case-insensitive Windows).
+    occupied = {name.casefold() for name in pictures}
+    folder = source / "pictures"
+    if folder.exists():
+        occupied.update(p.stem.casefold() for p in folder.iterdir())
+    number = len(pictures)
+    while f"picture-{number:04}" in occupied:
+        number += 1
+    name = f"picture-{number:04}"
+    with tempfile.TemporaryDirectory() as tmp:
+        asset = Path(tmp) / (name + ".png")
+        shutil.copyfile(picture, asset)
+        run(nx, "picture", source, asset)
+    actual = read_app(source)
+    if actual != dict(old, pictures=pictures + [name]):
+        raise RuntimeError("NXWright a modifié le registre des ressources hors périmètre")
+    if digest(folder / (name + ".png")) != expected:
+        raise RuntimeError("PNG importé différent du fond verrouillé")
+    return name
+
+
+def prepare_design(model, *, hmi=None, nx=None):
+    """Phase 3.1: create a separate working tree using the locked background."""
+    import tomllib
+    from validate_hmi import read_wallpaper_lock, native_background
+    from nxwright.source.page_source import page_file_text
+    from nxwright.source.source_folder import read_app
+    dest, origin = edit_workspace(model, hmi)
+    approved, lock = read_wallpaper_lock(dest / "wallpaper.json")
+    page = origin["page"]
+    size = [480, 320] if model == SMALL else [800, 480]
+    if (lock["model"], lock["page"], [lock["width"], lock["height"]]) != (model, page, size):
+        raise ValueError("Verrou incompatible avec la phase 1")
+    output = dest / "design"
+    if output.exists():
+        raise FileExistsError(f"Conception existante préservée : {output}")
+    nx = nx or shutil.which("nxwright") or legacy.nxwright_path()
+    new_hmi = origin.get("create_hmi", False)
+    if not new_hmi:
+        official = tracking.hmi_path(ROOT, model)
+        if origin["hmi_sha256"] != _sha(official):
+            raise RuntimeError("HMI maître modifié depuis la phase 1")
+        initial = dest / "source"
+        inventory = json.loads((dest / "inventory.json").read_text(encoding="utf-8"))
+        if source_fingerprints(initial) != inventory.get("source_files"):
+            raise RuntimeError("Extraction de phase 1 modifiée ou non vérifiée")
+    with tempfile.TemporaryDirectory(prefix=".design-", dir=dest) as tmp:
+        work = Path(tmp) / "source"
+        if new_hmi:
+            screen = model.split("_", 1)[0]
+            rotation = 90 if model == SMALL else 0
+            run(nx, "new", work, "--screen", screen, "--rotation", rotation,
+                "--encoding", "iso-8859-15", "--language", "nxlang",
+                "--name", f"{Path(origin['hmi']).stem}-{origin['version']}")
+            if page != "page0":
+                run(nx, "rename", work, "page", "page0", page)
+            expected_pages = [page]
+        else:
+            shutil.copytree(initial, work)
+            expected_pages = list(inventory["page_names"])
+            if origin.get("create_page"):
+                if origin["page_index"] != len(expected_pages):
+                    raise RuntimeError("ID de page réservé incohérent")
+                run(nx, "new-page", work, page)
+                expected_pages.append(page)
+            elif expected_pages[origin["page_index"]] != page:
+                raise RuntimeError("ID de page différent de la phase 1")
+        app = tomllib.loads((work / "app.toml").read_text(encoding="utf-8"))
+        if app["pages"] != expected_pages or app["screen"] != model.split("_", 1)[0]:
+            raise RuntimeError("Modèle ou registre de pages inattendu")
+        definition = work / "pages" / (page + ".page.toml")
+        data = tomllib.loads(definition.read_text(encoding="utf-8"))
+        header = data["page"]
+        if (header["name"], [header["w"], header["h"]]) != (page, size):
+            raise RuntimeError("Identité ou dimensions de page inattendues")
+        old_pic = header.get("pic")
+        if old_pic and header.get("sta") == 2:
+            old = native_background(work, page)
+        else:
+            old = None
+        if old is None or old.read_bytes() != approved.read_bytes():
+            name = import_picture(nx, work, approved)
+            header.update(sta=2, pic=name)
+            definition.write_text(page_file_text([header, *data.get("component", [])]),
+                                  encoding="utf-8")
+            if tomllib.loads(definition.read_text(encoding="utf-8")) != data:
+                raise RuntimeError("Sérialisation native de page incohérente")
+        if native_background(work, page).read_bytes() != approved.read_bytes():
+            raise RuntimeError("Fond validé non importé à l'octet")
+        if not new_hmi:
+            old_app, new_app = read_app(initial), read_app(work)
+            expected = dict(old_app, pages=expected_pages, pictures=new_app["pictures"])
+            if new_app != expected or new_app["pictures"][:len(old_app["pictures"])] != old_app["pictures"]:
+                raise RuntimeError("Registre ou réglages HMI modifiés hors périmètre")
+            # Only the target definition and registry may differ; all existing
+            # events, other pages and resource bytes must remain unchanged.
+            after = source_fingerprints(work)
+            allowed = {"app.toml", f"pages/{page}.page.toml"}
+            for path, digest in inventory["source_files"].items():
+                if path not in allowed and after.get(path) != digest:
+                    raise RuntimeError(f"Modification hors périmètre : {path}")
+            if _sha(official) != origin["hmi_sha256"]:
+                raise RuntimeError("HMI maître modifié pendant la conception")
+        run(nx, "check", work)
+        # All checks succeeded; never replace an existing design.
+        work.rename(output)
+    print(f"[NEXTION HMI] Phase 3.1 : {output}")
+    return output
 
 
 def prepare_wallpaper(model, choice=None, png=None, approved_sha=None, hmi=None, *, show=False):
@@ -539,23 +682,72 @@ def prepare_wallpaper(model, choice=None, png=None, approved_sha=None, hmi=None,
     (dest / "wallpaper.json").write_text(json.dumps(lock, indent=2) + "\n", encoding="utf-8")
 
 
-def review_links(model, review_path, *, hmi=None, source=None):
+def verify_design_resources(workspace, origin, source):
+    """Append-only resource IDs; reject added duplicate PNGs, never delete
+    legacy resources whose numeric references may be implicit."""
+    import tomllib
+    from hmi_build_cache import digest
+    source = Path(source)
+    app = tomllib.loads((source / "app.toml").read_text(encoding="utf-8"))
+    old = {}
+    if not origin.get("create_hmi"):
+        baseline = workspace / "source"
+        receipt = json.loads((workspace / "inventory.json").read_text(encoding="utf-8"))
+        if source_fingerprints(baseline) != receipt.get("source_files"):
+            raise RuntimeError("Extraction de phase 1 modifiée ou non vérifiée")
+        old = tomllib.loads((baseline / "app.toml").read_text(encoding="utf-8"))
+        expected_pages = old["pages"] + ([origin["page"]] if origin.get("create_page") else [])
+        if app["pages"] != expected_pages:
+            raise ValueError("Registre de pages modifié hors périmètre")
+        for key in ("pictures", "fonts", "animations", "videos", "sounds"):
+            original = old.get(key, [])
+            if app.get(key, [])[:len(original)] != original:
+                raise ValueError(f"IDs de ressources existants modifiés : {key}")
+        for path, expected in receipt["source_files"].items():
+            if Path(path).parts[0] in ("pictures", "fonts", "animations", "videos", "sounds"):
+                if not (source / path).is_file() or digest(source / path) != expected:
+                    raise ValueError(f"Ressource existante modifiée : {path}")
+            if Path(path).parts[0] == "pages" and path not in (
+                    f"pages/{origin['page']}.page.toml", f"pages/{origin['page']}.nx"):
+                if not (source / path).is_file() or digest(source / path) != expected:
+                    raise ValueError(f"Page hors périmètre modifiée : {path}")
+    originals = set(old.get("pictures", []))
+    seen = {}
+    pictures = app.get("pictures", [])
+    for name in pictures:
+        path = source / "pictures" / (name + ".png")
+        if not path.is_file():
+            continue  # Other native image formats are checked by NXWright.
+        checksum = digest(path)
+        if checksum in seen and name not in originals:
+            raise ValueError(f"PNG ajouté en double : {name} / {seen[checksum]}")
+        seen.setdefault(checksum, name)
+    return {"registered_pictures": len(pictures), "added_pictures": len(pictures)-len(originals),
+            "new_duplicate_pngs": 0, "existing_ids_preserved": True}
+
+
+def review_links(model, review_path, *, hmi=None, source=None, geometry=False):
     """Review phase 3 links without rebuilding, compiling or publishing."""
-    from validate_hmi import validate_component_links
-    if hmi and (Path(hmi).name != hmi or "/" in hmi or chr(92) in hmi):
-        raise ValueError("Nom HMI invalide")
-    new_dest = EDIT_ROOT / "new" / hmi if hmi else None
-    dest = new_dest if new_dest and new_dest.is_dir() else EDIT_ROOT / model
-    origin = json.loads((dest / "origin.json").read_text(encoding="utf-8"))
-    if origin["model"] != model:
-        raise ValueError("Modèle différent de la phase 1")
+    from validate_hmi import validate_component_links, validate_design_geometry
+    dest, origin = edit_workspace(model, hmi)
     if not origin.get("create_hmi") and origin["hmi_sha256"] != _sha(tracking.hmi_path(ROOT, model)):
         raise RuntimeError("HMI maître modifié depuis la phase 1")
-    report = validate_component_links(ROOT, dest, source or dest / "source",
-                                      json.loads(Path(review_path).read_text(encoding="utf-8")))
+    source = source or dest / "design"
+    review = json.loads(Path(review_path).read_text(encoding="utf-8"))
+    report = validate_component_links(ROOT, dest, source, review)
     print(json.dumps(report, indent=2, ensure_ascii=False))
     if report["missing"]:
         raise RuntimeError("Accès manquants : soumettre les propositions au propriétaire")
+    if geometry:
+        report["geometry"] = validate_design_geometry(source, review, report)
+        report["resources"] = verify_design_resources(dest, origin, source)
+        nx = shutil.which("nxwright") or legacy.nxwright_path()
+        run(nx, "check", source)
+        report["source_files"] = source_fingerprints(source)
+        report["status"] = "DESIGN_SOURCE_REVIEW_COMPLETE"
+        (dest / "design-review.json").write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n",
+                                                 encoding="utf-8")
+        print("[NEXTION HMI] Phase 3 source review complete; phase 4 required")
     return report
 
 
@@ -563,6 +755,8 @@ def apply(model: str, *, publish: bool = True) -> None:
     if model not in MODEL_SET:
         raise ValueError(f"Invalid HMI model: {model}")
     dest = EDIT_ROOT / model
+    if (dest / "design").exists():
+        raise RuntimeError("Conception phase 3 présente : passer par la validation phase 4, pas apply historique")
     origin_file = dest / "origin.json"
     try:
         origin = json.loads(origin_file.read_text(encoding="utf-8"))
@@ -584,7 +778,7 @@ def apply(model: str, *, publish: bool = True) -> None:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("compile", "force", "prepare", "apply", "wallpaper", "links"))
+    parser.add_argument("action", choices=("compile", "force", "prepare", "apply", "wallpaper", "design", "links", "finish-design"))
     parser.add_argument("--model", choices=MODEL_SET)
     parser.add_argument("--hmi", help="Nom exact du HMI maître")
     parser.add_argument("--page", help="Nom exact de la page à modifier")
@@ -595,12 +789,18 @@ def main():
     parser.add_argument("--approved-sha")
     parser.add_argument("--show", action="store_true", help="Afficher les PNG dans la visionneuse locale")
     parser.add_argument("--review", type=Path, help="Phase 3.3 reviewed component contracts (JSON)")
-    parser.add_argument("--design-source", type=Path, help="Phase 3 working source, default prepared source")
+    parser.add_argument("--design-source", type=Path, help="Phase 3 working source, default phase 3 design tree")
     args = parser.parse_args()
-    if args.action == "links":
+    if args.action == "design":
+        if not args.model or args.review or args.design_source or args.page or args.no_publish or args.png or args.approved_sha or args.background_choice or args.show:
+            parser.error("design requires --model and optionally --hmi; it never publishes")
+        prepare_design(args.model, hmi=args.hmi)
+        return
+    if args.action in ("links", "finish-design"):
         if not args.model or not args.review:
             parser.error("--model and --review required for links")
-        review_links(args.model, args.review, hmi=args.hmi, source=args.design_source)
+        review_links(args.model, args.review, hmi=args.hmi, source=args.design_source,
+                     geometry=args.action == "finish-design")
         return
     if args.review or args.design_source:
         parser.error("Link review options require links action")
@@ -636,3 +836,4 @@ if __name__ == "__main__":
         if os.environ.get("NEXTION_DEBUG") == "1":
             raise
         sys.exit(1)
+

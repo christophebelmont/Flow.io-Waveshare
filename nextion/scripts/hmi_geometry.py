@@ -27,6 +27,67 @@ def gauge_angle(value, minimum, maximum, start_angle, sweep):
     ratio = (min(max(value, minimum), maximum)-minimum)/(maximum-minimum)
     return start_angle + ratio*sweep
 
+def segmented_gauge_angle(value, anchors):
+    """Interpolate between measured (value, unwrapped clockwise angle) pairs.
+
+    The scale may be nonlinear; its direction must remain consistent.
+    Return None for unavailable/non-finite telemetry, never an invented zero.
+    """
+    if len(anchors) < 2 or any(len(pair) != 2 or not all(math.isfinite(v) for v in pair)
+                               for pair in anchors):
+        raise ValueError("Invalid measured gauge anchors")
+    for (lo, a), (hi, b) in zip(anchors, anchors[1:]):
+        if hi <= lo or (b-a)*(anchors[-1][1]-anchors[0][1]) <= 0:
+            raise ValueError("Non-monotonic measured gauge scale")
+    if abs(anchors[-1][1]-anchors[0][1]) > 360:
+        raise ValueError("Gauge rotation exceeds one turn")
+    if value is None or not math.isfinite(value):
+        return None
+    value = min(max(value, anchors[0][0]), anchors[-1][0])
+    for (lo, a), (hi, b) in zip(anchors, anchors[1:]):
+        if value <= hi:
+            return a + (value-lo)/(hi-lo)*(b-a)
+    raise AssertionError("Clamped value outside measured scale")
+
+
+def validate_measured_gauge(gauge, width, height):
+    """Validate separately measured anchors and observed needle positions."""
+    anchors = gauge["anchors"]
+    center, radius = gauge["center"], gauge["radius"]
+    lo, hi = anchors[0][0], anchors[-1][0]
+    # Validate calibration before inspecting its sample outputs.
+    segmented_gauge_angle(lo, anchors)
+    if not (math.isfinite(radius) and radius > 0 and
+            radius <= center[0] < width-radius and radius <= center[1] < height-radius):
+        raise ValueError("Gauge center or radius outside native screen")
+    thresholds = gauge["thresholds"]
+    if not all(math.isfinite(v) and lo <= v <= hi for v in thresholds):
+        raise ValueError("Threshold outside measured scale")
+    required = [lo + (hi-lo)*i/4 for i in range(5)]
+    required += [value for value, _ in anchors] + thresholds
+    required += [lo-(hi-lo), hi+(hi-lo), None]
+    samples = gauge["samples"]
+    for value in required:
+        if not any(s["value"] == value for s in samples):
+            raise ValueError(f"Missing needle sample: {value}")
+    # An observed tip is an actual design/simulation measurement, not a
+    # second use of the same formula by the caller.
+    for sample in samples:
+        value = sample["value"]
+        if value is not None and not math.isfinite(value):
+            raise ValueError("Non-finite needle sample")
+        angle = segmented_gauge_angle(value, anchors)
+        tip = sample["tip"]
+        if angle is None:
+            if tip is not None:
+                raise ValueError("Unavailable telemetry must not show a needle")
+        else:
+            if (not isinstance(tip, (list, tuple)) or len(tip) != 2 or
+                    not all(math.isfinite(v) for v in tip) or
+                    math.dist(needle_tip(center, radius, angle), tip) > 1):
+                raise ValueError(f"Needle at wrong graduation: {value}")
+
+
 def needle_tip(center, radius, angle):
     """Angle in degrees, clockwise from positive horizontal axis."""
     if radius <= 0 or not all(math.isfinite(v) for v in (*center, radius, angle)):
@@ -36,13 +97,15 @@ def needle_tip(center, radius, angle):
 
 def validate_frame_geometry(frames, tolerance=0.5):
     """Frames contain size and measured pivot in local pixel coordinates."""
-    if not frames or tolerance < 0:
+    if not frames or not math.isfinite(tolerance) or tolerance < 0:
         raise ValueError("Missing frames or invalid tolerance")
     size, pivot = frames[0]["size"], frames[0]["pivot"]
     for frame in frames:
         w, h = frame["size"]
         x, y = frame["pivot"]
-        if frame["size"] != size or not (0 <= x < w and 0 <= y < h):
+        if (frame["size"] != size or type(w) is not int or type(h) is not int or
+                not all(math.isfinite(v) for v in (x, y)) or not (0 <= x < w and 0 <= y < h)):
             raise ValueError("Inconsistent frame geometry")
         if math.dist(pivot, (x, y)) > tolerance:
             raise ValueError("Animation pivot drift")
+
