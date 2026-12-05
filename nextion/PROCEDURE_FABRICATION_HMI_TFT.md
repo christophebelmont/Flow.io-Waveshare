@@ -1,8 +1,8 @@
-# Procédure de fabrication Nextion — HMI maître (version de travail du 5 décembre 2026)
+# Procédure officielle de fabrication Nextion — HMI maître (en vigueur depuis le 5 décembre 2026)
 
 > **Champ d'application :** création et modification des écrans Flow.io, notamment le skin Anim.
-> **Priorité :** ces décisions utilisateur prévalent sur les anciennes descriptions contradictoires du processus. Les exigences de tests existantes restent applicables lorsqu'elles ne contredisent pas ce document.
-> **Statut :** règles approuvées ; ne pas confondre leur transcription avec un pipeline déjà testé de bout en bout.
+> **Remplacement intégral :** ce document est **LA procédure officielle unique** à appliquer dès le 5 décembre 2026. Il **remplace le processus du 4 décembre et l'ancien `nextion/PROCESSUS_CONCEPTION_VALIDATION.md`** ; il ne s'y ajoute pas. En cas de divergence, suivre uniquement les présentes règles. L'ancien document est conservé à titre d'archive historique et n'est plus normatif.
+> **Statut d'implémentation :** la procédure est adoptée, mais les scripts et workflows hérités ne sont pas automatiquement conformes. Avant utilisation réelle, les adapter et vérifier leurs comportements (notamment le fond, les publications et le manifeste), sans présumer qu'ils sont déjà migrés.
 
 ## 1. Choisir création ou modification
 

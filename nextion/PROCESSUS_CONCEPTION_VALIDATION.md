@@ -1,3 +1,9 @@
+# ARCHIVE — ANCIEN PROCESSUS NEXTION (REMPLACÉ)
+
+**Ce document est conservé uniquement pour l'historique du projet.** À partir du **5 décembre 2026**, il est intégralement remplacé par la [procédure officielle de fabrication HMI/TFT](PROCEDURE_FABRICATION_HMI_TFT.md). Ses anciens intitulés « obligatoire », workflows, directives de génération et méthodes de publication **ne sont plus des instructions à suivre**. Les scripts non encore migrés doivent être adaptés à la nouvelle procédure avant toute fabrication ou publication finale.
+
+---
+
 # Processus obligatoire de conception des écrans Nextion
 
 **Portée : toute modification Nextion**, même cosmétique : page, icône, composant, texte, police, couleur, animation, bouton, commande série, HMI ou TFT. Pour le petit écran : `NX4832K035_011`, 480 × 320, HMI 7.0.0.

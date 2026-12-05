@@ -1,4 +1,6 @@
-# Chaîne officielle Nextion 7.0.0 — HMI maître
+# Chaîne Nextion 7.0.0 — documentation des outils existants
+
+> **Nouvelle procédure officielle (5 décembre 2026) :** [PROCEDURE_FABRICATION_HMI_TFT.md](../PROCEDURE_FABRICATION_HMI_TFT.md). Ce document inventorie des commandes historiques ; leur présence ne certifie pas qu'elles respectent déjà la nouvelle procédure. Aucun automatisme de publication hérité ne doit remplacer la validation exigée.
 
 La **référence unique** est le fichier HMI officiel dans `nextion/releases/7.0.0/`.
 Nxwright (version épinglée, environnement Python isolé dans `.pio/`) sert
@@ -56,7 +58,7 @@ Les jobs GitHub Actions ne poussent pas vers le dépôt.
 La validation logicielle ne dispense pas de tester les écrans physiques.
 
 Voir [HMI_REFERENCE.md](../HMI_REFERENCE.md) et
-[PROCESSUS_CONCEPTION_VALIDATION.md](../PROCESSUS_CONCEPTION_VALIDATION.md).
+[PROCESSUS_CONCEPTION_VALIDATION.md](../PROCEDURE_FABRICATION_HMI_TFT.md).
 
 ## Modules maintenus
 

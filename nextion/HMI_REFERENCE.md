@@ -1,5 +1,7 @@
 # Nextion V7 — HMI comme référence unique
 
+> **Référence normative :** [nouvelle procédure officielle de fabrication](PROCEDURE_FABRICATION_HMI_TFT.md), qui remplace l'ancien processus utilisé jusqu'au 4 décembre 2026. Cette page décrit l'architecture et des commandes historiques : en cas de contradiction (notamment publication, génération du fond et `skip-worktree`), la procédure officielle prime. Vérifier la conformité réelle des scripts avant de les exécuter.
+
 ## Principe
 
 Le **HMI officiel est la seule référence de conception** pour les écrans Nextion
@@ -48,7 +50,7 @@ documentée existent**. Tant que le pipeline ne sait pas vérifier ce reçu,
 désactiver son commit/push automatique et utiliser la validation
 `--no-publish` / les artefacts temporaires sur une branche de test.
 Une CI verte ne débloque pas cette règle. Voir les [verrous 1 à 3 du protocole
-obligatoire](PROCESSUS_CONCEPTION_VALIDATION.md).
+obligatoire](PROCEDURE_FABRICATION_HMI_TFT.md).
 
 ## Méthode de création d'une page graphique : fond immuable + widgets
 
@@ -81,7 +83,7 @@ Références : `nextion/skins/ANIM_APPROVED_REFERENCE.json`,
 `nextion/scripts/build_anim_candidate.py`,
 `nextion/scripts/test_nextion_immutable_wallpaper.py` et
 la section « Fabrication HMI sans redessiner le fond » du
-[protocole obligatoire](PROCESSUS_CONCEPTION_VALIDATION.md).
+[protocole obligatoire](PROCEDURE_FABRICATION_HMI_TFT.md).
 
 ## Cas 1 — Modification dans Nextion Editor
 
