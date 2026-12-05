@@ -1132,13 +1132,12 @@ def stage(origin_source: Path, dest: Path, wallpaper_lock: Path | None = None) -
     events = origin_source / "pages/pageHomeAnim.nx"
     if not target.is_file() or not events.is_file():
         raise RuntimeError("Missing extracted Anim page files")
-    if wallpaper_lock is not None:
-        from validate_hmi import read_wallpaper_lock
-        locked_path, lock = read_wallpaper_lock(wallpaper_lock)
-        if (lock["page"], lock["model"], lock["width"], lock["height"]) != ("pageHomeAnim", "NX8048P050_011", 800, 480):
-            raise ValueError("Verrou incompatible avec le candidat Anim")
-    else:
-        locked_path, _ = load_locked_background()
+    if wallpaper_lock is None:
+        raise ValueError("Verrou de phase 2 obligatoire (--wallpaper-lock)")
+    from validate_hmi import read_wallpaper_lock
+    locked_path, lock = read_wallpaper_lock(wallpaper_lock)
+    if (lock["page"], lock["model"], lock["width"], lock["height"]) != ("pageHomeAnim", "NX8048P050_011", 800, 480):
+        raise ValueError("Verrou incompatible avec le candidat Anim")
     header, chunks = split_components(target)
     match = re.search(r'(?m)^pic = "(picture-\d+)"$', header)
     if not match:
@@ -1192,7 +1191,7 @@ def main() -> None:
     parser.add_argument("--origin-extracted", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--hmi", type=Path, default=MASTER, help="Selected original HMI master")
-    parser.add_argument("--wallpaper-lock", type=Path, help="Phase 2 wallpaper.json")
+    parser.add_argument("--wallpaper-lock", type=Path, required=True, help="Phase 2 wallpaper.json")
     args = parser.parse_args()
     master = args.hmi.resolve(strict=True)
     if master.suffix.lower() != ".hmi" or not master.is_file():
