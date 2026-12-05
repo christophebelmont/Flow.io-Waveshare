@@ -749,11 +749,19 @@ def review_links(model, review_path, *, hmi=None, source=None, geometry=False, c
     report = validate_component_links(ROOT, dest, source, review, registry=registry,
                                       clean_unused=clean_unused)
     updated_registry = report.pop("contract_registry", None)
-    print(json.dumps(report, indent=2, ensure_ascii=False))
+    (dest / "link-review.json").write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    # Full details stay in receipts; normal output is a short phase summary.
+    print(f"[NEXTION HMI] {report['status']}: {len(report['reused_contracts'])} réutilisés, "
+          f"{len(report['reviewed_components']) - len(report['reused_contracts'])} revus, "
+          f"{len(report.get('unused_contracts', []))} inutilisés")
     if report["missing"]:
+        print(json.dumps(report["missing"], indent=2, ensure_ascii=False))
         raise RuntimeError("Accès manquants : soumettre les propositions au propriétaire")
     if geometry:
-        report["geometry"] = validate_design_geometry(source, review, report)
+        report["geometry"] = validate_design_geometry(source, review, report,
+                                                      registry=updated_registry, clean_unused=clean_unused)
+        print(f"[NEXTION HMI] Géométrie : {len(report['geometry']['reused_geometry'])} réutilisées, "
+              f"{report['geometry']['components']} contrôlées")
         report["resources"] = verify_design_resources(dest, origin, source)
         nx = shutil.which("nxwright") or legacy.nxwright_path()
         run(nx, "check", source)

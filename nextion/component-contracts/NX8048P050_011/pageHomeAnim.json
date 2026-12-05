@@ -2393,5 +2393,616 @@
         }
       }
     }
+  },
+  "geometry": {
+    "animAlertes": {
+      "signature": "430d171fd887f94fada6f7c6406351dd04e8e71c974b4101e7777d983d5aa6ed",
+      "spec": {
+        "kind": "touch",
+        "zone": "animAlertes"
+      }
+    },
+    "animEclairage": {
+      "signature": "4667c7850d8480eccc605636d74479768f018ab82ed085f6a4f92f4cc2690dae",
+      "spec": {
+        "kind": "touch",
+        "zone": "animEclairage"
+      }
+    },
+    "animFiltration": {
+      "signature": "7b92719f604420d3b071e4b41a09db5d67168f939e3b739a970d1400cfc0b775",
+      "spec": {
+        "kind": "touch",
+        "zone": "animFiltration"
+      }
+    },
+    "animMode": {
+      "signature": "d7b0556c353d28962da8969dfa45b583f90a5eec47e6fe814cb4fcb989ed0d39",
+      "spec": {
+        "kind": "touch",
+        "zone": "animMode"
+      }
+    },
+    "animPACpower": {
+      "signature": "91d37600a809d6ecac6e6c9d6c3c90dba1cf6af9c62c2f736559bcd4232c4d0b",
+      "spec": {
+        "kind": "touch",
+        "zone": "animPACpower"
+      }
+    },
+    "animPH": {
+      "signature": "2a7af8d8b49544791635fefafba6db3b3db9a21a5c727e19f2c8e466ffa00d49",
+      "spec": {
+        "kind": "touch",
+        "zone": "animPH"
+      }
+    },
+    "animReglages": {
+      "signature": "f8e18a1ea5552a71f4a36bc4f1867db6e2780caa7c82856c3d458700eddd9c13",
+      "spec": {
+        "kind": "touch",
+        "zone": "animReglages"
+      }
+    },
+    "animRobot": {
+      "signature": "2371b4783403c95295cd0ae5743c122beb2784b117f633c9aa220b7bfee31117",
+      "spec": {
+        "kind": "touch",
+        "zone": "animRobot"
+      }
+    },
+    "animTraitement": {
+      "signature": "f24f06f338782f436da2f98e5455074c7af311d2fefe66d71bd9b5c682eb74bd",
+      "spec": {
+        "kind": "touch",
+        "zone": "animTraitement"
+      }
+    },
+    "animValve": {
+      "signature": "fdd3b0a4b6a9adc2f792f3af8b4253b3ffed2c14ae9050d34164cfff21451291",
+      "spec": {
+        "kind": "touch",
+        "zone": "animValve"
+      }
+    },
+    "bUpdateBt": {
+      "signature": "6e5fe3c0fbfe52578add3828c386d94e225371614c16347779892f67e5417e71",
+      "spec": {
+        "kind": "visual"
+      }
+    },
+    "bUpdateGauge": {
+      "signature": "55b227055879fc7f94a56a4bd084694750649b23369fa4fb9780dffd5473eef8",
+      "spec": {
+        "kind": "visual"
+      }
+    },
+    "tAirTemp": {
+      "signature": "5c26be51cc80dcf3b93f58ca3858c4756f8e4293e0003dfee4fe24b85d31e6b1",
+      "spec": {
+        "kind": "visual"
+      }
+    },
+    "tAlerts": {
+      "signature": "65f0649cbea654843b932ca8046d2f843c223429d15039fafd691cd8be5ed228",
+      "spec": {
+        "kind": "visual"
+      }
+    },
+    "tAnFlow": {
+      "signature": "e86c17c207f72d33b740c7202dc508074d4380ccf8a24ed4bd567dd02c8f7277",
+      "spec": {
+        "kind": "visual"
+      }
+    },
+    "tAnIdx": {
+      "signature": "3fec602a1354e4589246673721ff320f38eef1945d0c87f84f75d5f67c3bab9c",
+      "spec": {
+        "kind": "visual"
+      }
+    },
+    "tAnLight": {
+      "signature": "c17111c9a3bbf6c5b64a21c6e17735c8077b21a1797c0a407fa2249c9b2ede45",
+      "spec": {
+        "kind": "visual"
+      }
+    },
+    "tAnORLevel": {
+      "signature": "55d000e516411dc2bf176e51da4dfb561335d3a2596a8874e1a688102f813f55",
+      "spec": {
+        "kind": "visual"
+      }
+    },
+    "tAnORUnit": {
+      "signature": "e7a775f0d06d4bf0de8cfdbea0563c4c32669a5cdec54d69ff0a27ee1d6c1266",
+      "spec": {
+        "kind": "visual"
+      }
+    },
+    "tAnPACsp": {
+      "signature": "32f2a8a2f299b14d38594a704cab311d3d6c5fd6b89e8c65ccf1a02876a2cc3e",
+      "spec": {
+        "kind": "visual"
+      }
+    },
+    "tAnPHLevel": {
+      "signature": "9278629cc624adddf9b930eacffbaa57700856c1f15275e25458d6cab25d73a8",
+      "spec": {
+        "kind": "visual"
+      }
+    },
+    "tAnPHUnit": {
+      "signature": "4327a0013c0af9d7d920497059af5893abeb1f2887b72e9fb02b11e04d443113",
+      "spec": {
+        "kind": "visual"
+      }
+    },
+    "tAnPressure": {
+      "signature": "68352554c3cc8c1f30f32629b20032a51b700d48a65e8771b6505cd4d3ef5947",
+      "spec": {
+        "kind": "gauge",
+        "center": [
+          79,
+          252
+        ],
+        "radius": 47,
+        "anchors": [
+          [
+            0,
+            180
+          ],
+          [
+            0.5,
+            216
+          ],
+          [
+            1,
+            252
+          ],
+          [
+            1.5,
+            288
+          ],
+          [
+            2,
+            324
+          ],
+          [
+            2.5,
+            360
+          ]
+        ],
+        "thresholds": [
+          1.2
+        ],
+        "samples": [
+          {
+            "value": -2.5,
+            "tip": [
+              32,
+              252
+            ]
+          },
+          {
+            "value": 0.0,
+            "tip": [
+              32,
+              252
+            ]
+          },
+          {
+            "value": 0.5,
+            "tip": [
+              41,
+              224
+            ]
+          },
+          {
+            "value": 0.625,
+            "tip": [
+              46,
+              219
+            ]
+          },
+          {
+            "value": 1,
+            "tip": [
+              64,
+              207
+            ]
+          },
+          {
+            "value": 1.2,
+            "tip": [
+              76,
+              205
+            ]
+          },
+          {
+            "value": 1.25,
+            "tip": [
+              79,
+              205
+            ]
+          },
+          {
+            "value": 1.5,
+            "tip": [
+              94,
+              207
+            ]
+          },
+          {
+            "value": 1.875,
+            "tip": [
+              112,
+              219
+            ]
+          },
+          {
+            "value": 2,
+            "tip": [
+              117,
+              224
+            ]
+          },
+          {
+            "value": 2.5,
+            "tip": [
+              126,
+              252
+            ]
+          },
+          {
+            "value": 5.0,
+            "tip": [
+              126,
+              252
+            ]
+          },
+          {
+            "value": null,
+            "tip": null
+          }
+        ]
+      }
+    },
+    "tAnRPM": {
+      "signature": "3b4d2d6770270d79948225d6da21520c710745cf17be96a8c2f3dbab3d3ff095",
+      "spec": {
+        "kind": "visual"
+      }
+    },
+    "tAnRobot": {
+      "signature": "2b96892d4b4af51cc7b46ea8ab6a7454b0a7ab3472371ad12ea22faacc5c6aa6",
+      "spec": {
+        "kind": "visual"
+      }
+    },
+    "tAnWaterShadow": {
+      "signature": "965e1e7daebad3059e374535f46183c9c96c6aa9e856bf0b192aaa00d97bcfd4",
+      "spec": {
+        "kind": "visual"
+      }
+    },
+    "tAnWaterWeight": {
+      "signature": "859c5157fe9169e0d54203cd582b68485997f2d5fb28752bfea5e466c89b4ccb",
+      "spec": {
+        "kind": "visual"
+      }
+    },
+    "tDate": {
+      "signature": "4252affd9211a06c460d223414a140ab81d8abba126f4f359220b7e8962aac85",
+      "spec": {
+        "kind": "visual"
+      }
+    },
+    "tMode": {
+      "signature": "f700beff386062500f62e385297505cbb436edcf6924b07f68fc285c81241546",
+      "spec": {
+        "kind": "visual"
+      }
+    },
+    "tORP": {
+      "signature": "8d5330cce9e25a534d5527744024754e2b631759de9b1a82534067d7bced6514",
+      "spec": {
+        "kind": "visual"
+      }
+    },
+    "tTime": {
+      "signature": "e7bbd08450bcfa5640397117323278be857a2b938c3fe9668ed51b681b31344f",
+      "spec": {
+        "kind": "visual"
+      }
+    },
+    "tWaterTemp": {
+      "signature": "44cfd07cfa573dc060dd5db42cd15496d4823fc7f5856b9ab517af0ebdb226b4",
+      "spec": {
+        "kind": "visual"
+      }
+    },
+    "tWifiState": {
+      "signature": "771fc35b318a6d5be3cd17e045a75a786a434e852091d0fcf345213facc3b28c",
+      "spec": {
+        "kind": "visual"
+      }
+    },
+    "tmAnimAct": {
+      "signature": "6aea28ff7ab4a5bfd968b519a1e5c40579be1ebb3ff104398e46bff32ca5193d",
+      "spec": {
+        "kind": "nonvisual",
+        "reason": "Timer ou variable native sans rectangle"
+      }
+    },
+    "tmAnimDose": {
+      "signature": "4842f22f2dcf191a05c73359c7a5ad2b4683c168f6fffcb01b003380ce368d7c",
+      "spec": {
+        "kind": "nonvisual",
+        "reason": "Timer ou variable native sans rectangle"
+      }
+    },
+    "tmAnimFan": {
+      "signature": "a9c7c32728386c41b643a39785c6cd9fc235fba39eabc09b862c0f2dee12c6f0",
+      "spec": {
+        "kind": "nonvisual",
+        "reason": "Timer ou variable native sans rectangle"
+      }
+    },
+    "tmPropeller": {
+      "signature": "ee8a604c3e2741deac069431e879db929f159737dc4f83f807ce39c26aa96627",
+      "spec": {
+        "kind": "nonvisual",
+        "reason": "Timer ou variable native sans rectangle"
+      }
+    },
+    "tpH": {
+      "signature": "341be529a374ac38ed3a9f56df1289562fe4c68e59f4842f09f9179b77363f35",
+      "spec": {
+        "kind": "visual"
+      }
+    },
+    "vaActFrameAn": {
+      "signature": "5e32cb043d47b6a5931e643367e8223f852f822ec5533228d41a1d524fc479d2",
+      "spec": {
+        "kind": "nonvisual",
+        "reason": "Timer ou variable native sans rectangle"
+      }
+    },
+    "vaAnAlarmPrev": {
+      "signature": "7cb7e08a1dee0c8b3b9ecbe0b18f35af4ca623ea91d63f4d736f89afc7605672",
+      "spec": {
+        "kind": "nonvisual",
+        "reason": "Timer ou variable native sans rectangle"
+      }
+    },
+    "vaAnLightPrev": {
+      "signature": "c1dbec8332ac5c0077afae5a8cbdd735a51b7eae8fb4b9c5c4ebec8dc8333e7a",
+      "spec": {
+        "kind": "nonvisual",
+        "reason": "Timer ou variable native sans rectangle"
+      }
+    },
+    "vaAnRobotPrev": {
+      "signature": "47f48f9764299eb339e8ea2438d778424f9cec552d794852cb9fd89a0f45ed49",
+      "spec": {
+        "kind": "nonvisual",
+        "reason": "Timer ou variable native sans rectangle"
+      }
+    },
+    "vaAnimORPPrev": {
+      "signature": "0aa94ef43bd1242423b6e9c2f130ab44a01bc2f69b9c082bea2fe9099960d4ba",
+      "spec": {
+        "kind": "nonvisual",
+        "reason": "Timer ou variable native sans rectangle"
+      }
+    },
+    "vaAnimPHPrev": {
+      "signature": "9c47b7ed5cc92f70af0db629133069c297c82eae5c9cedc0703b7134178526bd",
+      "spec": {
+        "kind": "nonvisual",
+        "reason": "Timer ou variable native sans rectangle"
+      }
+    },
+    "vaDoseFrmAn": {
+      "signature": "3ec3347d295d30227356a4e6b3cb474211e81e8f169ad5aefc7570cd278efe12",
+      "spec": {
+        "kind": "nonvisual",
+        "reason": "Timer ou variable native sans rectangle"
+      }
+    },
+    "vaFanFrmAn": {
+      "signature": "d070ce727dab89baab9519a97074073498e82b1a98ee6e567ef3dc23a4b8b653",
+      "spec": {
+        "kind": "nonvisual",
+        "reason": "Timer ou variable native sans rectangle"
+      }
+    },
+    "vaOrpPercent": {
+      "signature": "30303e8675a47ae47725be6f680d027d7827543499b08ad1539d8e476ea52be9",
+      "spec": {
+        "kind": "gauge",
+        "center": [
+          616,
+          117
+        ],
+        "radius": 53,
+        "anchors": [
+          [
+            600,
+            180
+          ],
+          [
+            700,
+            270
+          ],
+          [
+            800,
+            360
+          ]
+        ],
+        "thresholds": [],
+        "samples": [
+          {
+            "value": 400,
+            "tip": [
+              563,
+              117
+            ]
+          },
+          {
+            "value": 600.0,
+            "tip": [
+              563,
+              117
+            ]
+          },
+          {
+            "value": 650.0,
+            "tip": [
+              579,
+              80
+            ]
+          },
+          {
+            "value": 700.0,
+            "tip": [
+              616,
+              64
+            ]
+          },
+          {
+            "value": 750.0,
+            "tip": [
+              653,
+              80
+            ]
+          },
+          {
+            "value": 800.0,
+            "tip": [
+              669,
+              117
+            ]
+          },
+          {
+            "value": 1000,
+            "tip": [
+              669,
+              117
+            ]
+          },
+          {
+            "value": null,
+            "tip": null
+          }
+        ]
+      }
+    },
+    "vaValvePrev": {
+      "signature": "371817831eaa1ea5347bdad680686ac2ea7d104d1ba7d86abb5b3eaff07a5ca7",
+      "spec": {
+        "kind": "nonvisual",
+        "reason": "Timer ou variable native sans rectangle"
+      }
+    },
+    "vapHPercent": {
+      "signature": "1792dae7feb3fa2c057e55700434b09e97a842294fc44d5669d5af338ae06112",
+      "spec": {
+        "kind": "gauge",
+        "center": [
+          190,
+          117
+        ],
+        "radius": 53,
+        "anchors": [
+          [
+            6.5,
+            180
+          ],
+          [
+            7,
+            225
+          ],
+          [
+            7.5,
+            270
+          ],
+          [
+            8,
+            315
+          ],
+          [
+            8.5,
+            360
+          ]
+        ],
+        "thresholds": [
+          7,
+          7.6
+        ],
+        "samples": [
+          {
+            "value": 4.5,
+            "tip": [
+              137,
+              117
+            ]
+          },
+          {
+            "value": 6.5,
+            "tip": [
+              137,
+              117
+            ]
+          },
+          {
+            "value": 7.0,
+            "tip": [
+              153,
+              80
+            ]
+          },
+          {
+            "value": 7.5,
+            "tip": [
+              190,
+              64
+            ]
+          },
+          {
+            "value": 7.6,
+            "tip": [
+              198,
+              65
+            ]
+          },
+          {
+            "value": 8.0,
+            "tip": [
+              227,
+              80
+            ]
+          },
+          {
+            "value": 8.5,
+            "tip": [
+              243,
+              117
+            ]
+          },
+          {
+            "value": 10.5,
+            "tip": [
+              243,
+              117
+            ]
+          },
+          {
+            "value": null,
+            "tip": null
+          }
+        ]
+      }
+    }
   }
 }

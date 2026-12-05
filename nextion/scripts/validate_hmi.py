@@ -104,14 +104,22 @@ def _check_link_evidence(root, target, evidence):
 
 # Conservative dependency boundary: geometry-only changes can reuse a
 # contract; changes to native event code or firmware sources require review.
-def contract_context(root, source):
+def contract_context(root, source, dependencies=None):
     root, source = Path(root), Path(source)
     files = []
-    for folder in ("src", "include", "shared", "lib",
-                   "NextionRemoteDisplay/src", "NextionRemoteDisplay/include",
-                   "NextionRemoteDisplay/lib"):
-        files.extend(p for p in (root / folder).rglob("*") if p.is_file())
-    files.extend(p for p in (root / "platformio.ini", root / "NextionRemoteDisplay/platformio.ini") if p.is_file())
+    if dependencies is None:
+        for folder in ("src", "include", "shared", "lib",
+                       "NextionRemoteDisplay/src", "NextionRemoteDisplay/include",
+                       "NextionRemoteDisplay/lib"):
+            files.extend(p for p in (root / folder).rglob("*") if p.is_file())
+        files.extend(p for p in (root / "platformio.ini", root / "NextionRemoteDisplay/platformio.ini") if p.is_file())
+    else:
+        for name in dependencies:
+            rel = Path(name)
+            path = (root / rel).resolve()
+            if rel.is_absolute() or not path.is_relative_to(root.resolve()) or not path.is_file():
+                raise ValueError(f"Contract dependency missing or outside repository: {name}")
+            files.append(path)
     native = sorted(p for p in (source / "pages").glob("*.nx") if p.is_file())
     if (source / "program.nx").is_file():
         native.append(source / "program.nx")
@@ -129,6 +137,20 @@ def contract_context(root, source):
 def contract_signature(component, context):
     semantic = {k: v for k, v in component.items() if k not in ("x", "y", "w", "h")}
     return hashlib.sha256(json.dumps([context, semantic], sort_keys=True).encode()).hexdigest()
+
+
+def contract_entry_context(root, source, entry, broad_context):
+    dependencies = entry.get("dependencies")
+    if dependencies is None:
+        return broad_context
+    _required_text(entry, "dependency_review")
+    if not isinstance(dependencies, list) or not dependencies or any(not isinstance(p, str) for p in dependencies):
+        raise ValueError("Explicit contract dependencies must be a nonempty file list")
+    evidence = {item["path"] for direction in entry["directions"].values()
+                for target in direction["targets"].values() for item in target["evidence"]}
+    if not evidence <= set(dependencies):
+        raise ValueError("Explicit dependencies must include all transport evidence")
+    return contract_context(root, source, dependencies)
 
 
 def validate_component_links(root, workspace, source, review, *, registry=None, clean_unused=False):
@@ -189,9 +211,14 @@ def validate_component_links(root, workspace, source, review, *, registry=None, 
         context = contract_context(root, source)
         for name in sorted(changed - entries.keys()):
             record = saved.get(name)
-            if record and record["signature"] == contract_signature(current[name], context):
-                entries[name] = record["contract"]
-                reused.append(name)
+            if record:
+                try:
+                    entry_context = contract_entry_context(root, source, record["contract"], context)
+                except ValueError:
+                    continue  # a missing dependency requires a fresh explicit review
+                if record["signature"] == contract_signature(current[name], entry_context):
+                    entries[name] = record["contract"]
+                    reused.append(name)
     if set(entries) != changed:
         raise ValueError(f"Review must cover exactly changed components: {sorted(changed - entries.keys())} require review")
 
@@ -224,18 +251,35 @@ def validate_component_links(root, workspace, source, review, *, registry=None, 
               "runtime_tested": False}
     if registry is not None and not gaps:
         for name, entry in entries.items():
-            saved[name] = {"signature": contract_signature(current[name], context), "contract": entry}
+            entry_context = contract_entry_context(root, source, entry, context)
+            saved[name] = {"signature": contract_signature(current[name], entry_context), "contract": entry}
         unused = sorted(set(saved) - current.keys())
         result["unused_contracts"] = unused
         result["removed_contracts"] = unused if clean_unused else []
         if clean_unused:
             for name in unused:
                 del saved[name]
-        result["contract_registry"] = dict(schema=1, model=model, page=page, components=saved)
+        result["contract_registry"] = {**registry, "schema": 1, "model": model, "page": page, "components": saved}
     return result
 
 
-def validate_design_geometry(source, review, link_report):
+def geometry_signature(source, components, name, spec, wallpaper_sha, events_sha):
+    import tomllib
+    source = Path(source)
+    app = tomllib.loads((source / "app.toml").read_text(encoding="utf-8"))
+    refs = {}
+    frames = spec.get("frames", []) + [frame for track in spec.get("animations", []) for frame in track["frames"]]
+    for frame in frames:
+        picture = frame["picture"]
+        if picture not in app.get("pictures", []):
+            raise ValueError(f"Unregistered animation resource: {picture}")
+        refs[picture] = _digest(source / "pictures" / (picture + ".png"))
+    zone = components[spec["zone"]] if spec["kind"] == "touch" else None
+    data = [wallpaper_sha, events_sha, components[name], zone, refs, spec]
+    return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
+
+
+def validate_design_geometry(source, review, link_report, *, registry=None, clean_unused=False):
     """Phase 3.2/3.4: use native component rectangles and registered frames.
 
     Measurements are explicitly supplied by the designer. This checks their
@@ -255,8 +299,38 @@ def validate_design_geometry(source, review, link_report):
     plan = review["geometry"]
     if plan["wallpaper_sha256"] != link_report["wallpaper_sha256"]:
         raise ValueError("Measurements belong to another wallpaper")
-    if set(plan["components"]) != set(link_report["reviewed_components"]):
+    required = set(link_report["reviewed_components"])
+    saved = dict(registry.get("geometry", {})) if registry is not None else {}
+    # A changed background, event, native rectangle or image invalidates old
+    # measurements even if the native component did not change in phase 1.
+    for name, record in saved.items():
+        if name not in components:
+            continue
+        try:
+            signature = geometry_signature(source, components, name, record["spec"],
+                plan["wallpaper_sha256"], review["events_sha256"])
+        except (ValueError, KeyError, OSError):
+            signature = None
+        if signature != record["signature"]:
+            required.add(name)
+    supplied = plan["components"]
+    if not isinstance(supplied, dict) or not set(supplied) <= required:
         raise ValueError("Geometry review must cover changed components")
+    specs = dict(supplied)
+    reused = []
+    for name in sorted(required - specs.keys()):
+        record = saved.get(name)
+        if record:
+            try:
+                signature = geometry_signature(source, components, name, record["spec"],
+                    plan["wallpaper_sha256"], review["events_sha256"])
+            except (ValueError, KeyError, OSError):
+                continue
+            if signature == record["signature"]:
+                specs[name] = record["spec"]
+                reused.append(name)
+    if set(specs) != required:
+        raise ValueError(f"Geometry review must cover changed components: {sorted(required - specs.keys())}")
     def rect(name):
         c = components[name]
         bounds = [c[k] for k in ("x", "y", "w", "h")]
@@ -266,13 +340,38 @@ def validate_design_geometry(source, review, link_report):
     app = tomllib.loads((source / "app.toml").read_text(encoding="utf-8"))
     touches = {}
     animation_count = gauge_count = 0
-    for name, spec in plan["components"].items():
+    def animation_frames(name, frames, destination):
+        validate_rect(destination, width, height)
+        measured = []
+        for frame in frames:
+            picture = frame["picture"]
+            if picture not in app.get("pictures", []):
+                raise ValueError(f"Unregistered animation resource: {picture}")
+            with Image.open(source / "pictures" / (picture + ".png")) as image:
+                if image.format != "PNG":
+                    raise ValueError("Animation resource is not native PNG")
+                validate_rect(frame["rect"], *image.size)
+            if frame["rect"][2:] != destination[2:]:
+                raise ValueError(f"Frame size differs from component: {name}")
+            measured.append({"size": frame["rect"][2:], "pivot": frame["pivot"]})
+        validate_frame_geometry(measured)
+
+    for name, spec in specs.items():
         kind = spec["kind"]
         c = components[name]
         if kind == "nonvisual":
             _required_text(spec, "reason")
             if all(k in c for k in ("x", "y", "w", "h")):
                 raise ValueError(f"Visual component classified nonvisual: {name}")
+            for animation in spec.get("animations", []):
+                _required_text(animation, "activation")
+                period = animation["period_ms"]
+                if type(period) is not int or period <= 0 or c.get("type") != "timer":
+                    raise ValueError(f"Invalid timer animation cadence: {name}")
+                if c.get("tim") != period:
+                    raise ValueError(f"Timer cadence differs from native component: {name}")
+                animation_frames(name, animation["frames"], animation["destination"])
+                animation_count += 1
             continue
         if kind not in ("visual", "touch", "animation", "gauge"):
             raise ValueError(f"Unknown geometry kind: {kind}")
@@ -284,31 +383,41 @@ def validate_design_geometry(source, review, link_report):
             validate_touch(bounds, zone, width, height)
             touches[spec["zone"]] = zone
         elif kind == "animation":
-            frames = []
-            for frame in spec["frames"]:
-                picture = frame["picture"]
-                if picture not in app.get("pictures", []):
-                    raise ValueError(f"Unregistered animation resource: {picture}")
-                with Image.open(source / "pictures" / (picture + ".png")) as image:
-                    if image.format != "PNG":
-                        raise ValueError("Animation resource is not native PNG")
-                    validate_rect(frame["rect"], *image.size)
-                if frame["rect"][2:] != bounds[2:]:
-                    raise ValueError(f"Frame size differs from component: {name}")
-                frames.append({"size": frame["rect"][2:], "pivot": frame["pivot"]})
-            validate_frame_geometry(frames)
+            animation_frames(name, spec["frames"], bounds)
             animation_count += 1
         elif kind == "gauge":
             validate_measured_gauge(spec, width, height)
             gauge_count += 1
+    if registry is not None:
+        for name, record in saved.items():
+            spec = record["spec"]
+            if name in components and name not in specs and spec["kind"] == "touch":
+                zone = spec["zone"]
+                if zone in components:
+                    bounds = rect(name)
+                    zone_bounds = rect(zone)
+                    validate_touch(bounds, zone_bounds, width, height)
+                    touches[zone] = zone_bounds
     zones = list(touches.items())
     for i, (name, (x, y, w, h)) in enumerate(zones):
         for other, (a, b, c, d) in zones[i+1:]:
             if x < a+c and a < x+w and y < b+d and b < y+h:
                 raise ValueError(f"Touch zones overlap: {name}, {other}")
-    return {"status": "GEOMETRY_REVIEW_COMPLETE", "components": len(plan["components"]),
-            "gauges": gauge_count, "animations": animation_count, "touch_zones": len(zones),
-            "runtime_tested": False}
+    result = {"status": "GEOMETRY_REVIEW_COMPLETE", "components": len(specs),
+              "gauges": gauge_count, "animations": animation_count, "touch_zones": len(zones),
+              "reused_geometry": reused, "runtime_tested": False}
+    if registry is not None:
+        for name, spec in specs.items():
+            saved[name] = {"signature": geometry_signature(source, components, name, spec,
+                plan["wallpaper_sha256"], review["events_sha256"]), "spec": spec}
+        unused = sorted(set(saved) - components.keys())
+        result["unused_geometry"] = unused
+        result["removed_geometry"] = unused if clean_unused else []
+        if clean_unused:
+            for name in unused:
+                del saved[name]
+        registry["geometry"] = saved
+    return result
 
 
 def validate(root, extracted=None, layout=None, staged_source=None, rebuilt_source=None, wallpaper_lock=None):
