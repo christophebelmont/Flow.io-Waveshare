@@ -8,6 +8,10 @@ on:
         type: string
         required: true
         default: nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.HMI
+      approved_hmi_sha256:
+        description: 'SHA-256 of the visually approved candidate HMI'
+        type: string
+        required: false
       compile_tft:
         description: 'Compile candidate TFTs only after native HMI visual approval'
         type: boolean
@@ -26,6 +30,7 @@ jobs:
     timeout-minutes: 30
     env:
       SELECTED_HMI: ${{ inputs.hmi }}
+      APPROVED_HMI_SHA256: ${{ inputs.approved_hmi_sha256 }}
     steps:
       - name: Checkout branch with official untouched HMIs
         uses: actions/checkout@v5
@@ -127,9 +132,14 @@ jobs:
             --native .pio/anim-candidate/previews/NX8048P050_011-pageHomeAnim.png \
             --out .pio/anim-candidate/review-assets
 
+      - name: Record candidate HMI fingerprint
+        run: sha256sum .pio/anim-candidate/FlowIO_Nextion_NX8048P050_011-Anim-7.0.0.HMI | tee .pio/anim-candidate/candidate.sha
       - name: Validate actual candidate before any TFT compilation
         if: inputs.compile_tft
         run: |
+          set -euo pipefail
+          actual=$(cut -d ' ' -f 1 .pio/anim-candidate/candidate.sha)
+          test -n "$APPROVED_HMI_SHA256" && test "$actual" = "$APPROVED_HMI_SHA256" || { echo 'Candidate HMI approval missing or SHA-256 mismatch'; exit 1; }
           .pio/nextion-nxwright-venv/bin/python nextion/scripts/validate_hmi.py --phase hmi --require-complete
       - name: Compile independent 5-inch and 7-inch TFT models (candidate only)
         if: inputs.compile_tft
