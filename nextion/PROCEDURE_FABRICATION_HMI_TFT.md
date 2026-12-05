@@ -147,3 +147,12 @@ Statut : chantier 1 (audit statique) clôturé. Ce statut ne valide pas la phase
 Enchaînement : `design` → édition native des composants et préparation de la revue JSON → `finish-design`. La commande `links` est facultative si une revue anticipée des accès est nécessaire ; ne pas la lancer systématiquement en doublon. Le reçu est la sortie de phase 3 pour la phase 4. Réutiliser les résultats acquis, sans relancer les validations des phases 1 et 2 sur des données inchangées.
 
 Preuves existantes : commits `42c1fc07858df7c99ce60e6bb40da5721158b2b4` et `f7c5351b37df04e2e87877f4608b027068a3dd44`, [run 47520609017](https://github.com/stephdust/Flow.io-Waveshare/actions/runs/47520609017) (40 tests réussis et simulation de création native aux deux résolutions). Le cadre de fabrication de phase 3 est documenté ; ceci ne vaut pas validation d'un écran de production particulier. Aucun nouveau test ajouté, aucun fond, HMI ou TFT modifié. La compilation et le rendu restent en phase 4.
+
+### Bilan phase 4 (5 décembre 2026)
+
+**Validée en simulation technique** : [run 47521403772](https://github.com/stephdust/Flow.io-Waveshare/actions/runs/47521403772), commit de fabrication `bcfefa40e78a7dbfa20b7a65e2efdbba0476407c`, continuation de la simulation existante `76472499f8364679dc211c4f10714e4ca06a9286`.
+
+- Reconstruction et réextraction des deux HMI de simulation (480 × 320 et 800 × 480), équivalence native de 106 et 53 éléments respectivement.
+- Deux PNG natifs de la page testNewPage générés ; compilation des trois TFT (3,5, 5 et 7 pouces) réussie. Les deux TFT 800 × 480 font chacun 1 884 984 octets et possèdent des identifiants matériels et SHA distincts.
+- Reçus de fabrication au statut GRAPHIC_APPROVAL_REQUIRED ; aucun HMI/TFT de production publié et aucun fond approuvé modifié. Aucun test supplémentaire créé.
+- Limite : simulation technique sur page native de test, sans validation graphique propriétaire ni validation matérielle/OTA. Les résultats acquis sont conservés ; la phase 5 consomme les artefacts de phase 4 sans recompilation si leurs entrées sont inchangées.
