@@ -373,3 +373,157 @@ def publish(root: Path, version: str = "7.0.0") -> str | None:
     print(f"[NEXTION GitHub] PUBLICATION RÉUSSIE : origin/{branch} "
           f"(commit {commit}).", flush=True)
     return commit
+
+
+
+def prepare_release(stages, base_manifest, destination):
+    """Assemble a phase 6 package, without touching a working release."""
+    import shutil
+    from hmi_reference import VERSION, _asset_name, source_fingerprints
+    destination = Path(destination)
+    if destination.exists():
+        raise PublicationError("Le dossier de publication doit être neuf")
+    manifest = json.loads(Path(base_manifest).read_text(encoding="utf-8"))
+    if manifest.get("schema") != "flowio.firmware-manifest.v2":
+        raise PublicationError("Schéma manifeste inconnu")
+    entries = manifest["artifacts"]["nextion"]
+    models = {}
+    tfts = {}
+    for folder in stages:
+        folder = Path(folder)
+        fabrication = folder / "fabrication.json"
+        receipt = json.loads(fabrication.read_text(encoding="utf-8"))
+        ota = json.loads((folder / "ota-review.json").read_text(encoding="utf-8"))
+        model = receipt["model"]
+        if model not in HMI_MODELS or model in models:
+            raise PublicationError("Deux familles HMI distinctes requises")
+        master = _asset_name(model, "HMI")
+        if (ota["status"] != "OTA_ARTIFACTS_VERIFIED" or ota["model"] != model
+                or ota["fabrication_sha256"] != _sha(fabrication)
+                or ota["approved_hmi_sha256"] != receipt["artifacts"][master]["sha256"]
+                or receipt["extracted_files"] != source_fingerprints(folder / "extracted")):
+            raise PublicationError("Reçu HMI/TFT ou archive périmé")
+        expected = (model,) if model == HMI_MODELS[0] else MODELS[1:]
+        required = {master, *(_asset_name(m, "tft") for m in expected),
+                    f"previews/{model}-{receipt['page']}.png"}
+        if set(receipt["artifacts"]) != required or not re.fullmatch(r"[A-Za-z0-9_-]+", receipt["page"]):
+            raise PublicationError("Inventaire de fabrication invalide")
+        for name, record in receipt["artifacts"].items():
+            file = folder / name
+            if file.stat().st_size != record["size"] or _sha(file) != record["sha256"]:
+                raise PublicationError(f"Artefact modifié : {name}")
+        if set(ota["tfts"]) != set(expected):
+            raise PublicationError("Modèles TFT incomplets")
+        for target in expected:
+            name = _asset_name(target, "tft")
+            if ota["tfts"][target] != {"file": name, **receipt["artifacts"][name]}:
+                raise PublicationError(f"TFT non apparié : {name}")
+            tfts[target] = (folder / name, ota["tfts"][target])
+        models[model] = folder
+    if set(models) != set(HMI_MODELS) or set(tfts) != set(MODELS):
+        raise PublicationError("Deux HMI et trois TFT vérifiés requis")
+    current = [e for e in entries if e.get("version") == VERSION]
+    if not current:
+        for model in MODELS:
+            previous = [e for e in entries if e.get("display_compatibility") == model]
+            if not previous:
+                raise PublicationError(f"Modèle absent du manifeste : {model}")
+            entry = dict(previous[-1], version=VERSION, path=_asset_name(model, "tft"))
+            entries.append(entry)
+            current.append(entry)
+    if len(current) != 3 or {e["display_compatibility"] for e in current} != set(MODELS):
+        raise PublicationError("Entrées Nextion du manifeste incomplètes")
+    release = destination / "nextion/releases" / VERSION
+    release.mkdir(parents=True)
+    binary = destination / "binary"
+    binary.mkdir()
+    from datetime import datetime, timezone
+    for model, folder in models.items():
+        master = _asset_name(model, "HMI")
+        stem = Path(master).stem
+        shutil.copy2(folder / master, release / master)
+        shutil.copytree(folder / "extracted", release / stem)
+        shutil.copytree(folder / "previews", release / f"{stem}.previews")
+        for evidence in ("fabrication.json", "ota-review.json"):
+            shutil.copy2(folder / evidence, release / f"{stem}.{evidence}")
+    for entry in current:
+        file, record = tfts[entry["display_compatibility"]]
+        if entry["path"] != file.name or entry["kind"] != "nextion-tft" or entry["target"] != "nextion":
+            raise PublicationError("Entrée manifeste non canonique")
+        shutil.copy2(file, release / file.name)
+        shutil.copy2(file, binary / file.name)
+        entry.update(size=record["size"], sha256=record["sha256"],
+                     build_date=datetime.now(timezone.utc).isoformat())
+    payload = json.dumps(manifest, indent=2, ensure_ascii=False) + "\n"
+    (binary / "manifest.json").write_text(payload, encoding="utf-8")
+    (destination / "nextion/ota-published-manifest.json").write_text(payload, encoding="utf-8")
+    print(f"[NEXTION] Phase 6 package: {destination}")
+    return destination
+
+
+def commit_release_package(worktree, package):
+    """Commit the exact package in an isolated worktree; protect historical files."""
+    import shutil
+    worktree, package = Path(worktree), Path(package)
+    files = sorted(p for p in package.rglob("*") if p.is_file())
+    paths = []
+    for directory in (package / "nextion/releases").iterdir():
+        existing = worktree / "nextion/releases" / directory.name
+        if existing.exists():
+            # Never append or replace a different candidate under an existing release.
+            for file in directory.rglob("*"):
+                if file.is_file():
+                    old = existing / file.relative_to(directory)
+                    if not old.is_file() or _sha(old) != _sha(file):
+                        raise PublicationError(f"Version historique protégée : {directory.name}")
+    for file in files:
+        rel = file.relative_to(package)
+        if rel.as_posix() == "binary/manifest.json":
+            continue  # generated locally; tracked snapshot is authoritative
+        dest = worktree / rel
+        if rel.parts[:2] == ("nextion", "releases") and dest.exists() and _sha(dest) != _sha(file):
+            raise PublicationError(f"Version historique protégée : {rel}")
+        paths.append(rel.as_posix())
+    for name in paths:
+        dest = worktree / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(package / name, dest)
+    _git(worktree, "add", "-f", "--", *paths)
+    _git(worktree, "commit", "--only", "-m", "build(nextion): publish approved HMI and TFT release", "--", *paths)
+    return _git(worktree, "rev-parse", "HEAD")
+
+
+def publish_release(root, stages, *, dry_run=False):
+    """Use the current remote head, never local generated manifests or force push."""
+    import tempfile
+    root = Path(root)
+    if dry_run:
+        parent = root / ".pio"
+        parent.mkdir(exist_ok=True)
+        folder = Path(tempfile.mkdtemp(prefix="phase6-", dir=parent))
+        return prepare_release(stages, root / "nextion/ota-published-manifest.json", folder / "package")
+    if _is_ci():
+        raise PublicationError("Publication interdite en CI")
+    branch = _git(root, "symbolic-ref", "--quiet", "--short", "HEAD")
+    urls = _git(root, "remote", "get-url", "--push", "--all", "origin").splitlines()
+    if len(urls) != 1 or not _github_origin(urls[0]):
+        raise PublicationError("Remote GitHub non autorisé")
+    _git(root, "fetch", "origin", branch)
+    head = _git(root, "rev-parse", "FETCH_HEAD")
+    import shutil
+    parent = root / ".pio"
+    parent.mkdir(exist_ok=True)
+    tmp = Path(tempfile.mkdtemp(prefix="nextion-release-", dir=parent))
+    work = tmp / "worktree"
+    _git(root, "worktree", "add", "--detach", str(work), head)
+    try:
+        package = prepare_release(stages, work / "nextion/ota-published-manifest.json",
+                                  tmp / "package")
+        commit = commit_release_package(work, package)
+        _git(work, "push", "origin", f"HEAD:refs/heads/{branch}")
+    except Exception:
+        print(f"[NEXTION] Publication interrompue ; travail conservé : {work}", flush=True)
+        raise
+    _git(root, "worktree", "remove", str(work))
+    shutil.rmtree(tmp)
+    return commit

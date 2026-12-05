@@ -784,6 +784,7 @@ def fabricate(model, *, hmi=None, source=None):
     report = {"status": "GRAPHIC_APPROVAL_REQUIRED", "model": model,
               "page": origin["page"], "wallpaper_sha256": receipt["wallpaper_sha256"],
               "design_review_sha256": _sha(receipt_path),
+              "extracted_files": source_fingerprints(recovered),
               "artifacts": {p.relative_to(stage).as_posix(): {"sha256": _sha(p),
                             "size": p.stat().st_size} for p in artifacts}}
     (stage / "fabrication.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
@@ -854,7 +855,7 @@ def apply(model: str, *, publish: bool = True) -> None:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("compile", "force", "prepare", "apply", "wallpaper", "design", "links", "finish-design", "fabricate", "verify-tft"))
+    parser.add_argument("action", choices=("compile", "force", "prepare", "apply", "wallpaper", "design", "links", "finish-design", "fabricate", "verify-tft", "publish-release"))
     parser.add_argument("--model", choices=MODEL_SET)
     parser.add_argument("--hmi", help="Nom exact du HMI maître")
     parser.add_argument("--page", help="Nom exact de la page à modifier")
@@ -867,7 +868,16 @@ def main():
     parser.add_argument("--review", type=Path, help="Phase 3.3 reviewed component contracts (JSON)")
     parser.add_argument("--design-source", type=Path, help="Phase 3 working source, default phase 3 design tree")
     parser.add_argument("--stage", type=Path, help="Phase 4 candidate folder")
+    parser.add_argument("--release-stages", type=Path, nargs=2, help="Two verified phase 5 candidate folders")
     args = parser.parse_args()
+    if args.action == "publish-release":
+        if not args.release_stages or any((args.stage, args.model, args.hmi, args.page, args.review, args.design_source, args.png, args.background_choice, args.approved_sha, args.show)):
+            parser.error("publish-release requires --release-stages (two verified candidates)")
+        from nextion_git_publish import publish_release
+        publish_release(ROOT, args.release_stages, dry_run=args.no_publish)
+        return
+    if args.release_stages:
+        parser.error("--release-stages requires publish-release")
     if args.action == "verify-tft":
         if not args.stage or not args.approved_sha or any((args.model, args.hmi, args.page, args.review, args.design_source, args.png, args.background_choice, args.show)):
             parser.error("verify-tft requires --stage and --approved-sha; never publishes")

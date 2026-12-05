@@ -81,7 +81,7 @@ jobs:
             sha256sum --check "$work/master.sha"
           done
           git diff --exit-code -- nextion/releases binary
-      - name: Continue existing approval simulation through phase 5 (no publication)
+      - name: Continue existing approval simulation through phase 6 (no publication)
         run: |
           set -euo pipefail
           PYTHONPATH=nextion/scripts python - <<'PY'
@@ -92,6 +92,7 @@ jobs:
           import hmi_reference as hmi
           from validate_hmi import read_wallpaper_lock, validate
           root = Path(".pio/phase-one")
+          stages = []
           for model, size in ((hmi.SMALL, (480, 320)), (hmi.BIG, (800, 480))):
               dest = root / model
               source = dest / "second"
@@ -137,7 +138,19 @@ jobs:
                   print("Phase 4 candidate:", (stage / "fabrication.json").read_text())
                   # Simulate owner approval of this test-only HMI, never production.
                   hmi.verify_tft(stage, hmi._sha(stage / hmi._asset_name(model, "HMI")))
+                  stages.append(stage)
               print("PASS: test-only phase two approval", model, page)
+          from nextion_git_publish import prepare_release, commit_release_package
+          import subprocess
+          package = prepare_release(stages, Path("nextion/ota-published-manifest.json"), root / "phase6-package")
+          isolated = root / "phase6-git"
+          isolated.mkdir()
+          def git(*args):
+              subprocess.run(["git", "-C", str(isolated), *args], check=True)
+          git("init")
+          git("config", "user.name", "Nextion simulation")
+          git("config", "user.email", "nextion@example.invalid")
+          print("Phase 6 isolated commit:", commit_release_package(isolated, package))
           PY
           git diff --exit-code -- nextion/releases binary
   preview:

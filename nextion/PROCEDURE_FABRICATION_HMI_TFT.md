@@ -96,7 +96,9 @@ Après tous les contrôles et approbations requis, enregistrer les HMI et TFT da
 
 Copier les TFT validés dans binary/ et actualiser uniquement les entrées Nextion de binary/manifest.json selon son schéma existant. Préserver firmware/SPIFFS Flow.io et RemoteDisplay. Vérifier les trois entrées Nextion et la correspondance modèle/version/taille/SHA des fichiers effectivement publiés, y compris les fichiers inchangés.
 
-Le build local ne modifie jamais le manifeste Git suivi ; utiliser une zone temporaire/ignorée. Le manifeste reste disponible au clone. Seul le mécanisme de publication écrit le manifeste versionné, depuis la dernière base distante, avec fichiers et archives dans un commit cohérent, sans force-push ni contournement durable skip-worktree/assume-unchanged. En cas de concurrence, réconcilier puis retenter sans perte de données.
+Le manifeste HTTP `binary/manifest.json` est généré localement ; le dépôt utilise déjà `nextion/ota-published-manifest.json` comme instantané versionné disponible au clone. La phase 6 met à jour uniquement les entrées Nextion de cet instantané en partant de la dernière base distante. Aucun force-push, aucun contournement skip-worktree/assume-unchanged. En cas de concurrence, reprendre depuis la nouvelle base ; le dossier isolé reste disponible en cas d'échec.
+
+**Exécution :** `hmi_reference.py publish-release --release-stages <dossier 3.5> <dossier 5/7>` (option `--no-publish` pour préparer un colis isolé). Consommer les deux reçus OTA de phase 5, y compris les candidats inchangés précédemment vérifiés, et les SHA des archives extraites de phase 4. Archiver HMI, extraction intégrale portant le nom du HMI, TFT, aperçus, reçus et manifeste. Préparer puis committer les fichiers dans un worktree Git détaché de la tête distante ; pousser uniquement le commit cohérent. Une version historique existante différente bloque la publication : choisir une nouvelle version de fabrication avant de produire les candidats, jamais renommer un TFT déjà compilé. CI ne publie jamais ; la simulation utilise un dépôt Git isolé.
 
 ## Règles communes
 
