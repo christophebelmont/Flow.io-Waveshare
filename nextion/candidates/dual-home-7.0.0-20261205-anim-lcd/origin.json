@@ -1,0 +1,9 @@
+{
+  "format": 1,
+  "model": "NX8048P050_011",
+  "hmi_sha256": "c92ac96b5becae274b5c774967baecf1153f87de205267c5985e027684082bdb",
+  "page": "pageHomeAnim",
+  "hmi": "FlowIO_Nextion_NX8048P050_011-7.0.0.HMI",
+  "create_page": false,
+  "page_index": 10
+}

@@ -1,0 +1,61 @@
+format = 1
+name = "FlowIO_Nextion_NX8048P050_011-7.0.0"
+language = "nextion_do_not_change_manually"  # use `nxwright language <source-folder> nxlang` to change
+screen = "NX8048P050"
+rotation = 0
+encoding = "iso-8859-15"
+pages = [
+    "globals",
+    "pageHome",
+    "pageCfgMenu",
+    "Splash",
+    "pageReboot",
+    "pageKeyBoard",
+    "pageKeyPad",
+    "pageAlarms",
+    "pageHelp",
+    "page09",
+    "pageHomeAnim",
+]
+pictures = [
+    "picture-0000",
+    "picture-0001",
+    "picture-0002",
+    "picture-0003",
+    "picture-0004",
+    "picture-0005",
+    "picture-0006",
+    "picture-0007",
+    "picture-0008",
+    "picture-0009",
+    "picture-0010",
+    "picture-0011",
+    "picture-0012",
+    "picture-0013",
+    "picture-0014",
+    "picture-0015",
+    "picture-0016",
+    "picture-0017",
+    "picture-0018",
+    "picture-0019",
+    "picture-0020",
+    "picture-0021",
+    "picture-0022",
+    "picture-0023",
+    "picture-0024",
+]
+fonts = [
+    "Title",
+    "Montserrat_20",
+    "Montserra_24_medium",
+    "Montserrat_40_bold",
+    "Home_Icons_40",
+    "Keyboard_Text_50",
+    "SegoeUI_59_Keypad",
+    "SegoeB_28",
+    "SegoeUI_16",
+    "Segoe_30_Keyboard",
+    "AnimFrench20",
+    "AnimCounter19",
+    "AnimWater52",
+]
