@@ -164,3 +164,7 @@ Preuves existantes : commits `42c1fc07858df7c99ce60e6bb40da5721158b2b4` et `f7c5
 ### Bilan phase 5 (5 décembre 2026)
 
 Simulation technique réussie : [run 47521873544](https://github.com/stephdust/Flow.io-Waveshare/actions/runs/47521873544), commit `2c291563346817b3ff71bfb7dbc09e64cfea394c`. Deux reçus OTA_ARTIFACTS_VERIFIED sur approbations simulées du HMI exact ; trois TFT vérifiés (3,5 pouces : 4 488 896 octets ; 5 et 7 pouces : 1 884 984 octets chacun), sous le plafond commun de 6 Mio. Contrats Flow.io/RemoteDisplay et test d'identité partagé existants préservés. Les artefacts de phase 4 ne sont pas recompilés par verify-tft. Aucun OTA physique effectué, aucune publication ni modification de fond. Aucun nouveau test ajouté. L'ancien installateur ponctuel du PNG (migration AVIF) a été supprimé après recherche de ses références ; les scripts encore utilisés sont conservés.
+
+### Nettoyage complémentaire phases 3–4 (5 décembre 2026)
+
+Audit de 376 fichiers de code Python, workflows, configurations et documentation : les anciens modules de retouche graphique statique anim_header_live.py, anim_ph_thresholds.py et anim_visual_fixes.py n'ont plus de référence extérieure ni de consommateur. Ils sont supprimés ; le fond verrouillé n'est jamais retouché par la fabrication. Les outils de rendu natif, de compilation et les scripts encore référencés par d'autres workflows, tests ou chemins de fabrication sont conservés. Les validations acquises restent inchangées.
