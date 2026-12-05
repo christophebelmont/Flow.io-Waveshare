@@ -401,7 +401,7 @@ def main() -> None:
         mode_on = captures["26-mode-auto-filtration-on"]
         assert pixels_changed(mode_off, mode_on, (347, 168, 453, 198)) == 0, (
             "filtration changed the mode cartouche")
-        assert pixels_changed(mode_off, mode_on, (338, 318, 370, 350)) > 0, (
+        assert pixels_changed(mode_off, mode_on, control_regions["filtration"]) > 0, (
             "filtration state icon does not react to real telemetry")
         report["operating_modes_tested"] = 4
         # Five native RSSI states must change only the Wi-Fi glyph. An
