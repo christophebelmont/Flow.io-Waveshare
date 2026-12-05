@@ -30,6 +30,62 @@ class AuthorityTests(unittest.TestCase):
                 self.assertTrue((Path(folder) / "new/new.HMI/origin.json").is_file())
                 self.assertFalse(any(Path(folder).rglob("*.tft")))
 
+    def test_master_selection_interactive_paths(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            masters = {m: root / (m + ".HMI") for m in hmi.MODEL_SET}
+            for p in masters.values():
+                p.write_bytes(b"native master")
+            name = masters[hmi.SMALL].name
+            with mock.patch.object(hmi.tracking, "hmi_path", side_effect=lambda root, model: masters[model]):
+                for answers, supplied, expected in (
+                    ([name], None, (hmi.SMALL, name, False)),
+                    (["c", name], "missing.HMI", (hmi.SMALL, name, False)),
+                    (["n"], "new.HMI", (None, "new.HMI", True)),
+                ):
+                    with self.subTest(answers=answers), mock.patch("builtins.input", side_effect=answers):
+                        self.assertEqual(hmi.select_master(hmi=supplied), expected)
+                with mock.patch("builtins.input", side_effect=AssertionError("unexpected question")):
+                    self.assertEqual(hmi.select_master(hmi=name), (hmi.SMALL, name, False))
+                with mock.patch("builtins.input", return_value="a"):
+                    with self.assertRaisesRegex(ValueError, "annulée"):
+                        hmi.select_master(hmi="missing.HMI")
+                masters[hmi.SMALL].unlink()
+                with mock.patch("builtins.input", return_value="a"):
+                    with self.assertRaisesRegex(ValueError, "annulée"):
+                        hmi.select_master(hmi=name)
+
+    def test_prepare_existing_and_new_page(self):
+        import json
+        for model, size in ((hmi.SMALL, (480, 320)), (hmi.BIG, (800, 480))):
+            for requested, answers, expected, creation in (
+                (None, ["home"], "home", False),
+                ("home", [], "home", False),
+                ("missing", ["c", "home"], "home", False),
+                ("newPage", ["n"], "newPage", True),
+            ):
+                with self.subTest(model=model, requested=requested), tempfile.TemporaryDirectory() as folder:
+                    root = Path(folder)
+                    master = root / (model + ".HMI")
+                    master.write_bytes(b"immutable master")
+                    def extract(src, dest, *args):
+                        pages = dest / "pages"
+                        pages.mkdir(parents=True)
+                        (dest / "app.toml").write_text('name = "Flowio-7.0.0"\nscreen = "' + model + '"\npages = ["home", "other"]\n')
+                        (pages / "home.page.toml").write_text('[page]\nname = "home"\nw = %d\nh = %d\n' % size)
+                        (pages / "home.nx").write_text("")
+                    with mock.patch.object(hmi, "EDIT_ROOT", root / "edit"), mock.patch.object(hmi.tracking, "hmi_path", return_value=master), mock.patch.object(hmi, "select_master", return_value=(model, master.name, False)), mock.patch.object(hmi.legacy, "nxwright_path", return_value=Path("nxwright")), mock.patch("extract_hmi_cached.extract", side_effect=extract), mock.patch("builtins.input", side_effect=answers):
+                        hmi.prepare(hmi=master.name, page=requested)
+                    dest = root / "edit" / model
+                    meta = json.loads((dest / "origin.json").read_text())
+                    report = json.loads((dest / "inventory.json").read_text())
+                    self.assertEqual(meta["page"], expected)
+                    self.assertEqual(meta["create_page"], creation)
+                    self.assertEqual(meta["page_index"], 2 if creation else 0)
+                    self.assertEqual(report["resolution"], list(size))
+                    self.assertEqual(report["selected_pages"], [expected])
+                    self.assertEqual(master.read_bytes(), b"immutable master")
+
     def test_platformio_no_publish_uses_existing_cli(self):
         targets = {}
         project = Path(__file__).resolve().parents[2]
