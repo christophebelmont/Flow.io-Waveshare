@@ -92,6 +92,13 @@ Compatibilité des contrats existants : Flow.io local, FirmwareUpdateModule.cpp 
 
 ## 6. Publication
 
+**Fin de publication OTA :** après confirmation du commit distant, afficher systématiquement au propriétaire les deux commandes suivantes, à exécuter à la racine du projet pour récupérer les changements et régénérer les TFT et le manifeste OTA locaux sans recompilation :
+
+```bash
+git pull --ff-only
+pio run -e nextion -t manifest
+```
+
 **OTA de test :** lorsque le propriétaire demande la publication après présentation du rendu et réussite des contrôles TFT, rendre immédiatement les TFT sélectionnés disponibles pour l'OTA sur la branche de test. Activer le candidat par le mécanisme existant `ACTIVE.json`, générer localement les TFT concernés dans `binary/` (jamais suivis par Git), mettre à jour leurs seules entrées dans `nextion/ota-published-manifest.json` et vérifier la régénération de `binary/manifest.json` par `pio run -e nextion -t manifest` (ou son orchestrateur Python). Utiliser le connecteur GitHub authentifié et vérifier le commit distant. Aucun essai matériel préalable n'est exigé pour cette publication de test : c'est précisément l'OTA qui permet cet essai. Préserver les modèles non concernés et les releases historiques ; ne pas déclarer l'OTA physique validé avant le retour du propriétaire. Le sélecteur vérifie également le SHA du HMI décompressé si un ZIP est nécessaire au transfert.
 
 Après tous les contrôles et approbations requis, enregistrer les HMI et TFT dans nextion/releases/x.x.x/. Archiver l'intégralité de l'extraction NXWright finale dans un dossier portant exactement le nom du HMI sans extension, sans réorganisation. Cette archive est une sauvegarde, pas une seconde source de vérité. Ne jamais écraser une release historique publiée.
