@@ -163,57 +163,6 @@ def animate_doser_rotor(reference: Image.Image, cx: int, cy: int,
     """Use actual 3-D three-vane art selected by the owner, not old pictograms."""
     return draw_rotor_phase(reference, approved_sprite, cx, cy, phase)
 
-def restore_approved_duck(background: Image.Image,
-                          reference: Image.Image) -> None:
-    """Recover the ACTUAL approved duck and its contour, not an imitation.
-
-    The native water-temperature texture patch overlaps the duck's lower left
-    edge. Paste only original yellow/orange/eye-outline pixels, never a blue
-    rectangular cutout that changes the water or moves the duck.
-    """
-    left, top, right, bottom = 439, 73, 521, 139
-    crop = reference.crop((left,top,right,bottom)).convert("RGB")
-    alpha = Image.new("L",crop.size,0)
-    pixel,mask = crop.load(),alpha.load()
-    for y in range(crop.height):
-        for x in range(crop.width):
-            r,g,b=pixel[x,y]
-            if r>115 and g>68 and (r-b)>65 and (g-b)>24:
-                mask[x,y]=255
-    alpha=alpha.filter(ImageFilter.MaxFilter(5))
-    alpha=alpha.filter(ImageFilter.GaussianBlur(radius=.55))
-    background.paste(crop,(left,top),alpha)
-    # The source of all solid duck pixels is the approval, not the inpainting.
-    result=background.load()
-    for y in range(crop.height):
-        for x in range(crop.width):
-            r,g,b=pixel[x,y]
-            if r>135 and g>75 and r-b>80 and g-b>35:
-                result[left+x,top+y]=(r,g,b)
-
-
-def move_approved_thermometer(background: Image.Image,
-                              reference: Image.Image,
-                              dy: int = 12) -> None:
-    """Translate the existing thermometer; do not draw a new thermometer.
-
-    Its bulb's lower silver/white rim must line up with the live temperature
-    baseline (~y165). The old footprint is cleared by the water-only patch.
-    """
-    if dy != 12:
-        raise ValueError("Thermometer shift no longer matches approved baseline")
-    source_box=(309,94,352,157)
-    crop=reference.crop(source_box).convert("RGB")
-    mask=Image.new("L",crop.size,0)
-    d=ImageDraw.Draw(mask)
-    d.rounded_rectangle((9,3,30,45),radius=10,fill=255)
-    d.ellipse((3,33,39,61),fill=255)
-    for yy in (16,24,32):
-        d.rounded_rectangle((28,yy,39,yy+4),radius=1,fill=255)
-    mask=mask.filter(ImageFilter.GaussianBlur(radius=.5))
-    background.paste(crop,(source_box[0],source_box[1]+dy),mask)
-
-
 def load_locked_background() -> tuple[Path, Image.Image]:
     """Use the central validator before importing the approved native PNG."""
     from validate_hmi import validate
