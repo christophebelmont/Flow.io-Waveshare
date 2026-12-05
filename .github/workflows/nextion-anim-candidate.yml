@@ -83,7 +83,7 @@ jobs:
           py=.pio/nextion-nxwright-venv/bin/python
           cd nextion/scripts
           ../../"$py" -m unittest test_validate_hmi test_hmi_geometry test_hmi_build_cache
-      - name: Stage incremental wallpaper candidate
+      - name: Stage incremental wallpaper candidate (phase 2 only)
         run: |
           .pio/nextion-nxwright-venv/bin/python nextion/scripts/build_anim_candidate.py --hmi "$SELECTED_HMI" --origin-extracted .pio/anim-candidate/origin --out .pio/anim-candidate/anim-source
           .pio/nextion-nxwright-venv/bin/python nextion/scripts/audit_anim_extraction.py .pio/anim-candidate/anim-source > .pio/anim-candidate/staged-anim-inventory.json
@@ -140,13 +140,14 @@ jobs:
           test -n "$APPROVED_HMI_SHA256" && test "$actual" = "$APPROVED_HMI_SHA256" || { echo 'Candidate HMI approval missing or SHA-256 mismatch'; exit 1; }
           py=.pio/nextion-nxwright-venv/bin/python
           bg=$("$py" -c 'import json; print(json.load(open(".pio/anim-candidate/readback-inventory.json"))["background"])' )
+          # Geometry evidence is mandatory; do not silently treat wallpaper validation as HMI validation.
           "$py" nextion/scripts/validate_hmi.py --phase hmi --require-complete --staged-source .pio/anim-candidate/anim-source --rebuilt-source .pio/anim-candidate/anim-reextracted --extracted ".pio/anim-candidate/anim-reextracted/pictures/$bg.png"
       - name: Compile independent 5-inch and 7-inch TFT models (candidate only)
         if: inputs.compile_tft
         run: |
           set -euo pipefail
           nx=.pio/nextion-nxwright-venv/bin/nxwright
-          python nextion/scripts/build_nextion_800x480.py \
+          .pio/nextion-nxwright-venv/bin/python nextion/scripts/build_nextion_800x480.py \
             --source .pio/anim-candidate/anim-reextracted \
             --nxwright "$nx" --version 7.0.0 \
             --build --download --ignore-editor-sync
