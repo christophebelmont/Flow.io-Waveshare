@@ -35,7 +35,9 @@ Pour Anim 800 × 480, références à confirmer sur le fond verrouillé : pH 6,5
 
 **Préparation effective (3.1).** Dans l'environnement Python NXWright épinglé, exécuter `hmi_reference.py design --model <modèle>` (et `--hmi <nom>` pour une création). Cette commande consomme les décisions et le verrou existants : copie isolée `design/`, création native par NXWright si prévue, import strictement identique du PNG, réemploi d'une image identique ou ajout en fin de registre. Les sources d'extraction restent intactes. Un ancien espace de travail dépourvu du reçu SHA des fichiers doit être réextrait avant conception ; ne pas contourner cette vérification.
 
-**Finalisation (3.2 à 3.4).** Compléter les composants dynamiques dans `design/`. Utiliser la même revue JSON de raccordement avec une rubrique `geometry` : SHA du fond et objet `components` indexé par les composants concernés. Chaque entrée indique kind (visual, nonvisual, touch, animation, gauge). Les rectangles viennent du TOML natif ; touch désigne le nom de la zone par zone ; animation décrit frames (picture, rect de découpe dans l'image, pivot local mesuré) ; gauge fournit anchors (couples valeur/angle mesurés, angles continus en degrés), center, radius, thresholds et samples (valeur/tip observé, null pour état indisponible). nonvisual exige une raison. Le concepteur mesure réellement les graduations et positions ; le contrôle ne les invente pas.
+**Conception effective (3.2).** Le concepteur édite directement la page native (TOML et événements Nextion) dans `design/`, en conservant les identités existantes et en ajoutant uniquement les composants demandés. Les ressources dynamiques nécessaires sont importées dans le registre existant. Les choix graphiques et les mesures dépendent du fond approuvé : ne pas les automatiser par des coordonnées génériques.
+
+**Finalisation (3.3 à 3.4).** Utiliser la même revue JSON de raccordement avec une rubrique `geometry` : SHA du fond et objet `components` indexé par les composants concernés. Chaque entrée indique kind (visual, nonvisual, touch, animation, gauge). Les rectangles viennent du TOML natif ; touch désigne le nom de la zone par zone ; animation décrit frames (picture, rect de découpe dans l'image, pivot local mesuré) ; gauge fournit anchors (couples valeur/angle mesurés, angles continus en degrés), center, radius, thresholds et samples (valeur/tip observé, null pour état indisponible). nonvisual exige une raison. Le concepteur mesure réellement les graduations et positions ; le contrôle ne les invente pas.
 
 Exécuter `hmi_reference.py finish-design --model <modèle> --review revue.json` : raccordements, géométrie, ressources et check NXWright. Les images strictement identiques sont réutilisées, les anciens IDs et ressources ne sont pas supprimés ni renumérotés. Les pages hors périmètre restent intactes. Aucun nouveau test automatique ajouté ; réutiliser les validations existantes, contrôler seulement les nouveaux résultats. Le rapport est une validation de sources, pas une approbation graphique, une simulation d'interactions ou une compilation TFT.
 
@@ -134,3 +136,14 @@ Statut : chantier 1 (audit statique) clôturé. Ce statut ne valide pas la phase
 
 **Limites :** la présentation réelle, la fabrication native de nouvelles pages/HMI et le cycle complet jusqu'au TFT restent à éprouver. Aucun PNG de production n'est approuvé par les simulations. Les phases 3 à 6 restent à finaliser. Aucun HMI, TFT ni fond validé modifié par ce nettoyage.
 
+
+### Bilan phase 3 (5 décembre 2026)
+
+- 3.1 : préparation de la copie native et import du fond verrouillé ; création de page/HMI selon les décisions de phase 1.
+- 3.2 : édition des composants dynamiques dans cette copie, avec mesures propres au fond et à la résolution ; contrôle géométrique existant.
+- 3.3 : revue des accès READ/WRITE dans Flow.io et RemoteDisplay ; proposition des accès manquants avant tout ajout.
+- 3.4 : finalisation par `finish-design`, réemploi des ressources et reçu `design-review.json` des sources vérifiées.
+
+Enchaînement : `design` → édition native des composants et préparation de la revue JSON → `finish-design`. La commande `links` est facultative si une revue anticipée des accès est nécessaire ; ne pas la lancer systématiquement en doublon. Le reçu est la sortie de phase 3 pour la phase 4. Réutiliser les résultats acquis, sans relancer les validations des phases 1 et 2 sur des données inchangées.
+
+Preuves existantes : commits `42c1fc07858df7c99ce60e6bb40da5721158b2b4` et `f7c5351b37df04e2e87877f4608b027068a3dd44`, [run 47520609017](https://github.com/stephdust/Flow.io-Waveshare/actions/runs/47520609017) (40 tests réussis et simulation de création native aux deux résolutions). Le cadre de fabrication de phase 3 est documenté ; ceci ne vaut pas validation d'un écran de production particulier. Aucun nouveau test ajouté, aucun fond, HMI ou TFT modifié. La compilation et le rendu restent en phase 4.
