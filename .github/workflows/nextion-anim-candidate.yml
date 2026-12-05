@@ -79,27 +79,34 @@ jobs:
             sha256sum --check "$work/master.sha"
           done
           git diff --exit-code -- nextion/releases binary
-      - name: Simulate phase two handoff on actual Anim extraction (no owner approval)
+      - name: Simulate phase two approval on actual extracted HMI (no publication)
         run: |
           set -euo pipefail
           PYTHONPATH=nextion/scripts python - <<'PY'
           from pathlib import Path
-          import json, shutil
-          from validate_hmi import native_background, check_native_png, lock_background, validate
-          from build_anim_candidate import stage
-          source = Path(".pio/phase-one/NX8048P050_011/second")
-          work = Path(".pio/phase-two-test")
-          work.mkdir()
-          png = work / "approved-wallpaper.png"
-          shutil.copyfile(native_background(source, "pageHomeAnim"), png)
-          digest = check_native_png(png, (800, 480))
-          lock = work / "wallpaper.json"
-          lock.write_text(json.dumps(lock_background(png, (800, 480), "pageHomeAnim", "NX8048P050_011", digest)))
-          stage(source, work / "candidate", lock)
-          actual = native_background(work / "candidate", "pageHomeAnim")
-          assert validate(Path.cwd(), actual, wallpaper_lock=lock)["extracted_wallpaper"]["status"] == "OK"
-          assert actual.read_bytes() == png.read_bytes()
-          print("PASS: test-only phase two handoff; no release approval")
+          import json, tomllib
+          from unittest.mock import patch
+          from PIL import Image
+          import hmi_reference as hmi
+          from validate_hmi import read_wallpaper_lock, validate
+          root = Path(".pio/phase-one")
+          for model, size in ((hmi.SMALL, (480, 320)), (hmi.BIG, (800, 480))):
+              dest = root / model
+              source = dest / "second"
+              pages = tomllib.loads((source / "app.toml").read_text())["pages"]
+              page = "pageHomeAnim" if "pageHomeAnim" in pages else "testNewPage"
+              (dest / "origin.json").write_text(json.dumps(dict(model=model, page=page, create_page=page not in pages)))
+              (dest / "inventory.json").write_text(json.dumps(dict(resolution=size)))
+              candidate = dest / "test-only.png"
+              Image.new("RGB", size, "navy").save(candidate)
+              import hashlib
+              digest = hashlib.sha256(candidate.read_bytes()).hexdigest()
+              with patch.object(hmi, "EDIT_ROOT", root):
+                  hmi.prepare_wallpaper(model, png=candidate, approved_sha=digest)
+                  png, lock = read_wallpaper_lock(dest / "wallpaper.json")
+                  assert png.read_bytes() == candidate.read_bytes()
+                  assert validate(Path.cwd(), png, wallpaper_lock=dest / "wallpaper.json")["extracted_wallpaper"]["status"] == "OK"
+              print("PASS: test-only phase two approval", model, page)
           PY
           git diff --exit-code -- nextion/releases binary
   preview:
