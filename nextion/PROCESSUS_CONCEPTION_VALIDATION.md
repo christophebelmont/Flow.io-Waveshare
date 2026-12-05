@@ -145,8 +145,7 @@ animations : les composants s'adaptent au dessin, **jamais l'inverse**.
    ne changent visuellement qu'après confirmation de Flow.io (pas de
    basculement optimiste).
 6. **Contrôler le fond avant le gros build** : exécuter
-   `python nextion/scripts/visual_reference_gate.py check-source` puis
-   `python nextion/scripts/test_nextion_immutable_wallpaper.py`.
+   `python nextion/scripts/visual_reference_gate.py check-source` (commande historique, hors procédure active). Le test graphique spécifique a été supprimé ; utiliser la procédure officielle pour toute nouvelle fabrication.
    L'unique liste des régions modifiables est
    `DYNAMIC_WALLPAPER_REGIONS` dans
    `nextion/scripts/anim_reference_patches.py` (**17 régions au
