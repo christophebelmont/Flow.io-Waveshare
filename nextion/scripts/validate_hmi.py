@@ -49,6 +49,18 @@ def lock_background(path, size, page, model, approved_sha):
                 width=size[0], height=size[1], path=str(path), sha256=digest)
 
 
+def read_wallpaper_lock(lock_path):
+    """Consume the phase-two approval without asking the owner again."""
+    lock_path = Path(lock_path)
+    lock = json.loads(lock_path.read_text(encoding="utf-8"))
+    if lock["status"] != "owner-approved":
+        raise ValueError("Fond non approuvé")
+    path = lock_path.parent / "approved-wallpaper.png"
+    if check_native_png(path, (lock["width"], lock["height"])) != lock["sha256"]:
+        raise ValueError("Fond approuvé modifié")
+    return path, lock
+
+
 def validate(root, extracted=None, layout=None, staged_source=None, rebuilt_source=None):
     checks = {}
     def check(name, fn):

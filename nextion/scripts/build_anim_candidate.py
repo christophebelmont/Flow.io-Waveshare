@@ -1119,7 +1119,7 @@ def append_anim_date_font(source: Path) -> None:
           f"all Origin font IDs preserved; {len(excluded)} unused glyphs omitted")
 
 
-def stage(origin_source: Path, dest: Path) -> None:
+def stage(origin_source: Path, dest: Path, wallpaper_lock: Path | None = None) -> None:
     if dest.exists():
         raise FileExistsError(f"candidate already exists (never overwrite): {dest}")
     if not origin_source.is_dir() or not (origin_source / "app.toml").is_file():
@@ -1132,7 +1132,13 @@ def stage(origin_source: Path, dest: Path) -> None:
     events = origin_source / "pages/pageHomeAnim.nx"
     if not target.is_file() or not events.is_file():
         raise RuntimeError("Missing extracted Anim page files")
-    locked_path, _ = load_locked_background()
+    if wallpaper_lock is not None:
+        from validate_hmi import read_wallpaper_lock
+        locked_path, lock = read_wallpaper_lock(wallpaper_lock)
+        if (lock["page"], lock["model"], lock["width"], lock["height"]) != ("pageHomeAnim", "NX8048P050_011", 800, 480):
+            raise ValueError("Verrou incompatible avec le candidat Anim")
+    else:
+        locked_path, _ = load_locked_background()
     header, chunks = split_components(target)
     match = re.search(r'(?m)^pic = "(picture-\d+)"$', header)
     if not match:
@@ -1186,12 +1192,13 @@ def main() -> None:
     parser.add_argument("--origin-extracted", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--hmi", type=Path, default=MASTER, help="Selected original HMI master")
+    parser.add_argument("--wallpaper-lock", type=Path, help="Phase 2 wallpaper.json")
     args = parser.parse_args()
     master = args.hmi.resolve(strict=True)
     if master.suffix.lower() != ".hmi" or not master.is_file():
         parser.error("--hmi must identify an existing HMI file")
     digest_before = hashlib.sha256(master.read_bytes()).hexdigest()
-    stage(args.origin_extracted.resolve(), args.out.resolve())
+    stage(args.origin_extracted.resolve(), args.out.resolve(), args.wallpaper_lock)
     if hashlib.sha256(master.read_bytes()).hexdigest() != digest_before:
         raise AssertionError("BUG: Origin HMI was modified")
     print("[NEXTION ANIM] PASS: master HMI SHA256 unchanged")
