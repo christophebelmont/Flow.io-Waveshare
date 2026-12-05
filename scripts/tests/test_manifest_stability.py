@@ -144,26 +144,35 @@ class ManifestTests(unittest.TestCase):
         self.assertEqual(backups[0].read_bytes(), broken)
 
     def test_clone_20_builds_and_fast_forward_pulls(self):
-        # The freshly cloned checkout contains the real, Git-tracked seed.
+        # Only the publication snapshot is tracked; the live catalogue is local.
         self.generate(1)
         seed_repo = self.root
+        published = seed_repo / "nextion/ota-published-manifest.json"
+        published.parent.mkdir()
+        published.write_bytes(self.manifest.read_bytes())
         (seed_repo / ".gitignore").write_text(
-            "binary/\n.pio/\nNextionRemoteDisplay/binary/\n", encoding="utf-8")
+            (ROOT / ".gitignore").read_text(encoding="utf-8"), encoding="utf-8")
         (seed_repo / "source.txt").write_text("0", encoding="utf-8")
         git(seed_repo, "init", "-q")
         git(seed_repo, "config", "user.name", "Flowio tests")
         git(seed_repo, "config", "user.email", "flowio@example.invalid")
-        git(seed_repo, "add", ".gitignore", "source.txt")
-        git(seed_repo, "add", "-f", "binary/manifest.json", "binary/" + self.tft.name)
-        git(seed_repo, "commit", "-qm", "clone-time OTA manifest seed")
+        git(seed_repo, "add", ".gitignore", "source.txt", "nextion/ota-published-manifest.json")
+        git(seed_repo, "commit", "-qm", "published OTA snapshot")
 
         with tempfile.TemporaryDirectory() as work:
             checkout = Path(work) / "clone"
             subprocess.run(["git", "clone", "-q", str(seed_repo), str(checkout)], check=True)
             generated = checkout / "binary/manifest.json"
-            original_seed = generated.read_bytes()
-            self.assertTrue(original_seed)
+            self.assertFalse(generated.exists())
+            snapshot = checkout / "nextion/ota-published-manifest.json"
+            original_seed = snapshot.read_bytes()
+            generated.parent.mkdir()
+            (generated.parent / self.tft.name).write_bytes(self.tft.read_bytes())
             update = self.exporter(checkout)
+            update()
+            self.assertEqual(generated.read_bytes(), original_seed)
+            self.assertEqual((checkout / ".pio/local-release/manifest.json").read_bytes(),
+                             original_seed)
             s3 = checkout / "binary/flowios3-2026.11.1.bin"
             active = checkout / "binary/FlowIO_RemoteDisplay_ESP32-2026.12.1.bin"
             descriptor = checkout / "NextionRemoteDisplay/binary/manifest.json"
@@ -190,32 +199,27 @@ class ManifestTests(unittest.TestCase):
                                  "2026.12.1")
                 self.assertEqual(meta["artifacts"]["flowios3"][0]["sha256"],
                                  hashlib.sha256(s3.read_bytes()).hexdigest())
+                self.assertEqual(meta["artifacts"]["remote-display"][0]["sha256"],
+                                 hashlib.sha256(active.read_bytes()).hexdigest())
+                self.assertEqual(meta["artifacts"]["nextion"][0]["sha256"],
+                                 hashlib.sha256(self.tft.read_bytes()).hexdigest())
                 self.assertEqual(live, (checkout / ".pio/local-release/manifest.json").read_bytes())
-                self.assertTrue(git(checkout, "ls-files", "-v",
-                                    "binary/manifest.json").stdout.startswith("S "))
+                self.assertFalse(git(checkout, "ls-files", "--",
+                                     "binary/manifest.json").stdout.strip())
+                git(checkout, "check-ignore", "-q", "binary/manifest.json")
                 self.assertFalse(git(checkout, "status", "--porcelain",
                                      "--", "binary/manifest.json").stdout.strip())
 
-                # Upstream changes other files; the seed is NOT republished.
+                # Pull upstream changes without losing the generated local catalogue.
                 (seed_repo / "source.txt").write_text(str(i), encoding="utf-8")
                 git(seed_repo, "add", "source.txt")
                 git(seed_repo, "commit", "-qm", f"upstream work {i}")
                 git(checkout, "pull", "--ff-only")
+                self.assertEqual((checkout / "source.txt").read_text(encoding="utf-8"), str(i))
                 self.assertEqual(generated.read_bytes(), live)
+                self.assertEqual(snapshot.read_bytes(), original_seed)
                 self.assertFalse(git(checkout, "status", "--porcelain",
                                      "--", "binary/manifest.json").stdout.strip())
-            # Explicit operator request can restore the clone-time Git version.
-            git(checkout, "update-index", "--no-skip-worktree", "--",
-                "binary/manifest.json")
-            git(checkout, "restore", "--source=HEAD", "--worktree", "--",
-                "binary/manifest.json")
-            self.assertEqual(json.loads(generated.read_text(encoding="utf-8")),
-                             json.loads(git(checkout, "show",
-                                            "HEAD:binary/manifest.json").stdout))
-            self.assertNotEqual(generated.read_bytes(), live)
-            update()
-            self.assertTrue(git(checkout, "ls-files", "-v",
-                                "binary/manifest.json").stdout.startswith("S "))
 
 
 if __name__ == "__main__":
