@@ -791,6 +791,42 @@ def fabricate(model, *, hmi=None, source=None):
     return stage
 
 
+def verify_tft(stage, approved_sha):
+    """Phase 5: verify the exact approved candidate; no build or publication."""
+    from nextion_tft_selection import MAX_TFT_BYTES
+    stage = Path(stage).resolve()
+    receipt_path = stage / "fabrication.json"
+    receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+    model = receipt["model"]
+    if receipt["status"] != "GRAPHIC_APPROVAL_REQUIRED" or model not in MODEL_SET:
+        raise ValueError("Reçu de fabrication invalide")
+    master = _asset_name(model, "HMI")
+    models = (SMALL,) if model == SMALL else ALL_TFT[1:]
+    expected = {master, *(_asset_name(m, "tft") for m in models),
+                f"previews/{model}-{receipt['page']}.png"}
+    if set(receipt["artifacts"]) != expected:
+        raise ValueError("Inventaire de fabrication incomplet")
+    if not approved_sha or approved_sha != receipt["artifacts"][master]["sha256"]:
+        raise ValueError("Approbation graphique du HMI exact requise")
+    for name, record in receipt["artifacts"].items():
+        path = stage / name
+        if not path.is_file() or path.stat().st_size != record["size"] or _sha(path) != record["sha256"]:
+            raise RuntimeError(f"Artefact de phase 4 modifié : {name}")
+    tfts = {}
+    for target in models:
+        name = _asset_name(target, "tft")
+        record = receipt["artifacts"][name]
+        if not 4096 <= record["size"] <= MAX_TFT_BYTES:
+            raise ValueError(f"Limite OTA dépassée : {name}")
+        tfts[target] = {"file": name, **record}
+    report = {"status": "OTA_ARTIFACTS_VERIFIED", "model": model,
+              "approved_hmi_sha256": approved_sha, "fabrication_sha256": _sha(receipt_path),
+              "tfts": tfts, "runtime_ota_tested": False}
+    (stage / "ota-review.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(report, indent=2))
+    return report
+
+
 def apply(model: str, *, publish: bool = True) -> None:
     if model not in MODEL_SET:
         raise ValueError(f"Invalid HMI model: {model}")
@@ -818,7 +854,7 @@ def apply(model: str, *, publish: bool = True) -> None:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("compile", "force", "prepare", "apply", "wallpaper", "design", "links", "finish-design", "fabricate"))
+    parser.add_argument("action", choices=("compile", "force", "prepare", "apply", "wallpaper", "design", "links", "finish-design", "fabricate", "verify-tft"))
     parser.add_argument("--model", choices=MODEL_SET)
     parser.add_argument("--hmi", help="Nom exact du HMI maître")
     parser.add_argument("--page", help="Nom exact de la page à modifier")
@@ -830,7 +866,15 @@ def main():
     parser.add_argument("--show", action="store_true", help="Afficher les PNG dans la visionneuse locale")
     parser.add_argument("--review", type=Path, help="Phase 3.3 reviewed component contracts (JSON)")
     parser.add_argument("--design-source", type=Path, help="Phase 3 working source, default phase 3 design tree")
+    parser.add_argument("--stage", type=Path, help="Phase 4 candidate folder")
     args = parser.parse_args()
+    if args.action == "verify-tft":
+        if not args.stage or not args.approved_sha or any((args.model, args.hmi, args.page, args.review, args.design_source, args.png, args.background_choice, args.show)):
+            parser.error("verify-tft requires --stage and --approved-sha; never publishes")
+        verify_tft(args.stage, args.approved_sha)
+        return
+    if args.stage:
+        parser.error("--stage is only supported with verify-tft")
     if args.action == "fabricate":
         if not args.model or args.review or args.page or args.png or args.approved_sha or args.background_choice or args.show:
             parser.error("fabricate requires --model; optional --hmi/--design-source; never publishes")

@@ -81,7 +81,7 @@ jobs:
             sha256sum --check "$work/master.sha"
           done
           git diff --exit-code -- nextion/releases binary
-      - name: Continue existing approval simulation through phase 4 (no publication)
+      - name: Continue existing approval simulation through phase 5 (no publication)
         run: |
           set -euo pipefail
           PYTHONPATH=nextion/scripts python - <<'PY'
@@ -135,6 +135,8 @@ jobs:
                   with patch.object(hmi, "python_in_venv", return_value=Path(sys.executable)):
                       stage = hmi.fabricate(model)
                   print("Phase 4 candidate:", (stage / "fabrication.json").read_text())
+                  # Simulate owner approval of this test-only HMI, never production.
+                  hmi.verify_tft(stage, hmi._sha(stage / hmi._asset_name(model, "HMI")))
               print("PASS: test-only phase two approval", model, page)
           PY
           git diff --exit-code -- nextion/releases binary

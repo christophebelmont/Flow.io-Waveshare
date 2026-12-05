@@ -86,6 +86,10 @@ Deux HMI maîtres, trois modèles :
 
 Réutiliser les TFT de phase 4 liés au HMI approuvé et vérifier leur intégrité ; recompiler uniquement les modèles affectés si les entrées ont changé. Ne jamais renommer un TFT pour un autre modèle. Réutiliser les caches vérifiés par HMI, modèle, compilateur et configuration. Contrôler réussite, identifiant matériel interne, taille exacte, limites matérielles, SHA-256 et compatibilité OTA Flow.io (offre, stockage, transfert, UART, intégrité). Bloquer toute incompatibilité. Rapporter séparément validation logicielle et OTA matériel effectivement testé ; ne jamais prétendre avoir testé le matériel sans preuve.
 
+**Exécution phase 5 :** `hmi_reference.py verify-tft --stage <dossier phase4> --approved-sha <SHA du HMI approuvé>`. La commande vérifie l'intégrité du reçu et des artefacts exacts, les noms des modèles attendus et la limite commune de 6 Mio ; elle réutilise les contrôles natifs des TFT réalisés en phase 4, sans recompiler. Le reçu `ota-review.json` lie l'approbation HMI au reçu de fabrication et aux TFT vérifiés. Il ne publie rien et ne prétend pas établir un transfert OTA matériel.
+
+Compatibilité des contrats existants : Flow.io local, FirmwareUpdateModule.cpp (96 segments de 64 Kio, SHA-256 obligatoire et vérifié) ; Flow.io vers RemoteDisplay, RemoteNextionOta.cpp (taille maximum 8 Mio, modèle, version, SHA et ACK) ; côté RemoteDisplay, WifiProvisioningModule.cpp (maximum 8 Mio, nom canonique et modèle compatibles, taille et SHA avant transfert UART). Conserver ces mécanismes et leurs tests existants. Le plafond commun de 6 Mio s'applique aux candidats des deux transports.
+
 ## 6. Publication
 
 Après tous les contrôles et approbations requis, enregistrer les HMI et TFT dans nextion/releases/x.x.x/. Archiver l'intégralité de l'extraction NXWright finale dans un dossier portant exactement le nom du HMI sans extension, sans réorganisation. Cette archive est une sauvegarde, pas une seconde source de vérité. Ne jamais écraser une release historique publiée.
