@@ -949,7 +949,7 @@ def verify_request_contract(dest, source, review):
         if not isinstance(expected, dict) or not expected:
             raise ValueError("Exigence sans preuve vérifiable")
         for name, fingerprint in expected.items():
-            if name in allowed or actual.get(name) != fingerprint or name not in changed:
+            if actual.get(name) != fingerprint or name not in changed:
                 raise ValueError(f"Preuve non conforme : {name}")
             allowed.add(name)
     if changed != allowed:

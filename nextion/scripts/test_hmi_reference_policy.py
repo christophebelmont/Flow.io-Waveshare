@@ -36,12 +36,15 @@ class AuthorityTests(unittest.TestCase):
             baseline = dest / "source"
             design = dest / "design"
             baseline.mkdir()
-            (baseline / "app.toml").write_text("value = 1")
-            hmi.lock_request_plan(dest, dict(request="Change app", requirements=["Change app"], checks=[dict(file="app.toml", path=["value"], equals=2)]))
+            (baseline / "app.toml").write_text("value = 1\nother = 3")
+            checks = [dict(file="app.toml", path=["value"], equals=2),
+                      dict(file="app.toml", path=["other"], equals=4)]
+            hmi.lock_request_plan(dest, dict(request="Change app", requirements=["Change app", "Change other"], checks=checks))
             design.mkdir()
-            (design / "app.toml").write_text("value = 2")
+            (design / "app.toml").write_text("value = 2\nother = 4")
             contract = dict(request="Change app", baseline=hmi.source_fingerprints(baseline), plan_sha256=hmi._sha(dest / "request-plan.json"),
-                            requirements=[dict(description="Change app", files=hmi.source_fingerprints(design), checks=[dict(file="app.toml", path=["value"], equals=2)])])
+                            requirements=[dict(description=description, files=hmi.source_fingerprints(design), checks=[check])
+                                          for description, check in zip(("Change app", "Change other"), checks)])
             (dest / "request-contract.json").write_text(json.dumps(contract))
             with self.assertRaisesRegex(ValueError, "Empreinte de conception manquante"):
                 hmi.verify_request_contract(dest, design, {})
