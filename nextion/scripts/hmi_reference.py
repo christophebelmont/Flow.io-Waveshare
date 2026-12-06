@@ -1008,7 +1008,7 @@ def fabricate(model, *, hmi=None, source=None):
     if final_key is not None and (cache_key is None or cache_key == final_key):
         (stage / "cache-key.json").write_text(json.dumps(
             {"key": final_key, "receipt_sha256": _sha(stage / "fabrication.json")}) + "\n", encoding="utf-8")
-    print(f"[NEXTION HMI] Candidat non publié, validation graphique requise : {stage}")
+    print(f"[NEXTION HMI] HMI de travail non publié, validation graphique requise : {stage}")
     return stage
 
 
@@ -1266,7 +1266,7 @@ def firmware_impact(base):
 
 
 def verify_tft(stage, approved_sha):
-    """Phase 5: verify the exact approved candidate; no build or publication."""
+    """Phase 5: verify the exact approved HMI; no build or publication."""
     from nextion_tft_selection import MAX_TFT_BYTES
     stage = Path(stage).resolve()
     receipt_path = stage / "fabrication.json"
@@ -1342,8 +1342,8 @@ def main():
                         help="Explicit owner request only: remove contracts of absent components")
     parser.add_argument("--review", type=Path, help="Phase 3.3 reviewed component contracts (JSON)")
     parser.add_argument("--design-source", type=Path, help="Phase 3 working source, default phase 3 design tree")
-    parser.add_argument("--stage", type=Path, help="Phase 4 candidate folder")
-    parser.add_argument("--release-stages", type=Path, nargs=2, help="Two verified phase 5 candidate folders")
+    parser.add_argument("--stage", type=Path, help="Phase 4 fabrication folder")
+    parser.add_argument("--release-stages", type=Path, nargs=2, help="Two verified phase 5 fabrication folders")
     parser.add_argument("--scenario", type=Path)
     parser.add_argument("--approval", type=Path)
     parser.add_argument("--destination", type=Path)
@@ -1530,12 +1530,12 @@ def main():
         print(f"[NEXTION] Plan de transfert : {plan}")
         return
     if any((args.scenario, args.approval, args.destination, args.base)):
-        parser.error("Options réservées aux contrôles runtime, candidat et firmware")
+        parser.error("Options réservées aux contrôles runtime, fabrication et firmware")
     if args.clean_unused_contracts and args.action != "finish-design":
         parser.error("--clean-unused-contracts requires finish-design")
     if args.action == "publish-release":
         if not args.release_stages or any((args.stage, args.model, args.hmi, args.page, args.review, args.design_source, args.png, args.background_choice, args.approved_sha, args.show)):
-            parser.error("publish-release requires --release-stages (two verified candidates)")
+            parser.error("publish-release requires --release-stages (two verified fabrications)")
         from nextion_git_publish import publish_release
         publish_release(ROOT, args.release_stages, dry_run=args.no_publish)
         return

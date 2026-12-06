@@ -13,7 +13,7 @@ Depuis la racine, utiliser le Python NXWright vérifié et
    les composants et images de référence. `H import-picture --model M --png F`
    réutilise les octets identiques. Modifier seulement la page concernée.
    `H plan-review --model M` ; lire seulement les contrats/géométries requis
-   et les candidats de dépendances. Compléter les preuves sémantiques réelles.
+   et les pistes de dépendances. Compléter les preuves sémantiques réelles.
    `H finish-design --model M --review R`.
 4. **Fabriquer et simuler** : `H complete --model M --destination D --base B`
    (ajouter `--scenario S` si nécessaire). Compilation séquentielle.

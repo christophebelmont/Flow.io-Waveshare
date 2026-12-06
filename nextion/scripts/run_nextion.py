@@ -718,8 +718,8 @@ def sync_editor() -> None:
         if old_app.get("pictures") != new_app.get("pictures"):
             conflicts.append(f"{model}: picture mapping changed; manual review required")
         before, after, local = map(inventory, (baseline, extracted, original))
-        candidate = work / "candidate"
-        shutil.copytree(original, candidate)
+        working_copy = work / "working_copy"
+        shutil.copytree(original, working_copy)
         generated = ({"pictures/picture-0003.png"} | {
             f"pictures/picture-{i:04d}.png" for i in range(24, 64)}
             if model == MODEL else {f"pictures/picture-{i:04d}.png" for i in range(14, 36)})
@@ -755,7 +755,7 @@ def sync_editor() -> None:
                 else:
                     conflicts.append(f"{model}: generated picture {name}: {detail}")
                 continue
-            target = candidate / name
+            target = working_copy / name
             if current != old and not equivalent(original / name, baseline / name):
                 # Merge non-overlapping edits to Nextion event code only.
                 # Never auto-resolve conflicting lines, binary resources or TOML.
@@ -784,19 +784,19 @@ def sync_editor() -> None:
         if not conflicts:
             # The canonical 3.5-inch sources intentionally omit generated
             # pictures 24..63: the real build renders them into its scratch
-            # copy. Checking the raw candidate would incorrectly report
+            # copy. Checking the raw working copy would incorrectly report
             # missing assets even for an already reconciled HMI.
-            checked = candidate
+            checked = working_copy
             if model == MODEL:
-                validation = work / "candidate-validation"
+                validation = work / "working-copy-validation"
                 validation.mkdir()
-                checked = _render_sync_generated_pictures(candidate, validation, python)
+                checked = _render_sync_generated_pictures(working_copy, validation, python)
             execute(str(nx), "check", str(checked))
-        plans.append((source, hmi, receipt, work, candidate, local, _sha(backup)))
+        plans.append((source, hmi, receipt, work, working_copy, local, _sha(backup)))
     if conflicts:
         raise RuntimeError("Import blocked; originals untouched. Review " + str(session)
                            + "\n" + "\n".join(conflicts))
-    for source, hmi, receipt, work, candidate, local, digest in plans:
+    for source, hmi, receipt, work, working_copy, local, digest in plans:
         if inventory(source) != local or _sha(hmi) != digest:
             raise RuntimeError(f"Concurrent edit during import: {source}")
     if os.getenv("FLOW_NEXTION_SYNC_PREVIEW") == "1":
@@ -806,9 +806,9 @@ def sync_editor() -> None:
     publishing = False
     applied = []
     try:
-        for source, hmi, receipt, work, candidate, local, digest in plans:
+        for source, hmi, receipt, work, working_copy, local, digest in plans:
             applied.append((source, receipt, work))
-            desired = inventory(candidate)
+            desired = inventory(working_copy)
             for name in sorted(local.keys() | desired.keys()):
                 if local.get(name) == desired.get(name):
                     continue
@@ -817,14 +817,14 @@ def sync_editor() -> None:
                     target.unlink()
                 else:
                     target.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copy2(candidate / name, target)
+                    shutil.copy2(working_copy / name, target)
             record = {"hmi_sha256": digest, "nxwright_commit": NXWRIGHT_COMMIT,
                       "import_format": 1}
             receipt.write_text(json.dumps(record, sort_keys=True) + "\n", encoding="utf-8")
         # Rebuild all three TFTs from the reconciled sources, without exporting
         # any manifest before both pipelines have completed their checks.
         build_all(session, force=True, publish_sources=True)
-        for source, hmi, receipt, work, candidate, local, digest in plans:
+        for source, hmi, receipt, work, working_copy, local, digest in plans:
             if _sha(hmi) != digest:
                 raise RuntimeError(f"Editor HMI changed during build: {hmi}")
         publishing = True
@@ -836,7 +836,7 @@ def sync_editor() -> None:
         import stage_nextion_800x480_release as stage
         stage.main()
         # Receipts must describe the final rebuilt HMI, not the Editor input.
-        for source, hmi, receipt, work, candidate, local, digest in plans:
+        for source, hmi, receipt, work, working_copy, local, digest in plans:
             record = {"hmi_sha256": _sha(hmi), "nxwright_commit": NXWRIGHT_COMMIT,
                       "import_format": 1}
             receipt.write_text(json.dumps(record, sort_keys=True) + "\n", encoding="utf-8")
