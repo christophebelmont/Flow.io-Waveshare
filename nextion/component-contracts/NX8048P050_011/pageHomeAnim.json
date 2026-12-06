@@ -12,7 +12,7 @@
       }
     },
     "animEclairage": {
-      "signature": "e80dfccaad8419ee20590d408a226876e0eefbb3d4f2225d8e7a95139dd5119c",
+      "signature": "f4b3e36840e086a2f5ec8df6cf33b627c28789856e5fe61cf184f5c1ffbde971",
       "contract": {
         "purpose": "éclairage bit 10",
         "access": "READ_WRITE",
@@ -387,7 +387,7 @@
       }
     },
     "animPACpower": {
-      "signature": "27e594ec1381094033521096cd5871ec73d0556da413e99f250b99f33e96423d",
+      "signature": "f469fbc71b0602505c4bed9ac1293ce2f588eb1ef4142a18f123b192d779dc01",
       "contract": {
         "purpose": "PAC bit 11",
         "access": "READ_WRITE",
@@ -512,7 +512,7 @@
       }
     },
     "animPH": {
-      "signature": "29722896ae239c215ba9969042d4b33f38f9f537c6da45d9feb26254d4cd2a87",
+      "signature": "48a216dedd3d3ec80a6ce5ebe9b01980c4979f296b1b3c548f315e89ff54cea9",
       "contract": {
         "purpose": "pH bit 1",
         "access": "READ_WRITE",
@@ -637,7 +637,7 @@
       }
     },
     "animReglages": {
-      "signature": "dfd2a0f9631f5f1a2c3a529299ebb37fe42e9cb94b15ffbf8bb6a6ce387a7e29",
+      "signature": "ec1fbfdf5bb1d37d6a1f044667d18e9d85a6144b5a31d4e245602183099785a3",
       "contract": {
         "purpose": "Animation locale ou composant natif conservé : animReglages",
         "access": "LOCAL",
@@ -770,7 +770,7 @@
       }
     },
     "animTraitement": {
-      "signature": "5ddec20824283cb7a2bdb111d52220def23318aef3671c7a8d82e73d6838c71f",
+      "signature": "0fc418c7641e74d64281fd25bc17ae41d09fd199610e7372fd7dbc9d513a8585",
       "contract": {
         "purpose": "traitement bit 2",
         "access": "READ_WRITE",
@@ -1036,7 +1036,7 @@
       }
     },
     "tAirTemp": {
-      "signature": "05683b24149b3419aa8176c7af547576a1120e5be7cd09cac2c343333ec62cdb",
+      "signature": "2379fe12b96770e8fd2efcaad013d154c2a4759a12be0b6e68a31cf51298980d",
       "contract": {
         "purpose": "1 décimale",
         "access": "READ",
@@ -1111,7 +1111,7 @@
       }
     },
     "tAnFlow": {
-      "signature": "3a4227974586672bc6c17bc5fc0b62026ef6e74e90036c910c1388c5771df924",
+      "signature": "c819264a4598d493dfabe0db07f55b618b03fcd86246d1235a917e3ed1caf050",
       "contract": {
         "purpose": "débit converti",
         "access": "READ",
@@ -1178,7 +1178,7 @@
       }
     },
     "tAnIdx": {
-      "signature": "660f14fbdefafdcfd0d70e9d6f8bca2aac8b8715b059904a97555f85cc5280f6",
+      "signature": "1059168534fc41aba663950ed5a2c21087791f83cbbfff1c2e4e1155e51661de",
       "contract": {
         "purpose": "index compteur entier litres (9 chiffres)",
         "access": "READ",
@@ -1245,7 +1245,7 @@
       }
     },
     "tAnLight": {
-      "signature": "dfbd99a5168a2aa3a3c507cdc4a32e457bd654374934963b2558004a92c9921f",
+      "signature": "aa0aed6c717d9885f91dc95d14e6d6daa301741174a2b2d7577f7ffc44094b46",
       "contract": {
         "purpose": "éclairage bit 10",
         "access": "READ",
@@ -1379,7 +1379,7 @@
       }
     },
     "tAnORUnit": {
-      "signature": "b4619340ed9d37f5e8a0679515edbeeca025f551dddd93a9124d8dc64020348f",
+      "signature": "88aa47373bb6428b2e9476daf7985b1c446f6d90e1eee2507b66593814860b54",
       "contract": {
         "purpose": "Animation locale ou composant natif conservé : tAnORUnit",
         "access": "LOCAL",
@@ -1387,7 +1387,7 @@
       }
     },
     "tAnPACsp": {
-      "signature": "eed34ee5ec6fc4e3396cf92cf51ddf8c330bd36abbc26fddfb038edaaaf2e83c",
+      "signature": "1f2db23d523daac13bba78f416b6831ad9fd9bca6e9148d8b12c1889256cf83e",
       "contract": {
         "purpose": "consigne entière uniquement",
         "access": "READ",
@@ -1521,7 +1521,7 @@
       }
     },
     "tAnPHUnit": {
-      "signature": "6fce5c084a940f58b8c7637a3b26f417137b75ef529e1d981894fc89f0c3c057",
+      "signature": "a68cb39414601a59755cdb3641dbbb5037084ac7da43428aa896c50e043bec90",
       "contract": {
         "purpose": "Animation locale ou composant natif conservé : tAnPHUnit",
         "access": "LOCAL",
@@ -1529,7 +1529,7 @@
       }
     },
     "tAnPressure": {
-      "signature": "a9f9ca150be3cba5ba633ef02779456e64d2e8e936acafab3aa7d9e5e8490923",
+      "signature": "c3edf84d29a65866b41152de8ac097320b2461d7166b2e8e22196f2d5f0a9adc",
       "contract": {
         "purpose": "PSI × 0.0689475729 si nécessaire",
         "access": "READ",
@@ -1596,7 +1596,7 @@
       }
     },
     "tAnRPM": {
-      "signature": "2a36f498b775901742d1d8e36cb5a4bb2e542be02b8cfda94d466e2c1e6e41f2",
+      "signature": "635ab0be84da2195b8b2f7c108d06a9b0e9433a815364b2c2cb001d12b468c93",
       "contract": {
         "purpose": "entier",
         "access": "READ",
@@ -1746,7 +1746,7 @@
       }
     },
     "tDate": {
-      "signature": "6880bab2aa78df8da45d45b44146b9aef6090913ab03dc082e99c0c2317de74b",
+      "signature": "0b862d9ade3ca04a81c6fe3517048825285e25a12543fa17e0d30e6bfec7c3a0",
       "contract": {
         "purpose": "mois français depuis Flow.io, jour/année RTC",
         "access": "READ",
@@ -1947,7 +1947,7 @@
       }
     },
     "tTime": {
-      "signature": "44bbc620051f558d59759e86d3ca4e4c71e7e024c66f0e1bc23d244f6147d26a",
+      "signature": "b5132d9b9d005cab5a3f59d42e70cd19526c1030409a7823e682b8bad06dec55",
       "contract": {
         "purpose": "Animation locale ou composant natif conservé : tTime",
         "access": "LOCAL",
@@ -2022,7 +2022,7 @@
       }
     },
     "tWifiState": {
-      "signature": "3ba9b7a839eebc4e4c7ce62b6779ac0b5a0ed15cd3b77e3c8d178bfeefdf8bed",
+      "signature": "0f1fbae7942549be2a96bcdfb94d1e9998c0a09b0d2e907fcc74bf5fe6dcb8b1",
       "contract": {
         "purpose": "RSSI bits 16–18",
         "access": "READ",
@@ -2097,7 +2097,7 @@
       }
     },
     "tmAnimDose": {
-      "signature": "91ca4e1e392123dd92ad2cbee0e0f79fff63bfca55c995b43a267e9bcedbd4e2",
+      "signature": "bed30c64e4b1f464834317b06dd6ff7457b9657660d2ce2ab18b702ad53904a3",
       "contract": {
         "purpose": "Animation locale ou composant natif conservé : tmAnimDose",
         "access": "LOCAL",
@@ -2105,7 +2105,7 @@
       }
     },
     "tmAnimFan": {
-      "signature": "495da33b5d60e353b1dbef1e03dfb51738950de5222c7d92be82c8b51439c949",
+      "signature": "261873ed2a57d4b0a342d73d23faf71fe0493500e850fa0503cfa7a365d70f55",
       "contract": {
         "purpose": "Animation locale ou composant natif conservé : tmAnimFan",
         "access": "LOCAL",
@@ -2113,7 +2113,7 @@
       }
     },
     "tmPropeller": {
-      "signature": "c8313dbfd8775bed4d71fafc82af0819f13961f664343736c6d228267014c2e7",
+      "signature": "e2a6ba142deb75af534955e1a2f7640d43f7cbc5b2204b0452d9508ac51749ba",
       "contract": {
         "purpose": "Animation locale ou composant natif conservé : tmPropeller",
         "access": "LOCAL",
@@ -2188,7 +2188,7 @@
       }
     },
     "vaActFrameAn": {
-      "signature": "0e867c74d516c09a8d7c9ed004495bdb291d4381b65faa3b485df10117c01018",
+      "signature": "9a04d575d586d223241f7bf53eec5426e80b48de4aedb6219c6ed562918cbe6b",
       "contract": {
         "purpose": "Animation locale ou composant natif conservé : vaActFrameAn",
         "access": "LOCAL",
@@ -2196,7 +2196,7 @@
       }
     },
     "vaAnAlarmPrev": {
-      "signature": "ddd8bbb63c41056ef7da4b23b008cbb2634b20d178f603e976da3629188a71ed",
+      "signature": "eac62874b56e02667e22368af6d90d34778384925654adb72078a8ea1e920202",
       "contract": {
         "purpose": "Animation locale ou composant natif conservé : vaAnAlarmPrev",
         "access": "LOCAL",
@@ -2204,7 +2204,7 @@
       }
     },
     "vaAnLightPrev": {
-      "signature": "51b00bdafd06f8d5ab82934bfb41bcb49875f7ea2bb2771f9fa9114bfe644846",
+      "signature": "1bfc4e2c180c840cada40aa2901c81e5a59813cc4c66c35aa7c6059921902624",
       "contract": {
         "purpose": "Animation locale ou composant natif conservé : vaAnLightPrev",
         "access": "LOCAL",
@@ -2236,7 +2236,7 @@
       }
     },
     "vaDoseFrmAn": {
-      "signature": "a6eb28dcc3eb07b96e956ebd467ea4b44a9b4374cc661e85afb02b55d931521f",
+      "signature": "d131fdc420e523ef5bfeaae37176a427f1f4b2e67efbd118bef76cc02c77b4f3",
       "contract": {
         "purpose": "Animation locale ou composant natif conservé : vaDoseFrmAn",
         "access": "LOCAL",
@@ -2244,7 +2244,7 @@
       }
     },
     "vaFanFrmAn": {
-      "signature": "54359236a938ca6de3e87a1450032f38b48b6bd73f87eb0bed15d988babd96fd",
+      "signature": "d4ffdfd180dc068572b3382dd9a10051b7fb3c86f64efa1e35a80f16e40df5df",
       "contract": {
         "purpose": "Animation locale ou composant natif conservé : vaFanFrmAn",
         "access": "LOCAL",
@@ -2319,7 +2319,7 @@
       }
     },
     "vaValvePrev": {
-      "signature": "8f9c63595c5b16c43c14e32b22b4115cdb95371c3b490c5f6b8c41c959ef14ad",
+      "signature": "4f3c8f20d34a8efa604134fc43766a637e8bb5f42a77b555422bd644aecd7c13",
       "contract": {
         "purpose": "Animation locale ou composant natif conservé : vaValvePrev",
         "access": "LOCAL",
@@ -2394,7 +2394,7 @@
       }
     },
     "vaPrFrac": {
-      "signature": "e51731585eeb02242bc37a475647ae8ea0d6f48c795da8cf73f698d2e708d62f",
+      "signature": "a75ca09e4c6301117934ac5f85b2209300b82bc38fad0af1c8894bb6c92c9641",
       "contract": {
         "purpose": "Variable locale temporaire, extraction partie entière/fraction de pression et débit",
         "access": "LOCAL",
@@ -2402,7 +2402,7 @@
       }
     },
     "vaPrInt": {
-      "signature": "041a876d6e107b3086585b40f50073215d5a06b15e9f349c21b75a24f5a4da8d",
+      "signature": "65de551dfcb3d6dce3235c60d1dbeb8c1de591f456f4e9504b5f4b154497e8e8",
       "contract": {
         "purpose": "Variable locale temporaire, extraction partie entière/fraction de pression et débit",
         "access": "LOCAL",
