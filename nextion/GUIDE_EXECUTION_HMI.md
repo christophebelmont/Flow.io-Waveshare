@@ -11,6 +11,15 @@ son corps et les dépendances nécessaires ; élargir si le diagnostic l'exige.
 Ne pas relire les portions inchangées déjà connues. Cette règle limite les
 lectures de l'IA, jamais l'exécution des scripts ni les contrôles obligatoires.
 
+**Échanges et audits** : enchaîner les phases existantes sans récapitulatifs
+redondants ; communiquer les décisions nécessaires, anomalies, blocages et le
+résultat final. Conserver les validations utilisateur requises et les preuves.
+Pour un audit, réutiliser les conclusions vérifiées et leur référence Git ;
+comparer cette référence à la tête actuelle et examiner les changements et
+leurs dépendances. Élargir si la référence manque, si les preuves sont périmées
+ou si un impact transversal est possible. Ne pas répéter les audits inchangés.
+Cette économie de lecture ne dispense d'aucun contrôle de fabrication.
+
 1. **Préparer** : demander le HMI puis la page uniquement si inconnus.
    `H prepare --model M --page P` ; maître natif actif et extraction vérifiés.
 2. **Fond** : `H wallpaper --model M` ; présenter le PNG exact, attendre son
