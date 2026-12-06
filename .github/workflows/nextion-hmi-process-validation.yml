@@ -240,7 +240,8 @@ jobs:
                           if before.get(key) != after.get(key):
                               print("Native roundtrip difference:", key, repr(before.get(key)), "->", repr(after.get(key)))
                   raise
-              hmi.verify_tft(stage, hmi._sha(stage / hmi._asset_name(model, "HMI")))
+              assert (stage / name).is_file()
+              hmi.verify_tft(stage, hmi._sha(stage / name))
               print("New HMI native design, uncertainty gate and TFT fabrication: OK")
           PY
           git diff --exit-code -- nextion/releases binary

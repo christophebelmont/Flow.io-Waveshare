@@ -615,7 +615,7 @@ def prepare_design(model, *, hmi=None, nx=None):
             rotation = 90 if model == SMALL else 0
             run(nx, "new", work, "--screen", screen, "--rotation", rotation,
                 "--encoding", "iso-8859-15", "--language", "nextion",
-                "--name", Path(_asset_name(model, "HMI")).stem)
+                "--name", Path(origin["hmi"]).stem)
             if page != "page0":
                 run(nx, "rename", work, "page", "page0", page)
             expected_pages = [page]
@@ -1157,7 +1157,7 @@ def fabricate(model, *, hmi=None, source=None):
         shutil.copy2(registry, stage / "component-contracts.json")
     from functools import partial
     invoke = partial(run, log_file=stage / "fabrication.log")
-    candidate = stage / _asset_name(model, "HMI")
+    candidate = stage / origin["hmi"]
     recovered = stage / "extracted"
     invoke(nx, "build", source, candidate)
     _extract(nx, candidate, recovered, runner=invoke)
@@ -1178,7 +1178,7 @@ def fabricate(model, *, hmi=None, source=None):
                     runner=invoke, firmware_sources=firmware_sources)
     artifacts = [candidate, *sorted(stage.glob("*.tft")), *sorted((stage / "previews").glob("*.png"))]
     report = {"status": "GRAPHIC_APPROVAL_REQUIRED", "model": model,
-              "page": origin["page"], "base_master_sha256": origin.get("hmi_sha256"), "wallpaper_sha256": receipt["wallpaper_sha256"],
+              "page": origin["page"], "hmi": origin["hmi"], "version": origin.get("version", VERSION), "base_master_sha256": origin.get("hmi_sha256"), "wallpaper_sha256": receipt["wallpaper_sha256"],
               "design_review_sha256": _sha(receipt_path),
               "extracted_files": source_fingerprints(recovered),
               "artifacts": {p.relative_to(stage).as_posix(): {"sha256": _sha(p),
@@ -1200,7 +1200,7 @@ def runtime_evidence(stage):
     stage = Path(stage)
     fabrication = stage / "fabrication.json"
     receipt = json.loads(fabrication.read_text(encoding="utf-8"))
-    master = stage / _asset_name(receipt["model"], "HMI")
+    master = stage / receipt.get("hmi", _asset_name(receipt["model"], "HMI"))
     if (_sha(master) != receipt["artifacts"][master.name]["sha256"]
             or receipt["extracted_files"] != source_fingerprints(stage / "extracted")):
         raise ValueError("Fabrication modifiée")
@@ -1253,7 +1253,7 @@ def runtime_stage(stage, scenario):
     receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
     if receipt["extracted_files"] != source_fingerprints(stage / "extracted"):
         raise RuntimeError("Extraction de fabrication modifiée")
-    master = stage / _asset_name(receipt["model"], "HMI")
+    master = stage / receipt.get("hmi", _asset_name(receipt["model"], "HMI"))
     if _sha(master) != receipt["artifacts"][master.name]["sha256"]:
         raise RuntimeError("HMI de fabrication modifié")
     nx = Path(shutil.which("nxwright") or legacy.nxwright_path()).resolve()
@@ -1319,7 +1319,7 @@ def automatic_approval(stage, visual_review, *, write=True):
     stage = Path(stage)
     receipt_path = stage / "fabrication.json"
     receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
-    master = _asset_name(receipt["model"], "HMI")
+    master = receipt.get("hmi", _asset_name(receipt["model"], "HMI"))
     evidence = runtime_evidence(stage)
     visual = json.loads(Path(visual_review).read_text(encoding="utf-8"))
     expected = {"fabrication_sha256": _sha(receipt_path),
@@ -1393,7 +1393,7 @@ def complete_update(model, scenario, destination, *, hmi=None, source=None, stag
     timings["runtime_s"] = round(time.monotonic() - tick, 3)
     receipt = json.loads((stage / "fabrication.json").read_text())
     report = dict(status="VISUAL_REVIEW_REQUIRED", stage=str(stage), model=model,
-                  page=receipt["page"], version=VERSION, wallpaper_sha256=receipt["wallpaper_sha256"],
+                  page=receipt["page"], version=receipt.get("version", VERSION), wallpaper_sha256=receipt["wallpaper_sha256"],
                   artifacts=receipt["artifacts"], durations=timings,
                   firmware=firmware_impact(base) if base else {"flowio": "À VÉRIFIER",
                       "remotedisplay": "À VÉRIFIER", "reason": "Base installée non fournie"},
@@ -1416,7 +1416,7 @@ def complete_update(model, scenario, destination, *, hmi=None, source=None, stag
         return report
     tick = time.monotonic()
     approval = automatic_approval(stage, visual_review)
-    verify_tft(stage, receipt["artifacts"][_asset_name(model, "HMI")]["sha256"])
+    verify_tft(stage, receipt["artifacts"][receipt.get("hmi", _asset_name(model, "HMI"))]["sha256"])
     timings["approval_and_tft_s"] = round(time.monotonic() - tick, 3)
     tick = time.monotonic()
     destination = Path(destination).resolve()
@@ -1470,7 +1470,7 @@ def verify_tft(stage, approved_sha):
     model = receipt["model"]
     if receipt["status"] != "GRAPHIC_APPROVAL_REQUIRED" or model not in MODEL_SET:
         raise ValueError("Reçu de fabrication invalide")
-    master = _asset_name(model, "HMI")
+    master = receipt.get("hmi", _asset_name(model, "HMI"))
     models = (SMALL,) if model == SMALL else ALL_TFT[1:]
     expected = {master, *(_asset_name(m, "tft") for m in models),
                 f"previews/{model}-{receipt['page']}.png"}
