@@ -19,10 +19,10 @@ class AuthorityTests(unittest.TestCase):
             design = dest / "design"
             baseline.mkdir()
             design.mkdir()
-            (baseline / "app.toml").write_text("old")
-            (design / "app.toml").write_text("new")
+            (baseline / "app.toml").write_text("value = 1")
+            (design / "app.toml").write_text("value = 2")
             contract = dict(request="Change app", baseline=hmi.source_fingerprints(baseline),
-                            requirements=[dict(description="Change app", files=hmi.source_fingerprints(design))])
+                            requirements=[dict(description="Change app", files=hmi.source_fingerprints(design), checks=[dict(file="app.toml", path=["value"], equals=2)])])
             (dest / "request-contract.json").write_text(json.dumps(contract))
             self.assertTrue(hmi.verify_request_contract(dest, design, {}))
             (design / "unexpected.txt").write_text("unexpected")

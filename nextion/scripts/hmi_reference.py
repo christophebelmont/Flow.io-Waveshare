@@ -855,7 +855,25 @@ def verify_request_contract(dest, source, review):
         raise ValueError("Référence du contrat modifiée")
     changed = {name for name in set(baseline) | set(actual) if baseline.get(name) != actual.get(name)}
     allowed = set()
+    subjective = []
+    import tomllib
     for requirement in requirements:
+        checks = requirement.get("checks", [])
+        if not isinstance(checks, list):
+            raise ValueError("Contrôles invalides")
+        if not checks:
+            subjective.append(requirement.get("description"))
+        for check in checks:
+            name = check["file"]
+            if name not in requirement.get("files", {}) or not name.endswith(".toml"):
+                raise ValueError("Contrôle natif hors périmètre")
+            value = tomllib.loads((Path(source) / name).read_text(encoding="utf-8"))
+            for key in check["path"]:
+                value = value[key]
+            if value != check["equals"]:
+                raise ValueError(f"Propriété non conforme : {name} {check['path']}")
+        if requirement.get("subjective") is True and checks:
+            subjective.append(requirement.get("description"))
         if not isinstance(requirement.get("description"), str) or not requirement["description"].strip():
             raise ValueError("Exigence sans description")
         expected = requirement.get("files")
@@ -867,6 +885,10 @@ def verify_request_contract(dest, source, review):
             allowed.add(name)
     if changed != allowed:
         raise ValueError(f"Modifications hors contrat : {sorted(changed - allowed)}")
+    if subjective:
+        declaration = review.get("request_conformity", {})
+        if not all(issue in declaration.get("uncertainties", []) for issue in subjective):
+            raise ValueError("Validation utilisateur requise pour : " + "; ".join(subjective))
     return _sha(contract_path)
 
 
