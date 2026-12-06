@@ -178,6 +178,42 @@ jobs:
           PY
           git diff --exit-code -- nextion/releases binary
 
+      - name: Simulate native new HMI creation and request validation
+        run: |
+          PYTHONPATH=nextion/scripts python - <<'PY'
+          import json, shutil
+          from pathlib import Path
+          from unittest.mock import patch
+          from PIL import Image
+          import hmi_reference as hmi
+          root = Path(".pio/new-hmi-simulation")
+          root.mkdir(parents=True)
+          model = hmi.SMALL
+          name = "TestOnly.HMI"
+          with patch.object(hmi, "EDIT_ROOT", root):
+              with patch("builtins.input", return_value="7.0.0"):
+                  hmi.prepare_creation(model, name, "testHome")
+              dest = root / "new" / name
+              png = dest / "test.png"
+              Image.new("RGB", (480, 320), "navy").save(png)
+              hmi.prepare_wallpaper(model, hmi=name, png=png, approved_sha=hmi._sha(png))
+              checks = [dict(file="app.toml", path=["pages"], equals=["testHome"])]
+              hmi.lock_request_plan(dest, dict(request="CI new HMI", requirements=["Home"], checks=checks))
+              design = hmi.prepare_design(model, hmi=name, nx=shutil.which("nxwright"))
+              contract = dict(request="CI new HMI", baseline=hmi.request_baseline(dest),
+                  plan_sha256=hmi._sha(dest / "request-plan.json"),
+                  requirements=[dict(description="Home", files=hmi.source_fingerprints(design), checks=checks)])
+              (dest / "request-contract.json").write_text(json.dumps(contract))
+              try:
+                  hmi.verify_request_contract(dest, design, {})
+              except ValueError as exc:
+                  assert str(exc).startswith("Validation utilisateur requise pour : "), str(exc)
+              else:
+                  raise AssertionError("New native resources require explicit approval")
+              print("New HMI native design and uncertainty gate: OK")
+          PY
+          git diff --exit-code -- nextion/releases binary
+
       - name: Retain detailed diagnostics
         if: always()
         uses: actions/upload-artifact@v5
