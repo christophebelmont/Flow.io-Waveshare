@@ -1,7 +1,7 @@
 {
   "page": "pageHomeAnim",
   "model": "NX8048P050_011",
-  "wallpaper_sha256": "8f1c7ac368eb7e6dd8dfa0878cd5978f9ed033f21b5c3ff81ba205f09f92038b",
+  "wallpaper_sha256": "7357abe025572563efe36746b835ca51408cca0cd23830fad462d7e9c104e567",
   "reviewed_components": [
     "animAlertes",
     "animEclairage",
@@ -78,7 +78,6 @@
     "registered_pictures": 27,
     "added_pictures": 0,
     "replaced_pictures": [
-      "picture-0022",
       "picture-0025"
     ],
     "new_duplicate_pngs": 0,
@@ -114,8 +113,8 @@
     "pages/pageHelp.page.toml": "f5265f7b13cffe393a3df578fb863c40bc77b19d084a1df6cd03c3bf0169a52a",
     "pages/pageHome.nx": "e652f1fb9f1e10de7314c73c37710fa7733b368dc4d1b291c6433a93142e380f",
     "pages/pageHome.page.toml": "454d3cb19389a5cd3b492f9192efa93a1ae8250c3d70ba25b1cf3907a4ab9567",
-    "pages/pageHomeAnim.nx": "535268e4afe4f11e9e54936f6a2b4f85810e2c088fd3d21ce2ee93bf6a2b6e2f",
-    "pages/pageHomeAnim.page.toml": "d406ff94ad8e29ecc091cb21aa371e6a4146874e74394a3cc623e239a213efc9",
+    "pages/pageHomeAnim.nx": "5bffd154a249262b20ec6403358abd2dfd9c70d608a9da740bedb1d3b7313c11",
+    "pages/pageHomeAnim.page.toml": "81f465b5e8cce8f3bdb339235d6c0ee6c0ebc657cba72825533e6553f3db43c8",
     "pages/pageKeyBoard.nx": "33622b7263a6734fcf8647fe2b0d37713011c5bbc5625591a98f2aba14b72be7",
     "pages/pageKeyBoard.page.toml": "b008b70c62c6ea284eeeb970dbd914e0182b22bd791fc9268843b9b931f9a8e9",
     "pages/pageKeyPad.nx": "5bdd9c5cac5a5b3999f3c7755e999dede66a44e84c227df5f62243a228f2ce79",
@@ -147,19 +146,19 @@
     "pictures/picture-0022.png": "0387ce0055f9740bc2cf11cd9a86b819c10fa5b69e565c9db4c24919956d76a1",
     "pictures/picture-0023.png": "e649efe8c40eef18fd5d40bab375204b1ff9574c9fd1b060a4dc7463e40088df",
     "pictures/picture-0024.png": "e649efe8c40eef18fd5d40bab375204b1ff9574c9fd1b060a4dc7463e40088df",
-    "pictures/picture-0025.png": "8f1c7ac368eb7e6dd8dfa0878cd5978f9ed033f21b5c3ff81ba205f09f92038b",
+    "pictures/picture-0025.png": "7357abe025572563efe36746b835ca51408cca0cd23830fad462d7e9c104e567",
     "pictures/picture-0026.png": "e649efe8c40eef18fd5d40bab375204b1ff9574c9fd1b060a4dc7463e40088df",
     "program.nx": "81e97cbac2ba7b43b611da23944d486ed3f256c3eb6ff4622db8265fd4fdfc75"
   },
-  "contract_registry_sha256": "2b669a452dce92ade532821b4f60c3fb8b60917666a4f44a74bcb87fa55a7747",
-  "contract_registry_base_sha256": "c9844fed03d7c1cec426929282b6913e62b6aeeb68d403a79fb11e584123eea4",
-  "request_contract_sha256": "a2cb85e53f1d06348f1b5d1592de08e77106113b0ceeb5138388daf6fce770fa",
+  "contract_registry_sha256": "94ca64179870af5d9fa6dc904adad070809204cd48dda7202e65671ed9df853f",
+  "contract_registry_base_sha256": "2b669a452dce92ade532821b4f60c3fb8b60917666a4f44a74bcb87fa55a7747",
+  "request_contract_sha256": "58f0c99de2adfe37124ef79a16842104920416080aebd0df367f9009e2b8c515",
   "request_conformity": {
-    "evidence_sha256": "e9066984cb14b28b6340e40a7fca17061253e5b221c5d9a5ae7a8bd276e98402",
+    "evidence_sha256": "8057ce38d7ea1c3937c43b097065cdfd2949076def2f030afebc2424611eb725",
     "owner_decision": {
       "approved": true,
-      "evidence_sha256": "e9066984cb14b28b6340e40a7fca17061253e5b221c5d9a5ae7a8bd276e98402",
-      "decision": "Utilisateur : « ok go » après présentation du comparatif avant/après et de la proposition plein écran correspondant au décalage de 13 px validé. Les sources appliquent exactement ce décalage."
+      "evidence_sha256": "8057ce38d7ea1c3937c43b097065cdfd2949076def2f030afebc2424611eb725",
+      "decision": "Utilisateur : « pied validé, reprend » pour le fond exact; « les valeur pH et ORP ... trop haut » (centrage mesuré Y=149), puis « le % dans les bidons, affiche en blanc avec une grosse ombre noir, possible ? ». Sources limitées à ces changements. Rendu exact à soumettre après simulation."
     }
   }
 }

@@ -494,17 +494,27 @@ on bUpdateGauge.down:
   {
     tAnPHLevel.txt+="%"
   }
-  xpic 137,329,51,24,137,329,@pic(picture-0025)
-  xstr 138,330,50,23,@font(SegoeUI_16),0,0,1,1,3,tAnPHLevel.txt
-  xstr 137,329,50,23,@font(SegoeUI_16),65535,0,1,1,3,tAnPHLevel.txt
+  xpic 136,328,53,26,136,328,@pic(picture-0025)
+  xstr 136,329,50,23,@font(Montserrat_20),0,0,1,1,3,tAnPHLevel.txt
+  xstr 137,328,50,23,@font(Montserrat_20),0,0,1,1,3,tAnPHLevel.txt
+  xstr 138,329,50,23,@font(Montserrat_20),0,0,1,1,3,tAnPHLevel.txt
+  xstr 137,331,50,23,@font(Montserrat_20),0,0,1,1,3,tAnPHLevel.txt
+  xstr 139,331,50,23,@font(Montserrat_20),0,0,1,1,3,tAnPHLevel.txt
+  xstr 138,330,50,23,@font(Montserrat_20),0,0,1,1,3,tAnPHLevel.txt
+  xstr 137,329,50,23,@font(Montserrat_20),65535,0,1,1,3,tAnPHLevel.txt
   tAnORLevel.txt=globals.vaAnORpc.txt
   if(tAnORLevel.txt!="--")
   {
     tAnORLevel.txt+="%"
   }
-  xpic 217,329,51,24,217,329,@pic(picture-0025)
-  xstr 218,330,50,23,@font(SegoeUI_16),0,0,1,1,3,tAnORLevel.txt
-  xstr 217,329,50,23,@font(SegoeUI_16),65535,0,1,1,3,tAnORLevel.txt
+  xpic 216,328,53,26,216,328,@pic(picture-0025)
+  xstr 216,329,50,23,@font(Montserrat_20),0,0,1,1,3,tAnORLevel.txt
+  xstr 217,328,50,23,@font(Montserrat_20),0,0,1,1,3,tAnORLevel.txt
+  xstr 218,329,50,23,@font(Montserrat_20),0,0,1,1,3,tAnORLevel.txt
+  xstr 217,331,50,23,@font(Montserrat_20),0,0,1,1,3,tAnORLevel.txt
+  xstr 219,331,50,23,@font(Montserrat_20),0,0,1,1,3,tAnORLevel.txt
+  xstr 218,330,50,23,@font(Montserrat_20),0,0,1,1,3,tAnORLevel.txt
+  xstr 217,329,50,23,@font(Montserrat_20),65535,0,1,1,3,tAnORLevel.txt
   tAnRPM.txt=globals.vaAnRPM.txt
   if(tAnRPM.txt!="--")
   {
