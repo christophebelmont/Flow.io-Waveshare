@@ -27,7 +27,7 @@ Depuis la racine, utiliser le Python NXWright vérifié et
 5. **Vérifier et préparer** : `H resume --model M --stage T --approval R
    --destination D --base B` ; aucune nouvelle validation utilisateur si le
    fond est déjà approuvé et si toutes les preuves sont valides.
-6. **Publier** : `H publish-candidate --stage T --destination D --branch BR`
+6. **Publier** : `H publish-update --stage T --destination D --branch BR`
    si Git natif authentifié, sinon adaptateur connecteur ci-dessous.
    Synchroniser et générer le manifeste ; annoncer séparément l'impact FlowIO,
    RemoteDisplay et le test matériel restant. Pas de flash implicite.
@@ -38,8 +38,8 @@ vérifié et vérifie le cache de simulation. Si cache incomplet, reconstruire.
 `--detail` sur status donne le rapport complet si nécessaire.
 
 **Connecteur GitHub** : utiliser la fonction
-`publishCandidateConnector(tools, {root, python, stage, destination, branch, repository})`
-de `nextion/scripts/publish_candidate_connector.js` dans l'hôte d'outils
+`publishUpdateConnector(tools, {root, python, stage, destination, branch, repository})`
+de `nextion/scripts/publish_update_connector.js` dans l'hôte d'outils
 authentifié. Charger uniquement cette fonction versionnée et vérifiée,
 puis l'appeler ; elle lit et vérifie le plan via les scripts, traite les blobs
 sans les afficher, conserve un journal par colis, confirme le commit distant.

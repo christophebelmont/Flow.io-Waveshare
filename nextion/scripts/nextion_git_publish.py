@@ -324,7 +324,7 @@ def publish(root: Path, version: str = "7.0.0") -> str | None:
 
     # Never force-add generated HTTP copies or their manifest.
     _git(root, "add", "-A", "--", *paths)
-    changed = _git(root, "diff", "--cached", "--name-only", "--", *paths)
+    changed = _git(root, "diff", "--cached", "--no-renames", "--name-only", "--", *paths)
     if changed:
         # --only excludes any unrelated changes that a developer staged
         # before compiling (firmware C++, other binaries, local config, etc).
@@ -473,7 +473,7 @@ def prepare_release(stages, base_manifest, destination):
     return destination
 
 
-def differential_transfer(root, destination, files, base_commit):
+def differential_transfer(root, destination, files, base_commit, *, replace_dirs=()):
     """Only blobs reachable from the base tree may be reused without an upload.
 
     Group copies once and distinguish unchanged paths from new tree entries.
@@ -494,6 +494,9 @@ def differential_transfer(root, destination, files, base_commit):
             unchanged.append(name)
         else:
             changes[name] = blob
+    for name in base_blobs:
+        if any(name.startswith(prefix.rstrip("/") + "/") for prefix in replace_dirs) and name not in files:
+            changes[name] = None
     upload = {blob: names for blob, names in blobs.items() if blob not in known}
     reused = {blob: names for blob, names in blobs.items() if blob in known}
     return blobs, dict(upload_blobs=upload, reused_blobs=reused, tree_changes=changes,
@@ -502,31 +505,31 @@ def differential_transfer(root, destination, files, base_commit):
                        reused_bytes=sum((destination / names[0]).stat().st_size for names in reused.values()))
 
 
-def verify_candidate_package(root, stage, destination, approval_path):
+def verify_update_package(root, stage, destination, approval_path):
     """Resume an isolated package only if its exact inputs and base are intact."""
     from hmi_build_cache import inventory
-    from nextion_tft_selection import CANDIDATE_DIR, SMALL_CANDIDATE_DIR
-    from hmi_reference import SMALL
+    from hmi_reference import VERSION, _asset_name
     stage, destination = Path(stage), Path(destination)
     plan_path = destination.parent / (destination.name + ".publication-plan.json")
     plan = json.loads(plan_path.read_text())
     receipt = json.loads((stage / "fabrication.json").read_text())
-    marker = root / (SMALL_CANDIDATE_DIR if receipt["model"] == SMALL else CANDIDATE_DIR) / "ACTIVE.json"
-    if (plan["status"] != "CANDIDATE_PACKAGE_READY_NOT_PUBLISHED"
+    master = root / "nextion/releases" / VERSION / _asset_name(receipt["model"], "HMI")
+    replace_dirs = update_replace_dirs(root, receipt)
+    if (plan["status"] != "UPDATE_PACKAGE_READY_NOT_PUBLISHED"
             or plan["base_commit"] != _git(root, "rev-parse", "HEAD")
             or plan["fabrication_sha256"] != _sha(stage / "fabrication.json")
             or plan["approval_sha256"] != _sha(approval_path)
-            or plan["base_active_sha256"] != _sha(marker)
+            or plan["base_master_sha256"] != _sha(master) or plan["replace_dirs"] != replace_dirs
             or plan["base_manifest_sha256"] != _sha(root / "nextion/ota-published-manifest.json")
             or plan["files"] != inventory(destination, sorted(p for p in destination.rglob("*") if p.is_file()))):
         raise PublicationError("Colis ou base modifiés : préparer un nouveau dossier isolé")
-    blobs, transfer = differential_transfer(root, destination, plan["files"], plan["base_commit"])
+    blobs, transfer = differential_transfer(root, destination, plan["files"], plan["base_commit"], replace_dirs=replace_dirs)
     if (blobs, transfer) != (plan["git_blobs"], plan["transfer"]):
         raise PublicationError("Plan Git modifié")
     return plan
 
 
-def confirm_candidate_publication(root, destination, branch, commit):
+def confirm_update_publication(root, destination, branch, commit):
     """Confirm the exact package on a fetched remote commit, not just a local claim."""
     from hmi_build_cache import inventory
     destination = Path(destination)
@@ -545,9 +548,9 @@ def confirm_candidate_publication(root, destination, branch, commit):
         expected = _git(root, "hash-object", str(destination / name))
         if _git(root, "rev-parse", f"{commit}:{name}") != expected:
             raise PublicationError(f"Fichier distant différent : {name}")
-    if set(_git(root, "diff", "--name-only", plan["base_commit"], commit).splitlines()) != set(plan["transfer"]["tree_changes"]):
+    if set(_git(root, "diff", "--no-renames", "--name-only", plan["base_commit"], commit).splitlines()) != set(plan["transfer"]["tree_changes"]):
         raise PublicationError("Le commit ne correspond pas exactement au colis")
-    return dict(status="CANDIDATE_PUBLICATION_CONFIRMED", commit=commit, branch=branch)
+    return dict(status="UPDATE_PUBLICATION_CONFIRMED", commit=commit, branch=branch)
 
 
 def verified_publication_plan(root, stage, destination):
@@ -564,9 +567,9 @@ def verified_publication_plan(root, stage, destination):
         write_json(visual, saved["visual_review"])
         if automatic_approval(stage, visual, write=False) != saved:
             raise PublicationError("Approbation enregistrée incohérente")
-    return verify_candidate_package(root, stage, destination, approval)
+    return verify_update_package(root, stage, destination, approval)
 
-def expected_candidate_tree(root, destination, plan):
+def expected_update_tree(root, destination, plan):
     """Compute exact tree before remote mutation using an isolated Git index."""
     import tempfile
     with tempfile.TemporaryDirectory() as temp:
@@ -581,6 +584,9 @@ def expected_candidate_tree(root, destination, plan):
             path = Path(name)
             if path.is_absolute() or ".." in path.parts or path.parts[0] != "nextion" or any(c in name for c in "\t\n\r"):
                 raise PublicationError("Chemin Git hors périmètre")
+            if expected is None:
+                entries.append("0 " + "0" * 40 + f"\t{name}\n")
+                continue
             if git("hash-object", "-w", "--", str(Path(destination) / path)) != expected:
                 raise PublicationError(f"Blob modifié : {name}")
             entries.append(f"100644 {expected}\t{name}\n")
@@ -588,7 +594,7 @@ def expected_candidate_tree(root, destination, plan):
         return git("write-tree")
 
 
-def publish_candidate(root, stage, destination, branch):
+def publish_update(root, stage, destination, branch):
     """Publish a previously verified package with native Git, never force-push."""
     import shutil
     import tempfile
@@ -601,7 +607,7 @@ def publish_candidate(root, stage, destination, branch):
     if len(urls) != 1 or not _github_origin(urls[0]):
         raise PublicationError("Remote GitHub non autorisé")
     plan = verified_publication_plan(root, stage, destination)
-    expected_tree = expected_candidate_tree(root, destination, plan)
+    expected_tree = expected_update_tree(root, destination, plan)
     ref = "refs/heads/" + branch
     if _git(root, "ls-remote", "--exit-code", "origin", ref).split() != [plan["base_commit"], ref]:
         raise PublicationError("Base distante modifiée ; régénérer le colis")
@@ -610,7 +616,7 @@ def publish_candidate(root, stage, destination, branch):
     _git(root, "push", "--dry-run", "origin", plan["base_commit"] + ":" + ref)
     parent = root / ".pio"
     parent.mkdir(exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="candidate-publish-", dir=parent) as temp:
+    with tempfile.TemporaryDirectory(prefix="update-publish-", dir=parent) as temp:
         work = Path(temp) / "worktree"
         _git(root, "worktree", "add", "--detach", str(work), plan["base_commit"])
         try:
@@ -619,27 +625,36 @@ def publish_candidate(root, stage, destination, branch):
                 raise PublicationError("Périmètre de publication invalide")
             for name in paths:
                 target = work / name
-                target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(destination / name, target)
-            _git(work, "add", "--", *paths)
-            if set(_git(work, "diff", "--cached", "--name-only").splitlines()) != set(paths):
+                if plan["transfer"]["tree_changes"][name] is None:
+                    target.unlink()
+                else:
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(destination / name, target)
+            _git(work, "add", "-A", "--", *paths)
+            if set(_git(work, "diff", "--cached", "--no-renames", "--name-only").splitlines()) != set(paths):
                 raise PublicationError("Index Git différent du plan")
             for name, expected in plan["transfer"]["tree_changes"].items():
-                if _git(work, "rev-parse", ":" + name) != expected:
+                if expected is not None and _git(work, "rev-parse", ":" + name) != expected:
                     raise PublicationError(f"Blob indexé différent : {name}")
             if _git(work, "write-tree") != expected_tree:
                 raise PublicationError("Arbre Git inattendu")
-            _git(work, "commit", "-m", "build(nextion): publish approved native HMI candidate")
+            _git(work, "commit", "-m", "build(nextion): publish approved native HMI update")
             commit = _git(work, "rev-parse", "HEAD")
             if _git(root, "ls-remote", "--exit-code", "origin", ref).split() != [plan["base_commit"], ref]:
                 raise PublicationError("Base distante modifiée ; régénérer le colis")
             _git(work, "push", "origin", commit + ":" + ref)
-            return confirm_candidate_publication(root, destination, branch, commit)
+            return confirm_update_publication(root, destination, branch, commit)
         finally:
             _git(root, "worktree", "remove", "--force", str(work))
 
 
-def prepare_candidate(root, stage, destination, approval_path):
+def update_replace_dirs(root, receipt):
+    source = tracking.source_path(root, receipt["model"]).relative_to(root)
+    proof = Path("nextion/releases") / tracking.VERSION / "validation" / receipt["model"] / receipt["page"]
+    return [source.as_posix(), proof.as_posix()]
+
+
+def prepare_update(root, stage, destination, approval_path):
     """Prepare a targeted OTA package for the authenticated Git transport.
 
     No remote mutation and no change to the working tree. The owner approval
@@ -648,8 +663,7 @@ def prepare_candidate(root, stage, destination, approval_path):
     import shutil
     from datetime import datetime, timezone
     from hmi_reference import VERSION, _asset_name
-    from nextion_tft_selection import (CANDIDATE_DIR, SMALL_CANDIDATE_DIR,
-        active_candidate_sources, active_small_candidate_source)
+    from nextion_tft_selection import validate_tft
     root, stage, destination = (Path(p).resolve() for p in (root, stage, destination))
     if destination.exists():
         raise PublicationError("Le dossier de publication doit être neuf")
@@ -686,15 +700,10 @@ def prepare_candidate(root, stage, destination, approval_path):
             raise PublicationError("Capture dynamique non approuvée")
     if evidence.get("runtime-validation/scenario.json") != runtime["scenario_sha256"]:
         raise PublicationError("Scénario dynamique non archivé")
-    target_rel = SMALL_CANDIDATE_DIR if model == HMI_MODELS[0] else CANDIDATE_DIR
-    # Require an existing explicit active candidate; do not silently create
-    # an OTA opt-in on an unrelated branch.
-    marker_path = root / target_rel / "ACTIVE.json"
-    old = json.loads(marker_path.read_text(encoding="utf-8"))
-    if model == HMI_MODELS[0]:
-        prior_tfts = {model: active_small_candidate_source(root, VERSION)}
-    else:
-        prior_tfts = active_candidate_sources(root, VERSION)
+    target_rel = Path("nextion/releases") / VERSION
+    master_path = root / target_rel / master
+    if receipt.get("base_master_sha256") != _sha(master_path):
+        raise PublicationError("HMI maître modifié depuis la fabrication")
     wallpaper = stage / "approved-wallpaper.png"
     if not wallpaper.is_file() or _sha(wallpaper) != receipt["wallpaper_sha256"]:
         raise PublicationError("Fond approuvé absent ou modifié")
@@ -702,9 +711,6 @@ def prepare_candidate(root, stage, destination, approval_path):
     if not design.is_file() or _sha(design) != receipt["design_review_sha256"]:
         raise PublicationError("Reçu de conception absent ou modifié")
     current_sha = receipt["artifacts"][master]["sha256"]
-    archive_rel = target_rel.parent / (target_rel.name + "-" + current_sha[:16])
-    if (root / archive_rel).exists():
-        raise PublicationError("Archive candidate déjà existante")
     registry = stage / "component-contracts.json"
     registry_rel = Path("nextion/component-contracts") / model / (receipt["page"] + ".json")
     if receipt.get("contract_registry_sha256"):
@@ -726,46 +732,25 @@ def prepare_candidate(root, stage, destination, approval_path):
         matched[0].update(size=record["size"], sha256=record["sha256"],
                           build_date=datetime.now(timezone.utc).isoformat())
     active = destination / target_rel
-    archive = destination / archive_rel
-    # Retain the previous selectable HMI/TFT even if it had no separate
-    # archive before this operation. Never overwrite an existing archive.
-    prior_rel = target_rel.parent / (target_rel.name + "-" + old["hmi_sha256"][:16])
-    if old["hmi_sha256"] != current_sha and not (root / prior_rel).exists():
-        prior_archive = destination / prior_rel
-        prior_archive.mkdir(parents=True)
-        prior_hmi = marker_path.parent / master
-        for path in (marker_path, prior_hmi, *prior_tfts.values()):
-            shutil.copy2(path, prior_archive / path.name)
+    replace_dirs = update_replace_dirs(root, receipt)
+    derived = destination / replace_dirs[0]
+    archive = destination / replace_dirs[1]
     active.mkdir(parents=True)
     archive.mkdir(parents=True)
     shutil.copy2(stage / master, active / master)
     if _sha(active / master) != current_sha:
         raise PublicationError("HMI natif invalide")
-    old.pop("hmi_archive", None)
-    if model == HMI_MODELS[0]:
-        old.update(hmi_sha256=current_sha, tft_sha256=tfts[model][1]["sha256"], tft_size=tfts[model][1]["size"])
-    else:
-        old.update(hmi_sha256=current_sha,
-                   sha256={target: record["sha256"] for target, (_, record) in tfts.items()})
     for target, (path, record) in tfts.items():
+        validate_tft(path, target)
         shutil.copy2(path, active / path.name)
-    for path in active.iterdir():
-        shutil.copy2(path, archive / path.name)
-    (active / "ACTIVE.json").write_text(json.dumps(old, indent=2) + "\n", encoding="utf-8")
-    if model == HMI_MODELS[0]:
-        # Small model has a release header reference; reuse the selector's
-        # hardware identity check without copying the release into the package.
-        reference = root / "nextion/releases" / VERSION / tfts[model][0].name
-        def header(path):
-            with path.open("rb") as stream:
-                return stream.read(0x32)
-        actual, expected = header(active / tfts[model][0].name), header(reference)
-        if len(actual) != 0x32 or actual[0x0c:0x10] != expected[0x0c:0x10] or actual[0x2e:0x32] != expected[0x2e:0x32]:
-            raise PublicationError("TFT compact : identité matérielle invalide")
-    else:
-        active_candidate_sources(destination, VERSION)
-    shutil.copytree(stage / "extracted", archive / Path(master).stem)
+    shutil.copytree(stage / "extracted", derived)
+    sync = destination / tracking.receipt_path(root, model).relative_to(root)
+    sync.write_text(json.dumps(dict(import_format=tracking.FORMAT, hmi_sha256=current_sha,
+                         source_sha256=tracking.fingerprint(root, model, extracted=derived)),
+                         sort_keys=True, indent=2) + "\n")
     shutil.copytree(stage / "previews", archive / "previews")
+    for preview in (stage / "previews").glob("*.png"):
+        shutil.copy2(preview, active / f"{Path(master).stem}-{receipt['page']}.png")
     shutil.copy2(wallpaper, archive / wallpaper.name)
     for name in ("fabrication.json", "ota-review.json", "design-review.json", "link-review.json",
                  "wallpaper.json", *evidence):
@@ -783,12 +768,12 @@ def prepare_candidate(root, stage, destination, approval_path):
     from hmi_build_cache import inventory
     files = inventory(destination, sorted(p for p in destination.rglob("*") if p.is_file()))
     base_commit = _git(root, "rev-parse", "HEAD")
-    blobs, transfer = differential_transfer(root, destination, files, base_commit)
-    plan = dict(status="CANDIDATE_PACKAGE_READY_NOT_PUBLISHED", files=files,
+    blobs, transfer = differential_transfer(root, destination, files, base_commit, replace_dirs=replace_dirs)
+    plan = dict(status="UPDATE_PACKAGE_READY_NOT_PUBLISHED", files=files,
                 git_blobs=blobs, transfer=transfer, base_commit=base_commit,
                 fabrication_sha256=_sha(stage / "fabrication.json"),
                 approval_sha256=_sha(approval_path),
-                base_manifest_sha256=_sha(base), base_active_sha256=_sha(marker_path))
+                base_manifest_sha256=_sha(base), base_master_sha256=_sha(master_path), replace_dirs=replace_dirs)
     print(f"[NEXTION] Colis OTA isolé : {destination} ; {len(files)} fichiers, aucune publication")
     return plan
 

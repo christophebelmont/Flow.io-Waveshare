@@ -14,6 +14,8 @@ pages = [
     "pageKeyPad",
     "pageAlarms",
     "pageHelp",
+    "page09",
+    "pageHomeAnim",
 ]
 pictures = [
     "picture-0000",
@@ -35,6 +37,14 @@ pictures = [
     "picture-0016",
     "picture-0017",
     "picture-0018",
+    "picture-0019",
+    "picture-0020",
+    "picture-0021",
+    "picture-0022",
+    "picture-0023",
+    "picture-0024",
+    "picture-0025",
+    "picture-0026",
 ]
 fonts = [
     "Title",
@@ -47,4 +57,7 @@ fonts = [
     "SegoeB_28",
     "SegoeUI_16",
     "Segoe_30_Keyboard",
+    "AnimFrench20",
+    "AnimCounter19",
+    "AnimWater52",
 ]

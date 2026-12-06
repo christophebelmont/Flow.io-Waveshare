@@ -238,7 +238,7 @@ def _cache_valid(record_path: Path, paths: list[Path], fingerprint: str) -> bool
         return all(path.is_file() and path.stat().st_size > 0
                    and record["outputs"].get(path.relative_to(OUTPUT).as_posix()) == _sha(path)
                    for path in paths)
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError):
         return False
 
 
@@ -884,16 +884,12 @@ def _auto_record_verified_pair() -> None:
 
 
 def _binary_manifest_current() -> bool:
-    """Return true only when the OTA catalogue uses the selected TFT sources.
-
-    With ACTIVE.json present, an Origin-only 5/7 TIFF in binary/ is stale
-    even when its manifest SHA/size match. This prevents a false cache hit.
-    """
-    from nextion_tft_selection import selected_nextion_sources
-    active = selected_nextion_sources(ROOT, VERSION)
+    """Check the OTA catalogue against the canonical TFTs."""
+    from nextion_tft_selection import release_sources
     binary = ROOT / "binary"
     manifest = binary / "manifest.json"
     try:
+        active = release_sources(ROOT, VERSION)
         payload = json.loads(manifest.read_text(encoding="utf-8"))
         entries = [item for item in payload["artifacts"]["nextion"]
                    if item.get("version") == VERSION]

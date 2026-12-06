@@ -17,7 +17,7 @@ import runpy
 import shutil
 import sys
 
-from nextion_tft_selection import selected_nextion_sources
+from nextion_tft_selection import release_sources
 
 
 class _ManifestOnlyEnv(dict):
@@ -73,20 +73,12 @@ def main() -> None:
         "NX8048P050_011": f"FlowIO_Nextion_NX8048P050_011-{args.version}.tft",
         "NX8048P070_011": f"FlowIO_Nextion_NX8048P070_011-{args.version}.tft",
     }
-    # Same SHA-pinned source choice as the ESP32 exporter, even when the
-    # official HMI build produced newer local 5/7 TFTs. A normal pio nextion
-    # compile must NEVER downgrade a selected dual-Home candidate.
-    candidates = selected_nextion_sources(root, args.version)
-    if candidates and args.large_tft_dir is not None:
-        print("[NEXTION manifest] Dual-Home candidate is ACTIVE; ignoring "
-              "Origin-only --large-tft-dir build outputs", flush=True)
-    originals = {
-        model: candidates.get(model,
-                    source if model == "NX4832K035_011"
-                    else (args.large_tft_dir or release_dir) / name)
-        for model, name in expected.items()
-    }
-    if args.large_tft_dir is not None and not candidates:
+    # Normal OTA export uses the committed master files and manifest. Local
+    # compilation overrides remain explicit and undergo native model checks.
+    release_sources(root, args.version, verify_manifest=args.tft_source is None and args.large_tft_dir is None)
+    originals = {model: source if model == "NX4832K035_011" else
+                 (args.large_tft_dir or release_dir) / name for model, name in expected.items()}
+    if args.large_tft_dir is not None:
         from build_nextion_800x480 import validate_tft, MAX_OTA_BYTES
         for model in ("NX8048P050_011", "NX8048P070_011"):
             info = validate_tft(originals[model], model)
@@ -107,7 +99,7 @@ def main() -> None:
     # Copies 3.5, 5 and 7 (enforcing model ID and SHA-256), then builds manifest.
     # Both modes must refresh the real HTTP catalogue, not only diagnostics.
     # --local-only remains accepted for existing PlatformIO commands.
-    exporter_functions["_export_nextion_release"]()
+    exporter_functions["_export_nextion_release"](verify_manifest=args.tft_source is None and args.large_tft_dir is None)
     overridden = False
     for model, original in originals.items():
         name = expected[model]

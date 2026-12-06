@@ -65,13 +65,14 @@ def receipt_path(root: Path, model: str) -> Path:
     return source_path(root, model).parent / "editor-sync.json"
 
 
-def fingerprint(root: Path, model: str) -> str:
+def fingerprint(root: Path, model: str, *, extracted: Path | None = None) -> str:
     """Versioned sources, generator source code and shared graphics assets.
 
     Excludes ignored compiler artifacts, generated PNG previews and test
     output. Does not depend on path separators or the host Python version.
     """
-    sources = source_path(root, model)
+    canonical = source_path(root, model)
+    sources = extracted if extracted is not None else canonical
     if not (sources / "app.toml").is_file():
         raise RuntimeError(f"Missing Nextion sources: {sources}")
     scripts = root / "nextion" / "scripts"
@@ -82,12 +83,14 @@ def fingerprint(root: Path, model: str) -> str:
     if assets.is_dir():
         inputs += [p for p in assets.rglob("*") if p.is_file()]
     digest = hashlib.sha256()
-    for path in sorted(inputs, key=lambda p: p.relative_to(root).as_posix()):
+    def logical(path):
+        return (canonical / path.relative_to(sources) if path.is_relative_to(sources) else path).relative_to(root).as_posix()
+    for path in sorted(inputs, key=logical):
         if not path.is_file():
             raise RuntimeError(f"Missing Nextion renderer: {path}")
         if "__pycache__" in path.parts or path.suffix in (".pyc", ".pyo"):
             continue
-        digest.update(path.relative_to(root).as_posix().encode("utf-8"))
+        digest.update(logical(path).encode("utf-8"))
         digest.update(b"\0")
         digest.update(bytes.fromhex(_fingerprint_sha(path)))
     return digest.hexdigest()

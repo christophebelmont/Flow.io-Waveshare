@@ -27,7 +27,7 @@ class GitHubPublicationTests(unittest.TestCase):
     def test_native_candidate_transport_exact_plan(self):
         from hmi_build_cache import inventory
         package = self.base / "package"
-        target = package / "nextion/candidates/test/native.HMI"
+        target = package / "nextion/releases/7.0.0/native.HMI"
         target.parent.mkdir(parents=True)
         target.write_bytes(b"native candidate fixture")
         base = git(self.root, "rev-parse", "HEAD")
@@ -38,9 +38,9 @@ class GitHubPublicationTests(unittest.TestCase):
         with mock.patch.object(pub, "_github_origin", return_value=True), \
              mock.patch.object(pub, "verified_publication_plan", return_value=plan), \
              mock.patch.object(pub, "_is_ci", return_value=False):
-            result = pub.publish_candidate(self.root, self.base / "stage", package, "dev")
-        self.assertEqual(result["status"], "CANDIDATE_PUBLICATION_CONFIRMED")
-        self.assertEqual(git(self.root, "show", result["commit"] + ":nextion/candidates/test/native.HMI"),
+            result = pub.publish_update(self.root, self.base / "stage", package, "dev")
+        self.assertEqual(result["status"], "UPDATE_PUBLICATION_CONFIRMED")
+        self.assertEqual(git(self.root, "show", result["commit"] + ":nextion/releases/7.0.0/native.HMI"),
                          "native candidate fixture")
         self.assertEqual(git(self.root, "rev-parse", "HEAD"), base)
 
@@ -570,9 +570,9 @@ class MacOSPathSimulationTests(GitHubPublicationTests):
         git(self.root, "commit", "-m", "publish exact package")
         commit = git(self.root, "rev-parse", "HEAD")
         git(self.root, "push", "origin", "dev")
-        self.assertEqual(pub.confirm_candidate_publication(self.root, package, "dev", commit)["commit"], commit)
+        self.assertEqual(pub.confirm_update_publication(self.root, package, "dev", commit)["commit"], commit)
         with self.assertRaises(pub.PublicationError):
-            pub.confirm_candidate_publication(self.root, package, "dev", base)
+            pub.confirm_update_publication(self.root, package, "dev", base)
 
     def test_macos_runner_ci_never_publishes(self):
         self._change_checked_files()

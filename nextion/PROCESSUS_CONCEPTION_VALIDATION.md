@@ -78,7 +78,7 @@ de HMI/TFT candidat :**
 
 **Verrou 3 — publication et workflows :**
 - **Aucun commit/push automatique de HMI/TFT, même dans
-  `nextion/candidates/` sur une branche `feature/`, avant le feu vert
+  `nextion/releases/<version>/` sur la branche de travail, avant le feu vert
   visuel ci-dessus.** Un workflow avec `git commit`/`git push` doit
   disposer d'un contrôle explicite de la référence approuvée et du reçu de
   comparaison ; **si le contrôle n'existe pas, désactiver son étape de

@@ -41,7 +41,7 @@ on pageHome.loadend:
   // Paint the OFF pressure ring, now BELOW both gauges and in the footer gap.
   // The timer changes only the 42x42 centre on each 50ms tick.
   xpic 205,122,70,70,0,510,HomeGaugepic
-  xpic 219,136,42,42,350,510,HomeGaugepic
+  xpic 219,136,42,42,380,0,HomeGaugepic
   vaDoseFrame.val=0
   ref tSWGRunning
   // Only useful footer actions remain: grid/config, gear/switches,
@@ -88,9 +88,12 @@ on tmAnim.timer:
     sys0=sys1*70
     xpic 205,122,70,70,sys0,510,HomeGaugepic
   }
-  sys0=temp*42
-  sys0+=350
-  xpic 219,136,42,42,sys0,510,HomeGaugepic
+  sys0=temp%3
+  sys0*=42
+  sys0+=380
+  sys1=temp/3
+  sys1*=42
+  xpic 219,136,42,42,sys0,sys1,HomeGaugepic
 
 on tmUpdate.timer:
   // Update the values
@@ -122,10 +125,10 @@ on bUpdateGauge.down:
   // again after clearing. This also redraws after page wake/refresh.
   if(globals.vaAlarms.val>0)
   {
-    xpic 192,249,96,53,510,0,HomeGaugepic
+    xpic 192,249,96,53,510,53,HomeGaugepic
   }else
   {
-    xpic 192,249,96,53,390,0,HomeGaugepic
+    xpic 192,249,96,53,510,0,HomeGaugepic
   }
   // Pump ring severity is read by tmAnim. Legacy tProp stays hidden.
   // Real RSSI 0..4, encoded by ESP32 in Home state bits 16..18.
@@ -140,7 +143,8 @@ on bUpdateGauge.down:
   {
     vaPrvWifiLevel.val=sys0
     sys1=sys0*43
-    xpic 425,1,43,38,sys1,580,HomeGaugepic
+    sys1+=350
+    xpic 425,1,43,38,sys1,510,HomeGaugepic
   }
   //// pH Gauge — five red/amber/green/amber/red safety bands
   if(vapHPercent.val!=vaPrvpHPercen.val)
@@ -518,8 +522,9 @@ on bInjectUpdt.down:
     sys0=vaDoseFrame.val
     sys0+=1
   }
-  sys0*=60
-  xpic 0,238,60,58,sys0,618,HomeGaugepic
+  sys0*=58
+  sys0+=190
+  xpic 0,238,60,58,480,sys0,HomeGaugepic
   if(sys1==1)
   {
     if(vaDoseFrame.val==2)
@@ -542,9 +547,9 @@ on bInjectUpdt.down:
     sys0=vaDoseFrame.val
     sys0+=1
   }
-  sys0*=60
-  sys0+=300
-  xpic 420,238,60,58,sys0,618,HomeGaugepic
+  sys0*=58
+  sys0+=190
+  xpic 420,238,60,58,540,sys0,HomeGaugepic
   if(sys1==1)
   {
     if(vaDoseFrame.val==2)

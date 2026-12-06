@@ -11,37 +11,15 @@ import hmi_reference as hmi
 
 
 class AuthorityTests(unittest.TestCase):
-    def test_active_candidate_master_native(self):
-        import hashlib
-        import json
-        import struct
-        from nextion_tft_selection import ACTIVE_FILE, DEVICE_IDS
+    def test_canonical_master_native(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
-            marker = root / ACTIVE_FILE
-            marker.parent.mkdir(parents=True)
-            name = f"FlowIO_Nextion_{hmi.BIG}-{hmi.VERSION}.HMI"
-            payload = b"active HMI with Anim"
-            (marker.parent / name).write_bytes(payload)
-            hashes = {}
-            for model, device in DEVICE_IDS.items():
-                data = bytearray(4096)
-                struct.pack_into("<HH", data, 0x0c, 800, 480)
-                data[0x2e:0x32] = device
-                (marker.parent / f"FlowIO_Nextion_{model}-{hmi.VERSION}.tft").write_bytes(data)
-                hashes[model] = hashlib.sha256(data).hexdigest()
-            marker.write_text(json.dumps({
-                "mode": "dual-home-test-only", "version": hmi.VERSION,
-                "sha256": hashes,
-                "hmi_sha256": hashlib.sha256(payload).hexdigest(),
-            }))
-            with mock.patch.object(hmi, "ROOT", root), mock.patch.object(hmi, "EDIT_ROOT", root / "edit"):
-                master = hmi.manufacturing_master(hmi.BIG)
-                self.assertEqual(master.read_bytes(), payload)
+            master = hmi.tracking.hmi_path(root, hmi.BIG)
+            master.parent.mkdir(parents=True)
+            master.write_bytes(b"native HMI")
+            with mock.patch.object(hmi, "ROOT", root):
                 self.assertEqual(hmi.manufacturing_master(hmi.BIG), master)
-                (marker.parent / name).write_bytes(b"invalid")
-                with self.assertRaises(RuntimeError):
-                    hmi.manufacturing_master(hmi.BIG)
+                self.assertEqual(master.read_bytes(), b"native HMI")
 
     def test_runtime_cache_and_automatic_approval_require_exact_evidence(self):
         import json

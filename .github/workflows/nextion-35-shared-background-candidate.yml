@@ -32,7 +32,7 @@ jobs:
           py=.pio/nextion-nxwright-venv/bin/python
           out=.pio/compact-35-shared-bg
           mkdir -p "$out"
-          "$nx" extract nextion/candidates/compact-3.5-7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0.HMI "$out/baseline"
+          "$nx" extract nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0.HMI "$out/baseline"
           "$nx" check "$out/baseline"
           "$py" nextion/scripts/build_shared_35_background_candidate.py --origin "$out/baseline" --out "$out/shared-bg"
           "$nx" check "$out/shared-bg"
@@ -90,7 +90,7 @@ jobs:
           print("PASS: all seven unaffected page previews bit-identical; "
                 "Alarms footer differences limited and measured")
           PY
-          git diff --exit-code -- nextion/releases/7.0.0 nextion/candidates/compact-3.5-7.0.0
+          git diff --exit-code -- nextion/releases/7.0.0 nextion/releases/7.0.0
       - name: Preserve candidate and native preview diff evidence
         if: always()
         uses: actions/upload-artifact@v6

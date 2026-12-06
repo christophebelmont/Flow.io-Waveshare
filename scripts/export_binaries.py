@@ -17,11 +17,10 @@ from version_utils import normalize_config_string
 
 Import("env")
 
-# Export and manifest-only workflows share a single, SHA-pinned candidate
-# selection. The PlatformIO env exists ONLY after Import("env") in SCons.
+# Export uses the canonical versioned release only. The PlatformIO env exists ONLY after Import("env") in SCons.
 # SCons extra_scripts execute without __file__, so use $PROJECT_DIR.
 sys.path.insert(0, str(Path(env.subst("$PROJECT_DIR")) / "nextion" / "scripts"))
-from nextion_tft_selection import selected_nextion_sources
+from nextion_tft_selection import release_sources
 
 
 _ARTIFACT_RE = re.compile(
@@ -561,7 +560,7 @@ def _copy_if_exists(src_path, dst_name, *, manifest_destination=None):
     # The caller generates the catalogue after the complete OTA package is ready.
 
 
-def _export_nextion_release(*, manifest_destination=None):
+def _export_nextion_release(*, manifest_destination=None, verify_manifest=True):
     """Export all model-specific 7.0.0 TFTs from the shared DEV release.
 
     DEV is a test branch, so the 5-inch TFT is exported while Christophe's
@@ -585,33 +584,9 @@ def _export_nextion_release(*, manifest_destination=None):
         got = {_parse_nextion_filename(p.name)["display_compatibility"]: p.name for p in tft_files}
         if got != expected or len(tft_files) != 3:
             raise RuntimeError(f"release Nextion 7.0.0 incomplete: {got}; expected: {expected}")
-        # A filename alone cannot prove that the correct hardware was built.
-        device_ids = {
-            "NX8048P050_011": bytes.fromhex("883d9555"),
-            "NX8048P070_011": bytes.fromhex("a7ba27da"),
-        }
-        for model, device_id in device_ids.items():
-            src = release_dir / expected[model]
-            with src.open("rb") as stream:
-                header = stream.read(0x32)
-            if (len(header) < 0x32
-                    or struct.unpack_from("<HH", header, 0x0c) != (800, 480)
-                    or header[0x2e:0x32] != device_id):
-                raise RuntimeError(f"Nextion 7.0.0 TFT incompatible with {model}")
-            if not 4096 <= src.stat().st_size <= 6 * 1024 * 1024:
-                raise RuntimeError(f"Nextion 7.0.0 TFT invalid/too large: {src.name}")
+        release_sources(_project_dir(), version, verify_manifest=verify_manifest)
 
-    # On the dedicated feature branch all three model-specific sources may
-    # be selected. Validate every selected HMI/TFT before mutating binary/.
-    active_sources = selected_nextion_sources(_project_dir(), version)
-    selected_files = [
-        active_sources.get(_parse_nextion_filename(src.name)["display_compatibility"], src)
-        for src in tft_files
-    ]
-    if active_sources:
-        print("[export_binaries] TEST candidate TFTs selected: "
-              + ", ".join(sorted(active_sources)), flush=True)
-
+    selected_files = tft_files
     # Rehydrate historical OTA releases on a clean clone too. All canonical
     # files remain versioned outside the generated binary/ directory.
     sources = [(src, version) for src in selected_files]
@@ -650,9 +625,7 @@ def _ensure_missing_nextion_tfts():
     """
     version = _resolve_define_version("TFT_FIRMW")
     release = _project_dir() / "nextion" / "releases" / version
-    # Fail closed even when a previous binary exists; validate the opt-in
-    # candidates so this fallback helper cannot mask a broken candidate.
-    active_sources = selected_nextion_sources(_project_dir(), version)
+    release_sources(_project_dir(), version)
     binary = _binary_dir()
     required_models = ("NX4832K035_011", "NX8048P050_011", "NX8048P070_011")
     missing = []
@@ -668,7 +641,7 @@ def _ensure_missing_nextion_tfts():
     # Reuse existing validation for TFT model IDs and size, but do not replace
     # a local nxwright-generated image already present in binary/.
     for name in missing:
-        src = active_sources.get(_parse_nextion_filename(name)["display_compatibility"], release / name)
+        src = release / name
         if not src.is_file() or not 4096 <= src.stat().st_size <= 6 * 1024 * 1024:
             raise RuntimeError(f"[export_binaries] missing or invalid TFT release: {name}")
         tmp = (binary / name).with_suffix(".tft.nextion-tmp")
@@ -722,13 +695,7 @@ if env.subst("$PIOENV") == _WAVESHARE_ENV:
 
 env.AddPostAction("$BUILD_DIR/spiffs.bin", _export_spiffs_bin)
 
-# On the dedicated dual-Home test branch, a bare 'pio run' can be a cache
-# hit: SCons will not execute firmware.bin PostActions if firmware.bin did
-# not change. Reconcile the small OTA catalogue at construction time too,
-# so switching branches or an old binary/ directory never leaves old Origin
-# TFTs advertised after an apparently successful no-op firmware command.
-# Normal dev/upstream builds have no ACTIVE.json and are completely unaffected.
-if (env.subst("$PIOENV") == _WAVESHARE_ENV and
-        (_project_dir() / "nextion/candidates/dual-home-7.0.0/ACTIVE.json").is_file()):
+# Reconcile the small OTA catalogue at construction time too: cached SCons
+# builds must not leave stale TFTs after a Git pull or branch switch.
+if env.subst("$PIOENV") == _WAVESHARE_ENV:
     _export_nextion_release()
-

@@ -13,7 +13,7 @@ La [procédure officielle de fabrication HMI/TFT](PROCEDURE_FABRICATION_HMI_TFT.
 Le HMI est la source technique éditable ; le TFT est compilé pour le matériel exact. Les identifiants internes 5″ (883d9555) et 7″ (a7ba27da) sont distincts : ne jamais renommer un TFT pour l'autre modèle. La version sélectionnée dans `platformio.ini` est 7.0.0.
 
 - `releases/<version>/` : HMI, TFT, archives natives et preuves de validation ; les releases publiées ne sont pas écrasées.
-- `candidates/` : candidats OTA de test, sélectionnés explicitement par `ACTIVE.json`. Sur cette branche, le candidat Dual Home contient `pageHomeOrigin` et `pageHomeAnim` (ID 10). Une intervention sur Anim ne modifie pas Origin.
+- Les HMI/TFT de la version courante dans `releases/` sont les seuls maîtres publiés. Sur cette branche, le HMI 800×480 contient `pageHomeOrigin` et `pageHomeAnim` ; une intervention sur Anim ne modifie pas Origin.
 - `.pio/nextion-hmi-edit/` : extraction vérifiée, fond verrouillé et copie de conception native.
 - `scripts/` : outils de fabrication et contrôles ; voir la [référence des outils](scripts/README.md).
 - `binary/` : copies OTA locales, jamais suivies par Git.
@@ -25,7 +25,7 @@ Nommage : `FlowIO_Nextion_<MODELE>-<VERSION>.HMI`, `.tft` ; captures natives par
 
 Appliquer les six phases de la [procédure officielle](PROCEDURE_FABRICATION_HMI_TFT.md), sans reconstruire le fond approuvé. Avant tout commit Nextion, exécuter le contrôle obligatoire `python nextion/scripts/test_nextion_pillow_compat.py` ; résoudre les avertissements de dépréciation au lieu de les masquer.
 
-Après publication d'un candidat et confirmation du commit distant, exécuter à la racine du projet :
+Après publication d'une mise à jour et confirmation du commit distant, exécuter à la racine du projet :
 
 ```bash
 git pull --ff-only

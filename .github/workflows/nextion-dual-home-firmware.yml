@@ -22,9 +22,7 @@ on:
       - "nextion/scripts/refresh_nextion_manifest.py"
       - "scripts/export_binaries.py"
       - "src/Modules/PoolDeviceModule/PoolDeviceControl.cpp"
-      - "scripts/tests/test_nextion_candidate_export.py"
-      - "nextion/candidates/dual-home-7.0.0/ACTIVE.json"
-      - "nextion/candidates/compact-3.5-7.0.0/ACTIVE.json"
+      - "scripts/tests/test_nextion_canonical_export.py"
   workflow_dispatch:
 
 permissions:
@@ -56,7 +54,7 @@ jobs:
           print("PASS: Anime water meter displays calibrated whole litres, 9 digits")
           PY
           python scripts/tests/test_nextion_home_skin_shared.py
-          python scripts/tests/test_nextion_candidate_export.py
+          python scripts/tests/test_nextion_canonical_export.py
           python scripts/tests/test_hmi_web_sondes_nextion_token.py
           python scripts/tests/test_hmi_boot_autodetect.py
           python scripts/tests/test_platformio_build_matrix.py
@@ -71,38 +69,33 @@ jobs:
           PY
       - name: Install PlatformIO with pinned pioarduino Core
         run: python -m pip install 'pioarduino==6.2.0'
-      - name: Test Nextion manifest-only export and candidate SHA consistency
+      - name: Test Nextion manifest-only export and canonical SHA consistency
         run: |
           pio run -e nextion -t manifest
-          python scripts/tests/test_nextion_candidate_export.py --check-live
+          python scripts/tests/test_nextion_canonical_export.py --check-live
       - name: Compile RemoteDisplay with shared Nextion home-skin driver
         run: |
           pio run -e NextionRemoteDisplay
-          python scripts/tests/test_nextion_candidate_export.py --check-live
+          python scripts/tests/test_nextion_canonical_export.py --check-live
       - name: Compile Flow.io S3 with persistent skin setting
         run: |
           pio run -e Flowio-waveshare-esp32-s3
-          python scripts/tests/test_nextion_candidate_export.py --check-live
+          python scripts/tests/test_nextion_canonical_export.py --check-live
           python scripts/verify_release_manifests.py --scope all --local
       - name: Re-export manifest after both firmware builds (no TFT downgrade)
         run: |
           pio run -e nextion -t manifest
-          python scripts/tests/test_nextion_candidate_export.py --check-live
-      - name: Simulate compiled Origin-only 5/7 TFTs overriding candidate output
+          python scripts/tests/test_nextion_canonical_export.py --check-live
+      - name: Validate explicit 5/7 release export
         run: |
           python nextion/scripts/refresh_nextion_manifest.py --large-tft-dir nextion/releases/7.0.0
-          python scripts/tests/test_nextion_candidate_export.py --check-live
+          python scripts/tests/test_nextion_canonical_export.py --check-live
       - name: Simulate old binary files followed by a cached no-op Flow.io build
         run: |
-          cp nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0.tft binary/
-          cp nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.tft binary/
-          cp nextion/releases/7.0.0/FlowIO_Nextion_NX8048P070_011-7.0.0.tft binary/
-          python - <<'PY'
-          from pathlib import Path
-          assert Path("binary/FlowIO_Nextion_NX4832K035_011-7.0.0.tft").stat().st_size == 4160064
-          assert Path("binary/FlowIO_Nextion_NX8048P050_011-7.0.0.tft").stat().st_size == 1883856
-          PY
+          printf 'stale TFT' > binary/FlowIO_Nextion_NX4832K035_011-7.0.0.tft
+          printf 'stale TFT' > binary/FlowIO_Nextion_NX8048P050_011-7.0.0.tft
+          printf 'stale TFT' > binary/FlowIO_Nextion_NX8048P070_011-7.0.0.tft
           pio run -e Flowio-waveshare-esp32-s3
-          python scripts/tests/test_nextion_candidate_export.py --check-live
-      - name: Ensure Origin HMI/TFT release sources remain unmodified
+          python scripts/tests/test_nextion_canonical_export.py --check-live
+      - name: Ensure canonical HMI/TFT release sources remain unmodified
         run: git diff --exit-code -- nextion/releases/7.0.0

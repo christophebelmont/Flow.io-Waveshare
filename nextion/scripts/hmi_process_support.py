@@ -202,7 +202,7 @@ def stage_status(stage):
     result = summary(report)
     result["next_action"] = {
         "VISUAL_REVIEW_REQUIRED": "review-template / record-review puis resume",
-        "CANDIDATE_PACKAGE_READY_NOT_PUBLISHED": "publish-candidate",
-        "CANDIDATE_PUBLICATION_CONFIRMED": "aucune (confirmation distante historique)"
+        "UPDATE_PACKAGE_READY_NOT_PUBLISHED": "publish-update",
+        "UPDATE_PUBLICATION_CONFIRMED": "aucune (confirmation distante historique)"
     }.get(report["status"], "vérifier les reçus")
     return result

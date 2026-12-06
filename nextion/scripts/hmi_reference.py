@@ -3,7 +3,7 @@
 
 Official six-phase procedure: nextion/PROCEDURE_FABRICATION_HMI_TFT.md.
 Use prepare, wallpaper, design/plan-review/finish-design, fabricate/runtime,
-verify-tft, then prepare-candidate or publish-release. User approval of a changed background and actual visual/runtime review of
+verify-tft, then prepare-update or publish-release. User approval of a changed background and actual visual/runtime review of
 the final HMI remain mandatory; exact HMI approval is then automatic. Experimental
 outputs stay isolated; this script never flashes hardware.
 """
@@ -25,7 +25,6 @@ from typing import Optional
 import auto_nextion_sync as tracking
 import build_nextion_800x480 as large
 import run_nextion as legacy
-from nextion_tft_selection import selected_nextion_sources
 
 ROOT = Path(__file__).resolve().parents[2]
 VERSION = tracking.VERSION
@@ -281,19 +280,12 @@ def _commit_success(candidates: dict[str, Candidate], folder: Path) -> None:
 
         # The user-approved HMI remains unchanged on normal compile. The
         # compiled TFTs are always derived from its native extracted pictures.
-        # Protect all official release files when an explicit compact or
-        # dual-Home candidate is active on this dedicated feature branch.
-        active_models = selected_nextion_sources(ROOT, VERSION)
         small = candidates[SMALL]
         for model, source in (
             (SMALL, small.tft),
             (BIG, large.output_dir(VERSION) / _asset_name(BIG, "tft")),
             (ALL_TFT[2], large.output_dir(VERSION) / _asset_name(ALL_TFT[2], "tft")),
         ):
-            if model in active_models:
-                print(f"[NEXTION HMI] {model}: preserve official release; "
-                      "explicit test candidate is active", flush=True)
-                continue
             legacy.publish_file(source, legacy.RELEASE / _asset_name(model, "tft"))
 
         for model, candidate in candidates.items():
@@ -387,19 +379,8 @@ def missing_choice(kind, name):
 
 
 def manufacturing_master(model):
-    """Resolve the actual active HMI, preserving historical releases."""
-    from nextion_tft_selection import (ACTIVE_FILE, SMALL_CANDIDATE_DIR,
-                                       active_candidate_sources, active_small_candidate_source)
-
-    official = tracking.hmi_path(ROOT, model)
-    if model == SMALL:
-        if active_small_candidate_source(ROOT, VERSION) is not None:
-            return ROOT / SMALL_CANDIDATE_DIR / official.name
-        return official
-    if model != BIG or not (ROOT / ACTIVE_FILE).is_file():
-        return official
-    active_candidate_sources(ROOT, VERSION)
-    return (ROOT / ACTIVE_FILE).parent / official.name
+    """The versioned native HMI is the single authoritative master."""
+    return tracking.hmi_path(ROOT, model)
 
 
 def select_master(model=None, hmi=None):
@@ -1003,13 +984,9 @@ def fabricate(model, *, hmi=None, source=None):
     if model == SMALL:
         _compile_small(nx, recovered, stage / _asset_name(model, "tft"), runner=invoke)
     else:
-        from nextion_tft_selection import active_candidate_sources
-        firmware_sources = active_candidate_sources(ROOT, VERSION)
-        if not firmware_sources:
-            firmware_sources = {target: legacy.RELEASE / _asset_name(target, "tft")
-                                for target in (BIG, ALL_TFT[2])}
-            for target, path in firmware_sources.items():
-                large.validate_tft(path, target)
+        from nextion_tft_selection import release_sources
+        firmware_sources = {target: path for target, path in release_sources(ROOT, VERSION).items()
+                            if target in (BIG, ALL_TFT[2])}
         # Reuse firmware from already validated TFTs. NXWright verifies its
         # pinned version and hashes independently; no network download.
         large.build(argparse.Namespace(migrate_6=False, source=recovered,
@@ -1018,7 +995,7 @@ def fabricate(model, *, hmi=None, source=None):
                     runner=invoke, firmware_sources=firmware_sources)
     artifacts = [candidate, *sorted(stage.glob("*.tft")), *sorted((stage / "previews").glob("*.png"))]
     report = {"status": "GRAPHIC_APPROVAL_REQUIRED", "model": model,
-              "page": origin["page"], "wallpaper_sha256": receipt["wallpaper_sha256"],
+              "page": origin["page"], "base_master_sha256": origin.get("hmi_sha256"), "wallpaper_sha256": receipt["wallpaper_sha256"],
               "design_review_sha256": _sha(receipt_path),
               "extracted_files": source_fingerprints(recovered),
               "artifacts": {p.relative_to(stage).as_posix(): {"sha256": _sha(p),
@@ -1195,10 +1172,10 @@ def automatic_approval(stage, visual_review, *, write=True):
     return path
 
 
-def complete_candidate(model, scenario, destination, *, hmi=None, source=None, stage=None,
+def complete_update(model, scenario, destination, *, hmi=None, source=None, stage=None,
                        visual_review=None, base=None):
     """Chain existing phases 4–6, pausing at real visual evidence or verified transport."""
-    from nextion_git_publish import prepare_candidate, verify_candidate_package
+    from nextion_git_publish import prepare_update, verify_update_package
     start = time.monotonic()
     timings = {}
     if stage is None:
@@ -1249,9 +1226,9 @@ def complete_candidate(model, scenario, destination, *, hmi=None, source=None, s
     destination = Path(destination).resolve()
     plan_path = destination.parent / (destination.name + ".publication-plan.json")
     if destination.exists():
-        plan = verify_candidate_package(ROOT, stage, destination, approval)
+        plan = verify_update_package(ROOT, stage, destination, approval)
     else:
-        plan = prepare_candidate(ROOT, stage, destination, approval)
+        plan = prepare_update(ROOT, stage, destination, approval)
         plan_path.write_text(json.dumps(plan, indent=2) + "\n")
     timings["package_s"] = round(time.monotonic() - tick, 3)
     report.update(status=plan["status"], publication_plan=str(plan_path),
@@ -1351,7 +1328,7 @@ def apply(model: str, *, publish: bool = True) -> None:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("compile", "force", "prepare", "apply", "wallpaper", "design", "plan-review", "links", "finish-design", "fabricate", "runtime", "verify-tft", "prepare-candidate", "complete", "confirm-publication", "firmware-impact", "publish-release", "status", "resume", "review-template", "record-review", "visual-delta", "catalog", "publish-candidate", "verify-package", "import-picture"))
+    parser.add_argument("action", choices=("compile", "force", "prepare", "apply", "wallpaper", "design", "plan-review", "links", "finish-design", "fabricate", "runtime", "verify-tft", "prepare-update", "complete", "confirm-publication", "firmware-impact", "publish-release", "status", "resume", "review-template", "record-review", "visual-delta", "catalog", "publish-update", "verify-package", "import-picture"))
     parser.add_argument("--model", choices=MODEL_SET)
     parser.add_argument("--hmi", help="Nom exact du HMI maître")
     parser.add_argument("--page", help="Nom exact de la page à modifier")
@@ -1406,13 +1383,13 @@ def main():
             raise ValueError("Conception absente")
         print(import_picture(legacy.nxwright_path(), source, args.png))
         return
-    if args.action in ("status", "resume", "review-template", "record-review", "visual-delta", "publish-candidate", "verify-package"):
+    if args.action in ("status", "resume", "review-template", "record-review", "visual-delta", "publish-update", "verify-package"):
         if args.action == "resume":
             if not args.model or not args.destination:
                 parser.error("resume requires --model --destination")
             if args.stage:
                 state = stage_status(args.stage)
-                if state.get("published_commit") or (state["status"] == "CANDIDATE_PACKAGE_READY_NOT_PUBLISHED" and not args.approval):
+                if state.get("published_commit") or (state["status"] == "UPDATE_PACKAGE_READY_NOT_PUBLISHED" and not args.approval):
                     print(json.dumps(state, ensure_ascii=False))
                     return
             if args.stage:
@@ -1426,7 +1403,7 @@ def main():
                     raise ValueError("Cache de fabrication non vérifié ; relancer resume sans --stage pour reconstruire")
             # Without explicit stage, fabricate automatically selects the verified
             # cache entry or builds afresh; the simulation cache is checked too.
-            complete_candidate(args.model, args.scenario, args.destination, hmi=args.hmi,
+            complete_update(args.model, args.scenario, args.destination, hmi=args.hmi,
                                source=args.design_source, stage=args.stage,
                                visual_review=args.approval, base=args.base)
             return
@@ -1482,15 +1459,15 @@ def main():
             result = visual_delta(stage, args.baseline_stage)
         else:
             if not args.destination or not args.branch:
-                parser.error("publish-candidate requires --destination --branch")
+                parser.error("publish-update requires --destination --branch")
             report_path = stage / "process-report.json"
             report = json.loads(report_path.read_text())
             destination = args.destination.resolve()
             plan_path = destination.parent / (destination.name + ".publication-plan.json")
-            if report.get("publication_plan") != str(plan_path) or stage_status(stage)["status"] != "CANDIDATE_PACKAGE_READY_NOT_PUBLISHED":
+            if report.get("publication_plan") != str(plan_path) or stage_status(stage)["status"] != "UPDATE_PACKAGE_READY_NOT_PUBLISHED":
                 raise ValueError("Rapport non lié au colis prêt")
             if args.action == "verify-package":
-                from nextion_git_publish import verified_publication_plan, expected_candidate_tree, _git, _is_ci, _github_origin
+                from nextion_git_publish import verified_publication_plan, expected_update_tree, _git, _is_ci, _github_origin
                 if _is_ci() or args.branch != _git(ROOT, "symbolic-ref", "--quiet", "--short", "HEAD"):
                     raise ValueError("Branche de travail requise, hors CI")
                 urls = _git(ROOT, "remote", "get-url", "--push", "--all", "origin").splitlines()
@@ -1499,10 +1476,10 @@ def main():
                 plan = verified_publication_plan(ROOT, stage, destination)
                 print(json.dumps(dict(base=plan["base_commit"], tree=_git(ROOT, "rev-parse",
                            plan["base_commit"] + "^{tree}"), plan=str(plan_path), sha256=_sha(plan_path),
-                           expected_tree=expected_candidate_tree(ROOT, destination, plan))))
+                           expected_tree=expected_update_tree(ROOT, destination, plan))))
                 return
-            from nextion_git_publish import publish_candidate
-            confirmation = publish_candidate(ROOT, stage, destination, args.branch)
+            from nextion_git_publish import publish_update
+            confirmation = publish_update(ROOT, stage, destination, args.branch)
             report.update(status=confirmation["status"], published_commit=confirmation["commit"], branch=args.branch)
             write_json(report_path, report)
             result = summary(report)
@@ -1511,14 +1488,14 @@ def main():
     if args.action == "confirm-publication":
         if not all((args.stage, args.destination, args.branch, args.commit)):
             parser.error("confirm-publication requires --stage --destination --branch --commit")
-        from nextion_git_publish import confirm_candidate_publication
+        from nextion_git_publish import confirm_update_publication
         report_path = args.stage / "process-report.json"
         report = json.loads(report_path.read_text())
         plan_path = args.destination.resolve().parent / (args.destination.name + ".publication-plan.json")
         if (report.get("publication_plan") != str(plan_path)
                 or report["visual_review_inputs"]["fabrication_sha256"] != _sha(args.stage / "fabrication.json")):
             raise ValueError("Rapport non lié au colis")
-        confirmation = confirm_candidate_publication(ROOT, args.destination.resolve(), args.branch, args.commit)
+        confirmation = confirm_update_publication(ROOT, args.destination.resolve(), args.branch, args.commit)
         report.update(status=confirmation["status"], published_commit=confirmation["commit"],
                       branch=confirmation["branch"])
         report_path.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n")
@@ -1529,7 +1506,7 @@ def main():
     if args.action == "complete":
         if not args.model or not args.destination:
             parser.error("complete requires --model --destination; optional --scenario --stage --approval --base")
-        complete_candidate(args.model, args.scenario, args.destination, hmi=args.hmi,
+        complete_update(args.model, args.scenario, args.destination, hmi=args.hmi,
                            source=args.design_source, stage=args.stage, visual_review=args.approval,
                            base=args.base)
         return
@@ -1543,11 +1520,11 @@ def main():
             parser.error("runtime requires --stage; optional --scenario or reviewed contract cases")
         runtime_stage(args.stage, args.scenario)
         return
-    if args.action == "prepare-candidate":
+    if args.action == "prepare-update":
         if not args.stage or not args.approval or not args.destination:
-            parser.error("prepare-candidate requires --stage --approval --destination")
-        from nextion_git_publish import prepare_candidate
-        report = prepare_candidate(ROOT, args.stage, args.destination, args.approval)
+            parser.error("prepare-update requires --stage --approval --destination")
+        from nextion_git_publish import prepare_update
+        report = prepare_update(ROOT, args.stage, args.destination, args.approval)
         plan = args.destination.parent / (args.destination.name + ".publication-plan.json")
         plan.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
         print(f"[NEXTION] Plan de transfert : {plan}")
