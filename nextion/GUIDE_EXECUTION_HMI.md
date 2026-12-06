@@ -29,7 +29,12 @@ lectures de l'IA, jamais l'exécution des scripts ni les contrôles obligatoires
    (ajouter `--scenario S` si nécessaire). Compilation séquentielle.
    Comparer les PNG natifs au fond et les états dynamiques. Si une fabrication
    de référence est disponible : `H visual-delta --stage T --baseline-stage A`.
-   Les crops sont complémentaires, jamais une approbation.
+   Utiliser le rapport différentiel existant pour cibler l'analyse détaillée
+   sur les zones et états modifiés. Examiner néanmoins toutes les captures
+   natives actuelles, y compris les zones inchangées et les états dynamiques.
+   En cas de référence absente, doute ou différence inexpliquée, approfondir
+   la revue native. Les crops sont complémentaires, jamais une approbation ;
+   ne pas utiliser un crop dont la correspondance avec l'aperçu est incertaine.
    Le modèle de revue est prérempli ; examiner réellement les preuves.
    `H record-review --stage T --review R --reviewer NOM --notes OBSERVATIONS
    --template-sha SHA --visual-passed --runtime-passed` uniquement après succès
