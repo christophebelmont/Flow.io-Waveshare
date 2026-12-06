@@ -384,6 +384,8 @@ def verified_stages(stages):
         if model not in HMI_MODELS or model in models:
             raise PublicationError("Deux familles HMI distinctes requises")
         master = _asset_name(model, "HMI")
+        if receipt.get("hmi", master) != master or receipt.get("version", tracking.VERSION) != tracking.VERSION:
+            raise PublicationError("Nom ou version incompatible avec la publication OTA courante ; HMI conservé sans renommage")
         if (ota["status"] != "OTA_ARTIFACTS_VERIFIED" or ota["model"] != model
                 or ota["fabrication_sha256"] != _sha(fabrication)
                 or ota["approved_hmi_sha256"] != receipt["artifacts"][master]["sha256"]
@@ -672,10 +674,18 @@ def prepare_update(root, stage, destination, approval_path):
     receipt = json.loads((stage / "fabrication.json").read_text(encoding="utf-8"))
     master = _asset_name(model, "HMI")
     approval = json.loads(Path(approval_path).read_text(encoding="utf-8"))
+    if isinstance(approval.get("owner_approval"), dict):
+        from hmi_reference import automatic_approval
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            visual_path = Path(tmp) / "visual.json"
+            visual_path.write_text(json.dumps(approval.get("visual_review")), encoding="utf-8")
+            if automatic_approval(stage, visual_path, write=False) != approval:
+                raise PublicationError("Approbation structurée non liée aux preuves exactes")
     if (approval.get("approved_hmi_sha256") != receipt["artifacts"][master]["sha256"]
             or approval.get("wallpaper_sha256") != receipt["wallpaper_sha256"]
-            or not isinstance(approval.get("owner_approval"), str)
-            or not approval["owner_approval"].strip()
+            or not (isinstance(approval.get("owner_approval"), dict)
+                    or (isinstance(approval.get("owner_approval"), str) and approval["owner_approval"].strip()))
             or approval.get("visual_comparison_passed") is not True
             or approval.get("runtime_review_passed") is not True):
         raise PublicationError("Approbation exacte du fond, HMI et revue visuelle/dynamique obligatoire")
