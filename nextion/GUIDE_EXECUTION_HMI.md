@@ -1,0 +1,49 @@
+# HMI Nextion — fiche d'exécution courte
+
+Depuis la racine, utiliser le Python NXWright vérifié et
+`nextion/scripts/hmi_reference.py` (ci-dessous **H**). La
+[procédure officielle](PROCEDURE_FABRICATION_HMI_TFT.md) fait foi.
+
+1. **Préparer** : demander le HMI puis la page uniquement si inconnus.
+   `H prepare --model M --page P` ; maître natif actif et extraction vérifiés.
+2. **Fond** : `H wallpaper --model M` ; présenter le PNG exact, attendre son
+   approbation si modifié/importé, verrouiller son SHA. Ne jamais redessiner
+   le fond validé hors périmètre.
+3. **Concevoir** : `H design --model M` ; `H catalog --model M` indexe
+   les composants et images de référence. `H import-picture --model M --png F`
+   réutilise les octets identiques. Modifier seulement la page concernée.
+   `H plan-review --model M` ; lire seulement les contrats/géométries requis
+   et les candidats de dépendances. Compléter les preuves sémantiques réelles.
+   `H finish-design --model M --review R`.
+4. **Fabriquer et simuler** : `H complete --model M --destination D --base B`
+   (ajouter `--scenario S` si nécessaire). Compilation séquentielle.
+   Comparer les PNG natifs au fond et les états dynamiques. Si une fabrication
+   de référence est disponible : `H visual-delta --stage T --baseline-stage A`.
+   Les crops sont complémentaires, jamais une approbation.
+   Le modèle de revue est prérempli ; examiner réellement les preuves.
+   `H record-review --stage T --review R --reviewer NOM --notes OBSERVATIONS
+   --template-sha SHA --visual-passed --runtime-passed` uniquement après succès
+   réel des deux revues.
+5. **Vérifier et préparer** : `H resume --model M --stage T --approval R
+   --destination D --base B` ; aucune nouvelle validation utilisateur si le
+   fond est déjà approuvé et si toutes les preuves sont valides.
+6. **Publier** : `H publish-candidate --stage T --destination D --branch BR`
+   si Git natif authentifié, sinon adaptateur connecteur ci-dessous.
+   Synchroniser et générer le manifeste ; annoncer séparément l'impact FlowIO,
+   RemoteDisplay et le test matériel restant. Pas de flash implicite.
+
+**Reprise** : `H status --model M` ou `H status --stage T`.
+`H resume --model M --destination D` recherche le cache de fabrication
+vérifié et vérifie le cache de simulation. Si cache incomplet, reconstruire.
+`--detail` sur status donne le rapport complet si nécessaire.
+
+**Connecteur GitHub** : utiliser la fonction
+`publishCandidateConnector(tools, {root, python, stage, destination, branch, repository})`
+de `nextion/scripts/publish_candidate_connector.js` dans l'hôte d'outils
+authentifié. Charger uniquement cette fonction versionnée et vérifiée,
+puis l'appeler ; elle lit et vérifie le plan via les scripts, traite les blobs
+sans les afficher, conserve un journal par colis, confirme le commit distant.
+Les chemins doivent être relatifs à la racine ou absolus. Si le transfert
+échoue, conserver le colis et relancer ; si la base change, régénérer le colis.
+Ne jamais contourner les vérifications ni demander un token si le connecteur
+est disponible. Pas de ZIP.

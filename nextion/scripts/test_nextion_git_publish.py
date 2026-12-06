@@ -24,6 +24,26 @@ def git(root: Path, *args: str) -> str:
 
 
 class GitHubPublicationTests(unittest.TestCase):
+    def test_native_candidate_transport_exact_plan(self):
+        from hmi_build_cache import inventory
+        package = self.base / "package"
+        target = package / "nextion/candidates/test/native.HMI"
+        target.parent.mkdir(parents=True)
+        target.write_bytes(b"native candidate fixture")
+        base = git(self.root, "rev-parse", "HEAD")
+        files = inventory(package, [target])
+        blobs, transfer = pub.differential_transfer(self.root, package, files, base)
+        plan = dict(base_commit=base, files=files, git_blobs=blobs, transfer=transfer)
+        (package.parent / (package.name + ".publication-plan.json")).write_text(json.dumps(plan))
+        with mock.patch.object(pub, "_github_origin", return_value=True), \
+             mock.patch.object(pub, "verified_publication_plan", return_value=plan), \
+             mock.patch.object(pub, "_is_ci", return_value=False):
+            result = pub.publish_candidate(self.root, self.base / "stage", package, "dev")
+        self.assertEqual(result["status"], "CANDIDATE_PUBLICATION_CONFIRMED")
+        self.assertEqual(git(self.root, "show", result["commit"] + ":nextion/candidates/test/native.HMI"),
+                         "native candidate fixture")
+        self.assertEqual(git(self.root, "rev-parse", "HEAD"), base)
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.base = Path(self.temp.name)

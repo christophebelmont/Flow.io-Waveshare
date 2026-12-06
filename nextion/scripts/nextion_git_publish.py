@@ -550,6 +550,95 @@ def confirm_candidate_publication(root, destination, branch, commit):
     return dict(status="CANDIDATE_PUBLICATION_CONFIRMED", commit=commit, branch=branch)
 
 
+def verified_publication_plan(root, stage, destination):
+    """Revalidate approval and isolated package before either transport."""
+    import tempfile
+    from hmi_reference import automatic_approval
+    root, stage, destination = map(Path, (root, stage, destination))
+    # Revalidate the stored actual visual observations, not a generated template.
+    approval = stage / "approval.json"
+    saved = json.loads(approval.read_text())
+    from hmi_process_support import write_json
+    with tempfile.TemporaryDirectory() as temp:
+        visual = Path(temp) / "visual.json"
+        write_json(visual, saved["visual_review"])
+        if automatic_approval(stage, visual, write=False) != saved:
+            raise PublicationError("Approbation enregistrée incohérente")
+    return verify_candidate_package(root, stage, destination, approval)
+
+def expected_candidate_tree(root, destination, plan):
+    """Compute exact tree before remote mutation using an isolated Git index."""
+    import tempfile
+    with tempfile.TemporaryDirectory() as temp:
+        env = dict(os.environ, GIT_INDEX_FILE=str(Path(temp) / "index"))
+        def git(*args, input=None):
+            return subprocess.run(["git", "-C", str(root), *args], input=input,
+                                  env=env, text=True, capture_output=True,
+                                  check=True).stdout.strip()
+        git("read-tree", plan["base_commit"])
+        entries = []
+        for name, expected in plan["transfer"]["tree_changes"].items():
+            path = Path(name)
+            if path.is_absolute() or ".." in path.parts or path.parts[0] != "nextion" or any(c in name for c in "\t\n\r"):
+                raise PublicationError("Chemin Git hors périmètre")
+            if git("hash-object", "-w", "--", str(Path(destination) / path)) != expected:
+                raise PublicationError(f"Blob modifié : {name}")
+            entries.append(f"100644 {expected}\t{name}\n")
+        git("update-index", "--index-info", input="".join(entries))
+        return git("write-tree")
+
+
+def publish_candidate(root, stage, destination, branch):
+    """Publish a previously verified package with native Git, never force-push."""
+    import shutil
+    import tempfile
+    root, stage, destination = map(Path, (root, stage, destination))
+    if _is_ci():
+        raise PublicationError("Publication interdite en CI")
+    if branch != _git(root, "symbolic-ref", "--quiet", "--short", "HEAD"):
+        raise PublicationError("La branche cible doit être la branche de travail")
+    urls = _git(root, "remote", "get-url", "--push", "--all", "origin").splitlines()
+    if len(urls) != 1 or not _github_origin(urls[0]):
+        raise PublicationError("Remote GitHub non autorisé")
+    plan = verified_publication_plan(root, stage, destination)
+    expected_tree = expected_candidate_tree(root, destination, plan)
+    ref = "refs/heads/" + branch
+    if _git(root, "ls-remote", "--exit-code", "origin", ref).split() != [plan["base_commit"], ref]:
+        raise PublicationError("Base distante modifiée ; régénérer le colis")
+    # The local transport is optional. Do not request credentials or fall back
+    # to another branch. The authenticated connector may consume the same plan.
+    _git(root, "push", "--dry-run", "origin", plan["base_commit"] + ":" + ref)
+    parent = root / ".pio"
+    parent.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="candidate-publish-", dir=parent) as temp:
+        work = Path(temp) / "worktree"
+        _git(root, "worktree", "add", "--detach", str(work), plan["base_commit"])
+        try:
+            paths = sorted(plan["transfer"]["tree_changes"])
+            if not paths or any(Path(name).parts[0] != "nextion" for name in paths):
+                raise PublicationError("Périmètre de publication invalide")
+            for name in paths:
+                target = work / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(destination / name, target)
+            _git(work, "add", "--", *paths)
+            if set(_git(work, "diff", "--cached", "--name-only").splitlines()) != set(paths):
+                raise PublicationError("Index Git différent du plan")
+            for name, expected in plan["transfer"]["tree_changes"].items():
+                if _git(work, "rev-parse", ":" + name) != expected:
+                    raise PublicationError(f"Blob indexé différent : {name}")
+            if _git(work, "write-tree") != expected_tree:
+                raise PublicationError("Arbre Git inattendu")
+            _git(work, "commit", "-m", "build(nextion): publish approved native HMI candidate")
+            commit = _git(work, "rev-parse", "HEAD")
+            if _git(root, "ls-remote", "--exit-code", "origin", ref).split() != [plan["base_commit"], ref]:
+                raise PublicationError("Base distante modifiée ; régénérer le colis")
+            _git(work, "push", "origin", commit + ":" + ref)
+            return confirm_candidate_publication(root, destination, branch, commit)
+        finally:
+            _git(root, "worktree", "remove", "--force", str(work))
+
+
 def prepare_candidate(root, stage, destination, approval_path):
     """Prepare a targeted OTA package for the authenticated Git transport.
 

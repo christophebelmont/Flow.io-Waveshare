@@ -173,3 +173,39 @@ Copier les TFT validés dans binary/ et actualiser uniquement les entrées Nexti
 - Enchaîner les opérations autorisées jusqu'au résultat, sans confirmations intermédiaires inutiles. Arrêt sur erreur bloquante ou validation requise. Essayer les alternatives autorisées en cas d'échec. Pas de commits de test successifs ni de publication anticipée ; essai local/CI sans promotion.
 - Rapports courts aux changements de phase significatifs, sans progression inventée. Rapport final : page, version, fond/SHA, fichiers, tailles octets/Mio, SHA, résultats, durées, caches, validation matérielle et publication. Garder logs, captures natives et tableaux de calibration détaillés comme artefacts, visibles sur anomalie.
 - Pour une release complète, les deux HMI et trois TFT attendus sont disponibles et vérifiés, avec archives, preuves et manifeste cohérent. Pour un candidat OTA ciblé, seuls le HMI et les TFT concernés sont fabriqués ; les autres modèles et releases sont préservés.
+
+## Exécution économique (mêmes six phases)
+
+Utiliser le [guide court](GUIDE_EXECUTION_HMI.md) pour les commandes et les
+points d'arrêt ; la présente procédure reste normative. Ne charger les rapports
+JSON complets que sur anomalie. `status` vérifie le dossier de travail ou le
+reçu de fabrication, `resume` réutilise les caches exacts ; une confirmation
+historique ne constitue pas une vérification actuelle de la tête distante.
+
+Le catalogue des composants provient de l'extraction native vérifiée : il
+indexe les objets et PNG existants sans créer une seconde source de vérité.
+`import-picture` réutilise automatiquement les fichiers strictement identiques.
+La réparation des métadonnées dérivées est automatique et ne valide jamais
+une observation à la place du concepteur. Ne pas supprimer automatiquement des
+IDs historiques ni corriger une référence ambiguë. Le fichier
+`dependency-candidates.json` localise les références littérales à examiner ;
+il ne prouve ni l'exhaustivité des dépendances calculées ni leur sémantique.
+
+Après simulation, le modèle de revue prérempli contient les empreintes
+exactes et les deux validations à faux. `record-review` nécessite les
+observations réelles et le SHA du modèle examiné. `visual-delta` compare les
+captures natives de cas identiques (sans autoriser de saut de contrôle),
+conserve les PNG complets et produit des zones différentielles à taille native.
+Les changements de scénario, d'ordre ou d'état nécessitent toujours la
+revue fonctionnelle complète appropriée. Aucun résultat n'est déduit des
+seuls pixels identiques.
+
+Phase 6 : `publish-candidate` utilise Git natif si l'identité locale est
+autorisée ; sinon l'adaptateur authentifié
+`scripts/publish_candidate_connector.js` exécute le plan Git vérifié en un
+appel côté outil, mémorise les blobs reçus avec leur SHA pour reprendre les
+transferts et ne renvoie qu'une synthèse. Aucun secret nouveau, ZIP, force-push
+ou modification du candidat actif avant commit cohérent. Les deux transports
+revalident la preuve visuelle, le colis, la branche et la base ; la confirmation
+distante reste obligatoire avant d'annoncer le succès. Les logs détaillés
+restent sur disque. Aucun flash matériel automatique.

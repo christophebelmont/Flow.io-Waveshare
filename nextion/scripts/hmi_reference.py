@@ -832,7 +832,16 @@ def plan_review(model, *, hmi=None, source=None):
     review, report = build_review_plan(ROOT, dest, source, registry)
     for filename, data in (("review-template.json", review), ("review-plan.json", report)):
         (dest / filename).write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    print(json.dumps(report, ensure_ascii=False))
+    from hmi_process_support import dependency_candidates, write_json
+    outstanding = sorted(set(report["contracts_required"]) | set(report["geometry_required"]))
+    hints = dependency_candidates(ROOT, source, outstanding)
+    write_json(dest / "dependency-candidates.json", hints)
+    print(json.dumps(dict(contracts_required=report["contracts_required"],
+                          geometry_required=report["geometry_required"],
+                          reused=len(report["reuse_contracts"]),
+                          events_require_review=report["events_require_review"],
+                          dependency_hits=sum(map(len, hints.values())),
+                          details=str(dest / "review-plan.json")), ensure_ascii=False))
     print(f"[NEXTION HMI] Revue à compléter : {dest / 'review-template.json'}")
     return report
 
@@ -1145,7 +1154,7 @@ def runtime_stage(stage, scenario):
     return directory
 
 
-def automatic_approval(stage, visual_review):
+def automatic_approval(stage, visual_review, *, write=True):
     """Bind an actual visual review to every exact artifact; never infer it from a green test."""
     stage = Path(stage)
     receipt_path = stage / "fabrication.json"
@@ -1179,6 +1188,8 @@ def automatic_approval(stage, visual_review):
                     owner_approval="Autorisation permanente, procédure 4.3",
                     visual_comparison_passed=True, runtime_review_passed=True,
                     runtime_files=evidence, visual_review=visual)
+    if not write:
+        return approval
     path = stage / "approval.json"
     path.write_text(json.dumps(approval, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return path
@@ -1217,12 +1228,8 @@ def complete_candidate(model, scenario, destination, *, hmi=None, source=None, s
                   runtime_resume=json.loads((stage / "runtime-resume.json").read_text()))
     report["artifacts"] = {name: {**artifact, "size_mib": round(artifact["size"] / 1048576, 3)}
                            for name, artifact in receipt["artifacts"].items()}
-    report["visual_review_inputs"] = dict(
-        fabrication_sha256=_sha(stage / "fabrication.json"),
-        wallpaper_sha256=receipt["wallpaper_sha256"],
-        runtime_files=runtime_evidence(stage),
-        previews={name: record["sha256"] for name, record in receipt["artifacts"].items()
-                  if name.startswith("previews/")})
+    from hmi_process_support import visual_inputs, review_template
+    report["visual_review_inputs"] = visual_inputs(stage)
     report_path = stage / "process-report.json"
     if report_path.is_file():
         previous = json.loads(report_path.read_text())
@@ -1230,6 +1237,8 @@ def complete_candidate(model, scenario, destination, *, hmi=None, source=None, s
             raise ValueError("Colis déjà publié ; conserver le rapport de publication")
     report_path.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n")
     if visual_review is None:
+        template = review_template(stage)
+        print(f"[NEXTION HMI] Modèle de revue : {template} ; SHA-256 : {_sha(template)}")
         print(f"[NEXTION HMI] Examiner les PNG natifs et les états : {report_path}")
         return report
     tick = time.monotonic()
@@ -1311,7 +1320,7 @@ def verify_tft(stage, approved_sha):
               "approved_hmi_sha256": approved_sha, "fabrication_sha256": _sha(receipt_path),
               "tfts": tfts, "runtime_ota_tested": False}
     (stage / "ota-review.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps(report, indent=2))
+    print(f"[NEXTION HMI] {report['status']} : {len(tfts)} TFT ; {stage / 'ota-review.json'}")
     return report
 
 
@@ -1342,7 +1351,7 @@ def apply(model: str, *, publish: bool = True) -> None:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("compile", "force", "prepare", "apply", "wallpaper", "design", "plan-review", "links", "finish-design", "fabricate", "runtime", "verify-tft", "prepare-candidate", "complete", "confirm-publication", "firmware-impact", "publish-release"))
+    parser.add_argument("action", choices=("compile", "force", "prepare", "apply", "wallpaper", "design", "plan-review", "links", "finish-design", "fabricate", "runtime", "verify-tft", "prepare-candidate", "complete", "confirm-publication", "firmware-impact", "publish-release", "status", "resume", "review-template", "record-review", "visual-delta", "catalog", "publish-candidate", "verify-package", "import-picture"))
     parser.add_argument("--model", choices=MODEL_SET)
     parser.add_argument("--hmi", help="Nom exact du HMI maître")
     parser.add_argument("--page", help="Nom exact de la page à modifier")
@@ -1364,7 +1373,141 @@ def main():
     parser.add_argument("--base")
     parser.add_argument("--branch")
     parser.add_argument("--commit")
+    parser.add_argument("--baseline-stage", type=Path)
+    parser.add_argument("--reviewer")
+    parser.add_argument("--notes")
+    parser.add_argument("--template-sha")
+    parser.add_argument("--visual-passed", action="store_true")
+    parser.add_argument("--runtime-passed", action="store_true")
+    parser.add_argument("--detail", action="store_true")
     args = parser.parse_args()
+    from hmi_process_support import (summary, stage_status, review_template, compose_review,
+                                     visual_delta, component_catalog, write_json)
+    if args.action == "catalog":
+        if not args.model:
+            parser.error("catalog requires --model")
+        workspace, origin = edit_workspace(args.model, args.hmi)
+        source = workspace / "source"
+        if origin.get("create_hmi") or _sha(manufacturing_master(args.model)) != origin["hmi_sha256"] or source_fingerprints(source) != json.loads((workspace / "inventory.json").read_text())["source_files"]:
+            raise ValueError("Extraction de référence non vérifiée")
+        catalog = component_catalog(source)
+        path = workspace / "component-catalog.json"
+        write_json(path, catalog)
+        print(json.dumps(dict(catalog=str(path), pages=len(catalog["pages"]),
+                              pictures=len(catalog["pictures"]), duplicates=len(catalog["duplicates"]))))
+        return
+    if args.action == "import-picture":
+        if not args.model or not args.png:
+            parser.error("import-picture requires --model --png")
+        workspace, _ = edit_workspace(args.model, args.hmi)
+        # Reuse the existing deterministic importer: no duplicate slot, no deletion.
+        source = workspace / "design"
+        if not source.is_dir():
+            raise ValueError("Conception absente")
+        print(import_picture(legacy.nxwright_path(), source, args.png))
+        return
+    if args.action in ("status", "resume", "review-template", "record-review", "visual-delta", "publish-candidate", "verify-package"):
+        if args.action == "resume":
+            if not args.model or not args.destination:
+                parser.error("resume requires --model --destination")
+            if args.stage:
+                state = stage_status(args.stage)
+                if state.get("published_commit") or (state["status"] == "CANDIDATE_PACKAGE_READY_NOT_PUBLISHED" and not args.approval):
+                    print(json.dumps(state, ensure_ascii=False))
+                    return
+            if args.stage:
+                workspace, origin = edit_workspace(args.model, args.hmi)
+                source = Path(args.design_source or workspace / "design").resolve()
+                receipt = workspace / "design-review.json"
+                nx = Path(shutil.which("nxwright") or legacy.nxwright_path()).resolve()
+                key = fabrication_cache_key(nx, receipt, source, args.model)
+                candidate = args.stage.resolve()
+                if (key is None or cached_fabrication(candidate.parent, key, receipt) != candidate):
+                    raise ValueError("Cache de fabrication non vérifié ; relancer resume sans --stage pour reconstruire")
+            # Without explicit stage, fabricate automatically selects the verified
+            # cache entry or builds afresh; the simulation cache is checked too.
+            complete_candidate(args.model, args.scenario, args.destination, hmi=args.hmi,
+                               source=args.design_source, stage=args.stage,
+                               visual_review=args.approval, base=args.base)
+            return
+        if args.action == "status" and not args.stage:
+            if not args.model:
+                print(json.dumps(dict(status="HMI_SELECTION_REQUIRED", models=MODEL_SET)))
+                return
+            workspace = EDIT_ROOT / args.model
+            if not (workspace / "origin.json").is_file() and not args.hmi:
+                print(json.dumps(dict(status="PREPARE_REQUIRED", model=args.model)))
+                return
+            workspace, origin = edit_workspace(args.model, args.hmi)
+            if not origin.get("create_hmi") and _sha(manufacturing_master(args.model)) != origin["hmi_sha256"]:
+                raise ValueError("Maître modifié : reprendre prepare")
+            if not origin.get("create_hmi") and source_fingerprints(workspace / "source") != json.loads((workspace / "inventory.json").read_text())["source_files"]:
+                raise ValueError("Extraction modifiée : reprendre prepare")
+            action = "wallpaper"
+            if (workspace / "wallpaper.json").is_file():
+                from validate_hmi import read_wallpaper_lock
+                read_wallpaper_lock(workspace / "wallpaper.json")
+                action = "design"
+                if (workspace / "design").is_dir():
+                    action = "plan-review"
+                    receipt = workspace / "design-review.json"
+                    if receipt.is_file():
+                        data = json.loads(receipt.read_text())
+                        if (data["status"] == "DESIGN_SOURCE_REVIEW_COMPLETE" and
+                            data["source_files"] == source_fingerprints(workspace / "design")):
+                            action = "resume"
+            print(json.dumps(dict(status="WORKSPACE_VERIFIED", model=args.model,
+                                  page=origin["page"], next_action=action, workspace=str(workspace)),
+                             ensure_ascii=False))
+            return
+        if not args.stage:
+            parser.error("action requires --stage")
+        stage = args.stage.resolve()
+        if args.action == "status":
+            result = stage_status(stage)
+            if args.detail and (stage / "process-report.json").is_file():
+                result = json.loads((stage / "process-report.json").read_text())
+        elif args.action == "review-template":
+            path = review_template(stage)
+            result = dict(template=str(path), sha256=_sha(path))
+        elif args.action == "record-review":
+            if not all((args.review, args.reviewer, args.notes, args.template_sha)):
+                parser.error("record-review requires --review --reviewer --notes --template-sha and both pass flags")
+            compose_review(stage, args.review, args.reviewer, args.notes, args.template_sha,
+                           visual_passed=args.visual_passed, runtime_passed=args.runtime_passed)
+            result = dict(review=str(args.review), status="OBSERVATIONS_RECORDED")
+        elif args.action == "visual-delta":
+            if not args.baseline_stage:
+                parser.error("visual-delta requires --baseline-stage")
+            result = visual_delta(stage, args.baseline_stage)
+        else:
+            if not args.destination or not args.branch:
+                parser.error("publish-candidate requires --destination --branch")
+            report_path = stage / "process-report.json"
+            report = json.loads(report_path.read_text())
+            destination = args.destination.resolve()
+            plan_path = destination.parent / (destination.name + ".publication-plan.json")
+            if report.get("publication_plan") != str(plan_path) or stage_status(stage)["status"] != "CANDIDATE_PACKAGE_READY_NOT_PUBLISHED":
+                raise ValueError("Rapport non lié au colis prêt")
+            if args.action == "verify-package":
+                from nextion_git_publish import verified_publication_plan, expected_candidate_tree, _git, _is_ci, _github_origin
+                if _is_ci() or args.branch != _git(ROOT, "symbolic-ref", "--quiet", "--short", "HEAD"):
+                    raise ValueError("Branche de travail requise, hors CI")
+                urls = _git(ROOT, "remote", "get-url", "--push", "--all", "origin").splitlines()
+                if len(urls) != 1 or not _github_origin(urls[0]):
+                    raise ValueError("Remote GitHub non autorisé")
+                plan = verified_publication_plan(ROOT, stage, destination)
+                print(json.dumps(dict(base=plan["base_commit"], tree=_git(ROOT, "rev-parse",
+                           plan["base_commit"] + "^{tree}"), plan=str(plan_path), sha256=_sha(plan_path),
+                           expected_tree=expected_candidate_tree(ROOT, destination, plan))))
+                return
+            from nextion_git_publish import publish_candidate
+            confirmation = publish_candidate(ROOT, stage, destination, args.branch)
+            report.update(status=confirmation["status"], published_commit=confirmation["commit"], branch=args.branch)
+            write_json(report_path, report)
+            result = summary(report)
+        print(json.dumps(result, ensure_ascii=False))
+        return
     if args.action == "confirm-publication":
         if not all((args.stage, args.destination, args.branch, args.commit)):
             parser.error("confirm-publication requires --stage --destination --branch --commit")
@@ -1379,7 +1522,7 @@ def main():
         report.update(status=confirmation["status"], published_commit=confirmation["commit"],
                       branch=confirmation["branch"])
         report_path.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n")
-        print(json.dumps(report, ensure_ascii=False))
+        print(json.dumps(report if args.detail else summary(report), ensure_ascii=False))
         return
     if args.branch or args.commit:
         parser.error("--branch and --commit require confirm-publication")
