@@ -35,7 +35,8 @@ Cette économie de lecture ne dispense d'aucun contrôle de fabrication.
    Compléter les preuves sémantiques réelles.
    `H finish-design --model M --review R`.
 4. **Fabriquer et simuler** : `H complete --model M --destination D --base B`
-   (ajouter `--scenario S` si nécessaire). Compilation séquentielle.
+   (`B` = commit des firmwares installés, pas HEAD ; omettre si inconnu.
+   Ajouter `--scenario S` si nécessaire). Compilation séquentielle.
    Comparer les PNG natifs au fond et les états dynamiques. Si une fabrication
    de référence est disponible : `H visual-delta --stage T --baseline-stage A`.
    Utiliser le rapport différentiel existant pour cibler l'analyse détaillée
@@ -53,8 +54,12 @@ Cette économie de lecture ne dispense d'aucun contrôle de fabrication.
    fond est déjà approuvé et si toutes les preuves sont valides.
 6. **Publier** : `H publish-update --stage T --destination D --branch BR`
    si Git natif authentifié, sinon adaptateur connecteur ci-dessous.
-   Synchroniser et générer le manifeste ; annoncer séparément l'impact FlowIO,
-   RemoteDisplay et le test matériel restant. Pas de flash implicite.
+   Synchroniser et générer le manifeste ; afficher le tableau obligatoire des
+   six cibles (TFT 3,5″/5″/7″, Flow.io, SPIFFS, RemoteDisplay), avec besoin de
+   compilation, raison, état, commandes restantes et ordre OTA. Comparer au
+   firmware installé, y compris les commits précédents du chantier. HMI seul
+   compatible = aucun build ESP32/SPIFFS. Pas de flash implicite ; indiquer le
+   test matériel restant.
 
 **Reprise** : `H status --model M` ou `H status --stage T`.
 `H resume --model M --destination D` recherche le cache de fabrication

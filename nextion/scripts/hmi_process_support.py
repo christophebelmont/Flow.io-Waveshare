@@ -38,7 +38,7 @@ def summary(report):
                 upload_blobs=len(transfer.get("upload_blobs", {})),
                 upload_bytes=transfer.get("upload_bytes", 0),
                 firmware={key: report.get("firmware", {}).get(key) for key in
-                          ("flowio", "remotedisplay", "commands")},
+                          ("base", "flowio", "spiffs", "remotedisplay", "commands", "condition", "reason", "spiffs_reason")},
                 physical_ota_tested=report.get("physical_ota_tested", False))
 
 

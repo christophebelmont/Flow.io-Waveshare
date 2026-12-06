@@ -1400,8 +1400,7 @@ def complete_update(model, scenario, destination, *, hmi=None, source=None, stag
     report = dict(status="VISUAL_REVIEW_REQUIRED", stage=str(stage), model=model,
                   page=receipt["page"], version=receipt.get("version", VERSION), wallpaper_sha256=receipt["wallpaper_sha256"],
                   artifacts=receipt["artifacts"], durations=timings,
-                  firmware=firmware_impact(base) if base else {"flowio": "À VÉRIFIER",
-                      "remotedisplay": "À VÉRIFIER", "reason": "Base installée non fournie"},
+                  firmware=firmware_impact(base),
                   physical_ota_tested=False, published_commit=None,
                   runtime_resume=json.loads((stage / "runtime-resume.json").read_text()))
     report["artifacts"] = {name: {**artifact, "size_mib": round(artifact["size"] / 1048576, 3)}
@@ -1443,13 +1442,17 @@ def firmware_impact(base):
     """Conservative source diff; unknown base never means NO."""
     def git(*args):
         return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
+    if not base:
+        return dict(base=None, flowio="À VÉRIFIER", spiffs="À VÉRIFIER",
+                    remotedisplay="À VÉRIFIER", commands=[],
+                    reason="Base des firmwares installés non fournie")
     try:
         reference = git("rev-parse", "--verify", base + "^{commit}")
         changed = set(git("diff", "--name-only", reference, "--").splitlines())
         changed.update(git("ls-files", "--others", "--exclude-standard").splitlines())
     except subprocess.CalledProcessError:
-        return dict(base=base, flowio="À VÉRIFIER", remotedisplay="À VÉRIFIER",
-                    reason="Base firmware compatible non disponible")
+        return dict(base=base, flowio="À VÉRIFIER", spiffs="À VÉRIFIER",
+                    remotedisplay="À VÉRIFIER", commands=[], reason="Base firmware compatible non disponible")
     # All non-Nextion source/configuration paths remain conservative.
     # Root build scripts and shared code may affect both builds.
     known = {"README.md", "AGENTS.md", "LICENSE", "MIGRATION.md"}
@@ -1459,7 +1462,9 @@ def firmware_impact(base):
     remote = paths  # RemoteDisplay also embeds assets from the root data tree.
     # RemoteDisplay deliberately reuses Flow.io and shared build inputs.
     return dict(base=reference, flowio="OUI" if flow else "NON",
+                spiffs="OUI" if flow else "NON",
                 remotedisplay="OUI" if remote else "NON",
+                spiffs_reason="Le build Flow.io produit le couple firmware + SPIFFS pour OTA",
                 flowio_paths=flow, remotedisplay_paths=remote,
                 commands=(["pio run -e Flowio-waveshare-esp32-s3"] if flow else []) +
                          (["pio run -e NextionRemoteDisplay"] if remote else []),
@@ -1548,7 +1553,7 @@ def main():
     parser.add_argument("--scenario", type=Path)
     parser.add_argument("--approval", type=Path)
     parser.add_argument("--destination", type=Path)
-    parser.add_argument("--base")
+    parser.add_argument("--base", help="Commit compatible des firmwares installés, pas la tête de publication Git")
     parser.add_argument("--branch")
     parser.add_argument("--commit")
     parser.add_argument("--baseline-stage", type=Path)
