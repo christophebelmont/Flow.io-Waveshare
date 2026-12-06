@@ -24,10 +24,11 @@ class AuthorityTests(unittest.TestCase):
             baseline = dest / "source"
             design = dest / "design"
             baseline.mkdir()
-            design.mkdir()
             (baseline / "app.toml").write_text("value = 1")
+            hmi.lock_request_plan(dest, dict(request="Change app", requirements=["Change app"]))
+            design.mkdir()
             (design / "app.toml").write_text("value = 2")
-            contract = dict(request="Change app", baseline=hmi.source_fingerprints(baseline),
+            contract = dict(request="Change app", baseline=hmi.source_fingerprints(baseline), plan_sha256=hmi._sha(dest / "request-plan.json"),
                             requirements=[dict(description="Change app", files=hmi.source_fingerprints(design), checks=[dict(file="app.toml", path=["value"], equals=2)])])
             (dest / "request-contract.json").write_text(json.dumps(contract))
             self.assertTrue(hmi.verify_request_contract(dest, design, {}))

@@ -104,6 +104,7 @@ jobs:
                   assert png.read_bytes() == test_wallpaper.read_bytes()
                   # Continue once from the existing simulated approval, no new
                   # approval or test vector. NXWright checks the new source.
+                  hmi.lock_request_plan(dest, dict(request="Simulation CI : création de la page native de test", requirements=["Page de test et fond"]))
                   design = hmi.prepare_design(model, nx=shutil.which("nxwright"))
                   # The existing simulation changes only its background, not
                   # dynamic components. Complete its real phase 3 receipt.
@@ -120,7 +121,7 @@ jobs:
                              if baseline.get(name) != actual.get(name)}
                   (dest / "request-contract.json").write_text(json.dumps(dict(
                       request="Simulation CI : création de la page native de test",
-                      baseline=baseline, requirements=[dict(description="Page de test et fond", files=changed, checks=[dict(file="app.toml", path=["pages"], equals=__import__("tomllib").loads((design / "app.toml").read_text())["pages"])])])))
+                      baseline=baseline, plan_sha256=hmi._sha(dest / "request-plan.json"), requirements=[dict(description="Page de test et fond", files=changed, checks=[dict(file="app.toml", path=["pages"], equals=__import__("tomllib").loads((design / "app.toml").read_text())["pages"])])])))
                   # Synthetic CI owner decision only: enumerate unproven changes using the same gate.
                   try:
                       hmi.verify_request_contract(dest, design, review)

@@ -593,6 +593,8 @@ def prepare_design(model, *, hmi=None, nx=None):
     if (lock["model"], lock["page"], [lock["width"], lock["height"]]) != (model, page, size):
         raise ValueError("Verrou incompatible avec la phase 1")
     output = dest / "design"
+    if not origin.get("create_hmi") and not (dest / "request-plan.json").is_file():
+        raise ValueError("Verrouiller la demande avant la conception")
     if output.exists():
         raise FileExistsError(f"Conception existante préservée : {output}")
     nx = nx or shutil.which("nxwright") or legacy.nxwright_path()
@@ -855,6 +857,25 @@ def native_delta(before, after, path=()):
     return set() if type(before) is type(after) and before == after else {path}
 
 
+def lock_request_plan(dest, plan):
+    """Record intent before the design tree exists; never overwrite a plan."""
+    dest = Path(dest)
+    if (dest / "design").exists():
+        raise ValueError("Verrouiller la demande avant la conception")
+    if not isinstance(plan.get("request"), str) or not plan["request"].strip():
+        raise ValueError("Demande originale obligatoire")
+    requirements = plan.get("requirements")
+    if not isinstance(requirements, list) or not requirements or any(
+            not isinstance(x, str) or not x.strip() for x in requirements) or len(set(requirements)) != len(requirements):
+        raise ValueError("Exigences distinctes obligatoires")
+    record = dict(request=plan["request"], requirements=requirements,
+                  baseline=source_fingerprints(dest / "source"))
+    path = dest / "request-plan.json"
+    with path.open("x", encoding="utf-8") as stream:
+        json.dump(record, stream, ensure_ascii=False, sort_keys=True)
+    return path
+
+
 def verify_request_contract(dest, source, review):
     """Verify exact file changes against a separately recorded request contract."""
     contract_path = dest / "request-contract.json"
@@ -866,6 +887,12 @@ def verify_request_contract(dest, source, review):
         raise ValueError("Contrat de modification vide")
     baseline = source_fingerprints(dest / "source")
     actual = source_fingerprints(source)
+    plan_path = dest / "request-plan.json"
+    plan = json.loads(plan_path.read_text(encoding="utf-8"))
+    if (contract.get("plan_sha256") != _sha(plan_path)
+            or plan["baseline"] != baseline or plan["request"] != contract["request"]
+            or plan["requirements"] != [r.get("description") for r in requirements]):
+        raise ValueError("Contrat différent de la demande verrouillée")
     if contract.get("baseline") != baseline:
         raise ValueError("Référence du contrat modifiée")
     changed = {name for name in set(baseline) | set(actual) if baseline.get(name) != actual.get(name)}
@@ -1472,7 +1499,7 @@ def apply(model: str, *, publish: bool = True) -> None:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("compile", "force", "prepare", "apply", "wallpaper", "design", "plan-review", "links", "finish-design", "fabricate", "runtime", "verify-tft", "prepare-update", "complete", "confirm-publication", "firmware-impact", "publish-release", "status", "resume", "review-template", "record-review", "visual-delta", "catalog", "publish-update", "verify-package", "import-picture"))
+    parser.add_argument("action", choices=("lock-request", "compile", "force", "prepare", "apply", "wallpaper", "design", "plan-review", "links", "finish-design", "fabricate", "runtime", "verify-tft", "prepare-update", "complete", "confirm-publication", "firmware-impact", "publish-release", "status", "resume", "review-template", "record-review", "visual-delta", "catalog", "publish-update", "verify-package", "import-picture"))
     parser.add_argument("--model", choices=MODEL_SET)
     parser.add_argument("--hmi", help="Nom exact du HMI maître")
     parser.add_argument("--page", help="Nom exact de la page à modifier")
@@ -1507,6 +1534,12 @@ def main():
         os.environ["NEXTION_VERBOSE"] = "1"
     from hmi_process_support import (summary, stage_status, review_template, compose_review,
                                      visual_delta, component_catalog, write_json)
+    if args.action == "lock-request":
+        if not args.model or not args.review:
+            parser.error("lock-request requires --model --review (JSON request plan)")
+        workspace, _ = edit_workspace(args.model, args.hmi)
+        print(lock_request_plan(workspace, json.loads(args.review.read_text(encoding="utf-8"))))
+        return
     if args.action == "catalog":
         if not args.model:
             parser.error("catalog requires --model")
