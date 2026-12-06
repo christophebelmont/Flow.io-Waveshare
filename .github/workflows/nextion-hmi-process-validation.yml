@@ -36,11 +36,11 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install pinned NXWright
-        run: python -m pip install 'git+https://github.com/nixiewright/nxwright.git@e9443a409cc9deb866db7486854fa962d382accc' Pillow
+        run: python -m pip install --quiet 'git+https://github.com/nixiewright/nxwright.git@e9443a409cc9deb866db7486854fa962d382accc' Pillow
       - name: Test phases 1–3 preparation, cache and link review policies
         run: |
           cd nextion/scripts
-          python -m unittest test_hmi_reference_policy test_hmi_build_cache test_validate_hmi
+          python -m unittest -q test_hmi_reference_policy test_hmi_build_cache test_validate_hmi
       - name: Check Pillow compatibility
         run: python nextion/scripts/test_nextion_pillow_compat.py
       - name: Verify shared HMI command contract
@@ -60,7 +60,7 @@ jobs:
             grep 'CACHE HIT' "$work/second.log"
             page=$(python -c 'import sys,tomllib; from pathlib import Path; print(tomllib.loads((Path(sys.argv[1])/"app.toml").read_text())["pages"][1])' "$work/second")
             python nextion/scripts/audit_anim_extraction.py "$work/second" --page "$page" --master "$master" > "$work/inventory.json"
-            PYTHONPATH=nextion/scripts python -c 'import sys,tomllib; from pathlib import Path; from validate_hmi import native_background; s=Path(sys.argv[1]); pages=tomllib.loads((s/"app.toml").read_text())["pages"]; found=[native_background(s,p) for p in pages]; print("Native backgrounds:", [str(p) for p in found if p])' "$work/second"
+            PYTHONPATH=nextion/scripts python -c 'import sys,tomllib; from pathlib import Path; from validate_hmi import native_background; s=Path(sys.argv[1]); pages=tomllib.loads((s/"app.toml").read_text())["pages"]; found=[native_background(s,p) for p in pages]; print("Native backgrounds:", sum(p is not None for p in found))' "$work/second"
             sha256sum --check "$work/master.sha"
           done
           git diff --exit-code -- nextion/releases binary
@@ -137,3 +137,14 @@ jobs:
           print("Phase 6 isolated commit:", commit_release_package(isolated, package))
           PY
           git diff --exit-code -- nextion/releases binary
+
+      - name: Retain detailed diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextion-diagnostics
+          path: |
+            .pio/nextion-logs/*.log
+            .pio/phase-one/**/*.log
+          if-no-files-found: ignore
+          retention-days: 7

@@ -50,24 +50,37 @@ class Candidate:
 
 def run(*arguments: object, log_file=None) -> None:
     argv = [str(x) for x in arguments]
-    print("[NEXTION HMI] " + " ".join(argv), flush=True)
+    verbose = os.environ.get("NEXTION_VERBOSE") == "1"
+    if log_file is None:
+        directory = ROOT / ".pio/nextion-logs"
+        directory.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(prefix="command-", suffix=".log", dir=directory, delete=False) as handle:
+            log_file = Path(handle.name)
+    log_file = Path(log_file)
     try:
-        if log_file is None:
-            subprocess.run(argv, cwd=ROOT, check=True)
-        else:
-            env = dict(os.environ, PYTHONWARNINGS="default")
-            with Path(log_file).open("a", encoding="utf-8") as log:
-                log.write("\n$ " + " ".join(argv) + "\n")
-                log.flush()
-                subprocess.run(argv, cwd=ROOT, check=True, stdout=log, stderr=subprocess.STDOUT, env=env)
-            # Reject deprecated Python/Pillow APIs; do not silence warnings.
-            if "DeprecationWarning:" in Path(log_file).read_text(encoding="utf-8", errors="replace"):
-                raise RuntimeError(f"Dépréciation Python à corriger : {log_file}")
+        env = dict(os.environ, PYTHONWARNINGS="default")
+        with log_file.open("a", encoding="utf-8") as log:
+            log.write("\n$ " + " ".join(argv) + "\n")
+            log.flush()
+            offset = log.tell()
+            subprocess.run(argv, cwd=ROOT, check=True, stdout=log, stderr=subprocess.STDOUT, env=env)
+        with log_file.open("r", encoding="utf-8", errors="replace") as log:
+            log.seek(offset)
+            output = log.read()
+        if verbose:
+            print(output, end="", flush=True)
+        if "DeprecationWarning:" in output:
+            raise RuntimeError(f"Dépréciation Python à corriger : {log_file}")
     except FileNotFoundError as error:
         raise RuntimeError(
             f"ÉTAPE EXTERNE : outil introuvable ({argv[0]}). "
             "Vérifier l'environnement nxwright/PlatformIO puis relancer.") from error
     except subprocess.CalledProcessError as error:
+        if log_file.is_file():
+            with log_file.open('rb') as log:
+                log.seek(max(0, log_file.stat().st_size - 8192))
+                tail = log.read().decode('utf-8', errors='replace').splitlines()[-25:]
+            print('\n'.join(tail), file=sys.stderr, flush=True)
         exe = Path(argv[0]).name.lower()
         command = argv[1] if len(argv) > 1 else ""
         if "nxwright" in exe:
@@ -1357,7 +1370,10 @@ def main():
     parser.add_argument("--visual-passed", action="store_true")
     parser.add_argument("--runtime-passed", action="store_true")
     parser.add_argument("--detail", action="store_true")
+    parser.add_argument("--verbose", action="store_true", help="Afficher les sorties détaillées des outils")
     args = parser.parse_args()
+    if args.verbose:
+        os.environ["NEXTION_VERBOSE"] = "1"
     from hmi_process_support import (summary, stage_status, review_template, compose_review,
                                      visual_delta, component_catalog, write_json)
     if args.action == "catalog":
