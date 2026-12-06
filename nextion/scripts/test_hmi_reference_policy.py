@@ -17,6 +17,18 @@ class AuthorityTests(unittest.TestCase):
                          {("button", "y"), ("button", "x")})
 
 
+    def test_creation_request_baseline_is_bound_to_origin(self):
+        import json
+        with tempfile.TemporaryDirectory() as folder:
+            dest = Path(folder)
+            origin = dest / "origin.json"
+            origin.write_text(json.dumps(dict(create_hmi=True, page="home")))
+            hmi.lock_request_plan(dest, dict(request="New HMI", requirements=["Home"]))
+            saved = json.loads((dest / "request-plan.json").read_text())
+            self.assertEqual(saved["baseline"], hmi.request_baseline(dest))
+            origin.write_text(json.dumps(dict(create_hmi=True, page="other")))
+            self.assertNotEqual(saved["baseline"], hmi.request_baseline(dest))
+
     def test_request_contract_rejects_unexpected_changes(self):
         import json
         with tempfile.TemporaryDirectory() as folder:

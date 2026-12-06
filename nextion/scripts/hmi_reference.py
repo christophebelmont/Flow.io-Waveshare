@@ -593,7 +593,7 @@ def prepare_design(model, *, hmi=None, nx=None):
     if (lock["model"], lock["page"], [lock["width"], lock["height"]]) != (model, page, size):
         raise ValueError("Verrou incompatible avec la phase 1")
     output = dest / "design"
-    if not origin.get("create_hmi") and not (dest / "request-plan.json").is_file():
+    if not (dest / "request-plan.json").is_file():
         raise ValueError("Verrouiller la demande avant la conception")
     if output.exists():
         raise FileExistsError(f"Conception existante préservée : {output}")
@@ -857,6 +857,14 @@ def native_delta(before, after, path=()):
     return set() if type(before) is type(after) and before == after else {path}
 
 
+def request_baseline(dest):
+    dest = Path(dest)
+    origin = dest / "origin.json"
+    if origin.is_file() and json.loads(origin.read_text(encoding="utf-8")).get("create_hmi"):
+        return {"@creation-plan": _sha(origin)}
+    return source_fingerprints(dest / "source")
+
+
 def lock_request_plan(dest, plan):
     """Record intent before the design tree exists; never overwrite a plan."""
     dest = Path(dest)
@@ -869,7 +877,7 @@ def lock_request_plan(dest, plan):
             not isinstance(x, str) or not x.strip() for x in requirements) or len(set(requirements)) != len(requirements):
         raise ValueError("Exigences distinctes obligatoires")
     record = dict(request=plan["request"], requirements=requirements,
-                  baseline=source_fingerprints(dest / "source"),
+                  baseline=request_baseline(dest),
                   checks=plan.get("checks", []))
     if not isinstance(record["checks"], list):
         raise ValueError("Contrôles préalables invalides")
@@ -888,7 +896,7 @@ def verify_request_contract(dest, source, review):
     requirements = contract.get("requirements")
     if not isinstance(requirements, list) or not requirements:
         raise ValueError("Contrat de modification vide")
-    baseline = source_fingerprints(dest / "source")
+    baseline = request_baseline(dest)
     actual = source_fingerprints(source)
     plan_path = dest / "request-plan.json"
     plan = json.loads(plan_path.read_text(encoding="utf-8"))
@@ -902,7 +910,7 @@ def verify_request_contract(dest, source, review):
         raise ValueError("Valeurs attendues différentes du plan préalable")
     if contract.get("baseline") != baseline:
         raise ValueError("Référence du contrat modifiée")
-    changed = {name for name in set(baseline) | set(actual) if baseline.get(name) != actual.get(name)}
+    changed = {name for name in set(baseline) | set(actual) if name != "@creation-plan" and baseline.get(name) != actual.get(name)}
     allowed = set()
     subjective = []
     covered = {}
