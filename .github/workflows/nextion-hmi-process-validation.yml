@@ -207,10 +207,31 @@ jobs:
               try:
                   hmi.verify_request_contract(dest, design, {})
               except ValueError as exc:
-                  assert str(exc).startswith("Validation utilisateur requise pour : "), str(exc)
+                  prefix = "Validation utilisateur requise pour : "
+                  assert str(exc).startswith(prefix), str(exc)
+                  uncertainties = str(exc)[len(prefix):].split("; ")
               else:
                   raise AssertionError("New native resources require explicit approval")
-              print("New HMI native design and uncertainty gate: OK")
+              definition = design / "pages/testHome.page.toml"
+              events = design / "pages/testHome.nx"
+              review = dict(page="testHome", model=model, page_sha256=hmi._sha(definition),
+                  events_sha256=hmi._sha(events), event_review="Synthetic empty page",
+                  event_components=[], components={}, geometry=dict(wallpaper_sha256=hmi._sha(png), components={}),
+                  request_conformity=dict(uncertainties=uncertainties))
+              try:
+                  hmi.check_request_conformity(dest, design, review)
+              except ValueError:
+                  pending = json.loads((dest / "request-uncertainty.json").read_text())
+                  review["request_conformity"]["owner_decision"] = dict(approved=True,
+                      evidence_sha256=pending["evidence_sha256"], decision="Synthetic CI fixture only")
+              review_path = dest / "review.json"
+              review_path.write_text(json.dumps(review))
+              hmi.review_links(model, review_path, hmi=name, geometry=True)
+              import sys
+              with patch.object(hmi, "python_in_venv", return_value=Path(sys.executable)):
+                  stage = hmi.fabricate(model, hmi=name)
+              hmi.verify_tft(stage, hmi._sha(stage / hmi._asset_name(model, "HMI")))
+              print("New HMI native design, uncertainty gate and TFT fabrication: OK")
           PY
           git diff --exit-code -- nextion/releases binary
 
