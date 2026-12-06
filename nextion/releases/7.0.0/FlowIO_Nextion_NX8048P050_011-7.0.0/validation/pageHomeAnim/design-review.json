@@ -78,9 +78,7 @@
     "registered_pictures": 27,
     "added_pictures": 0,
     "replaced_pictures": [
-      "picture-0022",
-      "picture-0024",
-      "picture-0026"
+      "picture-0022"
     ],
     "new_duplicate_pngs": 0,
     "existing_ids_preserved": true
@@ -145,22 +143,22 @@
     "pictures/picture-0019.png": "e649efe8c40eef18fd5d40bab375204b1ff9574c9fd1b060a4dc7463e40088df",
     "pictures/picture-0020.png": "e649efe8c40eef18fd5d40bab375204b1ff9574c9fd1b060a4dc7463e40088df",
     "pictures/picture-0021.png": "e649efe8c40eef18fd5d40bab375204b1ff9574c9fd1b060a4dc7463e40088df",
-    "pictures/picture-0022.png": "a4f365e3b7eab29e08ee9bfb05c825d5051e5d04d64568f4ed9daad3e48bc211",
+    "pictures/picture-0022.png": "8b426976069609f7b2b7a8aa84d8841d90d6bebba0dc25f315b3a83a2e411231",
     "pictures/picture-0023.png": "e649efe8c40eef18fd5d40bab375204b1ff9574c9fd1b060a4dc7463e40088df",
     "pictures/picture-0024.png": "e649efe8c40eef18fd5d40bab375204b1ff9574c9fd1b060a4dc7463e40088df",
     "pictures/picture-0025.png": "6812063c26996553ab43872b2c6c5616ad198447d6968f76a79f35fb26b7d6a5",
     "pictures/picture-0026.png": "e649efe8c40eef18fd5d40bab375204b1ff9574c9fd1b060a4dc7463e40088df",
     "program.nx": "81e97cbac2ba7b43b611da23944d486ed3f256c3eb6ff4622db8265fd4fdfc75"
   },
-  "contract_registry_sha256": "b6ef666962686862f45f59e92c2cf8625340230fb2ef62ca69f046a39b167130",
-  "contract_registry_base_sha256": "3d60640deff6276e3d21b693fe5fb391ba8fbc7eec522f35d8212ce0a9510c77",
-  "request_contract_sha256": "63d5da1663ecaa14de7bd077cfc8e5d5f57e0e04264ec79dd5d0aee66ad46cca",
+  "contract_registry_sha256": "c9844fed03d7c1cec426929282b6913e62b6aeeb68d403a79fb11e584123eea4",
+  "contract_registry_base_sha256": "b6ef666962686862f45f59e92c2cf8625340230fb2ef62ca69f046a39b167130",
+  "request_contract_sha256": "6b634681b682e9798f2b6632c255bf4d449ceded3cc6f30f25bb68e92a6d778d",
   "request_conformity": {
-    "evidence_sha256": "9d9952258ae477688a0647bf32ecba6326f94957979aacf371cf3bb322d8f60e",
+    "evidence_sha256": "d2170da0bccb0b2d2fd9202ed2a81ef456cb97020be436755a38e0f897946632",
     "owner_decision": {
       "approved": true,
-      "evidence_sha256": "9d9952258ae477688a0647bf32ecba6326f94957979aacf371cf3bb322d8f60e",
-      "decision": "Accord utilisateur « ok, continue » sur les rendus v3, reconduit sans changement graphique : seules deux propriétés text.sta=1 explicites sont omises conformément au défaut natif sta=1 vérifié dans defaults.toml et à la ré-extraction. Équivalence TOML démontrée."
+      "evidence_sha256": "d2170da0bccb0b2d2fd9202ed2a81ef456cb97020be436755a38e0f897946632",
+      "decision": "Utilisateur : « ok, go » après présentation des trois corrections et du bouton filtration plat final."
     }
   }
 }

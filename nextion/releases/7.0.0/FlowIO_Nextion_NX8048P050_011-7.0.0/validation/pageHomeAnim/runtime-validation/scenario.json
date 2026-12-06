@@ -1,1 +1,1403 @@
-{"model": "NX8048P050_011", "page": "pageHomeAnim", "cases": [{"name": "off", "steps": [{"send": "globals.vaStates.val=0"}, {"send": "click bUpdateBt,1"}], "values": {"globals.vaStates.val": 0}}, {"name": "light", "steps": [{"send": "globals.vaStates.val=1024"}, {"send": "click bUpdateBt,1"}], "values": {"globals.vaStates.val": 1024}, "pixels": [{"against": "off", "region": "animEclairage", "changed": true}, {"against": "off", "region": "animFiltration", "changed": false}, {"against": "off", "outside": ["animEclairage"], "changed": false}]}, {"name": "off-again", "steps": [{"send": "globals.vaStates.val=0"}, {"send": "click bUpdateBt,1"}], "pixels": [{"against": "off", "region": "animEclairage", "changed": false}]}, {"name": "flow", "steps": [{"send": "globals.vaAnFlow.txt=\"6.00\""}, {"send": "click bUpdateGauge,1"}], "values": {"tAnFlow.txt": "100 l/min"}}, {"name": "touch-filter", "steps": [{"touch": "animFiltration"}], "serial": ["SIM SEND: 23 03 60 09 01"]}, {"name": "mode-manual", "steps": [{"send": "globals.vaStates.val=0"}, {"send": "click bUpdateBt,1"}], "values": {"tMode.txt": "MANUEL"}}, {"name": "mode-auto", "steps": [{"send": "globals.vaStates.val=8"}, {"send": "click bUpdateBt,1"}], "values": {"tMode.txt": "AUTO"}}, {"name": "mode-winter", "steps": [{"send": "globals.vaStates.val=72"}, {"send": "click bUpdateBt,1"}], "values": {"tMode.txt": "HIVER"}}, {"name": "readings", "steps": [{"send": "globals.vaAnIdx.txt=\"012345678\""}, {"send": "globals.vaAnPHpc.txt=\"85\""}, {"send": "globals.vaAnORpc.txt=\"75\""}, {"send": "globals.vaAnRPM.txt=\"2460\""}, {"send": "click bUpdateGauge,1"}], "values": {"tAnIdx.txt": "012345", "tAnPHLevel.txt": "85%", "tAnORLevel.txt": "75%", "tAnRPM.txt": "2460 RPM", "tAnIdxRed.txt": "678"}}, {"name": "unavailable", "steps": [{"send": "globals.vaAnFlow.txt=\"--\""}, {"send": "globals.vaAnRPM.txt=\"--\""}, {"send": "click bUpdateGauge,1"}], "values": {"tAnFlow.txt": "--", "tAnRPM.txt": "--"}}, {"name": "touch-mode", "steps": [{"touch": "animMode"}], "serial": ["SIM SEND: 23 03 60 0A 01"]}, {"name": "touch-light", "steps": [{"touch": "animEclairage"}], "serial": ["SIM SEND: 23 03 60 0E 01"]}, {"name": "touch-valve", "steps": [{"touch": "animValve"}], "serial": ["SIM SEND: 23 03 60 13 01"]}, {"name": "display-off", "steps": [{"send": "globals.vaStates.val=8"}, {"send": "globals.vaAlarms.val=0"}, {"send": "globals.vaWaterTemp.txt=\"28.4\u00c2\u00b0C\""}, {"send": "globals.vaPhValue.txt=\"7.50\""}, {"send": "globals.vaOrpValue.txt=\"700\""}, {"send": "globals.vaAnPrBar.txt=\"1.20\""}, {"send": "globals.vaAnPHpc.txt=\"65\""}, {"send": "globals.vaAnORpc.txt=\"80\""}, {"send": "globals.vaAnRPM.txt=\"1500\""}, {"send": "globals.vaAnFlow.txt=\"6.00\""}, {"send": "globals.vaAnIdx.txt=\"012345678\""}, {"send": "globals.vaAnPACsp.txt=\"28\u00b0\""}, {"send": "globals.vaMonthText.txt=\"d\u00e9cembre\""}, {"send": "globals.vaAirTemp.txt=\"19.5\u00c2\u00b0C\""}, {"send": "vapHPercent.val=168"}, {"send": "vaOrpPercent.val=42"}, {"send": "click bUpdateBt,1"}, {"send": "click bUpdateGauge,1"}, {"send": "click bDateTime,1"}], "values": {"tWaterTemp.txt": "28.4\u00b0C", "tMode.txt": "AUTO", "vaAnimPHPrev.val": 50, "vaAnimORPPrev.val": 50, "tAnPHLevel.txt": "65%", "tAnORLevel.txt": "80%"}}, {"name": "filtration-on", "steps": [{"send": "globals.vaStates.val=9"}, {"send": "click bUpdateBt,1"}], "values": {"btPump.val": 1}, "pixels": [{"against": "display-off", "region": "animFiltration", "changed": true}, {"against": "display-off", "outside": ["animFiltration", [369, 292, 60, 60]], "changed": false}]}, {"name": "filtration-off", "steps": [{"send": "globals.vaStates.val=8"}, {"send": "click bUpdateBt,1"}], "values": {"btPump.val": 0}, "pixels": [{"against": "display-off", "region": "animFiltration", "changed": false}]}, {"name": "alarm-on", "steps": [{"send": "globals.vaAlarms.val=1"}, {"send": "click bUpdateBt,1"}], "pixels": [{"against": "display-off", "region": "animAlertes", "changed": true}, {"against": "display-off", "outside": ["animAlertes"], "changed": false}]}, {"name": "alarm-off", "steps": [{"send": "globals.vaAlarms.val=0"}, {"send": "click bUpdateBt,1"}], "pixels": [{"against": "display-off", "region": "animAlertes", "changed": false}]}, {"name": "valve-open", "steps": [{"send": "globals.vaStates.val=4104"}, {"send": "click bUpdateBt,1"}], "values": {"btFill.val": 1}, "pixels": [{"against": "display-off", "region": "animValve", "changed": true}, {"against": "display-off", "outside": ["animValve"], "changed": false}]}, {"name": "valve-closed", "steps": [{"send": "globals.vaStates.val=8"}, {"send": "click bUpdateBt,1"}], "values": {"btFill.val": 0}, "pixels": [{"against": "display-off", "region": "animValve", "changed": false}]}, {"name": "robot-start", "steps": [{"send": "globals.vaStates.val=520"}, {"send": "click bUpdateBt,1"}], "values": {"vaRobotFrmAn.val": 0}}, {"name": "robot-dance", "steps": [{"send": "click tmAnimAct,1"}, {"wait_ms": 150}], "pixels": [{"against": "robot-start", "region": "animRobot", "changed": true}, {"against": "robot-start", "region": "animEclairage", "changed": false}]}, {"name": "robot-with-light", "steps": [{"send": "globals.vaStates.val=1544"}, {"send": "click bUpdateBt,1"}, {"wait_ms": 150}], "pixels": [{"against": "robot-dance", "region": "animEclairage", "changed": true}]}, {"name": "robot-off-light-on", "steps": [{"send": "globals.vaStates.val=1032"}, {"send": "click bUpdateBt,1"}], "values": {"btRobot.val": 0, "btLight.val": 1}, "pixels": [{"against": "display-off", "region": "animRobot", "changed": false}]}, {"name": "robot-restart", "steps": [{"send": "globals.vaStates.val=1544"}, {"send": "click bUpdateBt,1"}], "values": {"vaRobotFrmAn.val": 0}}, {"name": "all-on", "steps": [{"send": "globals.vaStates.val=7695"}, {"send": "globals.vaAlarms.val=1"}, {"send": "click bUpdateBt,1"}, {"send": "click bUpdateGauge,1"}], "values": {"tMode.txt": "AUTO", "btPump.val": 1, "btRobot.val": 1, "btFill.val": 1}}, {"name": "water-change", "steps": [{"send": "globals.vaWaterTemp.txt=\"18.2\u00c2\u00b0C\""}, {"send": "click bUpdateGauge,1"}], "values": {"tWaterTemp.txt": "18.2\u00b0C", "tAnWaterShadow.txt": "18.2\u00b0C", "tAnWaterWeight.txt": "18.2\u00b0C"}, "pixels": [{"against": "all-on", "region": [344, 127, 188, 62], "changed": true}]}, {"name": "tank-empty", "steps": [{"send": "globals.vaAnPHpc.txt=\"0\""}, {"send": "globals.vaAnORpc.txt=\"0\""}, {"send": "click bUpdateGauge,1"}], "values": {"tAnPHLevel.txt": "0%", "tAnORLevel.txt": "0%"}}, {"name": "tank-half", "steps": [{"send": "globals.vaAnPHpc.txt=\"50\""}, {"send": "globals.vaAnORpc.txt=\"50\""}, {"send": "click bUpdateGauge,1"}], "values": {"tAnPHLevel.txt": "50%", "tAnORLevel.txt": "50%"}}, {"name": "tank-full", "steps": [{"send": "globals.vaAnPHpc.txt=\"100\""}, {"send": "globals.vaAnORpc.txt=\"100\""}, {"send": "click bUpdateGauge,1"}], "values": {"tAnPHLevel.txt": "100%", "tAnORLevel.txt": "100%"}}, {"name": "ph-0", "steps": [{"send": "globals.vaPhValue.txt=\"6.50\""}, {"send": "vapHPercent.val=168"}, {"send": "click bUpdateGauge,1"}], "values": {"vaAnimPHPrev.val": 0, "tpH.txt": "6.50"}}, {"name": "ph-1", "steps": [{"send": "globals.vaPhValue.txt=\"7.00\""}, {"send": "vapHPercent.val=168"}, {"send": "click bUpdateGauge,1"}], "values": {"vaAnimPHPrev.val": 25, "tpH.txt": "7.00"}}, {"name": "ph-2", "steps": [{"send": "globals.vaPhValue.txt=\"7.50\""}, {"send": "vapHPercent.val=168"}, {"send": "click bUpdateGauge,1"}], "values": {"vaAnimPHPrev.val": 50, "tpH.txt": "7.50"}}, {"name": "ph-3", "steps": [{"send": "globals.vaPhValue.txt=\"7.60\""}, {"send": "vapHPercent.val=168"}, {"send": "click bUpdateGauge,1"}], "values": {"vaAnimPHPrev.val": 55, "tpH.txt": "7.60"}}, {"name": "ph-4", "steps": [{"send": "globals.vaPhValue.txt=\"8.00\""}, {"send": "vapHPercent.val=168"}, {"send": "click bUpdateGauge,1"}], "values": {"vaAnimPHPrev.val": 75, "tpH.txt": "8.00"}}, {"name": "ph-5", "steps": [{"send": "globals.vaPhValue.txt=\"8.50\""}, {"send": "vapHPercent.val=168"}, {"send": "click bUpdateGauge,1"}], "values": {"vaAnimPHPrev.val": 100, "tpH.txt": "8.50"}}, {"name": "ph-6", "steps": [{"send": "globals.vaPhValue.txt=\"4.50\""}, {"send": "vapHPercent.val=168"}, {"send": "click bUpdateGauge,1"}], "values": {"vaAnimPHPrev.val": 0, "tpH.txt": "4.50"}}, {"name": "ph-7", "steps": [{"send": "globals.vaPhValue.txt=\"10.50\""}, {"send": "vapHPercent.val=168"}, {"send": "click bUpdateGauge,1"}], "values": {"vaAnimPHPrev.val": 100, "tpH.txt": "10.50"}}, {"name": "ph-8", "steps": [{"send": "globals.vaPhValue.txt=\"--.--\""}, {"send": "vapHPercent.val=168"}, {"send": "click bUpdateGauge,1"}], "values": {"vaAnimPHPrev.val": -1, "tpH.txt": "--.--"}}, {"name": "orp-0", "steps": [{"send": "globals.vaOrpValue.txt=\"600\""}, {"send": "vaOrpPercent.val=42"}, {"send": "click bUpdateGauge,1"}], "values": {"vaAnimORPPrev.val": 0, "tORP.txt": "600"}}, {"name": "orp-1", "steps": [{"send": "globals.vaOrpValue.txt=\"650\""}, {"send": "vaOrpPercent.val=42"}, {"send": "click bUpdateGauge,1"}], "values": {"vaAnimORPPrev.val": 25, "tORP.txt": "650"}}, {"name": "orp-2", "steps": [{"send": "globals.vaOrpValue.txt=\"700\""}, {"send": "vaOrpPercent.val=42"}, {"send": "click bUpdateGauge,1"}], "values": {"vaAnimORPPrev.val": 50, "tORP.txt": "700"}}, {"name": "orp-3", "steps": [{"send": "globals.vaOrpValue.txt=\"750\""}, {"send": "vaOrpPercent.val=42"}, {"send": "click bUpdateGauge,1"}], "values": {"vaAnimORPPrev.val": 75, "tORP.txt": "750"}}, {"name": "orp-4", "steps": [{"send": "globals.vaOrpValue.txt=\"800\""}, {"send": "vaOrpPercent.val=42"}, {"send": "click bUpdateGauge,1"}], "values": {"vaAnimORPPrev.val": 100, "tORP.txt": "800"}}, {"name": "orp-5", "steps": [{"send": "globals.vaOrpValue.txt=\"400\""}, {"send": "vaOrpPercent.val=42"}, {"send": "click bUpdateGauge,1"}], "values": {"vaAnimORPPrev.val": 0, "tORP.txt": "400"}}, {"name": "orp-6", "steps": [{"send": "globals.vaOrpValue.txt=\"1000\""}, {"send": "vaOrpPercent.val=42"}, {"send": "click bUpdateGauge,1"}], "values": {"vaAnimORPPrev.val": 100, "tORP.txt": "1000"}}, {"name": "orp-7", "steps": [{"send": "globals.vaOrpValue.txt=\"---\""}, {"send": "vaOrpPercent.val=42"}, {"send": "click bUpdateGauge,1"}], "values": {"vaAnimORPPrev.val": -1, "tORP.txt": "---"}}, {"name": "pressure-0", "steps": [{"send": "globals.vaAnPrBar.txt=\"0.00\""}, {"send": "click bUpdateGauge,1"}]}, {"name": "pressure-1", "steps": [{"send": "globals.vaAnPrBar.txt=\"0.62\""}, {"send": "click bUpdateGauge,1"}]}, {"name": "pressure-2", "steps": [{"send": "globals.vaAnPrBar.txt=\"1.25\""}, {"send": "click bUpdateGauge,1"}]}, {"name": "pressure-3", "steps": [{"send": "globals.vaAnPrBar.txt=\"1.88\""}, {"send": "click bUpdateGauge,1"}]}, {"name": "pressure-4", "steps": [{"send": "globals.vaAnPrBar.txt=\"2.50\""}, {"send": "click bUpdateGauge,1"}]}, {"name": "pressure-5", "steps": [{"send": "globals.vaAnPrBar.txt=\"0.50\""}, {"send": "click bUpdateGauge,1"}]}, {"name": "pressure-6", "steps": [{"send": "globals.vaAnPrBar.txt=\"1.00\""}, {"send": "click bUpdateGauge,1"}]}, {"name": "pressure-7", "steps": [{"send": "globals.vaAnPrBar.txt=\"1.50\""}, {"send": "click bUpdateGauge,1"}]}, {"name": "pressure-8", "steps": [{"send": "globals.vaAnPrBar.txt=\"2.00\""}, {"send": "click bUpdateGauge,1"}]}, {"name": "pressure-9", "steps": [{"send": "globals.vaAnPrBar.txt=\"1.20\""}, {"send": "click bUpdateGauge,1"}]}, {"name": "pressure-10", "steps": [{"send": "globals.vaAnPrBar.txt=\"-2.50\""}, {"send": "click bUpdateGauge,1"}]}, {"name": "pressure-11", "steps": [{"send": "globals.vaAnPrBar.txt=\"5.00\""}, {"send": "click bUpdateGauge,1"}]}, {"name": "pressure-12", "steps": [{"send": "globals.vaAnPrBar.txt=\"--\""}, {"send": "click bUpdateGauge,1"}]}, {"name": "populated-manual", "steps": [{"send": "globals.vaStates.val=0"}, {"send": "globals.vaAlarms.val=0"}, {"send": "globals.vaPhValue.txt=\"7.50\""}, {"send": "globals.vaOrpValue.txt=\"700\""}, {"send": "globals.vaAnPrBar.txt=\"1.20\""}, {"send": "click bUpdateBt,1"}, {"send": "click bUpdateGauge,1"}], "values": {"tMode.txt": "MANUEL"}}, {"name": "populated-winter", "steps": [{"send": "globals.vaStates.val=72"}, {"send": "globals.vaAlarms.val=0"}, {"send": "globals.vaPhValue.txt=\"7.50\""}, {"send": "globals.vaOrpValue.txt=\"700\""}, {"send": "globals.vaAnPrBar.txt=\"1.20\""}, {"send": "click bUpdateBt,1"}, {"send": "click bUpdateGauge,1"}], "values": {"tMode.txt": "HIVER"}}, {"name": "counter-nine", "steps": [{"send": "globals.vaAnIdx.txt=\"123456789\""}, {"send": "click bUpdateGauge,1"}], "values": {"tAnIdx.txt": "123456", "tAnIdxRed.txt": "789"}}, {"name": "counter-leading-zeros", "steps": [{"send": "globals.vaAnIdx.txt=\"000000009\""}, {"send": "click bUpdateGauge,1"}], "values": {"tAnIdx.txt": "000000", "tAnIdxRed.txt": "009"}}, {"name": "counter-unavailable", "steps": [{"send": "globals.vaAnIdx.txt=\"--\""}, {"send": "click bUpdateGauge,1"}], "values": {"tAnIdx.txt": "--", "tAnIdxRed.txt": ""}}]}
+{
+  "model": "NX8048P050_011",
+  "page": "pageHomeAnim",
+  "cases": [
+    {
+      "name": "off",
+      "steps": [
+        {
+          "send": "globals.vaStates.val=0"
+        },
+        {
+          "send": "click bUpdateBt,1"
+        }
+      ],
+      "values": {
+        "globals.vaStates.val": 0
+      }
+    },
+    {
+      "name": "light",
+      "steps": [
+        {
+          "send": "globals.vaStates.val=1024"
+        },
+        {
+          "send": "click bUpdateBt,1"
+        }
+      ],
+      "values": {
+        "globals.vaStates.val": 1024
+      },
+      "pixels": [
+        {
+          "against": "off",
+          "region": "animEclairage",
+          "changed": true
+        },
+        {
+          "against": "off",
+          "region": "animFiltration",
+          "changed": false
+        },
+        {
+          "against": "off",
+          "outside": [
+            "animEclairage"
+          ],
+          "changed": false
+        }
+      ]
+    },
+    {
+      "name": "off-again",
+      "steps": [
+        {
+          "send": "globals.vaStates.val=0"
+        },
+        {
+          "send": "click bUpdateBt,1"
+        }
+      ],
+      "pixels": [
+        {
+          "against": "off",
+          "region": "animEclairage",
+          "changed": false
+        }
+      ]
+    },
+    {
+      "name": "flow",
+      "steps": [
+        {
+          "send": "globals.vaAnFlow.txt=\"6.00\""
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ],
+      "values": {
+        "tAnFlow.txt": "100 l/min"
+      }
+    },
+    {
+      "name": "touch-filter",
+      "steps": [
+        {
+          "touch": "animFiltration"
+        }
+      ],
+      "serial": [
+        "SIM SEND: 23 03 60 09 01"
+      ]
+    },
+    {
+      "name": "mode-manual",
+      "steps": [
+        {
+          "send": "globals.vaStates.val=0"
+        },
+        {
+          "send": "click bUpdateBt,1"
+        }
+      ],
+      "values": {
+        "tMode.txt": "MANUEL"
+      }
+    },
+    {
+      "name": "mode-auto",
+      "steps": [
+        {
+          "send": "globals.vaStates.val=8"
+        },
+        {
+          "send": "click bUpdateBt,1"
+        }
+      ],
+      "values": {
+        "tMode.txt": "AUTO"
+      }
+    },
+    {
+      "name": "mode-winter",
+      "steps": [
+        {
+          "send": "globals.vaStates.val=72"
+        },
+        {
+          "send": "click bUpdateBt,1"
+        }
+      ],
+      "values": {
+        "tMode.txt": "HIVER"
+      }
+    },
+    {
+      "name": "readings",
+      "steps": [
+        {
+          "send": "globals.vaAnIdx.txt=\"012345678\""
+        },
+        {
+          "send": "globals.vaAnPHpc.txt=\"85\""
+        },
+        {
+          "send": "globals.vaAnORpc.txt=\"75\""
+        },
+        {
+          "send": "globals.vaAnRPM.txt=\"2460\""
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ],
+      "values": {
+        "tAnIdx.txt": "012345",
+        "tAnPHLevel.txt": "85%",
+        "tAnORLevel.txt": "75%",
+        "tAnRPM.txt": "2460 RPM",
+        "tAnIdxRed.txt": "678"
+      }
+    },
+    {
+      "name": "unavailable",
+      "steps": [
+        {
+          "send": "globals.vaAnFlow.txt=\"--\""
+        },
+        {
+          "send": "globals.vaAnRPM.txt=\"--\""
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ],
+      "values": {
+        "tAnFlow.txt": "--",
+        "tAnRPM.txt": "--"
+      }
+    },
+    {
+      "name": "touch-mode",
+      "steps": [
+        {
+          "touch": "animMode"
+        }
+      ],
+      "serial": [
+        "SIM SEND: 23 03 60 0A 01"
+      ]
+    },
+    {
+      "name": "touch-light",
+      "steps": [
+        {
+          "touch": "animEclairage"
+        }
+      ],
+      "serial": [
+        "SIM SEND: 23 03 60 0E 01"
+      ]
+    },
+    {
+      "name": "touch-valve",
+      "steps": [
+        {
+          "touch": "animValve"
+        }
+      ],
+      "serial": [
+        "SIM SEND: 23 03 60 13 01"
+      ]
+    },
+    {
+      "name": "display-off",
+      "steps": [
+        {
+          "send": "globals.vaStates.val=8"
+        },
+        {
+          "send": "globals.vaAlarms.val=0"
+        },
+        {
+          "send": "globals.vaWaterTemp.txt=\"28.4\u00c2\u00b0C\""
+        },
+        {
+          "send": "globals.vaPhValue.txt=\"7.50\""
+        },
+        {
+          "send": "globals.vaOrpValue.txt=\"700\""
+        },
+        {
+          "send": "globals.vaAnPrBar.txt=\"1.20\""
+        },
+        {
+          "send": "globals.vaAnPHpc.txt=\"65\""
+        },
+        {
+          "send": "globals.vaAnORpc.txt=\"80\""
+        },
+        {
+          "send": "globals.vaAnRPM.txt=\"1500\""
+        },
+        {
+          "send": "globals.vaAnFlow.txt=\"6.00\""
+        },
+        {
+          "send": "globals.vaAnIdx.txt=\"012345678\""
+        },
+        {
+          "send": "globals.vaAnPACsp.txt=\"28\u00b0\""
+        },
+        {
+          "send": "globals.vaMonthText.txt=\"d\u00e9cembre\""
+        },
+        {
+          "send": "globals.vaAirTemp.txt=\"19.5\u00c2\u00b0C\""
+        },
+        {
+          "send": "vapHPercent.val=168"
+        },
+        {
+          "send": "vaOrpPercent.val=42"
+        },
+        {
+          "send": "click bUpdateBt,1"
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        },
+        {
+          "send": "click bDateTime,1"
+        }
+      ],
+      "values": {
+        "tWaterTemp.txt": "28.4\u00b0C",
+        "tMode.txt": "AUTO",
+        "vaAnimPHPrev.val": 50,
+        "vaAnimORPPrev.val": 50,
+        "tAnPHLevel.txt": "65%",
+        "tAnORLevel.txt": "80%"
+      }
+    },
+    {
+      "name": "filtration-on",
+      "steps": [
+        {
+          "send": "globals.vaStates.val=9"
+        },
+        {
+          "send": "click bUpdateBt,1"
+        }
+      ],
+      "values": {
+        "btPump.val": 1
+      },
+      "pixels": [
+        {
+          "against": "display-off",
+          "region": "animFiltration",
+          "changed": true
+        },
+        {
+          "against": "display-off",
+          "outside": [
+            "animFiltration",
+            [
+              369,
+              292,
+              60,
+              60
+            ]
+          ],
+          "changed": false
+        }
+      ]
+    },
+    {
+      "name": "filtration-off",
+      "steps": [
+        {
+          "send": "globals.vaStates.val=8"
+        },
+        {
+          "send": "click bUpdateBt,1"
+        }
+      ],
+      "values": {
+        "btPump.val": 0
+      },
+      "pixels": [
+        {
+          "against": "display-off",
+          "region": "animFiltration",
+          "changed": false
+        }
+      ]
+    },
+    {
+      "name": "alarm-on",
+      "steps": [
+        {
+          "send": "globals.vaAlarms.val=1"
+        },
+        {
+          "send": "click bUpdateBt,1"
+        }
+      ],
+      "pixels": [
+        {
+          "against": "display-off",
+          "region": "animAlertes",
+          "changed": true
+        },
+        {
+          "against": "display-off",
+          "outside": [
+            "animAlertes"
+          ],
+          "changed": false
+        }
+      ]
+    },
+    {
+      "name": "alarm-off",
+      "steps": [
+        {
+          "send": "globals.vaAlarms.val=0"
+        },
+        {
+          "send": "click bUpdateBt,1"
+        }
+      ],
+      "pixels": [
+        {
+          "against": "display-off",
+          "region": "animAlertes",
+          "changed": false
+        }
+      ]
+    },
+    {
+      "name": "valve-open",
+      "steps": [
+        {
+          "send": "globals.vaStates.val=4104"
+        },
+        {
+          "send": "click bUpdateBt,1"
+        }
+      ],
+      "values": {
+        "btFill.val": 1
+      },
+      "pixels": [
+        {
+          "against": "display-off",
+          "region": "animValve",
+          "changed": true
+        },
+        {
+          "against": "display-off",
+          "outside": [
+            "animValve"
+          ],
+          "changed": false
+        }
+      ]
+    },
+    {
+      "name": "valve-closed",
+      "steps": [
+        {
+          "send": "globals.vaStates.val=8"
+        },
+        {
+          "send": "click bUpdateBt,1"
+        }
+      ],
+      "values": {
+        "btFill.val": 0
+      },
+      "pixels": [
+        {
+          "against": "display-off",
+          "region": "animValve",
+          "changed": false
+        }
+      ]
+    },
+    {
+      "name": "robot-start",
+      "steps": [
+        {
+          "send": "globals.vaStates.val=520"
+        },
+        {
+          "send": "click bUpdateBt,1"
+        }
+      ],
+      "values": {
+        "vaRobotFrmAn.val": 0
+      }
+    },
+    {
+      "name": "robot-dance",
+      "steps": [
+        {
+          "send": "click tmAnimAct,1"
+        },
+        {
+          "wait_ms": 150
+        }
+      ],
+      "pixels": [
+        {
+          "against": "robot-start",
+          "region": "animRobot",
+          "changed": true
+        },
+        {
+          "against": "robot-start",
+          "region": "animEclairage",
+          "changed": false
+        }
+      ]
+    },
+    {
+      "name": "robot-with-light",
+      "steps": [
+        {
+          "send": "globals.vaStates.val=1544"
+        },
+        {
+          "send": "click bUpdateBt,1"
+        },
+        {
+          "wait_ms": 150
+        }
+      ],
+      "pixels": [
+        {
+          "against": "robot-dance",
+          "region": "animEclairage",
+          "changed": true
+        }
+      ]
+    },
+    {
+      "name": "robot-off-light-on",
+      "steps": [
+        {
+          "send": "globals.vaStates.val=1032"
+        },
+        {
+          "send": "click bUpdateBt,1"
+        }
+      ],
+      "values": {
+        "btRobot.val": 0,
+        "btLight.val": 1
+      },
+      "pixels": [
+        {
+          "against": "display-off",
+          "region": "animRobot",
+          "changed": false
+        }
+      ]
+    },
+    {
+      "name": "robot-restart",
+      "steps": [
+        {
+          "send": "globals.vaStates.val=1544"
+        },
+        {
+          "send": "click bUpdateBt,1"
+        }
+      ],
+      "values": {
+        "vaRobotFrmAn.val": 0
+      }
+    },
+    {
+      "name": "all-on",
+      "steps": [
+        {
+          "send": "globals.vaStates.val=7695"
+        },
+        {
+          "send": "globals.vaAlarms.val=1"
+        },
+        {
+          "send": "click bUpdateBt,1"
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ],
+      "values": {
+        "tMode.txt": "AUTO",
+        "btPump.val": 1,
+        "btRobot.val": 1,
+        "btFill.val": 1
+      }
+    },
+    {
+      "name": "water-change",
+      "steps": [
+        {
+          "send": "globals.vaWaterTemp.txt=\"18.2\u00c2\u00b0C\""
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ],
+      "values": {
+        "tWaterTemp.txt": "18.2\u00b0C",
+        "tAnWaterShadow.txt": "18.2\u00b0C",
+        "tAnWaterWeight.txt": "18.2\u00b0C"
+      },
+      "pixels": [
+        {
+          "against": "all-on",
+          "region": [
+            344,
+            127,
+            188,
+            62
+          ],
+          "changed": true
+        }
+      ]
+    },
+    {
+      "name": "tank-empty",
+      "steps": [
+        {
+          "send": "globals.vaAnPHpc.txt=\"0\""
+        },
+        {
+          "send": "globals.vaAnORpc.txt=\"0\""
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ],
+      "values": {
+        "tAnPHLevel.txt": "0%",
+        "tAnORLevel.txt": "0%"
+      }
+    },
+    {
+      "name": "tank-half",
+      "steps": [
+        {
+          "send": "globals.vaAnPHpc.txt=\"50\""
+        },
+        {
+          "send": "globals.vaAnORpc.txt=\"50\""
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ],
+      "values": {
+        "tAnPHLevel.txt": "50%",
+        "tAnORLevel.txt": "50%"
+      }
+    },
+    {
+      "name": "tank-full",
+      "steps": [
+        {
+          "send": "globals.vaAnPHpc.txt=\"100\""
+        },
+        {
+          "send": "globals.vaAnORpc.txt=\"100\""
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ],
+      "values": {
+        "tAnPHLevel.txt": "100%",
+        "tAnORLevel.txt": "100%"
+      }
+    },
+    {
+      "name": "ph-0",
+      "steps": [
+        {
+          "send": "globals.vaPhValue.txt=\"6.50\""
+        },
+        {
+          "send": "vapHPercent.val=168"
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ],
+      "values": {
+        "vaAnimPHPrev.val": 0,
+        "tpH.txt": "6.50"
+      }
+    },
+    {
+      "name": "ph-1",
+      "steps": [
+        {
+          "send": "globals.vaPhValue.txt=\"7.00\""
+        },
+        {
+          "send": "vapHPercent.val=168"
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ],
+      "values": {
+        "vaAnimPHPrev.val": 25,
+        "tpH.txt": "7.00"
+      }
+    },
+    {
+      "name": "ph-2",
+      "steps": [
+        {
+          "send": "globals.vaPhValue.txt=\"7.50\""
+        },
+        {
+          "send": "vapHPercent.val=168"
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ],
+      "values": {
+        "vaAnimPHPrev.val": 50,
+        "tpH.txt": "7.50"
+      }
+    },
+    {
+      "name": "ph-3",
+      "steps": [
+        {
+          "send": "globals.vaPhValue.txt=\"7.60\""
+        },
+        {
+          "send": "vapHPercent.val=168"
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ],
+      "values": {
+        "vaAnimPHPrev.val": 55,
+        "tpH.txt": "7.60"
+      }
+    },
+    {
+      "name": "ph-4",
+      "steps": [
+        {
+          "send": "globals.vaPhValue.txt=\"8.00\""
+        },
+        {
+          "send": "vapHPercent.val=168"
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ],
+      "values": {
+        "vaAnimPHPrev.val": 75,
+        "tpH.txt": "8.00"
+      }
+    },
+    {
+      "name": "ph-5",
+      "steps": [
+        {
+          "send": "globals.vaPhValue.txt=\"8.50\""
+        },
+        {
+          "send": "vapHPercent.val=168"
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ],
+      "values": {
+        "vaAnimPHPrev.val": 100,
+        "tpH.txt": "8.50"
+      }
+    },
+    {
+      "name": "ph-6",
+      "steps": [
+        {
+          "send": "globals.vaPhValue.txt=\"4.50\""
+        },
+        {
+          "send": "vapHPercent.val=168"
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ],
+      "values": {
+        "vaAnimPHPrev.val": 0,
+        "tpH.txt": "4.50"
+      }
+    },
+    {
+      "name": "ph-7",
+      "steps": [
+        {
+          "send": "globals.vaPhValue.txt=\"10.50\""
+        },
+        {
+          "send": "vapHPercent.val=168"
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ],
+      "values": {
+        "vaAnimPHPrev.val": 100,
+        "tpH.txt": "10.50"
+      }
+    },
+    {
+      "name": "ph-8",
+      "steps": [
+        {
+          "send": "globals.vaPhValue.txt=\"--.--\""
+        },
+        {
+          "send": "vapHPercent.val=168"
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ],
+      "values": {
+        "vaAnimPHPrev.val": -1,
+        "tpH.txt": "--.--"
+      }
+    },
+    {
+      "name": "orp-0",
+      "steps": [
+        {
+          "send": "globals.vaOrpValue.txt=\"600\""
+        },
+        {
+          "send": "vaOrpPercent.val=42"
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ],
+      "values": {
+        "vaAnimORPPrev.val": 0,
+        "tORP.txt": "600"
+      }
+    },
+    {
+      "name": "orp-1",
+      "steps": [
+        {
+          "send": "globals.vaOrpValue.txt=\"650\""
+        },
+        {
+          "send": "vaOrpPercent.val=42"
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ],
+      "values": {
+        "vaAnimORPPrev.val": 25,
+        "tORP.txt": "650"
+      }
+    },
+    {
+      "name": "orp-2",
+      "steps": [
+        {
+          "send": "globals.vaOrpValue.txt=\"700\""
+        },
+        {
+          "send": "vaOrpPercent.val=42"
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ],
+      "values": {
+        "vaAnimORPPrev.val": 50,
+        "tORP.txt": "700"
+      }
+    },
+    {
+      "name": "orp-3",
+      "steps": [
+        {
+          "send": "globals.vaOrpValue.txt=\"750\""
+        },
+        {
+          "send": "vaOrpPercent.val=42"
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ],
+      "values": {
+        "vaAnimORPPrev.val": 75,
+        "tORP.txt": "750"
+      }
+    },
+    {
+      "name": "orp-4",
+      "steps": [
+        {
+          "send": "globals.vaOrpValue.txt=\"800\""
+        },
+        {
+          "send": "vaOrpPercent.val=42"
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ],
+      "values": {
+        "vaAnimORPPrev.val": 100,
+        "tORP.txt": "800"
+      }
+    },
+    {
+      "name": "orp-5",
+      "steps": [
+        {
+          "send": "globals.vaOrpValue.txt=\"400\""
+        },
+        {
+          "send": "vaOrpPercent.val=42"
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ],
+      "values": {
+        "vaAnimORPPrev.val": 0,
+        "tORP.txt": "400"
+      }
+    },
+    {
+      "name": "orp-6",
+      "steps": [
+        {
+          "send": "globals.vaOrpValue.txt=\"1000\""
+        },
+        {
+          "send": "vaOrpPercent.val=42"
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ],
+      "values": {
+        "vaAnimORPPrev.val": 100,
+        "tORP.txt": "1000"
+      }
+    },
+    {
+      "name": "orp-7",
+      "steps": [
+        {
+          "send": "globals.vaOrpValue.txt=\"---\""
+        },
+        {
+          "send": "vaOrpPercent.val=42"
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ],
+      "values": {
+        "vaAnimORPPrev.val": -1,
+        "tORP.txt": "---"
+      }
+    },
+    {
+      "name": "pressure-0",
+      "steps": [
+        {
+          "send": "globals.vaAnPrBar.txt=\"0.00\""
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ]
+    },
+    {
+      "name": "pressure-1",
+      "steps": [
+        {
+          "send": "globals.vaAnPrBar.txt=\"0.62\""
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ]
+    },
+    {
+      "name": "pressure-2",
+      "steps": [
+        {
+          "send": "globals.vaAnPrBar.txt=\"1.25\""
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ]
+    },
+    {
+      "name": "pressure-3",
+      "steps": [
+        {
+          "send": "globals.vaAnPrBar.txt=\"1.88\""
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ]
+    },
+    {
+      "name": "pressure-4",
+      "steps": [
+        {
+          "send": "globals.vaAnPrBar.txt=\"2.50\""
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ]
+    },
+    {
+      "name": "pressure-5",
+      "steps": [
+        {
+          "send": "globals.vaAnPrBar.txt=\"0.50\""
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ]
+    },
+    {
+      "name": "pressure-6",
+      "steps": [
+        {
+          "send": "globals.vaAnPrBar.txt=\"1.00\""
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ]
+    },
+    {
+      "name": "pressure-7",
+      "steps": [
+        {
+          "send": "globals.vaAnPrBar.txt=\"1.50\""
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ]
+    },
+    {
+      "name": "pressure-8",
+      "steps": [
+        {
+          "send": "globals.vaAnPrBar.txt=\"2.00\""
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ]
+    },
+    {
+      "name": "pressure-9",
+      "steps": [
+        {
+          "send": "globals.vaAnPrBar.txt=\"1.20\""
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ]
+    },
+    {
+      "name": "pressure-10",
+      "steps": [
+        {
+          "send": "globals.vaAnPrBar.txt=\"-2.50\""
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ]
+    },
+    {
+      "name": "pressure-11",
+      "steps": [
+        {
+          "send": "globals.vaAnPrBar.txt=\"5.00\""
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ]
+    },
+    {
+      "name": "pressure-12",
+      "steps": [
+        {
+          "send": "globals.vaAnPrBar.txt=\"--\""
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ]
+    },
+    {
+      "name": "populated-manual",
+      "steps": [
+        {
+          "send": "globals.vaStates.val=0"
+        },
+        {
+          "send": "globals.vaAlarms.val=0"
+        },
+        {
+          "send": "globals.vaPhValue.txt=\"7.50\""
+        },
+        {
+          "send": "globals.vaOrpValue.txt=\"700\""
+        },
+        {
+          "send": "globals.vaAnPrBar.txt=\"1.20\""
+        },
+        {
+          "send": "click bUpdateBt,1"
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ],
+      "values": {
+        "tMode.txt": "MANUEL"
+      }
+    },
+    {
+      "name": "populated-winter",
+      "steps": [
+        {
+          "send": "globals.vaStates.val=72"
+        },
+        {
+          "send": "globals.vaAlarms.val=0"
+        },
+        {
+          "send": "globals.vaPhValue.txt=\"7.50\""
+        },
+        {
+          "send": "globals.vaOrpValue.txt=\"700\""
+        },
+        {
+          "send": "globals.vaAnPrBar.txt=\"1.20\""
+        },
+        {
+          "send": "click bUpdateBt,1"
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ],
+      "values": {
+        "tMode.txt": "HIVER"
+      }
+    },
+    {
+      "name": "counter-nine",
+      "steps": [
+        {
+          "send": "globals.vaAnIdx.txt=\"123456789\""
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ],
+      "values": {
+        "tAnIdx.txt": "123456",
+        "tAnIdxRed.txt": "789"
+      }
+    },
+    {
+      "name": "counter-leading-zeros",
+      "steps": [
+        {
+          "send": "globals.vaAnIdx.txt=\"000000009\""
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ],
+      "values": {
+        "tAnIdx.txt": "000000",
+        "tAnIdxRed.txt": "009"
+      }
+    },
+    {
+      "name": "counter-unavailable",
+      "steps": [
+        {
+          "send": "globals.vaAnIdx.txt=\"--\""
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ],
+      "values": {
+        "tAnIdx.txt": "--",
+        "tAnIdxRed.txt": ""
+      }
+    },
+    {
+      "name": "robot-local-baseline",
+      "steps": [
+        {
+          "send": "globals.vaStates.val=520"
+        },
+        {
+          "send": "click bUpdateBt,1"
+        },
+        {
+          "send": "tmAnimAct.en=1"
+        },
+        {
+          "send": "vaRobotFrmAn.val=7"
+        },
+        {
+          "wait_ms": 150
+        }
+      ],
+      "values": {
+        "vaRobotFrmAn.val": 0
+      }
+    },
+    {
+      "name": "robot-frame-1",
+      "steps": [
+        {
+          "send": "vaRobotFrmAn.val=0"
+        },
+        {
+          "wait_ms": 150
+        }
+      ],
+      "values": {
+        "vaRobotFrmAn.val": 1
+      },
+      "pixels": [
+        {
+          "against": "robot-local-baseline",
+          "outside": [
+            [
+              416,
+              386,
+              84,
+              60
+            ]
+          ],
+          "changed": false
+        }
+      ]
+    },
+    {
+      "name": "robot-frame-2",
+      "steps": [
+        {
+          "send": "vaRobotFrmAn.val=1"
+        },
+        {
+          "wait_ms": 150
+        }
+      ],
+      "values": {
+        "vaRobotFrmAn.val": 2
+      },
+      "pixels": [
+        {
+          "against": "robot-local-baseline",
+          "outside": [
+            [
+              416,
+              386,
+              84,
+              60
+            ]
+          ],
+          "changed": false
+        }
+      ]
+    },
+    {
+      "name": "robot-frame-3",
+      "steps": [
+        {
+          "send": "vaRobotFrmAn.val=2"
+        },
+        {
+          "wait_ms": 150
+        }
+      ],
+      "values": {
+        "vaRobotFrmAn.val": 3
+      },
+      "pixels": [
+        {
+          "against": "robot-local-baseline",
+          "outside": [
+            [
+              416,
+              386,
+              84,
+              60
+            ]
+          ],
+          "changed": false
+        }
+      ]
+    },
+    {
+      "name": "robot-frame-4",
+      "steps": [
+        {
+          "send": "vaRobotFrmAn.val=3"
+        },
+        {
+          "wait_ms": 150
+        }
+      ],
+      "values": {
+        "vaRobotFrmAn.val": 4
+      },
+      "pixels": [
+        {
+          "against": "robot-local-baseline",
+          "outside": [
+            [
+              416,
+              386,
+              84,
+              60
+            ]
+          ],
+          "changed": false
+        }
+      ]
+    },
+    {
+      "name": "robot-frame-5",
+      "steps": [
+        {
+          "send": "vaRobotFrmAn.val=4"
+        },
+        {
+          "wait_ms": 150
+        }
+      ],
+      "values": {
+        "vaRobotFrmAn.val": 5
+      },
+      "pixels": [
+        {
+          "against": "robot-local-baseline",
+          "outside": [
+            [
+              416,
+              386,
+              84,
+              60
+            ]
+          ],
+          "changed": false
+        }
+      ]
+    },
+    {
+      "name": "robot-frame-6",
+      "steps": [
+        {
+          "send": "vaRobotFrmAn.val=5"
+        },
+        {
+          "wait_ms": 150
+        }
+      ],
+      "values": {
+        "vaRobotFrmAn.val": 6
+      },
+      "pixels": [
+        {
+          "against": "robot-local-baseline",
+          "outside": [
+            [
+              416,
+              386,
+              84,
+              60
+            ]
+          ],
+          "changed": false
+        }
+      ]
+    },
+    {
+      "name": "robot-frame-7",
+      "steps": [
+        {
+          "send": "vaRobotFrmAn.val=6"
+        },
+        {
+          "wait_ms": 150
+        }
+      ],
+      "values": {
+        "vaRobotFrmAn.val": 7
+      },
+      "pixels": [
+        {
+          "against": "robot-local-baseline",
+          "outside": [
+            [
+              416,
+              386,
+              84,
+              60
+            ]
+          ],
+          "changed": false
+        }
+      ]
+    }
+  ]
+}
