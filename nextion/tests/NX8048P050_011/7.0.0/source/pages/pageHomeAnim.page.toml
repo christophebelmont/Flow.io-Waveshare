@@ -769,13 +769,14 @@ name = "tAnIdx"
 type = "text"
 x = 671
 y = 244
-w = 88
+w = 58
 h = 19
-sta = 3
 font = "AnimCounter19"
+bco = "#000000"
 pco = "#ffffff"
+xcen = 2
 txt = "--"
-txt_maxl = 24
+txt_maxl = 9
 
 [[component]]
 name = "tAnPressure"
@@ -910,12 +911,12 @@ txt_maxl = 24
 [[component]]
 name = "tmAnimDose"
 type = "timer"
-tim = 200
+tim = 100
 
 [[component]]
 name = "tmAnimFan"
 type = "timer"
-tim = 120
+tim = 50
 
 [[component]]
 name = "tmAnimAct"
@@ -981,10 +982,10 @@ val = -1
 [[component]]
 name = "animFiltration"
 type = "hotspot"
-x = 365
-y = 226
-w = 34
-h = 34
+x = 362
+y = 223
+w = 40
+h = 40
 
 [[component]]
 name = "animValve"
@@ -1061,3 +1062,17 @@ h = 66
 [[component]]
 name = "vaRobotFrmAn"
 type = "variable"
+
+[[component]]
+name = "tAnIdxRed"
+type = "text"
+x = 729
+y = 244
+w = 30
+h = 19
+font = "AnimCounter19"
+bco = "#000000"
+pco = "#ff0000"
+xcen = 0
+txt = ""
+txt_maxl = 3

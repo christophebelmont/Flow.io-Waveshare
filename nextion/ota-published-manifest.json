@@ -47,13 +47,13 @@
         "title": "FlowIO_Nextion_NX8048P050_011",
         "label": "FlowIO_Nextion_NX8048P050_011",
         "version": "7.0.0",
-        "build_date": "2026-12-06T08:14:23.263839+00:00",
+        "build_date": "2026-12-06T13:04:37.711159+00:00",
         "target": "nextion",
         "path": "FlowIO_Nextion_NX8048P050_011-7.0.0.tft",
         "kind": "nextion-tft",
         "route": "/fwupdate/nextion",
-        "size": 3198988,
-        "sha256": "a6b267e93058fbdc99bfdab6a5dcc9a5fed568513165cfcd19df7cac53cf9635",
+        "size": 2938260,
+        "sha256": "f0515bf48dbb8055595cebd9ee342dbeee0919363e6af30a94cb143d898e85e0",
         "display_compatibility": "NX8048P050_011"
       },
       {
@@ -73,13 +73,13 @@
         "title": "FlowIO_Nextion_NX8048P070_011",
         "label": "FlowIO_Nextion_NX8048P070_011",
         "version": "7.0.0",
-        "build_date": "2026-12-06T08:14:23.263861+00:00",
+        "build_date": "2026-12-06T13:04:37.711183+00:00",
         "target": "nextion",
         "path": "FlowIO_Nextion_NX8048P070_011-7.0.0.tft",
         "kind": "nextion-tft",
         "route": "/fwupdate/nextion",
-        "size": 3198988,
-        "sha256": "e9a9d1db3f5b562b463d55666d22d8d5f98e5ebe15ef580f0e7ae5c4748ab926",
+        "size": 2938260,
+        "sha256": "c89b3948b939d323f43ea2c08bc28c7b62993910ead7f155954053e9661c6e7d",
         "display_compatibility": "NX8048P070_011"
       }
     ],
