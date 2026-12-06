@@ -43,6 +43,13 @@ class AuthorityTests(unittest.TestCase):
             contract = dict(request="Change app", baseline=hmi.source_fingerprints(baseline), plan_sha256=hmi._sha(dest / "request-plan.json"),
                             requirements=[dict(description="Change app", files=hmi.source_fingerprints(design), checks=[dict(file="app.toml", path=["value"], equals=2)])])
             (dest / "request-contract.json").write_text(json.dumps(contract))
+            with self.assertRaisesRegex(ValueError, "Empreinte de conception manquante"):
+                hmi.verify_request_contract(dest, design, {})
+            receipt = dest / "design-request.sha256"
+            receipt.write_text("invalid")
+            with self.assertRaisesRegex(ValueError, "Demande modifiée"):
+                hmi.verify_request_contract(dest, design, {})
+            receipt.write_text(hmi._sha(dest / "request-plan.json"))
             self.assertTrue(hmi.verify_request_contract(dest, design, {}))
             (design / "unexpected.txt").write_text("unexpected")
             with self.assertRaisesRegex(ValueError, "hors contrat"):

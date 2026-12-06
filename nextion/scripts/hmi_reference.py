@@ -906,7 +906,9 @@ def verify_request_contract(dest, source, review):
     plan_path = dest / "request-plan.json"
     plan = json.loads(plan_path.read_text(encoding="utf-8"))
     receipt = dest / "design-request.sha256"
-    if receipt.is_file() and receipt.read_text(encoding="utf-8").strip() != _sha(plan_path):
+    if not receipt.is_file():
+        raise ValueError("Empreinte de conception manquante")
+    if receipt.read_text(encoding="utf-8").strip() != _sha(plan_path):
         raise ValueError("Demande modifiée après la conception")
     if (contract.get("plan_sha256") != _sha(plan_path)
             or plan["baseline"] != baseline or plan["request"] != contract["request"]
