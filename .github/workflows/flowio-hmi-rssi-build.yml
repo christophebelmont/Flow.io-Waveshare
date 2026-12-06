@@ -71,7 +71,7 @@ jobs:
           echo "ESP32-S3 and SPIFFS paired OTA release built successfully." >> "$GITHUB_STEP_SUMMARY"
           du -h binary/* | sort -h
       - name: Save firmware build for hardware testing
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: FlowIO-Waveshare-HMI-RSSI-paired-OTA-2026.11.1
           path: |

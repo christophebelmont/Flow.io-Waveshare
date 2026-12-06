@@ -41,7 +41,7 @@ jobs:
           python - <<'PY'
           import re
           from pathlib import Path
-          minimum = {"checkout": 5, "setup-python": 6, "upload-artifact": 5, "download-artifact": 5}
+          minimum = {"checkout": 5, "setup-python": 6, "upload-artifact": 6, "download-artifact": 6}
           failures = []
           for path in sorted(Path(".github/workflows").glob("*.y*ml")):
               for number, line in enumerate(path.read_text().splitlines(), 1):
@@ -228,8 +228,18 @@ jobs:
               review_path.write_text(json.dumps(review))
               hmi.review_links(model, review_path, hmi=name, geometry=True)
               import sys
-              with patch.object(hmi, "python_in_venv", return_value=Path(sys.executable)):
-                  stage = hmi.fabricate(model, hmi=name)
+              try:
+                  with patch.object(hmi, "python_in_venv", return_value=Path(sys.executable)):
+                      stage = hmi.fabricate(model, hmi=name)
+              except RuntimeError:
+                  import tomllib
+                  for recovered in dest.glob("phase4-*/extracted/app.toml"):
+                      before = tomllib.loads((design / "app.toml").read_text())
+                      after = tomllib.loads(recovered.read_text())
+                      for key in sorted(set(before) | set(after)):
+                          if before.get(key) != after.get(key):
+                              print("Native roundtrip difference:", key, repr(before.get(key)), "->", repr(after.get(key)))
+                  raise
               hmi.verify_tft(stage, hmi._sha(stage / hmi._asset_name(model, "HMI")))
               print("New HMI native design, uncertainty gate and TFT fabrication: OK")
           PY
@@ -237,11 +247,12 @@ jobs:
 
       - name: Retain detailed diagnostics
         if: always()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: nextion-diagnostics
           path: |
             .pio/nextion-logs/*.log
             .pio/phase-one/**/*.log
+            .pio/new-hmi-simulation/**/*.log
           if-no-files-found: ignore
           retention-days: 7

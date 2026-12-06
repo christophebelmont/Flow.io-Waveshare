@@ -272,7 +272,7 @@ jobs:
           fi
       - name: Upload HMI, two TFTs, all page PNGs and logs for human review
         if: always()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: Nextion-800x480-HMI7-validation
           path: .pio/nextion-output/800x480/7.0.0/
