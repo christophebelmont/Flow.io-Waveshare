@@ -147,8 +147,16 @@ class AuthorityTests(unittest.TestCase):
                     evidence_sha256=hashlib.sha256(json.dumps(expected, sort_keys=True, ensure_ascii=False).encode()).hexdigest())
                 review.write_text(json.dumps(visual))
                 self.assertTrue(hmi.automatic_approval(stage, review).is_file())
+                from nextion_git_publish import verify_owner_approval, PublicationError
+                approval = json.loads((stage / "approval.json").read_text())
+                verify_owner_approval(stage, approval)
+                downgraded = dict(approval, owner_approval="Autorisation permanente")
+                with self.assertRaises(PublicationError):
+                    verify_owner_approval(stage, downgraded)
                 capture = stage / "runtime-validation/off.png"
                 capture.write_bytes(b"tampered")
+                with self.assertRaises(PublicationError):
+                    verify_owner_approval(stage, approval)
                 with self.assertRaises(ValueError):
                     hmi.automatic_approval(stage, review)
                 hmi.runtime_stage(stage, scenario)

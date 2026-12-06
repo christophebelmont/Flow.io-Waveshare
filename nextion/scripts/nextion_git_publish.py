@@ -656,6 +656,23 @@ def update_replace_dirs(root, receipt):
     return [source.as_posix(), proof.as_posix()]
 
 
+def verify_owner_approval(stage, approval):
+    """Revalidate explicit approval against the exact fabrication and captures."""
+    from hmi_reference import automatic_approval
+    import tempfile
+    design = json.loads((Path(stage) / "design-review.json").read_text(encoding="utf-8"))
+    if design.get("request_conformity") or isinstance(approval.get("owner_approval"), dict):
+        with tempfile.TemporaryDirectory() as tmp:
+            visual_path = Path(tmp) / "visual.json"
+            visual_path.write_text(json.dumps(approval.get("visual_review")), encoding="utf-8")
+            try:
+                valid = automatic_approval(stage, visual_path, write=False) == approval
+            except (ValueError, KeyError, TypeError, OSError) as exc:
+                raise PublicationError("Approbation structurée non liée aux preuves exactes") from exc
+            if not valid:
+                raise PublicationError("Approbation structurée non liée aux preuves exactes")
+
+
 def prepare_update(root, stage, destination, approval_path):
     """Prepare a targeted OTA package for the authenticated Git transport.
 
@@ -674,14 +691,7 @@ def prepare_update(root, stage, destination, approval_path):
     receipt = json.loads((stage / "fabrication.json").read_text(encoding="utf-8"))
     master = _asset_name(model, "HMI")
     approval = json.loads(Path(approval_path).read_text(encoding="utf-8"))
-    if isinstance(approval.get("owner_approval"), dict):
-        from hmi_reference import automatic_approval
-        import tempfile
-        with tempfile.TemporaryDirectory() as tmp:
-            visual_path = Path(tmp) / "visual.json"
-            visual_path.write_text(json.dumps(approval.get("visual_review")), encoding="utf-8")
-            if automatic_approval(stage, visual_path, write=False) != approval:
-                raise PublicationError("Approbation structurée non liée aux preuves exactes")
+    verify_owner_approval(stage, approval)
     if (approval.get("approved_hmi_sha256") != receipt["artifacts"][master]["sha256"]
             or approval.get("wallpaper_sha256") != receipt["wallpaper_sha256"]
             or not (isinstance(approval.get("owner_approval"), dict)
