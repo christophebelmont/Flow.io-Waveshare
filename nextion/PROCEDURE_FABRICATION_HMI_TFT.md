@@ -14,10 +14,15 @@ Ne jamais demander de consulter la documentation à la place de ces indications,
 
 ## 1. Préparation et extraction
 
-1. Demander le nom du HMI à modifier uniquement si inconnu. Vérifier son existence. Si absent, proposer correction, création explicite ou annulation. Pour une création, enregistrer modèle, version et page, sans fabriquer le HMI avant la phase 3.
-2. Sélectionner le HMI de la release ou du candidat de test explicitement actif via `ACTIVE.json`. Vérifier ses empreintes et celles des TFT associés avant extraction, sans retour silencieux à la release. Extraire le HMI avec NXWright ou réutiliser son cache vérifié. Préserver le maître et son SHA-256 ; identifier automatiquement modèle, version et résolution.
-3. Lire la liste des pages du HMI extrait et demander le nom de la page à modifier uniquement si inconnu. Vérifier son existence. Si absente, proposer correction, création explicite ou annulation. Réserver le prochain ID sans modifier les pages existantes ; création effective en phase 3.
-4. Analyser en détail uniquement la page demandée et ses dépendances utiles : composants, géométrie, événements, zones tactiles, timers, variables, scripts, polices et images.
+Lorsqu'un utilisateur démarre sans contexte, le guider dans cet ordre, sans supposer qu'il connaît le processus. Sauter toute question dont la réponse est déjà connue.
+
+1. **Choix du HMI : « Quel HMI souhaitez-vous modifier ? »** Demander son nom si inconnu. Vérifier son existence. Si absent, proposer correction, création explicite ou annulation. Pour une création, enregistrer modèle et version, sans fabriquer le HMI avant la phase 3.
+
+   Pour un HMI existant, sélectionner celui de la release ou du candidat de test explicitement actif via `ACTIVE.json`. Vérifier ses empreintes et celles des TFT associés avant extraction, sans retour silencieux à la release. Extraire le HMI avec NXWright ou réutiliser son cache vérifié. Préserver le maître et son SHA-256 ; identifier automatiquement modèle, version et résolution.
+
+2. **Choix de la page : « Quelle page souhaitez-vous modifier ou ajouter ? »** Si le choix n'est pas déjà connu, présenter les noms des pages existantes à partir du HMI extrait et demander le nom de la page à modifier ou le nom de la nouvelle page à ajouter. Vérifier l'existence de la page à modifier. Si absente, proposer correction, création explicite ou annulation. Pour une nouvelle page, vérifier que le nom est disponible et réserver le prochain ID sans modifier les pages existantes ; création effective en phase 3.
+
+Analyser ensuite en détail uniquement la page demandée et ses dépendances utiles : composants, géométrie, événements, zones tactiles, timers, variables, scripts, polices et images.
 
 Aucune modification du maître ni confirmation intermédiaire. Toute modification dans Nextion Editor invalide le cache correspondant. Une extraction historique ne remplace jamais le maître. Les dépendances dynamiques non résolues restent à contrôler lors de la validation.
 
