@@ -835,7 +835,9 @@ def plan_review(model, *, hmi=None, source=None):
         (dest / filename).write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     from hmi_process_support import dependency_candidates, write_json
     outstanding = sorted(set(report["contracts_required"]) | set(report["geometry_required"]))
-    hints = dependency_candidates(ROOT, source, outstanding)
+    firmware_names = (outstanding if report['events_require_review'] or report['removed']
+                      else report['contracts_required'])
+    hints = dependency_candidates(ROOT, source, outstanding, firmware_names=firmware_names)
     write_json(dest / "dependency-candidates.json", hints)
     print(json.dumps(dict(contracts_required=report["contracts_required"],
                           geometry_required=report["geometry_required"],

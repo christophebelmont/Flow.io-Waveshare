@@ -138,24 +138,29 @@ def visual_delta(stage, baseline):
                 review_required=sum("status" in v for v in report.values()))
 
 
-def dependency_candidates(root, source, names):
+def dependency_candidates(root, source, names, *, firmware_names=None):
     """Literal reference index, not an exhaustive semantic dependency proof."""
     root, source = Path(root), Path(source)
     names = sorted(set(names))
     if not names:
         return {}
     pattern = re.compile(r"(?<![A-Za-z0-9_])(?:" + "|".join(map(re.escape, names)) + r")(?![A-Za-z0-9_])")
+    firmware_names = set(names if firmware_names is None else firmware_names)
     result = {name: [] for name in names}
     trees = [(root, root / folder) for folder in
              ("src", "include", "shared", "lib", "NextionRemoteDisplay/src",
               "NextionRemoteDisplay/include", "NextionRemoteDisplay/lib")]
     trees.append((source, source))
     for base, folder in trees:
+        if base != source and not firmware_names:
+            continue
         for path in sorted(folder.rglob("*")):
             if not path.is_file() or path.suffix not in (".c", ".cpp", ".h", ".hpp", ".nx", ".toml", ".ino"):
                 continue
             for number, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
                 for name in set(pattern.findall(line)):
+                    if base != source and name not in firmware_names:
+                        continue
                     result[name].append(dict(scope="native" if base == source else "firmware",
                                              path=path.relative_to(base).as_posix(), line=number))
     return result

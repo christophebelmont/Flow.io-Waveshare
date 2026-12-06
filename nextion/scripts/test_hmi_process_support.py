@@ -59,6 +59,11 @@ class ProcessSupportTests(unittest.TestCase):
             hits = support.dependency_candidates(root, source, ["tPH", "unknown"])
             self.assertEqual(len(hits["tPH"]), 2)
             self.assertEqual(hits["unknown"], [])
+            native = support.dependency_candidates(root, source, ["tPH"], firmware_names=[])
+            self.assertEqual([h["scope"] for h in native["tPH"]], ["native"])
+            mixed = support.dependency_candidates(root, source, ["tPH", "tPH2"], firmware_names=["tPH2"])
+            self.assertEqual([h["scope"] for h in mixed["tPH"]], ["native"])
+            self.assertEqual([h["scope"] for h in mixed["tPH2"]], ["firmware"])
 
     def test_catalog_preserves_native_ids(self):
         with tempfile.TemporaryDirectory() as folder:
