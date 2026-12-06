@@ -114,6 +114,13 @@ jobs:
                       event_review="Existing simulation: native empty page or unchanged events",
                       event_components=[], components={},
                       geometry=dict(wallpaper_sha256=digest, components={}))
+                  baseline = hmi.source_fingerprints(dest / "source")
+                  actual = hmi.source_fingerprints(design)
+                  changed = {name: actual.get(name) for name in set(baseline) | set(actual)
+                             if baseline.get(name) != actual.get(name)}
+                  (dest / "request-contract.json").write_text(json.dumps(dict(
+                      request="Simulation CI : création de la page native de test",
+                      baseline=baseline, requirements=[dict(description="Page de test et fond", files=changed)])))
                   review_path = dest / "review.json"
                   review_path.write_text(json.dumps(review))
                   hmi.review_links(model, review_path, geometry=True)

@@ -11,6 +11,25 @@ import hmi_reference as hmi
 
 
 class AuthorityTests(unittest.TestCase):
+    def test_request_contract_rejects_unexpected_changes(self):
+        import json
+        with tempfile.TemporaryDirectory() as folder:
+            dest = Path(folder)
+            baseline = dest / "source"
+            design = dest / "design"
+            baseline.mkdir()
+            design.mkdir()
+            (baseline / "app.toml").write_text("old")
+            (design / "app.toml").write_text("new")
+            contract = dict(request="Change app", baseline=hmi.source_fingerprints(baseline),
+                            requirements=[dict(description="Change app", files=hmi.source_fingerprints(design))])
+            (dest / "request-contract.json").write_text(json.dumps(contract))
+            self.assertTrue(hmi.verify_request_contract(dest, design, {}))
+            (design / "unexpected.txt").write_text("unexpected")
+            with self.assertRaisesRegex(ValueError, "hors contrat"):
+                hmi.verify_request_contract(dest, design, {})
+
+
     def test_request_uncertainty_requires_exact_owner_decision(self):
         import json
         with tempfile.TemporaryDirectory() as folder:

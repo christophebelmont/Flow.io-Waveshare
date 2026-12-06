@@ -840,6 +840,36 @@ def plan_review(model, *, hmi=None, source=None):
     return report
 
 
+def verify_request_contract(dest, source, review):
+    """Verify exact file changes against a separately recorded request contract."""
+    contract_path = dest / "request-contract.json"
+    contract = json.loads(contract_path.read_text(encoding="utf-8"))
+    if not isinstance(contract.get("request"), str) or not contract["request"].strip():
+        raise ValueError("Demande utilisateur obligatoire")
+    requirements = contract.get("requirements")
+    if not isinstance(requirements, list) or not requirements:
+        raise ValueError("Contrat de modification vide")
+    baseline = source_fingerprints(dest / "source")
+    actual = source_fingerprints(source)
+    if contract.get("baseline") != baseline:
+        raise ValueError("Référence du contrat modifiée")
+    changed = {name for name in set(baseline) | set(actual) if baseline.get(name) != actual.get(name)}
+    allowed = set()
+    for requirement in requirements:
+        if not isinstance(requirement.get("description"), str) or not requirement["description"].strip():
+            raise ValueError("Exigence sans description")
+        expected = requirement.get("files")
+        if not isinstance(expected, dict) or not expected:
+            raise ValueError("Exigence sans preuve vérifiable")
+        for name, fingerprint in expected.items():
+            if name in allowed or actual.get(name) != fingerprint or name not in changed:
+                raise ValueError(f"Preuve non conforme : {name}")
+            allowed.add(name)
+    if changed != allowed:
+        raise ValueError(f"Modifications hors contrat : {sorted(changed - allowed)}")
+    return _sha(contract_path)
+
+
 def check_request_conformity(dest, source, review):
     """Require an explicit decision for declared uncertainty on exact sources."""
     import hashlib
@@ -876,6 +906,7 @@ def review_links(model, review_path, *, hmi=None, source=None, geometry=False, c
         raise RuntimeError("HMI maître modifié depuis la phase 1")
     source = source or dest / "design"
     review = json.loads(Path(review_path).read_text(encoding="utf-8"))
+    contract_sha = verify_request_contract(dest, source, review) if geometry else None
     conformity = check_request_conformity(dest, source, review)
     registry_path = ROOT / "nextion/component-contracts" / model / (origin["page"] + ".json")
     local_registry = dest / "component-contracts.json"
@@ -920,6 +951,7 @@ def review_links(model, review_path, *, hmi=None, source=None, geometry=False, c
         local_registry.write_text(json.dumps(updated_registry, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         report["contract_registry_sha256"] = _sha(local_registry)
         report["contract_registry_base_sha256"] = base_registry_sha
+        report["request_contract_sha256"] = contract_sha
         report["request_conformity"] = conformity
         report["status"] = "DESIGN_SOURCE_REVIEW_COMPLETE"
         (dest / "design-review.json").write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n",
@@ -994,6 +1026,8 @@ def fabricate(model, *, hmi=None, source=None):
         raise ValueError("Validation utilisateur en attente : fabrication bloquée")
     receipt_path = dest / "design-review.json"
     receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+    if receipt.get("request_contract_sha256") != _sha(dest / "request-contract.json"):
+        raise ValueError("Contrat de modification absent ou modifié")
     if (receipt["status"] != "DESIGN_SOURCE_REVIEW_COMPLETE"
             or receipt["model"] != model or receipt["page"] != origin["page"]
             or receipt["source_files"] != source_fingerprints(source)):
