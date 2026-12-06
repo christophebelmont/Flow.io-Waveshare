@@ -840,6 +840,34 @@ def plan_review(model, *, hmi=None, source=None):
     return report
 
 
+def check_request_conformity(dest, source, review):
+    """Require an explicit decision for declared uncertainty on exact sources."""
+    import hashlib
+    pending = dest / "request-uncertainty.json"
+    declaration = review.get("request_conformity", {})
+    if not isinstance(declaration, dict):
+        raise ValueError("Déclaration de conformité invalide")
+    issues = declaration.get("uncertainties", [])
+    if not isinstance(issues, list) or any(not isinstance(x, str) or not x.strip() for x in issues):
+        raise ValueError("Liste des incertitudes invalide")
+    if not issues:
+        if pending.exists():
+            raise ValueError("Validation utilisateur en attente")
+        return None
+    evidence = dict(uncertainties=issues, source_files=source_fingerprints(source))
+    digest = hashlib.sha256(json.dumps(evidence, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+    approval = declaration.get("owner_decision")
+    if (not isinstance(approval, dict) or approval.get("approved") is not True
+            or approval.get("evidence_sha256") != digest
+            or not isinstance(approval.get("decision"), str) or not approval["decision"].strip()
+            or not pending.is_file()
+            or json.loads(pending.read_text(encoding="utf-8")).get("evidence_sha256") != digest):
+        pending.write_text(json.dumps(dict(evidence, evidence_sha256=digest), indent=2,
+                                      ensure_ascii=False), encoding="utf-8")
+        raise ValueError(f"Validation utilisateur requise : {pending} ; SHA-256 {digest}")
+    return dict(evidence_sha256=digest, owner_decision=approval)
+
+
 def review_links(model, review_path, *, hmi=None, source=None, geometry=False, clean_unused=False):
     """Review phase 3 links without rebuilding, compiling or publishing."""
     from validate_hmi import validate_component_links, validate_design_geometry
@@ -848,6 +876,7 @@ def review_links(model, review_path, *, hmi=None, source=None, geometry=False, c
         raise RuntimeError("HMI maître modifié depuis la phase 1")
     source = source or dest / "design"
     review = json.loads(Path(review_path).read_text(encoding="utf-8"))
+    conformity = check_request_conformity(dest, source, review)
     registry_path = ROOT / "nextion/component-contracts" / model / (origin["page"] + ".json")
     local_registry = dest / "component-contracts.json"
     base_registry_sha = _sha(registry_path) if registry_path.is_file() else None
@@ -891,9 +920,11 @@ def review_links(model, review_path, *, hmi=None, source=None, geometry=False, c
         local_registry.write_text(json.dumps(updated_registry, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         report["contract_registry_sha256"] = _sha(local_registry)
         report["contract_registry_base_sha256"] = base_registry_sha
+        report["request_conformity"] = conformity
         report["status"] = "DESIGN_SOURCE_REVIEW_COMPLETE"
         (dest / "design-review.json").write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n",
                                                  encoding="utf-8")
+        (dest / "request-uncertainty.json").unlink(missing_ok=True)
         print("[NEXTION HMI] Phase 3 source review complete; phase 4 required")
     return report
 
@@ -959,6 +990,8 @@ def fabricate(model, *, hmi=None, source=None):
     """Phase 4: consume the phase 3 receipt; stage only, never publish."""
     dest, origin = edit_workspace(model, hmi)
     source = Path(source or dest / "design").resolve()
+    if (dest / "request-uncertainty.json").exists():
+        raise ValueError("Validation utilisateur en attente : fabrication bloquée")
     receipt_path = dest / "design-review.json"
     receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
     if (receipt["status"] != "DESIGN_SOURCE_REVIEW_COMPLETE"
@@ -1197,6 +1230,8 @@ def complete_update(model, scenario, destination, *, hmi=None, source=None, stag
         stage = Path(stage).resolve()
         # Resume only the exact phase-3 inputs and current master.
         dest, origin = edit_workspace(model, hmi)
+        if (dest / "request-uncertainty.json").exists():
+            raise ValueError("Validation utilisateur en attente : reprise bloquée")
         receipt = json.loads((stage / "fabrication.json").read_text())
         if (receipt["model"] != model or receipt["page"] != origin["page"]
                 or receipt["design_review_sha256"] != _sha(dest / "design-review.json")

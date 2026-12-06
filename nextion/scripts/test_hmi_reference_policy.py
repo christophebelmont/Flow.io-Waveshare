@@ -11,6 +11,27 @@ import hmi_reference as hmi
 
 
 class AuthorityTests(unittest.TestCase):
+    def test_request_uncertainty_requires_exact_owner_decision(self):
+        import json
+        with tempfile.TemporaryDirectory() as folder:
+            dest = Path(folder)
+            source = dest / "design"
+            source.mkdir()
+            (source / "app.toml").write_text("pages = []")
+            review = {"request_conformity": {"uncertainties": ["Position incertaine"]}}
+            with self.assertRaisesRegex(ValueError, "Validation utilisateur"):
+                hmi.check_request_conformity(dest, source, review)
+            pending = json.loads((dest / "request-uncertainty.json").read_text())
+            with self.assertRaises(ValueError):
+                hmi.check_request_conformity(dest, source, {})
+            review["request_conformity"]["owner_decision"] = dict(
+                approved=True, evidence_sha256=pending["evidence_sha256"], decision="Accord explicite")
+            self.assertIsNotNone(hmi.check_request_conformity(dest, source, review))
+            (source / "app.toml").write_text("pages = ['changed']")
+            with self.assertRaisesRegex(ValueError, "Validation utilisateur"):
+                hmi.check_request_conformity(dest, source, review)
+
+
     def test_canonical_master_native(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
