@@ -122,7 +122,7 @@ def runtime(source: Path, output: Path, model: str, page: str, scenario: Path):
     No state, coordinate, protocol command or gauge calibration is invented.
     """
     from PIL import ImageChops, ImageDraw
-    from hmi_geometry import validate_rect
+    from hmi_geometry import validate_rect, observed_marker_tip, validate_measured_gauge
     data = json.loads(scenario.read_text(encoding="utf-8"))
     if (data["model"], data["page"]) != (model, page) or not data["cases"]:
         raise ValueError("Runtime scenario belongs to another page or is empty")
@@ -132,6 +132,8 @@ def runtime(source: Path, output: Path, model: str, page: str, scenario: Path):
     output.mkdir(parents=True, exist_ok=False)
     images = {}
     results = {}
+    gauges = data.get("gauges", {})
+    observations = {name: [] for name in gauges}
     def rectangle(value):
         if isinstance(value, str):
             c = components[value]
@@ -186,14 +188,20 @@ def runtime(source: Path, output: Path, model: str, page: str, scenario: Path):
                     bbox = diff.crop(rectangle(check["region"])).getbbox()
                     if bool(bbox) != check["changed"]:
                         raise RuntimeError(f"{name}: unexpected pixel state in {check['region']}")
+            for sample in case.get("gauge_samples", []):
+                gauge = gauges[sample["gauge"]]
+                tip = observed_marker_tip(image, gauge["marker_rect"], gauge["marker_rgb"])
+                observations[sample["gauge"]].append(dict(value=sample["value"], tip=tip, capture=name))
             path = output / (name + ".png")
             image.save(path)
             images[name] = image
             results[name] = hashlib.sha256(path.read_bytes()).hexdigest()
+        for gauge_name, gauge in gauges.items():
+            validate_measured_gauge({**gauge, "samples": observations[gauge_name]}, *size)
         (output / "runtime-report.json").write_text(json.dumps(
             dict(status="RUNTIME_SCENARIOS_PASSED", model=model, page=page,
                  scenario_sha256=hashlib.sha256(scenario.read_bytes()).hexdigest(),
-                 captures=results), indent=2) + "\n", encoding="utf-8")
+                 captures=results, gauge_observations=observations), indent=2) + "\n", encoding="utf-8")
         print(f"[NEXTION HMI] {len(results)} scénarios dynamiques vérifiés")
     finally:
         sim.stop()

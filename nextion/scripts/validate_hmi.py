@@ -224,6 +224,44 @@ def review_delta(workspace, source, page, current, events):
     return changed, previous, previous_events != _digest(events)
 
 
+def stale_contracts(root, source, current, registry, context, baseline, unaffected_page=None,
+                    event_components=()):
+    """Existing contracts can become stale even when their component is unchanged."""
+    stale = set()
+    for name, record in registry.get("components", {}).items():
+        if name not in current:
+            continue
+        try:
+            valid = reusable_contract(root, source, current[name], record, context, baseline.get(name),
+                                      unaffected_page if name not in event_components else None)
+        except (OSError, ValueError, KeyError):
+            valid = False
+        if not valid:
+            stale.add(name)
+    return stale
+
+
+def generate_runtime_scenario(registry, model, page, components=None):
+    """Expand explicit reviewed cases; never infer commands or expected values from prose."""
+    if (registry["model"], registry["page"]) != (model, page):
+        raise ValueError("Runtime contracts belong to another page")
+    cases = []
+    names = set()
+    for component, record in registry["components"].items():
+        if components is not None and component not in components:
+            continue
+        for case in record["contract"].get("runtime_cases", []):
+            name = case["name"]
+            if name in names or not case.get("steps") or not any(
+                    case.get(key) for key in ("values", "serial", "pixels", "gauge_samples")):
+                raise ValueError(f"Invalid or duplicate explicit runtime case: {component}/{name}")
+            names.add(name)
+            cases.append(case)
+    if not cases:
+        raise ValueError("No explicit reviewed runtime cases; use a declared scenario")
+    return dict(model=model, page=page, cases=cases)
+
+
 def build_review_plan(root, workspace, source, registry):
     """Generate hashes and a minimal skeleton, never fabricate a contract."""
     import tomllib
@@ -254,6 +292,8 @@ def build_review_plan(root, workspace, source, registry):
     context = contract_context(root, source)
     baseline = verified_contract_baseline(root, workspace, previous)
     baseline_events = (workspace / "source/pages" / (page + ".nx")) if baseline else None
+    stale = stale_contracts(root, source, current, registry, context, baseline)
+    changed.update(stale)
     reusable = []
     for name in sorted(changed):
         record = saved.get(name)
@@ -276,18 +316,29 @@ def build_review_plan(root, workspace, source, registry):
             reusable_geometry.append(name)
         else:
             geometry_required.add(name)
-    from hmi_geometry import required_gauge_samples
+    from hmi_geometry import required_gauge_samples, expected_gauge_samples
     gauges = {name: required_gauge_samples(record["spec"]["anchors"], record["spec"]["thresholds"])
               for name, record in registry.get("geometry", {}).items()
               if name in geometry_required and name not in reusable_geometry
               and record["spec"]["kind"] == "gauge"}
-    return review, dict(changed=sorted(changed), removed=sorted(set(previous)-current.keys()),
+    from hmi_build_cache import inventory
+    before = (json.loads((workspace / "inventory.json").read_text()).get("source_files", {})
+              if (workspace / "inventory.json").is_file() else {})
+    after = inventory(source, sorted(p for p in source.rglob("*") if p.is_file()))
+    resource_delta = {name: "added" if name not in before else "removed" if name not in after else "modified"
+                      for name in sorted(before.keys() | after.keys())
+                      if before.get(name) != after.get(name) and
+                      Path(name).parts[0] in ("pictures", "fonts", "sounds", "videos")}
+    return review, dict(stale_dependencies=sorted(stale), resource_delta=resource_delta,
+                        changed=sorted(changed), removed=sorted(set(previous)-current.keys()),
                         events_require_review=events_changed, reuse_contracts=reusable,
                         contracts_required=sorted(changed-set(reusable)),
                         geometry_required=sorted(geometry_required-set(reusable_geometry)),
                         reusable_geometry=sorted(set(reusable_geometry)&geometry_required),
                         unchanged_geometry_count=len(set(reusable_geometry)-geometry_required),
-                        gauge_sample_inputs=gauges)
+                        gauge_sample_inputs=gauges,
+                        gauge_expected_tips={name: expected_gauge_samples(registry["geometry"][name]["spec"])
+                                             for name in gauges})
 
 
 def verified_contract_baseline(root, workspace, previous):
@@ -359,6 +410,12 @@ def validate_component_links(root, workspace, source, review, *, registry=None, 
         if not isinstance(event_components, list) or not set(event_components) <= current.keys():
             raise ValueError("Invalid event component inventory")
         changed.update(event_components)
+    if registry is not None:
+        context = contract_context(root, source)
+        baseline = verified_contract_baseline(root, workspace, previous)
+        unaffected = page if events_changed and review.get("event_impact_complete") is True else None
+        changed.update(stale_contracts(root, source, current, registry, context, baseline,
+                                       unaffected, event_components))
     review = expand_evidence(review)
     supplied = review["components"]
     if not isinstance(supplied, dict) or not set(supplied) <= changed:
@@ -369,8 +426,6 @@ def validate_component_links(root, workspace, source, review, *, registry=None, 
         if registry.get("schema") != 1 or registry.get("model") != model or registry.get("page") != page:
             raise ValueError("Contract registry belongs to another page or model")
         saved = dict(registry["components"])
-        context = contract_context(root, source)
-        baseline = verified_contract_baseline(root, workspace, previous)
         for name in sorted(changed - entries.keys()):
             record = saved.get(name)
             if record:

@@ -46,6 +46,63 @@ class AuthorityTests(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     hmi.manufacturing_master(hmi.BIG)
 
+    def test_runtime_cache_and_automatic_approval_require_exact_evidence(self):
+        import json
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as folder:
+            stage = Path(folder)
+            model = hmi.SMALL
+            master = stage / hmi._asset_name(model, "HMI")
+            master.write_bytes(b"HMI fixture")
+            extracted = stage / "extracted"
+            extracted.mkdir()
+            (extracted / "app.toml").write_text("pages = []")
+            wallpaper = stage / "approved-wallpaper.png"
+            Image.new("RGB", (480, 320)).save(wallpaper)
+            (stage / "wallpaper.json").write_text(json.dumps(dict(
+                status="owner-approved", page="home", model=model, sha256=hmi._sha(wallpaper))))
+            preview = stage / "previews" / "home.png"
+            preview.parent.mkdir()
+            Image.new("RGB", (480, 320)).save(preview)
+            receipt = dict(model=model, page="home", wallpaper_sha256=hmi._sha(wallpaper),
+                           extracted_files=hmi.source_fingerprints(extracted),
+                           artifacts={p.relative_to(stage).as_posix(): dict(
+                               sha256=hmi._sha(p), size=p.stat().st_size) for p in (master, preview)})
+            (stage / "fabrication.json").write_text(json.dumps(receipt))
+            scenario = stage / "test.json"
+            scenario.write_text(json.dumps(dict(model=model, page="home", cases=[dict(name="off")])))
+            def simulate(*args, **kwargs):
+                output = args[4]
+                output.mkdir()
+                Image.new("RGB", (480, 320)).save(output / "off.png")
+                (output / "runtime-report.json").write_text(json.dumps(dict(
+                    model=model, page="home", status="RUNTIME_SCENARIOS_PASSED",
+                    scenario_sha256=hmi._sha(Path(args[-1])), captures={"off": hmi._sha(output / "off.png")})))
+            with mock.patch.object(hmi, "fabrication_cache_key", return_value="environment"), \
+                 mock.patch.object(hmi.legacy, "nxwright_path", return_value=Path("nxwright")), \
+                 mock.patch.object(hmi, "run", side_effect=simulate) as invoked:
+                hmi.runtime_stage(stage, scenario)
+                hmi.runtime_stage(stage, scenario)
+                self.assertEqual(invoked.call_count, 1)
+                review = stage / "review.json"
+                visual = dict(fabrication_sha256=hmi._sha(stage / "fabrication.json"),
+                              wallpaper_sha256=hmi._sha(wallpaper), runtime_files=hmi.runtime_evidence(stage),
+                              previews={"previews/home.png": hmi._sha(preview)},
+                              reviewer="unit test", notes="synthetic fixture only",
+                              visual_comparison_passed=False, runtime_review_passed=True)
+                review.write_text(json.dumps(visual))
+                with self.assertRaises(ValueError):
+                    hmi.automatic_approval(stage, review)
+                visual["visual_comparison_passed"] = True
+                review.write_text(json.dumps(visual))
+                self.assertTrue(hmi.automatic_approval(stage, review).is_file())
+                capture = stage / "runtime-validation/off.png"
+                capture.write_bytes(b"tampered")
+                with self.assertRaises(ValueError):
+                    hmi.automatic_approval(stage, review)
+                hmi.runtime_stage(stage, scenario)
+                self.assertEqual(invoked.call_count, 2)
+
     def test_missing_page_choices(self):
         for answers, expected in ((["c", "home"], ("home", False)),
                                   (["n"], ("newPage", True))):

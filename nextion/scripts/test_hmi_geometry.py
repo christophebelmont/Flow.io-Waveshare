@@ -35,6 +35,27 @@ class GeometryTests(unittest.TestCase):
         self.assertAlmostEqual(x,100)
         self.assertAlmostEqual(y,80)
 
+    def test_gauge_marker_from_independent_pixels(self):
+        from PIL import Image
+        from hmi_geometry import expected_gauge_samples, observed_marker_tip, validate_measured_gauge
+        gauge = dict(anchors=[[0, 0], [4, 180]], center=[20, 20], radius=10, thresholds=[2])
+        expected = expected_gauge_samples(gauge)
+        measured = []
+        for sample in expected:
+            image = Image.new("RGB", (40, 40), (0, 0, 0))
+            if sample["tip"] is not None:
+                image.putpixel(tuple(round(v) for v in sample["tip"]), (255, 0, 0))
+            measured.append(dict(value=sample["value"], tip=observed_marker_tip(
+                image, (0, 0, 40, 40), [255, 0, 0])))
+        validate_measured_gauge({**gauge, "samples": measured}, 40, 40)
+        measured[0]["tip"] = [10, 20]
+        with self.assertRaises(ValueError):
+            validate_measured_gauge({**gauge, "samples": measured}, 40, 40)
+        image.putpixel((1, 1), (255, 0, 0))
+        image.putpixel((2, 2), (255, 0, 0))
+        with self.assertRaisesRegex(ValueError, "Ambiguous"):
+            observed_marker_tip(image, (0, 0, 40, 40), [255, 0, 0])
+
     def test_frames(self):
         frame = {"size":(40,40),"pivot":(20,20)}
         validate_frame_geometry([frame,{"size":(40,40),"pivot":(20.3,20)}])

@@ -3,8 +3,8 @@
 
 Official six-phase procedure: nextion/PROCEDURE_FABRICATION_HMI_TFT.md.
 Use prepare, wallpaper, design/plan-review/finish-design, fabricate/runtime,
-verify-tft, then prepare-candidate or publish-release. User approval of the
-exact changed background and final HMI remains mandatory. Experimental
+verify-tft, then prepare-candidate or publish-release. User approval of a changed background and actual visual/runtime review of
+the final HMI remain mandatory; exact HMI approval is then automatic. Experimental
 outputs stay isolated; this script never flashes hardware.
 """
 from __future__ import annotations
@@ -19,6 +19,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from typing import Optional
 
 import auto_nextion_sync as tracking
@@ -931,7 +932,7 @@ def fabricate(model, *, hmi=None, source=None):
     cache_key = fabrication_cache_key(nx, receipt_path, source, model)
     cached = cached_fabrication(dest, cache_key, receipt_path)
     if cached is not None:
-        print(f"[NEXTION HMI] Cache de fabrication vérifié, approbation obligatoire : {cached}")
+        print(f"[NEXTION HMI] Cache de fabrication vérifié, revue visuelle obligatoire : {cached}")
         return cached
     stage = Path(tempfile.mkdtemp(prefix="phase4-", dir=dest))
     shutil.copy2(dest / "approved-wallpaper.png", stage / "approved-wallpaper.png")
@@ -983,9 +984,60 @@ def fabricate(model, *, hmi=None, source=None):
     return stage
 
 
+def runtime_evidence(stage):
+    """Verify every native capture and its binding to fabrication and scenario."""
+    stage = Path(stage)
+    fabrication = stage / "fabrication.json"
+    receipt = json.loads(fabrication.read_text(encoding="utf-8"))
+    master = stage / _asset_name(receipt["model"], "HMI")
+    if (_sha(master) != receipt["artifacts"][master.name]["sha256"]
+            or receipt["extracted_files"] != source_fingerprints(stage / "extracted")):
+        raise ValueError("Fabrication modifiée")
+    directory = stage / "runtime-validation"
+    report_path = directory / "runtime-report.json"
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    scenario = directory / "scenario.json"
+    if (report["status"] != "RUNTIME_SCENARIOS_PASSED"
+            or report["fabrication_sha256"] != _sha(fabrication)
+            or report["hmi_sha256"] != _sha(master)
+            or (report["model"], report["page"]) != (receipt["model"], receipt["page"])
+            or report["scenario_sha256"] != _sha(scenario)
+            or not report["captures"]):
+        raise ValueError("Preuves dynamiques invalides")
+    scenario_data = json.loads(scenario.read_text(encoding="utf-8"))
+    cases = scenario_data["cases"]
+    if ((scenario_data["model"], scenario_data["page"]) != (receipt["model"], receipt["page"])
+            or len(cases) != len(report["captures"])
+            or set(report["captures"]) != {case["name"] for case in cases}):
+        raise ValueError("Captures dynamiques incomplètes")
+    files = {report_path.relative_to(stage).as_posix(): _sha(report_path),
+             scenario.relative_to(stage).as_posix(): _sha(scenario)}
+    for name, digest in report["captures"].items():
+        path = directory / (name + ".png")
+        if path.parent != directory or _sha(path) != digest:
+            raise ValueError(f"Capture modifiée : {name}")
+        files[path.relative_to(stage).as_posix()] = digest
+    return files
+
+
 def runtime_stage(stage, scenario):
-    """Bind actual simulator captures to the exact phase-4 HMI and source."""
+    """Resume only an intact run in the same fully fingerprinted environment."""
+    from hmi_build_cache import cache_hit, record_success
     stage = Path(stage).resolve()
+    if scenario is None:
+        from validate_hmi import generate_runtime_scenario
+        registry_path = stage / "component-contracts.json"
+        receipt = json.loads((stage / "fabrication.json").read_text())
+        if _sha(registry_path) != receipt.get("contract_registry_sha256"):
+            raise ValueError("Registre de contrats non vérifié")
+        registry = json.loads(registry_path.read_text())
+        import tomllib
+        definition = stage / "extracted/pages" / (receipt["page"] + ".page.toml")
+        components = {c["name"] for c in tomllib.loads(definition.read_text()).get("component", [])}
+        scenario = stage / "generated-runtime-scenario.json"
+        scenario.write_text(json.dumps(generate_runtime_scenario(registry, receipt["model"],
+                             receipt["page"], components), indent=2) + "\n")
+    scenario = Path(scenario).resolve()
     receipt_path = stage / "fabrication.json"
     receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
     if receipt["extracted_files"] != source_fingerprints(stage / "extracted"):
@@ -993,18 +1045,169 @@ def runtime_stage(stage, scenario):
     master = stage / _asset_name(receipt["model"], "HMI")
     if _sha(master) != receipt["artifacts"][master.name]["sha256"]:
         raise RuntimeError("HMI de fabrication modifié")
+    nx = Path(shutil.which("nxwright") or legacy.nxwright_path()).resolve()
+    environment = fabrication_cache_key(nx, receipt_path, stage / "extracted", receipt["model"])
+    scenario_sha = _sha(scenario)
+    key = hashlib.sha256((environment + scenario_sha).encode()).hexdigest() if environment else None
     directory = stage / "runtime-validation"
-    run(python_in_venv(), NEXTION_PREVIEW, "runtime", stage / "extracted", directory,
-        "--model", receipt["model"], "--page", receipt["page"], "--scenario", scenario)
-    shutil.copy2(scenario, directory / "scenario.json")
-    result_path = directory / "runtime-report.json"
-    result = json.loads(result_path.read_text(encoding="utf-8"))
-    if _sha(directory / "scenario.json") != result["scenario_sha256"]:
-        raise RuntimeError("Scénario modifié pendant les essais")
-    result["hmi_sha256"] = _sha(master)
-    result["fabrication_sha256"] = _sha(receipt_path)
-    result_path.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    previous_cases = {}
+    if directory.exists():
+        try:
+            runtime_evidence(stage)
+            previous_cases = {c["name"]: c for c in json.loads(
+                (directory / "scenario.json").read_text())["cases"]}
+        except (OSError, ValueError, KeyError):
+            pass
+    current_cases = {c["name"]: c for c in json.loads(scenario.read_text())["cases"]}
+    scenario_delta = dict(added=sorted(current_cases.keys() - previous_cases.keys()),
+                          removed=sorted(previous_cases.keys() - current_cases.keys()),
+                          modified=sorted(n for n in current_cases.keys() & previous_cases.keys()
+                                          if current_cases[n] != previous_cases[n]))
+    if key and directory.exists():
+        try:
+            files = runtime_evidence(stage)
+            if cache_hit(stage, stage / "runtime-cache.json", key, list(files)):
+                (stage / "runtime-resume.json").write_text(json.dumps(
+                    dict(cache_hit=True, scenario_delta=scenario_delta), indent=2) + "\n")
+                print(f"[NEXTION HMI] Simulation vérifiée réutilisée : {directory}")
+                return directory
+        except (OSError, ValueError, KeyError):
+            pass
+    # Keep old evidence intact until a new execution actually succeeds.
+    with tempfile.TemporaryDirectory(prefix="runtime-", dir=stage) as tmp:
+        working = Path(tmp) / "captures"
+        snapshot = Path(tmp) / "scenario.json"
+        shutil.copy2(scenario, snapshot)
+        if _sha(snapshot) != scenario_sha:
+            raise RuntimeError("Scénario modifié avant les essais")
+        run(python_in_venv(), NEXTION_PREVIEW, "runtime", stage / "extracted", working,
+            "--model", receipt["model"], "--page", receipt["page"], "--scenario", snapshot)
+        shutil.copy2(snapshot, working / "scenario.json")
+        result_path = working / "runtime-report.json"
+        result = json.loads(result_path.read_text(encoding="utf-8"))
+        if result["scenario_sha256"] != scenario_sha:
+            raise RuntimeError("Scénario modifié pendant les essais")
+        result["hmi_sha256"] = _sha(master)
+        result["fabrication_sha256"] = _sha(receipt_path)
+        result_path.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+        if directory.exists():
+            archive = Path(tempfile.mkdtemp(prefix="runtime-previous-", dir=stage))
+            directory.rename(archive / directory.name)
+        working.rename(directory)
+    files = runtime_evidence(stage)
+    if key and environment == fabrication_cache_key(nx, receipt_path, stage / "extracted", receipt["model"]):
+        record_success(stage, stage / "runtime-cache.json", key, list(files))
+    (stage / "runtime-resume.json").write_text(json.dumps(
+        dict(cache_hit=False, scenario_delta=scenario_delta), indent=2) + "\n")
     print(f"[NEXTION HMI] Captures dynamiques : {directory}")
+    return directory
+
+
+def automatic_approval(stage, visual_review):
+    """Bind an actual visual review to every exact artifact; never infer it from a green test."""
+    stage = Path(stage)
+    receipt_path = stage / "fabrication.json"
+    receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+    master = _asset_name(receipt["model"], "HMI")
+    evidence = runtime_evidence(stage)
+    visual = json.loads(Path(visual_review).read_text(encoding="utf-8"))
+    expected = {"fabrication_sha256": _sha(receipt_path),
+                "runtime_files": evidence,
+                "wallpaper_sha256": receipt["wallpaper_sha256"],
+                "previews": {name: record["sha256"] for name, record in receipt["artifacts"].items()
+                             if name.startswith("previews/")}}
+    if (any(visual.get(k) != v for k, v in expected.items())
+            or not expected["previews"]
+            or visual.get("visual_comparison_passed") is not True
+            or visual.get("runtime_review_passed") is not True
+            or not isinstance(visual.get("reviewer"), str) or not visual["reviewer"].strip()
+            or not isinstance(visual.get("notes"), str) or not visual["notes"].strip()):
+        raise ValueError("Revue réelle des PNG et états dynamiques requise pour le HMI exact")
+    wallpaper = stage / "approved-wallpaper.png"
+    lock = json.loads((stage / "wallpaper.json").read_text())
+    if (lock.get("status") != "owner-approved" or lock.get("sha256") != receipt["wallpaper_sha256"]
+            or (lock.get("model"), lock.get("page")) != (receipt["model"], receipt["page"])
+            or _sha(wallpaper) != receipt["wallpaper_sha256"]):
+        raise ValueError("Fond approuvé modifié")
+    for name, record in receipt["artifacts"].items():
+        if _sha(stage / name) != record["sha256"]:
+            raise ValueError(f"Artefact modifié : {name}")
+    approval = dict(approved_hmi_sha256=receipt["artifacts"][master]["sha256"],
+                    wallpaper_sha256=receipt["wallpaper_sha256"],
+                    owner_approval="Autorisation permanente, procédure 4.3",
+                    visual_comparison_passed=True, runtime_review_passed=True,
+                    runtime_files=evidence, visual_review=visual)
+    path = stage / "approval.json"
+    path.write_text(json.dumps(approval, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return path
+
+
+def complete_candidate(model, scenario, destination, *, hmi=None, source=None, stage=None,
+                       visual_review=None, base=None):
+    """Chain existing phases 4–6, pausing at real visual evidence or verified transport."""
+    from nextion_git_publish import prepare_candidate, verify_candidate_package
+    start = time.monotonic()
+    timings = {}
+    if stage is None:
+        stage = fabricate(model, hmi=hmi, source=source)
+    else:
+        stage = Path(stage).resolve()
+        # Resume only the exact phase-3 inputs and current master.
+        dest, origin = edit_workspace(model, hmi)
+        receipt = json.loads((stage / "fabrication.json").read_text())
+        if (receipt["model"] != model or receipt["page"] != origin["page"]
+                or receipt["design_review_sha256"] != _sha(dest / "design-review.json")
+                or json.loads((dest / "design-review.json").read_text())["source_files"]
+                != source_fingerprints(source or dest / "design")
+                or (not origin.get("create_hmi") and origin["hmi_sha256"] != _sha(manufacturing_master(model)))):
+            raise ValueError("Reprise impossible : sources ou maître modifiés")
+    timings["fabrication_s"] = round(time.monotonic() - start, 3)
+    tick = time.monotonic()
+    runtime_stage(stage, scenario)
+    timings["runtime_s"] = round(time.monotonic() - tick, 3)
+    receipt = json.loads((stage / "fabrication.json").read_text())
+    report = dict(status="VISUAL_REVIEW_REQUIRED", stage=str(stage), model=model,
+                  page=receipt["page"], version=VERSION, wallpaper_sha256=receipt["wallpaper_sha256"],
+                  artifacts=receipt["artifacts"], durations=timings,
+                  firmware=firmware_impact(base) if base else {"flowio": "À VÉRIFIER",
+                      "remotedisplay": "À VÉRIFIER", "reason": "Base installée non fournie"},
+                  physical_ota_tested=False, published_commit=None,
+                  runtime_resume=json.loads((stage / "runtime-resume.json").read_text()))
+    report["artifacts"] = {name: {**artifact, "size_mib": round(artifact["size"] / 1048576, 3)}
+                           for name, artifact in receipt["artifacts"].items()}
+    report["visual_review_inputs"] = dict(
+        fabrication_sha256=_sha(stage / "fabrication.json"),
+        wallpaper_sha256=receipt["wallpaper_sha256"],
+        runtime_files=runtime_evidence(stage),
+        previews={name: record["sha256"] for name, record in receipt["artifacts"].items()
+                  if name.startswith("previews/")})
+    report_path = stage / "process-report.json"
+    if report_path.is_file():
+        previous = json.loads(report_path.read_text())
+        if previous.get("published_commit"):
+            raise ValueError("Colis déjà publié ; conserver le rapport de publication")
+    report_path.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n")
+    if visual_review is None:
+        print(f"[NEXTION HMI] Examiner les PNG natifs et les états : {report_path}")
+        return report
+    tick = time.monotonic()
+    approval = automatic_approval(stage, visual_review)
+    verify_tft(stage, receipt["artifacts"][_asset_name(model, "HMI")]["sha256"])
+    timings["approval_and_tft_s"] = round(time.monotonic() - tick, 3)
+    tick = time.monotonic()
+    destination = Path(destination).resolve()
+    plan_path = destination.parent / (destination.name + ".publication-plan.json")
+    if destination.exists():
+        plan = verify_candidate_package(ROOT, stage, destination, approval)
+    else:
+        plan = prepare_candidate(ROOT, stage, destination, approval)
+        plan_path.write_text(json.dumps(plan, indent=2) + "\n")
+    timings["package_s"] = round(time.monotonic() - tick, 3)
+    report.update(status=plan["status"], publication_plan=str(plan_path),
+                  transfer=plan["transfer"])
+    report_path.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n")
+    print(f"[NEXTION HMI] Colis vérifié ; transfert Git authentifié restant : {plan_path}")
+    return report
 
 
 def firmware_impact(base):
@@ -1097,7 +1300,7 @@ def apply(model: str, *, publish: bool = True) -> None:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("compile", "force", "prepare", "apply", "wallpaper", "design", "plan-review", "links", "finish-design", "fabricate", "runtime", "verify-tft", "prepare-candidate", "firmware-impact", "publish-release"))
+    parser.add_argument("action", choices=("compile", "force", "prepare", "apply", "wallpaper", "design", "plan-review", "links", "finish-design", "fabricate", "runtime", "verify-tft", "prepare-candidate", "complete", "confirm-publication", "firmware-impact", "publish-release"))
     parser.add_argument("--model", choices=MODEL_SET)
     parser.add_argument("--hmi", help="Nom exact du HMI maître")
     parser.add_argument("--page", help="Nom exact de la page à modifier")
@@ -1117,15 +1320,42 @@ def main():
     parser.add_argument("--approval", type=Path)
     parser.add_argument("--destination", type=Path)
     parser.add_argument("--base")
+    parser.add_argument("--branch")
+    parser.add_argument("--commit")
     args = parser.parse_args()
+    if args.action == "confirm-publication":
+        if not all((args.stage, args.destination, args.branch, args.commit)):
+            parser.error("confirm-publication requires --stage --destination --branch --commit")
+        from nextion_git_publish import confirm_candidate_publication
+        report_path = args.stage / "process-report.json"
+        report = json.loads(report_path.read_text())
+        plan_path = args.destination.resolve().parent / (args.destination.name + ".publication-plan.json")
+        if (report.get("publication_plan") != str(plan_path)
+                or report["visual_review_inputs"]["fabrication_sha256"] != _sha(args.stage / "fabrication.json")):
+            raise ValueError("Rapport non lié au colis")
+        confirmation = confirm_candidate_publication(ROOT, args.destination.resolve(), args.branch, args.commit)
+        report.update(status=confirmation["status"], published_commit=confirmation["commit"],
+                      branch=confirmation["branch"])
+        report_path.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n")
+        print(json.dumps(report, ensure_ascii=False))
+        return
+    if args.branch or args.commit:
+        parser.error("--branch and --commit require confirm-publication")
+    if args.action == "complete":
+        if not args.model or not args.destination:
+            parser.error("complete requires --model --destination; optional --scenario --stage --approval --base")
+        complete_candidate(args.model, args.scenario, args.destination, hmi=args.hmi,
+                           source=args.design_source, stage=args.stage, visual_review=args.approval,
+                           base=args.base)
+        return
     if args.action == "firmware-impact":
         if not args.base:
             parser.error("firmware-impact requires --base (compatible Git reference)")
         print(json.dumps(firmware_impact(args.base), ensure_ascii=False))
         return
     if args.action == "runtime":
-        if not args.stage or not args.scenario:
-            parser.error("runtime requires --stage and --scenario")
+        if not args.stage:
+            parser.error("runtime requires --stage; optional --scenario or reviewed contract cases")
         runtime_stage(args.stage, args.scenario)
         return
     if args.action == "prepare-candidate":

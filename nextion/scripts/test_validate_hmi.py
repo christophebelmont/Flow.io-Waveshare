@@ -280,6 +280,35 @@ class ComponentLinkTests(unittest.TestCase):
         self.review["components"].clear()
         self.assertEqual(self.check()["reviewed_components"], [])
 
+    def test_unchanged_component_stale_dependency_requires_review(self):
+        from validate_hmi import build_review_plan, validate_component_links
+        result = validate_component_links(self.root, self.work, self.source, self.review,
+                                         registry=dict(schema=1, model="small", page="home", components={}))
+        registry = result["contract_registry"]
+        (self.work / "origin.json").write_text(json.dumps(dict(
+            model="small", page="home", page_index=0, create_page=False)))
+        (self.work / "inventory.json").write_text(json.dumps(dict(pages=[dict(
+            name="home", components=[dict(name="pump")], events_sha256=self.digest(self.events))])))
+        review, plan = build_review_plan(self.root, self.work, self.source, registry)
+        self.assertEqual(plan["stale_dependencies"], [])
+        (self.root / self.targets["flowio"]["evidence"][0]["path"]).write_text("// changed")
+        review, plan = build_review_plan(self.root, self.work, self.source, registry)
+        self.assertEqual(plan["stale_dependencies"], ["pump"])
+        with self.assertRaisesRegex(ValueError, "require review"):
+            validate_component_links(self.root, self.work, self.source, review, registry=registry)
+
+    def test_runtime_scenario_only_explicit_reviewed_cases(self):
+        from validate_hmi import generate_runtime_scenario
+        case = dict(name="pump-off", steps=[dict(send="pump.val=0")], values={"pump.val": 0})
+        registry = dict(model="small", page="home", components={
+            "pump": dict(contract=dict(runtime_cases=[case])),
+            "removed": dict(contract=dict(runtime_cases=[case]))})
+        self.assertEqual(generate_runtime_scenario(registry, "small", "home", {"pump"})["cases"], [case])
+        with self.assertRaises(ValueError):
+            generate_runtime_scenario(registry, "small", "home")
+        with self.assertRaises(ValueError):
+            generate_runtime_scenario(registry, "small", "other")
+
     def test_plan_generates_hashes_and_shared_evidence(self):
         from validate_hmi import build_review_plan, validate_component_links
         result = validate_component_links(self.root, self.work, self.source, self.review,

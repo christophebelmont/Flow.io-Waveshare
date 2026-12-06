@@ -525,6 +525,35 @@ class MacOSPathSimulationTests(GitHubPublicationTests):
         "Études Nextion/Flow.io-Waveshare"
     )
 
+    def test_differential_package_and_remote_confirmation(self):
+        from hmi_build_cache import inventory
+        package = self.base / "package"
+        package.mkdir()
+        (package / "src").mkdir()
+        original = self.root / "src/firmware.cpp"
+        (package / "src/firmware.cpp").write_bytes(original.read_bytes())
+        (package / "archive.cpp").write_bytes(original.read_bytes())
+        (package / "new.txt").write_text("new unique blob")
+        (package / "copy.txt").write_text("new unique blob")
+        base = git(self.root, "rev-parse", "HEAD")
+        files = inventory(package, sorted(p for p in package.rglob("*") if p.is_file()))
+        blobs, transfer = pub.differential_transfer(self.root, package, files, base)
+        self.assertEqual(len(transfer["upload_blobs"]), 1)
+        self.assertEqual(len(transfer["reused_blobs"]), 1)
+        self.assertEqual(transfer["unchanged_paths"], ["src/firmware.cpp"])
+        self.assertEqual(transfer["upload_bytes"], len("new unique blob"))
+        plan = dict(base_commit=base, files=files, git_blobs=blobs, transfer=transfer)
+        (self.base / "package.publication-plan.json").write_text(json.dumps(plan))
+        for name in transfer["tree_changes"]:
+            (self.root / name).write_bytes((package / name).read_bytes())
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-m", "publish exact package")
+        commit = git(self.root, "rev-parse", "HEAD")
+        git(self.root, "push", "origin", "dev")
+        self.assertEqual(pub.confirm_candidate_publication(self.root, package, "dev", commit)["commit"], commit)
+        with self.assertRaises(pub.PublicationError):
+            pub.confirm_candidate_publication(self.root, package, "dev", base)
+
     def test_macos_runner_ci_never_publishes(self):
         self._change_checked_files()
         head = git(self.root, "rev-parse", "HEAD")

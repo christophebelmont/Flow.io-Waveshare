@@ -59,6 +59,34 @@ def required_gauge_samples(anchors, thresholds):
     return list(dict.fromkeys(values))
 
 
+def expected_gauge_samples(gauge):
+    """Predict positions from measured anchors, independently of observed pixels."""
+    result = []
+    for value in required_gauge_samples(gauge["anchors"], gauge["thresholds"]):
+        angle = segmented_gauge_angle(value, gauge["anchors"])
+        result.append(dict(value=value, tip=None if angle is None else
+                           needle_tip(gauge["center"], gauge["radius"], angle)))
+    return result
+
+
+def observed_marker_tip(image, rect, rgb):
+    """Find a unique, explicitly declared needle-tip marker in a native capture.
+
+    An ambiguous colour cannot prove the tip; require a different marker or
+    retain the manual measurement. Do not search near the expected position.
+    """
+    validate_rect(rect, *image.size)
+    if len(rgb) != 3 or any(type(v) is not int or not 0 <= v <= 255 for v in rgb):
+        raise ValueError("Invalid needle marker colour")
+    x, y, w, h = rect
+    pixels = image.convert("RGB").load()
+    matches = [(a, b) for b in range(y, y+h) for a in range(x, x+w)
+               if pixels[a, b] == tuple(rgb)]
+    if len(matches) > 1:
+        raise ValueError("Ambiguous needle tip marker")
+    return list(matches[0]) if matches else None
+
+
 def validate_measured_gauge(gauge, width, height):
     """Validate separately measured anchors and observed needle positions."""
     anchors = gauge["anchors"]

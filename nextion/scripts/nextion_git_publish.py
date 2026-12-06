@@ -473,6 +473,83 @@ def prepare_release(stages, base_manifest, destination):
     return destination
 
 
+def differential_transfer(root, destination, files, base_commit):
+    """Only blobs reachable from the base tree may be reused without an upload.
+
+    Group copies once and distinguish unchanged paths from new tree entries.
+    The connector must still check the remote base SHA before publishing.
+    """
+    base_blobs = {}
+    for line in _git(root, "ls-tree", "-r", base_commit).splitlines():
+        metadata, name = line.split("\t", 1)
+        mode, kind, blob = metadata.split()
+        if kind == "blob":
+            base_blobs[name] = blob
+    known = set(base_blobs.values())
+    blobs, changes, unchanged = {}, {}, []
+    for name in sorted(files):
+        blob = _git(root, "hash-object", str(destination / name))
+        blobs.setdefault(blob, []).append(name)
+        if base_blobs.get(name) == blob:
+            unchanged.append(name)
+        else:
+            changes[name] = blob
+    upload = {blob: names for blob, names in blobs.items() if blob not in known}
+    reused = {blob: names for blob, names in blobs.items() if blob in known}
+    return blobs, dict(upload_blobs=upload, reused_blobs=reused, tree_changes=changes,
+                       unchanged_paths=unchanged,
+                       upload_bytes=sum((destination / names[0]).stat().st_size for names in upload.values()),
+                       reused_bytes=sum((destination / names[0]).stat().st_size for names in reused.values()))
+
+
+def verify_candidate_package(root, stage, destination, approval_path):
+    """Resume an isolated package only if its exact inputs and base are intact."""
+    from hmi_build_cache import inventory
+    from nextion_tft_selection import CANDIDATE_DIR, SMALL_CANDIDATE_DIR
+    from hmi_reference import SMALL
+    stage, destination = Path(stage), Path(destination)
+    plan_path = destination.parent / (destination.name + ".publication-plan.json")
+    plan = json.loads(plan_path.read_text())
+    receipt = json.loads((stage / "fabrication.json").read_text())
+    marker = root / (SMALL_CANDIDATE_DIR if receipt["model"] == SMALL else CANDIDATE_DIR) / "ACTIVE.json"
+    if (plan["status"] != "CANDIDATE_PACKAGE_READY_NOT_PUBLISHED"
+            or plan["base_commit"] != _git(root, "rev-parse", "HEAD")
+            or plan["fabrication_sha256"] != _sha(stage / "fabrication.json")
+            or plan["approval_sha256"] != _sha(approval_path)
+            or plan["base_active_sha256"] != _sha(marker)
+            or plan["base_manifest_sha256"] != _sha(root / "nextion/ota-published-manifest.json")
+            or plan["files"] != inventory(destination, sorted(p for p in destination.rglob("*") if p.is_file()))):
+        raise PublicationError("Colis ou base modifiés : préparer un nouveau dossier isolé")
+    blobs, transfer = differential_transfer(root, destination, plan["files"], plan["base_commit"])
+    if (blobs, transfer) != (plan["git_blobs"], plan["transfer"]):
+        raise PublicationError("Plan Git modifié")
+    return plan
+
+
+def confirm_candidate_publication(root, destination, branch, commit):
+    """Confirm the exact package on a fetched remote commit, not just a local claim."""
+    from hmi_build_cache import inventory
+    destination = Path(destination)
+    plan = json.loads((destination.parent / (destination.name + ".publication-plan.json")).read_text())
+    if inventory(destination, sorted(p for p in destination.rglob("*") if p.is_file())) != plan["files"]:
+        raise PublicationError("Colis modifié")
+    ref = "refs/heads/" + branch
+    remote = _git(root, "ls-remote", "--exit-code", "origin", ref).split()
+    if remote != [commit, ref]:
+        raise PublicationError("La tête distante ne correspond pas au commit annoncé")
+    # The commit may have been created by a connector rather than this clone.
+    _git(root, "fetch", "--no-tags", "origin", ref)
+    if _git(root, "rev-parse", "FETCH_HEAD") != commit or _git(root, "rev-parse", commit + "^") != plan["base_commit"]:
+        raise PublicationError("Base ou tête distante concurrente")
+    for name in plan["files"]:
+        expected = _git(root, "hash-object", str(destination / name))
+        if _git(root, "rev-parse", f"{commit}:{name}") != expected:
+            raise PublicationError(f"Fichier distant différent : {name}")
+    if set(_git(root, "diff", "--name-only", plan["base_commit"], commit).splitlines()) != set(plan["transfer"]["tree_changes"]):
+        raise PublicationError("Le commit ne correspond pas exactement au colis")
+    return dict(status="CANDIDATE_PUBLICATION_CONFIRMED", commit=commit, branch=branch)
+
+
 def prepare_candidate(root, stage, destination, approval_path):
     """Prepare a targeted OTA package for the authenticated Git transport.
 
@@ -621,14 +698,12 @@ def prepare_candidate(root, stage, destination, approval_path):
     dest_manifest.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     from hmi_build_cache import inventory
     files = inventory(destination, sorted(p for p in destination.rglob("*") if p.is_file()))
-    # Group identical Git blobs, including archived copies of the same TFT.
-    # The connector needs one upload per unique object, not per path.
-    blobs = {}
-    for name in files:
-        blob = _git(root, "hash-object", str(destination / name))
-        blobs.setdefault(blob, []).append(name)
+    base_commit = _git(root, "rev-parse", "HEAD")
+    blobs, transfer = differential_transfer(root, destination, files, base_commit)
     plan = dict(status="CANDIDATE_PACKAGE_READY_NOT_PUBLISHED", files=files,
-                git_blobs=blobs, base_commit=_git(root, "rev-parse", "HEAD"),
+                git_blobs=blobs, transfer=transfer, base_commit=base_commit,
+                fabrication_sha256=_sha(stage / "fabrication.json"),
+                approval_sha256=_sha(approval_path),
                 base_manifest_sha256=_sha(base), base_active_sha256=_sha(marker_path))
     print(f"[NEXTION] Colis OTA isolé : {destination} ; {len(files)} fichiers, aucune publication")
     return plan
