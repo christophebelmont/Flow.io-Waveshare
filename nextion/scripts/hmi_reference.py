@@ -595,6 +595,7 @@ def prepare_design(model, *, hmi=None, nx=None):
     output = dest / "design"
     if not (dest / "request-plan.json").is_file():
         raise ValueError("Verrouiller la demande avant la conception")
+    plan_sha = _sha(dest / "request-plan.json")
     if output.exists():
         raise FileExistsError(f"Conception existante préservée : {output}")
     nx = nx or shutil.which("nxwright") or legacy.nxwright_path()
@@ -671,6 +672,10 @@ def prepare_design(model, *, hmi=None, nx=None):
                 raise RuntimeError("HMI maître modifié pendant la conception")
         run(nx, "check", work)
         # All checks succeeded; never replace an existing design.
+        if _sha(dest / "request-plan.json") != plan_sha:
+            raise RuntimeError("Demande modifiée pendant la conception")
+        with (dest / "design-request.sha256").open("x", encoding="utf-8") as receipt:
+            receipt.write(plan_sha + "\n")
         work.rename(output)
     print(f"[NEXTION HMI] Phase 3.1 : {output}")
     return output
@@ -900,6 +905,9 @@ def verify_request_contract(dest, source, review):
     actual = source_fingerprints(source)
     plan_path = dest / "request-plan.json"
     plan = json.loads(plan_path.read_text(encoding="utf-8"))
+    receipt = dest / "design-request.sha256"
+    if receipt.is_file() and receipt.read_text(encoding="utf-8").strip() != _sha(plan_path):
+        raise ValueError("Demande modifiée après la conception")
     if (contract.get("plan_sha256") != _sha(plan_path)
             or plan["baseline"] != baseline or plan["request"] != contract["request"]
             or plan["requirements"] != [r.get("description") for r in requirements]):
