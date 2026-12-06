@@ -614,8 +614,8 @@ def prepare_design(model, *, hmi=None, nx=None):
             screen = model.split("_", 1)[0]
             rotation = 90 if model == SMALL else 0
             run(nx, "new", work, "--screen", screen, "--rotation", rotation,
-                "--encoding", "iso-8859-15", "--language", "nxlang",
-                "--name", f"{Path(origin['hmi']).stem}-{origin['version']}")
+                "--encoding", "iso-8859-15", "--language", "nextion",
+                "--name", Path(_asset_name(model, "HMI")).stem)
             if page != "page0":
                 run(nx, "rename", work, "page", "page0", page)
             expected_pages = [page]
