@@ -1291,9 +1291,20 @@ def automatic_approval(stage, visual_review, *, write=True):
     for name, record in receipt["artifacts"].items():
         if _sha(stage / name) != record["sha256"]:
             raise ValueError(f"Artefact modifié : {name}")
+    design_review = json.loads((stage / "design-review.json").read_text(encoding="utf-8"))
+    owner_approval = "Autorisation permanente, procédure 4.3"
+    if design_review.get("request_conformity"):
+        import hashlib
+        digest = hashlib.sha256(json.dumps(expected, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+        decision = visual.get("owner_decision")
+        if (not isinstance(decision, dict) or decision.get("approved") is not True
+                or decision.get("evidence_sha256") != digest
+                or not isinstance(decision.get("decision"), str) or not decision["decision"].strip()):
+            raise ValueError(f"Accord utilisateur explicite sur les rendus exacts requis : {digest}")
+        owner_approval = decision
     approval = dict(approved_hmi_sha256=receipt["artifacts"][master]["sha256"],
                     wallpaper_sha256=receipt["wallpaper_sha256"],
-                    owner_approval="Autorisation permanente, procédure 4.3",
+                    owner_approval=owner_approval,
                     visual_comparison_passed=True, runtime_review_passed=True,
                     runtime_files=evidence, visual_review=visual)
     if not write:
