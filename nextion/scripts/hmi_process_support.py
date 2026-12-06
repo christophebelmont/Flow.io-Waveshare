@@ -129,7 +129,7 @@ def visual_delta(stage, baseline):
     for filename in current["previews"].keys() & previous["previews"].keys():
         if digest(stage / filename) != current["previews"][filename] or digest(baseline / filename) != previous["previews"][filename]:
             raise ValueError("Aperçu modifié")
-        report[filename] = pixel_delta(baseline / filename, stage / filename, output / "preview")
+        report[filename] = pixel_delta(baseline / filename, stage / filename, output / "preview" / Path(filename).relative_to("previews"))
     write_json(output / "report.json", dict(current=current["fabrication_sha256"],
                baseline=previous["fabrication_sha256"], cases=report,
                removed_cases=sorted(b.keys()-a.keys()), visual_approval=False))

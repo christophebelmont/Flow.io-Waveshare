@@ -27,6 +27,31 @@ class ProcessSupportTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 support.pixel_delta(before, after)
 
+    def test_visual_delta_preserves_each_preview(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            baseline, stage = root / "baseline", root / "stage"
+            inputs = []
+            for directory, color in ((baseline, 0), (stage, 255)):
+                (directory / "previews").mkdir(parents=True)
+                (directory / "runtime-validation").mkdir()
+                (directory / "runtime-validation/scenario.json").write_text(
+                    json.dumps(dict(model="test", page="home", cases=[])))
+                previews = {}
+                for index, name in enumerate(("one.png", "two.png")):
+                    path = directory / "previews" / name
+                    im = Image.new("RGB", (4, 4))
+                    im.putpixel((index, index), (color, 0, 0))
+                    im.save(path)
+                    previews["previews/" + name] = support.digest(path)
+                inputs.append(dict(fabrication_sha256=str(color), runtime_files={}, previews=previews))
+            with mock.patch.object(support, "visual_inputs", side_effect=[inputs[1], inputs[0]]):
+                result = support.visual_delta(stage, baseline)
+            self.assertEqual(result["changed"], 2)
+            for name in ("one.png", "two.png"):
+                for artifact in ("before.png", "after.png", "delta.png"):
+                    self.assertTrue((stage / "visual-delta/preview" / name / artifact).is_file())
+
     def test_review_template_never_self_approves_and_stale_proof_fails(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
