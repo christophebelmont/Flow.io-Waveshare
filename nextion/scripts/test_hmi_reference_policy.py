@@ -11,21 +11,18 @@ import hmi_reference as hmi
 
 
 class AuthorityTests(unittest.TestCase):
-    def test_active_candidate_master_archive(self):
+    def test_active_candidate_master_native(self):
         import hashlib
         import json
         import struct
-        import zipfile
         from nextion_tft_selection import ACTIVE_FILE, DEVICE_IDS
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             marker = root / ACTIVE_FILE
             marker.parent.mkdir(parents=True)
             name = f"FlowIO_Nextion_{hmi.BIG}-{hmi.VERSION}.HMI"
-            archive = name + ".zip"
             payload = b"active HMI with Anim"
-            with zipfile.ZipFile(marker.parent / archive, "w") as zipped:
-                zipped.writestr(name, payload)
+            (marker.parent / name).write_bytes(payload)
             hashes = {}
             for model, device in DEVICE_IDS.items():
                 data = bytearray(4096)
@@ -35,14 +32,14 @@ class AuthorityTests(unittest.TestCase):
                 hashes[model] = hashlib.sha256(data).hexdigest()
             marker.write_text(json.dumps({
                 "mode": "dual-home-test-only", "version": hmi.VERSION,
-                "sha256": hashes, "hmi_archive": archive,
+                "sha256": hashes,
                 "hmi_sha256": hashlib.sha256(payload).hexdigest(),
             }))
             with mock.patch.object(hmi, "ROOT", root), mock.patch.object(hmi, "EDIT_ROOT", root / "edit"):
                 master = hmi.manufacturing_master(hmi.BIG)
                 self.assertEqual(master.read_bytes(), payload)
                 self.assertEqual(hmi.manufacturing_master(hmi.BIG), master)
-                (marker.parent / archive).write_bytes(b"invalid")
+                (marker.parent / name).write_bytes(b"invalid")
                 with self.assertRaises(RuntimeError):
                     hmi.manufacturing_master(hmi.BIG)
 

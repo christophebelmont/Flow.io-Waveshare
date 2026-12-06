@@ -557,7 +557,6 @@ def prepare_candidate(root, stage, destination, approval_path):
     is tied to the HMI, locked background and exact runtime captures.
     """
     import shutil
-    import zipfile
     from datetime import datetime, timezone
     from hmi_reference import VERSION, _asset_name
     from nextion_tft_selection import (CANDIDATE_DIR, SMALL_CANDIDATE_DIR,
@@ -645,23 +644,19 @@ def prepare_candidate(root, stage, destination, approval_path):
     if old["hmi_sha256"] != current_sha and not (root / prior_rel).exists():
         prior_archive = destination / prior_rel
         prior_archive.mkdir(parents=True)
-        prior_hmi = marker_path.parent / old.get("hmi_archive", master)
+        prior_hmi = marker_path.parent / master
         for path in (marker_path, prior_hmi, *prior_tfts.values()):
             shutil.copy2(path, prior_archive / path.name)
     active.mkdir(parents=True)
     archive.mkdir(parents=True)
+    shutil.copy2(stage / master, active / master)
+    if _sha(active / master) != current_sha:
+        raise PublicationError("HMI natif invalide")
+    old.pop("hmi_archive", None)
     if model == HMI_MODELS[0]:
-        shutil.copy2(stage / master, active / master)
         old.update(hmi_sha256=current_sha, tft_sha256=tfts[model][1]["sha256"], tft_size=tfts[model][1]["size"])
     else:
-        zipped = master + ".zip"
-        with zipfile.ZipFile(active / zipped, "w", compression=zipfile.ZIP_DEFLATED) as z:
-            z.write(stage / master, master)
-        with zipfile.ZipFile(active / zipped) as z:
-            import hashlib
-            if hashlib.sha256(z.read(master)).hexdigest() != current_sha:
-                raise PublicationError("Archive HMI invalide")
-        old.update(hmi_sha256=current_sha, hmi_archive=zipped,
+        old.update(hmi_sha256=current_sha,
                    sha256={target: record["sha256"] for target, (_, record) in tfts.items()})
     for target, (path, record) in tfts.items():
         shutil.copy2(path, active / path.name)

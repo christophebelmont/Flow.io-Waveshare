@@ -390,7 +390,6 @@ def manufacturing_master(model):
     """Resolve the actual active HMI, preserving historical releases."""
     from nextion_tft_selection import (ACTIVE_FILE, SMALL_CANDIDATE_DIR,
                                        active_candidate_sources, active_small_candidate_source)
-    import zipfile
 
     official = tracking.hmi_path(ROOT, model)
     if model == SMALL:
@@ -400,26 +399,7 @@ def manufacturing_master(model):
     if model != BIG or not (ROOT / ACTIVE_FILE).is_file():
         return official
     active_candidate_sources(ROOT, VERSION)
-    marker = ROOT / ACTIVE_FILE
-    config = json.loads(marker.read_text(encoding="utf-8"))
-    expected = config["hmi_sha256"]
-    archive = config.get("hmi_archive")
-    if archive is None:
-        return marker.parent / official.name
-    # The selector authenticates the single ZIP member and both TFTs before
-    # any extraction. Cache by its content hash, never overwrite the release.
-    target = EDIT_ROOT / "masters" / expected / official.name
-    if not target.is_file() or _sha(target) != expected:
-        target.parent.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
-            candidate = Path(tmp) / official.name
-            with zipfile.ZipFile(marker.parent / archive) as zipped:
-                with zipped.open(official.name) as stream, candidate.open("wb") as output:
-                    shutil.copyfileobj(stream, output)
-            if _sha(candidate) != expected:
-                raise RuntimeError("HMI candidat actif modifié pendant l'extraction")
-            os.replace(candidate, target)
-    return target
+    return (ROOT / ACTIVE_FILE).parent / official.name
 
 
 def select_master(model=None, hmi=None):
