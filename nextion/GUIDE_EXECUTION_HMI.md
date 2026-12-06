@@ -4,6 +4,13 @@ Depuis la racine, utiliser le Python NXWright vérifié et
 `nextion/scripts/hmi_reference.py` (ci-dessous **H**). La
 [procédure officielle](PROCEDURE_FABRICATION_HMI_TFT.md) fait foi.
 
+**Lectures IA** : utiliser cette fiche et les sorties compactes des commandes.
+Ne pas lire intégralement les scripts en fabrication normale. En cas de besoin,
+localiser la fonction concernée par recherche de symbole, puis lire uniquement
+son corps et les dépendances nécessaires ; élargir si le diagnostic l'exige.
+Ne pas relire les portions inchangées déjà connues. Cette règle limite les
+lectures de l'IA, jamais l'exécution des scripts ni les contrôles obligatoires.
+
 1. **Préparer** : demander le HMI puis la page uniquement si inconnus.
    `H prepare --model M --page P` ; maître natif actif et extraction vérifiés.
 2. **Fond** : `H wallpaper --model M` ; présenter le PNG exact, attendre son
