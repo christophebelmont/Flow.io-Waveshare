@@ -21,6 +21,8 @@ on:
       - 'nextion/tests/**'
       - 'nextion/releases/**'
       - 'scripts/verify_nextion_os_parity.py'
+      - 'scripts/export_binaries.py'
+      - 'scripts/tests/test_manifest_stability.py'
       - '.github/workflows/nextion-font-cross-platform.yml'
   workflow_dispatch:
 
