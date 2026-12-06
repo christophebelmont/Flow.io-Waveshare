@@ -121,6 +121,21 @@ jobs:
                   (dest / "request-contract.json").write_text(json.dumps(dict(
                       request="Simulation CI : création de la page native de test",
                       baseline=baseline, requirements=[dict(description="Page de test et fond", files=changed, checks=[dict(file="app.toml", path=["pages"], equals=__import__("tomllib").loads((design / "app.toml").read_text())["pages"])])])))
+                  # Synthetic CI owner decision only: enumerate unproven changes using the same gate.
+                  try:
+                      hmi.verify_request_contract(dest, design, review)
+                  except ValueError as exc:
+                      prefix = "Validation utilisateur requise pour : "
+                      if not str(exc).startswith(prefix):
+                          raise
+                      review["request_conformity"] = {"uncertainties": str(exc)[len(prefix):].split("; ")}
+                      try:
+                          hmi.check_request_conformity(dest, design, review)
+                      except ValueError:
+                          pending = json.loads((dest / "request-uncertainty.json").read_text())
+                          review["request_conformity"]["owner_decision"] = dict(
+                              approved=True, evidence_sha256=pending["evidence_sha256"],
+                              decision="Synthetic CI fixture only")
                   review_path = dest / "review.json"
                   review_path.write_text(json.dumps(review))
                   hmi.review_links(model, review_path, geometry=True)

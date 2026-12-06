@@ -11,6 +11,12 @@ import hmi_reference as hmi
 
 
 class AuthorityTests(unittest.TestCase):
+    def test_native_delta_detects_unrelated_properties(self):
+        self.assertEqual(hmi.native_delta({"button": {"y": 2, "x": 1}},
+                                         {"button": {"y": 0, "x": 3}}),
+                         {("button", "y"), ("button", "x")})
+
+
     def test_request_contract_rejects_unexpected_changes(self):
         import json
         with tempfile.TemporaryDirectory() as folder:

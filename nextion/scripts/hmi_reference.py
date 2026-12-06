@@ -840,6 +840,21 @@ def plan_review(model, *, hmi=None, source=None):
     return report
 
 
+def native_delta(before, after, path=()):
+    """Return every changed native property, including additions and removals."""
+    if type(before) is type(after) and isinstance(before, dict):
+        result = set()
+        for key in before.keys() | after.keys():
+            if key not in before or key not in after:
+                result.add(path + (key,))
+            else:
+                result.update(native_delta(before[key], after[key], path + (key,)))
+        return result
+    if type(before) is type(after) and isinstance(before, list) and len(before) == len(after):
+        return set().union(*(native_delta(x, y, path + (i,)) for i, (x, y) in enumerate(zip(before, after))))
+    return set() if type(before) is type(after) and before == after else {path}
+
+
 def verify_request_contract(dest, source, review):
     """Verify exact file changes against a separately recorded request contract."""
     contract_path = dest / "request-contract.json"
@@ -856,6 +871,7 @@ def verify_request_contract(dest, source, review):
     changed = {name for name in set(baseline) | set(actual) if baseline.get(name) != actual.get(name)}
     allowed = set()
     subjective = []
+    covered = {}
     import tomllib
     for requirement in requirements:
         checks = requirement.get("checks", [])
@@ -870,7 +886,8 @@ def verify_request_contract(dest, source, review):
             value = tomllib.loads((Path(source) / name).read_text(encoding="utf-8"))
             for key in check["path"]:
                 value = value[key]
-            if value != check["equals"]:
+            covered.setdefault(name, set()).add(tuple(check["path"]))
+            if type(value) is not type(check["equals"]) or value != check["equals"]:
                 raise ValueError(f"Propriété non conforme : {name} {check['path']}")
         if requirement.get("subjective") is True and checks:
             subjective.append(requirement.get("description"))
@@ -885,6 +902,17 @@ def verify_request_contract(dest, source, review):
             allowed.add(name)
     if changed != allowed:
         raise ValueError(f"Modifications hors contrat : {sorted(changed - allowed)}")
+    for name in sorted(changed):
+        old = dest / "source" / name
+        new = Path(source) / name
+        if name.endswith(".toml") and old.is_file() and new.is_file():
+            delta = native_delta(tomllib.loads(old.read_text(encoding="utf-8")),
+                                 tomllib.loads(new.read_text(encoding="utf-8")))
+            missing = delta - covered.get(name, set())
+            if missing:
+                subjective.append("Propriétés non démontrées : " + name + " " + repr(sorted(missing, key=repr)))
+        else:
+            subjective.append("Ressource ou fichier non démontré : " + name)
     if subjective:
         declaration = review.get("request_conformity", {})
         if not all(issue in declaration.get("uncertainties", []) for issue in subjective):
@@ -906,7 +934,8 @@ def check_request_conformity(dest, source, review):
         if pending.exists():
             raise ValueError("Validation utilisateur en attente")
         return None
-    evidence = dict(uncertainties=issues, source_files=source_fingerprints(source))
+    evidence = dict(uncertainties=issues, source_files=source_fingerprints(source),
+                    contract_sha256=_sha(dest / "request-contract.json") if (dest / "request-contract.json").is_file() else None)
     digest = hashlib.sha256(json.dumps(evidence, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
     approval = declaration.get("owner_decision")
     if (not isinstance(approval, dict) or approval.get("approved") is not True
