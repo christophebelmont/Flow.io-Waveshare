@@ -189,7 +189,7 @@ jobs:
           root = Path(".pio/new-hmi-simulation")
           root.mkdir(parents=True)
           for model in (hmi.SMALL, hmi.BIG):
-                        name = f"TestOnly-{model}.HMI"
+              name = f"TestOnly-{model}.HMI"
               with patch.object(hmi, "EDIT_ROOT", root):
                   with patch("builtins.input", return_value="7.0.1"):
                       hmi.prepare_creation(model, name, "testHome")
