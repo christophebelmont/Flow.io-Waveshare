@@ -89,6 +89,7 @@ class AuthorityTests(unittest.TestCase):
                            extracted_files=hmi.source_fingerprints(extracted),
                            artifacts={p.relative_to(stage).as_posix(): dict(
                                sha256=hmi._sha(p), size=p.stat().st_size) for p in (master, preview)})
+            (stage / "design-review.json").write_text(json.dumps({"request_conformity": None}))
             (stage / "fabrication.json").write_text(json.dumps(receipt))
             scenario = stage / "test.json"
             scenario.write_text(json.dumps(dict(model=model, page="home", cases=[dict(name="off")])))
@@ -115,6 +116,15 @@ class AuthorityTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     hmi.automatic_approval(stage, review)
                 visual["visual_comparison_passed"] = True
+                review.write_text(json.dumps(visual))
+                self.assertTrue(hmi.automatic_approval(stage, review).is_file())
+                (stage / "design-review.json").write_text(json.dumps({"request_conformity": {"uncertainties": ["visual"]}}))
+                with self.assertRaisesRegex(ValueError, "Accord utilisateur explicite"):
+                    hmi.automatic_approval(stage, review)
+                import hashlib
+                expected = {key: visual[key] for key in ("fabrication_sha256", "runtime_files", "wallpaper_sha256", "previews")}
+                visual["owner_decision"] = dict(approved=True, decision="Synthetic fixture only",
+                    evidence_sha256=hashlib.sha256(json.dumps(expected, sort_keys=True, ensure_ascii=False).encode()).hexdigest())
                 review.write_text(json.dumps(visual))
                 self.assertTrue(hmi.automatic_approval(stage, review).is_file())
                 capture = stage / "runtime-validation/off.png"
