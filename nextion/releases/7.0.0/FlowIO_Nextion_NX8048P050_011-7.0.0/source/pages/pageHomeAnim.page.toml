@@ -820,7 +820,7 @@ txt_maxl = 24
 [[component]]
 name = "tAnRPM"
 type = "text"
-x = 402
+x = 389
 y = 227
 w = 67
 h = 16
@@ -833,7 +833,7 @@ txt_maxl = 24
 [[component]]
 name = "tAnFlow"
 type = "text"
-x = 402
+x = 389
 y = 243
 w = 67
 h = 16
@@ -982,7 +982,7 @@ val = -1
 [[component]]
 name = "animFiltration"
 type = "hotspot"
-x = 362
+x = 349
 y = 223
 w = 40
 h = 40

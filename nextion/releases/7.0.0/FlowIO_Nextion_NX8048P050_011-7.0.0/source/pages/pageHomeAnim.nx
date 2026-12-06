@@ -87,7 +87,7 @@ on pageHomeAnim.loadend:
   xpic 166,216,46,62,0,60,@pic(picture-0022)
   xpic 238,216,46,62,276,60,@pic(picture-0022)
   xpic 507,280,76,76,0,122,@pic(picture-0022)
-  xpic 362,223,40,40,0,432,@pic(picture-0022)
+  xpic 349,223,40,40,0,432,@pic(picture-0022)
   xpic 171,266,40,40,80,432,@pic(picture-0022)
   xpic 250,266,40,40,160,432,@pic(picture-0022)
   xpic 585,323,40,40,240,432,@pic(picture-0022)
@@ -206,10 +206,10 @@ on bUpdateBt.down:
     }
     if(sys1==1)
     {
-      xpic 362,223,40,40,40,432,@pic(picture-0022)
+      xpic 349,223,40,40,40,432,@pic(picture-0022)
     }else
     {
-      xpic 362,223,40,40,0,432,@pic(picture-0022)
+      xpic 349,223,40,40,0,432,@pic(picture-0022)
     }
     // Pump status follows actual filtration, independently of operating mode.
     if(sys1==1)

@@ -4,9 +4,9 @@
   "page": "pageHomeAnim",
   "hmi": "FlowIO_Nextion_NX8048P050_011-7.0.0.HMI",
   "version": "7.0.0",
-  "base_master_sha256": "7ea6c0049bfb50159201fd8ef387f53c81b8b9c0deb2211239ef1151335190e0",
-  "wallpaper_sha256": "6812063c26996553ab43872b2c6c5616ad198447d6968f76a79f35fb26b7d6a5",
-  "design_review_sha256": "0052f6436ecc036bca9225cf7d1426f8b71676c6304f983ae6122f617af5c3f6",
+  "base_master_sha256": "6b45f53a98adadc8030abd791926e374b3c4955a24761ae20369169a6b84b9f7",
+  "wallpaper_sha256": "8f1c7ac368eb7e6dd8dfa0878cd5978f9ed033f21b5c3ff81ba205f09f92038b",
+  "design_review_sha256": "639794739eaa2900f7c821f91e5aa257bb6ecce72836e2842019b780bb16d249",
   "extracted_files": {
     "app.toml": "36c6577662361caf63787ce66623b2432a9155568ba9c991099003d417a723fd",
     "defaults.toml": "97775fbff7e5bae424ff45b3b753cf6c902552d215a260bc44e9b93ba0ae822e",
@@ -37,8 +37,8 @@
     "pages/pageHelp.page.toml": "f5265f7b13cffe393a3df578fb863c40bc77b19d084a1df6cd03c3bf0169a52a",
     "pages/pageHome.nx": "e652f1fb9f1e10de7314c73c37710fa7733b368dc4d1b291c6433a93142e380f",
     "pages/pageHome.page.toml": "454d3cb19389a5cd3b492f9192efa93a1ae8250c3d70ba25b1cf3907a4ab9567",
-    "pages/pageHomeAnim.nx": "a42749497b7ef1f7d8446b5c303ee7e07b213068444ed5093b287e38cbb24bd0",
-    "pages/pageHomeAnim.page.toml": "039fa542e82b5f023595b21ba4b865dac1d00c2b1310223e6db92a2f04f6bbaf",
+    "pages/pageHomeAnim.nx": "535268e4afe4f11e9e54936f6a2b4f85810e2c088fd3d21ce2ee93bf6a2b6e2f",
+    "pages/pageHomeAnim.page.toml": "d406ff94ad8e29ecc091cb21aa371e6a4146874e74394a3cc623e239a213efc9",
     "pages/pageKeyBoard.nx": "33622b7263a6734fcf8647fe2b0d37713011c5bbc5625591a98f2aba14b72be7",
     "pages/pageKeyBoard.page.toml": "b008b70c62c6ea284eeeb970dbd914e0182b22bd791fc9268843b9b931f9a8e9",
     "pages/pageKeyPad.nx": "5bdd9c5cac5a5b3999f3c7755e999dede66a44e84c227df5f62243a228f2ce79",
@@ -67,31 +67,31 @@
     "pictures/picture-0019.png": "e649efe8c40eef18fd5d40bab375204b1ff9574c9fd1b060a4dc7463e40088df",
     "pictures/picture-0020.png": "e649efe8c40eef18fd5d40bab375204b1ff9574c9fd1b060a4dc7463e40088df",
     "pictures/picture-0021.png": "e649efe8c40eef18fd5d40bab375204b1ff9574c9fd1b060a4dc7463e40088df",
-    "pictures/picture-0022.png": "8b426976069609f7b2b7a8aa84d8841d90d6bebba0dc25f315b3a83a2e411231",
+    "pictures/picture-0022.png": "0387ce0055f9740bc2cf11cd9a86b819c10fa5b69e565c9db4c24919956d76a1",
     "pictures/picture-0023.png": "e649efe8c40eef18fd5d40bab375204b1ff9574c9fd1b060a4dc7463e40088df",
     "pictures/picture-0024.png": "e649efe8c40eef18fd5d40bab375204b1ff9574c9fd1b060a4dc7463e40088df",
-    "pictures/picture-0025.png": "6812063c26996553ab43872b2c6c5616ad198447d6968f76a79f35fb26b7d6a5",
+    "pictures/picture-0025.png": "8f1c7ac368eb7e6dd8dfa0878cd5978f9ed033f21b5c3ff81ba205f09f92038b",
     "pictures/picture-0026.png": "e649efe8c40eef18fd5d40bab375204b1ff9574c9fd1b060a4dc7463e40088df",
     "program.nx": "81e97cbac2ba7b43b611da23944d486ed3f256c3eb6ff4622db8265fd4fdfc75"
   },
   "artifacts": {
     "FlowIO_Nextion_NX8048P050_011-7.0.0.HMI": {
-      "sha256": "6b45f53a98adadc8030abd791926e374b3c4955a24761ae20369169a6b84b9f7",
-      "size": 10997315
+      "sha256": "be51b79adcb3325a638740ab8d7cdcd48bcdd3a20b1852cd6959f0bb4f7382af",
+      "size": 10995938
     },
     "FlowIO_Nextion_NX8048P050_011-7.0.0.tft": {
-      "sha256": "3d589fd3e05b03f41ecebb61b0dc13da3fb04e248d27d43a80259cdc37798d76",
+      "sha256": "d7e9f3b5e15520f8d44679fbc2afd70a3d1fdd48dad86d3b1e9fc60d10b14121",
       "size": 2938260
     },
     "FlowIO_Nextion_NX8048P070_011-7.0.0.tft": {
-      "sha256": "52e9425980353ce891f32c09cb21eca33fdc433df08fc6a499bbbf6db6aa8b5c",
+      "sha256": "7cbc1a98eab4581d883a57e110c1478df797014f998af989c908c6c1c0418fce",
       "size": 2938260
     },
     "previews/NX8048P050_011-pageHomeAnim.png": {
-      "sha256": "071cfd6ee1113e31a0511d2f41246de618aefc6b6c8ca1c042ac38b0aa632bb3",
-      "size": 325762
+      "sha256": "02abedab0372e407e7aaca3f27213b4e72635096fd01d027d4112ceed4fe4479",
+      "size": 325440
     }
   },
-  "contract_registry_sha256": "c9844fed03d7c1cec426929282b6913e62b6aeeb68d403a79fb11e584123eea4",
-  "contract_registry_base_sha256": "b6ef666962686862f45f59e92c2cf8625340230fb2ef62ca69f046a39b167130"
+  "contract_registry_sha256": "2b669a452dce92ade532821b4f60c3fb8b60917666a4f44a74bcb87fa55a7747",
+  "contract_registry_base_sha256": "c9844fed03d7c1cec426929282b6913e62b6aeeb68d403a79fb11e584123eea4"
 }
