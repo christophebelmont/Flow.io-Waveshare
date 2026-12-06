@@ -869,7 +869,10 @@ def lock_request_plan(dest, plan):
             not isinstance(x, str) or not x.strip() for x in requirements) or len(set(requirements)) != len(requirements):
         raise ValueError("Exigences distinctes obligatoires")
     record = dict(request=plan["request"], requirements=requirements,
-                  baseline=source_fingerprints(dest / "source"))
+                  baseline=source_fingerprints(dest / "source"),
+                  checks=plan.get("checks", []))
+    if not isinstance(record["checks"], list):
+        raise ValueError("Contrôles préalables invalides")
     path = dest / "request-plan.json"
     with path.open("x", encoding="utf-8") as stream:
         json.dump(record, stream, ensure_ascii=False, sort_keys=True)
@@ -893,6 +896,10 @@ def verify_request_contract(dest, source, review):
             or plan["baseline"] != baseline or plan["request"] != contract["request"]
             or plan["requirements"] != [r.get("description") for r in requirements]):
         raise ValueError("Contrat différent de la demande verrouillée")
+    planned_checks = plan.get("checks", [])
+    actual_checks = [check for requirement in requirements for check in requirement.get("checks", [])]
+    if planned_checks != actual_checks:
+        raise ValueError("Valeurs attendues différentes du plan préalable")
     if contract.get("baseline") != baseline:
         raise ValueError("Référence du contrat modifiée")
     changed = {name for name in set(baseline) | set(actual) if baseline.get(name) != actual.get(name)}

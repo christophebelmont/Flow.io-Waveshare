@@ -104,7 +104,7 @@ jobs:
                   assert png.read_bytes() == test_wallpaper.read_bytes()
                   # Continue once from the existing simulated approval, no new
                   # approval or test vector. NXWright checks the new source.
-                  hmi.lock_request_plan(dest, dict(request="Simulation CI : création de la page native de test", requirements=["Page de test et fond"]))
+                  hmi.lock_request_plan(dest, dict(request="Simulation CI : création de la page native de test", requirements=["Page de test et fond"], checks=[dict(file="app.toml", path=["pages"], equals=pages + [selected] if create else pages)]))
                   design = hmi.prepare_design(model, nx=shutil.which("nxwright"))
                   # The existing simulation changes only its background, not
                   # dynamic components. Complete its real phase 3 receipt.
