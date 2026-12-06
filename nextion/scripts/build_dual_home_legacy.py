@@ -3,7 +3,7 @@
 
 The first nine native pages are read byte-for-byte from Christophe's HMI
 extraction. Page 9 is a deliberately blank reservation; page 10 is the Anim
-Home derived by build_anim_candidate.py. New images/global variables append
+Home derived by build_anim_legacy.py. New images/global variables append
 after Origin resources; no OTA file, release, or original master is modified.
 """
 from __future__ import annotations

@@ -163,7 +163,7 @@ def verify(origin: Path, anim: Path) -> None:
     # crop and froze the outermost tips with a radius=25 circular mask.
     # Require correct source alignment, fixed grille/rim, stationary hub,
     # and moving pixels all the way through the outer blade annulus.
-    from build_anim_candidate import (
+    from build_anim_legacy import (
         ARTWORK, PAC_FAN_X, PAC_FAN_Y, PAC_FAN_SIZE, PAC_FAN_CX,
         PAC_FAN_CY, PAC_FAN_RADIUS, PAC_FAN_ATLAS_Y, PAC_FAN_FRAMES,
         PAC_FAN_STEP_DEGREES,
@@ -366,7 +366,7 @@ def verify(origin: Path, anim: Path) -> None:
     assert len(DYNAMIC_WALLPAPER_REGIONS) == 26
     # User-approved 40px ON/OFF asset is SINGLE, shared and SHA-pinned.
     # Four native xpic tiles are composited onto their real backgrounds.
-    from build_anim_candidate import POWER_SWITCHES, POWER_SIZE, POWER_ARTWORK
+    from build_anim_legacy import POWER_SWITCHES, POWER_SIZE, POWER_ARTWORK
     from anim_shared_power_buttons import load_icons, switch_tile
     assert POWER_SIZE==40
     assert POWER_SWITCHES==(
@@ -405,7 +405,7 @@ def verify(origin: Path, anim: Path) -> None:
                if min(rendered.getpixel((x,175)))>180)==0, (
         "Old baked pH dashes remain under native value")
     # Reject the old square-water quilting and ORP numeric artifacts.
-    from build_anim_candidate import restore_pool_water_without_value_panel
+    from build_anim_legacy import restore_pool_water_without_value_panel
     import inspect
     assert "patch_w = patch_h = 8" not in inspect.getsource(restore_pool_water_without_value_panel)
     ghost=sum(1 for c in rendered.crop((584,153,630,173)).get_flattened_data()
@@ -594,7 +594,7 @@ def verify(origin: Path, anim: Path) -> None:
         assert len(set(robot_frames)) >= 6, "robot dance frames are static"
         # Robot image MUST be taken from actual approved artwork, never
         # replaced by a newly drawn tracked robot.
-        from build_anim_candidate import (ARTWORK, ROBOT_X, ROBOT_Y, ROBOT_W,
+        from build_anim_legacy import (ARTWORK, ROBOT_X, ROBOT_Y, ROBOT_W,
                                            ROBOT_H, DOSERS, DOSER_SIZE,
                                            DOSER_BANK_SIZE, DOSER_PHASES,
                                            DOSER_PIVOTS)
@@ -762,7 +762,7 @@ def verify(origin: Path, anim: Path) -> None:
     # Valve is TWO complete pictures only (shut or open), with a RED
     # quarter-turn lever modeled after the supplied reference image.
     # Action 0x13 is a REQUEST, never an optimistic local state mutation.
-    from build_anim_candidate import (VALVE_X, VALVE_Y, VALVE_FRAME_COUNT,
+    from build_anim_legacy import (VALVE_X, VALVE_Y, VALVE_FRAME_COUNT,
                                        VALVE_W, VALVE_H,
                                       FILLING_STATE_DIVISOR)
     assert VALVE_FRAME_COUNT==2 and (VALVE_W,VALVE_H)==(110,61)
@@ -801,7 +801,7 @@ def verify(origin: Path, anim: Path) -> None:
         moved=ImageChops.difference(closed,opened).getbbox()
         assert moved and (26<=moved[0] and moved[2]<=92 and 3<=moved[1] and moved[3]<=42), (
             "Pipe/coude changed between valve states",moved)
-        from build_anim_candidate import VALVE_APPROVED_STATES,VALVE_STATES_SHA256,load_approved_valve_states
+        from build_anim_legacy import VALVE_APPROVED_STATES,VALVE_STATES_SHA256,load_approved_valve_states
         import hashlib
         assert hashlib.sha256(VALVE_APPROVED_STATES.read_bytes()).hexdigest()==VALVE_STATES_SHA256
         expected_closed,expected_open=load_approved_valve_states()
@@ -841,7 +841,7 @@ def verify(origin: Path, anim: Path) -> None:
         # Moving index text lives in native tAnIdx, not baked dummy numbers.
         assert "tAnIdx.txt=globals.vaAnIdx.txt" in candidate_events["bUpdateGauge.down"]
         # The exact LOCAL approved elbow crop replaces the old baked grip.
-        from build_anim_candidate import load_approved_valve_states
+        from build_anim_legacy import load_approved_valve_states
         assert wallpaper.crop((690,314,800,375)).tobytes() == load_approved_valve_states()[0].tobytes()
         for y in (310,312,376,380,388):
             assert wallpaper.getpixel((723,y))==original.getpixel((723,y)), (
@@ -887,7 +887,7 @@ def verify(origin: Path, anim: Path) -> None:
             "Water-meter restoration left a rectangular coping extension")
     # Filtration hub is static while the entire blade ring rotates in ONE
     # direction; the old mask radius 21 clipped the outer tips.
-    from build_anim_candidate import (FILTER_ROTOR_RADIUS, FILTER_STEP_DEGREES,
+    from build_anim_legacy import (FILTER_ROTOR_RADIUS, FILTER_STEP_DEGREES,
                                       FILTER_ANIM_FRAMES, FILTRATION_TIMER_MS)
     assert (FILTER_ROTOR_RADIUS, FILTER_STEP_DEGREES,
             FILTER_ANIM_FRAMES, FILTRATION_TIMER_MS)==(26,5,12,50)
