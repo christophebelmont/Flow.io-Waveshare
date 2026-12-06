@@ -191,7 +191,7 @@ jobs:
           model = hmi.SMALL
           name = "TestOnly.HMI"
           with patch.object(hmi, "EDIT_ROOT", root):
-              with patch("builtins.input", return_value="7.0.0"):
+              with patch("builtins.input", return_value="7.0.1"):
                   hmi.prepare_creation(model, name, "testHome")
               dest = root / "new" / name
               png = dest / "test.png"
@@ -241,6 +241,7 @@ jobs:
                               print("Native roundtrip difference:", key, repr(before.get(key)), "->", repr(after.get(key)))
                   raise
               assert (stage / name).is_file()
+              assert (stage / hmi._asset_name(model, "tft", "7.0.1")).is_file()
               hmi.verify_tft(stage, hmi._sha(stage / name))
               print("New HMI native design, uncertainty gate and TFT fabrication: OK")
           PY

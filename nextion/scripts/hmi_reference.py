@@ -108,8 +108,8 @@ def _sha(path: Path) -> str:
     return tracking.sha(path)
 
 
-def _asset_name(model: str, suffix: str) -> str:
-    return f"FlowIO_Nextion_{model}-{VERSION}.{suffix}"
+def _asset_name(model: str, suffix: str, version: str = VERSION) -> str:
+    return f"FlowIO_Nextion_{model}-{version}.{suffix}"
 
 
 def _snapshot(paths: list[Path], folder: Path) -> dict[Path, Optional[Path]]:
@@ -1165,7 +1165,7 @@ def fabricate(model, *, hmi=None, source=None):
     invoke(python_in_venv(), NEXTION_PREVIEW, "preview", recovered,
         stage / "previews", "--model", model, "--page", origin["page"])
     if model == SMALL:
-        _compile_small(nx, recovered, stage / _asset_name(model, "tft"), runner=invoke)
+        _compile_small(nx, recovered, stage / _asset_name(model, "tft", origin.get("version", VERSION)), runner=invoke)
     else:
         from nextion_tft_selection import release_sources
         firmware_sources = {target: path for target, path in release_sources(ROOT, VERSION).items()
@@ -1173,7 +1173,7 @@ def fabricate(model, *, hmi=None, source=None):
         # Reuse firmware from already validated TFTs. NXWright verifies its
         # pinned version and hashes independently; no network download.
         large.build(argparse.Namespace(migrate_6=False, source=recovered,
-                    legacy_hmi=None, version=VERSION, ignore_editor_sync=True,
+                    legacy_hmi=None, version=origin.get("version", VERSION), ignore_editor_sync=True,
                     nxwright=nx, download=False), destination=stage, build_hmi=False,
                     runner=invoke, firmware_sources=firmware_sources)
     artifacts = [candidate, *sorted(stage.glob("*.tft")), *sorted((stage / "previews").glob("*.png"))]
@@ -1472,7 +1472,7 @@ def verify_tft(stage, approved_sha):
         raise ValueError("Reçu de fabrication invalide")
     master = receipt.get("hmi", _asset_name(model, "HMI"))
     models = (SMALL,) if model == SMALL else ALL_TFT[1:]
-    expected = {master, *(_asset_name(m, "tft") for m in models),
+    expected = {master, *(_asset_name(m, "tft", receipt.get("version", VERSION)) for m in models),
                 f"previews/{model}-{receipt['page']}.png"}
     if set(receipt["artifacts"]) != expected:
         raise ValueError("Inventaire de fabrication incomplet")
@@ -1484,7 +1484,7 @@ def verify_tft(stage, approved_sha):
             raise RuntimeError(f"Artefact de phase 4 modifié : {name}")
     tfts = {}
     for target in models:
-        name = _asset_name(target, "tft")
+        name = _asset_name(target, "tft", receipt.get("version", VERSION))
         record = receipt["artifacts"][name]
         if not 4096 <= record["size"] <= MAX_TFT_BYTES:
             raise ValueError(f"Limite OTA dépassée : {name}")
