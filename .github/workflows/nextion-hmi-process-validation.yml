@@ -188,62 +188,63 @@ jobs:
           import hmi_reference as hmi
           root = Path(".pio/new-hmi-simulation")
           root.mkdir(parents=True)
-          model = hmi.SMALL
-          name = "TestOnly.HMI"
-          with patch.object(hmi, "EDIT_ROOT", root):
-              with patch("builtins.input", return_value="7.0.1"):
-                  hmi.prepare_creation(model, name, "testHome")
-              dest = root / "new" / name
-              png = dest / "test.png"
-              Image.new("RGB", (480, 320), "navy").save(png)
-              hmi.prepare_wallpaper(model, hmi=name, png=png, approved_sha=hmi._sha(png))
-              checks = [dict(file="app.toml", path=["pages"], equals=["testHome"])]
-              hmi.lock_request_plan(dest, dict(request="CI new HMI", requirements=["Home"], checks=checks))
-              design = hmi.prepare_design(model, hmi=name, nx=shutil.which("nxwright"))
-              contract = dict(request="CI new HMI", baseline=hmi.request_baseline(dest),
-                  plan_sha256=hmi._sha(dest / "request-plan.json"),
-                  requirements=[dict(description="Home", files=hmi.source_fingerprints(design), checks=checks)])
-              (dest / "request-contract.json").write_text(json.dumps(contract))
-              try:
-                  hmi.verify_request_contract(dest, design, {})
-              except ValueError as exc:
-                  prefix = "Validation utilisateur requise pour : "
-                  assert str(exc).startswith(prefix), str(exc)
-                  uncertainties = str(exc)[len(prefix):].split("; ")
-              else:
-                  raise AssertionError("New native resources require explicit approval")
-              definition = design / "pages/testHome.page.toml"
-              events = design / "pages/testHome.nx"
-              review = dict(page="testHome", model=model, page_sha256=hmi._sha(definition),
-                  events_sha256=hmi._sha(events), event_review="Synthetic empty page",
-                  event_components=[], components={}, geometry=dict(wallpaper_sha256=hmi._sha(png), components={}),
-                  request_conformity=dict(uncertainties=uncertainties))
-              try:
-                  hmi.check_request_conformity(dest, design, review)
-              except ValueError:
-                  pending = json.loads((dest / "request-uncertainty.json").read_text())
-                  review["request_conformity"]["owner_decision"] = dict(approved=True,
-                      evidence_sha256=pending["evidence_sha256"], decision="Synthetic CI fixture only")
-              review_path = dest / "review.json"
-              review_path.write_text(json.dumps(review))
-              hmi.review_links(model, review_path, hmi=name, geometry=True)
-              import sys
-              try:
-                  with patch.object(hmi, "python_in_venv", return_value=Path(sys.executable)):
-                      stage = hmi.fabricate(model, hmi=name)
-              except RuntimeError:
-                  import tomllib
-                  for recovered in dest.glob("phase4-*/extracted/app.toml"):
-                      before = tomllib.loads((design / "app.toml").read_text())
-                      after = tomllib.loads(recovered.read_text())
-                      for key in sorted(set(before) | set(after)):
-                          if before.get(key) != after.get(key):
-                              print("Native roundtrip difference:", key, repr(before.get(key)), "->", repr(after.get(key)))
-                  raise
-              assert (stage / name).is_file()
-              assert (stage / hmi._asset_name(model, "tft", "7.0.1")).is_file()
-              hmi.verify_tft(stage, hmi._sha(stage / name))
-              print("New HMI native design, uncertainty gate and TFT fabrication: OK")
+          for model in (hmi.SMALL, hmi.BIG):
+                        name = f"TestOnly-{model}.HMI"
+              with patch.object(hmi, "EDIT_ROOT", root):
+                  with patch("builtins.input", return_value="7.0.1"):
+                      hmi.prepare_creation(model, name, "testHome")
+                  dest = root / "new" / name
+                  png = dest / "test.png"
+                  Image.new("RGB", (480, 320) if model == hmi.SMALL else (800, 480), "navy").save(png)
+                  hmi.prepare_wallpaper(model, hmi=name, png=png, approved_sha=hmi._sha(png))
+                  checks = [dict(file="app.toml", path=["pages"], equals=["testHome"])]
+                  hmi.lock_request_plan(dest, dict(request="CI new HMI", requirements=["Home"], checks=checks))
+                  design = hmi.prepare_design(model, hmi=name, nx=shutil.which("nxwright"))
+                  contract = dict(request="CI new HMI", baseline=hmi.request_baseline(dest),
+                      plan_sha256=hmi._sha(dest / "request-plan.json"),
+                      requirements=[dict(description="Home", files=hmi.source_fingerprints(design), checks=checks)])
+                  (dest / "request-contract.json").write_text(json.dumps(contract))
+                  try:
+                      hmi.verify_request_contract(dest, design, {})
+                  except ValueError as exc:
+                      prefix = "Validation utilisateur requise pour : "
+                      assert str(exc).startswith(prefix), str(exc)
+                      uncertainties = str(exc)[len(prefix):].split("; ")
+                  else:
+                      raise AssertionError("New native resources require explicit approval")
+                  definition = design / "pages/testHome.page.toml"
+                  events = design / "pages/testHome.nx"
+                  review = dict(page="testHome", model=model, page_sha256=hmi._sha(definition),
+                      events_sha256=hmi._sha(events), event_review="Synthetic empty page",
+                      event_components=[], components={}, geometry=dict(wallpaper_sha256=hmi._sha(png), components={}),
+                      request_conformity=dict(uncertainties=uncertainties))
+                  try:
+                      hmi.check_request_conformity(dest, design, review)
+                  except ValueError:
+                      pending = json.loads((dest / "request-uncertainty.json").read_text())
+                      review["request_conformity"]["owner_decision"] = dict(approved=True,
+                          evidence_sha256=pending["evidence_sha256"], decision="Synthetic CI fixture only")
+                  review_path = dest / "review.json"
+                  review_path.write_text(json.dumps(review))
+                  hmi.review_links(model, review_path, hmi=name, geometry=True)
+                  import sys
+                  try:
+                      with patch.object(hmi, "python_in_venv", return_value=Path(sys.executable)):
+                          stage = hmi.fabricate(model, hmi=name)
+                  except RuntimeError:
+                      import tomllib
+                      for recovered in dest.glob("phase4-*/extracted/app.toml"):
+                          before = tomllib.loads((design / "app.toml").read_text())
+                          after = tomllib.loads(recovered.read_text())
+                          for key in sorted(set(before) | set(after)):
+                              if before.get(key) != after.get(key):
+                                  print("Native roundtrip difference:", key, repr(before.get(key)), "->", repr(after.get(key)))
+                      raise
+                  assert (stage / name).is_file()
+                  for target in ((model,) if model == hmi.SMALL else hmi.ALL_TFT[1:]):
+                      assert (stage / hmi._asset_name(target, "tft", "7.0.1")).is_file()
+                  hmi.verify_tft(stage, hmi._sha(stage / name))
+                  print("New HMI native design, uncertainty gate and TFT fabrication: OK")
           PY
           git diff --exit-code -- nextion/releases binary
 
