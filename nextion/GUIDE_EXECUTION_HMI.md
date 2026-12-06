@@ -20,7 +20,10 @@ lectures de l'IA, jamais l'exécution des scripts ni les contrôles obligatoires
    les composants et images de référence. `H import-picture --model M --png F`
    réutilise les octets identiques. Modifier seulement la page concernée.
    `H plan-review --model M` ; lire seulement les contrats/géométries requis
-   et les pistes de dépendances. Compléter les preuves sémantiques réelles.
+   et les pistes de dépendances. Utiliser la liste produite par `plan-review`,
+   sans charger le registre complet ni relire les contrats déjà valides.
+   Élargir uniquement si une dépendance ou une preuve l'exige.
+   Compléter les preuves sémantiques réelles.
    `H finish-design --model M --review R`.
 4. **Fabriquer et simuler** : `H complete --model M --destination D --base B`
    (ajouter `--scenario S` si nécessaire). Compilation séquentielle.
@@ -43,6 +46,10 @@ lectures de l'IA, jamais l'exécution des scripts ni les contrôles obligatoires
 `H resume --model M --destination D` recherche le cache de fabrication
 vérifié et vérifie le cache de simulation. Si cache incomplet, reconstruire.
 `--detail` sur status donne le rapport complet si nécessaire.
+En fonctionnement normal, lire uniquement les sorties compactes. En cas
+d'erreur, exploiter d'abord le diagnostic et la fin du journal déjà fournis ;
+consulter seulement les passages utiles du journal détaillé si nécessaire.
+Conserver les journaux complets sur disque et tous les contrôles existants.
 
 **Connecteur GitHub** : utiliser la fonction
 `publishUpdateConnector(tools, {root, python, stage, destination, branch, repository})`
