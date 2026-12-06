@@ -554,13 +554,32 @@ def edit_workspace(model, hmi=None):
     return dest, origin
 
 
-def import_picture(nx, source, picture):
-    """Reuse identical bytes without renumbering any existing picture ID."""
+def picture_reference_paths(source, name):
+    """Native explicit and literal-ID references; computed IDs need review."""
+    from nxwright.source.resource_removal import resource_uses
+    _, _, uses = resource_uses(source, "picture", name)
+    return {use.path.replace(chr(92), "/") for use in uses if use.of == "itself"}
+
+
+def picture_used_only_on_page(source, name, page):
+    paths = picture_reference_paths(source, name)
+    return bool(paths) and paths <= {f"pages/{page}.page.toml", f"pages/{page}.nx"}
+
+
+def import_picture(nx, source, picture, *, replace_name=None):
+    """Replace an exclusively owned picture in place, or reuse/import one."""
     from nxwright.source.source_folder import read_app
     from hmi_build_cache import digest
     old = read_app(source)
     pictures = old.get("pictures", [])
     expected = digest(picture)
+    if replace_name is not None:
+        if replace_name not in pictures:
+            raise ValueError("Image à remplacer non enregistrée")
+        run(nx, "replace", source, "picture", replace_name, picture)
+        if read_app(source) != old or digest(source / "pictures" / (replace_name + ".png")) != expected:
+            raise RuntimeError("Remplacement du PNG ou registre incohérent")
+        return replace_name
     for name in pictures:
         existing = source / "pictures" / (name + ".png")
         if existing.is_file() and digest(existing) == expected:
@@ -646,8 +665,11 @@ def prepare_design(model, *, hmi=None, nx=None):
             old = native_background(work, page)
         else:
             old = None
+        replace_name = None
         if old is None or old.read_bytes() != approved.read_bytes():
-            name = import_picture(nx, work, approved)
+            replace_name = (old_pic if old is not None and
+                            picture_used_only_on_page(work, old_pic, page) else None)
+            name = import_picture(nx, work, approved, replace_name=replace_name)
             header.update(sta=2, pic=name)
             definition.write_text(page_file_text([header, *data.get("component", [])]),
                                   encoding="utf-8")
@@ -660,10 +682,12 @@ def prepare_design(model, *, hmi=None, nx=None):
             expected = dict(old_app, pages=expected_pages, pictures=new_app["pictures"])
             if new_app != expected or new_app["pictures"][:len(old_app["pictures"])] != old_app["pictures"]:
                 raise RuntimeError("Registre ou réglages HMI modifiés hors périmètre")
-            # Only the target definition and registry may differ; all existing
-            # events, other pages and resource bytes must remain unchanged.
+            # Only the target definition, registry and its exclusive replaced
+            # background may differ; other pages and resources stay intact.
             after = source_fingerprints(work)
             allowed = {"app.toml", f"pages/{page}.page.toml"}
+            if replace_name:
+                allowed.add(f"pictures/{replace_name}.png")
             for path, digest in inventory["source_files"].items():
                 if path not in allowed and after.get(path) != digest:
                     raise RuntimeError(f"Modification hors périmètre : {path}")
@@ -734,14 +758,20 @@ def prepare_wallpaper(model, choice=None, png=None, approved_sha=None, hmi=None,
     (dest / "wallpaper.json").write_text(json.dumps(lock, indent=2) + "\n", encoding="utf-8")
 
 
+def is_empty_picture_slot(path):
+    from PIL import Image
+    with Image.open(path) as image:
+        return image.size in ((1, 1), (2, 1))
+
+
 def verify_design_resources(workspace, origin, source):
-    """Append-only resource IDs; reject added duplicate PNGs, never delete
-    legacy resources whose numeric references may be implicit."""
+    """Keep resource IDs, permitting in-place replacement of target-only PNGs."""
     import tomllib
     from hmi_build_cache import digest
     source = Path(source)
     app = tomllib.loads((source / "app.toml").read_text(encoding="utf-8"))
     old = {}
+    replaced = []
     if not origin.get("create_hmi"):
         baseline = workspace / "source"
         receipt = json.loads((workspace / "inventory.json").read_text(encoding="utf-8"))
@@ -757,13 +787,44 @@ def verify_design_resources(workspace, origin, source):
                 raise ValueError(f"IDs de ressources existants modifiés : {key}")
         for path, expected in receipt["source_files"].items():
             if Path(path).parts[0] in ("pictures", "fonts", "animations", "videos", "sounds"):
-                if not (source / path).is_file() or digest(source / path) != expected:
-                    raise ValueError(f"Ressource existante modifiée : {path}")
+                if not (source / path).is_file():
+                    raise ValueError(f"Ressource existante supprimée : {path}")
+                if digest(source / path) != expected:
+                    asset = Path(path)
+                    if (asset.parts[0] != "pictures" or asset.suffix != ".png"
+                            or asset.stem not in old.get("pictures", [])):
+                        raise ValueError(f"Ressource partagée ou hors périmètre modifiée : {path}")
+                    previous_paths = picture_reference_paths(baseline, asset.stem)
+                    paths = picture_reference_paths(source, asset.stem)
+                    target_paths = {f"pages/{origin['page']}.page.toml", f"pages/{origin['page']}.nx"}
+                    # The only exception for an already orphaned historical asset
+                    # is an empty slot, preserving its ID and removing its data.
+                    retired = not paths and is_empty_picture_slot(source / path)
+                    exclusive = bool(previous_paths) and previous_paths <= target_paths
+                    if not ((exclusive and (retired or bool(paths) and paths <= target_paths))
+                            or (not previous_paths and retired)):
+                        raise ValueError(f"Ressource partagée ou hors périmètre modifiée : {path}")
+                    replaced.append(asset.stem)
             if Path(path).parts[0] == "pages" and path not in (
                     f"pages/{origin['page']}.page.toml", f"pages/{origin['page']}.nx"):
                 if not (source / path).is_file() or digest(source / path) != expected:
                     raise ValueError(f"Page hors périmètre modifiée : {path}")
     originals = set(old.get("pictures", []))
+    if originals and not origin.get("create_page"):
+        page = origin["page"]
+        names = [f"pages/{page}.page.toml", f"pages/{page}.nx"]
+        def page_text(folder):
+            return "\n".join((folder / path).read_text(encoding="utf-8")
+                             for path in names if (folder / path).is_file())
+        before, after = page_text(baseline), page_text(source)
+        for name in sorted(originals):
+            if name in before and name not in after and picture_used_only_on_page(baseline, name, page):
+                if (not picture_reference_paths(source, name)
+                        and not is_empty_picture_slot(source / "pictures" / (name + ".png"))):
+                    raise ValueError(f"Ancienne image devenue inutile : {name}. "
+                                     "Remplacer le fond/atlas dans son ID au lieu de l'ajouter ; "
+                                     "si retrait nécessaire, vérifier les références dynamiques "
+                                     "puis remplacer l'image par un emplacement neutre de 2×1 pixels.")
     seen = {}
     pictures = app.get("pictures", [])
     for name in pictures:
@@ -775,6 +836,7 @@ def verify_design_resources(workspace, origin, source):
             raise ValueError(f"PNG ajouté en double : {name} / {seen[checksum]}")
         seen.setdefault(checksum, name)
     return {"registered_pictures": len(pictures), "added_pictures": len(pictures)-len(originals),
+            "replaced_pictures": sorted(replaced),
             "new_duplicate_pngs": 0, "existing_ids_preserved": True}
 
 
