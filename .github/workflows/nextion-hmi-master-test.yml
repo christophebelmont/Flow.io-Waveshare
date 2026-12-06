@@ -32,8 +32,8 @@ jobs:
             python: '3.13'
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
       - name: Validate GitHub publication and failure diagnostics
@@ -55,8 +55,8 @@ jobs:
             python: '3.13'
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
       - run: python -m compileall -q nextion/scripts/hmi_reference.py nextion/scripts/hmi_reference_preview.py
@@ -70,8 +70,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - name: Extract original HMI, rebuild and compile 3.5, 5 and 7 inch
@@ -79,7 +79,7 @@ jobs:
         shell: bash
       - name: Check that the input HMI and nxwright sources were never edited
         run: git diff --exit-code -- nextion/tests nextion/releases
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: always()
         with:
           name: hmi-master-roundtrip
@@ -92,10 +92,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - run: python -m pip install platformio
@@ -116,7 +116,7 @@ jobs:
           set -o pipefail
           pio run -e nextion 2>&1 | tee hmi-first-noop.log
           grep -q 'No changes: validated HMI/TFT manifest' hmi-first-noop.log
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: always()
         with:
           name: hmi-master-platformio
@@ -130,10 +130,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - run: python -m pip install platformio
@@ -226,7 +226,7 @@ jobs:
           grep -q 'No changes: validated HMI/TFT manifest' hmi-editor-noop.log
       - name: Show expected changed HMI and derived nxwright trees
         run: git status --short
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: always()
         with:
           name: hmi-master-edit-integration

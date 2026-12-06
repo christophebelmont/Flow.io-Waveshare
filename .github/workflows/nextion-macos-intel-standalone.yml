@@ -19,8 +19,8 @@ jobs:
     runs-on: macos-15-intel
     timeout-minutes: 65
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - name: Confirm real macOS Intel host and Python
@@ -41,7 +41,7 @@ jobs:
       - name: Inspect produced HMI/TFT and collect nxwright PNG previews
         run: python scripts/verify_nextion_os_parity.py collect --os macos-latest --output .pio/nextion-os-parity
       - name: Upload real macOS HMI/TFT metadata and PNG previews
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: nextion-os-macos-intel-standalone
           path: .pio/nextion-os-parity/
@@ -53,14 +53,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - name: Install same Pillow used in nxwright builds
         run: python -m pip install -r nextion/scripts/requirements-render.txt
       - name: Fetch previously validated Linux and Windows outputs
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v5
         with:
           run-id: 46466813240
           github-token: ${{ github.token }}
@@ -68,7 +68,7 @@ jobs:
           path: .pio/nextion-os-parity
           merge-multiple: true
       - name: Fetch actual macOS Intel results from this workflow
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v5
         with:
           name: nextion-os-macos-intel-standalone
           path: .pio/nextion-os-parity
@@ -81,7 +81,7 @@ jobs:
         run: python scripts/verify_nextion_os_parity.py compare --input .pio/nextion-os-parity --os ubuntu-latest windows-latest macos-latest
       - name: Upload three-OS comparison report even on failure
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: nextion-macos-intel-three-os-parity
           path: |

@@ -29,11 +29,11 @@ jobs:
     timeout-minutes: 40
     steps:
       - name: Checkout firmware (fork dev)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           persist-credentials: false
       - name: Python 3.11 for PlatformIO
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: '3.11'
       - name: Validate RSSI protocol / compatibility
@@ -71,7 +71,7 @@ jobs:
           echo "ESP32-S3 and SPIFFS paired OTA release built successfully." >> "$GITHUB_STEP_SUMMARY"
           du -h binary/* | sort -h
       - name: Save firmware build for hardware testing
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: FlowIO-Waveshare-HMI-RSSI-paired-OTA-2026.11.1
           path: |
