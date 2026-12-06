@@ -888,6 +888,14 @@ void HMIModule::init(ConfigStore& cfg, ServiceRegistry& services)
         return value && (strcmp(value, "origin") == 0 || strcmp(value, "anim") == 0);
     };
     cfg.registerVar(nextionHomeSkinVar_);
+    cfg.registerVar(nextionSleepTimeoutVar_);
+    cfg.registerValidator([](void* context, const ConfigCandidate& candidate) {
+        auto* self = static_cast<HMIModule*>(context);
+        if (!candidate.contains(self->nextionSleepTimeoutVar_)) return true;
+        uint16_t seconds = 0U;
+        return candidate.read(self->nextionSleepTimeoutVar_, self->cfgData_.nextionSleepTimeout, seconds)
+            && (seconds == 0U || seconds >= 3U);
+    }, this);
     cfg.registerVar(nextionMotionIoIdVar_);
     cfg.registerVar(veniceEnabledVar_);
     cfg.registerVar(veniceTxGpioVar_);
@@ -2237,6 +2245,10 @@ void HMIModule::handleEvent_(const Event& e)
             homePublishMask |= kHomePublishAll;
         }
         if (p->module[0] && strncmp(p->module, kHmiModulePrefix, strlen(kHmiModulePrefix)) == 0) {
+            if (strcmp(p->nvsKey, NvsKeys::Hmi::NextionSleepTimeout) == 0) {
+                nextionSleepPending_ = true;
+                lastNextionSleepAttemptMs_ = 0U;
+            }
             if (strcmp(p->nvsKey, NvsKeys::Hmi::NextionMotionIoId) == 0) {
                 nextionMotionInputReady_ = false;
                 nextionMotionActiveLast_ = false;
@@ -2394,6 +2406,7 @@ void HMIModule::handleDriverEvent_(const HmiEvent& e)
     }
 
     if (e.type == HmiEventType::Home) {
+        nextionSleepPending_ = true;
         animTelemetryEnabled_ = false;  // Each page load must renegotiate.
         homePageVisible_ = true;
         menuSessionActive_ = false;
@@ -2711,6 +2724,8 @@ bool HMIModule::executeHmiCommand_(HmiCommandId command, uint8_t value)
 
     switch (command) {
         case HmiCommandId::HomeSyncRequest:
+            nextionSleepPending_ = true;
+            lastNextionSleepAttemptMs_ = 0U;
             queueHomePublish_(kHomePublishAll);
             return true;
 
@@ -3456,6 +3471,8 @@ void HMIModule::loop()
                 const bool woke = nextion_.wakeFromSleep();
                 LOGI("HMI boot wakeFromSleep sent=%d", woke ? 1 : 0);
             }
+            nextionSleepPending_ = true;
+            lastNextionSleepAttemptMs_ = 0U;
             LOGI("HMI driver ready id=%s", driver_ ? driver_->driverId() : "none");
             rtcPushPending_ = true;
             lastRtcPushAttemptMs_ = 0;
@@ -3472,6 +3489,8 @@ void HMIModule::loop()
 
         if (driverReady_ && driver_ == static_cast<IHmiDriver*>(&remoteUdp_) &&
             remoteUdpServer_ && remoteUdpServer_->consumeFullRefreshRequested()) {
+            nextionSleepPending_ = true;
+            lastNextionSleepAttemptMs_ = 0U;
             // Pairing can complete after the Nextion has already reported its
             // initial Home page. If that one-shot event is missed, Home remains
             // invisible forever and flushHomePublish_() silently drops all
@@ -3565,6 +3584,21 @@ void HMIModule::loop()
     }
 
     const uint32_t now = millis();
+    // Apply independently of Home rendering, including when the display is asleep.
+    // A periodic remote resend also covers packet loss, reconnection and panel resets.
+    const bool localNextion = driver_ == static_cast<IHmiDriver*>(&nextion_);
+    const bool remoteNextion = driver_ == static_cast<IHmiDriver*>(&remoteUdp_);
+    if (driverReady_ && (localNextion || remoteNextion) &&
+        (nextionSleepPending_ || remoteNextion) &&
+        (lastNextionSleepAttemptMs_ == 0U ||
+         (uint32_t)(now - lastNextionSleepAttemptMs_) >= (nextionSleepPending_ ? 1000U : 10000U))) {
+        lastNextionSleepAttemptMs_ = now;
+        const uint16_t seconds = cfgData_.nextionSleepTimeout;
+        const bool applied = localNextion
+            ? nextion_.configureSleep(seconds, true, false)
+            : remoteUdpServer_ && remoteUdpServer_->sendSleepTimeout(seconds);
+        if (applied) nextionSleepPending_ = false;
+    }
     updateNextionMotionWake_(now);
     if (homeBindingsRefreshPending_) {
         homeBindingsRefreshPending_ = false;

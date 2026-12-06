@@ -851,14 +851,16 @@ bool NextionDriver::detectDisplayVersion(uint16_t timeoutMs, bool force)
 
 bool NextionDriver::configureSleep(uint16_t noTouchSeconds, bool wakeOnTouch, bool wakeOnSerial)
 {
-    if (!started_ || sleeping_) return false;
+    if (!started_ || (noTouchSeconds != 0U && noTouchSeconds < 3U)) return false;
+    if (sleeping_ && !wakeFromSleep()) return false;
     bool ok = true;
     ok = sendCmdFmt_("thsp=%u", (unsigned)noTouchSeconds) && ok;
     ok = sendCmdFmt_("thup=%u", wakeOnTouch ? 1U : 0U) && ok;
     ok = sendCmdFmt_("usup=%u", wakeOnSerial ? 1U : 0U) && ok;
     ok = sendCmd_("ussp=0") && ok;
     ok = sendCmd_("wup=255") && ok;
-    return ok;
+    uint32_t applied = 0U;
+    return ok && readNumber_("thsp", applied, 140U) && applied == noTouchSeconds;
 }
 
 bool NextionDriver::refreshSleepState(uint16_t timeoutMs)

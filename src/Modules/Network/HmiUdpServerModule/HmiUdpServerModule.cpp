@@ -154,6 +154,13 @@ bool HmiUdpServerModule::sendHomeStateBits(uint32_t stateBits)
     return ok;
 }
 
+bool HmiUdpServerModule::sendSleepTimeout(uint16_t seconds)
+{
+    // Unlike Home traffic, settings must reach an asleep screen.
+    HmiUdpSleepTimeoutPayload payload{seconds};
+    return sendPacket_(HmiUdpMsgType::SleepTimeout, &payload, sizeof(payload), HMI_UDP_FLAG_ACK_REQUIRED);
+}
+
 bool HmiUdpServerModule::sendHomeAlarmBits(uint32_t alarmBits)
 {
     if (shouldSuppressUiTx_()) return true;
@@ -297,7 +304,7 @@ bool HmiUdpServerModule::enqueueReliable_(HmiUdpMsgType type, const void* payloa
     if (!started_ || !displayOnline_ || !wifiConnected_()) return false;
     if (payloadLen > HMI_UDP_OUT_PAYLOAD_MAX) return false;
 
-    if (type == HmiUdpMsgType::HomeStateBits) {
+    if (type == HmiUdpMsgType::HomeStateBits || type == HmiUdpMsgType::SleepTimeout) {
         uint8_t idx = outTail_;
         while (idx != outHead_) {
             OutPacket& queued = buffers_->outgoing[idx];

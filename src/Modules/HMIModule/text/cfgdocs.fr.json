@@ -15,6 +15,12 @@
       "label_t": "cfgdocs.hmi.leds.waveshare_enabled.label",
       "help_t": "cfgdocs.hmi.leds.waveshare_enabled.help"
     },
+    "hmi/nextion/sleep_timeout": {
+      "type": "UInt16",
+      "label_t": "cfgdocs.hmi.nextion.sleep_timeout.label",
+      "help_t": "cfgdocs.hmi.nextion.sleep_timeout.help",
+      "unit": "s"
+    },
     "hmi/nextion/motion_io_id": {
       "type": "UInt16",
       "label_t": "cfgdocs.hmi.nextion.motion_io_id.label",

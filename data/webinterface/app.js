@@ -17102,6 +17102,13 @@
         flowCfgApplyBtn.hidden = perFieldApply;
       }
       const keys = Object.keys(data).sort();
+      if (String(moduleName || '').toLowerCase() === 'hmi/nextion') {
+        const timeout = keys.indexOf('sleep_timeout');
+        if (timeout >= 0 && keys.includes('motion_io_id')) {
+          keys.splice(timeout, 1);
+          keys.splice(keys.indexOf('motion_io_id'), 0, 'sleep_timeout');
+        }
+      }
       // Put the RS485 mode first; when set to "Aucun" the remainder of
       // the fields are hidden, making a disabled port a compact single row.
       if (/^network\/modbus-tcp\/(?:502|503|504)$/.test(String(moduleName || '').toLowerCase())) {
