@@ -94,8 +94,8 @@ def _artifact_paths(version: str) -> list[str]:
     for model in HMI_MODELS:
         result.extend((
             f"{release}/FlowIO_Nextion_{model}-{version}.HMI",
-            f"nextion/tests/{model}/{version}/source",
-            f"nextion/tests/{model}/{version}/editor-sync.json",
+            f"nextion/releases/{version}/FlowIO_Nextion_{model}-{version}/source",
+            f"nextion/releases/{version}/FlowIO_Nextion_{model}-{version}/editor-sync.json",
         ))
     for model in MODELS:
         name = f"FlowIO_Nextion_{model}-{version}.tft"
@@ -445,10 +445,11 @@ def prepare_release(stages, base_manifest, destination):
         master = _asset_name(model, "HMI")
         stem = Path(master).stem
         shutil.copy2(folder / master, release / master)
-        shutil.copytree(folder / "extracted", release / stem)
-        shutil.copytree(folder / "previews", release / f"{stem}.previews")
+        shutil.copytree(folder / "extracted", release / stem / "source")
+        shutil.copytree(folder / "previews", release / stem / "previews")
+        (release / stem / "validation").mkdir()
         for evidence in ("fabrication.json", "ota-review.json"):
-            shutil.copy2(folder / evidence, release / f"{stem}.{evidence}")
+            shutil.copy2(folder / evidence, release / stem / "validation" / evidence)
         receipt = json.loads((folder / "fabrication.json").read_text(encoding="utf-8"))
         if receipt.get("contract_registry_sha256"):
             registry = folder / "component-contracts.json"
@@ -652,7 +653,7 @@ def publish_update(root, stage, destination, branch):
 
 def update_replace_dirs(root, receipt):
     source = tracking.source_path(root, receipt["model"]).relative_to(root)
-    proof = Path("nextion/releases") / tracking.VERSION / "validation" / receipt["model"] / receipt["page"]
+    proof = source.parent / "validation" / receipt["page"]
     return [source.as_posix(), proof.as_posix()]
 
 
@@ -770,7 +771,9 @@ def prepare_update(root, stage, destination, approval_path):
                          sort_keys=True, indent=2) + "\n")
     shutil.copytree(stage / "previews", archive / "previews")
     for preview in (stage / "previews").glob("*.png"):
-        shutil.copy2(preview, active / f"{Path(master).stem}-{receipt['page']}.png")
+        target = active / Path(master).stem / "previews" / f"{Path(master).stem}-{receipt['page']}.png"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(preview, target)
     shutil.copy2(wallpaper, archive / wallpaper.name)
     for name in ("fabrication.json", "ota-review.json", "design-review.json", "link-review.json",
                  "wallpaper.json", *evidence):
@@ -814,7 +817,7 @@ def commit_release_package(worktree, package):
                     if not old.is_file() or _sha(old) != _sha(file):
                         raise PublicationError(f"Version historique protégée : {directory.name}")
     # Do not overwrite a registry changed by another publication since phase 3.
-    for receipt_file in (package / "nextion/releases").glob("*/*.fabrication.json"):
+    for receipt_file in (package / "nextion/releases").glob("*/*/validation/fabrication.json"):
         receipt = json.loads(receipt_file.read_text(encoding="utf-8"))
         if receipt.get("contract_registry_sha256"):
             target = worktree / "nextion/component-contracts" / receipt["model"] / (receipt["page"] + ".json")

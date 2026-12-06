@@ -78,7 +78,7 @@ def validate_tft(path: Path, model: str) -> dict:
 def plan(version: str) -> str:
     return "\n".join((
         "Nextion Intelligent 800x480: one HMI source, two TFT target builds.",
-        f"Source (future editable project): nextion/tests/{CANONICAL}/{version}/source/",
+        f"Source (future editable project): nextion/releases/{version}/FlowIO_Nextion_{CANONICAL}-{version}/source/",
         f"Shared HMI: {hmi_name(version)}",
         *(f"Dedicated TFT: {tft_name(model, version)} (device {device})"
           for model, (device, _) in MODELS.items()),
@@ -139,7 +139,7 @@ def build(args: argparse.Namespace, *, destination: Path | None = None,
         )
 
     source = args.source or (
-        ROOT / "nextion" / "tests" / CANONICAL / args.version / "source"
+        ROOT / "nextion" / "releases" / args.version / f"FlowIO_Nextion_{CANONICAL}-{args.version}" / "source"
     )
     if args.migrate_6:
         source = ROOT / "nextion" / "releases" / "6.0.0" / hmi_name("6.0.0")

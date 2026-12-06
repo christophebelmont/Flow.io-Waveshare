@@ -8,7 +8,7 @@ import sys
 sys.path.insert(0,str(ROOT/'nextion/scripts'))
 from render_nx_dosers import rotor_angle, hose_curve, hose_pulse
 p=argparse.ArgumentParser()
-p.add_argument("--atlas",type=Path,default=ROOT/"nextion/tests/NX4832K035_011/7.0.0/source/pictures/picture-0003.png")
+p.add_argument("--atlas",type=Path,default=ROOT/"nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0/source/pictures/picture-0003.png")
 atlas=Image.open(p.parse_args().atlas).convert("RGB")
 assert atlas.size==(812,676),atlas.size
 ph=atlas.crop((0,0,190,190))

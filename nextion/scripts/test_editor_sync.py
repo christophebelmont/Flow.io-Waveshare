@@ -30,7 +30,7 @@ class EditorSyncTest(unittest.TestCase):
             git("init")
             hmis = {}
             for model in MODELS:
-                source = root / f"nextion/tests/{model}/7.0.0/source/app.toml"
+                source = root / f"nextion/releases/7.0.0/FlowIO_Nextion_{model}-7.0.0/source/app.toml"
                 source.parent.mkdir(parents=True)
                 source.write_text('format = 1\n')
                 hmi = root / f"nextion/releases/7.0.0/FlowIO_Nextion_{model}-7.0.0.HMI"
@@ -64,7 +64,7 @@ class ForceAllModelsTest(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="nextion-force-test-") as folder:
             root = Path(folder)
             (root / ".pio").mkdir()
-            source = root / "nextion/tests/NX8048P050_011/7.0.0/source"
+            source = root / "nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source"
             source.mkdir(parents=True)
             original = source / "app.toml"
             original.write_text("original", encoding="utf-8")

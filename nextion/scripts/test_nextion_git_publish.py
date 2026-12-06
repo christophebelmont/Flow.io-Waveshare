@@ -24,6 +24,16 @@ def git(root: Path, *args: str) -> str:
 
 
 class GitHubPublicationTests(unittest.TestCase):
+    def test_derived_files_follow_canonical_master(self):
+        for model in tracking.MODELS:
+            master = tracking.hmi_path(self.root, model)
+            derived = master.with_suffix("")
+            self.assertEqual(tracking.source_path(self.root, model), derived / "source")
+            self.assertEqual(tracking.receipt_path(self.root, model), derived / "editor-sync.json")
+            self.assertEqual(pub.update_replace_dirs(self.root, {"model": model, "page": "pageHomeAnim"}),
+                             [(derived / "source").relative_to(self.root).as_posix(),
+                              (derived / "validation/pageHomeAnim").relative_to(self.root).as_posix()])
+
     def test_native_candidate_transport_exact_plan(self):
         from hmi_build_cache import inventory
         package = self.base / "package"

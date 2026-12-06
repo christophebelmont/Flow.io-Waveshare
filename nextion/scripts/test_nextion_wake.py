@@ -4,7 +4,7 @@ from pathlib import Path
 import re
 import tomllib
 ROOT=Path(__file__).resolve().parents[2]
-BASE=ROOT/"nextion/tests/NX4832K035_011/7.0.0/source"
+BASE=ROOT/"nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0/source"
 app=tomllib.loads((BASE/"app.toml").read_text(encoding="utf-8"))
 assert app["pages"].index("pageHome")==1 and app["rotation"]==90
 s=(BASE/"pages/pageHome.nx").read_text(encoding="utf-8")

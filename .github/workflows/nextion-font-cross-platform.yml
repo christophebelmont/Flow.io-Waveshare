@@ -8,7 +8,7 @@ on:
       - ci/nextion-cross-platform-*
     paths:
       - 'nextion/scripts/**'
-      - 'nextion/tests/**'
+      - 'nextion/releases/**'
       - 'nextion/releases/**'
       - 'scripts/verify_nextion_os_parity.py'
       - 'scripts/tests/test_nextion_os_parity.py'
@@ -16,7 +16,7 @@ on:
   pull_request:
     paths:
       - 'nextion/scripts/**'
-      - 'nextion/tests/**'
+      - 'nextion/releases/**'
       - 'nextion/releases/**'
       - 'scripts/verify_nextion_os_parity.py'
       - '.github/workflows/nextion-font-cross-platform.yml'

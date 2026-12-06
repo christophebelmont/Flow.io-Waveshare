@@ -26,7 +26,7 @@ DOSER_ATLAS_W=DOSER_W*DOSER_FRAMES*2
 assert 'def doser_frame(' in drawing and 'def atlas_x(' in drawing
 assert 'Image.Resampling.LANCZOS' in drawing
 ROOT=Path(__file__).resolve().parents[2]
-SRC=ROOT/'nextion/tests/NX4832K035_011/7.0.0/source'
+SRC=ROOT/'nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0/source'
 page=tomllib.loads((SRC/'pages/pageHome.page.toml').read_text(encoding='utf-8'))
 source=(SRC/'pages/pageHome.nx').read_text(encoding='utf-8')
 obj={i['name']:i for i in page['component']}

@@ -9,7 +9,7 @@ from pathlib import Path
 import tomllib
 
 ROOT = Path(__file__).resolve().parents[2]
-SRC = ROOT / "nextion/tests/NX8048P050_011/7.0.0/source/pages"
+SRC = ROOT / "nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pages"
 FOOTER = {
     "bHome": (18, 393, 70, 75),
     "bBack": (102, 393, 70, 75),

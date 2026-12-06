@@ -53,7 +53,7 @@ def _fingerprint_sha(path: Path) -> str:
 def source_path(root: Path, model: str) -> Path:
     if model not in MODELS:
         raise ValueError(f"Unknown Nextion source model: {model}")
-    return root / "nextion" / "tests" / model / VERSION / "source"
+    return root / "nextion" / "releases" / VERSION / f"FlowIO_Nextion_{model}-{VERSION}" / "source"
 
 
 def hmi_path(root: Path, model: str) -> Path:

@@ -78,7 +78,7 @@ jobs:
         run: python nextion/scripts/test_hmi_master_roundtrip.py 2>&1 | tee hmi-master-roundtrip.log
         shell: bash
       - name: Check that the input HMI and nxwright sources were never edited
-        run: git diff --exit-code -- nextion/tests nextion/releases
+        run: git diff --exit-code -- nextion/releases
       - uses: actions/upload-artifact@v6
         if: always()
         with:
@@ -171,10 +171,10 @@ jobs:
           model="NX4832K035_011"
           binary=Path(f"nextion/releases/7.0.0/FlowIO_Nextion_{model}-7.0.0.HMI")
           assert hashlib.sha256(binary.read_bytes()).hexdigest()!=Path(".pio/hmi-before.sha").read_text()
-          receipt=json.loads(Path(f"nextion/tests/{model}/7.0.0/editor-sync.json").read_text())
+          receipt=json.loads(Path(f"nextion/releases/7.0.0/FlowIO_Nextion_{model}-7.0.0/editor-sync.json").read_text())
           assert receipt["hmi_sha256"]==hashlib.sha256(binary.read_bytes()).hexdigest()
           import tomllib
-          page=tomllib.loads(Path(f"nextion/tests/{model}/7.0.0/source/pages/pageHome.page.toml").read_text())
+          page=tomllib.loads(Path(f"nextion/releases/7.0.0/FlowIO_Nextion_{model}-7.0.0/source/pages/pageHome.page.toml").read_text())
           water=next(x for x in page["component"] if x["name"]=="tWaterTemp")
           assert water["x"]==int(Path(".pio/expected-small-x").read_text())
           PY
@@ -215,10 +215,10 @@ jobs:
           import hashlib, json
           model="NX8048P050_011"
           hmi=Path(f"nextion/releases/7.0.0/FlowIO_Nextion_{model}-7.0.0.HMI")
-          receipt=json.loads(Path(f"nextion/tests/{model}/7.0.0/editor-sync.json").read_text())
+          receipt=json.loads(Path(f"nextion/releases/7.0.0/FlowIO_Nextion_{model}-7.0.0/editor-sync.json").read_text())
           assert receipt["hmi_sha256"]==hashlib.sha256(hmi.read_bytes()).hexdigest()
           import tomllib
-          page=tomllib.loads(Path(f"nextion/tests/{model}/7.0.0/source/pages/pageHome.page.toml").read_text())
+          page=tomllib.loads(Path(f"nextion/releases/7.0.0/FlowIO_Nextion_{model}-7.0.0/source/pages/pageHome.page.toml").read_text())
           icon=next(x for x in page["component"] if x["name"]=="tIconWT")
           assert icon["x"]==int(Path(".pio/expected-big-x").read_text())
           PY

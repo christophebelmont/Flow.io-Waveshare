@@ -309,7 +309,7 @@ class AuthorityTests(unittest.TestCase):
                 image = assets / "pump.png"
                 image.write_bytes(b"image\r\nbytes\x00")
                 official_hmi = hmi.tracking.hmi_path(root, model)
-                official_hmi.parent.mkdir(parents=True)
+                official_hmi.parent.mkdir(parents=True, exist_ok=True)
                 official_hmi.write_bytes(b"official, immutable HMI binary")
                 original = hmi.tracking.fingerprint(root, model)
                 hmi.tracking.write(root, model)

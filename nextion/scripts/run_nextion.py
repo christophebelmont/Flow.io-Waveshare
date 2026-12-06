@@ -33,7 +33,7 @@ import venv
 ROOT = Path(__file__).resolve().parents[2]
 VERSION = "7.0.0"
 MODEL = "NX4832K035_011"
-SOURCE = ROOT / "nextion" / "tests" / MODEL / VERSION / "source"
+SOURCE = ROOT / "nextion" / "releases" / VERSION / f"FlowIO_Nextion_{MODEL}-{VERSION}" / "source"
 LARGE_MODEL = "NX8048P050_011"
 RELEASE = ROOT / "nextion" / "releases" / VERSION
 HMI_NAME = f"FlowIO_Nextion_{MODEL}-{VERSION}.HMI"
@@ -150,7 +150,7 @@ CACHE_RECORD = OUTPUT / "nxwright-build-cache.json"
 
 
 def large_source_path() -> Path:
-    return ROOT / "nextion" / "tests" / LARGE_MODEL / VERSION / "source"
+    return ROOT / "nextion" / "releases" / VERSION / f"FlowIO_Nextion_{LARGE_MODEL}-{VERSION}" / "source"
 
 
 def _input_fingerprint(source: Path | None = None) -> str:
@@ -485,18 +485,18 @@ def snapshot_publication(session: Path, *,
     large_prefix = stage.BASE_NAME + "-"
     for page in ("Splash", "globals", "pageAlarms", "pageCfgMenu", "pageHelp",
                  "pageHome", "pageKeyBoard", "pageKeyPad", "pageReboot"):
-        paths.add(RELEASE / (large_prefix + page + ".png"))
+        paths.add(RELEASE / stage.BASE_NAME / "previews" / (large_prefix + page + ".png"))
     for suffix in ("wifi-rssi-5-levels.png",
                    "colored-temperature-icons-source-composite.png",
                    "config-full-width-browse-rows-source-composite.png",
                    "alarms-full-width-browse-rows-source-composite.png",
                    "footer-native-all-borders-complete.png"):
-        paths.add(RELEASE / (large_prefix + suffix))
-    paths.add(SOURCE.parent / PREVIEW_NAME)
+        paths.add(RELEASE / stage.BASE_NAME / "previews" / (large_prefix + suffix))
+    paths.add(SOURCE.parent / "previews" / PREVIEW_NAME)
     paths.update(binary.glob("*.tft"))
     paths.add(binary / "manifest.json")
     # Include expected output names even if missing, so rollback removes them.
-    paths.update(RELEASE / p.name for p in _output_paths()
+    paths.update((SOURCE.parent / "previews" if p.suffix == ".png" else RELEASE) / p.name for p in _output_paths()
                  if p.name != "picture-0003.png")
     for model in (MODEL, "NX8048P050_011", "NX8048P070_011"):
         paths.add(binary / f"FlowIO_Nextion_{model}-{VERSION}.tft")
@@ -660,7 +660,7 @@ def sync_editor() -> None:
     plans = []
     conflicts = []
     for model in guard.MODELS:
-        source = ROOT / "nextion" / "tests" / model / VERSION / "source"
+        source = ROOT / "nextion" / "releases" / VERSION / f"FlowIO_Nextion_{model}-{VERSION}" / "source"
         hmi = RELEASE / f"FlowIO_Nextion_{model}-{VERSION}.HMI"
         receipt = source.parent / "editor-sync.json"
         work = session / model
@@ -830,9 +830,9 @@ def sync_editor() -> None:
         publishing = True
         for path in _output_paths():
             if path.name != "picture-0003.png":
-                publish_file(path, RELEASE / path.name)
+                publish_file(path, (SOURCE.parent / "previews" if path.suffix == ".png" else RELEASE) / path.name)
         publish_file(OUTPUT / "picture-0003.png", SOURCE / "pictures/picture-0003.png")
-        publish_file(PREVIEW_OUTPUT, SOURCE.parent / PREVIEW_NAME)
+        publish_file(PREVIEW_OUTPUT, SOURCE.parent / "previews" / PREVIEW_NAME)
         import stage_nextion_800x480_release as stage
         stage.main()
         # Receipts must describe the final rebuilt HMI, not the Editor input.

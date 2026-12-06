@@ -3,7 +3,7 @@
 from pathlib import Path
 import tomllib
 ROOT=Path(__file__).resolve().parents[2]
-BASE=ROOT/"nextion/tests/NX4832K035_011/7.0.0/source"
+BASE=ROOT/"nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0/source"
 page=tomllib.loads((BASE/"pages/pageHome.page.toml").read_text(encoding="utf-8"))
 globals=tomllib.loads((BASE/"pages/globals.page.toml").read_text(encoding="utf-8"))
 obj={c["name"]:c for c in page["component"]}

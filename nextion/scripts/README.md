@@ -15,7 +15,7 @@ Les paramètres exacts sont ceux de la procédure et de `hmi_reference.py --help
 
 `pio run -e nextion -t manifest` reconstruit uniquement les copies OTA et leur manifeste local. Aucun fichier de `binary/` n'est suivi par Git. Les HMI/TFT de la version courante sont committés directement dans releases/.
 
-Le scénario réutilisable Anim 800 × 480 se trouve dans `nextion/tests/NX8048P050_011/7.0.0/anim-runtime-scenario.json`. Il couvre les retours confirmés, les commandes tactiles, les modes et des valeurs formatées ; compléter les essais selon les modifications.
+Le scénario réutilisable Anim 800 × 480 se trouve dans `nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/anim-runtime-scenario.json`. Il couvre les retours confirmés, les commandes tactiles, les modes et des valeurs formatées ; compléter les essais selon les modifications.
 
 ### Enchaînement des phases 4–6
 

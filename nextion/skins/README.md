@@ -23,9 +23,9 @@ change the OTA manifest.
 ## Verified source references (dev, 7.0.0)
 
 - 3.5" nxwright home logic:
-  `nextion/tests/NX4832K035_011/7.0.0/source/pages/pageHome.nx`
+  `nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0/source/pages/pageHome.nx`
 - 3.5" actual artwork atlas:
-  `nextion/tests/NX4832K035_011/7.0.0/source/pictures/picture-0003.png`
+  `nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0/source/pictures/picture-0003.png`
 - 3.5" approved pump casing:
   `nextion/assets/flowio-approved-cylindrical-pump-carter.png`
 - Official logo used by the 3.5" renderer:
@@ -34,7 +34,7 @@ change the OTA manifest.
   `nextion/scripts/render_nx_home.py` and
   `nextion/scripts/render_nx_dosers.py`
 - 5"/7" Origin nxwright home logic:
-  `nextion/tests/NX8048P050_011/7.0.0/source/pages/pageHome.nx`
+  `nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pages/pageHome.nx`
 - HMI-first validated workflow: `nextion/scripts/hmi_reference.py`
 - Model-specific 800 x 480 compilation:
   `nextion/scripts/build_nextion_800x480.py`
