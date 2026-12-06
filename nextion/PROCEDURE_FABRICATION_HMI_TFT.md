@@ -26,6 +26,8 @@ Ne jamais demander de consulter la documentation à la place de ces indications,
 
 Lorsqu'un utilisateur démarre sans contexte, le guider dans cet ordre, sans supposer qu'il connaît le processus. Sauter toute question dont la réponse est déjà connue.
 
+Pour les HMI Flow.io existants, présenter deux choix de maîtres : 3,5 pouces (480 × 320, NX4832K035_011) ou 5/7 pouces (800 × 480, maître commun NX8048P050_011). Les modèles NX8048P050_011 et NX8048P070_011 ont deux TFT spécifiques, mais ne constituent pas deux choix de HMI. Une modification du maître commun concerne les deux TFT.
+
 1. **Choix du HMI : « Quel HMI souhaitez-vous modifier ? »** Demander son nom si inconnu. Vérifier son existence. Si absent, proposer correction, création explicite ou annulation. Pour une création, enregistrer modèle et version, sans fabriquer le HMI avant la phase 3.
 
    Pour un HMI existant, sélectionner le fichier maître correspondant au nom demandé dans `nextion/releases/x.x.x/`. Vérifier l’identité et les empreintes des TFT associés ; un HMI modifié dans Nextion Editor reste la source de vérité. Extraire le HMI avec NXWright ou réutiliser son cache vérifié. Préserver le maître et son SHA-256 ; identifier automatiquement modèle, version et résolution.
