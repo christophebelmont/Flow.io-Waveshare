@@ -185,7 +185,7 @@ def component_catalog(source):
 
 def stage_status(stage):
     """Verify local evidence before reporting progress; not a remote attestation."""
-    stage = Path(stage)
+    stage = Path(stage).resolve()
     receipt = json.loads((stage / "fabrication.json").read_text())
     for name, record in receipt["artifacts"].items():
         if digest(stage / name) != record["sha256"]:

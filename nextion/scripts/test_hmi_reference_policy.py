@@ -128,6 +128,10 @@ class AuthorityTests(unittest.TestCase):
                  mock.patch.object(hmi, "run", side_effect=simulate) as invoked:
                 hmi.runtime_stage(stage, scenario)
                 hmi.runtime_stage(stage, scenario)
+                hmi.runtime_stage(stage, None)
+                from hmi_process_support import stage_status
+                from os.path import relpath
+                self.assertEqual(stage_status(relpath(stage))["status"], "FABRICATION_VERIFIED")
                 self.assertEqual(invoked.call_count, 1)
                 review = stage / "review.json"
                 visual = dict(fabrication_sha256=hmi._sha(stage / "fabrication.json"),

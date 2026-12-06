@@ -1197,7 +1197,7 @@ def fabricate(model, *, hmi=None, source=None):
 
 def runtime_evidence(stage):
     """Verify every native capture and its binding to fabrication and scenario."""
-    stage = Path(stage)
+    stage = Path(stage).resolve()
     fabrication = stage / "fabrication.json"
     receipt = json.loads(fabrication.read_text(encoding="utf-8"))
     master = stage / receipt.get("hmi", _asset_name(receipt["model"], "HMI"))
@@ -1235,6 +1235,15 @@ def runtime_stage(stage, scenario):
     """Resume only an intact run in the same fully fingerprinted environment."""
     from hmi_build_cache import cache_hit, record_success
     stage = Path(stage).resolve()
+    directory = stage / "runtime-validation"
+    previous_files = None
+    if directory.exists():
+        try:
+            previous_files = runtime_evidence(stage)
+        except (OSError, ValueError, KeyError):
+            pass
+    if scenario is None and previous_files is not None:
+        scenario = directory / "scenario.json"
     if scenario is None:
         from validate_hmi import generate_runtime_scenario
         registry_path = stage / "component-contracts.json"
@@ -1260,24 +1269,18 @@ def runtime_stage(stage, scenario):
     environment = fabrication_cache_key(nx, receipt_path, stage / "extracted", receipt["model"])
     scenario_sha = _sha(scenario)
     key = hashlib.sha256((environment + scenario_sha).encode()).hexdigest() if environment else None
-    directory = stage / "runtime-validation"
     previous_cases = {}
-    if directory.exists():
-        try:
-            runtime_evidence(stage)
-            previous_cases = {c["name"]: c for c in json.loads(
-                (directory / "scenario.json").read_text())["cases"]}
-        except (OSError, ValueError, KeyError):
-            pass
+    if previous_files is not None:
+        previous_cases = {c["name"]: c for c in json.loads(
+            (directory / "scenario.json").read_text())["cases"]}
     current_cases = {c["name"]: c for c in json.loads(scenario.read_text())["cases"]}
     scenario_delta = dict(added=sorted(current_cases.keys() - previous_cases.keys()),
                           removed=sorted(previous_cases.keys() - current_cases.keys()),
                           modified=sorted(n for n in current_cases.keys() & previous_cases.keys()
                                           if current_cases[n] != previous_cases[n]))
-    if key and directory.exists():
+    if key and previous_files is not None:
         try:
-            files = runtime_evidence(stage)
-            if cache_hit(stage, stage / "runtime-cache.json", key, list(files)):
+            if cache_hit(stage, stage / "runtime-cache.json", key, list(previous_files)):
                 (stage / "runtime-resume.json").write_text(json.dumps(
                     dict(cache_hit=True, scenario_delta=scenario_delta), indent=2) + "\n")
                 print(f"[NEXTION HMI] Simulation vérifiée réutilisée : {directory}")
