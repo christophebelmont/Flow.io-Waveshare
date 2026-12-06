@@ -2,6 +2,12 @@
 
 Procédure unique approuvée le 5 décembre 2026. Le HMI final est l'unique source de vérité technique. La conformité des scripts doit être démontrée par les tests, pas présumée à partir de cette documentation.
 
+## Règles de gouvernance validées par le propriétaire
+
+Un seul processus de fabrication : le HMI désigné par son nom en phase 1 est la référence unique jusqu'à la publication. S'il existe, le modifier ; sinon, proposer sa création. Ne pas introduire de catégorie « HMI personnalisé » ou de circuit parallèle. Conserver le nom et la version retenus en phase 1. Les conventions OTA sont contrôlées à la publication, sans renommer silencieusement le HMI.
+
+L'assistant ne doit introduire aucune nouvelle règle fonctionnelle, catégorie, phase, variante de processus ou décision de conception non explicitement validée par le propriétaire. Présenter toute proposition de changement avant de l'appliquer et attendre son accord explicite. Les corrections techniques qui rétablissent une règle déjà validée ne constituent pas une nouvelle règle. Cette consigne s'applique également aux scripts, aux tests et aux futures interventions de l'assistant.
+
 ## Règle commune aux six phases
 
 Chaque phase consomme les informations, décisions et résultats déjà enregistrés par les phases précédentes. Ne jamais redemander une information connue, ni solliciter une seconde approbation du même objet inchangé, ni répéter un contrôle déjà réalisé sur les mêmes données. Les décisions de création de HMI et de page sont prises une seule fois en phase 1 ; la phase 2 prépare le fond et la phase 3 réalise la création. Les contrôles nouveaux portent uniquement sur les nouveaux résultats, ou sur les données effectivement modifiées. La vérification d'intégrité à une frontière de fabrication ou de publication ne constitue pas une nouvelle approbation utilisateur. En cas de changement, invalider seulement les résultats dépendants.
@@ -22,7 +28,7 @@ Lorsqu'un utilisateur démarre sans contexte, le guider dans cet ordre, sans sup
 
 1. **Choix du HMI : « Quel HMI souhaitez-vous modifier ? »** Demander son nom si inconnu. Vérifier son existence. Si absent, proposer correction, création explicite ou annulation. Pour une création, enregistrer modèle et version, sans fabriquer le HMI avant la phase 3.
 
-   Pour un HMI existant, sélectionner exclusivement le fichier maître de la version courante dans `nextion/releases/x.x.x/`. Vérifier l’identité et les empreintes des TFT associés ; un HMI modifié dans Nextion Editor reste la source de vérité. Extraire le HMI avec NXWright ou réutiliser son cache vérifié. Préserver le maître et son SHA-256 ; identifier automatiquement modèle, version et résolution.
+   Pour un HMI existant, sélectionner le fichier maître correspondant au nom demandé dans `nextion/releases/x.x.x/`. Vérifier l’identité et les empreintes des TFT associés ; un HMI modifié dans Nextion Editor reste la source de vérité. Extraire le HMI avec NXWright ou réutiliser son cache vérifié. Préserver le maître et son SHA-256 ; identifier automatiquement modèle, version et résolution.
 
 2. **Choix de la page : « Quelle page souhaitez-vous modifier ou ajouter ? »** Si le choix n'est pas déjà connu, présenter les noms des pages existantes à partir du HMI extrait et demander le nom de la page à modifier ou le nom de la nouvelle page à ajouter. Vérifier l'existence de la page à modifier. Si absente, proposer correction, création explicite ou annulation. Pour une nouvelle page, vérifier que le nom est disponible et réserver le prochain ID sans modifier les pages existantes ; création effective en phase 3.
 
