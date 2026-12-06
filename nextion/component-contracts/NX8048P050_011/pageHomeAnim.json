@@ -4,7 +4,7 @@
   "page": "pageHomeAnim",
   "components": {
     "animAlertes": {
-      "signature": "f7b2eeec68cbb2fee8b3ab3d533bd0e50d301553d3d736c8d7a37e2c774d56a8",
+      "signature": "3520d70a903e2e43c12b0ec93b3d7962f403d945703ae1564f296bc9a6e76de7",
       "contract": {
         "purpose": "Animation locale ou composant natif conservé : animAlertes",
         "access": "LOCAL",
@@ -137,7 +137,7 @@
       }
     },
     "animFiltration": {
-      "signature": "35be9fab570aa71aaeac23fcb535d9557719088297609c9b29a3057e246fb01c",
+      "signature": "abb1f8d47820f49f6a00631f8681c82c542279e9f096586cdbed22366f4c0a10",
       "contract": {
         "purpose": "filtration bit 0",
         "access": "READ_WRITE",
@@ -262,7 +262,7 @@
       }
     },
     "animMode": {
-      "signature": "22baa533a32a4366e624e4d02b84150f296339f8f2de67f509e68f89020bdbcf",
+      "signature": "702c2376b951ceb147e9fe06705c3a80479e1fae81404f08a55609802930d070",
       "contract": {
         "purpose": "mode bits 3 et 6",
         "access": "READ_WRITE",
@@ -645,7 +645,7 @@
       }
     },
     "animRobot": {
-      "signature": "2583656b2f13268f12bc0d44ad625a90292b4d1a016ad5aedb07bd850e50061a",
+      "signature": "08da8fd99d265c564d78bd71f6595b9e3ee084762f273418c4a742fbe1d503d1",
       "contract": {
         "purpose": "robot bit 9",
         "access": "READ_WRITE",
@@ -895,7 +895,7 @@
       }
     },
     "animValve": {
-      "signature": "da454f76d96ef1721a6af86d361459d6c2c15d8e30e899718e4223178b3fa17b",
+      "signature": "124c70d55e387dc37b3b8b16e97c469bb126377a232c7fb161e47178131a3a75",
       "contract": {
         "purpose": "remplissage bit 12",
         "access": "READ_WRITE",
@@ -1020,7 +1020,7 @@
       }
     },
     "bUpdateBt": {
-      "signature": "a7185b24a96b8983acadeef901d65081400ad519753bed30b8e8011a2f30e6fc",
+      "signature": "37e1159d71dae3f0d77eb0251d93da1dfa9eb3044ac1b958151645b9c9f9e315",
       "contract": {
         "purpose": "Animation locale ou composant natif conservé : bUpdateBt",
         "access": "LOCAL",
@@ -1028,7 +1028,7 @@
       }
     },
     "bUpdateGauge": {
-      "signature": "2ae093c03fbc5bbef9b10fb08eb8f1141f6bbf6aee40f429898fb46005793095",
+      "signature": "3f32131a173dcc876afdd4270873419e9a61d53eaf3cdbe2fa9beb7de4128b85",
       "contract": {
         "purpose": "Animation locale ou composant natif conservé : bUpdateGauge",
         "access": "LOCAL",
@@ -1103,7 +1103,7 @@
       }
     },
     "tAlerts": {
-      "signature": "9a67e35b5c12bc868c22a8691e16828990d655f5224644d0e338ae8e8194e9d2",
+      "signature": "aee645d4e357e409e742e269e4597fe63cfed5ab0e139f63f62e79061553490c",
       "contract": {
         "purpose": "Animation locale ou composant natif conservé : tAlerts",
         "access": "LOCAL",
@@ -1312,7 +1312,7 @@
       }
     },
     "tAnORLevel": {
-      "signature": "4eb5ca6cff59e876186263c75ed32271b83fec02fbac05f307773d380f9d73cf",
+      "signature": "a201f5fdcb7099ebeb30769bf7d2933de04f6590338ada20c15fee1161a92a8b",
       "contract": {
         "purpose": "0 à 100",
         "access": "READ",
@@ -1454,7 +1454,7 @@
       }
     },
     "tAnPHLevel": {
-      "signature": "733d67c2bc9e500524c3552606204039e43d9c5ee8e4a0a94e004b4b90a733e5",
+      "signature": "09ad9e535f4a8fab840ce693d44693aad5bdea45526a8b9f5c9f934bc0e9cbaa",
       "contract": {
         "purpose": "0 à 100",
         "access": "READ",
@@ -1663,7 +1663,7 @@
       }
     },
     "tAnRobot": {
-      "signature": "3bb23c1af3ee3385f98d43c0e914e5daac39eee88a4c804b9c8a46e385313432",
+      "signature": "9b6a5c8aaf6e144ebbb6cd8e802dee419f90cbd6115aacbdb96cac3d2ab403ec",
       "contract": {
         "purpose": "robot bit 9",
         "access": "READ",
@@ -1730,7 +1730,7 @@
       }
     },
     "tAnWaterShadow": {
-      "signature": "bf6c5b5e1786f33639198371dd30002d52b8f4d255a9ad983d636fd024c1d9ba",
+      "signature": "874b2b404bdd0773b55ab00e29a70f01085a2b63f3f23d81338acb1f43bf02c2",
       "contract": {
         "purpose": "Animation locale ou composant natif conservé : tAnWaterShadow",
         "access": "LOCAL",
@@ -1738,7 +1738,7 @@
       }
     },
     "tAnWaterWeight": {
-      "signature": "873892173a4a07b2a81f82720f516666cf599fe93625af0c4adb4fd612206d0c",
+      "signature": "faf222f5f458270579e56dfcedd9fdaf05b810b9362211b76bbf47d872afc85f",
       "contract": {
         "purpose": "Animation locale ou composant natif conservé : tAnWaterWeight",
         "access": "LOCAL",
@@ -1813,7 +1813,7 @@
       }
     },
     "tMode": {
-      "signature": "48245e7d5a49ada728509ebbc976f432a413a8534b9472ed20e7525d2b8b03d6",
+      "signature": "286e345efb17007d58db1568621d6dbe1ddbfba1d479d420c9a81bc4cdae3928",
       "contract": {
         "purpose": "mode bits 3 et 6",
         "access": "READ",
@@ -1880,7 +1880,7 @@
       }
     },
     "tORP": {
-      "signature": "50f2c6dffc74a5971d640e4937cd55a2a19adcf5aba89bcf01b0ff018c22ca82",
+      "signature": "27684389d79a5eb23514c8256ee39553c573807f817d88f196dd078757af6fd0",
       "contract": {
         "purpose": "entier",
         "access": "READ",
@@ -1955,7 +1955,7 @@
       }
     },
     "tWaterTemp": {
-      "signature": "d09b0533be5bd00fecc354476903621a50e3dd1046adaebf0ebe3824217f08b9",
+      "signature": "7e453089f9434aabb96b45efcab1fa7d1e102ca5d64dedb3ff092bf20073feff",
       "contract": {
         "purpose": "1 décimale",
         "access": "READ",
@@ -2089,7 +2089,7 @@
       }
     },
     "tmAnimAct": {
-      "signature": "a085b3e52d28cc848b9099ad75fc8196e8d1f03ed7281b210fd65b52a5ac7c41",
+      "signature": "6cbd85da02a8fa0e0d880ed8a0ce2f3fbebcceb6927537c920cb73bcb07e48c5",
       "contract": {
         "purpose": "Animation locale ou composant natif conservé : tmAnimAct",
         "access": "LOCAL",
@@ -2121,7 +2121,7 @@
       }
     },
     "tpH": {
-      "signature": "f5f4b72ee9d2b9c2f5adf3a1645103e11842cd412f0cd36f96e632e40cf36247",
+      "signature": "1cb6d00c3b0a6c0abb66f8803ef59583a56713f0e7e4012c3b84649ded1cc364",
       "contract": {
         "purpose": "2 décimales",
         "access": "READ",
@@ -2212,7 +2212,7 @@
       }
     },
     "vaAnRobotPrev": {
-      "signature": "971f32f245f1d6390a9559904cde8eda99bb9770bac474a33668cd18b49335f9",
+      "signature": "bd2bcad342d1c585f8caeaeaab2a0df3b54feb79205ba455d1513d3c8ba6066e",
       "contract": {
         "purpose": "Animation locale ou composant natif conservé : vaAnRobotPrev",
         "access": "LOCAL",
@@ -2220,7 +2220,7 @@
       }
     },
     "vaAnimORPPrev": {
-      "signature": "9ce0b2293cba0a4332a3f2fcf59dc456f25bc82ebbd56909b417ecbd02496dc6",
+      "signature": "5b03cdb4fb95985315066ec244321a4b6ecaed5881bfce0454ac0129a62808bd",
       "contract": {
         "purpose": "Animation locale ou composant natif conservé : vaAnimORPPrev",
         "access": "LOCAL",
@@ -2228,7 +2228,7 @@
       }
     },
     "vaAnimPHPrev": {
-      "signature": "258f0221d4ba60f2a610f5414830a3640ae50b79498f6ad6d10247ab6c224cd2",
+      "signature": "90bbb97de1b60cdd3c86dbfcc22e729e3b8b6bd72eaecaaf1dc8f7be2c7b9ace",
       "contract": {
         "purpose": "Animation locale ou composant natif conservé : vaAnimPHPrev",
         "access": "LOCAL",
@@ -2252,16 +2252,16 @@
       }
     },
     "vaOrpPercent": {
-      "signature": "30e503a178efe92c6a1f689081e7fbd8d084fd336034de5dd3d82eeef86f49aa",
+      "signature": "6378573ce8d212c1ea25f79dea9fdca1a99173e1fa6c96d41b13d8c0d4025fe8",
       "contract": {
-        "purpose": "Aiguille native dessinée selon mesure",
+        "purpose": "Aiguille calibrée sur la valeur physique, indépendamment de la normalisation legacy",
         "access": "READ",
         "directions": {
           "read": {
-            "type": "uint16",
-            "unit": "0..280",
-            "conversion": "Normalisé 0..280 à partir de la plage physique Anim 800×480 ; interpolation angulaire par segments sur les repères mesurés puis 101 positions. Absence de mesure détectée par texte envoyé en parallèle.",
-            "validity": "Masque si texte indisponible",
+            "type": "texte",
+            "unit": "mV",
+            "conversion": "Valeur physique publiée (pH 2 décimales / ORP entier) convertie en index 0–100, clamp et interpolation selon graduations mesurées; anciens pourcentages conservés pour compatibilité mais ignorés pour dessin Anim.",
+            "validity": "Valeur indisponible avec marqueur transmis",
             "permissions": "Lecture seule",
             "safety": "Aucun ordre matériel émis",
             "confirmation": "Valeur publiée par Flow.io ou état RSSI local",
@@ -2273,8 +2273,8 @@
                     "path": "src/Modules/HMIModule/HMIModule.cpp",
                     "sha256": "dfbf8b4ce7dc840e01249754ef66ebb10da2d66254bbb549beb703649168a87b",
                     "lines": [
-                      1642,
-                      1688
+                      1598,
+                      1641
                     ]
                   }
                 ]
@@ -2327,16 +2327,16 @@
       }
     },
     "vapHPercent": {
-      "signature": "4932fd20af077358d9244c39cadc8c49e2e30ab1b126663b4c67e6e2227ca652",
+      "signature": "e77311a90abb28eede5c61a82a8b0195851e51cc88888b293330303504772741",
       "contract": {
-        "purpose": "Aiguille native dessinée selon mesure",
+        "purpose": "Aiguille calibrée sur la valeur physique, indépendamment de la normalisation legacy",
         "access": "READ",
         "directions": {
           "read": {
-            "type": "uint16",
-            "unit": "0..280",
-            "conversion": "Normalisé 0..280 à partir de la plage physique Anim 800×480 ; interpolation angulaire par segments sur les repères mesurés puis 101 positions. Absence de mesure détectée par texte envoyé en parallèle.",
-            "validity": "Masque si texte indisponible",
+            "type": "texte",
+            "unit": "pH",
+            "conversion": "Valeur physique publiée (pH 2 décimales / ORP entier) convertie en index 0–100, clamp et interpolation selon graduations mesurées; anciens pourcentages conservés pour compatibilité mais ignorés pour dessin Anim.",
+            "validity": "Valeur indisponible avec marqueur transmis",
             "permissions": "Lecture seule",
             "safety": "Aucun ordre matériel émis",
             "confirmation": "Valeur publiée par Flow.io ou état RSSI local",
@@ -2348,8 +2348,8 @@
                     "path": "src/Modules/HMIModule/HMIModule.cpp",
                     "sha256": "dfbf8b4ce7dc840e01249754ef66ebb10da2d66254bbb549beb703649168a87b",
                     "lines": [
-                      1642,
-                      1688
+                      1598,
+                      1641
                     ]
                   }
                 ]
@@ -2408,153 +2408,161 @@
         "access": "LOCAL",
         "directions": {}
       }
+    },
+    "vaRobotFrmAn": {
+      "signature": "065015635ef5732c06815b04b6d342c67f257a8dbc35f101f439ff4618ef7139",
+      "contract": {
+        "purpose": "Index local indépendant des huit frames historiques robot",
+        "access": "LOCAL",
+        "directions": {}
+      }
     }
   },
   "geometry": {
     "animAlertes": {
-      "signature": "1aa12622d12d63ba2e4c85da4b4ad3182fdabd49f3ff038e2050ad66a13e78b3",
+      "signature": "bc0bc22b49bf3377585719eed43f036616f1ea2eb81834459ad8bc0e5ccdeda8",
       "spec": {
         "kind": "touch",
         "zone": "animAlertes"
       }
     },
     "animEclairage": {
-      "signature": "3897aeff0de40d00d5cf04962976c0c5f35618c6bdee2407c9863959f63f9cbb",
+      "signature": "28afa98beb46820f6d19fcbe102b1fa585651e5f6cbaca2cd5f20b05f52b6624",
       "spec": {
         "kind": "touch",
         "zone": "animEclairage"
       }
     },
     "animFiltration": {
-      "signature": "40719a69b02480492aa088b7221870f7ce5af4aff15339ba374309ce3b9a6b12",
+      "signature": "8d0487f5018616d9ef37439b6c28592acb8b8fac4d92f87a440a4493a08cb6c1",
       "spec": {
         "kind": "touch",
         "zone": "animFiltration"
       }
     },
     "animMode": {
-      "signature": "c552930bca8f24202db97f3a21eb2d2d7d8f452f6b8a7e3aaada9cab9fe4fa14",
+      "signature": "13da1cc2ba4f6189065bc6cbeee2ed2b87714460a00863b4ea0e00957ce19989",
       "spec": {
         "kind": "touch",
         "zone": "animMode"
       }
     },
     "animPACpower": {
-      "signature": "daeeafafd5cdbcb6b95e87f45c33473921c6b3836cc2383a54c7497421dd3372",
+      "signature": "26e56a35cdab9d546066cbc88495d6aa7357615214e3209b6fefc3be26271a6c",
       "spec": {
         "kind": "touch",
         "zone": "animPACpower"
       }
     },
     "animPH": {
-      "signature": "913dc0d7df10018a2ae624b594d3546f1fb0f00df327dda7450e94be7bfbc58f",
+      "signature": "da069cd7875a530272900d97e36c965539e94c549042cc88811546e870bcb038",
       "spec": {
         "kind": "touch",
         "zone": "animPH"
       }
     },
     "animReglages": {
-      "signature": "4b3e55082aa415769de721eeef33bd4781a0db39d46bd78d9563066ae4010be9",
+      "signature": "7b10a5dafff57d3acc0158cc55e670c79a65f5de2ffaec29ebe4fc18a93b67b3",
       "spec": {
         "kind": "touch",
         "zone": "animReglages"
       }
     },
     "animRobot": {
-      "signature": "727d9f9a2791c2a6bb639343d742260923cf0cd4a0568f9e6b8e4f9296b9d603",
+      "signature": "8029cd0d4c10ecf686db356a89e39c383a00a78dc015a94809fd7faf46aab69d",
       "spec": {
         "kind": "touch",
         "zone": "animRobot"
       }
     },
     "animTraitement": {
-      "signature": "ed504805b0b09cb7b78732fe40a805d967bcc2d4ce12c2c0cab2299803b60ef1",
+      "signature": "df0c610eb20a730d43f7b55d836d3fad208c2c83786e898a9042fa22d632e659",
       "spec": {
         "kind": "touch",
         "zone": "animTraitement"
       }
     },
     "animValve": {
-      "signature": "c474f229f20481f4e0cf7eba32200b5ca01321889b484bdb598b1038b71479a2",
+      "signature": "40a829054f657f08bb8991d9ff84ed730f99410c3d917448a225605d2f17924e",
       "spec": {
         "kind": "touch",
         "zone": "animValve"
       }
     },
     "bUpdateBt": {
-      "signature": "167b441042c8395f96a4b9068b29b7c98ee57e952b31e036098e0dd70a32b2c0",
+      "signature": "5add0d71145092c5643244c5d8481d36305705cdf7d4d90959662f3d38d37e2a",
       "spec": {
         "kind": "visual"
       }
     },
     "bUpdateGauge": {
-      "signature": "12b95b41a679adf7ed5988dcd61c580bd1637b1614fdaf00a2bc2ee1c5c36473",
+      "signature": "33ad9e07507adc2bd8be8f6d988ab936909f464a56d0f8472fa97927a8e05dc3",
       "spec": {
         "kind": "visual"
       }
     },
     "tAirTemp": {
-      "signature": "9f69ae8743c1070d3b243698109361afe6073effc1cf2bd2281c6a0d358bdd45",
+      "signature": "dfaaa510e3a5835d296df2c234546a9bbbaea15d8139523547a899a26dedb1ff",
       "spec": {
         "kind": "visual"
       }
     },
     "tAlerts": {
-      "signature": "caf07c5842eed9146907bef91a70ee2a151e793d892348f0f4bee73d27f645af",
+      "signature": "60e32867286ea23b8ee2ef22119a5f9869e1342ae3bf533e332a23a02cc5ab19",
       "spec": {
         "kind": "visual"
       }
     },
     "tAnFlow": {
-      "signature": "958e7d8319e74c733192bc41e8df405d47b5ab9e4c27742040ecc821048dab46",
+      "signature": "8002438dfb33ca02952ce85ba034ccfc48cb8d95751bc3c2a8772392190df257",
       "spec": {
         "kind": "visual"
       }
     },
     "tAnIdx": {
-      "signature": "cc76389b3b54f73daf92c9cd1ef4686d38b71a6b30478030e4adca3aef123fb4",
+      "signature": "c27a0373da2a7409632c6c96c2e37fd3dc4b39983474916da9010613de811fae",
       "spec": {
         "kind": "visual"
       }
     },
     "tAnLight": {
-      "signature": "8654efd53e4774bb502c03ee0da29c045d4a8d03ffa6d97a017bf519f8e2ca7c",
+      "signature": "e2cc544804306f1a99918bcc9e3c1bee3bb3da2e1febc24474de64e894fd334b",
       "spec": {
         "kind": "visual"
       }
     },
     "tAnORLevel": {
-      "signature": "4f4237e1046eb7effaba6d5529a8a839a6293688eebe27861b17277ebcd3ffda",
+      "signature": "65b0d985f30b1fc251a0653adcf84a902ad888e26f27461def987c0c758c68ce",
       "spec": {
         "kind": "visual"
       }
     },
     "tAnORUnit": {
-      "signature": "be6df677130df45bb6316db181de6aa862b82def457a7ac16cdcc3cb45e0990a",
+      "signature": "42bda00e9d91bc69d5f4de254ba2f6dc9b2215a6be9f2f69d8e4bfa6b87888c0",
       "spec": {
         "kind": "visual"
       }
     },
     "tAnPACsp": {
-      "signature": "adccf406139a5f01eb24e3f505a25c2396cec27a40602653d07be1248e682b17",
+      "signature": "d1b075422678da1afc1c4e537fb08988646835ba918a2801446df3919c47ad2b",
       "spec": {
         "kind": "visual"
       }
     },
     "tAnPHLevel": {
-      "signature": "23a4e8c6d6e318ced9ed274613ec690589f9635a67eee618b8e062d842097a41",
+      "signature": "bcc9171a4f9e1e5b0f66080132f8f33d3bc8c63ca62468c17aa4a75e41d3c214",
       "spec": {
         "kind": "visual"
       }
     },
     "tAnPHUnit": {
-      "signature": "15170e59d7619388ad6551683b5fb3c308e712471424d1d0b71218acc47404f8",
+      "signature": "9643eea1faba4469d7e21d267e1e30421bec83f829cc7e7afa90117158144f04",
       "spec": {
         "kind": "visual"
       }
     },
     "tAnPressure": {
-      "signature": "f0de386587868a60c8871568b305af265327ff1b708f180abe63607417ce4806",
+      "signature": "9263d60afc56002ddfd763133eecc135f4413aec1c47ecb07db2a7c1a02ccddb",
       "spec": {
         "kind": "gauge",
         "center": [
@@ -2593,16 +2601,37 @@
         ],
         "samples": [
           {
-            "value": -2.5,
+            "value": 0.0,
             "tip": [
               34,
               255
             ]
           },
           {
-            "value": 0.0,
+            "value": 0.625,
             "tip": [
-              34,
+              47,
+              224
+            ]
+          },
+          {
+            "value": 1.25,
+            "tip": [
+              78,
+              211
+            ]
+          },
+          {
+            "value": 1.875,
+            "tip": [
+              109,
+              224
+            ]
+          },
+          {
+            "value": 2.5,
+            "tip": [
+              122,
               255
             ]
           },
@@ -2614,31 +2643,10 @@
             ]
           },
           {
-            "value": 0.625,
-            "tip": [
-              47,
-              224
-            ]
-          },
-          {
             "value": 1,
             "tip": [
               64,
               213
-            ]
-          },
-          {
-            "value": 1.2,
-            "tip": [
-              75,
-              211
-            ]
-          },
-          {
-            "value": 1.25,
-            "tip": [
-              78,
-              211
             ]
           },
           {
@@ -2649,13 +2657,6 @@
             ]
           },
           {
-            "value": 1.875,
-            "tip": [
-              109,
-              224
-            ]
-          },
-          {
             "value": 2,
             "tip": [
               114,
@@ -2663,9 +2664,16 @@
             ]
           },
           {
-            "value": 2.5,
+            "value": 1.2,
             "tip": [
-              122,
+              75,
+              211
+            ]
+          },
+          {
+            "value": -2.5,
+            "tip": [
+              34,
               255
             ]
           },
@@ -2684,67 +2692,67 @@
       }
     },
     "tAnRPM": {
-      "signature": "3012260984dc7ef5c7aa91bd012018ac6aa9f50240c1606dd76b8c6dc820a99a",
+      "signature": "c4b6d433a81b04100d344ceac4d12fee07da9778da5b6149eecfa18982681fcb",
       "spec": {
         "kind": "visual"
       }
     },
     "tAnRobot": {
-      "signature": "afb09116e6fbc0018a46d1f73539e58662eb92226f43f8fcdf0513f756aff28c",
+      "signature": "885af926c266fa12fdfb138106cc9c5186b4f4fed04a0f939ce66ef8bd25d142",
       "spec": {
         "kind": "visual"
       }
     },
     "tAnWaterShadow": {
-      "signature": "4c36fdc6df82ea5bfcd20ffa11c6a2b3b270e12584801bbb1403c980f2a64267",
+      "signature": "7d2e3b7efc6aa4bf9edad743968b6f6aff536338298c282ba15700efdfdf88cd",
       "spec": {
         "kind": "visual"
       }
     },
     "tAnWaterWeight": {
-      "signature": "f29023789b2e7117911c6effdc45c9633db49fac7d04c369f9b5a38d22cc5082",
+      "signature": "f75c35a166d1bf70779e054e676ee9f62645771848bb6148a2e9d57d2c9bcb53",
       "spec": {
         "kind": "visual"
       }
     },
     "tDate": {
-      "signature": "58252e927160a39edff6f0d426708c4606ac6737299ad254f235715feae8d202",
+      "signature": "7368e103d77d7b3eb2ee5a5434d58d66ffb67c9956fd93e0296537369f171b88",
       "spec": {
         "kind": "visual"
       }
     },
     "tMode": {
-      "signature": "4687aceec3306a1e71bfa28330caf0868d5f1ce0390bc000d75b828aeafd400e",
+      "signature": "4a59699109a9f3eeb8252c845cd0a4113a3a52086a866bb4eea6c2c6bf0f7ae4",
       "spec": {
         "kind": "visual"
       }
     },
     "tORP": {
-      "signature": "37f21193676f3463e97f1e5aa2c3ed43d33129a07c7058677e3657053a9e871e",
+      "signature": "a05b7c1d98327aa1e7c3e41826a1630648a1ab3a379b775a087e3b0630985ff0",
       "spec": {
         "kind": "visual"
       }
     },
     "tTime": {
-      "signature": "cd049772a0d72eb8008194343839154a444b1927188014667e839ecd562582ab",
+      "signature": "baa3ff00acf7c601f445e1a6da8392ab393143e5051f2ff7c9d55ece58ac4fa7",
       "spec": {
         "kind": "visual"
       }
     },
     "tWaterTemp": {
-      "signature": "ec2e449a901b0589e73aac1b95b693f895fb8924bc77600738382257bdbafe91",
+      "signature": "dd358a43ade024e8e065b68aa6cd3e7ca7321406e0db32f13e906f4c258cfd5f",
       "spec": {
         "kind": "visual"
       }
     },
     "tWifiState": {
-      "signature": "e288cbcb9499654e0a97cd4ffe06c5fafd13dc513fabb746d0f91390c8ec9997",
+      "signature": "837adb034dbb88f7ad67e426bdbc9b6e9bcd408bd74f8c3d7602f0953fbc9ab1",
       "spec": {
         "kind": "visual"
       }
     },
     "tmAnimAct": {
-      "signature": "02100612dc0eac38e1f71bb78e58ffd477fce61234ddb8fa4a45d0a37447be2d",
+      "signature": "f1cf61ca609bd1991cb22e29d2502953f54d4414ceed643246eeff2a863e3970",
       "spec": {
         "kind": "nonvisual",
         "reason": "Timer ou variable native sans rectangle",
@@ -2933,7 +2941,7 @@
       }
     },
     "tmAnimDose": {
-      "signature": "5939700177d0fd6dfadc5c58c9d81fe056220a12786c097c25bdcab10ae49cbc",
+      "signature": "6f213291aadb7bad8761c74810e9757731be6930533ed4551b0974b10fc69ba4",
       "spec": {
         "kind": "nonvisual",
         "reason": "Timer ou variable native sans rectangle",
@@ -3174,7 +3182,7 @@
       }
     },
     "tmAnimFan": {
-      "signature": "640d682be823e11998d408e9be6413f17d897361fbd006f29816c6c28029f9b2",
+      "signature": "1537707cfe60857467abccb9dab6e755b49fdde56286d38577efddc5c29bc20f",
       "spec": {
         "kind": "nonvisual",
         "reason": "Timer ou variable native sans rectangle",
@@ -3299,7 +3307,7 @@
       }
     },
     "tmPropeller": {
-      "signature": "44d9b03edebf27fa4bdf70cd0fc4ce337aa534eba1abde8a09196092e5dbfbe6",
+      "signature": "a7794408257776835a31fe8dea243dcee4037bf0e6ade26e185f5ebb833f207a",
       "spec": {
         "kind": "nonvisual",
         "reason": "Timer ou variable native sans rectangle",
@@ -3476,69 +3484,69 @@
       }
     },
     "tpH": {
-      "signature": "aeeb4d8a2e87baeff2facca9c4443b66a827ea2d8db18fe8d4250896fc7eaccd",
+      "signature": "12b9fd196b3dbdf9642bfdd7f1bf61904f2a19db1d508c5fe57d796a72b96400",
       "spec": {
         "kind": "visual"
       }
     },
     "vaActFrameAn": {
-      "signature": "a8c8fd7eeba54e068bb050eed63d4275a2bdcbeae589ed8d089b99ed52894148",
+      "signature": "8869193aacf08d7b5ad2300bdcb020ad0a640a01f3a8542bc3cebf406b94e91c",
       "spec": {
         "kind": "nonvisual",
         "reason": "Timer ou variable native sans rectangle"
       }
     },
     "vaAnAlarmPrev": {
-      "signature": "9ade9f7fad9dc4f29c1d3e3cc8d76ecf3ac796fcd31c1a7e7c64b74f732046c3",
+      "signature": "53e9f5afa36d10758744931adbba68e5e0d6e07a7abdd3bcd61e671a40779e83",
       "spec": {
         "kind": "nonvisual",
         "reason": "Timer ou variable native sans rectangle"
       }
     },
     "vaAnLightPrev": {
-      "signature": "694b6d1c1dbb69a23fe52fe8e45c75d0a535a064f9fb566771a9aa6d2d8ddf5b",
+      "signature": "439dd53e16d7c3f60cf1875d1b2d932fd577264eaad2f77b01d5774ad529385a",
       "spec": {
         "kind": "nonvisual",
         "reason": "Timer ou variable native sans rectangle"
       }
     },
     "vaAnRobotPrev": {
-      "signature": "d0d1c86be5948a786f14551a4f337744af5b92518ce9dd2774b20dc5ce3e8340",
+      "signature": "0faf3209a5bbbdb2e9cb8154639f1afac8c73058ac55c03797b7eb6a5f2dbb57",
       "spec": {
         "kind": "nonvisual",
         "reason": "Timer ou variable native sans rectangle"
       }
     },
     "vaAnimORPPrev": {
-      "signature": "426551b4aa200cd75655c29681fbf60d689aaece47b4e059dcd2d4865998a3d5",
+      "signature": "c769ff934f24eace394b8ad585258d51d1c4fdf5bfcf4f8d2d19575d0b73a872",
       "spec": {
         "kind": "nonvisual",
         "reason": "Timer ou variable native sans rectangle"
       }
     },
     "vaAnimPHPrev": {
-      "signature": "af85b804695822b27b9fd413ee59835f05b6fe4965f2a1351bd2b67fd934608d",
+      "signature": "b540f220407c75c6c2451a49c03f3eeb2a47fb357599677e6e292bae486db814",
       "spec": {
         "kind": "nonvisual",
         "reason": "Timer ou variable native sans rectangle"
       }
     },
     "vaDoseFrmAn": {
-      "signature": "66b16b645a58a85ce221543b12a63186c94ac89ab2ac688e89707f00ab5c12cd",
+      "signature": "b453962c9a2ed39d932686284a019c5eebae9d311f960aa5def00871d8a3ff5e",
       "spec": {
         "kind": "nonvisual",
         "reason": "Timer ou variable native sans rectangle"
       }
     },
     "vaFanFrmAn": {
-      "signature": "500a9c2a2235c1a78bfe94d0423118b8a4489ed4da2514c989093505eda08506",
+      "signature": "12d758bb1b5627dc175d8f2ec1558bce1292639a02acefc6e226254812c97133",
       "spec": {
         "kind": "nonvisual",
         "reason": "Timer ou variable native sans rectangle"
       }
     },
     "vaOrpPercent": {
-      "signature": "524da7b8b7d4a732db6c052b48d8484101b78a8808ebc37edc4d68cf6297994b",
+      "signature": "9ecccbd4e60764f8a1945f88543d428bd361b612d70258fed7d6ce45e8868ac9",
       "spec": {
         "kind": "gauge",
         "center": [
@@ -3570,13 +3578,6 @@
         ],
         "thresholds": [],
         "samples": [
-          {
-            "value": 400,
-            "tip": [
-              560,
-              120
-            ]
-          },
           {
             "value": 600.0,
             "tip": [
@@ -3613,6 +3614,13 @@
             ]
           },
           {
+            "value": 400,
+            "tip": [
+              560,
+              120
+            ]
+          },
+          {
             "value": 1000,
             "tip": [
               670,
@@ -3627,14 +3635,14 @@
       }
     },
     "vaValvePrev": {
-      "signature": "64ddd8dca4c378547a18a6b13e174131ecc24d487a63d43054c4a062d1a5e132",
+      "signature": "73d52c371e275bc3c7ca5ff039ec94813fda7f7e21013d6a34bd0b7f09dcf05e",
       "spec": {
         "kind": "nonvisual",
         "reason": "Timer ou variable native sans rectangle"
       }
     },
     "vapHPercent": {
-      "signature": "f17999282f24648081aba131879b6be02e2730cb1f4263ec188721bdea498532",
+      "signature": "ee3ee0ca417bcf1e9b4bb5fdeae2552438f570dadd28483e2a1bbfde6addce3f",
       "spec": {
         "kind": "gauge",
         "center": [
@@ -3670,13 +3678,6 @@
         ],
         "samples": [
           {
-            "value": 4.5,
-            "tip": [
-              134,
-              120
-            ]
-          },
-          {
             "value": 6.5,
             "tip": [
               134,
@@ -3698,13 +3699,6 @@
             ]
           },
           {
-            "value": 7.6,
-            "tip": [
-              198,
-              66
-            ]
-          },
-          {
             "value": 8.0,
             "tip": [
               229,
@@ -3715,6 +3709,20 @@
             "value": 8.5,
             "tip": [
               244,
+              120
+            ]
+          },
+          {
+            "value": 7.6,
+            "tip": [
+              198,
+              66
+            ]
+          },
+          {
+            "value": 4.5,
+            "tip": [
+              134,
               120
             ]
           },
@@ -3733,17 +3741,24 @@
       }
     },
     "vaPrFrac": {
-      "signature": "6d97260933640c1f4dcc55fb2345336de527b4c19772eefd57e444617d179c98",
+      "signature": "41338807885abe870227c4cc07f98e2b118f544665eecdb363466bdb0ebecec3",
       "spec": {
         "kind": "nonvisual",
         "reason": "Variable locale de calcul sans rectangle visible"
       }
     },
     "vaPrInt": {
-      "signature": "76af2237b304e988e8dbde7248269da9a47c114fcf7c36012849bd88f8f683bb",
+      "signature": "2ceb8243f4e53802fa3d1ad4886b8259689849e95b3c4cb0bd07813dd1a2a1b3",
       "spec": {
         "kind": "nonvisual",
         "reason": "Variable locale de calcul sans rectangle visible"
+      }
+    },
+    "vaRobotFrmAn": {
+      "signature": "90732884a50bb72dd454a5523c999deb9b5a456d5d7c1e2ddedc6e90926d006e",
+      "spec": {
+        "kind": "nonvisual",
+        "reason": "Index local robot indépendant"
       }
     }
   }

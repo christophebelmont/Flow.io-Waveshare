@@ -1,0 +1,10 @@
+{
+  "model": "NX8048P050_011",
+  "pages": [
+    {
+      "page": "pageHomeAnim",
+      "name": "NX8048P050_011-pageHomeAnim.png",
+      "sha256": "221d2e2c71b2342f1e89aca7755ba00eb34a992a4c25c74252bfd44fd61516a0"
+    }
+  ]
+}

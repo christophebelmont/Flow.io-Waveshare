@@ -951,9 +951,19 @@ def fabricate(model, *, hmi=None, source=None):
     if model == SMALL:
         _compile_small(nx, recovered, stage / _asset_name(model, "tft"), runner=invoke)
     else:
+        from nextion_tft_selection import active_candidate_sources
+        firmware_sources = active_candidate_sources(ROOT, VERSION)
+        if not firmware_sources:
+            firmware_sources = {target: legacy.RELEASE / _asset_name(target, "tft")
+                                for target in (BIG, ALL_TFT[2])}
+            for target, path in firmware_sources.items():
+                large.validate_tft(path, target)
+        # Reuse firmware from already validated TFTs. NXWright verifies its
+        # pinned version and hashes independently; no network download.
         large.build(argparse.Namespace(migrate_6=False, source=recovered,
                     legacy_hmi=None, version=VERSION, ignore_editor_sync=True,
-                    nxwright=nx, download=True), destination=stage, build_hmi=False, runner=invoke)
+                    nxwright=nx, download=False), destination=stage, build_hmi=False,
+                    runner=invoke, firmware_sources=firmware_sources)
     artifacts = [candidate, *sorted(stage.glob("*.tft")), *sorted((stage / "previews").glob("*.png"))]
     report = {"status": "GRAPHIC_APPROVAL_REQUIRED", "model": model,
               "page": origin["page"], "wallpaper_sha256": receipt["wallpaper_sha256"],

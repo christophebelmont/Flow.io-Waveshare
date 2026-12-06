@@ -1,0 +1,10 @@
+{
+  "mode": "dual-home-test-only",
+  "version": "7.0.0",
+  "hmi_sha256": "0789bc6c7bf7283810fac7a27529ce3bc234de0beee484d4ca8d13d80d02bff1",
+  "hmi_archive": "FlowIO_Nextion_NX8048P050_011-7.0.0.HMI.zip",
+  "sha256": {
+    "NX8048P050_011": "ac8501d35c6cb4d99538b29b9dfa44f15b9e4147756441b4a4ee2b7ac05a8510",
+    "NX8048P070_011": "be91780888fb6a3c5439cd4f8857bc2558482e3905a7879cba2d332c07f0a5d2"
+  }
+}

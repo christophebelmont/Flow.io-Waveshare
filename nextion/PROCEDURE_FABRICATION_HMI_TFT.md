@@ -104,7 +104,7 @@ La fabrication conserve un journal détaillé et ne remonte que les étapes et a
 Deux HMI maîtres, trois modèles :
 - NX4832K035_011 : 3,5 pouces, 480 × 320.
 - NX8048P050_011 : HMI commun 5 et 7 pouces, 800 × 480.
-- Compiler indépendamment les TFT NX8048P050_011 et NX8048P070_011 depuis ce même HMI commun.
+- Compiler indépendamment les TFT NX8048P050_011 et NX8048P070_011 depuis ce même HMI commun. En phase 4, réutiliser hors ligne le firmware compilateur 1.68.2 des TFT actifs vérifiés par SHA-256 (ou ceux de la release si aucun candidat actif) via `--firmware`. NXWright vérifie indépendamment version et empreintes internes ; aucune connexion de téléchargement n’est nécessaire. Un firmware local absent ou non compatible bloque la compilation, sans téléchargement silencieux.
 
 Réutiliser les TFT de phase 4 liés au HMI approuvé et vérifier leur intégrité ; recompiler uniquement les modèles affectés si les entrées ont changé. Ne jamais renommer un TFT pour un autre modèle. Réutiliser les caches vérifiés par HMI, modèle, compilateur et configuration. Contrôler réussite, identifiant matériel interne, taille exacte, limites matérielles, SHA-256 et compatibilité OTA Flow.io (offre, stockage, transfert, UART, intégrité). Bloquer toute incompatibilité. Rapporter séparément validation logicielle et OTA matériel effectivement testé ; ne jamais prétendre avoir testé le matériel sans preuve.
 

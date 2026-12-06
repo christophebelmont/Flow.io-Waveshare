@@ -110,8 +110,10 @@ def screen_of(source: Path) -> str:
 
 
 def build(args: argparse.Namespace, *, destination: Path | None = None,
-          build_hmi: bool = True, runner=None) -> None:
+          build_hmi: bool = True, runner=None, firmware_sources: dict[str, Path] | None = None) -> None:
     invoke = runner or run
+    if firmware_sources is not None and (args.download or set(firmware_sources) != set(MODELS)):
+        raise ValueError("Explicit local firmware requires both model-specific TFTs and no download")
     if args.migrate_6 and (args.source is not None or args.legacy_hmi is not None):
         raise ValueError("--migrate-6 cannot be combined with --source/--legacy-hmi")
     if args.migrate_6 and args.version != "7.0.0":
@@ -185,7 +187,9 @@ def build(args: argparse.Namespace, *, destination: Path | None = None,
                 raise ValueError(f"nxwright Python missing: {nxpython}")
             command = [nxpython, ROOT / "nextion/scripts/nxwright_p_gauge_compat.py",
                        "compile", copy, staged_tft]
-            if args.download:
+            if firmware_sources is not None:
+                command.extend(("--firmware", firmware_sources[model]))
+            elif args.download:
                 command.append("--download")
             invoke(*command)
             invoke(nxwright, "tft-read", staged_tft)  # checks internal integrity
