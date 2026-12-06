@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check UART + UDP Nextion menu behavior and wire contract."""
 from pathlib import Path
+import configparser
 import re
 ROOT = Path(__file__).resolve().parents[2]
 def src(p): return (ROOT / p).read_text(encoding="utf-8")
@@ -10,7 +11,8 @@ protocol = src("../shared/hmi/HmiWireTypes.h")
 protocol_api = src("../shared/hmi/HmiUdpProtocol.h")
 assert '#include "HmiWireTypes.h"' in protocol_api
 models = src("src/Modules/HMIModule/ConfigMenuModel.h")
-config = src("../platformio.ini")
+config = configparser.ConfigParser(interpolation=None)
+config.read(ROOT.parent / "platformio.ini", encoding="utf-8")
 assert 'strcmp(displayVersion_, "7.0.0") == 0' in driver
 assert "identityDetected_" in driver
 assert "parseNextionConnectResponse(response, detected)" in driver
@@ -26,7 +28,10 @@ for button in ("bBack", "bValid"):
     assert f'tsw {button},' not in driver, button
 for button in ("bHome", "bPrev", "bNext"):
     assert f'tsw {button},%u' in driver, button
-assert "TFT_FIRMW=" in config and "6.0.0" in config
+for environment in ("Flowio-waveshare-esp32-s3", "NextionRemoteDisplay"):
+    flags = config[f"env:{environment}"]["build_flags"]
+    assert "-D TFT_FIRMW=${common.nextion_firmware_version}" in flags
+assert config["common"]["nextion_firmware_version"].strip("\'\"") == "7.0.0"
 assert "const bool restoreContext = contextRef != 0U" in driver
 assert "out.type = HmiEventType::ConfigEnter;" in driver
 assert "out.contextRef = contextRef;" in driver
