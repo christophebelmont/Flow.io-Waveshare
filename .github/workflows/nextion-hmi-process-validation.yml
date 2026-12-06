@@ -6,6 +6,9 @@ on:
       - feature/nextion-anim-skin-20261202
     paths:
       - "nextion/scripts/hmi_reference.py"
+      - "nextion/scripts/hmi_process_support.py"
+      - "nextion/scripts/hmi_geometry.py"
+      - "nextion/scripts/nextion_git_publish.py"
       - "nextion/scripts/audit_anim_extraction.py"
       - "nextion/scripts/extract_hmi_cached.py"
       - "nextion/scripts/hmi_build_cache.py"
@@ -77,7 +80,8 @@ jobs:
               dest = root / model
               source = dest / "second"
               pages = tomllib.loads((source / "app.toml").read_text())["pages"]
-              page = "pageHomeAnim" if "pageHomeAnim" in pages else "testNewPage"
+              page = "testNewPage"
+              assert page not in pages, "Reserved CI test page already exists"
               from audit_anim_extraction import inventory
               from unittest.mock import patch
               with patch("builtins.input", side_effect=["n"] if page not in pages else AssertionError("Unexpected question")):
@@ -89,15 +93,15 @@ jobs:
                   page_index=len(pages) if create else pages.index(selected))))
               report["source_files"] = hmi.source_fingerprints(source)
               (dest / "inventory.json").write_text(json.dumps(report))
-              candidate = dest / "test-only.png"
-              Image.new("RGB", size, "navy").save(candidate)
+              test_wallpaper = dest / "test-only.png"
+              Image.new("RGB", size, "navy").save(test_wallpaper)
               import hashlib
-              digest = hashlib.sha256(candidate.read_bytes()).hexdigest()
+              digest = hashlib.sha256(test_wallpaper.read_bytes()).hexdigest()
               with patch.object(hmi, "EDIT_ROOT", root), patch("builtins.input", side_effect=AssertionError("Phase 2 repeated a known question")):
                   shutil.copytree(source, dest / "source")
-                  hmi.prepare_wallpaper(model, png=candidate, approved_sha=digest)
+                  hmi.prepare_wallpaper(model, png=test_wallpaper, approved_sha=digest)
                   png, lock = read_wallpaper_lock(dest / "wallpaper.json")
-                  assert png.read_bytes() == candidate.read_bytes()
+                  assert png.read_bytes() == test_wallpaper.read_bytes()
                   # Continue once from the existing simulated approval, no new
                   # approval or test vector. NXWright checks the new source.
                   design = hmi.prepare_design(model, nx=shutil.which("nxwright"))
@@ -115,7 +119,7 @@ jobs:
                   hmi.review_links(model, review_path, geometry=True)
                   with patch.object(hmi, "python_in_venv", return_value=Path(sys.executable)):
                       stage = hmi.fabricate(model)
-                  print("Phase 4 fabrication:", (stage / "fabrication.json").read_text())
+                  print("Phase 4 fabrication:", stage.name)
                   # Simulate owner approval of this test-only HMI, never production.
                   hmi.verify_tft(stage, hmi._sha(stage / hmi._asset_name(model, "HMI")))
                   stages.append(stage)
