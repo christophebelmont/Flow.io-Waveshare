@@ -521,17 +521,21 @@ def _update_manifest(*, destination=None, nextion_only=False, publish_full=False
     if (previous.get("schema") == "flowio.firmware-manifest.v2"
             and previous.get("artifacts") == artifacts
             and previous.get("generated_at") and previous.get("release")):
-        print("[export_binaries] manifest unchanged")
-        if manifest_path == live_manifest:
-            _mirror_live_manifest(manifest_path)
-        return
-
-    manifest = {
-        "schema": "flowio.firmware-manifest.v2",
-        "generated_at": now_iso,
-        "release": now.strftime("%Y.%m.%d"),
-        "artifacts": artifacts,
-    }
+        if manifest_path.is_file():
+            print("[export_binaries] manifest unchanged")
+            if manifest_path == live_manifest:
+                _mirror_live_manifest(manifest_path)
+            return
+        # A fresh clone only has the publication snapshot. Materialize the
+        # local catalogue while preserving its validated metadata and dates.
+        manifest = previous
+    else:
+        manifest = {
+            "schema": "flowio.firmware-manifest.v2",
+            "generated_at": now_iso,
+            "release": now.strftime("%Y.%m.%d"),
+            "artifacts": artifacts,
+        }
 
     temporary = manifest_path.with_name("manifest.json.tmp")
     try:

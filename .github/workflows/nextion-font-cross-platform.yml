@@ -12,6 +12,8 @@ on:
       - 'nextion/releases/**'
       - 'scripts/verify_nextion_os_parity.py'
       - 'scripts/tests/test_nextion_os_parity.py'
+      - 'scripts/export_binaries.py'
+      - 'scripts/tests/test_manifest_stability.py'
       - '.github/workflows/nextion-font-cross-platform.yml'
   pull_request:
     paths:
@@ -34,7 +36,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 65
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
@@ -70,7 +72,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
