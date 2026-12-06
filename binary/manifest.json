@@ -1,7 +1,7 @@
 {
   "schema": "flowio.firmware-manifest.v2",
-  "generated_at": "2026-12-03T23:53:00+00:00",
-  "release": "2026.12.03",
+  "generated_at": "2026-12-05T22:45:10+00:00",
+  "release": "2026.12.05",
   "artifacts": {
     "nextion": [
       {
@@ -47,13 +47,13 @@
         "title": "FlowIO_Nextion_NX8048P050_011",
         "label": "FlowIO_Nextion_NX8048P050_011",
         "version": "7.0.0",
-        "build_date": "2026-12-03T23:39:16+00:00",
+        "build_date": "2026-12-04T16:53:25+01:00",
         "target": "nextion",
         "path": "FlowIO_Nextion_NX8048P050_011-7.0.0.tft",
         "kind": "nextion-tft",
         "route": "/fwupdate/nextion",
-        "size": 2008624,
-        "sha256": "b3dce95b001fde9a616e9f13584f0caf8e19425233e3c6ecca865e5844ed814e",
+        "size": 2008676,
+        "sha256": "98955833e741c43508fba610a412b2ee4d5cef840ba301b5ef61d2b67be79f8a",
         "display_compatibility": "NX8048P050_011"
       },
       {
@@ -73,13 +73,13 @@
         "title": "FlowIO_Nextion_NX8048P070_011",
         "label": "FlowIO_Nextion_NX8048P070_011",
         "version": "7.0.0",
-        "build_date": "2026-12-03T23:39:16+00:00",
+        "build_date": "2026-12-04T16:53:25+01:00",
         "target": "nextion",
         "path": "FlowIO_Nextion_NX8048P070_011-7.0.0.tft",
         "kind": "nextion-tft",
         "route": "/fwupdate/nextion",
-        "size": 2008624,
-        "sha256": "cb81b59326f8623c876b4a1ec5c49b7ea17a31a03e689bc85050698ce82d5f06",
+        "size": 2008676,
+        "sha256": "993fbf5e0c3b9ed8983a69a2bf581718e044a150b1319840970cec185723a819",
         "display_compatibility": "NX8048P070_011"
       }
     ],
@@ -114,13 +114,13 @@
         "title": "flowios3",
         "label": "flowios3",
         "version": "2026.11.1",
-        "build_date": "2026-12-03T23:53:00+00:00",
+        "build_date": "2026-12-05T22:45:10+00:00",
         "target": "flowios3",
         "path": "flowios3-2026.11.1.bin",
         "kind": "esp32-firmware",
         "route": "/fwupdate/waveshare",
-        "size": 2914128,
-        "sha256": "73d5db2ba615c58d818cd7f1d548f0773d64345f2212ab564a46954f87d28fce"
+        "size": 3204656,
+        "sha256": "88d1774c5f9050b81525157e7d5e4ec16195b140c4f0677764a93f4fce2976e5"
       },
       {
         "title": "flowios3",
