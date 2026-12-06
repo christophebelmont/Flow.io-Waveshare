@@ -46,7 +46,7 @@ These candidates have not been promoted to releases, OTA or GitHub Actions.
 
 **DEV is the test branch.** The same compiled HMI and BOTH independently built model-specific TFTs are published in `nextion/releases/7.0.0/` and exported to local `binary/manifest.json`, like the 3.5-inch model. This does **not** certify either physical panel. Christophe will test the 5-inch later.
 
-The source was extracted from the archived common 6.0.0 HMI unchanged. The project has one editable source/, one 5-inch TFT and one 7-inch TFT under `candidate/` for traceability, and under `releases/7.0.0/` for DEV testing.
+The source was extracted from the archived common 6.0.0 HMI unchanged. The project has one editable source/, one 5-inch TFT and one 7-inch TFT under `releases/7.0.0/` for DEV testing.
 
 All nine preview images under previews/ are actual nxwright headless simulations at 800x480 and were pixel-identical to 6.0.0. The complete set of 10 Nextion .nx program/event files was byte-identical to 6.0.0. TFT checksum, resolution and hardware model checks passed in GitHub Actions.
 

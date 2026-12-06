@@ -17,7 +17,6 @@ on:
       - "src/Modules/Network/WebInterfaceModule/WebInterfaceServer.cpp"
       - "data/webinterface/app.js"
       - "scripts/tests/test_hmi_web_sondes_nextion_token.py"
-      - "nextion/scripts/build_dual_home_candidate.py"
       - "nextion/scripts/nextion_tft_selection.py"
       - "nextion/scripts/refresh_nextion_manifest.py"
       - "scripts/export_binaries.py"
