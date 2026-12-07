@@ -40,6 +40,9 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v6
+      - name: Audit tracked binary path references
+        run: |
+          git grep -n -I -i -E '(/binary|binary/|["\x27]binary["\x27])' -- . || test "$?" -eq 1
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
