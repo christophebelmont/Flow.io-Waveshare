@@ -6870,7 +6870,12 @@ void WebInterfaceModule::startServer_()
             return;
         }
         String host = String(cfg["update_host"] | "");
-        String path = String(cfg["update_path"] | "/binary");
+        if (!cfg["update_path"].is<const char*>()) {
+            request->send(503, "application/json",
+                          "{\"ok\":false,\"error\":\"release_config_invalid\"}");
+            return;
+        }
+        String path = String(cfg["update_path"].as<const char*>());
         host.trim();
         path.trim();
         if (!host.startsWith("http://")) host = "http://" + host;
@@ -7034,7 +7039,12 @@ void WebInterfaceModule::startServer_()
             return;
         }
         String host = String(cfg["update_host"] | "");
-        String path = String(cfg["update_path"] | "/binary");
+        if (!cfg["update_path"].is<const char*>()) {
+            request->send(503, "application/json",
+                          "{\"ok\":false,\"error\":\"release_config_invalid\"}");
+            return;
+        }
+        String path = String(cfg["update_path"].as<const char*>());
         host.trim();
         path.trim();
         if (!host.startsWith("http://")) host = "http://" + host;

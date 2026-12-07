@@ -73,6 +73,9 @@ int main() {
         server = (ROOT / "src/Modules/Network/WebInterfaceModule/"
                   "WebInterfaceServer.cpp").read_text(encoding="utf-8")
         self.assertNotIn('path != "/binary"', server)
+        self.assertNotIn('cfg["update_path"] | "/binary"', server)
+        self.assertEqual(server.count('!cfg["update_path"].is<const char*>()'), 2)
+        self.assertEqual(server.count('String path = String(cfg["update_path"].as<const char*>());'), 2)
         self.assertEqual(server.count('!privateLan || !portValid || !pathValid'), 2)
         self.assertEqual(server.count('host + (path == "/" ? String("") : path) + "/" + filename'), 2)
         self.assertNotIn('source.pathname !== "/binary/"', self.frame)
