@@ -33,4 +33,18 @@ bool waitReady(Serial& serial, uint32_t timeoutMs = ReadyTimeoutMs) {
     }
     return false;
 }
+
+// A partial input chunk is allowed, but an ACK is required at every
+// 4096-byte boundary and after the final partial block.
+inline constexpr size_t PacketSize = 4096U;
+inline constexpr uint32_t PacketAckTimeoutMs = 5000U;
+template <typename Serial>
+bool writeChunk(Serial& serial, const uint8_t* data, size_t size) {
+    return serial.write(data, size) == size;
+}
+template <typename Serial>
+bool acknowledgePacket(Serial& serial) {
+    serial.flush();
+    return waitByte(serial, 0x05, PacketAckTimeoutMs);
+}
 }
