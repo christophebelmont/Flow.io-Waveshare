@@ -1,0 +1,35 @@
+name: Nextion shared driver — targeted checks
+on:
+  workflow_dispatch:
+  push:
+    branches: [dev]
+    paths:
+      - 'shared/hmi/**'
+      - 'src/Modules/HMIModule/Drivers/**'
+      - 'NextionRemoteDisplay/src/Modules/HMIModule/Drivers/**'
+      - 'src/Modules/Network/FirmwareUpdateModule/**'
+      - '.github/workflows/nextion-shared-driver-check.yml'
+permissions:
+  contents: read
+jobs:
+  targeted:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Install PlatformIO
+        run: python -m pip install 'pioarduino==6.2.0'
+      - name: Compile Flow.io
+        run: pio run -e Flowio-waveshare-esp32-s3
+      - name: Compile RemoteDisplay
+        run: pio run -e NextionRemoteDisplay
+      - name: Shared driver regression checks
+        run: |
+          python scripts/tests/test_shared_hmi_contract.py
+          python scripts/tests/test_nextion_home_skin_shared.py
+          python scripts/tests/test_esp32_ota_nextion_overlay.py
+          python NextionRemoteDisplay/scripts/tests/test_nextion_identity_sleep_cache.py
+          python NextionRemoteDisplay/scripts/tests/test_nextion_udp_menu_compat.py
