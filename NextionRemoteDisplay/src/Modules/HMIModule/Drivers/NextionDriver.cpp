@@ -148,6 +148,7 @@ bool NextionDriver::begin()
     started_ = true;
     pageReady_ = false;
     versionDetected_ = false;
+    presentation_.reset();
     communicationDetected_ = false;
     identityDetected_ = false;
     displayIdentity_ = HmiDisplayIdentity{};
@@ -384,6 +385,7 @@ bool NextionDriver::uploadFirmware(size_t imageSize, HmiFirmwareReadCallback rea
     cfg_.serial->updateBaudRate(cfg_.baud);
     delete[] packet;
     versionDetected_ = false;
+    presentation_.reset();
     displayVersion_[0] = '\0';
     identityDetected_ = false;
     displayIdentity_ = HmiDisplayIdentity{};
@@ -439,52 +441,10 @@ bool NextionDriver::sendInt_(const char* objectName, int32_t value)
     return sendCmdFmt_("%s.val=%ld", objectName, (long)value);
 }
 
-void NextionDriver::sanitizeText_(char* out, size_t outLen, const char* in) const
+bool NextionDriver::sendText_(const char* objectName, const char* value, bool latin)
 {
-    if (!out || outLen == 0) return;
-    if (!in) in = "";
-
-    size_t pos = 0;
-    for (size_t i = 0; in[i] != '\0' && pos + 1 < outLen; ++i) {
-        const unsigned char uc = (unsigned char)in[i];
-        if (uc < 32U) continue;
-        const char c = (char)uc;
-        if (c == '"' || c == '\\') {
-            if (pos + 2 >= outLen) break;
-            out[pos++] = '\\';
-            out[pos++] = c;
-            continue;
-        }
-        out[pos++] = c;
-    }
-    out[pos] = '\0';
-}
-
-bool NextionDriver::sendText_(const char* objectName, const char* value)
-{
-    if (!objectName || objectName[0] == '\0') return false;
-    char safe[96]{};
     char cmd[TxBufSize]{};
-    sanitizeText_(safe, sizeof(safe), value);
-
-    const size_t nameLen = strlen(objectName);
-    const size_t safeLen = strlen(safe);
-    if (nameLen + safeLen + 8U >= sizeof(cmd)) return false;
-
-    size_t pos = 0U;
-    memcpy(cmd + pos, objectName, nameLen);
-    pos += nameLen;
-    cmd[pos++] = '.';
-    cmd[pos++] = 't';
-    cmd[pos++] = 'x';
-    cmd[pos++] = 't';
-    cmd[pos++] = '=';
-    cmd[pos++] = '"';
-    memcpy(cmd + pos, safe, safeLen);
-    pos += safeLen;
-    cmd[pos++] = '"';
-    cmd[pos] = '\0';
-    return sendCmd_(cmd);
+    return NextionTextEncoding::command(cmd, sizeof(cmd), objectName, value, latin) && sendCmd_(cmd);
 }
 
 const char* NextionDriver::homeTextObjectName_(HmiHomeTextField field) const
@@ -538,7 +498,8 @@ bool NextionDriver::publishHomeText(HmiHomeTextField field, const char* text)
 {
     if (!started_) return false;
     if (sleeping_) return false;
-    return sendText_(homeTextObjectName_(field), text);
+    return sendText_(homeTextObjectName_(field), text,
+        NextionTextEncoding::legacyLatinMonth(field, homeNavigation_.selectedAnim(), presentation_.utf8Fonts()));
 }
 
 bool NextionDriver::publishHomeGaugePercent(HmiHomeGaugeField field, uint16_t percent)
@@ -835,8 +796,16 @@ bool NextionDriver::detectDisplayIdentity(uint16_t timeoutMs, bool force)
         return false;
     }
 
+    const bool refreshPresentation = !identityDetected_ ||
+        strcmp(displayIdentity_.compatibility, detected.compatibility) != 0;
     displayIdentity_ = detected;
     identityDetected_ = true;
+    if (refreshPresentation && versionDetected_) {
+        presentation_.probe(displayVersion_, displayIdentity_.compatibility,
+            [this](const char* expr, uint32_t& value, uint16_t timeout) {
+                return readNumber_(expr, value, timeout);
+            });
+    }
     return true;
 }
 
@@ -849,9 +818,16 @@ bool NextionDriver::detectDisplayVersion(uint16_t timeoutMs, bool force)
     if (!readText_(NextionObject::DisplayVersionExpr, detected, sizeof(detected), effectiveTimeout)) return false;
     if (!isVersionTextValid_(detected)) return false;
 
+    const bool refreshPresentation = !versionDetected_ || strcmp(displayVersion_, detected) != 0;
     strncpy(displayVersion_, detected, sizeof(displayVersion_) - 1U);
     displayVersion_[sizeof(displayVersion_) - 1U] = '\0';
     versionDetected_ = true;
+    if (refreshPresentation && identityDetected_) {
+        presentation_.probe(displayVersion_, displayIdentity_.compatibility,
+            [this](const char* expr, uint32_t& value, uint16_t timeout) {
+                return readNumber_(expr, value, timeout);
+            });
+    }
     communicationDetected_ = true;
     return true;
 }
@@ -1021,19 +997,13 @@ void NextionDriver::noteConfigPageNavigation_()
 
 void NextionDriver::updateConfigPagination_(const ConfigMenuView& view)
 {
-    (void)sendCmdFmt_("nPage.val=%u", (unsigned)(view.pageIndex + 1U));
-    (void)sendCmdFmt_("nPages.val=%u", (unsigned)view.pageCount);
-    // Apply visibility after page variables, which may trigger HMI scripts.
-    const bool canPrev = view.pageIndex > 0U;
-    const bool canNext = view.pageIndex + 1U < view.pageCount;
-    // 7.0.0 has captioned 3D buttons: keep each image visible and disable
-    // only its touch region. Older 6.0.0 Nextion screens retain old behavior.
-    const bool threeDMenu = isFullRowMenuLayout_();
+    const bool native = isConfigPage() && !isAlarmPage() && presentation_.nativePagination();
     configVisibilityKnownMask_ &= ~((1UL << 3U) | (1UL << 4U));
-    (void)setConfigVisibility_(3U, "bPrev", threeDMenu || canPrev);
-    (void)sendCmdFmt_("tsw bPrev,%u", canPrev ? 1U : 0U);
-    (void)setConfigVisibility_(4U, "bNext", threeDMenu || canNext);
-    (void)sendCmdFmt_("tsw bNext,%u", canNext ? 1U : 0U);
+    NextionConfigPresentation::update(view.pageIndex, view.pageCount, native, isFullRowMenuLayout_(),
+        [this](const char* name, unsigned value) { (void)sendCmdFmt_("%s.val=%u", name, value); },
+        [this](const char* name, bool shown) { (void)sendCmdFmt_("vis %s,%u", name, shown ? 1U : 0U); },
+        [this](const char* name, bool enabled) { (void)sendCmdFmt_("tsw %s,%u", name, enabled ? 1U : 0U); },
+        [this]() { (void)sendCmd_("click mDrawScroll,0"); });
 }
 
 bool NextionDriver::renderConfigMenu(const ConfigMenuView& view)

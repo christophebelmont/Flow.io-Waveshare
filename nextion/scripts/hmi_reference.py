@@ -768,7 +768,33 @@ def validate_page_scope(workspace, origin, pages):
     return pages
 
 
-def verify_secondary_page_layout(before, after):
+def encoding_migration(plan):
+    """Only an explicitly locked Latin-9 to UTF-8 migration is supported."""
+    migration = plan.get("encoding_migration")
+    if migration is None:
+        return False
+    if migration != {"from": "iso-8859-15", "to": "utf-8"}:
+        raise ValueError("Migration d’encodage non prise en charge")
+    return True
+
+
+def verify_font_encoding_migration(before, after):
+    """Prove every glyph is identical by Unicode identity, metrics and pixels."""
+    from nxwright.project.zi_font import decode_font
+    old, new = (decode_font(p.read_bytes()) for p in (before, after))
+    if old.encoding != "iso-8859-15" or new.encoding != "utf-8" or (
+            old.name, old.height, old.rotation, old.smoothed) != (
+            new.name, new.height, new.rotation, new.smoothed):
+        raise ValueError(f"Police modifiée au-delà de l’encodage : {before.name}")
+    def glyphs(font):
+        return {(ord(bytes([code]).decode("iso8859_15")) if font.encoding == "iso-8859-15" else code):
+                (glyph.advance, glyph.left, glyph.right, tuple(glyph.coverages()))
+                for code, glyph in font.characters.items()}
+    if glyphs(old) != glyphs(new):
+        raise ValueError(f"Glyphes perdus ou modifiés : {before.name}")
+
+
+def verify_secondary_page_layout(before, after, *, utf8_migration=False):
     """Functional secondary edits preserve every visual attribute and object ID."""
     import tomllib
     old, new = (tomllib.loads(p.read_text(encoding="utf-8")) for p in (before, after))
@@ -778,6 +804,16 @@ def verify_secondary_page_layout(before, after):
     if len(b) < len(a):
         raise ValueError("Composant secondaire supprimé")
     for x, y in zip(a, b):
+        # A UTF-8 byte sequence misread as Latin-9 must decode to precisely
+        # the same Unicode text, never a new label or a different geometry.
+        if utf8_migration and isinstance(x.get("txt"), str) and x.get("txt") != y.get("txt"):
+            try:
+                decoded = x["txt"].encode("iso8859_15").decode("utf-8")
+            except (UnicodeEncodeError, UnicodeDecodeError) as error:
+                raise ValueError("Texte secondaire non équivalent") from error
+            if decoded != y.get("txt"):
+                raise ValueError("Texte secondaire non équivalent")
+            x = dict(x, txt=decoded)
         # A component rename and touch report mode are functional, not graphical.
         if {k:v for k,v in x.items() if k not in ("name", "sendkey")} != {
                 k:v for k,v in y.items() if k not in ("name", "sendkey")}:
@@ -795,7 +831,10 @@ def verify_design_resources(workspace, origin, source):
     old = {}
     replaced = []
     scope = request_page_scope(workspace, origin)
-    if len(scope) > 1 and (workspace / "design-request.sha256").read_text(encoding="utf-8").strip() != _sha(workspace / "request-plan.json"):
+    plan_path = workspace / "request-plan.json"
+    migrate = encoding_migration(json.loads(plan_path.read_text(encoding="utf-8"))) if plan_path.is_file() else False
+    migrated_fonts = []
+    if (len(scope) > 1 or migrate) and (workspace / "design-request.sha256").read_text(encoding="utf-8").strip() != _sha(workspace / "request-plan.json"):
         raise ValueError("Périmètre modifié après verrouillage")
     if not origin.get("create_hmi"):
         baseline = workspace / "source"
@@ -803,6 +842,10 @@ def verify_design_resources(workspace, origin, source):
         if source_fingerprints(baseline) != receipt.get("source_files"):
             raise RuntimeError("Extraction de phase 1 modifiée ou non vérifiée")
         old = tomllib.loads((baseline / "app.toml").read_text(encoding="utf-8"))
+        if migrate and (old.get("encoding"), app.get("encoding")) != ("iso-8859-15", "utf-8"):
+            raise ValueError("Encodage de projet différent de la migration verrouillée")
+        if not migrate and old.get("encoding") != app.get("encoding"):
+            raise ValueError("Migration d’encodage non verrouillée")
         expected_pages = old["pages"] + ([origin["page"]] if origin.get("create_page") else [])
         if app["pages"] != expected_pages:
             raise ValueError("Registre de pages modifié hors périmètre")
@@ -816,6 +859,10 @@ def verify_design_resources(workspace, origin, source):
                     raise ValueError(f"Ressource existante supprimée : {path}")
                 if digest(source / path) != expected:
                     asset = Path(path)
+                    if migrate and asset.parts[0] == "fonts" and asset.suffix == ".zi":
+                        verify_font_encoding_migration(baseline / path, source / path)
+                        migrated_fonts.append(asset.stem)
+                        continue
                     if (asset.parts[0] != "pictures" or asset.suffix != ".png"
                             or asset.stem not in old.get("pictures", [])):
                         raise ValueError(f"Ressource partagée ou hors périmètre modifiée : {path}")
@@ -834,10 +881,15 @@ def verify_design_resources(workspace, origin, source):
                     f"pages/{page}{suffix}" for page in scope for suffix in (".page.toml", ".nx")}:
                 if not (source / path).is_file() or digest(source / path) != expected:
                     raise ValueError(f"Page hors périmètre modifiée : {path}")
+    if migrate:
+        from nxwright.project.zi_font import decode_font
+        for name in app.get("fonts", []):
+            if decode_font((source / "fonts" / (name + ".zi")).read_bytes()).encoding != "utf-8":
+                raise ValueError(f"Police non migrée : {name}")
     for page in scope:
         if page != origin["page"]:
             name = f"pages/{page}.page.toml"
-            verify_secondary_page_layout(baseline / name, source / name)
+            verify_secondary_page_layout(baseline / name, source / name, utf8_migration=migrate)
     originals = set(old.get("pictures", []))
     if originals and not origin.get("create_page"):
         page = origin["page"]
@@ -865,7 +917,7 @@ def verify_design_resources(workspace, origin, source):
             raise ValueError(f"PNG ajouté en double : {name} / {seen[checksum]}")
         seen.setdefault(checksum, name)
     return {"registered_pictures": len(pictures), "added_pictures": len(pictures)-len(originals),
-            "replaced_pictures": sorted(replaced),
+            "replaced_pictures": sorted(replaced), "migrated_fonts": sorted(migrated_fonts),
             "new_duplicate_pngs": 0, "existing_ids_preserved": True}
 
 
@@ -936,6 +988,11 @@ def lock_request_plan(dest, plan):
                   checks=plan.get("checks", []))
     if not isinstance(record["checks"], list):
         raise ValueError("Contrôles préalables invalides")
+    if encoding_migration(plan):
+        import tomllib
+        if tomllib.loads((dest / "source/app.toml").read_text(encoding="utf-8")).get("encoding") != "iso-8859-15":
+            raise ValueError("Encodage source incompatible avec la migration")
+        record["encoding_migration"] = plan["encoding_migration"]
     if "pages" in plan:
         origin = json.loads((dest / "origin.json").read_text(encoding="utf-8"))
         record["pages"] = validate_page_scope(dest, origin, plan["pages"])

@@ -146,6 +146,7 @@ bool NextionDriver::begin()
     pageReady_ = false;
     configRebuildRequired_ = true;
     versionDetected_ = false;
+    presentation_.reset();
     identityDetected_ = false;
     displayVersion_[0] = '\0';
     displayIdentity_ = HmiDisplayIdentity{};
@@ -283,8 +284,16 @@ bool NextionDriver::showConfigLoading(const char* title)
         ok = sendCmd_("vis bBack,0") && ok;
         ok = sendCmd_("vis bValid,0") && ok;
     }
-    ok = sendCmd_("vis bPrev,0") && ok;
-    ok = sendCmd_("vis bNext,0") && ok;
+    if (isConfigPage() && !isAlarmPage() && presentation_.nativePagination()) {
+        ok = sendCmd_("nPage.val=1") && ok;
+        ok = sendCmd_("nPages.val=1") && ok;
+        ok = sendCmd_("click mDrawScroll,0") && ok;
+        ok = sendCmd_("tsw bPrev,0") && ok;
+        ok = sendCmd_("tsw bNext,0") && ok;
+    } else {
+        ok = sendCmd_("vis bPrev,0") && ok;
+        ok = sendCmd_("vis bNext,0") && ok;
+    }
     ok = sendCmd_("vaCtxRef.val=0") && ok;
     for (uint8_t i = 0; i < ConfigMenuModel::RowsPerPage; ++i) {
         char leftObj[8]{};
@@ -332,52 +341,10 @@ bool NextionDriver::sendInt_(const char* objectName, int32_t value)
     return sendCmdFmt_("%s.val=%ld", objectName, (long)value);
 }
 
-void NextionDriver::sanitizeText_(char* out, size_t outLen, const char* in) const
+bool NextionDriver::sendText_(const char* objectName, const char* value, bool latin)
 {
-    if (!out || outLen == 0) return;
-    if (!in) in = "";
-
-    size_t pos = 0;
-    for (size_t i = 0; in[i] != '\0' && pos + 1 < outLen; ++i) {
-        const unsigned char uc = (unsigned char)in[i];
-        if (uc < 32U) continue;
-        const char c = (char)uc;
-        if (c == '"' || c == '\\') {
-            if (pos + 2 >= outLen) break;
-            out[pos++] = '\\';
-            out[pos++] = c;
-            continue;
-        }
-        out[pos++] = c;
-    }
-    out[pos] = '\0';
-}
-
-bool NextionDriver::sendText_(const char* objectName, const char* value)
-{
-    if (!objectName || objectName[0] == '\0') return false;
-    char safe[96]{};
     char cmd[TxBufSize]{};
-    sanitizeText_(safe, sizeof(safe), value);
-
-    const size_t nameLen = strlen(objectName);
-    const size_t safeLen = strlen(safe);
-    if (nameLen + safeLen + 8U >= sizeof(cmd)) return false;
-
-    size_t pos = 0U;
-    memcpy(cmd + pos, objectName, nameLen);
-    pos += nameLen;
-    cmd[pos++] = '.';
-    cmd[pos++] = 't';
-    cmd[pos++] = 'x';
-    cmd[pos++] = 't';
-    cmd[pos++] = '=';
-    cmd[pos++] = '"';
-    memcpy(cmd + pos, safe, safeLen);
-    pos += safeLen;
-    cmd[pos++] = '"';
-    cmd[pos] = '\0';
-    return sendCmd_(cmd);
+    return NextionTextEncoding::command(cmd, sizeof(cmd), objectName, value, latin) && sendCmd_(cmd);
 }
 
 const char* NextionDriver::homeTextObjectName_(HmiHomeTextField field) const
@@ -431,7 +398,8 @@ bool NextionDriver::publishHomeText(HmiHomeTextField field, const char* text)
 {
     if (!started_) return false;
     if (sleeping_) return false;
-    return sendText_(homeTextObjectName_(field), text);
+    return sendText_(homeTextObjectName_(field), text,
+        NextionTextEncoding::legacyLatinMonth(field, homeNavigation_.selectedAnim(), presentation_.utf8Fonts()));
 }
 
 bool NextionDriver::publishHomeGaugePercent(HmiHomeGaugeField field, uint16_t percent)
@@ -700,8 +668,16 @@ bool NextionDriver::detectDisplayIdentity(uint16_t timeoutMs, bool force)
         return false;
     }
 
+    const bool refreshPresentation = !identityDetected_ ||
+        strcmp(displayIdentity_.compatibility, detected.compatibility) != 0;
     displayIdentity_ = detected;
     identityDetected_ = true;
+    if (refreshPresentation && versionDetected_) {
+        presentation_.probe(displayVersion_, displayIdentity_.compatibility,
+            [this](const char* expr, uint32_t& value, uint16_t timeout) {
+                return readNumber_(expr, value, timeout);
+            });
+    }
     return true;
 }
 
@@ -714,9 +690,16 @@ bool NextionDriver::detectDisplayVersion(uint16_t timeoutMs, bool force)
     if (!readText_(NextionObject::DisplayVersionExpr, detected, sizeof(detected), effectiveTimeout)) return false;
     if (!isVersionTextValid_(detected)) return false;
 
+    const bool refreshPresentation = !versionDetected_ || strcmp(displayVersion_, detected) != 0;
     strncpy(displayVersion_, detected, sizeof(displayVersion_) - 1U);
     displayVersion_[sizeof(displayVersion_) - 1U] = '\0';
     versionDetected_ = true;
+    if (refreshPresentation && identityDetected_) {
+        presentation_.probe(displayVersion_, displayIdentity_.compatibility,
+            [this](const char* expr, uint32_t& value, uint16_t timeout) {
+                return readNumber_(expr, value, timeout);
+            });
+    }
     return true;
 }
 
@@ -1089,15 +1072,12 @@ bool NextionDriver::refreshConfigMenuValues(const ConfigMenuView& view)
 
 void NextionDriver::updateConfigPagination_(const ConfigMenuView& view)
 {
-    const bool canPrev = view.pageCount > 1U && view.pageIndex > 0U;
-    const bool canNext = view.pageCount > 1U && (uint16_t)view.pageIndex + 1U < view.pageCount;
-    (void)sendCmdFmt_("nPage.val=%u", (unsigned)(view.pageIndex + 1U));
-    (void)sendCmdFmt_("nPages.val=%u", (unsigned)view.pageCount);
-    // Display page navigation consistently, but do not allow invalid taps.
-    (void)sendCmd_("vis bPrev,1");
-    (void)sendCmdFmt_("tsw bPrev,%u", canPrev ? 1U : 0U);
-    (void)sendCmd_("vis bNext,1");
-    (void)sendCmdFmt_("tsw bNext,%u", canNext ? 1U : 0U);
+    const bool native = isConfigPage() && !isAlarmPage() && presentation_.nativePagination();
+    NextionConfigPresentation::update(view.pageIndex, view.pageCount, native, true,
+        [this](const char* name, unsigned value) { (void)sendCmdFmt_("%s.val=%u", name, value); },
+        [this](const char* name, bool shown) { (void)sendCmdFmt_("vis %s,%u", name, shown ? 1U : 0U); },
+        [this](const char* name, bool enabled) { (void)sendCmdFmt_("tsw %s,%u", name, enabled ? 1U : 0U); },
+        [this]() { (void)sendCmd_("click mDrawScroll,0"); });
 }
 
 bool NextionDriver::parseCustomFrame_(const uint8_t* frame, uint8_t len, HmiEvent& out)

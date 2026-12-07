@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import io
 import json
+import tomllib
 from pathlib import Path
 
 from PIL import Image, ImageChops
@@ -306,19 +307,21 @@ def main() -> None:
         sim.send("click bUpdateGauge,1")
         report["pressure_needle_dynamic_and_unavailable_safe"]=True
         # Months that previously rendered missing or broken glyphs must be
-        # visible with the real converted ISO-8859-15 Nextion font.
+        # visible with the real native font in the declared project encoding.
         # Test all significant lengths and accents, not only December.
         from nxwright.project.zi_font import decode_font
         native_date = decode_font((args.source / "fonts/AnimFrench20.zi").read_bytes())
-        assert native_date.encoding == "iso-8859-15"
+        expected_encoding = tomllib.loads((args.source / "app.toml").read_text(encoding="utf-8"))["encoding"]
+        assert expected_encoding in ("iso-8859-15", "utf-8")
+        assert native_date.encoding == expected_encoding
         for month, filename in (
             ("Septembre", "11-long-month-septembre"),
             ("Février", "12-accent-february"),
             ("Août", "13-accent-august"),
         ):
             stamp = "03 " + month + " 2026"
-            glyphs = native_date.characters_of(stamp.encode("iso-8859-15"))
-            assert not native_date.lacking(stamp.encode("iso-8859-15")), month
+            glyphs = native_date.characters_of(stamp.encode(expected_encoding))
+            assert not native_date.lacking(stamp.encode(expected_encoding)), month
             assert sum(g.advance for g in glyphs) < 208, (
                 "date and year cannot fit into the 208px centered header field", month)
             sim.send(f'globals.vaMonthText.txt="{month}"')
@@ -329,7 +332,6 @@ def main() -> None:
         # The full native header background must be stable when text updates.
         # All three use the same Montserrat 20px appearance. The date font is
         # a byte-encoding conversion of the actual time face, not Segoe.
-        import tomllib
         page = tomllib.loads((args.source/"pages/pageHomeAnim.page.toml").read_text())
         by_name = {c["name"]: c for c in page["component"]}
         for name in ("tDate", "tTime", "tAirTemp"):

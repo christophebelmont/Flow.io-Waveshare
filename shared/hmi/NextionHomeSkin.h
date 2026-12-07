@@ -64,6 +64,7 @@ public:
     }
 
     bool dualHomeAvailable() const { return dualHomeAvailable_; }
+    bool selectedAnim() const { return selectAnim(dualHomeAvailable_, preferredAnim_); }
     void setPreferred(bool anim) { preferredAnim_ = anim; }
     void cacheStateBits(uint32_t bits) { setPreferred(wantsAnim(bits)); }
     void reportActive(bool anim) { activeAnim_ = anim; }

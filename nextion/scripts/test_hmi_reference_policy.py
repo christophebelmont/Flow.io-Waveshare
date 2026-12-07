@@ -34,6 +34,24 @@ class AuthorityTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Aspect"):
                 hmi.verify_secondary_page_layout(a, b)
 
+    def test_encoding_is_explicit_and_secondary_text_is_lossless(self):
+        self.assertFalse(hmi.encoding_migration({}))
+        self.assertTrue(hmi.encoding_migration({"encoding_migration": {"from": "iso-8859-15", "to": "utf-8"}}))
+        with self.assertRaises(ValueError):
+            hmi.encoding_migration({"encoding_migration": {"from": "utf-8", "to": "iso-8859-15"}})
+        with tempfile.TemporaryDirectory() as folder:
+            a, b = Path(folder) / "a.toml", Path(folder) / "b.toml"
+            old = '[page]\nname="home"\n[[component]]\nname="t"\ntype="text"\nx=1\ntxt="RÃ©glages"'
+            a.write_text(old, encoding="utf-8")
+            b.write_text(old.replace("RÃ©glages", "Réglages"), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                hmi.verify_secondary_page_layout(a, b)
+            hmi.verify_secondary_page_layout(a, b, utf8_migration=True)
+            for text in (old.replace("RÃ©glages", "Autre"), old.replace("RÃ©glages", "Réglages").replace("x=1", "x=2")):
+                b.write_text(text, encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    hmi.verify_secondary_page_layout(a, b, utf8_migration=True)
+
     def test_native_delta_detects_unrelated_properties(self):
         self.assertEqual(hmi.native_delta({"button": {"y": 2, "x": 1}},
                                          {"button": {"y": 0, "x": 3}}),

@@ -1,0 +1,85 @@
+#include "Modules/HMIModule/Drivers/NextionDriver.h"
+#include <cassert>
+#include <string>
+#include <initializer_list>
+
+uint32_t testNowMs = 0;
+
+struct Fixture {
+    HardwareSerial serial;
+    NextionDriver driver;
+    Fixture(const char* model, const char* version, bool dual, bool native) {
+        serial.onPrint = [this, model, version, dual, native](const char* command) {
+            const std::string cmd(command);
+            auto append = [this](const std::string& response) {
+                serial.received.insert(serial.received.end(), response.begin(), response.end());
+                serial.received.insert(serial.received.end(), {0xFF,0xFF,0xFF});
+            };
+            auto number = [&](uint8_t value) {
+                append(std::string{char(0x71), char(value), char(0), char(0), char(0)});
+            };
+            if (cmd == "connect") append(std::string("comok 1,101,") + model + ",99,0,0,0");
+            else if (cmd == "get globals.vaVersion.txt") append(std::string(1,char(0x70)) + version);
+            else if (cmd == "get sleep") number(0);
+            else if (cmd == "get globals.vaHmiFeatures.val" && native) number(3);
+            else if (cmd == "get globals.vaDualHome.val" && dual) number(1);
+            else if (cmd == "get globals.vaHomeSkin.val" && dual) number(0);
+            else if (cmd.rfind("get ",0) == 0) append(std::string(1,char(0x1A)));
+        };
+        NextionDriverConfig config{}; config.serial = &serial;
+        config.homePageAliasId=1; config.configPageAliasId=2; config.alarmPageAliasId=3;
+        driver.setConfig(config);
+        assert(driver.begin());
+        assert(driver.requestHomePage());
+        assert(sent("get globals.vaHmiFeatures.val") == (std::string(model).find("NX8048") == 0 && std::string(version)=="7.0.0"));
+        serial.transmitted.clear();
+    }
+    bool sent(const std::string& s) const {
+        const std::string bytes(serial.transmitted.begin(),serial.transmitted.end());
+        return bytes.find(s)!=std::string::npos;
+    }
+    void page(uint8_t id) {
+        serial.received.insert(serial.received.end(), {'#',2,0x50,id});
+        HmiEvent e{}; assert(driver.pollEvent(e));
+    }
+};
+
+void check(const char* model, const char* version, bool dual, bool native) {
+    Fixture f(model,version,dual,native);
+    // Origin and every native/new or legacy non-Anim font consume UTF-8.
+    assert(f.driver.publishHomeText(HmiHomeTextField::MonthText,"Février"));
+    assert(f.sent("globals.vaMonthText.txt=\"Février\""));
+    if (dual) {
+        assert(f.driver.publishHomeStateBits(1UL << HMI_HOME_STATE_ANIM_SKIN));
+        assert(f.driver.requestHomePage());
+        f.serial.transmitted.clear();
+        assert(f.driver.publishHomeText(HmiHomeTextField::MonthText,"Décembre"));
+        assert(f.sent(native ? "globals.vaMonthText.txt=\"Décembre\"" : "globals.vaMonthText.txt=\"D\xE9" "cembre\""));
+    }
+    f.page(10);
+    ConfigMenuView view{};
+    for (uint8_t pages : {1,3}) for (uint8_t page=0; page<pages; ++page) {
+        view.pageIndex=page; view.pageCount=pages;
+        testNowMs+=300;
+        f.serial.transmitted.clear();
+        assert(f.driver.renderConfigMenu(view));
+        assert(f.sent("nPage.val="+std::to_string(page+1)));
+        assert(f.sent("nPages.val="+std::to_string(pages)));
+        assert(f.sent(page ? "tsw bPrev,1" : "tsw bPrev,0"));
+        assert(f.sent(page+1<pages ? "tsw bNext,1" : "tsw bNext,0"));
+        assert(f.sent("click mDrawScroll,0")==native);
+        if (native) assert(!f.sent("vis bPrev,") && !f.sent("vis bNext,"));
+        view.canValidate=true; view.canBack=true;
+    }
+    f.page(11);
+    testNowMs+=300; f.serial.transmitted.clear();
+    assert(f.driver.renderConfigMenu(view));
+    assert(!f.sent("click mDrawScroll,0"));
+}
+int main() {
+    check("NX8048P050_011","7.0.0",true,true);
+    check("NX8048P070_011","7.0.0",true,true);
+    check("NX8048P050_011","7.0.0",true,false);
+    check("NX8048P050_011","6.0.0",false,false);
+    check("NX4832K035_011","7.0.0",false,false);
+}

@@ -18,10 +18,13 @@ assert "detectDisplayIdentity()" in driver
 assert "NX4832K035" in driver
 assert "HmiCommandId::HomeOperatingModeCycle" in driver
 assert "HmiCommandId::HomeWinterModeSelect" in driver
-for condition in ("view.canHome", "view.canBack", "view.canValidate", "canPrev", "canNext"):
+for condition in ("view.canHome", "view.canBack", "view.canValidate"):
     assert f"threeDMenu || {condition}" in driver, condition
-for button in ("bHome", "bBack", "bValid", "bPrev", "bNext"):
+for button in ("bHome", "bBack", "bValid"):
     assert f'tsw {button},%u' in driver, button
+assert "NextionConfigPresentation::update(" in driver
+assert '"tsw %s,%u"' in driver
+assert '"click mDrawScroll,0"' in driver
 assert "TFT_FIRMW=${common.nextion_firmware_version}" in config
 assert "const bool restoreContext = contextRef != 0U" in driver
 assert "out.type = HmiEventType::ConfigEnter;" in driver

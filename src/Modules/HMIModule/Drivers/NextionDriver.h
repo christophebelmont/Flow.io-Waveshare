@@ -7,6 +7,8 @@
 #include "Modules/HMIModule/Drivers/HmiDriverTypes.h"
 
 #include "../../../../shared/hmi/NextionHomeSkin.h"
+#include "../../../../shared/hmi/NextionConfigPresentation.h"
+#include "../../../../shared/hmi/NextionTextEncoding.h"
 
 #include <Arduino.h>
 
@@ -99,6 +101,7 @@ private:
     bool sleeping_ = false;
     bool firmwareUpdateScreenActive_ = false;
     NextionHomeSkin::Navigation homeNavigation_;
+    NextionConfigPresentation::Features presentation_;
     // Probe a native HMI marker; legacy 7.0.0 TFTs lack pageHomeAnim.
     uint8_t firmwareUpdateRestorePage_ = 0U;
 
@@ -130,7 +133,7 @@ private:
     bool syncHomeSkin_();
     bool sendNum_(const char* objectName, uint32_t value);
     bool sendInt_(const char* objectName, int32_t value);
-    bool sendText_(const char* objectName, const char* value);
+    bool sendText_(const char* objectName, const char* value, bool latin = false);
     bool readNumber_(const char* expr, uint32_t& value, uint16_t timeoutMs);
     bool readNumberResponse_(uint32_t& value, uint16_t timeoutMs);
     bool readText_(const char* expr, char* out, size_t outLen, uint16_t timeoutMs);
@@ -138,6 +141,5 @@ private:
     bool readConnectResponse_(char* out, size_t outLen, uint16_t timeoutMs);
     const char* homeTextObjectName_(HmiHomeTextField field) const;
     const char* homeGaugeObjectName_(HmiHomeGaugeField field) const;
-    void sanitizeText_(char* out, size_t outLen, const char* in) const;
     void updateConfigPagination_(const ConfigMenuView& view);
 };

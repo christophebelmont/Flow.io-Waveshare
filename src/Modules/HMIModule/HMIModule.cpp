@@ -193,17 +193,17 @@ static bool isSupportedNextionDisplayVersion_(const char* version)
 
 static const char* const kMonthNamesFr[] = {
     "Janvier",
-    "F\xE9""vrier",
+    "Février",
     "Mars",
     "Avril",
     "Mai",
     "Juin",
     "Juillet",
-    "Ao\xFB""t",
+    "Août",
     "Septembre",
     "Octobre",
     "Novembre",
-    "D\xE9""cembre",
+    "Décembre",
 };
 
 static const char* const kDayNamesFr[] = {

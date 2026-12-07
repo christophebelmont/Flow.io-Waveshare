@@ -153,11 +153,12 @@ for page, layout in PAGES.items():
 
 fw = (ROOT / "src/Modules/HMIModule/Drivers/NextionDriver.cpp").read_text(
     encoding="utf-8")
-for command in ("tsw bPrev,%u", "tsw bNext,%u", "vis bPrev,1",
-                "vis bNext,1"):
-    assert command in fw, f"firmware lost pagination control: {command}"
-assert "view.pageIndex > 0U" in fw
-assert "view.pageIndex + 1U < view.pageCount" in fw
+assert "NextionConfigPresentation::update(" in fw
+assert '"tsw %s,%u"' in fw
+assert '"click mDrawScroll,0"' in fw
+policy = (ROOT / "shared/hmi/NextionConfigPresentation.h").read_text(encoding="utf-8")
+assert 'touch("bPrev", canPrev)' in policy
+assert 'touch("bNext", canNext)' in policy
 # No render-at-runtime dependency for the 5/7-inch native row widgets.
 assert "fullWidthBrowse800" not in fw
 assert '"xpic %u,%u,%u,54,0,%u,%u"' not in fw
