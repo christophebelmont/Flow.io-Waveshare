@@ -67,4 +67,41 @@ TransferResult transfer(Serial& serial, const uint8_t* data, size_t size, Counte
     }
     return TransferResult::Ok;
 }
+
+inline constexpr uint32_t UploadBaud = 460800U;
+inline constexpr uint32_t InitialAckTimeoutMs = 2000U;
+inline constexpr uint32_t RecoveryBaud = 9600U;
+enum class StartResult { Ok, CommandFailed, AckTimeout };
+template <typename Serial, typename SetBaud, typename Send>
+StartResult start(Serial& serial, size_t imageSize, uint32_t commandBaud,
+                  uint32_t uploadBaud, SetBaud setBaud, Send send,
+                  uint32_t& lastCommandBaud) {
+    char command[64];
+    const int n = snprintf(command, sizeof(command), "whmi-wri %lu,%lu,0",
+                           (unsigned long)imageSize, (unsigned long)uploadBaud);
+    if (!imageSize || n <= 0 || (size_t)n >= sizeof(command)) return StartResult::CommandFailed;
+    const uint32_t bauds[] = {commandBaud, RecoveryBaud};
+    for (size_t attempt = 0; attempt < 2; ++attempt) {
+        if (attempt && bauds[attempt] == commandBaud) continue;
+        setBaud(bauds[attempt]);
+        while (serial.available() > 0) (void)serial.read();
+        lastCommandBaud = bauds[attempt];
+        if (attempt) {
+            (void)send("DRAKJHSUYDGBNCJHGJKSHBDN");
+            (void)send("");
+            serial.flush();
+            delay(40U);
+            while (serial.available() > 0) (void)serial.read();
+        }
+        if (!send(command)) {
+            setBaud(commandBaud);
+            return StartResult::CommandFailed;
+        }
+        serial.flush();
+        setBaud(uploadBaud);
+        if (waitByte(serial, 0x05, InitialAckTimeoutMs)) return StartResult::Ok;
+        setBaud(commandBaud);
+    }
+    return StartResult::AckTimeout;
+}
 }
