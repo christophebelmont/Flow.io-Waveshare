@@ -569,7 +569,7 @@ bool NextionDriver::isFullRowMenuLayout_() const
 {
     // 7.0.0 5-inch/7-inch TFTs keep the 800x480 legacy widgets.
     // Unknown model => conservative layout; do not write hotspot-only values.
-    return versionDetected_ && strcmp(displayVersion_, "7.0.0") == 0 &&
+    return versionDetected_ && NextionPagePolicy::hasModernLayout(displayVersion_) &&
            identityDetected_ &&
            strncmp(displayIdentity_.compatibility, "NX4832K035", 10U) == 0;
 }
