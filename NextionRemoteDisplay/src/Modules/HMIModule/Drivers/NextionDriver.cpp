@@ -384,6 +384,32 @@ bool NextionDriver::uploadFirmware(size_t imageSize, HmiFirmwareReadCallback rea
 
     cfg_.serial->updateBaudRate(cfg_.baud);
     delete[] packet;
+    // The final 0x05 acknowledges reception, not internal TFT validation.
+    // Keep the caller's UART mutex held and listen without sending commands
+    // until the panel announces successful initialization (upload protocol v1.1).
+    if (ok) {
+        static constexpr uint32_t ReadyTimeoutMs = 45000U;
+        const uint32_t readyStarted = millis();
+        uint8_t matched = 0U;
+        bool ready = false;
+        while (!ready && (uint32_t)(millis() - readyStarted) < ReadyTimeoutMs) {
+            while (cfg_.serial->available() > 0) {
+                const int value = cfg_.serial->read();
+                if (matched == 0U) {
+                    if (value == 0x88) matched = 1U;
+                } else if (value == 0xFF) {
+                    if (++matched == 4U) { ready = true; break; }
+                } else {
+                    matched = value == 0x88 ? 1U : 0U;
+                }
+            }
+            if (!ready) delay(1);
+        }
+        if (!ready) {
+            uploadFailure_ = "tft_uart_ready_timeout";
+            ok = false;
+        }
+    }
     versionDetected_ = false;
     presentation_.reset();
     displayVersion_[0] = '\0';
