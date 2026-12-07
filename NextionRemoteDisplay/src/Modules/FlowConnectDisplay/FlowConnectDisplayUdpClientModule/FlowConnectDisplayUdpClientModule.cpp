@@ -804,11 +804,9 @@ void FlowConnectDisplayUdpClientModule::handlePacket_(const HmiUdpHeader& header
         case HmiUdpMsgType::SleepTimeout: {
             if (!linked_ || header.len != sizeof(HmiUdpSleepTimeoutPayload) || !payload) return;
             const auto* p = reinterpret_cast<const HmiUdpSleepTimeoutPayload*>(payload);
-            if (!sleepTimeoutApplied_ || appliedSleepTimeout_ != p->seconds) {
-                sleepTimeoutApplied_ = nextion_.configureSleep(p->seconds, true, false);
-                if (!sleepTimeoutApplied_) break;
-                appliedSleepTimeout_ = p->seconds;
-            }
+            // TEMP diagnostic: isolate SleepTimeout UART writes from TFT OTA regression.
+            // Acknowledge the UDP message without changing the panel sleep settings.
+            (void)p;
             if ((header.flags & HMI_UDP_FLAG_ACK_REQUIRED) != 0U)
                 (void)sendAck_(header.seq);
             break;
