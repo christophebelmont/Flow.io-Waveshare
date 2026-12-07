@@ -176,10 +176,6 @@ bool NextionDriver::begin()
     (void)detectDisplayVersion();
     // Flow.io alone selects the skin using the existing UDP HomeStateBits.
     // Probe the marker before attempting pageHomeAnim: old TFTs stay Origin.
-    homeNavigation_.probe(versionDetected_, displayVersion_,
-        [this](const char* name, uint32_t& value, uint16_t timeout) {
-            return readNumber_(name, value, timeout);
-        });
     // ESP32 OTA leaves the independent Nextion running, including any
     // pixel-only black update overlay. A page reload after ESP32 reboot
     // is required to recover all of the existing HMI components.
@@ -412,6 +408,7 @@ bool NextionDriver::uploadFirmware(size_t imageSize, HmiFirmwareReadCallback rea
     }
     versionDetected_ = false;
     presentation_.reset();
+    homeNavigation_.reset(true);
     displayVersion_[0] = '\0';
     identityDetected_ = false;
     displayIdentity_ = HmiDisplayIdentity{};
@@ -848,6 +845,13 @@ bool NextionDriver::detectDisplayVersion(uint16_t timeoutMs, bool force)
     strncpy(displayVersion_, detected, sizeof(displayVersion_) - 1U);
     displayVersion_[sizeof(displayVersion_) - 1U] = '\0';
     versionDetected_ = true;
+    // Probe on version discovery, including delayed discovery after boot/OTA.
+    if (refreshPresentation || !homeNavigation_.dualHomeAvailable()) {
+        homeNavigation_.probe(versionDetected_, displayVersion_,
+            [this](const char* name, uint32_t& value, uint16_t timeout) {
+                return readNumber_(name, value, timeout);
+            });
+    }
     if (refreshPresentation && identityDetected_) {
         presentation_.probe(displayVersion_, displayIdentity_.compatibility,
             [this](const char* expr, uint32_t& value, uint16_t timeout) {
