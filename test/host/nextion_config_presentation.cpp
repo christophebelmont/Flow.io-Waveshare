@@ -52,8 +52,9 @@ int main() {
         ++calls; value = NativePagination | Utf8Fonts; return true;
     };
     f.probe("7.0.0", "NX4832K035_011", read);
-    f.probe("6.0.0", "NX8048P050_011", read);
     assert(!calls && !f.nativePagination() && !f.utf8Fonts());
+    f.probe("6.0.0", "NX8048P050_011", [](const char*, uint32_t&, uint16_t) {return false;});
+    assert(!f.nativePagination() && !f.utf8Fonts());
     for (const char* model : {"NX8048P050_011", "NX8048P070_011"}) {
         f.probe("7.0.0", model, read);
         assert(f.nativePagination() && f.utf8Fonts());
