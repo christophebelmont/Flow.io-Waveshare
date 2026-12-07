@@ -940,3 +940,83 @@ void NextionDriver::emitDebug_(const char* kind, const uint8_t* data, uint8_t le
 {
     if (debugCallback_) debugCallback_(debugCtx_, kind, data, len);
 }
+
+bool NextionDriver::begin()
+{
+    if (started_) return true;
+    if (!cfg_.serial) return false;
+
+    if (cfg_.rxPin >= 0 && cfg_.txPin >= 0) {
+        cfg_.serial->begin(cfg_.baud, SERIAL_8N1, cfg_.rxPin, cfg_.txPin);
+    } else {
+        cfg_.serial->begin(cfg_.baud);
+    }
+    delay(30);
+    started_ = true;
+    pageReady_ = false;
+#ifndef FLOWIO_NEXTION_REMOTE_DRIVER
+    configRebuildRequired_ = true;
+#else
+    communicationDetected_ = false;
+#endif
+    versionDetected_ = false;
+    homeStateKnown_ = false;
+    presentation_.reset();
+    identityDetected_ = false;
+    displayVersion_[0] = '\0';
+    displayIdentity_ = HmiDisplayIdentity{};
+    lastRenderMs_ = 0;
+    sleeping_ = false;
+    firmwareUpdateScreenActive_ = false;
+    // The local module supplies the persisted preference before begin().
+#ifdef FLOWIO_NEXTION_REMOTE_DRIVER
+    homeNavigation_.reset();
+#else
+    homeNavigation_.reset(true);
+#endif
+    firmwareUpdateRestorePage_ = cfg_.homePageId;
+    customFrameActive_ = false;
+    customExpectedLen_ = 0;
+    customLen_ = 0;
+    pageResponseActive_ = false;
+    pageResponseLen_ = 0;
+    touchResponseActive_ = false;
+    touchResponseLen_ = 0;
+    currentPageKnown_ = false;
+    currentPage_ = 0;
+#ifdef FLOWIO_NEXTION_REMOTE_DRIVER
+    configVisibilityMask_ = 0U;
+    configVisibilityKnownMask_ = 0U;
+#endif
+
+    (void)refreshSleepState();
+    (void)detectDisplayIdentity();
+    (void)detectDisplayVersion();
+    // Reload Home after ESP reboot to clear any stale OTA overlay.
+    // RemoteDisplay waits briefly for the authoritative skin from Flow.io.
+#ifdef FLOWIO_NEXTION_REMOTE_DRIVER
+    bootHomePending_ = homeNavigation_.dualHomeAvailable();
+    bootHomeStartedMs_ = millis();
+    if (!bootHomePending_) (void)requestHomePage();
+#else
+    (void)requestHomePage();
+#endif
+    return true;
+}
+
+bool NextionDriver::requestHomePage()
+{
+    if (!started_ || !cfg_.serial || firmwareUpdateScreenActive_) return false;
+    if (sleeping_ && !wakeFromSleep()) return false;
+    if (!homeNavigation_.requestHome(
+            [this](const char* name, uint32_t value) { return sendNum_(name, value); },
+            [this](const char* cmd) { return sendCmd_(cmd); })) return false;
+    // Force pageHome's real load event to be observed, even if a stale
+    // native page-0 report previously described the technical globals page.
+#ifdef FLOWIO_NEXTION_REMOTE_DRIVER
+    bootHomePending_ = false;
+#endif
+    currentPageKnown_ = false;
+    pageReady_ = false;
+    return true;
+}
