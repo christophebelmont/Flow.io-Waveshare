@@ -4,14 +4,15 @@ from pathlib import Path
 import re
 ROOT = Path(__file__).resolve().parents[2]
 def src(p): return (ROOT / p).read_text(encoding="utf-8")
-driver = src("src/Modules/HMIModule/Drivers/NextionDriver.cpp")
+driver = src("src/Modules/HMIModule/Drivers/NextionDriver.cpp") + "\n" + src("../shared/hmi/NextionDriverUart.inc")
 client = src("src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp")
 protocol = src("../shared/hmi/HmiWireTypes.h")
 protocol_api = src("../shared/hmi/HmiUdpProtocol.h")
 assert '#include "HmiWireTypes.h"' in protocol_api
 models = src("src/Modules/HMIModule/ConfigMenuModel.h")
 config = src("../platformio.ini")
-assert 'strcmp(displayVersion_, "7.0.0") == 0' in driver
+assert "NextionPagePolicy::hasModernLayout" in driver
+assert 'LegacyLayoutVersion = "6.0.0"' in src("../shared/hmi/NextionPagePolicy.h")
 assert "identityDetected_" in driver
 assert "parseNextionConnectResponse(response, detected)" in driver
 assert "detectDisplayIdentity()" in driver
