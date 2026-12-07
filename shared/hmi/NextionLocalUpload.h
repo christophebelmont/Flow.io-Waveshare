@@ -37,10 +37,11 @@ public:
                  "nextion block ACK timeout" : "nextion UART write failed");
     }
     bool finishUpload() {
-        if (!pending_ || !NextionTftUpload::acknowledgePacket(Serial2))
-            return fail("nextion final block ACK timeout");
-        Serial2.updateBaudRate(normalBaud_);
-        return NextionTftUpload::waitReady(Serial2) || fail("nextion ready timeout");
+        const auto result = NextionTftUpload::finish(Serial2, pending_, normalBaud_,
+            [](uint32_t baud) { Serial2.updateBaudRate(baud); });
+        return result == NextionTftUpload::FinishResult::Ok ||
+            fail(result == NextionTftUpload::FinishResult::AckTimeout ?
+                 "nextion final block ACK timeout" : "nextion ready timeout");
     }
     void end(bool) { Serial2.end(); pending_ = 0; }
 private:
