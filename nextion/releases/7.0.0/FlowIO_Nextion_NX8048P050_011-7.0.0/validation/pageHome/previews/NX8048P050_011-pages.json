@@ -1,0 +1,10 @@
+{
+  "model": "NX8048P050_011",
+  "pages": [
+    {
+      "page": "pageCfgMenu",
+      "name": "NX8048P050_011-pageCfgMenu.png",
+      "sha256": "fe2619302001e6d09f70f2d7fc90ae7f74ab29a0a10bb7dbbf820e083c097821"
+    }
+  ]
+}

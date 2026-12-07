@@ -22,21 +22,28 @@ on pageCfgMenu.load:
   vis tV3,0
   vis tV4,0
   vis tV5,0
+  vis bBack,0
+  vis nPage,0
+  vis nPages,0
+  vis bValid,0
+  vis bPrev,0
+  vis bNext,0
+  vis pTrack,0
   vis bR0,0
   vis bR1,0
   vis bR2,0
   vis bR3,0
   vis bR4,0
   vis bR5,0
-  // Reboot is now a dedicated footer button, never a Home long-press.
-  tmReboot.en=0
-  jReboot.val=0
-  vis jReboot,0
   nPage.val=1
   nPages.val=1
   click mDrawScroll,0
   tsw bPrev,0
   tsw bNext,0
+  // Reboot is now a dedicated footer button, never a Home long-press.
+  tmReboot.en=0
+  jReboot.val=0
+  vis jReboot,0
 
 on pageCfgMenu.unload:
   tmReboot.en=0
@@ -76,24 +83,6 @@ on tL4.down:
 
 on tL5.down:
   printh 23 02 52 05
-
-on bR0.up:
-  printh 23 02 55 00
-
-on bR1.up:
-  printh 23 02 55 01
-
-on bR2.up:
-  printh 23 02 55 02
-
-on bR3.up:
-  printh 23 02 55 03
-
-on bR4.up:
-  printh 23 02 55 04
-
-on bR5.up:
-  printh 23 02 55 05
 
 on tV0.down:
   if(vaEditType0.val==0) // TEXT
@@ -389,7 +378,8 @@ on bReboot.up:
   vis jReboot,0
 
 on mDrawScroll.up:
-  // Controller supplies page and count; this event only draws the presentation.
+  vis pTrack,0
+  // Validate page parameters
   if(nPages.val<1)
   {
     nPages.val=1
@@ -402,34 +392,66 @@ on mDrawScroll.up:
   {
     nPage.val=nPages.val
   }
-  xpic 782,50,16,334,782,50,@pic(picture-0027)
+  // Restore original background
+  xpic 741,129,35,249,741,129,@pic(picture-0000)
   if(nPages.val>1)
   {
+    // Show navigation buttons
     vis bPrev,1
     vis bNext,1
-    // Restrict track to the right margin, outside all row touch areas.
-    fill 784,50,12,334,14791
-    vaScrollHeight.val=334/nPages.val
-    if(vaScrollHeight.val<16)
+    vis nPage,1
+    vis nPages,1
+    // Calculate thumb height
+    vaH.val=240/nPages.val
+    if(vaH.val<29)
     {
-      vaScrollHeight.val=16
+      vaH.val=29
     }
-    vaScrollTravel.val=334-vaScrollHeight.val
-    vaScrollTmp.val=nPage.val-1
-    vaScrollY.val=vaScrollTravel.val*vaScrollTmp.val
-    vaScrollTmp.val=nPages.val-1
-    vaScrollY.val=vaScrollY.val/vaScrollTmp.val
-    vaScrollY.val=vaScrollY.val+50
-    vaScrollBottom.val=vaScrollY.val+vaScrollHeight.val
-    vaScrollBottom.val=vaScrollBottom.val-6
-    vaScrollY.val=vaScrollY.val+5
-    vaScrollTmp.val=vaScrollBottom.val-vaScrollY.val
-    vaScrollTmp.val=vaScrollTmp.val+1
-    cirs 789,vaScrollY.val,5,2898
-    fill 784,vaScrollY.val,11,vaScrollTmp.val,2898
-    cirs 789,vaScrollBottom.val,5,2898
+    // Calculate thumb position
+    vaTmp.val=nPages.val-1
+    vaY.val=240-vaH.val
+    vaRect.val=nPage.val-1
+    vaY.val=vaY.val*vaRect.val
+    vaY.val=vaY.val/vaTmp.val
+    vaY.val=vaY.val+132
+    // Extend thumb height by 2 pixels
+    vaH.val=vaH.val+2
+    // Calculate rounded ends
+    vaY1.val=vaY.val+14
+    vaY2.val=vaY.val+vaH.val
+    vaY2.val=vaY2.val-15
+    // Calculate central rectangle height
+    vaRect.val=vaY2.val-vaY1.val
+    vaRect.val=vaRect.val+1
+    // Draw track image
+    pic 741,129,pTrack.pic
+    // Draw rounded thumb
+    cirs 758,vaY1.val,14,2898
+    fill 744,vaY1.val,29,vaRect.val,2898
+    cirs 758,vaY2.val,14,2898
   }else
   {
+    // Hide navigation buttons
     vis bPrev,0
     vis bNext,0
+    vis nPage,0
+    vis nPages,0
   }
+
+on bR0.up:
+  printh 23 02 55 00
+
+on bR1.up:
+  printh 23 02 55 01
+
+on bR2.up:
+  printh 23 02 55 02
+
+on bR3.up:
+  printh 23 02 55 03
+
+on bR4.up:
+  printh 23 02 55 04
+
+on bR5.up:
+  printh 23 02 55 05

@@ -1,0 +1,13 @@
+{
+  "status": "owner-approved",
+  "page": "pageHome",
+  "model": "NX8048P050_011",
+  "width": 800,
+  "height": 480,
+  "path": "/workspace/scratch/917bf67ddbe7/skin-integration/.pio/nextion-hmi-edit/NX8048P050_011/approved-wallpaper.png",
+  "sha256": "9586529d9ebaffc85af71e2de847cc38004c4f85acc51373096ef081c999de8d",
+  "retained_native_size": [
+    799,
+    480
+  ]
+}

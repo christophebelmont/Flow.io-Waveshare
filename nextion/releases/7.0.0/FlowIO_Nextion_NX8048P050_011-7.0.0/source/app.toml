@@ -46,6 +46,7 @@ pictures = [
     "picture-0025",
     "picture-0026",
     "picture-0027",
+    "picture-0028",
 ]
 fonts = [
     "Title",
@@ -61,4 +62,9 @@ fonts = [
     "AnimFrench20",
     "AnimCounter19",
     "AnimWater52",
+    "Intert_20_medium",
+    "InterMedium_24",
+    "Inter_38_bold",
+    "Home_Icons_40_C",
+    "Montserrat_32_Light",
 ]

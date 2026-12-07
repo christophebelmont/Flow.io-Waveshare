@@ -1,5 +1,4 @@
 on pageHome.load:
-  tsw btElectro,0
   // Configuration indicators: their appearance is driven by Flow.io state.
   tsw btWaterTemp,0
   btWaterTemp.val=1
