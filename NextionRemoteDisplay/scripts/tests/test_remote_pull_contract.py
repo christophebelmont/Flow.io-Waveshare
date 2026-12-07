@@ -69,6 +69,33 @@ int main() {
                 subprocess.run([compiler, "-std=c++11", str(cpp), "-o", str(exe)], check=True)
                 subprocess.run([str(exe)], check=True)
 
+    def test_configurable_server_and_browser_paths(self):
+        server = (ROOT / "src/Modules/Network/WebInterfaceModule/"
+                  "WebInterfaceServer.cpp").read_text(encoding="utf-8")
+        self.assertNotIn('path != "/binary"', server)
+        self.assertEqual(server.count('!privateLan || !portValid || !pathValid'), 2)
+        self.assertEqual(server.count('host + (path == "/" ? String("") : path) + "/" + filename'), 2)
+        self.assertNotIn('source.pathname !== "/binary/"', self.frame)
+        self.assertEqual(self.frame.count('!validManifestArtifactPath(source.pathname, data.filename)'), 2)
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node.js unavailable")
+        start = self.frame.index("function validManifestArtifactPath(")
+        end = self.frame.index("\n}", start) + 2
+        helper = self.frame[start:end]
+        program = helper + r'''
+const assert = require("node:assert/strict");
+for (const name of ["FlowIO_RemoteDisplay_ESP32-2026.12.1.bin",
+                    "FlowIO_Nextion_NX8048P050_011-7.0.0.tft"]) {
+  for (const dir of ["/", "/binary/", "/firmwares/", "/flowio/dev/", "/flowio/stable/"])
+    assert(validManifestArtifactPath(dir + name, name));
+  for (const dir of ["/../", "/./", "//", "/a//", "/a%2f/", "/a?b/"])
+    assert(!validManifestArtifactPath(dir + name, name));
+  assert(!validManifestArtifactPath("/wrong.bin", name));
+}
+'''
+        subprocess.run([node, "-e", program], check=True)
+
     def test_native_pull_uses_bounded_buffer_and_ota_partition(self):
         for needle in ('handleFirmwarePull_(client, contentLen)',
                        'HTTPClient http;', 'http.getStreamPtr()',

@@ -28,6 +28,7 @@ on:
       - 'src/Modules/**/text/cfgmods.fr.json'
       - 'data/webinterface/app.js'
       - 'src/Modules/Network/WebInterfaceModule/RemoteNextionOta.cpp'
+      - 'src/Modules/Network/WebInterfaceModule/WebInterfaceServer.cpp'
       - 'platformio.ini'
 permissions:
   contents: read
