@@ -347,28 +347,11 @@ void ESPNexUpload::setUpdateProgressCallback(THandlerFunction value){
 
 
 bool ESPNexUpload::upload(const uint8_t *file_buf, size_t buf_size){
-    if (!file_buf && buf_size) return false;
-    size_t offset = 0U;
-    while (offset < buf_size) {
-        if (_sent_packets == NextionTftUpload::PacketSize) {
-            if (!NextionTftUpload::acknowledgePacket(nexSerial)) {
-                statusMessage = F("serial connection lost");
-                return false;
-            }
-            _sent_packets = 0U;
-        }
-        const size_t room = NextionTftUpload::PacketSize - _sent_packets;
-        const size_t remaining = buf_size - offset;
-        const size_t count = remaining < room ? remaining : room;
-        if (!NextionTftUpload::writeChunk(nexSerial, file_buf + offset, count)) {
-            statusMessage = F("nextion UART write failed");
-            return false;
-        }
-        _sent_packets += count;
-        offset += count;
-        delay(1);
-    }
-    return true;
+    const auto result = NextionTftUpload::transfer(nexSerial, file_buf, buf_size, _sent_packets);
+    if (result == NextionTftUpload::TransferResult::Ok) return true;
+    statusMessage = result == NextionTftUpload::TransferResult::AckTimeout
+        ? F("serial connection lost") : F("nextion UART write failed");
+    return false;
 }
 
 // Protocol v1.1: every packet, including the final partial packet, needs 0x05.
