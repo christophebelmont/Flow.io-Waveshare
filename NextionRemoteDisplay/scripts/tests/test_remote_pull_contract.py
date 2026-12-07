@@ -100,7 +100,7 @@ int main() {
         for needle in ('handleNextionFirmwarePull_(client, contentLen)',
                        'parseNextionArtifactFilename(filename',
                        'getLocalDisplayIdentity(hmiSvc_->ctx, &physical)',
-                       'isNextionDisplayCompatible(physical, requestedModel)',
+                       'NextionTftRecovery::allowed(physicalKnown ? &physical : nullptr,',
                        'tft_release_host_not_private_lan',
                        'invalid_tft_pull_path', 'HTTPC_DISABLE_FOLLOW_REDIRECTS',
                        'mbedtls_sha256_update(&verify', 'strcmp(digestText, expectedSha)',
@@ -126,7 +126,9 @@ int main() {
         self.assertIn("getPairedFlowioIp", preflight)
         self.assertIn("getLocalDisplayIdentity(hmiSvc_->ctx, &physical)", preflight)
         self.assertIn('nextion_model_not_detected', preflight)
-        self.assertIn('isNextionDisplayCompatible(physical, requestedModel)', preflight)
+        self.assertIn('NextionTftRecovery::allowed(physicalKnown ? &physical : nullptr,', preflight)
+        self.assertIn('requestedModel, recoveryRequested)', preflight)
+        self.assertIn('strcmp(recoveryModel, requestedModel) != 0', preflight)
         self.assertNotIn('cachedDisplayIdentity_', preflight)
         self.assertIn('HTTPClient http;', operation)
 
