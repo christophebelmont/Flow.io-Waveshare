@@ -153,16 +153,17 @@ class ManifestTests(unittest.TestCase):
         published.write_bytes(self.manifest.read_bytes())
         (seed_repo / ".gitignore").write_text(
             (ROOT / ".gitignore").read_text(encoding="utf-8"), encoding="utf-8")
+        (seed_repo / ".gitattributes").write_bytes((ROOT / ".gitattributes").read_bytes())
         (seed_repo / "source.txt").write_text("0", encoding="utf-8")
         git(seed_repo, "init", "-q")
         git(seed_repo, "config", "user.name", "Flowio tests")
         git(seed_repo, "config", "user.email", "flowio@example.invalid")
-        git(seed_repo, "add", ".gitignore", "source.txt", "nextion/ota-published-manifest.json")
+        git(seed_repo, "add", ".gitignore", ".gitattributes", "source.txt", "nextion/ota-published-manifest.json")
         git(seed_repo, "commit", "-qm", "published OTA snapshot")
 
         with tempfile.TemporaryDirectory() as work:
             checkout = Path(work) / "clone"
-            subprocess.run(["git", "clone", "-q", str(seed_repo), str(checkout)], check=True)
+            subprocess.run(["git", "clone", "-q", "-c", "core.autocrlf=true", str(seed_repo), str(checkout)], check=True)
             generated = checkout / "binary/manifest.json"
             self.assertFalse(generated.exists())
             snapshot = checkout / "nextion/ota-published-manifest.json"

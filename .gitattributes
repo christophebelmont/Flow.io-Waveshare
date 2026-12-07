@@ -1,2 +1,5 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# OTA publication snapshot must retain identical bytes on all platforms.
+nextion/ota-published-manifest.json text eol=lf
