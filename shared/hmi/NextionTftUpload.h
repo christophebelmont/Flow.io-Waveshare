@@ -104,4 +104,17 @@ StartResult start(Serial& serial, size_t imageSize, uint32_t commandBaud,
     }
     return StartResult::AckTimeout;
 }
+
+// Final block ACK confirms reception only. Restore command baud and wait
+// for the panel's ready frame without transmitting any UART commands.
+enum class FinishResult { Ok, AckTimeout, ReadyTimeout };
+template <typename Serial, typename SetBaud>
+FinishResult finish(Serial& serial, size_t pending, uint32_t normalBaud, SetBaud setBaud) {
+    if (!pending || !acknowledgePacket(serial)) {
+        setBaud(normalBaud);
+        return FinishResult::AckTimeout;
+    }
+    setBaud(normalBaud);
+    return waitReady(serial) ? FinishResult::Ok : FinishResult::ReadyTimeout;
+}
 }
