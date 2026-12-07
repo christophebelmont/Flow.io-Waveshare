@@ -2,9 +2,21 @@
 
 #include "HmiDisplayIdentity.h"
 #include <string.h>
+#include <stdlib.h>
 
 namespace NextionPagePolicy {
 inline constexpr uint8_t FunctionsPage35V7 = 4U;
+
+// Legacy TFTs predate the current native page/menu contract.
+// Until all deployed HMIs advertise a profile, use a generation boundary,
+// never an exact release match.
+inline bool hasModernLayout(const char* version)
+{
+    if (!version || !version[0]) return false;
+    char* end = nullptr;
+    const unsigned long generation = strtoul(version, &end, 10);
+    return end != version && *end == '.' && generation >= 7U;
+}
 
 inline bool isSmallDisplay(const HmiDisplayIdentity& identity)
 {
@@ -18,7 +30,7 @@ inline bool isSmallDisplay(const HmiDisplayIdentity& identity)
 inline uint8_t nativePage35V7(uint8_t physicalPage, const HmiDisplayIdentity& identity,
                               const char* version)
 {
-    if (!isSmallDisplay(identity) || !version || strcmp(version, "7.0.0") != 0)
+    if (!isSmallDisplay(identity) || !hasModernLayout(version))
         return physicalPage;
     switch (physicalPage) {
         case 0U: return 14U; // globals (not Home)
@@ -36,7 +48,7 @@ inline bool isFunctionsPage(uint8_t pageId, const HmiDisplayIdentity& identity,
                             const char* version)
 {
     return pageId == FunctionsPage35V7 && isSmallDisplay(identity) &&
-           version && strcmp(version, "7.0.0") == 0;
+           hasModernLayout(version);
 }
 
 // The 3.5 V7 Home draws its background and static controls with xpic.
@@ -46,7 +58,7 @@ inline bool needsHomeReloadAfterWake(bool homeVisible, bool overlayActive,
                                     const char* version)
 {
     return homeVisible && !overlayActive && isSmallDisplay(identity) &&
-           version && strcmp(version, "7.0.0") == 0;
+           hasModernLayout(version);
 }
 
 inline bool showConnectionIndicator(bool linked, const HmiDisplayIdentity& identity)
