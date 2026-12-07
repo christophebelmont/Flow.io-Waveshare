@@ -1,3 +1,4 @@
+#include "../../../../shared/hmi/NextionWireConstants.h"
 /**
  * @file NextionDriver.cpp
  * @brief Implementation file.
@@ -17,47 +18,7 @@
 
 namespace {
 
-static constexpr uint8_t NEXTION_FF = 0xFF;
-static constexpr uint8_t NEXTION_RSP_STRING = 0x70;
-static constexpr uint8_t NEXTION_RSP_NUMBER = 0x71;
-static constexpr uint8_t NEXTION_RSP_PAGE = 0x66;
-static constexpr uint8_t NEXTION_RSP_TOUCH = 0x65;
-static constexpr uint8_t NEXTION_RSP_SLEEP = 0x86;
-static constexpr uint8_t NEXTION_RSP_WAKE = 0x87;
-static constexpr uint8_t NEXTION_CUSTOM_START = '#';
-static constexpr uint8_t NEXTION_CMD_PAGE = 0x50;
-static constexpr uint8_t NEXTION_CMD_NAV = 0x51;
-static constexpr uint8_t NEXTION_CMD_ROW_ACTIVATE = 0x52;
-static constexpr uint8_t NEXTION_CMD_ROW_TOGGLE = 0x53;
-static constexpr uint8_t NEXTION_CMD_ROW_CYCLE = 0x54;
-static constexpr uint8_t NEXTION_CMD_ROW_EDIT = 0x55;
-static constexpr uint8_t NEXTION_CMD_ROW_SET_TEXT = 0x56;
-static constexpr uint8_t NEXTION_CMD_ROW_SET_SLIDER = 0x57;
-static constexpr uint8_t NEXTION_CMD_HOME_ACTION = 0x60;
 
-static constexpr uint8_t NAV_HOME = 1;
-static constexpr uint8_t NAV_BACK = 2;
-static constexpr uint8_t NAV_VALIDATE = 3;
-static constexpr uint8_t NAV_NEXT = 4;
-static constexpr uint8_t NAV_PREV = 5;
-static constexpr uint8_t NAV_CONFIG_EXIT = 6;
-static constexpr uint8_t HOME_ACTION_FILTRATION = 1;
-static constexpr uint8_t HOME_ACTION_OPERATING_MODE = 2;
-static constexpr uint8_t HOME_ACTION_SYNC = 3;
-static constexpr uint8_t HOME_ACTION_CONFIG_OPEN = 4;
-static constexpr uint8_t HOME_ACTION_PH_PUMP = 5;
-static constexpr uint8_t HOME_ACTION_ORP_PUMP = 6;
-static constexpr uint8_t HOME_ACTION_PH_PUMP_TOGGLE = 7;
-static constexpr uint8_t HOME_ACTION_ORP_PUMP_TOGGLE = 8;
-static constexpr uint8_t HOME_ACTION_FILTRATION_TOGGLE = 9;
-static constexpr uint8_t HOME_ACTION_OPERATING_MODE_CYCLE = 10;
-static constexpr uint8_t HOME_ACTION_WINTER_MODE_SELECT = 13;
-static constexpr uint8_t HOME_ACTION_LIGHTS_TOGGLE = 14;
-static constexpr uint8_t HOME_ACTION_ROBOT_TOGGLE = 15;
-static constexpr uint8_t HOME_ACTION_DISPLAY_WIFI_FACTORY_RESET = 16;
-static constexpr uint8_t HOME_ACTION_HEATER_TOGGLE = 17;
-static constexpr uint8_t HOME_ACTION_ANIM_CAPABILITIES = 18;
-static constexpr uint8_t HOME_ACTION_FILLING_TOGGLE = 19;
 
 namespace NextionObject {
 static constexpr const char* WaterTempText = "globals.vaWaterTemp";
