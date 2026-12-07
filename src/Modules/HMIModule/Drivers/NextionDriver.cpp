@@ -431,44 +431,11 @@ bool NextionDriver::publishV2Needles(const NextionV2NeedlePublish& publish)
 
 
 
-bool NextionDriver::detectDisplayVersion(uint16_t timeoutMs, bool force)
-{
-    if (versionDetected_ && !force) return true;
-
-    char detected[HMI_DISPLAY_VERSION_TEXT_MAX]{};
-    const uint16_t effectiveTimeout = timeoutMs != 0U ? timeoutMs : cfg_.displayVersionReadTimeoutMs;
-    if (!readText_(NextionObject::DisplayVersionExpr, detected, sizeof(detected), effectiveTimeout)) return false;
-    if (!isVersionTextValid_(detected)) return false;
-
-    const bool refreshPresentation = !versionDetected_ || strcmp(displayVersion_, detected) != 0;
-    strncpy(displayVersion_, detected, sizeof(displayVersion_) - 1U);
-    displayVersion_[sizeof(displayVersion_) - 1U] = '\0';
-    versionDetected_ = true;
-    // Probe on version discovery, including delayed discovery after boot/OTA.
-    homeNavigation_.onVersionDetected(refreshPresentation, displayVersion_,
-        [this](const char* name, uint32_t& value, uint16_t timeout) {
-            return readNumber_(name, value, timeout);
-        });
-    if (refreshPresentation && identityDetected_) {
-        presentation_.probe(displayVersion_, displayIdentity_.compatibility,
-            [this](const char* expr, uint32_t& value, uint16_t timeout) {
-                return readNumber_(expr, value, timeout);
-            });
-    }
-    return true;
-}
 
 
 
-bool NextionDriver::refreshSleepState(uint16_t timeoutMs)
-{
-    if (!started_) return false;
-    uint32_t value = 0U;
-    const uint16_t effectiveTimeout = timeoutMs != 0U ? timeoutMs : cfg_.displayVersionReadTimeoutMs;
-    if (!readNumber_("sleep", value, effectiveTimeout)) return false;
-    sleeping_ = value != 0U;
-    return true;
-}
+
+
 
 // HMI pages report logical IDs (Home=0, Config=10, Alarms=11) that are
 // NOT their physical Nextion page numbers. Select stable symbolic names.
