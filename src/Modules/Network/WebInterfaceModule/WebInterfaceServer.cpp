@@ -6571,6 +6571,11 @@ void WebInterfaceModule::startServer_()
         // A live UDP link is not proof of a physical Nextion model.
         doc["nextion_display_detected"] = nextionDisplayDetected;
         doc["nextion_display_remote"] = remoteNextionEnabled;
+        char nextionTransport[8] = {};
+        if (hmiSvc_ && hmiSvc_->getDisplayTransport &&
+            hmiSvc_->getDisplayTransport(hmiSvc_->ctx, nextionTransport, sizeof(nextionTransport))) {
+            doc["nextion_transport"] = nextionTransport;
+        }
         if (nextionDisplayDetected) {
             doc["nextion_display_model"] = nextionIdentity.model;
             doc["nextion_display_compatibility"] = nextionIdentity.compatibility;

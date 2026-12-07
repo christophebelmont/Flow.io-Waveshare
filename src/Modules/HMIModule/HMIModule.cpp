@@ -506,6 +506,7 @@ static bool extractJsonStringField_(const char* json, const char* key, char* out
 
 #if FLOW_HMI_CONFIG_MENU_ENABLED
 static const ConfigMenuHint kHints[] = {
+    {"hmi/nextion", "transport", {ConfigMenuWidget::Select, true, 0.0f, 0.0f, 1.0f, "local|remote|none"}},
     {"poollogic/filtration", "filtr_start_min", {ConfigMenuWidget::Slider, true, 0.0f, 23.0f, 1.0f, nullptr}},
     {"poollogic/filtration", "filtr_stop_max", {ConfigMenuWidget::Slider, true, 0.0f, 23.0f, 1.0f, nullptr}},
     {"poollogic/ph", "ph_setpoint", {ConfigMenuWidget::Slider, true, 6.6f, 7.8f, 0.1f, nullptr}},
@@ -544,14 +545,15 @@ void HMIModule::selectBootTransport_()
     if (bootTransportSelected_) return;
     bootTransportSelected_ = true;
 
-    // Autodetection always runs; legacy NVS enable flags are ignored.
+    // Explicit preference is latched once. Only the selected transport may
+    // initialize hardware. Legacy NVS enable flags are ignored.
+    bootTransport_ = selectHmiBootTransport(cfgData_.nextionTransport);
+    const HmiBootTransport choice = bootTransport_;
     const bool uartConfigured =
         Board::SerialMap::hmiRxPin() >= 0 && Board::SerialMap::hmiTxPin() >= 0;
     const bool uartBlocked = Board::SerialMap::hmiUartBlockedByNativeUsb();
     const bool uartUsable = uartConfigured && !uartBlocked;
-    bool localDetected = false;
-
-    if (uartUsable) {
+    if (choice == HmiBootTransport::LocalUart && uartUsable) {
         // NextionDriver::begin() already probes the physical identity and
         // HMI version using bounded UART response timeouts.
         nextion_.setPreferredHomeAnim(strcmp(cfgData_.nextionHomeSkin, "anim") == 0);
@@ -567,8 +569,7 @@ void HMIModule::selectBootTransport_()
                     (void)nextion_.detectDisplayVersion(300U, true);
                 }
             }
-            localDetected = nextion_.hasDisplayIdentity() || nextion_.hasDisplayVersion();
-            if (localDetected && !nextion_.hasDisplayVersion()) {
+            if (nextion_.hasDisplayIdentity() && !nextion_.hasDisplayVersion()) {
                 // A physical Nextion may still be on the noninteractive OTA
                 // globals page. A single missed UART version reply must not
                 // permanently disable the HMI after an ESP32-only reboot.
@@ -583,37 +584,29 @@ void HMIModule::selectBootTransport_()
         }
     }
 
-    const HmiBootTransport choice =
-        selectHmiBootTransport(true, uartUsable, localDetected);
     switch (choice) {
         case HmiBootTransport::LocalUart:
-            driver_ = static_cast<IHmiDriver*>(&nextion_);
-            LOGI("HMI boot transport: local Nextion UART detected; RemoteDisplay output inactive");
+            if (uartUsable) {
+                driver_ = static_cast<IHmiDriver*>(&nextion_);
+                LOGI("HMI boot transport: local UART selected; RemoteDisplay inactive");
+            } else {
+                driver_ = nullptr;
+                LOGW("HMI boot transport: local UART selected but pins unavailable or blocked by native USB; no fallback");
+            }
             break;
         case HmiBootTransport::RemoteUdp:
-            // No local screen: release the UART and listen for an authenticated
-            // RemoteDisplay Hello. Do not select or enable a different transport
-            // if the network is unavailable at boot or the peer reconnects later.
-            nextion_.end();
             driver_ = static_cast<IHmiDriver*>(&remoteUdp_);
-            LOGI("HMI boot transport: no local Nextion; RemoteDisplay UDP selected (waiting for pairing)");
+            LOGI("HMI boot transport: remote UDP selected (waiting for pairing)");
             break;
         case HmiBootTransport::Disabled:
         default:
-            if (uartBlocked && uartConfigured) {
-                LOGW("HMI UART unavailable: pins overlap native USB CDC");
-            }
-            nextion_.end();
             driver_ = nullptr;
             LOGI("HMI boot transport: none selected");
             break;
     }
 
-    // The exported ConfigStore status records the boot-selected transport.
-    // The UDP peer may be offline without changing the selected transport.
-    snprintf(transportText_, sizeof(transportText_), "%s",
-             choice == HmiBootTransport::LocalUart ? "local" :
-             choice == HmiBootTransport::RemoteUdp ? "remote" : "none");
+    // The persisted choice is independent of the latched runtime transport.
+    // Never advertise a pending ConfigStore edit as the active transport.
     driverReady_ = false;
     // The HMI 7.0.0 emits HomeSyncRequest from its actual pageHome.load;
     // UART TX success alone does not prove that the black OTA page exited.
@@ -806,6 +799,11 @@ bool HMIModule::setFirmwareUpdateScreen_(bool active)
 
 bool HMIModule::setLocalDisplayUpdateMode_(bool enabled, uint16_t timeoutMs)
 {
+    // Explicit recovery is still allowed in local mode even when the TFT
+    // version was unreadable. It must never take UART ownership in none/remote.
+    if (enabled && (!bootTransportSelected_ || bootTransport_ != HmiBootTransport::LocalUart ||
+                    Board::SerialMap::hmiRxPin() < 0 || Board::SerialMap::hmiTxPin() < 0 ||
+                    Board::SerialMap::hmiUartBlockedByNativeUsb())) return false;
     portENTER_CRITICAL(&localDisplayUpdateMux_);
     localDisplayUpdateRequested_ = enabled;
     portEXIT_CRITICAL(&localDisplayUpdateMux_);
@@ -884,7 +882,9 @@ void HMIModule::init(ConfigStore& cfg, ServiceRegistry& services)
         ServiceBinding::bind<&HMIModule::getRemoteDisplayBootGeneration_>;
     cfg.registerVar(ledsEnabledVar_);
     cfg.registerVar(waveshareLedEnabledVar_);
-    transportVar_.readOnly = true;
+    transportVar_.validateText = [](const char* value) {
+        return value && isHmiTransportValid(value);
+    };
     cfg.registerVar(transportVar_);
     nextionHomeSkinVar_.validateText = [](const char* value) {
         return value && (strcmp(value, "origin") == 0 || strcmp(value, "anim") == 0);
@@ -957,6 +957,7 @@ void HMIModule::init(ConfigStore& cfg, ServiceRegistry& services)
     dcfg.alarmPageAliasId = kNextionAlarmPageAlias;
     nextion_.setConfig(dcfg);
     bootTransportSelected_ = false;
+    bootTransport_ = HmiBootTransport::Disabled;
     applyOutputConfig_();
     Ws2812StatusLedDriver::Config wsCfg{};
     wsCfg.enabled = kWs2812StatusLedDefaultEnabled;
@@ -3205,9 +3206,10 @@ bool HMIModule::isDisplaySleeping_() const
 bool HMIModule::getRemoteDisplayStatus_(bool* enabled, bool* connected, uint8_t* protocolVersion) const
 {
     const bool selectedRemote = bootTransportSelected_ &&
-        driver_ == static_cast<const IHmiDriver*>(&remoteUdp_) && remoteUdpServer_;
+        bootTransport_ == HmiBootTransport::RemoteUdp && remoteUdpServer_;
     if (enabled) *enabled = selectedRemote;
-    if (connected) *connected = selectedRemote && remoteUdpServer_->isDisplayOnline();
+    if (connected) *connected = selectedRemote &&
+        driver_ == static_cast<const IHmiDriver*>(&remoteUdp_) && remoteUdpServer_->isDisplayOnline();
     if (protocolVersion) *protocolVersion = selectedRemote ? HMI_UDP_VERSION : 0U;
     return true;
 }
@@ -3251,7 +3253,7 @@ uint32_t HMIModule::getRemoteDisplayBootGeneration_() const
 bool HMIModule::getDisplayTransport_(char* out, size_t outLen) const
 {
     if (!out || outLen == 0U) return false;
-    const int n = snprintf(out, outLen, "%s", transportText_);
+    const int n = snprintf(out, outLen, "%s", hmiBootTransportName(bootTransport_));
     return n >= 0 && static_cast<size_t>(n) < outLen;
 }
 

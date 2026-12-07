@@ -13,6 +13,6 @@
     "cfgdocs.hmi.nextion.sleep_timeout.help": "Touch inactivity in seconds (0 disables sleep; 3 to 65535 seconds). Applied to local or remote display.",
     "cfgmods.hmi.label": "hmi",
     "cfgdocs.hmi.nextion.transport.label": "Nextion transport",
-    "cfgdocs.hmi.nextion.transport.help": "Automatically selected at startup: local (UART), remote (UDP), or none (not selected). Read-only status."
+    "cfgdocs.hmi.nextion.transport.help": "Select startup transport: local (UART, default), remote (UDP), or none (disabled). Restart Flow.io after changing. No automatic failover."
   }
 }

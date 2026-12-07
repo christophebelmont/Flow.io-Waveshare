@@ -1253,6 +1253,12 @@ bool FirmwareUpdateModule::startUpdate_(FirmwareUpdateTarget target,
             remoteEnabled) {
             return writeSimpleError_(errOut, errOutLen, "remote Nextion OTA must use RemoteDisplay HTTP endpoint");
         }
+        char transport[8]{};
+        if (!hmiSvc_ || !hmiSvc_->getDisplayTransport ||
+            !hmiSvc_->getDisplayTransport(hmiSvc_->ctx, transport, sizeof(transport)) ||
+            strcmp(transport, "local") != 0) {
+            return writeSimpleError_(errOut, errOutLen, "local Nextion transport not selected");
+        }
         NextionArtifactSelection selection{};
         portENTER_CRITICAL(&lock_);
         selection = manifestMetadata_->selection;

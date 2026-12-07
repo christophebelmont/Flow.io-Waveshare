@@ -31,7 +31,7 @@ const compatibleEntry = {
     display_compatibility: 'NX8048P070_011'
   }
 };
-function buildContext(remoteEnabled, connected, identityKnown, withArtifact=true, ip='192.168.1.25') {
+function buildContext(remoteEnabled, connected, identityKnown, withArtifact=true, ip='192.168.1.25', transport=remoteEnabled ? 'remote' : 'local') {
   const remoteFirmware = {
     version: '0.7.3', target: 'remote-display', kind: 'esp32-firmware',
     route: '/api/system/firmware', path: 'FlowIO_RemoteDisplay_ESP32-0.7.3.bin',
@@ -48,6 +48,7 @@ function buildContext(remoteEnabled, connected, identityKnown, withArtifact=true
       {key: 'nextion', subtitle: 'Unknown', title: 'Nextion'},
       {key: 'remote-display', subtitle: 'RemoteDisplay', title: 'RemoteDisplay'}
     ],
+    nextionBootTransport: transport,
     remoteNextionEnabled: remoteEnabled,
     remoteNextionConnected: connected,
     remoteNextionIp: connected ? ip : '',
@@ -111,6 +112,7 @@ list=buildContext(false,false,false);
 assert.equal(list.length,1,'RemoteDisplay ESP32 OTA row is hidden in local mode');
 assert.equal(list[0].remoteNextion,false);
 assert.equal(list[0].recoveryRequired,true,'local recovery still permitted');
+assert.equal(buildContext(false,false,false,true,'','none').length,0,'none exposes no Nextion OTA action');
 
 assert.match(app,/row\.remoteNextion\)\s*\{/);
 assert.match(app,/openRemoteDisplayOtaMonitor\(row\.remoteNextionPortal/);

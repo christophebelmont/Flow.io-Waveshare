@@ -90,6 +90,7 @@
     let nextionDisplayPresent = false;
     let nextionDisplayDetected = false;
     let nextionDisplayRemote = false;
+    let nextionBootTransport = '';
     let remoteNextionConnected = false;
     let remoteNextionEnabled = false;
     let remoteNextionIp = '';
@@ -1074,6 +1075,7 @@
         nextionDisplayVersion = rawNextionVersion && rawNextionVersion !== '0' ? rawNextionVersion : '';
         nextionDisplayPresent = data.nextion_display_detected === true;
         nextionDisplayRemote = data.nextion_display_remote === true;
+        nextionBootTransport = String(data.nextion_transport || '');
         // A live UDP transport is not proof of a physical model.
         nextionDisplayDetected = nextionDisplayPresent;
         remoteNextionConnected = data.remote_nextion_connected === true;
@@ -4905,6 +4907,7 @@
         // OTA action (portalUrl/latest stay empty), but must not make the
         // hardware row vanish or conceal ongoing transfer diagnostics.
         .filter((def) => def.key !== 'remote-display' || remoteNextionEnabled)
+        .filter((def) => def.key !== 'nextion' || nextionBootTransport !== 'none')
         .map((def) => {
         if (def.key === 'remote-display') {
           // This row is present only for the authenticated, connected
@@ -17103,6 +17106,11 @@
       }
       const keys = Object.keys(data).sort();
       if (String(moduleName || '').toLowerCase() === 'hmi/nextion') {
+        const transport = keys.indexOf('transport');
+        if (transport >= 0) {
+          keys.splice(transport, 1);
+          keys.unshift('transport');
+        }
         const timeout = keys.indexOf('sleep_timeout');
         if (timeout >= 0 && keys.includes('motion_io_id')) {
           keys.splice(timeout, 1);
@@ -17196,15 +17204,7 @@
         const valueWrap = document.createElement('div');
         valueWrap.className = 'control-value-wrap';
 
-        // This is a live status, not a configurable value. Display text only,
-        // with no input, dirty tracking, or per-field Apply control.
-        if (moduleName === 'hmi/nextion' && key === 'transport') {
-          const status = document.createElement('span');
-          status.className = 'control-value-readonly';
-          status.textContent = String(value == null ? 'none' : value);
-          status.setAttribute('aria-readonly', 'true');
-          valueWrap.appendChild(status);
-        } else if (doc && doc.widget === 'action' && doc.action) {
+        if (doc && doc.widget === 'action' && doc.action) {
           valueWrap.appendChild(buildConfigAction(doc));
         } else if (doc && doc.widget === 'pool-driver') {
           const editor = buildPoolDriverEditor(value);

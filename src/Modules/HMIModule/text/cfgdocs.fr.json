@@ -40,7 +40,8 @@
     "hmi/nextion/transport": {
       "type": "CharArray",
       "label_t": "cfgdocs.hmi.nextion.transport.label",
-      "help_t": "cfgdocs.hmi.nextion.transport.help"
+      "help_t": "cfgdocs.hmi.nextion.transport.help",
+      "enum_set": "nextion_transport"
     },
     "hmi/nextion/home_skin": {
       "type": "CharArray",
@@ -59,6 +60,20 @@
         {
           "value": "anim",
           "label": "Anim"
+        }
+      ],
+      "nextion_transport": [
+        {
+          "value": "local",
+          "label": "local (UART)"
+        },
+        {
+          "value": "remote",
+          "label": "remote (UDP)"
+        },
+        {
+          "value": "none",
+          "label": "none"
         }
       ]
     }

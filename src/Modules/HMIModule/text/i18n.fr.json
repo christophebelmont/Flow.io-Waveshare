@@ -14,7 +14,7 @@
     "cfgdocs.hmi.venice.tx_gpio.label": "GPIO émission Venice",
     "cfgmods.hmi.label": "hmi",
     "cfgdocs.hmi.nextion.transport.label": "Transport Nextion",
-    "cfgdocs.hmi.nextion.transport.help": "Transport déterminé automatiquement au démarrage : local (UART), remote (UDP), ou none (non sélectionné). Information en lecture seule.",
+    "cfgdocs.hmi.nextion.transport.help": "Choix du transport au démarrage : local (UART, par défaut), remote (UDP), ou none (désactivé). Redémarrage de Flow.io requis après modification. Aucun basculement automatique.",
     "cfgdocs.hmi.nextion.home_skin.label": "Page d'accueil Nextion",
     "cfgdocs.hmi.nextion.home_skin.help": "Choisit Origin ou Anim sur les écrans Nextion 5/7 pouces avec HMI double page. Changement sans reflash. Origin reste utilisé si le TFT ne prend pas en charge les deux pages."
   }

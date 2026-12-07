@@ -35,7 +35,11 @@ legacy = (ROOT / "src/Modules/Network/WebInterfaceModule/LegacyRemoteOta.cpp").r
 assert 'server_.on("/api/upgrade/remote-legacy/start", HTTP_POST' in server
 assert 'server_.on("/api/upgrade/remote-legacy/status", HTTP_GET' in server
 assert 'String host = String(cfg["update_host"]' in server
-assert 'path != "/binary"' in server
+# A canonical configured release directory is allowed, not only /binary.
+assert 'String path = String(cfg["update_path"].as<const char*>());' in server
+assert 'if (!privateLan || !portValid || !pathValid)' in server
+assert 'segment.isEmpty() || segment == "." || segment == ".."' in server
+assert 'const String source = host + (path == "/" ? String("") : path) + "/" + filename;' in server
 assert "legacyRemoteOtaStart(" in server
 assert "OtaPsramPolicy::canStageImage" in legacy
 # Dual-slot 0.7.1 and new RemoteDisplay both have 0x180000-byte OTA slots.

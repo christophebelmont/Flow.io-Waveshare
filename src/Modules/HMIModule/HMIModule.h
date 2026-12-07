@@ -14,6 +14,7 @@
 #include "Core/Services/Services.h"
 #include "Domain/Pool/PoolIds.h"
 #include "Modules/HMIModule/ConfigMenuModel.h"
+#include "Modules/HMIModule/HmiBootTransport.h"
 #include "Modules/HMIModule/Drivers/HmiDriverTypes.h"
 #include "Modules/HMIModule/Drivers/NextionDriver.h"
 #include "Modules/HMIModule/Drivers/Pcf8574LedPanelDriver.h"
@@ -64,6 +65,7 @@ private:
         bool ledsEnabled = true;
         bool waveshareLedEnabled =
             true;
+        char nextionTransport[8] = "local";
         char nextionHomeSkin[8] = "origin";
         uint16_t nextionSleepTimeout = 60U;
         IoId nextionMotionIoId =
@@ -80,12 +82,10 @@ private:
         NVS_KEY(NvsKeys::Hmi::WaveshareLedEnabled), "waveshare_enabled", "hmi/leds",
         ConfigType::Bool, &cfgData_.waveshareLedEnabled, ConfigPersistence::Persistent, 0
     };
-    // Informational only: updated once when the boot transport is selected.
-    // No NVS key, no persistence, and API writes are rejected.
-    char transportText_[8] = "none";
     ConfigVariable<char,0> transportVar_{
-        nullptr, "transport", "hmi/nextion",
-        ConfigType::CharArray, transportText_, ConfigPersistence::Runtime, sizeof(transportText_)
+        NVS_KEY(NvsKeys::Hmi::NextionTransport), "transport", "hmi/nextion",
+        ConfigType::CharArray, cfgData_.nextionTransport,
+        ConfigPersistence::Persistent, sizeof(cfgData_.nextionTransport)
     };
     ConfigVariable<char,0> nextionHomeSkinVar_{
         NVS_KEY(NvsKeys::Hmi::NextionHomeSkin), "home_skin", "hmi/nextion",
@@ -138,6 +138,7 @@ private:
     bool driverReady_ = false;
     // Selected once during boot. A remote UDP reconnection never changes transport.
     bool bootTransportSelected_ = false;
+    HmiBootTransport bootTransport_ = HmiBootTransport::Disabled;
     // HMI 7.0.0 Home announces HomeSync from its load script. Retry the
     // post-ESP32-reboot page restoration until that event is received.
     bool nextionBootHomePending_ = false;
