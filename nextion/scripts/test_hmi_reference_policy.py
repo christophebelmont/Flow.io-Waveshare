@@ -11,6 +11,29 @@ import hmi_reference as hmi
 
 
 class AuthorityTests(unittest.TestCase):
+    def test_locked_multi_page_scope_and_visual_guard(self):
+        import json
+        with tempfile.TemporaryDirectory() as folder:
+            dest = Path(folder)
+            src = dest / "source"
+            src.mkdir()
+            (src / "app.toml").write_text('pages = ["home", "settings", "other"]')
+            origin = dict(page="home")
+            (dest / "origin.json").write_text(json.dumps(origin))
+            for invalid in (["settings"], ["home", "missing"], ["home", "home"]):
+                with self.assertRaises(ValueError):
+                    hmi.validate_page_scope(dest, origin, invalid)
+            hmi.lock_request_plan(dest, dict(request="Navigation", requirements=["Home"],
+                                             pages=["home", "settings"]))
+            self.assertEqual(hmi.request_page_scope(dest, origin), ["home", "settings"])
+            a, b = dest / "a.toml", dest / "b.toml"
+            a.write_text('[page]\nname="settings"\n[[component]]\nname="old"\ntype="button"\nx=1\nsendkey=2')
+            b.write_text('[page]\nname="settings"\n[[component]]\nname="new"\ntype="button"\nx=1')
+            hmi.verify_secondary_page_layout(a, b)
+            b.write_text(b.read_text().replace("x=1", "x=2"))
+            with self.assertRaisesRegex(ValueError, "Aspect"):
+                hmi.verify_secondary_page_layout(a, b)
+
     def test_native_delta_detects_unrelated_properties(self):
         self.assertEqual(hmi.native_delta({"button": {"y": 2, "x": 1}},
                                          {"button": {"y": 0, "x": 3}}),

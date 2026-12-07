@@ -393,7 +393,7 @@ def verified_stages(stages):
             raise PublicationError("Reçu HMI/TFT ou archive périmé")
         expected = (model,) if model == HMI_MODELS[0] else MODELS[1:]
         required = {master, *(_asset_name(m, "tft") for m in expected),
-                    f"previews/{model}-{receipt['page']}.png"}
+                    *(f"previews/{model}-{page}.png" for page in receipt.get("pages", [receipt["page"]]))}
         if set(receipt["artifacts"]) != required or not re.fullmatch(r"[A-Za-z0-9_-]+", receipt["page"]):
             raise PublicationError("Inventaire de fabrication invalide")
         for name, record in receipt["artifacts"].items():
@@ -770,8 +770,9 @@ def prepare_update(root, stage, destination, approval_path):
                          source_sha256=tracking.fingerprint(root, model, extracted=derived)),
                          sort_keys=True, indent=2) + "\n")
     shutil.copytree(stage / "previews", archive / "previews")
-    for preview in (stage / "previews").glob("*.png"):
-        target = active / Path(master).stem / "previews" / f"{Path(master).stem}-{receipt['page']}.png"
+    for page in receipt.get("pages", [receipt["page"]]):
+        preview = stage / "previews" / f"{model}-{page}.png"
+        target = active / Path(master).stem / "previews" / f"{Path(master).stem}-{page}.png"
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(preview, target)
     shutil.copy2(wallpaper, archive / wallpaper.name)

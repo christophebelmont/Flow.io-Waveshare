@@ -27,7 +27,7 @@ Cette économie de lecture ne dispense d'aucun contrôle de fabrication.
    le fond validé hors périmètre.
 3. **Concevoir** : `H design --model M` ; `H catalog --model M` indexe
    les composants et images de référence. `H import-picture --model M --png F`
-   réutilise les octets identiques. Modifier seulement la page concernée.
+   réutilise les octets identiques. Modifier seulement les pages déclarées dans le plan verrouillé (champ pages). La page principale conserve le parcours graphique ; les pages secondaires sont réservées aux modifications fonctionnelles sans changement graphique, avec captures et scénarios pour chacune.
    `H plan-review --model M` ; lire seulement les contrats/géométries requis
    et les pistes de dépendances. Utiliser la liste produite par `plan-review`,
    sans charger le registre complet ni relire les contrats déjà valides.

@@ -147,6 +147,10 @@ def runtime(source: Path, output: Path, model: str, page: str, scenario: Path):
             name = case["name"]
             if not re.fullmatch(r"[A-Za-z0-9_-]+", name) or name in images:
                 raise ValueError("Invalid or duplicate runtime case")
+            if "start_page" in case:
+                sim.send("page " + case["start_page"])
+                if sim.screen(False)["page"] != case["start_page"]:
+                    raise RuntimeError(f"{name}: wrong initial page")
             start = sim.log()
             offset = start[-1]["number"] if start else 0
             for item in case.get("steps", []):
@@ -167,7 +171,7 @@ def runtime(source: Path, output: Path, model: str, page: str, scenario: Path):
             if any(line not in lines for line in case.get("serial", [])):
                 raise RuntimeError(f"{name}: expected serial output missing")
             frame = sim.screen()
-            if frame["page"] != page:
+            if frame["page"] != case.get("expected_page", page):
                 raise RuntimeError(f"{name}: unexpected page")
             image = Image.open(BytesIO(frame["png"])).convert("RGB")
             if image.size != size:

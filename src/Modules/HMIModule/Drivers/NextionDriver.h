@@ -98,6 +98,7 @@ private:
     bool firmwareUpdateScreenActive_ = false;
     // Probe a native HMI marker; legacy 7.0.0 TFTs lack pageHomeAnim.
     bool dualHomeAvailable_ = false;
+    bool nativeHomeNavigation_ = false;
     bool preferredHomeAnim_ = false;
     bool activeHomeAnim_ = false;
     uint8_t firmwareUpdateRestorePage_ = 0U;
@@ -127,6 +128,7 @@ private:
 
     bool sendCmd_(const char* cmd);
     bool sendCmdFmt_(const char* fmt, ...);
+    bool syncHomeSkin_();
     bool sendNum_(const char* objectName, uint32_t value);
     bool sendInt_(const char* objectName, int32_t value);
     bool sendText_(const char* objectName, const char* value);

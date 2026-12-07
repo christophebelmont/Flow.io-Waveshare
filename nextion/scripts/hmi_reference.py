@@ -745,6 +745,47 @@ def is_empty_picture_slot(path):
         return image.size in ((1, 1), (2, 1))
 
 
+def request_page_scope(workspace, origin):
+    """Read the explicitly locked page scope; legacy plans remain single-page."""
+    plan_path = Path(workspace) / "request-plan.json"
+    if not plan_path.is_file():
+        return [origin["page"]]
+    plan = json.loads(plan_path.read_text(encoding="utf-8"))
+    return validate_page_scope(workspace, origin, plan["pages"]) if "pages" in plan else [origin["page"]]
+
+
+def validate_page_scope(workspace, origin, pages):
+    """Secondary pages must exist; the primary page retains its graphic workflow."""
+    if (not isinstance(pages, list) or not pages or
+            any(not isinstance(p, str) for p in pages) or
+            len(set(pages)) != len(pages) or origin["page"] not in pages):
+        raise ValueError("Périmètre de pages invalide")
+    import tomllib
+    allowed = set(tomllib.loads((Path(workspace) / "source/app.toml").read_text(encoding="utf-8"))["pages"]) if not origin.get("create_hmi") else set()
+    allowed.add(origin["page"])
+    if not set(pages) <= allowed:
+        raise ValueError("Page inconnue dans le périmètre")
+    return pages
+
+
+def verify_secondary_page_layout(before, after):
+    """Functional secondary edits preserve every visual attribute and object ID."""
+    import tomllib
+    old, new = (tomllib.loads(p.read_text(encoding="utf-8")) for p in (before, after))
+    if old["page"] != new["page"]:
+        raise ValueError("Fond ou géométrie secondaire modifié")
+    a, b = old.get("component", []), new.get("component", [])
+    if len(b) < len(a):
+        raise ValueError("Composant secondaire supprimé")
+    for x, y in zip(a, b):
+        # A component rename and touch report mode are functional, not graphical.
+        if {k:v for k,v in x.items() if k not in ("name", "sendkey")} != {
+                k:v for k,v in y.items() if k not in ("name", "sendkey")}:
+            raise ValueError("Aspect ou propriété secondaire modifié")
+    if any(c.get("type") != "variable" for c in b[len(a):]):
+        raise ValueError("Nouveau composant graphique secondaire interdit")
+
+
 def verify_design_resources(workspace, origin, source):
     """Keep resource IDs, permitting in-place replacement of target-only PNGs."""
     import tomllib
@@ -753,6 +794,9 @@ def verify_design_resources(workspace, origin, source):
     app = tomllib.loads((source / "app.toml").read_text(encoding="utf-8"))
     old = {}
     replaced = []
+    scope = request_page_scope(workspace, origin)
+    if len(scope) > 1 and (workspace / "design-request.sha256").read_text(encoding="utf-8").strip() != _sha(workspace / "request-plan.json"):
+        raise ValueError("Périmètre modifié après verrouillage")
     if not origin.get("create_hmi"):
         baseline = workspace / "source"
         receipt = json.loads((workspace / "inventory.json").read_text(encoding="utf-8"))
@@ -786,10 +830,14 @@ def verify_design_resources(workspace, origin, source):
                             or (not previous_paths and retired)):
                         raise ValueError(f"Ressource partagée ou hors périmètre modifiée : {path}")
                     replaced.append(asset.stem)
-            if Path(path).parts[0] == "pages" and path not in (
-                    f"pages/{origin['page']}.page.toml", f"pages/{origin['page']}.nx"):
+            if Path(path).parts[0] == "pages" and path not in {
+                    f"pages/{page}{suffix}" for page in scope for suffix in (".page.toml", ".nx")}:
                 if not (source / path).is_file() or digest(source / path) != expected:
                     raise ValueError(f"Page hors périmètre modifiée : {path}")
+    for page in scope:
+        if page != origin["page"]:
+            name = f"pages/{page}.page.toml"
+            verify_secondary_page_layout(baseline / name, source / name)
     originals = set(old.get("pictures", []))
     if originals and not origin.get("create_page"):
         page = origin["page"]
@@ -888,6 +936,9 @@ def lock_request_plan(dest, plan):
                   checks=plan.get("checks", []))
     if not isinstance(record["checks"], list):
         raise ValueError("Contrôles préalables invalides")
+    if "pages" in plan:
+        origin = json.loads((dest / "origin.json").read_text(encoding="utf-8"))
+        record["pages"] = validate_page_scope(dest, origin, plan["pages"])
     path = dest / "request-plan.json"
     with path.open("x", encoding="utf-8") as stream:
         json.dump(record, stream, ensure_ascii=False, sort_keys=True)
@@ -1048,6 +1099,7 @@ def review_links(model, review_path, *, hmi=None, source=None, geometry=False, c
         print(f"[NEXTION HMI] Géométrie : {len(report['geometry']['reused_geometry'])} réutilisées, "
               f"{report['geometry']['components']} contrôlées")
         report["resources"] = verify_design_resources(dest, origin, source)
+        report["pages"] = request_page_scope(dest, origin)
         nx = shutil.which("nxwright") or legacy.nxwright_path()
         run(nx, "check", source)
         report["source_files"] = source_fingerprints(source)
@@ -1164,8 +1216,10 @@ def fabricate(model, *, hmi=None, source=None):
     invoke(nx, "build", source, candidate)
     _extract(nx, candidate, recovered, runner=invoke)
     invoke(python_in_venv(), NEXTION_PREVIEW, "compare", source, recovered)
-    invoke(python_in_venv(), NEXTION_PREVIEW, "preview", recovered,
-        stage / "previews", "--model", model, "--page", origin["page"])
+    scope = receipt.get("pages", [origin["page"]])
+    for page in scope:
+        invoke(python_in_venv(), NEXTION_PREVIEW, "preview", recovered,
+            stage / "previews", "--model", model, "--page", page)
     if model == SMALL:
         _compile_small(nx, recovered, stage / _asset_name(model, "tft", origin.get("version", VERSION)), runner=invoke)
     else:
@@ -1180,7 +1234,7 @@ def fabricate(model, *, hmi=None, source=None):
                     runner=invoke, firmware_sources=firmware_sources)
     artifacts = [candidate, *sorted(stage.glob("*.tft")), *sorted((stage / "previews").glob("*.png"))]
     report = {"status": "GRAPHIC_APPROVAL_REQUIRED", "model": model,
-              "page": origin["page"], "hmi": origin["hmi"], "version": origin.get("version", VERSION), "base_master_sha256": origin.get("hmi_sha256"), "wallpaper_sha256": receipt["wallpaper_sha256"],
+              "page": origin["page"], "pages": scope, "hmi": origin["hmi"], "version": origin.get("version", VERSION), "base_master_sha256": origin.get("hmi_sha256"), "wallpaper_sha256": receipt["wallpaper_sha256"],
               "design_review_sha256": _sha(receipt_path),
               "extracted_files": source_fingerprints(recovered),
               "artifacts": {p.relative_to(stage).as_posix(): {"sha256": _sha(p),
@@ -1219,6 +1273,9 @@ def runtime_evidence(stage):
         raise ValueError("Preuves dynamiques invalides")
     scenario_data = json.loads(scenario.read_text(encoding="utf-8"))
     cases = scenario_data["cases"]
+    secondary = set(receipt.get("pages", [receipt["page"]])) - {receipt["page"]}
+    if not secondary <= {case.get("start_page") for case in cases}:
+        raise ValueError("Preuves dynamiques secondaires incomplètes")
     if ((scenario_data["model"], scenario_data["page"]) != (receipt["model"], receipt["page"])
             or len(cases) != len(report["captures"])
             or set(report["captures"]) != {case["name"] for case in cases}):
@@ -1269,6 +1326,11 @@ def runtime_stage(stage, scenario):
         raise RuntimeError("HMI de fabrication modifié")
     nx = Path(shutil.which("nxwright") or legacy.nxwright_path()).resolve()
     environment = fabrication_cache_key(nx, receipt_path, stage / "extracted", receipt["model"])
+    scenario_data = json.loads(scenario.read_text(encoding="utf-8"))
+    secondary = set(receipt.get("pages", [receipt["page"]])) - {receipt["page"]}
+    tested = {case.get("start_page") for case in scenario_data["cases"]}
+    if not secondary <= tested:
+        raise ValueError(f"Scénarios secondaires manquants : {sorted(secondary - tested)}")
     scenario_sha = _sha(scenario)
     key = hashlib.sha256((environment + scenario_sha).encode()).hexdigest() if environment else None
     previous_cases = {}
@@ -1483,7 +1545,7 @@ def verify_tft(stage, approved_sha):
     master = receipt.get("hmi", _asset_name(model, "HMI"))
     models = (SMALL,) if model == SMALL else ALL_TFT[1:]
     expected = {master, *(_asset_name(m, "tft", receipt.get("version", VERSION)) for m in models),
-                f"previews/{model}-{receipt['page']}.png"}
+                *(f"previews/{model}-{page}.png" for page in receipt.get("pages", [receipt["page"]]))}
     if set(receipt["artifacts"]) != expected:
         raise ValueError("Inventaire de fabrication incomplet")
     if not approved_sha or approved_sha != receipt["artifacts"][master]["sha256"]:

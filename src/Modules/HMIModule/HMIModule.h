@@ -97,6 +97,7 @@ private:
         ConfigType::UInt16, &cfgData_.nextionSleepTimeout, ConfigPersistence::Persistent, 0
     };
     bool nextionSleepPending_ = true;
+    bool nextionSkinPending_ = false;
     uint32_t lastNextionSleepAttemptMs_ = 0U;
     ConfigVariable<IoId,0> nextionMotionIoIdVar_{
         NVS_KEY(NvsKeys::Hmi::NextionMotionIoId), "motion_io_id", "hmi/nextion",

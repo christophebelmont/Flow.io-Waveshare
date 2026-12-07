@@ -819,6 +819,7 @@ void FlowConnectDisplayUdpClientModule::handlePacket_(const HmiUdpHeader& header
                 // active. ACK this intentional suppression, then rely on the
                 // existing FullRefresh requested whenever Home is re-entered.
                 LOGD("FCD defer HomeStateBits until returning Home");
+                if (!nextion_.syncCachedHomeSkin()) break;
                 if ((header.flags & HMI_UDP_FLAG_ACK_REQUIRED) != 0U)
                     (void)sendAck_(header.seq);
                 break;

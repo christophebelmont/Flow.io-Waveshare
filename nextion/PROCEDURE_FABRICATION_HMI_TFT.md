@@ -34,6 +34,8 @@ Pour les HMI Flow.io existants, présenter deux choix de maîtres : 3,5 pouces (
 
 2. **Choix de la page : « Quelle page souhaitez-vous modifier ou ajouter ? »** Si le choix n'est pas déjà connu, présenter les noms des pages existantes à partir du HMI extrait et demander le nom de la page à modifier ou le nom de la nouvelle page à ajouter. Vérifier l'existence de la page à modifier. Si absente, proposer correction, création explicite ou annulation. Pour une nouvelle page, vérifier que le nom est disponible et réserver le prochain ID sans modifier les pages existantes ; création effective en phase 3.
 
+Si une correction fonctionnelle nécessite plusieurs pages existantes, déclarer leur liste exacte dans le plan verrouillé avant la conception. La page principale conserve les contrôles graphiques habituels ; les pages secondaires peuvent modifier leurs événements, renommer des composants ou ajuster leurs rapports tactiles et ajouter des variables non visuelles, sans toucher aux attributs graphiques ni aux IDs existants. Chaque page secondaire exige un aperçu natif et un scénario fonctionnel explicite ; toute autre page reste protégée. Les modifications graphiques secondaires restent soumises au parcours graphique complet.
+
 Analyser ensuite en détail uniquement la page demandée et ses dépendances utiles : composants, géométrie, événements, zones tactiles, timers, variables, scripts, polices et images.
 
 Aucune modification du maître ni confirmation intermédiaire. Toute modification dans Nextion Editor invalide le cache correspondant. Une extraction historique ne remplace jamais le maître. Les dépendances dynamiques non résolues restent à contrôler lors de la validation.

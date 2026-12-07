@@ -152,6 +152,7 @@ bool NextionDriver::begin()
     sleeping_ = false;
     firmwareUpdateScreenActive_ = false;
     dualHomeAvailable_ = false;
+    nativeHomeNavigation_ = false;
     // The local module supplies the persisted preference before begin().
     activeHomeAnim_ = false;
     firmwareUpdateRestorePage_ = cfg_.homePageId;
@@ -176,6 +177,9 @@ bool NextionDriver::begin()
         readNumber_(NextionHomeSkin::DualHomeProbe, dualHomeMarker, 140U);
     dualHomeAvailable_ = NextionHomeSkin::supportsDualHome(
         displayVersion_, markerRead, dualHomeMarker);
+    uint32_t nativeSkin = 0U;
+    nativeHomeNavigation_ = dualHomeAvailable_ &&
+        readNumber_(NextionHomeSkin::NativeHomeSkinProbe, nativeSkin, 140U);
     // ESP32 OTA leaves the independent Nextion running, including any
     // pixel-only black update overlay. A page reload after ESP32 reboot
     // is required to recover all of the existing HMI components.
@@ -191,6 +195,7 @@ bool NextionDriver::requestHomePage()
     if (!started_ || !cfg_.serial || firmwareUpdateScreenActive_) return false;
     if (sleeping_ && !wakeFromSleep()) return false;
     const bool animate = NextionHomeSkin::selectAnim(dualHomeAvailable_, preferredHomeAnim_);
+    if (!syncHomeSkin_()) return false;
     if (!sendCmd_(NextionHomeSkin::pageCommand(dualHomeAvailable_, preferredHomeAnim_))) return false;
     activeHomeAnim_ = animate;
     // Force pageHome's real load event to be observed, even if a stale
@@ -208,6 +213,7 @@ void NextionDriver::end()
     currentPageKnown_ = false;
     firmwareUpdateScreenActive_ = false;
     dualHomeAvailable_ = false;
+    nativeHomeNavigation_ = false;
     preferredHomeAnim_ = false;
     activeHomeAnim_ = false;
 }
@@ -316,6 +322,12 @@ bool NextionDriver::sendCmdFmt_(const char* fmt, ...)
     va_end(ap);
     if (n <= 0 || (size_t)n >= sizeof(cmd)) return false;
     return sendCmd_(cmd);
+}
+
+bool NextionDriver::syncHomeSkin_()
+{
+    return !nativeHomeNavigation_ ||
+        sendNum_(NextionHomeSkin::NativeHomeSkin, preferredHomeAnim_ ? 1U : 0U);
 }
 
 bool NextionDriver::sendNum_(const char* objectName, uint32_t value)
@@ -446,6 +458,7 @@ bool NextionDriver::publishHomeStateBits(uint32_t stateBits)
     // Existing 32-bit home-state packet carries skin choice through UART
     // or RemoteDisplay UDP without changing the paired wire protocol.
     preferredHomeAnim_ = NextionHomeSkin::wantsAnim(stateBits);
+    if (!syncHomeSkin_()) return false;
     if (!sendNum_(NextionObject::StateBits, stateBits)) return false;
     if (currentPageKnown_ && isHomePageId_(currentPage_) &&
         NextionHomeSkin::needsSwitch(dualHomeAvailable_, preferredHomeAnim_, activeHomeAnim_)) {
@@ -1282,9 +1295,8 @@ bool NextionDriver::handlePageId_(uint8_t pageId, bool emitEvents, HmiEvent& out
     currentPageKnown_ = true;
     currentPage_ = pageId;
     pageReady_ = isMenuPageId_(pageId);
-    // Existing HMI Home buttons target Origin. Redirect immediately using
-    // the cached preference, rather than waiting for the next state packet.
-    if (isHomePageId_(pageId) && wasKnown && !isHomePageId_(prevPage)) {
+    // Only older dual-home HMIs require a redirect after native navigation.
+    if (!nativeHomeNavigation_ && isHomePageId_(pageId) && wasKnown && !isHomePageId_(prevPage)) {
         activeHomeAnim_ = false;
         if (emitEvents && NextionHomeSkin::needsSwitch(dualHomeAvailable_, preferredHomeAnim_, activeHomeAnim_)) {
             (void)requestHomePage();

@@ -2245,6 +2245,9 @@ void HMIModule::handleEvent_(const Event& e)
             homePublishMask |= kHomePublishAll;
         }
         if (p->module[0] && strncmp(p->module, kHmiModulePrefix, strlen(kHmiModulePrefix)) == 0) {
+            if (strcmp(p->nvsKey, NvsKeys::Hmi::NextionHomeSkin) == 0) {
+                nextionSkinPending_ = true;
+            }
             if (strcmp(p->nvsKey, NvsKeys::Hmi::NextionSleepTimeout) == 0) {
                 nextionSleepPending_ = true;
                 lastNextionSleepAttemptMs_ = 0U;
@@ -3718,6 +3721,9 @@ void HMIModule::loop()
         // dirty. Polling all six navigation rows every 5 s saturates serial
         // traffic and delays touch handling, especially on remote UDP links.
         (void)refreshConfigMenuValues_();
+    }
+    if (nextionSkinPending_ && driverReady_ && !displaySleeping && publishHomeStateBits_()) {
+        nextionSkinPending_ = false;
     }
     if (homePageVisible_) {
         flushHomePublish_();
