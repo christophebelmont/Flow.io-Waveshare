@@ -846,12 +846,10 @@ bool NextionDriver::detectDisplayVersion(uint16_t timeoutMs, bool force)
     displayVersion_[sizeof(displayVersion_) - 1U] = '\0';
     versionDetected_ = true;
     // Probe on version discovery, including delayed discovery after boot/OTA.
-    if (refreshPresentation || !homeNavigation_.dualHomeAvailable()) {
-        homeNavigation_.probe(versionDetected_, displayVersion_,
-            [this](const char* name, uint32_t& value, uint16_t timeout) {
-                return readNumber_(name, value, timeout);
-            });
-    }
+    homeNavigation_.onVersionDetected(refreshPresentation, displayVersion_,
+        [this](const char* name, uint32_t& value, uint16_t timeout) {
+            return readNumber_(name, value, timeout);
+        });
     if (refreshPresentation && identityDetected_) {
         presentation_.probe(displayVersion_, displayIdentity_.compatibility,
             [this](const char* expr, uint32_t& value, uint16_t timeout) {
