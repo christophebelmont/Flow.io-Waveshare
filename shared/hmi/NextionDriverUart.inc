@@ -572,23 +572,19 @@ bool NextionDriver::parseCustomFrame_(const uint8_t* frame, uint8_t len, HmiEven
                 case HOME_ACTION_FILTRATION:
                     out.command = (payloadLen >= 2U) ? HmiCommandId::HomeFiltrationSet : HmiCommandId::HomeFiltrationToggle;
                     return true;
-#ifdef FLOWIO_NEXTION_REMOTE_DRIVER
-                case HOME_ACTION_AUTO_MODE:
+                case HOME_ACTION_OPERATING_MODE:
                     if (payloadLen >= 2U) {
-                        // 6.0.0 used 0/1 (Manual/Auto); 7.0.0 may use 0/1/2.
                         out.command = HmiCommandId::HomeOperatingModeSet;
                         return true;
                     }
-                    if (isFullRowMenuLayout_()) {
+                    if (NextionPagePolicy::hasModernLayout(versionDetected_ ? displayVersion_ : nullptr)) {
                         out.command = HmiCommandId::HomeOperatingModeCycle;
                         return true;
                     }
-                    return legacyAutoToggle_(out);
-#else
-                case HOME_ACTION_OPERATING_MODE:
-                    out.command = (payloadLen >= 2U) ? HmiCommandId::HomeOperatingModeSet : HmiCommandId::HomeOperatingModeCycle;
+                    if (!homeStateKnown_) return false;
+                    out.command = HmiCommandId::HomeOperatingModeSet;
+                    out.value = (homeStateBits_ & (1UL << HMI_HOME_STATE_AUTO_MODE)) ? 0U : 1U;
                     return true;
-#endif
                 case HOME_ACTION_SYNC:
                     out.command = HmiCommandId::HomeSyncRequest;
                     return true;
@@ -610,42 +606,26 @@ bool NextionDriver::parseCustomFrame_(const uint8_t* frame, uint8_t len, HmiEven
                 case HOME_ACTION_FILTRATION_TOGGLE:
                     out.command = HmiCommandId::HomeFiltrationToggle;
                     return true;
-#ifdef FLOWIO_NEXTION_REMOTE_DRIVER
-                case HOME_ACTION_AUTO_MODE_TOGGLE:
-                    if (isFullRowMenuLayout_()) {
+                case HOME_ACTION_OPERATING_MODE_CYCLE:
+                    if (NextionPagePolicy::hasModernLayout(versionDetected_ ? displayVersion_ : nullptr)) {
                         out.command = HmiCommandId::HomeOperatingModeCycle;
                         return true;
                     }
-                    return legacyAutoToggle_(out);
-                case HOME_ACTION_ORP_AUTO_MODE_TOGGLE:
-                case HOME_ACTION_PH_AUTO_MODE_TOGGLE:
-                    // Retired independent ORP/pH auto controls have no safe
-                    // equivalent in the unified Manual/Auto/Winter pool mode.
-                    // Never forward the old wire IDs (6/7) as new commands.
-                    return false;
-                case HOME_ACTION_WINTER_MODE_TOGGLE:
-                    if (isFullRowMenuLayout_()) {
-                        out.command = HmiCommandId::HomeWinterModeSelect;
-                        return true;
-                    }
-                    // Older TFTs display Winter as a toggle. Switching out
-                    // of Winter returns to Manual, never changes to Auto.
                     if (!homeStateKnown_) return false;
-                    if ((homeStateBits_ & (1UL << HMI_HOME_STATE_WINTER_MODE)) != 0U) {
-                        out.command = HmiCommandId::HomeOperatingModeSet;
-                        out.value = 0U;
-                    } else {
-                        out.command = HmiCommandId::HomeWinterModeSelect;
-                    }
-                    return true;
-#else
-                case HOME_ACTION_OPERATING_MODE_CYCLE:
-                    out.command = HmiCommandId::HomeOperatingModeCycle;
+                    out.command = HmiCommandId::HomeOperatingModeSet;
+                    out.value = (homeStateBits_ & (1UL << HMI_HOME_STATE_AUTO_MODE)) ? 0U : 1U;
                     return true;
                 case HOME_ACTION_WINTER_MODE_SELECT:
+                    if (!NextionPagePolicy::hasModernLayout(versionDetected_ ? displayVersion_ : nullptr)) {
+                        if (!homeStateKnown_) return false;
+                        if (homeStateBits_ & (1UL << HMI_HOME_STATE_WINTER_MODE)) {
+                            out.command = HmiCommandId::HomeOperatingModeSet;
+                            out.value = 0U;
+                            return true;
+                        }
+                    }
                     out.command = HmiCommandId::HomeWinterModeSelect;
                     return true;
-#endif
                 case HOME_ACTION_LIGHTS_TOGGLE:
                     out.command = HmiCommandId::HomeLightsToggle;
                     return true;
