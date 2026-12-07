@@ -282,3 +282,46 @@ bool NextionDriver::wakeFromSleep()
     sleeping_ = false;
     return true;
 }
+
+bool NextionDriver::detectDisplayVersion(uint16_t timeoutMs, bool force)
+{
+    if (versionDetected_ && !force) return true;
+
+    char detected[HMI_DISPLAY_VERSION_TEXT_MAX]{};
+    const uint16_t effectiveTimeout = timeoutMs != 0U ? timeoutMs : cfg_.displayVersionReadTimeoutMs;
+    if (!readText_(NextionObject::DisplayVersionExpr, detected, sizeof(detected), effectiveTimeout)) return false;
+    if (!isVersionTextValid_(detected)) return false;
+
+    const bool refreshPresentation = !versionDetected_ || strcmp(displayVersion_, detected) != 0;
+    strncpy(displayVersion_, detected, sizeof(displayVersion_) - 1U);
+    displayVersion_[sizeof(displayVersion_) - 1U] = '\0';
+    versionDetected_ = true;
+    // Probe on version discovery, including delayed discovery after boot/OTA.
+    homeNavigation_.onVersionDetected(refreshPresentation, displayVersion_,
+        [this](const char* name, uint32_t& value, uint16_t timeout) {
+            return readNumber_(name, value, timeout);
+        });
+    if (refreshPresentation && identityDetected_) {
+        presentation_.probe(displayVersion_, displayIdentity_.compatibility,
+            [this](const char* expr, uint32_t& value, uint16_t timeout) {
+                return readNumber_(expr, value, timeout);
+            });
+    }
+#ifdef FLOWIO_NEXTION_REMOTE_DRIVER
+    communicationDetected_ = true;
+#endif
+    return true;
+}
+
+bool NextionDriver::refreshSleepState(uint16_t timeoutMs)
+{
+    if (!started_) return false;
+    uint32_t value = 0U;
+    const uint16_t effectiveTimeout = timeoutMs != 0U ? timeoutMs : cfg_.displayVersionReadTimeoutMs;
+    if (!readNumber_("sleep", value, effectiveTimeout)) return false;
+#ifdef FLOWIO_NEXTION_REMOTE_DRIVER
+    communicationDetected_ = true;
+#endif
+    sleeping_ = value != 0U;
+    return true;
+}
