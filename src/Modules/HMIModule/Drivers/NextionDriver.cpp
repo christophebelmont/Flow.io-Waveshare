@@ -829,12 +829,12 @@ bool NextionDriver::renderConfigMenu(const ConfigMenuView& view)
     // but deliberately keeps its legacy 800x480 menu components/events.
     // Shared 800x480 5/7-inch HMI: two-column rows, not 3.5-inch hotspots.
     const bool wideConfigRows = versionDetected_ &&
-                                strcmp(displayVersion_, "7.0.0") == 0 &&
+                                NextionPagePolicy::hasModernLayout(displayVersion_) &&
                                 identityDetected_ &&
                                 (strncmp(displayIdentity_.compatibility, "NX8048P050", 10U) == 0 ||
                                  strncmp(displayIdentity_.compatibility, "NX8048P070", 10U) == 0);
     const bool fullRowMenu = versionDetected_ &&
-                             strcmp(displayVersion_, "7.0.0") == 0 &&
+                             NextionPagePolicy::hasModernLayout(displayVersion_) &&
                              identityDetected_ &&
                              strncmp(displayIdentity_.compatibility, "NX4832K035", 10U) == 0;
     (void)sendCmd_("vis tLoading,0");
@@ -957,12 +957,12 @@ bool NextionDriver::refreshConfigMenuValues(const ConfigMenuView& view)
     // but deliberately keeps its legacy 800x480 menu components/events.
     // Shared 800x480 5/7-inch HMI: two-column rows, not 3.5-inch hotspots.
     const bool wideConfigRows = versionDetected_ &&
-                                strcmp(displayVersion_, "7.0.0") == 0 &&
+                                NextionPagePolicy::hasModernLayout(displayVersion_) &&
                                 identityDetected_ &&
                                 (strncmp(displayIdentity_.compatibility, "NX8048P050", 10U) == 0 ||
                                  strncmp(displayIdentity_.compatibility, "NX8048P070", 10U) == 0);
     const bool fullRowMenu = versionDetected_ &&
-                             strcmp(displayVersion_, "7.0.0") == 0 &&
+                             NextionPagePolicy::hasModernLayout(displayVersion_) &&
                              identityDetected_ &&
                              strncmp(displayIdentity_.compatibility, "NX4832K035", 10U) == 0;
     if (fullRowMenu)
