@@ -29,8 +29,8 @@ class NextionEsp32OtaOverlayContract(unittest.TestCase):
 
     def test_both_drivers_reuse_shared_renderer_and_restore_original_hmi_page(self):
         for prefix in ("src", "NextionRemoteDisplay/src"):
-            driver = source(prefix + "/Modules/HMIModule/Drivers/NextionDriver.cpp")
-            header = source(prefix + "/Modules/HMIModule/Drivers/NextionDriver.h")
+            driver = source(prefix + "/Modules/HMIModule/Drivers/NextionDriver.cpp") + "\n" + source("shared/hmi/NextionDriverUart.inc")
+            header = source("shared/hmi/NextionDriver.h")
             self.assertIn('shared/hmi/NextionFirmwareUpdateOverlay.h', driver)
             self.assertIn('NextionFirmwareUpdateOverlay::draw(', driver)
             self.assertIn('bool NextionDriver::showFirmwareUpdateScreen(bool remoteDisplay)', driver)
@@ -49,7 +49,7 @@ class NextionEsp32OtaOverlayContract(unittest.TestCase):
             # OTA overlay deliberately selects globals (page 0), while every
             # boot and Home restoration must select the real visible page.
             start = driver[driver.index('bool NextionDriver::begin()'):
-                           driver.index('void NextionDriver::')]
+                           driver.index('\n}', driver.index('bool NextionDriver::begin()'))]
             self.assertIn('(void)requestHomePage();', start)
             self.assertIn('bool NextionDriver::requestHomePage()', driver)
             self.assertIn('homeNavigation_.requestHome(', driver)
