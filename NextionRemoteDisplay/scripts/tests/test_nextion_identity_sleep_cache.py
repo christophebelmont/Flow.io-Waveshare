@@ -41,7 +41,7 @@ class IdentityCacheContract(unittest.TestCase):
         self.assertIn("HMI_UDP_FLAG_ACK_REQUIRED", server)
         for path in ("src/Modules/HMIModule/Drivers/NextionDriver.cpp",
                      "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp"):
-            driver = (ROOT / path).read_text(encoding="utf-8")
+            driver = (ROOT / path).read_text(encoding="utf-8") + "\n" + (ROOT / "shared/hmi/NextionDriverUart.inc").read_text(encoding="utf-8")
             config = driver.split("bool NextionDriver::configureSleep", 1)[1].split(
                 "bool NextionDriver::refreshSleepState", 1)[0]
             self.assertLess(config.index("wakeFromSleep"), config.index("thsp=%u"))
@@ -183,27 +183,27 @@ int main() {
 
     def test_tft_recovery_retries_initial_handshake_at_factory_baud(self):
         driver = (ROOT / "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp").read_text(
-            encoding="utf-8")
+            encoding="utf-8") + "\n" + (ROOT / "shared/hmi/NextionDriverUart.inc").read_text(encoding="utf-8")
         header = (ROOT / "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.h").read_text(
-            encoding="utf-8")
+            encoding="utf-8") + (ROOT / "shared/hmi/NextionDriver.h").read_text(encoding="utf-8")
         start = driver.index("bool NextionDriver::uploadFirmware(")
-        end = driver.index("bool NextionDriver::waitUploadAck_(", start)
+        end = driver.index("\n}", driver.index("bool NextionDriver::uploadFirmware("))
         upload = driver[start:end]
-        # Previously proven transfer settings remain unchanged.
-        self.assertIn("UploadBaud = 460800U;", upload)
-        self.assertIn("UploadPacketSize = 4096U;", upload)
-        self.assertIn("const uint32_t commandBauds[] = {cfg_.baud, 9600U};", upload)
-        self.assertIn("if (attempt > 0U && commandBaud == commandBauds[0]) continue;", upload)
-        self.assertIn('sendCmd_("DRAKJHSUYDGBNCJHGJKSHBDN")', upload)
-        self.assertIn('sendCmd_("")', upload)
-        # 0x05 must be received before we write the first TFT data packet.
-        self.assertLess(upload.index("uploadReady = waitUploadAck_(2000U)"),
-                        upload.index("if (!uploadReady) {"))
-        self.assertLess(upload.index("if (!uploadReady) {"),
-                        upload.index("cfg_.serial->write(packet, chunkSize)"))
-        self.assertIn("cfg_.serial->updateBaudRate(cfg_.baud);", upload)
-        self.assertIn("lastUploadCommandBaud_ = commandBaud;", upload)
+        engine = (ROOT / "shared/hmi/NextionTftUpload.h").read_text(encoding="utf-8")
+        self.assertIn("UploadBaud = 460800U", engine)
+        self.assertIn("PacketSize = 4096U", engine)
+        self.assertIn("RecoveryBaud = 9600U", engine)
+        self.assertIn("DRAKJHSUYDGBNCJHGJKSHBDN", engine)
+        self.assertIn('send("")', engine)
+        self.assertIn("waitByte(serial, 0x05, InitialAckTimeoutMs)", engine)
+        self.assertLess(upload.index("NextionTftUpload::start("), upload.index("NextionTftUpload::transfer("))
+        self.assertLess(upload.index("if (!uploadReady) {"), upload.index("NextionTftUpload::transfer("))
+        self.assertIn("NextionTftUpload::finish(", upload)
+        self.assertIn("lastUploadCommandBaud_", upload)
         self.assertIn("uint32_t lastUploadCommandBaud() const", header)
+        finish = engine.split("FinishResult finish(", 1)[1]
+        self.assertLess(finish.index("acknowledgePacket(serial)"), finish.index("waitReady(serial)"))
+        self.assertNotIn("send(", finish)
 
     def test_tft_preflight_reuses_this_boot_uart_identity(self):
         start = self.client.index("bool FlowConnectDisplayUdpClientModule::getNextionDisplayIdentity_")
@@ -212,7 +212,7 @@ int main() {
         header = (ROOT / "shared/hmi/NextionVerifiedIdentitySession.h").read_text(
             encoding="utf-8")
         driver = (ROOT / "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp").read_text(
-            encoding="utf-8")
+            encoding="utf-8") + "\n" + (ROOT / "shared/hmi/NextionDriverUart.inc").read_text(encoding="utf-8")
         # A fresh UART observation is recorded in this-boot RAM, NOT NVS.
         capture = self.client[self.client.index('void FlowConnectDisplayUdpClientModule::rememberDetectedDisplayIdentity_'):
                               self.client.index('void FlowConnectDisplayUdpClientModule::probeNextionVersion_')]
@@ -241,7 +241,7 @@ int main() {
         self.assertNotIn('cachedDisplayIdentity_', preflight)
         self.assertIn('no physical UART identity detected this boot', preflight)
         self.assertIn('identityDetected_ = false;', driver[driver.index('bool NextionDriver::uploadFirmware('):
-                                                    driver.index('bool NextionDriver::waitUploadAck_(')])
+                                                    driver.index("\n}", driver.index("bool NextionDriver::uploadFirmware("))])
         self.assertIn('getLocalDisplayIdentity(hmiSvc_->ctx, &physical)', self.portal)
         self.assertIn('NextionTftRecovery::allowed(physicalKnown ? &physical : nullptr,', self.portal)
         self.assertIn('tft_recovery_model_mismatch', self.portal)
@@ -313,7 +313,7 @@ int main() {
         service = (ROOT / "NextionRemoteDisplay/src/Core/Services/IHmi.h").read_text(
             encoding="utf-8")
         driver = (ROOT / "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp").read_text(
-            encoding="utf-8")
+            encoding="utf-8") + "\n" + (ROOT / "shared/hmi/NextionDriverUart.inc").read_text(encoding="utf-8")
         self.assertIn('id="nextionRebootBtn"', html)
         self.assertIn('id="rebootBtn"', html)
         self.assertLess(html.index('id="nextionRebootBtn"'), html.index('id="rebootBtn"'))
@@ -330,7 +330,7 @@ int main() {
         self.assertIn('nextion_.restartDisplay()', restart)
         self.assertNotIn('esp_restart()', restart)
         command = driver[driver.index('bool NextionDriver::restartDisplay()'):
-                         driver.index('bool NextionDriver::showFirmwareUpdateScreen(')]
+                         driver.index('\n}', driver.index('bool NextionDriver::restartDisplay()'))]
         self.assertIn('sendCmd_("rest")', command)
         self.assertIn('cfg_.serial->flush()', command)
         self.assertNotIn('esp_restart()', command)
@@ -347,13 +347,13 @@ int main() {
 
     def test_fresh_identity_state_is_reset_on_boot_and_after_uart_upload(self):
         driver = (ROOT / "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp").read_text(
-            encoding="utf-8")
+            encoding="utf-8") + "\n" + (ROOT / "shared/hmi/NextionDriverUart.inc").read_text(encoding="utf-8")
         begin = driver[driver.index('bool NextionDriver::begin()'):
-                       driver.index('void NextionDriver::tick')]
+                       driver.index("\n}", driver.index('bool NextionDriver::begin()'))]
         self.assertIn('identityDetected_ = false;', begin)
         self.assertIn('(void)detectDisplayIdentity();', begin)
         upload = driver[driver.index('bool NextionDriver::uploadFirmware('):
-                        driver.index('bool NextionDriver::waitUploadAck_(')]
+                        driver.index("\n}", driver.index("bool NextionDriver::uploadFirmware("))]
         self.assertIn('identityDetected_ = false;', upload)
         detect = driver[driver.index('bool NextionDriver::detectDisplayIdentity('):
                         driver.index('bool NextionDriver::detectDisplayVersion(')]
