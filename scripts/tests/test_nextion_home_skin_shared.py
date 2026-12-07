@@ -19,14 +19,35 @@ for driver, header in ((local, local_h), (remote, remote_h)):
     for duplicate in ("dualHomeAvailable_", "nativeHomeNavigation_",
                       "preferredHomeAnim_", "activeHomeAnim_"):
         assert duplicate not in header and duplicate not in driver
+controller = (ROOT / "src/Modules/HMIModule/HMIModule.cpp").read_text()
+client = (ROOT / "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp").read_text()
+assert "if (stateOnly) pending &= kHomePublishStateBits;" in controller
+assert "(homePageVisible_ || functionsPageVisible_())" in controller
+assert "queueHomePublish_(homePageVisible_ ? kHomePublishAll : kHomePublishStateBits);" in controller
+assert "NextionPagePolicy::showConnectionIndicator(visible, identity)" in client
 assert "homeNavigation_.reset(true);" in local
 assert "homeNavigation_.reset();" in remote
 
 src = r"""
 #include "shared/hmi/NextionHomeSkin.h"
+#include "shared/hmi/NextionPagePolicy.h"
 #include <assert.h>
 #include <string.h>
 int main() {
+    HmiDisplayIdentity small{}, large{}, unknown{};
+    strcpy(small.compatibility, "NX4832K035_011");
+    strcpy(large.compatibility, "NX8048P050_011");
+    assert(NextionPagePolicy::isFunctionsPage(4, small, "7.0.0"));
+    assert(!NextionPagePolicy::isFunctionsPage(4, large, "7.0.0"));
+    strcpy(large.compatibility, "NX8048P070_011");
+    assert(!NextionPagePolicy::isFunctionsPage(4, large, "7.0.0"));
+    assert(!NextionPagePolicy::isFunctionsPage(4, small, "6.0.0"));
+    assert(!NextionPagePolicy::isFunctionsPage(4, unknown, "7.0.0"));
+    assert(!NextionPagePolicy::isFunctionsPage(4, small, nullptr));
+    assert(!NextionPagePolicy::isFunctionsPage(1, small, "7.0.0"));
+    assert(!NextionPagePolicy::showConnectionIndicator(true, small));
+    assert(NextionPagePolicy::showConnectionIndicator(true, large));
+    assert(!NextionPagePolicy::showConnectionIndicator(false, large));
     assert(!NextionHomeSkin::supportsDualHome("6.0.0", true, 1));
     assert(!NextionHomeSkin::supportsDualHome("7.0.0", false, 1));
     assert(!NextionHomeSkin::supportsDualHome("7.0.0", true, 0));

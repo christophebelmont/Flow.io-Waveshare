@@ -4,6 +4,7 @@
  */
 
 #include "Modules/HMIModule/HMIModule.h"
+#include "../../../shared/hmi/NextionPagePolicy.h"
 
 #include "App/BuildFlags.h"
 #include "Board/BoardSpec.h"
@@ -624,6 +625,7 @@ void HMIModule::selectBootTransport_()
     nextionVersionDetected_ = false;
     nextionVersion_[0] = '\0';
     homePageVisible_ = false;
+    observedDisplayPage_ = 0xFFU;
     menuPageVisible_ = false;
     menuSessionActive_ = false;
     configMenuActive_ = false;
@@ -965,6 +967,7 @@ void HMIModule::init(ConfigStore& cfg, ServiceRegistry& services)
     driverReady_ = false;
     displayDisabledByVersion_ = false;
     homePageVisible_ = false;
+    observedDisplayPage_ = 0xFFU;
     menuSessionActive_ = false;
     menuPageVisible_ = false;
     alarmPageActive_ = false;
@@ -1920,15 +1923,27 @@ void HMIModule::queueClockPublishIfDue_(uint32_t nowMs)
     queueHomePublish_(mask);
 }
 
+bool HMIModule::functionsPageVisible_() const
+{
+    HmiDisplayIdentity identity{};
+    return observedDisplayPage_ == NextionPagePolicy::FunctionsPage35V7 &&
+           !homePageVisible_ && !configMenuActive_ && !alarmPageActive_ &&
+           getActiveDisplayIdentity_(&identity) &&
+           NextionPagePolicy::isFunctionsPage(observedDisplayPage_, identity,
+                                              driver_ ? driver_->displayVersion() : nullptr);
+}
+
 void HMIModule::flushHomePublish_()
 {
     if (!driver_ || !driverReady_) return;
-    if (!homePageVisible_) return;
+    const bool stateOnly = functionsPageVisible_();
+    if (!homePageVisible_ && !stateOnly) return;
 
     uint32_t pending = 0U;
     portENTER_CRITICAL(&homePublishMux_);
     pending = homePublishMask_;
     portEXIT_CRITICAL(&homePublishMux_);
+    if (stateOnly) pending &= kHomePublishStateBits;
     if (pending == 0U) return;
 
     uint32_t sent = 0U;
@@ -2340,6 +2355,10 @@ void HMIModule::handleEvent_(const Event& e)
 
 void HMIModule::handleDriverEvent_(const HmiEvent& e)
 {
+    if (e.type == HmiEventType::Home || e.type == HmiEventType::Page ||
+        e.type == HmiEventType::ConfigEnter || e.type == HmiEventType::ConfigExit) {
+        observedDisplayPage_ = e.pageId;
+    }
     if (e.type == HmiEventType::DisplaySleep ||
         e.type == HmiEventType::DisplayWake ||
         e.type == HmiEventType::Home ||
@@ -2430,6 +2449,9 @@ void HMIModule::handleDriverEvent_(const HmiEvent& e)
         LOGI("HMI home page active (event Home)");
     } else if (e.type == HmiEventType::Page) {
         homePageVisible_ = false;
+        if (e.pageId == NextionPagePolicy::FunctionsPage35V7) {
+            queueHomePublish_(kHomePublishStateBits);
+        }
         LOGI("HMI page changed page=%u alarm=%d config=%d",
              (unsigned)e.pageId,
              isAlarmPageId_(e.pageId) ? 1 : 0,
@@ -3537,7 +3559,7 @@ void HMIModule::loop()
             // invisible forever and flushHomePublish_() silently drops all
             // measurements. FullRefresh is an explicit request to resync the
             // remote display; recover Home when no other page is active.
-            if (!homePageVisible_ && !configMenuActive_ && !alarmPageActive_) {
+            if (!homePageVisible_ && !functionsPageVisible_() && !configMenuActive_ && !alarmPageActive_) {
                 homePageVisible_ = true;
                 LOGI("HMI remote Home restored by FullRefresh");
             }
@@ -3727,13 +3749,13 @@ void HMIModule::loop()
     refreshLocale_();
     if (driverReady_ &&
         driver_ &&
-        homePageVisible_ &&
+        (homePageVisible_ || functionsPageVisible_()) &&
         !displaySleeping &&
         !configMenuActive_ &&
         !alarmPageActive_ &&
         (uint32_t)(now - lastHomePeriodicRefreshMs_) >= kHomePeriodicRefreshPeriodMs) {
         lastHomePeriodicRefreshMs_ = now;
-        queueHomePublish_(kHomePublishAll);
+        queueHomePublish_(homePageVisible_ ? kHomePublishAll : kHomePublishStateBits);
         LOGD("HMI periodic Home refresh queued");
     }
     if (alarmPageActive_ && driver_ && !displaySleeping && viewDirty_) {
@@ -3763,7 +3785,7 @@ void HMIModule::loop()
     if (nextionSkinPending_ && driverReady_ && !displaySleeping && publishHomeStateBits_()) {
         nextionSkinPending_ = false;
     }
-    if (homePageVisible_) {
+    if (!displaySleeping && (homePageVisible_ || functionsPageVisible_())) {
         flushHomePublish_();
     }
 

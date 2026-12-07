@@ -1,4 +1,5 @@
 #include "Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.h"
+#include "../../../../../shared/hmi/NextionPagePolicy.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -556,6 +557,8 @@ void FlowConnectDisplayUdpClientModule::rememberDetectedDisplayIdentity_()
     portENTER_CRITICAL(&verifiedIdentityMux_);
     (void)verifiedIdentity_.rememberPhysical(physical);
     portEXIT_CRITICAL(&verifiedIdentityMux_);
+    // A newly identified 3.5-inch screen must not show the redundant link glyph.
+    if (nextion_.isHomePage()) setFlowConnectionVisible_(linked_, "identity-confirmed", true);
     const bool changed = !cachedDisplayIdentityKnown_ ||
         strcmp(cachedDisplayIdentity_.model, physical.model) != 0;
     cachedDisplayIdentity_ = physical;
@@ -1602,6 +1605,9 @@ void FlowConnectDisplayUdpClientModule::markSeen_(uint32_t nowMs)
 
 void FlowConnectDisplayUdpClientModule::setFlowConnectionVisible_(bool visible, const char* reason, bool force)
 {
+    const HmiDisplayIdentity identity = nextion_.hasDisplayIdentity()
+        ? nextion_.displayIdentity() : cachedDisplayIdentity_;
+    visible = NextionPagePolicy::showConnectionIndicator(visible, identity);
     if (!force && flowConnectVisible_ == visible) return;
     const bool ok = nextion_.setObjectVisible(FlowConnectionStateObject, visible);
     if (ok) flowConnectVisible_ = visible;

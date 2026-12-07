@@ -55,7 +55,28 @@ def check(model, page, frame, timer, native_skin=None):
         sim.stop()
 
 
+def check_functions_page():
+    source = ROOT / "FlowIO_Nextion_NX4832K035_011-7.0.0/source"
+    sim = HeadlessSimulation(source, page="pageHomeSwtch")
+    try:
+        buttons = {"btPHPump": 1, "btCHLPump": 2, "btAuto": 3,
+                   "btAutoPH": 4, "btAutoORP": 5, "btWinter": 6,
+                   "btRobot": 9, "btLight": 10}
+        names = [name + ".val" for name in buttons]
+        for bits in [0, *(1 << bit for bit in buttons.values()), 0,
+                     sum(1 << bit for bit in buttons.values()), 0]:
+            sim.send(f"globals.vaStates.val={bits}")
+            sim.wait(250)
+            values = sim.values(names)
+            for name, bit in buttons.items():
+                assert values[name + ".val"] == ((bits >> bit) & 1), (name, bits, values)
+        print("PASS: 3.5 Functions: each button follows its authoritative state, independently")
+    finally:
+        sim.stop()
+
+
 if __name__ == "__main__":
+    check_functions_page()
     check("NX4832K035_011", "pageHome", "temp", "tmAnim")
     # 5/7 share this HMI master, with separately verified device-specific TFTs.
     check("NX8048P050_011", "pageHome", "varPROP00", "tmPropeller", 0)

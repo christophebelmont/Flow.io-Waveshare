@@ -3,6 +3,7 @@ name: Nextion dual Home — Flow.io and RemoteDisplay compile
 on:
   push:
     branches:
+      - dev
       - feature/nextion-anim-skin-20261202
       - integration/nextion-skin-to-dev-20261207
       - testing/nextion-anime-fill-valve-filter-20261203
@@ -13,6 +14,7 @@ on:
       - "shared/hmi/**"
       - "src/Modules/HMIModule/**"
       - "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/**"
+      - "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/**"
       - "platformio.ini"
       - "scripts/tests/test_nextion_home_skin_shared.py"
       - "scripts/tests/test_shared_hmi_contract.py"

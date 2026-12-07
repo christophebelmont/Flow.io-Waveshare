@@ -145,6 +145,7 @@ private:
     uint32_t nextionBootHomeLastAttemptMs_ = 0U;
     bool displayDisabledByVersion_ = false;
     bool homePageVisible_ = false;
+    uint8_t observedDisplayPage_ = 0xFFU;
     // Opt-in via Home action 0x12: Origin never receives unknown Anim fields.
     bool animTelemetryEnabled_ = false;
     bool menuSessionActive_ = false;
@@ -296,6 +297,7 @@ private:
     void resetClockPublishStamps_();
     void queueClockPublishIfDue_(uint32_t nowMs);
     void queueHomePublish_(uint32_t mask);
+    bool functionsPageVisible_() const;
     void flushHomePublish_();
     bool executeHmiCommand_(HmiCommandId command, uint8_t value);
     bool executeCommandBool_(const char* cmdName, bool value);
