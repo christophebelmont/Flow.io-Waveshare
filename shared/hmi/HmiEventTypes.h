@@ -87,6 +87,9 @@ enum : uint8_t {
     HMI_HOME_STATE_LIGHTS_ON = 10,
     HMI_HOME_STATE_HEATER_ON = 11,
     HMI_HOME_STATE_FILLING_ON = 12,
+    // Reserved high bit; 5/7-inch dual-Home TFTs select Anim with this bit.
+    // Existing Origin/3.5 TFTs ignore it; RSSI (16..18) and pool modes are unchanged.
+    HMI_HOME_STATE_ANIM_SKIN = 23,
 };
 
 enum : uint8_t {

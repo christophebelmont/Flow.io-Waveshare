@@ -78,6 +78,8 @@ private:
 
     WiFiUDP udp_{};
     NextionDriver nextion_{};
+    bool sleepTimeoutApplied_ = false;
+    uint16_t appliedSleepTimeout_ = 0U;
     SemaphoreHandle_t nextionMutex_ = nullptr;
     HmiService hmiService_{};
     ConfigStore* cfgStore_ = nullptr;

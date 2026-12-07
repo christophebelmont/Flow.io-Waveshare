@@ -64,6 +64,8 @@ private:
         bool ledsEnabled = true;
         bool waveshareLedEnabled =
             true;
+        char nextionHomeSkin[8] = "origin";
+        uint16_t nextionSleepTimeout = 60U;
         IoId nextionMotionIoId =
             ioIdFromSlot(digitalInputSlot(PoolInputSlots::Pir));
         bool veniceEnabled = false;
@@ -85,6 +87,18 @@ private:
         nullptr, "transport", "hmi/nextion",
         ConfigType::CharArray, transportText_, ConfigPersistence::Runtime, sizeof(transportText_)
     };
+    ConfigVariable<char,0> nextionHomeSkinVar_{
+        NVS_KEY(NvsKeys::Hmi::NextionHomeSkin), "home_skin", "hmi/nextion",
+        ConfigType::CharArray, cfgData_.nextionHomeSkin,
+        ConfigPersistence::Persistent, sizeof(cfgData_.nextionHomeSkin)
+    };
+    ConfigVariable<uint16_t,0> nextionSleepTimeoutVar_{
+        NVS_KEY(NvsKeys::Hmi::NextionSleepTimeout), "sleep_timeout", "hmi/nextion",
+        ConfigType::UInt16, &cfgData_.nextionSleepTimeout, ConfigPersistence::Persistent, 0
+    };
+    bool nextionSleepPending_ = true;
+    bool nextionSkinPending_ = false;
+    uint32_t lastNextionSleepAttemptMs_ = 0U;
     ConfigVariable<IoId,0> nextionMotionIoIdVar_{
         NVS_KEY(NvsKeys::Hmi::NextionMotionIoId), "motion_io_id", "hmi/nextion",
         ConfigType::UInt16, &cfgData_.nextionMotionIoId, ConfigPersistence::Persistent, 0
@@ -131,6 +145,7 @@ private:
     uint32_t nextionBootHomeLastAttemptMs_ = 0U;
     bool displayDisabledByVersion_ = false;
     bool homePageVisible_ = false;
+    // Opt-in via Home action 0x12: Origin never receives unknown Anim fields.
     bool animTelemetryEnabled_ = false;
     bool menuSessionActive_ = false;
     bool menuPageVisible_ = false;

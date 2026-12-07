@@ -1,0 +1,9 @@
+on tm0.timer:
+  if(globals.vaHomeSkin.val==1)
+  {
+    page pageHomeAnim
+  }
+  if(globals.vaHomeSkin.val==0)
+  {
+    page pageHome
+  }

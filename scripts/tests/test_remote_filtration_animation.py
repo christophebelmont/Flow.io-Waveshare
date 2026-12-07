@@ -38,7 +38,7 @@ head = handler.split("switch (msgType)", 1)[0]
 assert "msgType != HmiUdpMsgType::HomeStateBits" in head
 state = handler.split("case HmiUdpMsgType::HomeStateBits:", 1)[1].split(
     "case HmiUdpMsgType::HomeAlarmBits:", 1)[0]
-assert "const bool applied = nextion_.publishHomeStateBits(p->stateBits);" in state
+assert "const bool applied = nextion_.publishHomeStateBits(displayBits);" in state
 assert "if (!applied)" in state and "break;" in state.split("if (!applied)", 1)[1]
 assert state.index("const bool applied") < state.index("(void)sendAck_(header.seq);", state.index("const bool applied"))
 assert "configPageActive_ || nextion_.isConfigPage()" in state
@@ -49,9 +49,9 @@ assert 'requestFullRefresh_("nextion-wake", true)' in client
 assert "HMI_HOME_STATE_FILTER_PUMP_ON" in read("src/Modules/HMIModule/HMIModule.cpp")
 assert 'StateBits = "globals.vaStates"' in remote_driver
 
-small = read("nextion/tests/NX4832K035_011/7.0.0/source/pages/pageHome.nx")
+small = read("nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0/source/pages/pageHome.nx")
 small_page = tomllib.loads(read(
-    "nextion/tests/NX4832K035_011/7.0.0/source/pages/pageHome.page.toml"))
+    "nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0/source/pages/pageHome.page.toml"))
 small_components = {c["name"]: c for c in small_page["component"]}
 assert small_components["tmAnim"]["tim"] == 50
 assert "tmAnim.en=1" in event(small, "pageHome.loadend")
@@ -59,9 +59,9 @@ assert "temp1=globals.vaStates.val>>0" in event(small, "tmAnim.timer")
 assert "temp1=temp1&1" in event(small, "tmAnim.timer")
 assert "temp=0" in event(small, "tmAnim.timer"), "filtration OFF must stop motor"
 
-wide = read("nextion/tests/NX8048P050_011/7.0.0/source/pages/pageHome.nx")
+wide = read("nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pages/pageHome.nx")
 wide_page = tomllib.loads(read(
-    "nextion/tests/NX8048P050_011/7.0.0/source/pages/pageHome.page.toml"))
+    "nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pages/pageHome.page.toml"))
 wide_components = {c["name"]: c for c in wide_page["component"]}
 assert wide_components["tmPropeller"]["tim"] == 50
 assert "click bUpdateBt,1" in event(wide, "pageHome.loadend")

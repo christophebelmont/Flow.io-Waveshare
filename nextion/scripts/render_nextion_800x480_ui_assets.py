@@ -14,7 +14,7 @@ import sys
 from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[2]
-SOURCE = ROOT / "nextion/tests/NX8048P050_011/7.0.0/source"
+SOURCE = ROOT / "nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source"
 BG = "picture-0000.png"
 S = 4
 ICON_SIZE = 40

@@ -30,6 +30,13 @@ class CoordinatorTests(unittest.TestCase):
             hmi.parent.mkdir(parents=True, exist_ok=True)
             hmi.write_bytes(b"BASE" * 2048)
             tracking.write(self.root, model)
+        from nextion_tft_selection import DEVICE_IDS
+        import struct
+        for model, device in DEVICE_IDS.items():
+            data = bytearray(4096)
+            struct.pack_into("<HH", data, 0xc, *((480, 320) if model == tracking.MODELS[0] else (800, 480)))
+            data[0x2e:0x32] = device
+            (self.root / "nextion/releases/7.0.0" / f"FlowIO_Nextion_{model}-7.0.0.tft").write_bytes(data)
         self.patches = [
             mock.patch.object(run_nextion, "ROOT", self.root),
             mock.patch.object(run_nextion, "SOURCE", tracking.source_path(self.root, tracking.MODELS[0])),

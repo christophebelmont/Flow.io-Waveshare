@@ -1,0 +1,46 @@
+{
+  "model": "NX4832K035_011",
+  "pages": [
+    {
+      "page": "globals",
+      "name": "NX4832K035_011-globals.png",
+      "sha256": "07a61af6531099e47ae88c0628889f5a716248cd70538c4d471a1362d0e1f5bb"
+    },
+    {
+      "page": "pageHome",
+      "name": "NX4832K035_011-pageHome.png",
+      "sha256": "8836fe53dddbcc02b12c0bf5d5e30e3884e25597abf7d84dd710f795c8cf2d7a"
+    },
+    {
+      "page": "pageKeyPad",
+      "name": "NX4832K035_011-pageKeyPad.png",
+      "sha256": "9ff209e4ee2d53d575f9a2cf5555a794fd986cb22849e6c0f1f166ee126df61e"
+    },
+    {
+      "page": "pageKeyBoard",
+      "name": "NX4832K035_011-pageKeyBoard.png",
+      "sha256": "a55f5e4bfa88d4f9d9b1af45940c4d89af3791400ae6e38ccb1014882a54030a"
+    },
+    {
+      "page": "pageHomeSwtch",
+      "name": "NX4832K035_011-pageHomeSwtch.png",
+      "sha256": "ce77378e25a2ecc285e62131cc7d35fbfcaed7534cd6751b4b2093707a4a841a"
+    },
+    {
+      "page": "pageCfgMenu",
+      "name": "NX4832K035_011-pageCfgMenu.png",
+      "sha256": "9c19a5c7e1ba5a8287430715cfa27bee1a401787f310059d0ce5eec1c504f173"
+    },
+    {
+      "page": "pageReboot",
+      "name": "NX4832K035_011-pageReboot.png",
+      "sha256": "c6bc86e0188f58aeca7be0d20ce23d36b173ad7204b68789a7a87da80edb8f5d"
+    },
+    {
+      "page": "pageAlarms",
+      "name": "NX4832K035_011-pageAlarms.png",
+      "sha256": "773f03a7e9afd3f278b06dcb5d71ae79d42bf749d44d6134b11059c1a9794710"
+    }
+  ],
+  "hmi_sha256": "214ad6184cc04795cfb57b1f01480b81bce8e59f70153f8f279c4de44bc12255"
+}

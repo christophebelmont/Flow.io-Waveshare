@@ -4,6 +4,8 @@
     "cfgdocs.hmi.leds.enabled.label": "Activation LEDs facade",
     "cfgdocs.hmi.leds.waveshare_enabled.help": "Active la LED WS2812 Waveshare.",
     "cfgdocs.hmi.leds.waveshare_enabled.label": "LED Waveshare active",
+    "cfgdocs.hmi.nextion.sleep_timeout.label": "Délai de mise en veille Nextion",
+    "cfgdocs.hmi.nextion.sleep_timeout.help": "Durée sans interaction tactile, en secondes (0 désactive la veille ; 3 à 65535 secondes). Appliquée à l'écran local ou distant.",
     "cfgdocs.hmi.nextion.motion_io_id.help": "Entrée logique IOModule utilisée pour sortir le Nextion de veille lorsqu'un mouvement est détecté. Le Nextion continue à gérer lui-même sa mise en veille.",
     "cfgdocs.hmi.nextion.motion_io_id.label": "Entrée mouvement Nextion",
     "cfgdocs.hmi.venice.enabled.help": "Active la mise à jour de la température d'eau vers afficheur TFT Venice.",
@@ -12,6 +14,8 @@
     "cfgdocs.hmi.venice.tx_gpio.label": "GPIO émission Venice",
     "cfgmods.hmi.label": "hmi",
     "cfgdocs.hmi.nextion.transport.label": "Transport Nextion",
-    "cfgdocs.hmi.nextion.transport.help": "Transport déterminé automatiquement au démarrage : local (UART), remote (UDP), ou none (non sélectionné). Information en lecture seule."
+    "cfgdocs.hmi.nextion.transport.help": "Transport déterminé automatiquement au démarrage : local (UART), remote (UDP), ou none (non sélectionné). Information en lecture seule.",
+    "cfgdocs.hmi.nextion.home_skin.label": "Page d'accueil Nextion",
+    "cfgdocs.hmi.nextion.home_skin.help": "Choisit Origin ou Anim sur les écrans Nextion 5/7 pouces avec HMI double page. Changement sans reflash. Origin reste utilisé si le TFT ne prend pas en charge les deux pages."
   }
 }

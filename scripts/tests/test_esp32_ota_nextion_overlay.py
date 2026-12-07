@@ -119,16 +119,16 @@ class NextionEsp32OtaOverlayContract(unittest.TestCase):
 
     def test_hmi7_home_script_acknowledges_post_ota_restoration(self):
         for model in ("NX4832K035_011", "NX8048P050_011"):
-            page = source(f"nextion/tests/{model}/7.0.0/source/pages/pageHome.nx")
+            page = source(f"nextion/releases/7.0.0/FlowIO_Nextion_{model}-7.0.0/source/pages/pageHome.nx")
             self.assertIn("on pageHome.load:", page)
             self.assertIn("printh 23 02 50 00", page)
             self.assertIn("printh 23 03 60 03 00", page)
         # globals is not the visible Home page, despite legacy state code 0.
         for model in ("NX4832K035_011", "NX8048P050_011"):
             self.assertIn('name = "globals"',
-                          source(f"nextion/tests/{model}/7.0.0/source/pages/globals.page.toml"))
+                          source(f"nextion/releases/7.0.0/FlowIO_Nextion_{model}-7.0.0/source/pages/globals.page.toml"))
             self.assertIn('name = "pageHome"',
-                          source(f"nextion/tests/{model}/7.0.0/source/pages/pageHome.page.toml"))
+                          source(f"nextion/releases/7.0.0/FlowIO_Nextion_{model}-7.0.0/source/pages/pageHome.page.toml"))
 
     def test_only_esp32_ota_alters_display_and_firmware_path_stays_intact(self):
         portal = source("NextionRemoteDisplay/src/Modules/Network/WifiProvisioningModule/WifiProvisioningModule.cpp")

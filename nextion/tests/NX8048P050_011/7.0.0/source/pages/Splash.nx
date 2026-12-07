@@ -1,2 +1,0 @@
-on tm0.timer:
-  page pageHome

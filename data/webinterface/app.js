@@ -13520,6 +13520,13 @@
     function cfgPathLabel(pathValue) {
       const cleanPath = nettoyerNomFlowCfg(pathValue);
       if (!cleanPath) return 'Racine';
+      // Display-only label: keep the original Config Store paths for all API calls.
+      const modbusPort = cleanPath.match(/^network\/modbus-tcp\/(502|503|504)$/i);
+      if (modbusPort) return 'Port ' + modbusPort[1];
+      const meta = configPathMeta(cleanPath);
+      if (meta && typeof meta.label === 'string' && meta.label.length > 0) {
+        return meta.label;
+      }
       const segs = cleanPath.split('/');
       return segs[segs.length - 1] || cleanPath;
     }
@@ -17095,6 +17102,13 @@
         flowCfgApplyBtn.hidden = perFieldApply;
       }
       const keys = Object.keys(data).sort();
+      if (String(moduleName || '').toLowerCase() === 'hmi/nextion') {
+        const timeout = keys.indexOf('sleep_timeout');
+        if (timeout >= 0 && keys.includes('motion_io_id')) {
+          keys.splice(timeout, 1);
+          keys.splice(keys.indexOf('motion_io_id'), 0, 'sleep_timeout');
+        }
+      }
       // Put the RS485 mode first; when set to "Aucun" the remainder of
       // the fields are hidden, making a disabled port a compact single row.
       if (/^network\/modbus-tcp\/(?:502|503|504)$/.test(String(moduleName || '').toLowerCase())) {

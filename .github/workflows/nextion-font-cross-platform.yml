@@ -8,21 +8,17 @@ on:
       - ci/nextion-cross-platform-*
     paths:
       - 'nextion/scripts/**'
-      - 'nextion/tests/**'
+      - 'nextion/releases/**'
       - 'nextion/releases/**'
       - 'scripts/verify_nextion_os_parity.py'
       - 'scripts/tests/test_nextion_os_parity.py'
-      - 'scripts/export_binaries.py'
-      - 'scripts/tests/test_manifest_stability.py'
       - '.github/workflows/nextion-font-cross-platform.yml'
   pull_request:
     paths:
       - 'nextion/scripts/**'
-      - 'nextion/tests/**'
+      - 'nextion/releases/**'
       - 'nextion/releases/**'
       - 'scripts/verify_nextion_os_parity.py'
-      - 'scripts/export_binaries.py'
-      - 'scripts/tests/test_manifest_stability.py'
       - '.github/workflows/nextion-font-cross-platform.yml'
   workflow_dispatch:
 
@@ -38,7 +34,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 65
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
@@ -74,14 +70,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - name: Install same Pillow used in nxwright builds
         run: python -m pip install -r nextion/scripts/requirements-render.txt
       - name: Download all three OS results
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v6
         with:
           pattern: nextion-os-*
           path: .pio/nextion-os-parity

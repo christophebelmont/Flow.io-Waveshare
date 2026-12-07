@@ -17,6 +17,8 @@ import runpy
 import shutil
 import sys
 
+from nextion_tft_selection import release_sources
+
 
 class _ManifestOnlyEnv(dict):
     def __init__(self, project: Path, version: str) -> None:
@@ -71,9 +73,11 @@ def main() -> None:
         "NX8048P050_011": f"FlowIO_Nextion_NX8048P050_011-{args.version}.tft",
         "NX8048P070_011": f"FlowIO_Nextion_NX8048P070_011-{args.version}.tft",
     }
-    originals = {model: (source if model == "NX4832K035_011" else
-                         (args.large_tft_dir or release_dir) / name)
-                 for model, name in expected.items()}
+    # Normal OTA export uses the committed master files and manifest. Local
+    # compilation overrides remain explicit and undergo native model checks.
+    release_sources(root, args.version, verify_manifest=args.tft_source is None and args.large_tft_dir is None)
+    originals = {model: source if model == "NX4832K035_011" else
+                 (args.large_tft_dir or release_dir) / name for model, name in expected.items()}
     if args.large_tft_dir is not None:
         from build_nextion_800x480 import validate_tft, MAX_OTA_BYTES
         for model in ("NX8048P050_011", "NX8048P070_011"):
@@ -95,7 +99,7 @@ def main() -> None:
     # Copies 3.5, 5 and 7 (enforcing model ID and SHA-256), then builds manifest.
     # Both modes must refresh the real HTTP catalogue, not only diagnostics.
     # --local-only remains accepted for existing PlatformIO commands.
-    exporter_functions["_export_nextion_release"]()
+    exporter_functions["_export_nextion_release"](verify_manifest=args.tft_source is None and args.large_tft_dir is None)
     overridden = False
     for model, original in originals.items():
         name = expected[model]

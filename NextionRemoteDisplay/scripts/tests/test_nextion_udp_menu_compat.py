@@ -18,15 +18,11 @@ assert "detectDisplayIdentity()" in driver
 assert "NX4832K035" in driver
 assert "HmiCommandId::HomeOperatingModeCycle" in driver
 assert "HmiCommandId::HomeWinterModeSelect" in driver
-assert "threeDMenu || view.canHome" in driver
-for button in ("bBack", "bValid", "bPrev", "bNext"):
-    assert f'vis {button},' not in driver, button
-    assert not re.search(r'setConfigVisibility_\([^\n]*"' + button + r'"', driver), button
-for button in ("bBack", "bValid"):
-    assert f'tsw {button},' not in driver, button
-for button in ("bHome", "bPrev", "bNext"):
+for condition in ("view.canHome", "view.canBack", "view.canValidate", "canPrev", "canNext"):
+    assert f"threeDMenu || {condition}" in driver, condition
+for button in ("bHome", "bBack", "bValid", "bPrev", "bNext"):
     assert f'tsw {button},%u' in driver, button
-assert "TFT_FIRMW=" in config and "6.0.0" in config
+assert "TFT_FIRMW=${common.nextion_firmware_version}" in config
 assert "const bool restoreContext = contextRef != 0U" in driver
 assert "out.type = HmiEventType::ConfigEnter;" in driver
 assert "out.contextRef = contextRef;" in driver

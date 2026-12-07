@@ -3,7 +3,7 @@
 
 This is for the fork's DEV (test) branch. It does NOT certify physical screens,
 flash an ESP32, or publish anything to an external HTTP server. The canonical
-source remains under nextion/tests/NX8048P050_011/7.0.0/source/.
+source remains under nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/.
 """
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ import tomllib
 ROOT = Path(__file__).resolve().parents[2]
 VERSION = "7.0.0"
 BASE_NAME = "FlowIO_Nextion_NX8048P050_011-7.0.0"
-SOURCE = ROOT / "nextion/tests/NX8048P050_011/7.0.0/source"
+SOURCE = ROOT / "nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source"
 BUILT = ROOT / ".pio/nextion-output/800x480/7.0.0"
 RELEASE = ROOT / "nextion/releases/7.0.0"
 MODELS = {
@@ -116,6 +116,8 @@ def verify(source: Path = SOURCE) -> dict:
 def main() -> None:
     comp = verify()
     RELEASE.mkdir(parents=True, exist_ok=True)
+    previews = RELEASE / BASE_NAME / "previews"
+    previews.mkdir(parents=True, exist_ok=True)
     for name in FILES:
         src = BUILT / name
         dst = RELEASE / name
@@ -131,13 +133,13 @@ def main() -> None:
         if not src.is_file() or src.stat().st_size < 100:
             raise RuntimeError(f"Missing genuine simulated page PNG: {name}")
         suffix = name.removeprefix(VERSION + "-")
-        dst = RELEASE / (BASE_NAME + "-" + suffix)
+        dst = previews / (BASE_NAME + "-" + suffix)
         if not dst.is_file() or sha256(dst) != sha256(src):
             shutil.copyfile(src, dst)
     demo = BUILT / "previews" / "wifi-rssi-5-levels.png"
     if not demo.is_file():
         raise RuntimeError("Missing real source-derived Wi-Fi five-state preview")
-    shutil.copyfile(demo, RELEASE / (BASE_NAME + "-wifi-rssi-5-levels.png"))
+    shutil.copyfile(demo, previews / (BASE_NAME + "-wifi-rssi-5-levels.png"))
 
     user_previews = BUILT / "previews" / "ui-assets"
     for filename in (
@@ -149,7 +151,7 @@ def main() -> None:
         src = user_previews / filename
         if not src.is_file():
             raise RuntimeError(f"Expected UI source-composite preview is missing: {filename}")
-        shutil.copyfile(src, RELEASE / (BASE_NAME + "-" + filename))
+        shutil.copyfile(src, previews / (BASE_NAME + "-" + filename))
 
     # The approved 3.5-inch files stay under their existing model filenames.
     for name in (

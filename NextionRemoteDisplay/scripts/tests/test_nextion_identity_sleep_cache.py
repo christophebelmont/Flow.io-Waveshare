@@ -24,6 +24,30 @@ class IdentityCacheContract(unittest.TestCase):
         cls.server = (ROOT / "src/Modules/Network/HmiUdpServerModule/"
                       "HmiUdpServerModule.cpp").read_text(encoding="utf-8")
 
+    def test_sleep_timeout_configuration_is_independent_of_home_and_acknowledged_after_uart(self):
+        wire = (ROOT / "shared/hmi/HmiWireTypes.h").read_text(encoding="utf-8")
+        self.assertIn("SleepTimeout = 16", wire)
+        self.assertIn("uint16_t seconds;", wire)
+        handler = self.client.split("case HmiUdpMsgType::SleepTimeout: {", 1)[1].split(
+            "case HmiUdpMsgType::HomeStateBits:", 1)[0]
+        self.assertIn("!linked_", handler)
+        self.assertIn("!sleepTimeoutApplied_ || appliedSleepTimeout_ != p->seconds", handler)
+        self.assertLess(handler.index("nextion_.configureSleep"), handler.index("sendAck_"))
+        self.assertIn("if (!sleepTimeoutApplied_) break;", handler)
+        self.assertIn("msgType != HmiUdpMsgType::SleepTimeout", self.client)
+        server = self.server.split("bool HmiUdpServerModule::sendSleepTimeout", 1)[1].split(
+            "bool HmiUdpServerModule::sendHomeAlarmBits", 1)[0]
+        self.assertNotIn("shouldSuppressUiTx_", server)
+        self.assertIn("HMI_UDP_FLAG_ACK_REQUIRED", server)
+        for path in ("src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                     "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp"):
+            driver = (ROOT / path).read_text(encoding="utf-8")
+            config = driver.split("bool NextionDriver::configureSleep", 1)[1].split(
+                "bool NextionDriver::refreshSleepState", 1)[0]
+            self.assertLess(config.index("wakeFromSleep"), config.index("thsp=%u"))
+            self.assertIn('readNumber_("thsp", applied, 140U)', config)
+            self.assertIn("applied == noTouchSeconds", config)
+
     def test_remote_nextion_uses_remote_wifi_rssi_without_changing_other_state(self):
         hmi = (ROOT / "src/Modules/HMIModule/HMIModule.cpp").read_text(
             encoding="utf-8")

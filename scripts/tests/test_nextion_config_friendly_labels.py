@@ -42,7 +42,7 @@ class NextionConfigFriendlyLabelsTest(unittest.TestCase):
 
     def test_motion_selector_reads_topology_names_without_changing_io_id(self):
         app = read("data/webinterface/app.js")
-        self.assertIn('if (m === \'hmi/nextion\') {\n          await loadNextionMotionInputNames();', app)
+        self.assertIn('if (m === \'hmi/nextion\' || m === \'tft/s3\') {\n          await loadNextionMotionInputNames();', app)
         self.assertIn("const topology = await fetchIoTopology(true);", app)
         self.assertIn("String(slot.config_name || '').trim()", app)
         self.assertIn("ioId !== 64 + index", app)

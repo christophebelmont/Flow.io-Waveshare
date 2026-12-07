@@ -19,10 +19,9 @@ on:
       - 'nextion/scripts/render_nextion_800x480_ui_assets.py'
       - 'nextion/scripts/test_nextion_800x480_no_dummy_overlap.py'
       - 'nextion/scripts/nxwright_p_gauge_compat.py'
-      - 'nextion/scripts/stage_nextion_800x480_candidate.py'
       - 'nextion/scripts/stage_nextion_800x480_release.py'
       - 'nextion/releases/7.0.0/FlowIO_Nextion_NX8048*'
-      - 'nextion/tests/NX8048P050_011/7.0.0/**'
+      - 'nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/**'
       - 'nextion/scripts/build_nextion_800x480.py'
       - 'nextion/scripts/test_nextion_800x480_dual.py'
       - 'nextion/releases/6.0.0/**'
@@ -54,7 +53,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p .pio/nextion-output/800x480/7.0.0
-          python -m py_compile nextion/scripts/test_nextion_800x480_no_dummy_overlap.py nextion/scripts/build_nextion_800x480.py nextion/scripts/test_nextion_800x480_dual.py nextion/scripts/render_nextion_800x480_previews.py nextion/scripts/nxwright_p_gauge_compat.py nextion/scripts/stage_nextion_800x480_candidate.py nextion/scripts/stage_nextion_800x480_release.py nextion/scripts/render_nextion_800x480_wifi.py nextion/scripts/render_nextion_800x480_ui_assets.py
+          python -m py_compile nextion/scripts/test_nextion_800x480_no_dummy_overlap.py nextion/scripts/build_nextion_800x480.py nextion/scripts/test_nextion_800x480_dual.py nextion/scripts/render_nextion_800x480_previews.py nextion/scripts/nxwright_p_gauge_compat.py nextion/scripts/stage_nextion_800x480_release.py nextion/scripts/render_nextion_800x480_wifi.py nextion/scripts/render_nextion_800x480_ui_assets.py
           python -m py_compile scripts/export_binaries.py nextion/scripts/refresh_nextion_manifest.py
           python nextion/scripts/test_nextion_800x480_dual.py 2>&1 | tee .pio/nextion-output/800x480/7.0.0/preflight.log
           python nextion/scripts/test_nextion_800x480_no_dummy_overlap.py
@@ -77,7 +76,7 @@ jobs:
         run: |
           set -euo pipefail
           .pio/nextion-nxwright-venv/bin/python nextion/scripts/render_nextion_800x480_wifi.py \
-            --source nextion/tests/NX8048P050_011/7.0.0/source \
+            --source nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source \
             --preview .pio/nextion-output/800x480/7.0.0/previews/wifi-rssi-5-levels.png
           .pio/nextion-nxwright-venv/bin/python scripts/tests/test_nextion_wifi_rssi.py
       - name: Create full-color Home icons and six-row extension atlases for BOTH targets
@@ -85,14 +84,14 @@ jobs:
         run: |
           set -euo pipefail
           .pio/nextion-nxwright-venv/bin/python nextion/scripts/render_nextion_800x480_ui_assets.py \
-            --source nextion/tests/NX8048P050_011/7.0.0/source \
+            --source nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source \
             --preview .pio/nextion-output/800x480/7.0.0/previews/ui-assets
       - name: Rebuild the 7.0 shared HMI with scoped UI fixes
         shell: bash
         run: |
           set -euo pipefail
           nx=.pio/nextion-nxwright-venv/bin/nxwright
-          stage=nextion/tests/NX8048P050_011/7.0.0/source
+          stage=nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source
           output=.pio/nextion-output/800x480/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.HMI
           grep -q '^name = "FlowIO_Nextion_NX8048P050_011-7.0.0"' "$stage/app.toml"
           grep -q '^txt = "7.0.0"' "$stage/pages/globals.page.toml"
@@ -118,7 +117,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python nextion/scripts/build_nextion_800x480.py --source nextion/tests/NX8048P050_011/7.0.0/source --version 7.0.0 --build --download 2>&1 | tee .pio/nextion-output/800x480/7.0.0/build.log
+          python nextion/scripts/build_nextion_800x480.py --source nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source --version 7.0.0 --build --download 2>&1 | tee .pio/nextion-output/800x480/7.0.0/build.log
       - name: Confirm no changes to 6.0 files, releases or manifest
         shell: bash
         run: |
@@ -131,27 +130,27 @@ jobs:
           # the same CI job commits them alongside both TFTs after validation.
           # Every other tracked asset must remain unchanged.
           unexpected="$(git diff --name-only -- . \
-            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0015.png' \
-            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0016.png' \
-            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0017.png' \
-            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0018.png' \
-            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0019.png' \
-            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0020.png' \
-            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0021.png' \
-            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0022.png' \
-            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0023.png' \
-            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0024.png' \
-            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0025.png' \
-            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0026.png' \
-            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0027.png' \
-            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0028.png' \
-            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0029.png' \
-            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0030.png' \
-            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0031.png' \
-            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0032.png' \
-            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0033.png' \
-            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0034.png' \
-            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0035.png')"
+            ':(exclude)nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pictures/picture-0015.png' \
+            ':(exclude)nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pictures/picture-0016.png' \
+            ':(exclude)nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pictures/picture-0017.png' \
+            ':(exclude)nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pictures/picture-0018.png' \
+            ':(exclude)nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pictures/picture-0019.png' \
+            ':(exclude)nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pictures/picture-0020.png' \
+            ':(exclude)nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pictures/picture-0021.png' \
+            ':(exclude)nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pictures/picture-0022.png' \
+            ':(exclude)nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pictures/picture-0023.png' \
+            ':(exclude)nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pictures/picture-0024.png' \
+            ':(exclude)nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pictures/picture-0025.png' \
+            ':(exclude)nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pictures/picture-0026.png' \
+            ':(exclude)nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pictures/picture-0027.png' \
+            ':(exclude)nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pictures/picture-0028.png' \
+            ':(exclude)nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pictures/picture-0029.png' \
+            ':(exclude)nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pictures/picture-0030.png' \
+            ':(exclude)nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pictures/picture-0031.png' \
+            ':(exclude)nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pictures/picture-0032.png' \
+            ':(exclude)nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pictures/picture-0033.png' \
+            ':(exclude)nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pictures/picture-0034.png' \
+            ':(exclude)nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pictures/picture-0035.png')"
           if test -n "$unexpected"; then
             echo "Unexpected changes in native Nextion sources:"
             echo "$unexpected"
@@ -233,29 +232,29 @@ jobs:
             nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.HMI \
             nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.tft \
             nextion/releases/7.0.0/FlowIO_Nextion_NX8048P070_011-7.0.0.tft \
-            nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0-*.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0014.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0015.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0016.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0017.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0018.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0019.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0020.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0021.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0022.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0023.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0024.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0025.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0026.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0027.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0028.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0029.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0030.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0031.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0032.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0033.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0034.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0035.png
+            nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/previews/FlowIO_Nextion_NX8048P050_011-7.0.0-*.png \
+            nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pictures/picture-0014.png \
+            nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pictures/picture-0015.png \
+            nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pictures/picture-0016.png \
+            nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pictures/picture-0017.png \
+            nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pictures/picture-0018.png \
+            nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pictures/picture-0019.png \
+            nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pictures/picture-0020.png \
+            nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pictures/picture-0021.png \
+            nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pictures/picture-0022.png \
+            nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pictures/picture-0023.png \
+            nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pictures/picture-0024.png \
+            nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pictures/picture-0025.png \
+            nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pictures/picture-0026.png \
+            nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pictures/picture-0027.png \
+            nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pictures/picture-0028.png \
+            nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pictures/picture-0029.png \
+            nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pictures/picture-0030.png \
+            nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pictures/picture-0031.png \
+            nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pictures/picture-0032.png \
+            nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pictures/picture-0033.png \
+            nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pictures/picture-0034.png \
+            nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pictures/picture-0035.png
           if git diff --cached --quiet; then
             echo "Both 800x480 TFTs/HMI and page PNGs already match the dev release."
           else

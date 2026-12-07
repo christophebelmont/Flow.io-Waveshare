@@ -1,0 +1,102 @@
+name: Nextion dual Home — Flow.io and RemoteDisplay compile
+
+on:
+  push:
+    branches:
+      - feature/nextion-anim-skin-20261202
+      - integration/nextion-skin-to-dev-20261207
+      - testing/nextion-anime-fill-valve-filter-20261203
+      - testing/nextion-anime-approved-20261204
+    paths:
+      - "include/Core/NvsKeys.h"
+      - ".github/workflows/nextion-dual-home-firmware.yml"
+      - "shared/hmi/**"
+      - "src/Modules/HMIModule/**"
+      - "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/**"
+      - "platformio.ini"
+      - "scripts/tests/test_nextion_home_skin_shared.py"
+      - "scripts/tests/test_shared_hmi_contract.py"
+      - "src/Modules/Network/WebInterfaceModule/WebInterfaceServer.cpp"
+      - "data/webinterface/app.js"
+      - "scripts/tests/test_hmi_web_sondes_nextion_token.py"
+      - "nextion/scripts/nextion_tft_selection.py"
+      - "nextion/scripts/refresh_nextion_manifest.py"
+      - "scripts/export_binaries.py"
+      - "src/Modules/PoolDeviceModule/PoolDeviceControl.cpp"
+      - "scripts/tests/test_nextion_canonical_export.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Validate shared HMI and local/remote boot contract
+        run: |
+          python scripts/tests/test_shared_hmi_contract.py
+          python - <<'PY'
+          from pathlib import Path
+          code=Path("src/Modules/HMIModule/HMIModule.cpp").read_text()
+          section=code.split("case HmiHomeTextField::WaterCounterIndex:",1)[1]
+          section=section.split("case HmiHomeTextField::TankPhPercent:",1)[0]
+          assert "ValueIds::Total +" in section, (
+              "Litres display cannot use raw pulse counter")
+          assert "metadata.aggregation == AggregationMode::Counter" in section
+          assert "metadata.source == ValueIds::Digital +" in section
+          assert "snprintf(value, sizeof(value), \"%09.0f\", litres)" in section
+          assert "isfinite(litres)" in section
+          print("PASS: Anime water meter displays calibrated whole litres, 9 digits")
+          PY
+          python scripts/tests/test_nextion_home_skin_shared.py
+          python scripts/tests/test_nextion_canonical_export.py
+          python scripts/tests/test_hmi_web_sondes_nextion_token.py
+          python scripts/tests/test_hmi_boot_autodetect.py
+          python scripts/tests/test_platformio_build_matrix.py
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          docs=json.loads(Path("src/Modules/HMIModule/text/cfgdocs.fr.json").read_text())
+          entry=docs["docs"]["hmi/nextion/home_skin"]
+          assert entry["enum_set"] == "nextion_home_skin"
+          values=[x["value"] for x in docs["meta"]["enum_sets"]["nextion_home_skin"]]
+          assert values == ["origin", "anim"]
+          PY
+      - name: Install PlatformIO with pinned pioarduino Core
+        run: python -m pip install 'pioarduino==6.2.0'
+      - name: Test Nextion manifest-only export and canonical SHA consistency
+        run: |
+          pio run -e nextion -t manifest
+          python scripts/tests/test_nextion_canonical_export.py --check-live
+      - name: Compile RemoteDisplay with shared Nextion home-skin driver
+        run: |
+          pio run -e NextionRemoteDisplay
+          python scripts/tests/test_nextion_canonical_export.py --check-live
+      - name: Compile Flow.io S3 with persistent skin setting
+        run: |
+          pio run -e Flowio-waveshare-esp32-s3
+          python scripts/tests/test_nextion_canonical_export.py --check-live
+          python scripts/verify_release_manifests.py --scope all --local
+      - name: Re-export manifest after both firmware builds (no TFT downgrade)
+        run: |
+          pio run -e nextion -t manifest
+          python scripts/tests/test_nextion_canonical_export.py --check-live
+      - name: Validate explicit 5/7 release export
+        run: |
+          python nextion/scripts/refresh_nextion_manifest.py --large-tft-dir nextion/releases/7.0.0
+          python scripts/tests/test_nextion_canonical_export.py --check-live
+      - name: Simulate old binary files followed by a cached no-op Flow.io build
+        run: |
+          printf 'stale TFT' > binary/FlowIO_Nextion_NX4832K035_011-7.0.0.tft
+          printf 'stale TFT' > binary/FlowIO_Nextion_NX8048P050_011-7.0.0.tft
+          printf 'stale TFT' > binary/FlowIO_Nextion_NX8048P070_011-7.0.0.tft
+          pio run -e Flowio-waveshare-esp32-s3
+          python scripts/tests/test_nextion_canonical_export.py --check-live
+      - name: Ensure canonical HMI/TFT release sources remain unmodified
+        run: git diff --exit-code -- nextion/releases/7.0.0

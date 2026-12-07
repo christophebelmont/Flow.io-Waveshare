@@ -47,6 +47,7 @@ public:
     bool sendHomeGauge(HmiHomeGaugeField field, uint16_t percent);
     bool sendHomeV2Needles(const NextionV2NeedlePublish& publish);
     bool sendHomeStateBits(uint32_t stateBits);
+    bool sendSleepTimeout(uint16_t seconds);
     bool sendHomeAlarmBits(uint32_t alarmBits);
 
     bool sendConfigStart(const ConfigMenuView& view);

@@ -22,7 +22,7 @@ enum class HmiCommandId : uint8_t {
     DisplayWifiFactoryReset = 16,
     HomeHeaterToggle = 17,     // Nextion action 0x11, honours pooldevice safety
     HomeAnimCapabilities = 18, // Nextion action 0x12, opt-in telemetry only
-    HomeFillingToggle = 19,    // Nextion action 0x13
+    HomeFillingToggle = 19,    // Anim water-pipe valve, action 0x13; safety enforced by PoolLogic
 };
 
 static_assert((uint8_t)HmiCommandId::HomeOperatingModeSet == 2, "UDP command 2 changed");

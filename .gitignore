@@ -38,7 +38,8 @@
 .pio-core/
 .pio-core-local/
 
-# Generated firmware and build indexes
+# Generated firmware and build indexes; never force-add binary/ outputs.
+# Canonical Nextion TFTs reside in nextion/releases/ or nextion/candidates/.
 binary/
 compile_commands.json
 .clang_complete

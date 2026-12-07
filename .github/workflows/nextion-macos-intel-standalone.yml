@@ -60,7 +60,7 @@ jobs:
       - name: Install same Pillow used in nxwright builds
         run: python -m pip install -r nextion/scripts/requirements-render.txt
       - name: Fetch previously validated Linux and Windows outputs
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v6
         with:
           run-id: 46466813240
           github-token: ${{ github.token }}
@@ -68,7 +68,7 @@ jobs:
           path: .pio/nextion-os-parity
           merge-multiple: true
       - name: Fetch actual macOS Intel results from this workflow
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v6
         with:
           name: nextion-os-macos-intel-standalone
           path: .pio/nextion-os-parity

@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""Native/source contract tests for the shared Nextion Origin/Anim policy."""
+from pathlib import Path
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+local = (ROOT / "src/Modules/HMIModule/Drivers/NextionDriver.cpp").read_text()
+remote = (ROOT / "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp").read_text()
+local_h = (ROOT / "src/Modules/HMIModule/Drivers/NextionDriver.h").read_text()
+remote_h = (ROOT / "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.h").read_text()
+
+for driver, header in ((local, local_h), (remote, remote_h)):
+    assert "NextionHomeSkin::Navigation homeNavigation_;" in header
+    for method in ("probe", "requestHome", "sync", "cacheStateBits",
+                   "needsSwitch", "homeCommand", "logicalPage", "reportActive",
+                   "legacyReturnNeedsRedirect"):
+        assert f"homeNavigation_.{method}(" in driver
+    for duplicate in ("dualHomeAvailable_", "nativeHomeNavigation_",
+                      "preferredHomeAnim_", "activeHomeAnim_"):
+        assert duplicate not in header and duplicate not in driver
+assert "homeNavigation_.reset(true);" in local
+assert "homeNavigation_.reset();" in remote
+
+src = r"""
+#include "shared/hmi/NextionHomeSkin.h"
+#include <assert.h>
+#include <string.h>
+int main() {
+    assert(!NextionHomeSkin::supportsDualHome("6.0.0", true, 1));
+    assert(!NextionHomeSkin::supportsDualHome("7.0.0", false, 1));
+    assert(!NextionHomeSkin::supportsDualHome("7.0.0", true, 0));
+    assert(NextionHomeSkin::supportsDualHome("7.0.0", true, 1));
+    assert(!NextionHomeSkin::wantsAnim(0));
+    assert(NextionHomeSkin::wantsAnim(1UL << HMI_HOME_STATE_ANIM_SKIN));
+    assert(!NextionHomeSkin::wantsAnim(1UL << HMI_HOME_STATE_WIFI_READY));
+    assert(strcmp(NextionHomeSkin::pageCommand(false, true), "page pageHome") == 0);
+    assert(strcmp(NextionHomeSkin::pageCommand(true, false), "page pageHome") == 0);
+    assert(strcmp(NextionHomeSkin::pageCommand(true, true), "page pageHomeAnim") == 0);
+    assert(!NextionHomeSkin::needsSwitch(false, true, false));
+    assert(NextionHomeSkin::needsSwitch(true, true, false));
+    assert(NextionHomeSkin::needsSwitch(true, false, true));
+    assert(!NextionHomeSkin::needsSwitch(true, true, true));
+    // Native sendme returns physical page10 for pageHomeAnim. Do not
+    // confuse it with the unchanged logical PAGE=10 for Config.
+    assert(NextionHomeSkin::logicalPageFromNativeReport(10, true, 0) == 0);
+    assert(NextionHomeSkin::logicalPageFromNativeReport(10, true, 1) == 1);
+    assert(NextionHomeSkin::logicalPageFromNativeReport(10, false, 0) == 10);
+    assert(NextionHomeSkin::logicalPageFromNativeReport(2, true, 0) == 2);
+    using namespace NextionHomeSkin;
+    Navigation nav;
+    int reads = 0, writes = 0, commands = 0;
+    bool native = true, marker = true, writeOk = true, commandOk = true;
+    uint32_t written = 99;
+    const char* sent = nullptr;
+    auto read = [&](const char* name, uint32_t& value, uint16_t timeout) {
+        assert(timeout == 140U);
+        ++reads;
+        if (strcmp(name, DualHomeProbe) == 0) { value = 1; return marker; }
+        assert(strcmp(name, NativeHomeSkinProbe) == 0);
+        value = 2;
+        return native;
+    };
+    auto write = [&](const char* name, uint32_t value) {
+        ++writes;
+        assert(strcmp(name, NativeHomeSkin) == 0);
+        written = value;
+        return writeOk;
+    };
+    auto send = [&](const char* cmd) { ++commands; sent = cmd; return commandOk; };
+    nav.setPreferred(true);
+    nav.reset(true);
+    nav.probe(true, "7.0.0", read);
+    assert(reads == 2 && nav.dualHomeAvailable());
+    assert(nav.requestHome(write, send));
+    assert(written == 1 && strcmp(sent, AnimPageCommand) == 0 && !nav.needsSwitch());
+    assert(!nav.legacyReturnNeedsRedirect(true, true));
+    nav.cacheStateBits(0);
+    assert(nav.needsSwitch());
+    writeOk = false;
+    int beforeCommands = commands;
+    assert(!nav.requestHome(write, send) && commands == beforeCommands && nav.needsSwitch());
+    writeOk = true; commandOk = false;
+    assert(!nav.requestHome(write, send) && nav.needsSwitch());
+    commandOk = true;
+    assert(nav.requestHome(write, send) && written == 0 && !nav.needsSwitch());
+    nav.reportActive(true);
+    assert(nav.needsSwitch());
+    assert(nav.logicalPage(10, 0) == 0);
+
+    nav.reset();
+    native = false;
+    nav.probe(true, "7.0.0", read);
+    nav.setPreferred(true);
+    int beforeWrites = writes;
+    assert(nav.requestHome(write, send) && writes == beforeWrites);
+    assert(nav.legacyReturnNeedsRedirect(true, true));
+    assert(!nav.legacyReturnNeedsRedirect(false, true));
+    assert(!nav.legacyReturnNeedsRedirect(true, false));
+
+    nav.reset(true);
+    marker = false;
+    nav.probe(true, "7.0.0", read);
+    assert(!nav.dualHomeAvailable());
+    assert(nav.requestHome(write, send) && strcmp(sent, OriginPageCommand) == 0);
+    assert(writes == beforeWrites && nav.logicalPage(10, 0) == 10);
+    int beforeReads = reads;
+    nav.probe(true, "6.0.0", read);
+    assert(reads == beforeReads);
+    nav.probe(false, "7.0.0", read);
+    assert(reads == beforeReads);
+    return 0;
+}
+"""
+with tempfile.TemporaryDirectory(prefix="nextion-skins-") as temp:
+    file = Path(temp) / "policy.cpp"
+    binary = Path(temp) / "policy"
+    file.write_text(src)
+    subprocess.run(["g++", "-std=c++17", "-Wall", "-Wextra", "-Werror",
+                    "-I", str(ROOT), str(file), "-o", str(binary)], check=True)
+    subprocess.run([str(binary)], check=True)
+print("PASS: shared Origin/Anim state machine, native/legacy fallback, UART failure handling, unchanged UDP bit assignment")

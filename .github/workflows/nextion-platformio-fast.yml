@@ -88,5 +88,5 @@ jobs:
           # The live HTTP catalogue changes; the tracked clone seed remains clean.
           test "$(git ls-files -v binary/manifest.json | cut -c1)" = "S"
           git diff --exit-code -- binary/manifest.json
-          git diff --exit-code -- nextion/tests nextion/releases
+          git diff --exit-code -- nextion/releases
           git diff --exit-code -- 'binary/*.tft'

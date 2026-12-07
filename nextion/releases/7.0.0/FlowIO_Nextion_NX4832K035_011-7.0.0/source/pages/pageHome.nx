@@ -1,0 +1,626 @@
+on pageHome.load:
+  // Re-enter this page after automatic wake: custom xpic layers require full redraw.
+  wup=1
+  printh 23 02 50 00
+  printh 23 03 60 03 00
+  vis bUpdateGauge,0
+  vis bDateTime,0
+  vis bInjectUpdt,0
+  vis tFConnectState,0
+  // Original glyph stays present for older builds, but the live RSSI uses
+  // colorful xpic sprites in the same header slot.
+  vis tWifiState,0
+  // The empty scrolling-text alarm must not paint an opaque horizontal bar.
+  vis tErrMessage,0
+  // tProp component retained for compatibility; centered rotating bitmaps are drawn via xpic.
+  vis tProp,0
+  // Historical text widgets retain their IDs but must not paint triangles.
+  vis tpHInject,0
+  vis tChlInject,0
+
+on pageHome.loadend:
+  // Draw the complete navy Flow.io background from the extra atlas rows.
+  // Leave native component IDs, timers and touch events unchanged.
+  vis tPHTitle,0
+  vis tOrpTitle,0
+  xpic 0,0,480,320,0,190,HomeGaugepic
+  // Force BOTH gauge sprites to be redrawn after every page load/wake.
+  vaPrvpHPercen.val=-1
+  vaPrvOrpPercen.val=-1
+  vaPrvWifiLevel.val=-1
+  vaPrvPSINid.val=-1
+  // Restore live native components that the background image covered.
+  ref tWaterTemp
+  ref tAirTemp
+  ref tTime
+  ref tDate
+  // WiFi and FlowConnect legacy glyphs are hidden (new RSSI xpic).
+  ref tFConnectState
+  ref tpH
+  ref tORP
+  // Paint the OFF pressure ring, now BELOW both gauges and in the footer gap.
+  // The timer changes only the 42x42 centre on each 50ms tick.
+  xpic 205,122,70,70,0,510,HomeGaugepic
+  xpic 219,136,42,42,380,0,HomeGaugepic
+  vaDoseFrame.val=0
+  ref tSWGRunning
+  // Only useful footer actions remain: grid/config, gear/switches,
+  // alarm/alarms and central turbine/filtration. All touch targets are
+  // invisible and aligned with their artwork, without opaque buttons.
+  // Alarm text is shown by bUpdateGauge only while nonempty.
+  // Update the values
+  click bUpdateGauge,1
+  //Update Injection Icons
+  click bInjectUpdt,1
+  //Update Date Time
+  click bDateTime,1
+
+on pageHome.unload:
+  // Preserve ordinary wake behavior when visiting config/alarms/other pages.
+  wup=255
+  PreviousPage=dp
+
+on tmAnim.timer:
+  // Ten shared core phases rotate four identical blades; independent from PSI.
+  // Repaint the 70x70 ring only when pressure severity changes.
+  temp1=globals.vaStates.val>>0
+  temp1=temp1&1
+  if(temp1==1)
+  {
+    temp%=10
+    temp+=1
+  }else
+  {
+    temp=0
+  }
+  sys1=vaPSINiddle.val
+  if(sys1>4)
+  {
+    sys1=4
+  }
+  if(sys1<0)
+  {
+    sys1=0
+  }
+  if(sys1!=vaPrvPSINid.val)
+  {
+    vaPrvPSINid.val=sys1
+    sys0=sys1*70
+    xpic 205,122,70,70,sys0,510,HomeGaugepic
+  }
+  sys0=temp%3
+  sys0*=42
+  sys0+=380
+  sys1=temp/3
+  sys1*=42
+  xpic 219,136,42,42,sys0,sys1,HomeGaugepic
+
+on tmUpdate.timer:
+  // Update the values
+  click bUpdateGauge,1
+
+on bUpdateGauge.down:
+  //Update Blinking
+  // Only draw the alert banner while a message exists.  Otherwise the
+  // scrolling-text widget paints an opaque stripe over the green markers.
+  if(tErrMessage.txt!=globals.vaErrMsg.txt)
+  {
+    tErrMessage.txt=globals.vaErrMsg.txt
+    if(tErrMessage.txt=="")
+    {
+      vis tErrMessage,0
+      xpic 90,241,300,18,90,431,HomeGaugepic
+    }else
+    {
+      vis tErrMessage,1
+    }
+  }
+  //Update Values
+  tORP.txt=globals.vaOrpValue.txt
+  tpH.txt=globals.vaPhValue.txt
+  tWaterTemp.txt=globals.vaWaterTemp.txt
+  tAirTemp.txt=globals.vaAirTemp.txt
+  // ESP32 already transmits Home alarm bits. The normal GREEN triangle
+  // becomes RED when any forwarded alarm bit is active, then turns GREEN
+  // again after clearing. This also redraws after page wake/refresh.
+  if(globals.vaAlarms.val>0)
+  {
+    xpic 192,249,96,53,510,53,HomeGaugepic
+  }else
+  {
+    xpic 192,249,96,53,510,0,HomeGaugepic
+  }
+  // Pump ring severity is read by tmAnim. Legacy tProp stays hidden.
+  // Real RSSI 0..4, encoded by ESP32 in Home state bits 16..18.
+  // Previous WiFi/MQTT state bits 7/8 remain available to legacy screens.
+  sys0=globals.vaStates.val/65536
+  sys0=sys0%8
+  if(sys0>4)
+  {
+    sys0=0
+  }
+  if(sys0!=vaPrvWifiLevel.val)
+  {
+    vaPrvWifiLevel.val=sys0
+    sys1=sys0*43
+    sys1+=350
+    xpic 425,1,43,38,sys1,510,HomeGaugepic
+  }
+  //// pH Gauge — five red/amber/green/amber/red safety bands
+  if(vapHPercent.val!=vaPrvpHPercen.val)
+  {
+    vaPrvpHPercen.val=vapHPercent.val
+    xpic 0,47,190,190,0,0,HomeGaugepic
+    tpH.bco=132
+    vis tpH,1
+    ref tpH
+    sys2=vapHPercent.val
+    if(sys2>280)
+    {
+      sys2=280
+    }
+    if(sys2<0)
+    {
+      sys2=0
+    }
+    sys2+=7
+    sys2=sys2/14
+    if(sys2==0)
+    {
+      line 97,146,35,146,841
+      line 94,145,32,145,63488
+      line 96,143,34,143,64616
+      line 95,144,33,144,65535
+    }
+    if(sys2==1)
+    {
+      line 97,146,36,136,841
+      line 94,145,33,135,63488
+      line 96,143,35,133,64616
+      line 95,144,34,134,65535
+    }
+    if(sys2==2)
+    {
+      line 97,146,38,127,841
+      line 94,145,35,126,63488
+      line 96,143,37,124,64616
+      line 95,144,36,125,65535
+    }
+    if(sys2==3)
+    {
+      line 97,146,42,118,841
+      line 94,145,39,117,63488
+      line 96,143,41,115,64616
+      line 95,144,40,116,65535
+    }
+    if(sys2==4)
+    {
+      line 97,146,47,110,841
+      line 94,145,44,109,63488
+      line 96,143,46,107,64616
+      line 95,144,45,108,65535
+    }
+    if(sys2==5)
+    {
+      line 97,146,53,102,841
+      line 94,145,50,101,63488
+      line 96,143,52,99,64616
+      line 95,144,51,100,65535
+    }
+    if(sys2==6)
+    {
+      line 97,146,61,96,841
+      line 94,145,58,95,63488
+      line 96,143,60,93,64616
+      line 95,144,59,94,65535
+    }
+    if(sys2==7)
+    {
+      line 97,146,69,91,841
+      line 94,145,66,90,63488
+      line 96,143,68,88,64616
+      line 95,144,67,89,65535
+    }
+    if(sys2==8)
+    {
+      line 97,146,78,87,841
+      line 94,145,75,86,63488
+      line 96,143,77,84,64616
+      line 95,144,76,85,65535
+    }
+    if(sys2==9)
+    {
+      line 97,146,87,85,841
+      line 94,145,84,84,63488
+      line 96,143,86,82,64616
+      line 95,144,85,83,65535
+    }
+    if(sys2==10)
+    {
+      line 97,146,97,84,841
+      line 94,145,94,83,63488
+      line 96,143,96,81,64616
+      line 95,144,95,82,65535
+    }
+    if(sys2==11)
+    {
+      line 97,146,107,85,841
+      line 94,145,104,84,63488
+      line 96,143,106,82,64616
+      line 95,144,105,83,65535
+    }
+    if(sys2==12)
+    {
+      line 97,146,116,87,841
+      line 94,145,113,86,63488
+      line 96,143,115,84,64616
+      line 95,144,114,85,65535
+    }
+    if(sys2==13)
+    {
+      line 97,146,125,91,841
+      line 94,145,122,90,63488
+      line 96,143,124,88,64616
+      line 95,144,123,89,65535
+    }
+    if(sys2==14)
+    {
+      line 97,146,133,96,841
+      line 94,145,130,95,63488
+      line 96,143,132,93,64616
+      line 95,144,131,94,65535
+    }
+    if(sys2==15)
+    {
+      line 97,146,141,102,841
+      line 94,145,138,101,63488
+      line 96,143,140,99,64616
+      line 95,144,139,100,65535
+    }
+    if(sys2==16)
+    {
+      line 97,146,147,110,841
+      line 94,145,144,109,63488
+      line 96,143,146,107,64616
+      line 95,144,145,108,65535
+    }
+    if(sys2==17)
+    {
+      line 97,146,152,118,841
+      line 94,145,149,117,63488
+      line 96,143,151,115,64616
+      line 95,144,150,116,65535
+    }
+    if(sys2==18)
+    {
+      line 97,146,156,127,841
+      line 94,145,153,126,63488
+      line 96,143,155,124,64616
+      line 95,144,154,125,65535
+    }
+    if(sys2==19)
+    {
+      line 97,146,158,136,841
+      line 94,145,155,135,63488
+      line 96,143,157,133,64616
+      line 95,144,156,134,65535
+    }
+    if(sys2==20)
+    {
+      line 97,146,159,146,841
+      line 94,145,156,145,63488
+      line 96,143,158,143,64616
+      line 95,144,157,144,65535
+    }
+    cirs 95,144,7,841
+    cirs 95,144,5,2047
+    cirs 95,144,3,1068
+    cirs 94,142,1,65535
+  }
+  //// ORP Gauge — five red/amber/green/amber/red safety bands
+  if(vaOrpPercent.val!=vaPrvOrpPercen.val)
+  {
+    vaPrvOrpPercen.val=vaOrpPercent.val
+    xpic 290,47,190,190,190,0,HomeGaugepic
+    tORP.bco=132
+    vis tORP,1
+    ref tORP
+    sys2=vaOrpPercent.val
+    if(sys2>280)
+    {
+      sys2=280
+    }
+    if(sys2<0)
+    {
+      sys2=0
+    }
+    sys2+=7
+    sys2=sys2/14
+    if(sys2==0)
+    {
+      line 387,146,325,146,841
+      line 384,145,322,145,63488
+      line 386,143,324,143,64616
+      line 385,144,323,144,65535
+    }
+    if(sys2==1)
+    {
+      line 387,146,326,136,841
+      line 384,145,323,135,63488
+      line 386,143,325,133,64616
+      line 385,144,324,134,65535
+    }
+    if(sys2==2)
+    {
+      line 387,146,328,127,841
+      line 384,145,325,126,63488
+      line 386,143,327,124,64616
+      line 385,144,326,125,65535
+    }
+    if(sys2==3)
+    {
+      line 387,146,332,118,841
+      line 384,145,329,117,63488
+      line 386,143,331,115,64616
+      line 385,144,330,116,65535
+    }
+    if(sys2==4)
+    {
+      line 387,146,337,110,841
+      line 384,145,334,109,63488
+      line 386,143,336,107,64616
+      line 385,144,335,108,65535
+    }
+    if(sys2==5)
+    {
+      line 387,146,343,102,841
+      line 384,145,340,101,63488
+      line 386,143,342,99,64616
+      line 385,144,341,100,65535
+    }
+    if(sys2==6)
+    {
+      line 387,146,351,96,841
+      line 384,145,348,95,63488
+      line 386,143,350,93,64616
+      line 385,144,349,94,65535
+    }
+    if(sys2==7)
+    {
+      line 387,146,359,91,841
+      line 384,145,356,90,63488
+      line 386,143,358,88,64616
+      line 385,144,357,89,65535
+    }
+    if(sys2==8)
+    {
+      line 387,146,368,87,841
+      line 384,145,365,86,63488
+      line 386,143,367,84,64616
+      line 385,144,366,85,65535
+    }
+    if(sys2==9)
+    {
+      line 387,146,377,85,841
+      line 384,145,374,84,63488
+      line 386,143,376,82,64616
+      line 385,144,375,83,65535
+    }
+    if(sys2==10)
+    {
+      line 387,146,387,84,841
+      line 384,145,384,83,63488
+      line 386,143,386,81,64616
+      line 385,144,385,82,65535
+    }
+    if(sys2==11)
+    {
+      line 387,146,397,85,841
+      line 384,145,394,84,63488
+      line 386,143,396,82,64616
+      line 385,144,395,83,65535
+    }
+    if(sys2==12)
+    {
+      line 387,146,406,87,841
+      line 384,145,403,86,63488
+      line 386,143,405,84,64616
+      line 385,144,404,85,65535
+    }
+    if(sys2==13)
+    {
+      line 387,146,415,91,841
+      line 384,145,412,90,63488
+      line 386,143,414,88,64616
+      line 385,144,413,89,65535
+    }
+    if(sys2==14)
+    {
+      line 387,146,423,96,841
+      line 384,145,420,95,63488
+      line 386,143,422,93,64616
+      line 385,144,421,94,65535
+    }
+    if(sys2==15)
+    {
+      line 387,146,431,102,841
+      line 384,145,428,101,63488
+      line 386,143,430,99,64616
+      line 385,144,429,100,65535
+    }
+    if(sys2==16)
+    {
+      line 387,146,437,110,841
+      line 384,145,434,109,63488
+      line 386,143,436,107,64616
+      line 385,144,435,108,65535
+    }
+    if(sys2==17)
+    {
+      line 387,146,442,118,841
+      line 384,145,439,117,63488
+      line 386,143,441,115,64616
+      line 385,144,440,116,65535
+    }
+    if(sys2==18)
+    {
+      line 387,146,446,127,841
+      line 384,145,443,126,63488
+      line 386,143,445,124,64616
+      line 385,144,444,125,65535
+    }
+    if(sys2==19)
+    {
+      line 387,146,448,136,841
+      line 384,145,445,135,63488
+      line 386,143,447,133,64616
+      line 385,144,446,134,65535
+    }
+    if(sys2==20)
+    {
+      line 387,146,449,146,841
+      line 384,145,446,145,63488
+      line 386,143,448,143,64616
+      line 385,144,447,144,65535
+    }
+    cirs 385,144,7,841
+    cirs 385,144,5,2047
+    cirs 385,144,3,1068
+    cirs 384,142,1,65535
+  }
+  doevents
+
+on tmBlink.timer:
+  //Error Toggle
+  ErrorToggle+=1
+  ErrorToggle%=2
+  vaDoseFrame.val+=1
+  vaDoseFrame.val%=4
+  click bInjectUpdt,1
+
+on bInjectUpdt.down:
+  // Keep old component IDs for UART and UDP compatibility. Their picture
+  // is now supplied by full-colour sprites rather than text glyphs.
+  vis tpHInject,0
+  vis tChlInject,0
+  // Restore ONLY the upper hose portions from the existing pH/ORP gauge
+  // tiles. This clears the previous glowing point without touching the
+  // native values or needles. Lower tiles self-erase on their xpic update.
+  // Lower edge y236 is connected by the unchanged 1px bridge at y237.
+  xpic 6,211,38,26,6,164,HomeGaugepic
+  xpic 436,211,38,26,336,164,HomeGaugepic
+  // Four TOTAL stages, flowing MINI-PUMP -> GAUGE:
+  // ticks 0/1: lower serpentine pixels in the pump sprites;
+  // ticks 2/3: larger 4px luminous dots follow the upper Bezier.
+  // Every phase remains 300ms; no new atlas frames.
+  // Animate only when Flow.io is actually injecting pH (bit 1).
+  sys1=globals.vaStates.val>>1
+  sys1=sys1&1
+  sys0=0
+  if(sys1==1)
+  {
+    sys0=vaDoseFrame.val
+    sys0+=1
+  }
+  sys0*=58
+  sys0+=190
+  xpic 0,238,60,58,480,sys0,HomeGaugepic
+  if(sys1==1)
+  {
+    if(vaDoseFrame.val==2)
+    {
+      cirs 13,229,4,65504
+      cirs 13,229,2,65535
+    }
+    if(vaDoseFrame.val==3)
+    {
+      cirs 24,217,4,65504
+      cirs 24,217,2,65535
+    }
+  }
+  // Chlorine/ORP injection is independent (bit 2).
+  sys1=globals.vaStates.val>>2
+  sys1=sys1&1
+  sys0=0
+  if(sys1==1)
+  {
+    sys0=vaDoseFrame.val
+    sys0+=1
+  }
+  sys0*=58
+  sys0+=190
+  xpic 420,238,60,58,540,sys0,HomeGaugepic
+  if(sys1==1)
+  {
+    if(vaDoseFrame.val==2)
+    {
+      cirs 467,229,4,65136
+      cirs 467,229,2,65535
+    }
+    if(vaDoseFrame.val==3)
+    {
+      cirs 456,217,4,65136
+      cirs 456,217,2,65535
+    }
+  }
+  // Keep the original SWG automatic-mode and blink behaviour intact.
+  sys1=globals.vaStates.val>>13   // SWG AutoMode
+  sys1=sys1&1
+  if(sys1==1)
+  {
+    vis tSWGRunning,1
+  }else
+  {
+    vis tSWGRunning,0
+  }
+  sys1=globals.vaStates.val>>14   // SWG
+  sys1=sys1&1
+  if(sys1==1&&ErrorToggle==1)
+  {
+    tSWGRunning.pco=Green_Color
+    vis tSWGRunning,1
+  }else
+  {
+    tSWGRunning.pco=Grey_Color
+  }
+  doevents
+
+on b0.up:
+  page pageCfgMenu
+
+on bDateTime.down:
+  // Build Time
+  vaTmpDateTime.txt=""
+  covx rtc3,vaBuildDatTime.txt,2,0
+  vaTmpDateTime.txt+=vaBuildDatTime.txt
+  vaTmpDateTime.txt+=":"
+  covx rtc4,vaBuildDatTime.txt,2,0
+  vaTmpDateTime.txt+=vaBuildDatTime.txt
+  if(vaTmpDateTime.txt!=tTime.txt)
+  {
+    tTime.txt=vaTmpDateTime.txt
+  }
+  // Build Date DD/MM/YY
+  covx rtc2,tDate.txt,2,0
+  tDate.txt+="/"
+  covx rtc1,vaBuildDatTime.txt,2,0
+  tDate.txt+=vaBuildDatTime.txt
+  tDate.txt+="/"
+  sys0=rtc0%100
+  covx sys0,vaBuildDatTime.txt,2,0
+  tDate.txt+=vaBuildDatTime.txt
+  // Date from RTC
+
+on tmDateTime.timer:
+  click bDateTime,1
+
+on m0.down:
+  page pageHomeSwtch
+
+on m1.down:
+  // Touch the actual 70x70 spinning pump, not the surrounding gauges.
+  printh 23 03 60 09 01
+
+on b1.down:
+  // Alarm icon opens alarms only. Do not navigate to configuration on release.
+  page pageAlarms

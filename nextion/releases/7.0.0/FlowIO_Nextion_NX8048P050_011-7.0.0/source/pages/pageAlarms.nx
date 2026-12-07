@@ -1,0 +1,74 @@
+on pageAlarms.load:
+  // Empty rows are hidden; the native six-row picture is only a fallback asset.
+  vis tV0,0
+  vis tV1,0
+  vis tV2,0
+  vis tV3,0
+  vis tV4,0
+  vis tV5,0
+  if(globals.vaKbdCtxRef.val>0)
+  {
+    printh 23 06 50 0B
+    print globals.vaKbdCtxRef.val
+    globals.vaKbdCtxRef.val=0
+  }else
+  {
+    printh 23 02 50 0B
+  }
+  vis tL0,0
+  vis tL1,0
+  vis tL2,0
+  vis tL3,0
+  vis tL4,0
+  vis tL5,0
+  vis bR0,0
+  vis bR1,0
+  vis bR2,0
+  vis bR3,0
+  vis bR4,0
+  vis bR5,0
+
+on pageAlarms.unload:
+  //printh 23 02 51 06
+
+on bHome.up:
+  if(globals.vaHomeSkin.val==1)
+  {
+    page pageHomeAnim
+  }else
+  {
+    page pageHome
+  }
+
+on bR0.up:
+  printh 23 02 52 00
+
+on bR1.up:
+  printh 23 02 52 01
+
+on bR2.up:
+  printh 23 02 52 02
+
+on bR3.up:
+  printh 23 02 52 03
+
+on bR4.up:
+  printh 23 02 52 04
+
+on bR5.up:
+  printh 23 02 52 05
+
+on bPrev.up:
+  printh 23 02 51 05
+
+on bNext.up:
+  printh 23 02 51 04
+
+on tPath.up:
+  printh 23 02 51 02
+
+on bBack.up:
+  printh 23 02 51 02
+
+on bValid.down:
+  printh 23 02 51 03

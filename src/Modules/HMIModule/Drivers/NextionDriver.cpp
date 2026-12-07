@@ -5,6 +5,7 @@
 
 #include "Modules/HMIModule/Drivers/NextionDriver.h"
 #include "../../../../shared/hmi/NextionFirmwareUpdateOverlay.h"
+#include "../../../../shared/hmi/NextionHomeSkin.h"
 #include "Modules/HMIModule/Drivers/NextionDisplayIdentity.h"
 
 #include <stdarg.h>
@@ -150,6 +151,8 @@ bool NextionDriver::begin()
     lastRenderMs_ = 0;
     sleeping_ = false;
     firmwareUpdateScreenActive_ = false;
+    // The local module supplies the persisted preference before begin().
+    homeNavigation_.reset(true);
     firmwareUpdateRestorePage_ = cfg_.homePageId;
     customFrameActive_ = false;
     customExpectedLen_ = 0;
@@ -164,6 +167,12 @@ bool NextionDriver::begin()
     (void)refreshSleepState();
     (void)detectDisplayIdentity();
     (void)detectDisplayVersion();
+    // Page 10 exists ONLY in the combined Origin + Anim HMI. Check a native
+    // global marker before ever navigating to it; older 7.0.0 TFTs remain safe.
+    homeNavigation_.probe(versionDetected_, displayVersion_,
+        [this](const char* name, uint32_t& value, uint16_t timeout) {
+            return readNumber_(name, value, timeout);
+        });
     // ESP32 OTA leaves the independent Nextion running, including any
     // pixel-only black update overlay. A page reload after ESP32 reboot
     // is required to recover all of the existing HMI components.
@@ -178,7 +187,9 @@ bool NextionDriver::requestHomePage()
 {
     if (!started_ || !cfg_.serial || firmwareUpdateScreenActive_) return false;
     if (sleeping_ && !wakeFromSleep()) return false;
-    if (!sendCmd_("page pageHome")) return false;
+    if (!homeNavigation_.requestHome(
+            [this](const char* name, uint32_t value) { return sendNum_(name, value); },
+            [this](const char* cmd) { return sendCmd_(cmd); })) return false;
     // Force pageHome's real load event to be observed, even if a stale
     // native page-0 report previously described the technical globals page.
     currentPageKnown_ = false;
@@ -193,6 +204,7 @@ void NextionDriver::end()
     pageReady_ = false;
     currentPageKnown_ = false;
     firmwareUpdateScreenActive_ = false;
+    homeNavigation_.reset();
 }
 
 void NextionDriver::tick(uint32_t)
@@ -264,6 +276,14 @@ bool NextionDriver::showConfigLoading(const char* title)
     }
     ok = sendText_("tPath", path) && ok;
     ok = sendCmd_("vis bHome,0") && ok;
+    // The alarm page intentionally has only Home/Prev/Next; do not address
+    // absent Back/Valid controls (Nextion returns errors for missing names).
+    if (!isAlarmPage()) {
+        ok = sendCmd_("vis bBack,0") && ok;
+        ok = sendCmd_("vis bValid,0") && ok;
+    }
+    ok = sendCmd_("vis bPrev,0") && ok;
+    ok = sendCmd_("vis bNext,0") && ok;
     ok = sendCmd_("vaCtxRef.val=0") && ok;
     for (uint8_t i = 0; i < ConfigMenuModel::RowsPerPage; ++i) {
         char leftObj[8]{};
@@ -291,6 +311,12 @@ bool NextionDriver::sendCmdFmt_(const char* fmt, ...)
     va_end(ap);
     if (n <= 0 || (size_t)n >= sizeof(cmd)) return false;
     return sendCmd_(cmd);
+}
+
+bool NextionDriver::syncHomeSkin_()
+{
+    return homeNavigation_.sync(
+        [this](const char* name, uint32_t value) { return sendNum_(name, value); });
 }
 
 bool NextionDriver::sendNum_(const char* objectName, uint32_t value)
@@ -418,7 +444,17 @@ bool NextionDriver::publishHomeStateBits(uint32_t stateBits)
 {
     if (!started_) return false;
     if (sleeping_) return false;
-    return sendNum_(NextionObject::StateBits, stateBits);
+    // Existing 32-bit home-state packet carries skin choice through UART
+    // or RemoteDisplay UDP without changing the paired wire protocol.
+    homeNavigation_.cacheStateBits(stateBits);
+    if (!syncHomeSkin_()) return false;
+    if (!sendNum_(NextionObject::StateBits, stateBits)) return false;
+    if (currentPageKnown_ && isHomePageId_(currentPage_) &&
+        homeNavigation_.needsSwitch()) {
+        // Never redirect from Config, Alarms or during an OTA screen.
+        return requestHomePage();
+    }
+    return true;
 }
 
 bool NextionDriver::publishHomeAlarmBits(uint32_t alarmBits)
@@ -685,14 +721,16 @@ bool NextionDriver::detectDisplayVersion(uint16_t timeoutMs, bool force)
 
 bool NextionDriver::configureSleep(uint16_t noTouchSeconds, bool wakeOnTouch, bool wakeOnSerial)
 {
-    if (!started_ || sleeping_) return false;
+    if (!started_ || (noTouchSeconds != 0U && noTouchSeconds < 3U)) return false;
+    if (sleeping_ && !wakeFromSleep()) return false;
     bool ok = true;
     ok = sendCmdFmt_("thsp=%u", (unsigned)noTouchSeconds) && ok;
     ok = sendCmdFmt_("thup=%u", wakeOnTouch ? 1U : 0U) && ok;
     ok = sendCmdFmt_("usup=%u", wakeOnSerial ? 1U : 0U) && ok;
     ok = sendCmd_("ussp=0") && ok;
     ok = sendCmd_("wup=255") && ok;
-    return ok;
+    uint32_t applied = 0U;
+    return ok && readNumber_("thsp", applied, 140U) && applied == noTouchSeconds;
 }
 
 bool NextionDriver::refreshSleepState(uint16_t timeoutMs)
@@ -709,12 +747,13 @@ bool NextionDriver::refreshSleepState(uint16_t timeoutMs)
 // NOT their physical Nextion page numbers. Select stable symbolic names.
 bool NextionDriver::restoreSavedPage_(uint8_t logicalPageId)
 {
-    if (isHomePageId_(logicalPageId)) return sendCmd_("page pageHome");
+    if (isHomePageId_(logicalPageId)) return sendCmd_(
+        homeNavigation_.homeCommand());
     if (isConfigPageId_(logicalPageId)) return sendCmd_("page pageCfgMenu");
     if (isAlarmPageId_(logicalPageId)) return sendCmd_("page pageAlarms");
     // A keyboard/other transient screen cannot be reconstructed from its
     // virtual ID; Home is a safe and supported recovery destination.
-    return sendCmd_("page pageHome");
+    return sendCmd_(homeNavigation_.homeCommand());
 }
 
 bool NextionDriver::showFirmwareUpdateScreen(bool remoteDisplay)
@@ -827,6 +866,14 @@ bool NextionDriver::renderConfigMenu(const ConfigMenuView& view)
                           view.mode == ConfigMenuMode::Edit ? 1U : 0U);
     (void)sendCmd_("vis bHome,1");
     (void)sendCmdFmt_("tsw bHome,%u", view.canHome ? 1U : 0U);
+    // Config has Back/Validate. Alarm deliberately has neither; its
+    // bottom bar contains only Home, Prev and Next, like its native HMI.
+    if (!isAlarmPage()) {
+        (void)sendCmd_("vis bBack,1");
+        (void)sendCmdFmt_("tsw bBack,%u", view.canBack ? 1U : 0U);
+        (void)sendCmd_("vis bValid,1");
+        (void)sendCmdFmt_("tsw bValid,%u", view.canValidate ? 1U : 0U);
+    }
     updateConfigPagination_(view);
     (void)sendCmdFmt_("vaCtxRef.val=%lu", (unsigned long)view.contextRef);
 
@@ -1045,11 +1092,11 @@ void NextionDriver::updateConfigPagination_(const ConfigMenuView& view)
     const bool canNext = view.pageCount > 1U && (uint16_t)view.pageIndex + 1U < view.pageCount;
     (void)sendCmdFmt_("nPage.val=%u", (unsigned)(view.pageIndex + 1U));
     (void)sendCmdFmt_("nPages.val=%u", (unsigned)view.pageCount);
-    // The HMI owns button visibility; only valid navigation is touchable.
+    // Display page navigation consistently, but do not allow invalid taps.
+    (void)sendCmd_("vis bPrev,1");
     (void)sendCmdFmt_("tsw bPrev,%u", canPrev ? 1U : 0U);
+    (void)sendCmd_("vis bNext,1");
     (void)sendCmdFmt_("tsw bNext,%u", canNext ? 1U : 0U);
-    // Redraw after pagination and button updates: the HMI owns scrollbar visibility.
-    if (!isAlarmPage()) (void)sendCmd_("click mDrawScroll,0");
 }
 
 bool NextionDriver::parseCustomFrame_(const uint8_t* frame, uint8_t len, HmiEvent& out)
@@ -1206,14 +1253,15 @@ bool NextionDriver::parseCustomFrame_(const uint8_t* frame, uint8_t len, HmiEven
                 case HOME_ACTION_ROBOT_TOGGLE:
                     out.command = HmiCommandId::HomeRobotToggle;
                     return true;
-                case HOME_ACTION_ANIM_CAPABILITIES:
-                    out.command = HmiCommandId::HomeAnimCapabilities;
+                case HOME_ACTION_HEATER_TOGGLE:
+                    out.command = HmiCommandId::HomeHeaterToggle;
                     return true;
                 case HOME_ACTION_FILLING_TOGGLE:
                     out.command = HmiCommandId::HomeFillingToggle;
                     return true;
-                case HOME_ACTION_HEATER_TOGGLE:
-                    out.command = HmiCommandId::HomeHeaterToggle;
+                case HOME_ACTION_ANIM_CAPABILITIES:
+                    homeNavigation_.reportActive(out.value == 1U);
+                    out.command = HmiCommandId::HomeAnimCapabilities;
                     return true;
                 case HOME_ACTION_DISPLAY_WIFI_FACTORY_RESET:
                     out.command = HmiCommandId::DisplayWifiFactoryReset;
@@ -1236,6 +1284,11 @@ bool NextionDriver::handlePageId_(uint8_t pageId, bool emitEvents, HmiEvent& out
     currentPageKnown_ = true;
     currentPage_ = pageId;
     pageReady_ = isMenuPageId_(pageId);
+    // Only older dual-home HMIs require a redirect after native navigation.
+    if (homeNavigation_.legacyReturnNeedsRedirect(
+            isHomePageId_(pageId) && wasKnown && !isHomePageId_(prevPage), emitEvents)) {
+        (void)requestHomePage();
+    }
 
     if (!emitEvents) return false;
     const bool pageChanged = (!wasKnown || prevPage != pageId);
@@ -1303,7 +1356,8 @@ bool NextionDriver::pollEvent(HmiEvent& out)
                 const bool valid = pageResponseBuf_[1] == NEXTION_FF &&
                                    pageResponseBuf_[2] == NEXTION_FF &&
                                    pageResponseBuf_[3] == NEXTION_FF;
-                const uint8_t pageId = pageResponseBuf_[0];
+                const uint8_t pageId = homeNavigation_.logicalPage(
+                    pageResponseBuf_[0], cfg_.homePageId);
                 pageResponseActive_ = false;
                 pageResponseLen_ = 0U;
                 if (valid && handlePageId_(pageId, true, out)) {
@@ -1348,7 +1402,6 @@ bool NextionDriver::pollEvent(HmiEvent& out)
             customBuf_[customLen_++] = b;
             if (customLen_ >= customExpectedLen_) {
                 const uint8_t frameLen = customExpectedLen_;
-                emitDebug_("custom-rx", customBuf_, frameLen);
                 const bool parsed = parseCustomFrame_(customBuf_, customExpectedLen_, out);
                 customFrameActive_ = false;
                 customExpectedLen_ = 0U;
@@ -1360,7 +1413,6 @@ bool NextionDriver::pollEvent(HmiEvent& out)
         }
 
         if (b == NEXTION_CUSTOM_START) {
-            emitDebug_("custom-start", &b, 1U);
             customFrameActive_ = true;
             customExpectedLen_ = 0U;
             customLen_ = 0U;

@@ -60,6 +60,8 @@ static bool readSharedAnalogValue_(const DataStore* store, IoId ioId, float& out
     out = (float)presentation.f64Value;
     return true;
 }
+
+// Read existing DataStore values without caching or silently using stale data.
 static bool readAnimNumber_(const DataStore* store, ValueId id,
                             double& out, ValueMetadata& meta)
 {
@@ -115,7 +117,8 @@ static constexpr uint32_t kHomePublishDate = 1UL << 8;
 static constexpr uint32_t kHomePublishAlarmBits = 1UL << 9;
 static constexpr uint32_t kHomePublishErrorMessage = 1UL << 10;
 static constexpr uint32_t kHomePublishPsi = 1UL << 11;
-static constexpr uint32_t kHomePublishAnimFields = 0x1FFUL << 11;
+// Opt-in Anim text fields: pressure reuses bit 11; seven extras use 12..18.
+static constexpr uint32_t kHomePublishAnimFields = 0x1FFUL << 11; // 9 fields, IDs 9..17
 static constexpr uint32_t kHomePublishAll = kHomePublishWaterTemp |
                                             kHomePublishAirTemp |
                                             kHomePublishPh |
@@ -189,17 +192,17 @@ static bool isSupportedNextionDisplayVersion_(const char* version)
 
 static const char* const kMonthNamesFr[] = {
     "Janvier",
-    "Février",
+    "F\xE9""vrier",
     "Mars",
     "Avril",
     "Mai",
     "Juin",
     "Juillet",
-    "Août",
+    "Ao\xFB""t",
     "Septembre",
     "Octobre",
     "Novembre",
-    "Décembre",
+    "D\xE9""cembre",
 };
 
 static const char* const kDayNamesFr[] = {
@@ -238,6 +241,21 @@ static uint16_t gaugePercentForNextion35V7_(float value, HmiHomeGaugeField field
     if (percent <= 0.0f) return 0U;
     if (percent >= 280.0f) return 280U;
     return (uint16_t)lroundf(percent);
+}
+
+// The dual 800x480 Anim dials have different physical endpoints from the
+// 3.5in V7 HMI. Send the SAME 0..280 Nextion needle domain, but scale
+// to the actual graduations painted on pageHomeAnim: pH 6.5..8.5,
+// ORP 600..800 mV. Do not modify the original 3.5in or legacy behavior.
+static uint16_t gaugePercentForNextionAnim800_(float value, HmiHomeGaugeField field)
+{
+    const float minimum = field == HmiHomeGaugeField::PhPercent ? 6.5f : 600.0f;
+    const float maximum = field == HmiHomeGaugeField::PhPercent ? 8.5f : 800.0f;
+    if (!isfinite(value)) return 140U;
+    const float normalized = ((value - minimum) / (maximum - minimum)) * 280.0f;
+    if (normalized <= 0.0f) return 0U;
+    if (normalized >= 280.0f) return 280U;
+    return (uint16_t)lroundf(normalized);
 }
 
 static inline uint8_t normalizeLedPage_(uint8_t page)
@@ -535,6 +553,7 @@ void HMIModule::selectBootTransport_()
     if (uartUsable) {
         // NextionDriver::begin() already probes the physical identity and
         // HMI version using bounded UART response timeouts.
+        nextion_.setPreferredHomeAnim(strcmp(cfgData_.nextionHomeSkin, "anim") == 0);
         if (nextion_.begin()) {
             // A Nextion may boot asleep or still be loading its HMI.
             // Reprobe any identity or version that is still missing, once.
@@ -865,6 +884,18 @@ void HMIModule::init(ConfigStore& cfg, ServiceRegistry& services)
     cfg.registerVar(waveshareLedEnabledVar_);
     transportVar_.readOnly = true;
     cfg.registerVar(transportVar_);
+    nextionHomeSkinVar_.validateText = [](const char* value) {
+        return value && (strcmp(value, "origin") == 0 || strcmp(value, "anim") == 0);
+    };
+    cfg.registerVar(nextionHomeSkinVar_);
+    cfg.registerVar(nextionSleepTimeoutVar_);
+    cfg.registerValidator([](void* context, const ConfigCandidate& candidate) {
+        auto* self = static_cast<HMIModule*>(context);
+        if (!candidate.contains(self->nextionSleepTimeoutVar_)) return true;
+        uint16_t seconds = 0U;
+        return candidate.read(self->nextionSleepTimeoutVar_, self->cfgData_.nextionSleepTimeout, seconds)
+            && (seconds == 0U || seconds >= 3U);
+    }, this);
     cfg.registerVar(nextionMotionIoIdVar_);
     cfg.registerVar(veniceEnabledVar_);
     cfg.registerVar(veniceTxGpioVar_);
@@ -1313,6 +1344,11 @@ bool HMIModule::isWaterLevelLow_() const
 uint32_t HMIModule::buildHomeStateBits_() const
 {
     uint32_t bits = 0U;
+    // One persisted setting for UART and RemoteDisplay UDP. A TFT without
+    // both Home pages ignores this bit and remains on Christophe's Origin.
+    if (strcmp(cfgData_.nextionHomeSkin, "anim") == 0) {
+        bits |= (1UL << HMI_HOME_STATE_ANIM_SKIN);
+    }
     PoolOperatingConfiguration modes{};
 
     if (dsSvc_ && dsSvc_->store) {
@@ -1402,7 +1438,11 @@ bool HMIModule::publishHomeText_(HmiHomeTextField field)
                     readAnimNumber_(store, ValueIds::Analog + (psiIoId_ - IO_ID_AI_BASE),
                                     number, metadata)) {
                     // A unitless sensor has no trustworthy pressure scale.
-                    if (strcmp(metadata.displayUnit, "bar") == 0) {
+                    // A configured Flow.io 'Bar' display unit must not
+                    // incorrectly suppress a valid pressure and its needle.
+                    if (strcmp(metadata.displayUnit, "bar") == 0 ||
+                        strcmp(metadata.displayUnit, "Bar") == 0 ||
+                        strcmp(metadata.displayUnit, "BAR") == 0) {
                         snprintf(value, sizeof(value), "%.2f", number);
                     } else if (strcmp(metadata.displayUnit, "psi") == 0 ||
                                strcmp(metadata.displayUnit, "PSI") == 0) {
@@ -1518,7 +1558,7 @@ bool HMIModule::publishHomeText_(HmiHomeTextField field)
                                               heaterJson, sizeof(heaterJson), &truncated) &&
                         !truncated && findJsonFloat_(heaterJson, "heater_setpoint", target) &&
                         isfinite(target))
-                        snprintf(value, sizeof(value), "%.1f", (double)target);
+                        snprintf(value, sizeof(value), "%.0f°", (double)target);
                 }
                 break;
             default:
@@ -1641,15 +1681,23 @@ bool HMIModule::publishHomeGaugePercent_(HmiHomeGaugeField field)
     const bool hasValue = dsSvc_ && dsSvc_->store &&
         readSharedAnalogValue_(dsSvc_->store, ioId, rawValue);
 
-    // V7 currently belongs to NX4832K035 only. The new atlas is painted
-    // with absolute physical 6.0..8.5 pH and 550..850 mV ORP scales.
-    // On V2/V6 (5in/7in) preserve the existing ±30% PID-relative needle.
+    // V7 3.5in and dual 5/7in Anim pages use different *fixed* dial
+    // endpoints. Legacy V2/V6 gauges retain their ±30% PID-relative scale.
+    // Only the explicit Anim selection selects the new 800x480 mapping.
     const bool usesAbsoluteBands = driver_->hasDisplayVersion() &&
         driver_->displayVersion() &&
         strcmp(driver_->displayVersion(), "7.0.0") == 0;
+    HmiDisplayIdentity activeScreen{};
+    const bool hasActiveScreen = getActiveDisplayIdentity_(&activeScreen);
+    const bool isDual800Screen = hasActiveScreen &&
+        (strcmp(activeScreen.compatibility, "NX8048P050_011") == 0 ||
+         strcmp(activeScreen.compatibility, "NX8048P070_011") == 0);
+    const bool usesAnim800Bands = usesAbsoluteBands && isDual800Screen &&
+        strcmp(cfgData_.nextionHomeSkin, "anim") == 0;
     const uint16_t percent = !hasValue ? 140U :
-        (usesAbsoluteBands ? gaugePercentForNextion35V7_(rawValue, field)
-                           : gaugePercentFromSetpoint_(rawValue, setpoint));
+        (usesAnim800Bands ? gaugePercentForNextionAnim800_(rawValue, field)
+         : usesAbsoluteBands ? gaugePercentForNextion35V7_(rawValue, field)
+         : gaugePercentFromSetpoint_(rawValue, setpoint));
     return driver_->publishHomeGaugePercent(field, percent);
 }
 
@@ -1931,7 +1979,6 @@ void HMIModule::flushHomePublish_()
             sent |= flag;
     }
 
-
     if (sent == 0U) {
         LOGD("HMI Home flush no-progress pending=0x%03lx sleep=%d home=%d driver=%s",
              (unsigned long)pending,
@@ -2205,6 +2252,13 @@ void HMIModule::handleEvent_(const Event& e)
             homePublishMask |= kHomePublishAll;
         }
         if (p->module[0] && strncmp(p->module, kHmiModulePrefix, strlen(kHmiModulePrefix)) == 0) {
+            if (strcmp(p->nvsKey, NvsKeys::Hmi::NextionHomeSkin) == 0) {
+                nextionSkinPending_ = true;
+            }
+            if (strcmp(p->nvsKey, NvsKeys::Hmi::NextionSleepTimeout) == 0) {
+                nextionSleepPending_ = true;
+                lastNextionSleepAttemptMs_ = 0U;
+            }
             if (strcmp(p->nvsKey, NvsKeys::Hmi::NextionMotionIoId) == 0) {
                 nextionMotionInputReady_ = false;
                 nextionMotionActiveLast_ = false;
@@ -2363,7 +2417,8 @@ void HMIModule::handleDriverEvent_(const HmiEvent& e)
     }
 
     if (e.type == HmiEventType::Home) {
-        animTelemetryEnabled_ = false;
+        nextionSleepPending_ = true;
+        animTelemetryEnabled_ = false;  // Each page load must renegotiate.
         homePageVisible_ = true;
         menuSessionActive_ = false;
         menuPageVisible_ = false;
@@ -2703,6 +2758,8 @@ bool HMIModule::executeHmiCommand_(HmiCommandId command, uint8_t value)
 
     switch (command) {
         case HmiCommandId::HomeSyncRequest:
+            nextionSleepPending_ = true;
+            lastNextionSleepAttemptMs_ = 0U;
             queueHomePublish_(kHomePublishAll);
             return true;
 
@@ -3455,6 +3512,8 @@ void HMIModule::loop()
                 const bool woke = nextion_.wakeFromSleep();
                 LOGI("HMI boot wakeFromSleep sent=%d", woke ? 1 : 0);
             }
+            nextionSleepPending_ = true;
+            lastNextionSleepAttemptMs_ = 0U;
             LOGI("HMI driver ready id=%s", driver_ ? driver_->driverId() : "none");
             rtcPushPending_ = true;
             lastRtcPushAttemptMs_ = 0;
@@ -3471,6 +3530,8 @@ void HMIModule::loop()
 
         if (driverReady_ && driver_ == static_cast<IHmiDriver*>(&remoteUdp_) &&
             remoteUdpServer_ && remoteUdpServer_->consumeFullRefreshRequested()) {
+            nextionSleepPending_ = true;
+            lastNextionSleepAttemptMs_ = 0U;
             // Pairing can complete after the Nextion has already reported its
             // initial Home page. If that one-shot event is missed, Home remains
             // invisible forever and flushHomePublish_() silently drops all
@@ -3564,6 +3625,21 @@ void HMIModule::loop()
     }
 
     const uint32_t now = millis();
+    // Apply independently of Home rendering, including when the display is asleep.
+    // A periodic remote resend also covers packet loss, reconnection and panel resets.
+    const bool localNextion = driver_ == static_cast<IHmiDriver*>(&nextion_);
+    const bool remoteNextion = driver_ == static_cast<IHmiDriver*>(&remoteUdp_);
+    if (driverReady_ && (localNextion || remoteNextion) &&
+        (nextionSleepPending_ || remoteNextion) &&
+        (lastNextionSleepAttemptMs_ == 0U ||
+         (uint32_t)(now - lastNextionSleepAttemptMs_) >= (nextionSleepPending_ ? 1000U : 10000U))) {
+        lastNextionSleepAttemptMs_ = now;
+        const uint16_t seconds = cfgData_.nextionSleepTimeout;
+        const bool applied = localNextion
+            ? nextion_.configureSleep(seconds, true, false)
+            : remoteUdpServer_ && remoteUdpServer_->sendSleepTimeout(seconds);
+        if (applied) nextionSleepPending_ = false;
+    }
     updateNextionMotionWake_(now);
     if (homeBindingsRefreshPending_) {
         homeBindingsRefreshPending_ = false;
@@ -3683,6 +3759,9 @@ void HMIModule::loop()
         // dirty. Polling all six navigation rows every 5 s saturates serial
         // traffic and delays touch handling, especially on remote UDP links.
         (void)refreshConfigMenuValues_();
+    }
+    if (nextionSkinPending_ && driverReady_ && !displaySleeping && publishHomeStateBits_()) {
+        nextionSkinPending_ = false;
     }
     if (homePageVisible_) {
         flushHomePublish_();

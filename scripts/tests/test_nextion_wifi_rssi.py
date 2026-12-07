@@ -14,8 +14,8 @@ wifi_header=read("src/Core/Services/IWifi.h")
 wifi_impl=read("src/Modules/Network/WifiModule/WifiModule.cpp")
 wifi_module=read("src/Modules/Network/WifiModule/WifiModule.h")
 hmi=read("src/Modules/HMIModule/HMIModule.cpp")
-home=read("nextion/tests/NX4832K035_011/7.0.0/source/pages/pageHome.nx")
-page=tomllib.loads(read("nextion/tests/NX4832K035_011/7.0.0/source/pages/pageHome.page.toml"))
+home=read("nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0/source/pages/pageHome.nx")
+page=tomllib.loads(read("nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0/source/pages/pageHome.page.toml"))
 art=read("nextion/scripts/render_nx_home.py")
 
 def required(token,source):

@@ -61,6 +61,21 @@ class HmiTreeConfigRegression(unittest.TestCase):
         self.assertIn("cfgmods.hmi.web.sondes.label", docs(WEB_FR)["translations"])
         self.assertIn("cfgmods.hmi.web.sondes.label", docs(WEB_EN)["translations"])
 
+    def test_nextion_sleep_timeout_persisted_before_motion(self):
+        header = content("src/Modules/HMIModule/HMIModule.h")
+        cpp = content("src/Modules/HMIModule/HMIModule.cpp")
+        self.assertIn("uint16_t nextionSleepTimeout = 60U", header)
+        self.assertIn('NVS_KEY(NvsKeys::Hmi::NextionSleepTimeout), "sleep_timeout", "hmi/nextion"', header)
+        self.assertLess(cpp.index("cfg.registerVar(nextionSleepTimeoutVar_)"),
+                        cpp.index("cfg.registerVar(nextionMotionIoIdVar_)"))
+        self.assertIn("seconds == 0U || seconds >= 3U", cpp)
+        self.assertIn("nextion_.configureSleep(seconds, true, false)", cpp)
+        self.assertIn("remoteUdpServer_->sendSleepTimeout(seconds)", cpp)
+        self.assertIn("keys.splice(keys.indexOf('motion_io_id'), 0, 'sleep_timeout');", content("data/webinterface/app.js"))
+        keys = list(docs("src/Modules/HMIModule/text/cfgdocs.fr.json")["docs"])
+        self.assertEqual(keys.index("hmi/nextion/sleep_timeout") + 1,
+                         keys.index("hmi/nextion/motion_io_id"))
+
     def test_motion_input_friendly_names_are_shared_by_nextion_and_tft(self):
         app = content("data/webinterface/app.js")
         self.assertIn("['hmi/nextion', 'tft/s3'].includes", app)

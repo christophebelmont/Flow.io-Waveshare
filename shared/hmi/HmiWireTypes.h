@@ -36,6 +36,7 @@ enum class HmiUdpMsgType : uint8_t {
     HomeAlarmBits = 13,
     FullRefresh = 14,
     HomeV2Needles = 15,
+    SleepTimeout = 16, // Optional configuration, independent of the active page.
 
     HmiEvent = 20,
 
@@ -116,6 +117,10 @@ struct HmiUdpHomeV2NeedlesPayload {
 static constexpr uint8_t HMI_UDP_V2_NEEDLE_PH = 0x01;
 static constexpr uint8_t HMI_UDP_V2_NEEDLE_ORP = 0x02;
 static constexpr uint8_t HMI_UDP_V2_NEEDLE_PSI = 0x04;
+
+struct HmiUdpSleepTimeoutPayload {
+    uint16_t seconds;
+};
 
 struct HmiUdpStateBitsPayload {
     uint32_t stateBits;

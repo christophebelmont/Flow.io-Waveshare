@@ -133,6 +133,7 @@ void FlowConnectDisplayUdpClientModule::tick(uint32_t nowMs)
             return;
         }
         nextionRestartQuietUntilMs_ = 0U;
+        sleepTimeoutApplied_ = false;
         lastPageProbeMs_ = 0U;
         lastHomeRefreshRequestMs_ = 0U;
         requestFullRefresh_("nextion-web-restart", true);
@@ -407,6 +408,7 @@ bool FlowConnectDisplayUdpClientModule::uploadNextionFirmware_(size_t imageSize,
     // already verified model.
     const bool awake = nextion_.wakeFromSleep();
     if (awake) delay(120U);
+    sleepTimeoutApplied_ = false;
     const bool ok = awake && nextion_.uploadFirmware(imageSize, read, readCtx);
     if (!ok) LOGE("Nextion TFT UART failed stage=%s", nextion_.uploadFailure() ? nextion_.uploadFailure() : "unknown");
     LOGI("Nextion TFT upload finished ok=%u command_baud=%lu",
@@ -663,7 +665,8 @@ void FlowConnectDisplayUdpClientModule::handlePacket_(const HmiUdpHeader& header
     // not merely that the UDP datagram arrived. Its ACK is sent below,
     // after application, so a failed serial write can be retried.
     if ((header.flags & HMI_UDP_FLAG_ACK_REQUIRED) != 0U &&
-        msgType != HmiUdpMsgType::HomeStateBits) {
+        msgType != HmiUdpMsgType::HomeStateBits &&
+        msgType != HmiUdpMsgType::SleepTimeout) {
         const bool ackSent = sendAck_(header.seq);
         LOGI("FCD -> flow.io ACK for %s seq=%u sent=%u",
              msgTypeName_(msgType),
@@ -699,7 +702,8 @@ void FlowConnectDisplayUdpClientModule::handlePacket_(const HmiUdpHeader& header
     if (nextionSleeping &&
         msgType != HmiUdpMsgType::Welcome &&
         msgType != HmiUdpMsgType::Pong &&
-        msgType != HmiUdpMsgType::FullRefresh) {
+        msgType != HmiUdpMsgType::FullRefresh &&
+        msgType != HmiUdpMsgType::SleepTimeout) {
         LOGD("FCD ignore %s while Nextion is sleeping", msgTypeName_(msgType));
         return;
     }
@@ -794,14 +798,28 @@ void FlowConnectDisplayUdpClientModule::handlePacket_(const HmiUdpHeader& header
             (void)nextion_.publishV2Needles(publish);
             break;
         }
+        case HmiUdpMsgType::SleepTimeout: {
+            if (!linked_ || header.len != sizeof(HmiUdpSleepTimeoutPayload) || !payload) return;
+            const auto* p = reinterpret_cast<const HmiUdpSleepTimeoutPayload*>(payload);
+            if (!sleepTimeoutApplied_ || appliedSleepTimeout_ != p->seconds) {
+                sleepTimeoutApplied_ = nextion_.configureSleep(p->seconds, true, false);
+                if (!sleepTimeoutApplied_) break;
+                appliedSleepTimeout_ = p->seconds;
+            }
+            if ((header.flags & HMI_UDP_FLAG_ACK_REQUIRED) != 0U)
+                (void)sendAck_(header.seq);
+            break;
+        }
         case HmiUdpMsgType::HomeStateBits: {
             if (header.len != sizeof(HmiUdpStateBitsPayload) || !payload) return;
             const auto* p = reinterpret_cast<const HmiUdpStateBitsPayload*>(payload);
+            nextion_.cacheHomeSkin(p->stateBits);
             if (configPageActive_ || nextion_.isConfigPage()) {
                 // Home is deliberately not painted while the Config page is
                 // active. ACK this intentional suppression, then rely on the
                 // existing FullRefresh requested whenever Home is re-entered.
                 LOGD("FCD defer HomeStateBits until returning Home");
+                if (!nextion_.syncCachedHomeSkin()) break;
                 if ((header.flags & HMI_UDP_FLAG_ACK_REQUIRED) != 0U)
                     (void)sendAck_(header.seq);
                 break;
@@ -1098,6 +1116,7 @@ void FlowConnectDisplayUdpClientModule::pollNextion_()
 
         const bool actualHomePage = event.type == HmiEventType::Home && nextion_.isHomePage();
         if (actualHomePage) {
+            sleepTimeoutApplied_ = false;
             configPageActive_ = false;
             uint8_t page = 0;
             if (nextion_.currentPage(page)) lastFlowConnectPage_ = page;
@@ -1705,6 +1724,7 @@ const char* FlowConnectDisplayUdpClientModule::msgTypeName_(HmiUdpMsgType type)
         case HmiUdpMsgType::HomeText: return "HomeText";
         case HmiUdpMsgType::HomeGauge: return "HomeGauge";
         case HmiUdpMsgType::HomeStateBits: return "HomeStateBits";
+        case HmiUdpMsgType::SleepTimeout: return "SleepTimeout";
         case HmiUdpMsgType::HomeAlarmBits: return "HomeAlarmBits";
         case HmiUdpMsgType::FullRefresh: return "FullRefresh";
         case HmiUdpMsgType::HomeV2Needles: return "HomeV2Needles";

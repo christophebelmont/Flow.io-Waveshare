@@ -34,7 +34,7 @@ on:
       - 'nextion/scripts/test_nextion_wake.py'
       - 'scripts/tests/test_nextion_wifi_rssi.py'
       - 'nextion/scripts/refresh_nextion_manifest.py'
-      - 'nextion/tests/NX4832K035_011/7.0.0/source/**'
+      - 'nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0/source/**'
 permissions:
   contents: write
 concurrency:
@@ -88,7 +88,7 @@ jobs:
           import json
           from pathlib import Path
           name = 'FlowIO_Nextion_NX4832K035_011-7.0.0.tft'
-          source_dir = Path('nextion/tests/NX4832K035_011/7.0.0/source')
+          source_dir = Path('nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0/source')
           compiled = Path('.pio/nextion-output')
           assert (source_dir / 'pages/pageHome.nx').is_file()
           assert (compiled / 'FlowIO_Nextion_NX4832K035_011-7.0.0.HMI').stat().st_size > 1000000
@@ -163,30 +163,28 @@ jobs:
           # never modifies these four tracked files.
           cp .pio/nextion-output/FlowIO_Nextion_NX4832K035_011-7.0.0.HMI nextion/releases/7.0.0/
           cp .pio/nextion-output/FlowIO_Nextion_NX4832K035_011-7.0.0.tft nextion/releases/7.0.0/
-          cp .pio/nextion-output/picture-0003.png nextion/tests/NX4832K035_011/7.0.0/source/pictures/
-          cp .pio/nextion-output/NX4832K035_011/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageHome.png nextion/tests/NX4832K035_011/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageHome.png
-          cp .pio/nextion-output/NX4832K035_011/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageHome.png nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageHome.png
-          cp .pio/nextion-output/NX4832K035_011/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageHomeSwtch.png nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageHomeSwtch.png
-          cp .pio/nextion-output/NX4832K035_011/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageHomeSwtch-allON.png nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageHomeSwtch-allON.png
-          cp .pio/nextion-output/NX4832K035_011/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageCfgMenu.png nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageCfgMenu.png
-          cp .pio/nextion-output/NX4832K035_011/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageAlarms.png nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageAlarms.png
-          cp .pio/nextion-output/NX4832K035_011/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageReboot.png nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageReboot.png
+          cp .pio/nextion-output/picture-0003.png nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0/source/pictures/
+          cp .pio/nextion-output/NX4832K035_011/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageHome.png nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0/previews/FlowIO_Nextion_NX4832K035_011-7.0.0-pageHome.png
+          cp .pio/nextion-output/NX4832K035_011/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageHomeSwtch.png nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0/previews/FlowIO_Nextion_NX4832K035_011-7.0.0-pageHomeSwtch.png
+          cp .pio/nextion-output/NX4832K035_011/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageHomeSwtch-allON.png nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0/previews/FlowIO_Nextion_NX4832K035_011-7.0.0-pageHomeSwtch-allON.png
+          cp .pio/nextion-output/NX4832K035_011/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageCfgMenu.png nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0/previews/FlowIO_Nextion_NX4832K035_011-7.0.0-pageCfgMenu.png
+          cp .pio/nextion-output/NX4832K035_011/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageAlarms.png nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0/previews/FlowIO_Nextion_NX4832K035_011-7.0.0-pageAlarms.png
+          cp .pio/nextion-output/NX4832K035_011/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageReboot.png nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0/previews/FlowIO_Nextion_NX4832K035_011-7.0.0-pageReboot.png
           git add -- nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0.HMI
           git add -- nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0.tft
-          git add -- nextion/tests/NX4832K035_011/7.0.0/source/pictures/picture-0003.png
-          git add -- nextion/tests/NX4832K035_011/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageHome.png
-          git add -- nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageHome.png
-          git add -- nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageHomeSwtch.png
-          git add -- nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageHomeSwtch-allON.png
-          git add -- nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageCfgMenu.png
-          git add -- nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageAlarms.png
-          git add -- nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0-pageReboot.png
+          git add -- nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0/source/pictures/picture-0003.png
+          git add -- nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0/previews/FlowIO_Nextion_NX4832K035_011-7.0.0-pageHome.png
+          git add -- nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0/previews/FlowIO_Nextion_NX4832K035_011-7.0.0-pageHomeSwtch.png
+          git add -- nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0/previews/FlowIO_Nextion_NX4832K035_011-7.0.0-pageHomeSwtch-allON.png
+          git add -- nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0/previews/FlowIO_Nextion_NX4832K035_011-7.0.0-pageCfgMenu.png
+          git add -- nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0/previews/FlowIO_Nextion_NX4832K035_011-7.0.0-pageAlarms.png
+          git add -- nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0/previews/FlowIO_Nextion_NX4832K035_011-7.0.0-pageReboot.png
           # Remove the old ambiguous, HMI-only preview name from Git; only
           # actual per-page previews may be committed from now on.
           git rm --ignore-unmatch -- \
-            nextion/tests/NX4832K035_011/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0.png \
+            nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0.png \
             nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0.png \
-            nextion/tests/NX4832K035_011/7.0.0/preview.png \
+            nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0/preview.png \
             nextion/releases/7.0.0/preview-modern.png
           if git diff --cached --quiet; then
             echo "Both generated HMI and TFT match the current fork dev."
@@ -201,7 +199,7 @@ jobs:
             if ! git diff --quiet "$GITHUB_SHA" origin/dev -- \
               .github/workflows/nextion-nxwright-redesign.yml \
               platformio.ini nextion/scripts/ \
-              nextion/tests/NX4832K035_011/7.0.0/source/ \
+              nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0/source/ \
               scripts/tests/test_nextion_wifi_rssi.py; then
               echo "::error::Nextion build inputs changed during CI; refuse stale release promotion."
               exit 1
