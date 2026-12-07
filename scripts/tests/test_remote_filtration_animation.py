@@ -54,7 +54,11 @@ small_page = tomllib.loads(read(
     "nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0/source/pages/pageHome.page.toml"))
 small_components = {c["name"]: c for c in small_page["component"]}
 assert small_components["tmAnim"]["tim"] == 50
-assert "tmAnim.en=1" in event(small, "pageHome.loadend")
+# The native page timer is enabled by its default attribute on every entry.
+small_defaults = tomllib.loads(read(
+    "nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0/source/defaults.toml"))
+assert small_components["tmAnim"].get("en", small_defaults["timer"]["attributes"]["en"]) == 1
+assert "tmAnim.en=0" not in small
 assert "temp1=globals.vaStates.val>>0" in event(small, "tmAnim.timer")
 assert "temp1=temp1&1" in event(small, "tmAnim.timer")
 assert "temp=0" in event(small, "tmAnim.timer"), "filtration OFF must stop motor"
@@ -66,10 +70,12 @@ wide_components = {c["name"]: c for c in wide_page["component"]}
 assert wide_components["tmPropeller"]["tim"] == 50
 assert "click bUpdateBt,1" in event(wide, "pageHome.loadend")
 refresh = event(wide, "bUpdateBt.down")
-assert "if(tmPropeller.en!=sys1)" in refresh, "re-arm the animation even if state did not change"
+# The published HMI invalidates its state cache on page entry, so an
+# unchanged physical state still rearms the native timer after navigation.
+assert "vaPrevStates.val=-1" in event(wide, "pageHome.load")
 assert "tmPropeller.en=sys1" in refresh
-assert refresh.index("if(tmPropeller.en!=sys1)") < refresh.index(
-    "if(globals.vaStates.val!=vaPrevStates.val)")
+assert refresh.index("if(globals.vaStates.val!=vaPrevStates.val)") < refresh.index(
+    "tmPropeller.en=sys1")
 assert refresh.count("tmPropeller.en=sys1") == 1, "do not reset timer every 200ms"
 assert "sys1=sys1%2" in refresh
 assert "varPROP00+=1" in event(wide, "tmPropeller.timer")
@@ -82,8 +88,12 @@ assert "sendDisplayIdentity_()" in client
 assert "parseNextionDisplayModel(report->model, identity)" in server
 assert "IdentityProbeRetryMs" in client
 assert "lastIdentityProbeMs_" in client
-assert "if (nextion_.detectDisplayIdentity())" in client
-assert 'const bool sent = sendDisplayIdentity_();' in client
+assert "if (nextion_.detectDisplayIdentity(0U, forceIdentityCheck))" in client
+assert "serviceIdentityReport_(nowMs)" in client
+identity = client.split("bool FlowConnectDisplayUdpClientModule::sendDisplayIdentity_()", 1)[1].split("void FlowConnectDisplayUdpClientModule::serviceIdentityReport_", 1)[0]
+assert "verifiedIdentity_.read(physical)" in identity
+assert "HMI_UDP_FLAG_ACK_REQUIRED" in identity
+assert "identityReportPending_ = true" in identity
 remote_header = read("NextionRemoteDisplay/src/Modules/FlowConnectDisplay/"
                      "FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.h")
 assert "IdentityProbeRetryMs = 5000U" in remote_header

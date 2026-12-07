@@ -41,7 +41,7 @@ class NextionEsp32OtaOverlayContract(unittest.TestCase):
             self.assertIn('isHomePageId_(logicalPageId)', driver)
             self.assertIn('isConfigPageId_(logicalPageId)', driver)
             self.assertIn('isAlarmPageId_(logicalPageId)', driver)
-            self.assertIn('sendCmd_("page pageHome")', driver)
+            self.assertIn('homeNavigation_.homeCommand()', driver)
             self.assertIn('sendCmd_("page pageCfgMenu")', driver)
             self.assertIn('sendCmd_("page pageAlarms")', driver)
             self.assertNotIn('sendCmdFmt_("page %u", (unsigned)firmwareUpdateRestorePage_)', driver)
@@ -52,7 +52,7 @@ class NextionEsp32OtaOverlayContract(unittest.TestCase):
                            driver.index('void NextionDriver::')]
             self.assertIn('(void)requestHomePage();', start)
             self.assertIn('bool NextionDriver::requestHomePage()', driver)
-            self.assertIn('sendCmd_("page pageHome")', driver)
+            self.assertIn('homeNavigation_.requestHome(', driver)
             self.assertIn('currentPageKnown_ = false;', driver)
             self.assertIn('bool requestHomePage();', header)
             self.assertIn('firmwareUpdateScreenActive_ = false;', driver)

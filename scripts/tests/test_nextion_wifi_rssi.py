@@ -14,6 +14,8 @@ wifi_header=read("src/Core/Services/IWifi.h")
 wifi_impl=read("src/Modules/Network/WifiModule/WifiModule.cpp")
 wifi_module=read("src/Modules/Network/WifiModule/WifiModule.h")
 hmi=read("src/Modules/HMIModule/HMIModule.cpp")
+shared=read("shared/hmi/HmiWifiRssi.h")
+remote=read("NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp")
 home=read("nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0/source/pages/pageHome.nx")
 page=tomllib.loads(read("nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0/source/pages/pageHome.page.toml"))
 art=read("nextion/scripts/render_nx_home.py")
@@ -24,19 +26,22 @@ def required(token,source):
 required("int32_t (*getRssi)(void* ctx);",wifi_header)
 required("ServiceBinding::bind<&WifiModule::getRssi_>",wifi_module)
 required("WiFi.RSSI()",wifi_impl)
-required("kHomeWifiRssiLevelShift = 16U",hmi)
-required("bits |= ((uint32_t)level << kHomeWifiRssiLevelShift)",hmi)
+required("LevelShift = 16U",shared)
+required("LevelMask = (uint32_t)0x7U << LevelShift",shared)
+required("bits = HmiWifiRssi::withLevel(bits, level)",hmi)
+required("HmiWifiRssi::withRssi(",remote)
 required("1UL << HMI_HOME_STATE_WIFI_READY",hmi)
 required("1UL << HMI_HOME_STATE_MQTT_READY",hmi)
 assert "kHomePeriodicRefreshPeriodMs = 10000U" in hmi
-assert re.search(r"rssi <= -85.*return 1U;",hmi)
-assert re.search(r"rssi <= -76.*return 2U;",hmi)
-assert re.search(r"rssi <= -68.*return 3U;",hmi)
-assert re.search(r"return 4U;",hmi)
+assert re.search(r"rssi <= -85.*return 1U;",shared)
+assert re.search(r"rssi <= -76.*return 2U;",shared)
+assert re.search(r"rssi <= -68.*return 3U;",shared)
+assert re.search(r"return 4U;",shared)
 assert "sys0=globals.vaStates.val/65536" in home
 assert "sys0=sys0%8" in home
 assert "sys1=sys0*43" in home
-assert "xpic 425,1,43,38,sys1,580,HomeGaugepic" in home
+assert "sys1+=350" in home
+assert "xpic 425,1,43,38,sys1,510,HomeGaugepic" in home
 assert "WIFI_ATLAS_Y=580" in art and "WIFI_LEVELS=5" in art
 assert "WIFI_X,WIFI_Y,WIFI_W,WIFI_H=425,1,43,38" in art
 assert "atlas=Image.new('RGB',(812,DOSER_ATLAS_Y+DOSER_ATLAS_H),NAVY)" in art

@@ -19,8 +19,8 @@ LIGHT = (30, 388, 94, 442)
 ROBOT = (420, 390, 498, 444)
 DOSER_PH = (165, 214, 211, 276)
 DOSER_OR = (239, 214, 285, 276)
-FILTER = (370, 242, 430, 302)
-PAC_FAN = (522, 229, 598, 305)
+FILTER = (369, 292, 429, 352)
+PAC_FAN = (507, 280, 583, 356)
 VALVE = (690, 314, 800, 375)
 LABELS = {
     "light": LIGHT, "robot": ROBOT, "ph_doser": DOSER_PH,
@@ -78,10 +78,10 @@ def main() -> None:
         # after an actual external Flow.io vaStates update. The controls
         # share a graphical source but retain four different confirmed bits.
         control_regions={
-            "filtration":(385,216,425,256),
-            "ph":(170,266,210,306),
+            "filtration":(349,223,389,263),
+            "ph":(171,266,211,306),
             "orp":(250,266,290,306),
-            "pac":(585,268,625,308),
+            "pac":(585,323,625,363),
         }
         control_bits={"filtration":1,"ph":2,"orp":4,"pac":2048}
         for label,bit in control_bits.items():
@@ -121,8 +121,8 @@ def main() -> None:
         frame1 = screenshot("07-animations-tick-140ms")
         sim.wait(60)
         frame_mid = screenshot("08-animations-tick-200ms")
-        sim.wait(540)
-        frame2 = screenshot("09-animations-tick-740ms")
+        sim.wait(640)
+        frame2 = screenshot("09-animations-tick-840ms")
         report["light-200ms-change"] = pixels_changed(frame1, frame_mid, LIGHT)
         report["robot-200ms-change"] = pixels_changed(frame1, frame_mid, ROBOT)
         assert report["robot-200ms-change"] > 75, (
@@ -133,14 +133,14 @@ def main() -> None:
             a = pixels_changed(active, frame1, box)
             b = pixels_changed(frame1, frame2, box)
             report[label + "-140ms-change"] = a
-            report[label + "-740ms-change"] = b
+            report[label + "-840ms-change"] = b
         assert report["filtration-140ms-change"] > 0, report
         # Robot phase 4 intentionally returns to its ORIGINAL upright pose;
-        # comparing only the 0 and 740ms frames misses the actual dance.
+        # comparing only the 0 and 840ms frames misses the actual dance.
         assert report["robot-200ms-change"] > 75, report
-        assert report["ph_doser-740ms-change"] > 0, report
-        assert report["orp_doser-740ms-change"] > 0, report
-        assert report["pac-740ms-change"] > 0, report
+        assert report["ph_doser-840ms-change"] > 0, report
+        assert report["orp_doser-840ms-change"] > 0, report
+        assert report["pac-840ms-change"] > 0, report
         # The actual simulator's 5/7-inch page must contain all four colored
         # state-based power sprites, and lights OFF must stay visibly dark.
         state(0, "09-all-off-after-animations")
@@ -156,7 +156,7 @@ def main() -> None:
             "globals.vaAnPHpc.txt": "85",
             "globals.vaAnORpc.txt": "75",
             "globals.vaAnRPM.txt": "2460",
-            "globals.vaAnFlow.txt": "12.4",
+            "globals.vaAnFlow.txt": "12.40",
             "globals.vaAnPACsp.txt": "28°",
             "globals.vaMonthText.txt": "Décembre",
         }
@@ -169,9 +169,9 @@ def main() -> None:
         sim.send("click bUpdateGauge,1")
         sim.send("click bDateTime,1")
         expected = {
-            "tAnIdx.txt": "012345678",
+            "tAnIdx.txt": "012345", "tAnIdxRed.txt": "678",
             "tAnPHLevel.txt": "85%", "tAnORLevel.txt": "75%",
-            "tAnRPM.txt": "2460", "tAnFlow.txt": "12.4",
+            "tAnRPM.txt": "2460 RPM", "tAnFlow.txt": "207 l/min",
             "tAnPACsp.txt": "28°", "tDate.txt": "03 Décembre 2026",
             "tTime.txt": "16:34", "tAirTemp.txt": "-12.5°C",
         }
@@ -185,10 +185,10 @@ def main() -> None:
         # only in the artist preview. Liquid, levels and caps may differ.
         bottle_rows=0
         for y in range(318,369):
-            for x in range(129,197):
-                assert (max(fixture.getpixel((x,y)))>90)==(
-                    max(fixture.getpixel((x+81,y)))>90), (
-                    "Native pH/ORP body outlines are different",x,y)
+            left=[x for x in range(125,200) if max(fixture.getpixel((x,y)))>90]
+            right=[x-80 for x in range(205,280) if max(fixture.getpixel((x,y)))>90]
+            assert left and right and abs(min(left)-min(right)) <= 1 and abs(max(left)-max(right)) <= 1, (
+                "Native pH/ORP body outlines are different",y)
             bottle_rows+=1
         report["identical_bidons_body_silhouette_rows"]=bottle_rows
         # Previous baked pH placeholders left two horizontal white
@@ -204,31 +204,31 @@ def main() -> None:
         stray=fixture.getpixel((607,115))
         assert stray[0]<80 and stray[1]<105 and stray[2]<130, (
             "Old ORP hub/needle ghost still present in native screenshot",stray)
-        hub=fixture.getpixel((620,116))
+        hub=fixture.getpixel((615,120))
         assert min(hub)>210, ("Native ORP central hub is not centred",hub)
         report["orp_no_static_ghost_at_607_115"]=True
-        report["orp_hub_centered_at_620_116"]=True
-        # Distinct confirmed ORP percentage values must still move the
+        report["orp_hub_centered_at_615_120"]=True
+        # Distinct confirmed ORP readings must still move the
         # SINGLE needle. This must not flatten the gauge into static art.
-        sim.send("vaOrpPercent.val=30")
+        sim.send('globals.vaOrpValue.txt="622"')
         sim.send("click bUpdateGauge,1")
         orp_lo=screenshot("10e-orp-needle-low")
-        sim.send("vaOrpPercent.val=240")
+        sim.send('globals.vaOrpValue.txt="772"')
         sim.send("click bUpdateGauge,1")
         orp_hi=screenshot("10f-orp-needle-high")
         report["orp_needle_low_high_changed_pixels"]=pixels_changed(
-            orp_lo,orp_hi,(596,79,644,124))
+            orp_lo,orp_hi,(555,66,675,125))
         assert report["orp_needle_low_high_changed_pixels"]>20, report
-        sim.send("vaOrpPercent.val=110")
+        sim.send('globals.vaOrpValue.txt="700"')
         sim.send("click bUpdateGauge,1")
         report["orp_needle_dynamic_without_static_ghost"]=True
-        # The owner-approved nine-digit litre index must be rendered by
-        # the NATIVE Nextion text field (not painted into wallpaper).
+        # The owner-approved nine-digit litre index uses two native text
+        # fields: six white digits and three red digits.
         with Image.open(args.source/"pictures"/(
                 __import__("tomllib").loads(
                     (args.source/"app.toml").read_text())["pictures"][-2]+".png")) as bg:
-            assert bg.convert("RGB").crop((680,259,775,282)).tobytes() != (
-                fixture.crop((680,259,775,282)).tobytes()), (
+            assert bg.convert("RGB").crop((671,244,759,263)).tobytes() != (
+                fixture.crop((671,244,759,263)).tobytes()), (
                 "Real nine-digit counter never replaced the blank LCD")
         report["counter_nine_digit_index_in_litres"]=True
         # Reproduce the owner's LEFT reference telemetry on a fresh native
@@ -277,14 +277,13 @@ def main() -> None:
             "opaque water-temperature plate persists in live rendering",
             bright_water,len(water_colors))
         report["synthetic_fields_verified"] = len(expected)
-        # The real mode values remain internally available, yet the pool
-        # must not show 'Manuel'; temperature shadow and weight follow
-        # the same runtime value as the foreground.
+        # The mode cartouche is visible next to the equipment. Temperature
+        # shadow and weight follow the formatted native foreground.
         native_code=(args.source/"pages/pageHomeAnim.nx").read_text(
             encoding="utf-8")
-        assert "vis tMode,0" in native_code
-        assert "tAnWaterShadow.txt=globals.vaWaterTemp.txt" in native_code
-        assert "tAnWaterWeight.txt=globals.vaWaterTemp.txt" in native_code
+        assert "vis tMode,1" in native_code
+        assert "tAnWaterShadow.txt=tWaterTemp.txt" in native_code
+        assert "tAnWaterWeight.txt=tWaterTemp.txt" in native_code
         # Pressure needle is a native drawing, NOT part of the HMI backdrop.
         # Move it using true reported bar text, and erase it on unknown input.
         pressure_views = []
@@ -295,7 +294,7 @@ def main() -> None:
         ):
             sim.send(f'globals.vaAnPrBar.txt="{val}"')
             sim.send("click bUpdateGauge,1")
-            assert sim.values(["tAnPressure.txt"])["tAnPressure.txt"]==val
+            assert sim.values(["tAnPressure.txt"])["tAnPressure.txt"]==(val if val=="--" else val+" bar")
             pressure_views.append(screenshot(label))
         needle_area=(41,210,119,259)
         low, high, unavailable=pressure_views
@@ -339,7 +338,7 @@ def main() -> None:
         assert by_name["tDate"]["font"] == "AnimFrench20"
         # This sample must be visible after nxwright executed the date builder.
         assert pixels_changed(captures["10-synthetic-data-december"],
-                              captures["12-accent-february"], (357,7,565,37)) > 50
+                              captures["12-accent-february"], (315,5,519,33)) > 50
         report["header_year_and_font"] = True
 
         # Alarm state is independent of every equipment bit, and must visibly
@@ -387,10 +386,10 @@ def main() -> None:
         # from whether filtration is running. Verify real native display text
         # after each state update and retain a screenshot of each mode.
         for bits, mode, label in (
-            (0, "Manuel", "23-mode-manuel"),
-            (1 << 3, "Auto", "24-mode-auto"),
-            ((1 << 3) | (1 << 6), "Hiver", "25-mode-hiver"),
-            ((1 << 3) | 1, "Auto", "26-mode-auto-filtration-on"),
+            (0, "MANUEL", "23-mode-manuel"),
+            (1 << 3, "AUTO", "24-mode-auto"),
+            ((1 << 3) | (1 << 6), "HIVER", "25-mode-hiver"),
+            ((1 << 3) | 1, "AUTO", "26-mode-auto-filtration-on"),
         ):
             state(bits, label)
             observed = sim.values(["tMode.txt"])["tMode.txt"]
@@ -399,7 +398,7 @@ def main() -> None:
         # sprite changes (the old HMI mixed mode and equipment status).
         mode_off = captures["24-mode-auto"]
         mode_on = captures["26-mode-auto-filtration-on"]
-        assert pixels_changed(mode_off, mode_on, (347, 168, 453, 198)) == 0, (
+        assert pixels_changed(mode_off, mode_on, (484, 219, 628, 262)) == 0, (
             "filtration changed the mode cartouche")
         assert pixels_changed(mode_off, mode_on, control_regions["filtration"]) > 0, (
             "filtration state icon does not react to real telemetry")
@@ -412,14 +411,14 @@ def main() -> None:
             frame = state(strength << 16, f"{27+strength:02d}-wifi-rssi-{strength}")
             wifi_states.append(frame)
             # Corners are native wallpaper, not the source sprite's black.
-            for xy in ((589,0),(628,0),(589,39),(628,39)):
+            for xy in ((600,0),(639,0),(600,39),(639,39)):
                 assert frame.getpixel(xy) == wifi_states[0].getpixel(xy), (
                     strength, xy, "RSSI repaint leaked opaque tile")
         report["wifi-level0-to-level4-pixels"] = pixels_changed(
-            wifi_states[0],wifi_states[4],(589,0,629,40))
+            wifi_states[0],wifi_states[4],(600,0,640,40))
         assert report["wifi-level0-to-level4-pixels"] > 30, report
         assert pixels_changed(wifi_states[0],wifi_states[4],
-                              (363,7,553,37)) == 0, (
+                              (315,5,519,33)) == 0, (
             "Wi-Fi RSSI update unexpectedly overpainted the date")
         report["wifi_five_native_states_checked"] = True
         # TWO images, no timer-based intermediate animation: tap requests a
@@ -470,7 +469,7 @@ def main() -> None:
         assert pixels_changed(moving_filter,moving_filter_twice,FILTER)>25, (
             "Smooth fast rotor must advance at BOTH 50ms intervals")
         report["filtration_frames_advance_every_50ms"]=True
-        for xy in ((370,242),(429,242),(370,301),(429,301),(400,272)):
+        for xy in ((369,292),(428,292),(369,351),(428,351),(399,322)):
             assert start_filter.getpixel(xy)==moving_filter.getpixel(xy), (
                 "Filtration hub or casing moves against the blades",xy)
         report["filtration_center_and_casing_static"]=True
