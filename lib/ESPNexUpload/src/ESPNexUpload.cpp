@@ -347,60 +347,27 @@ void ESPNexUpload::setUpdateProgressCallback(THandlerFunction value){
 
 
 bool ESPNexUpload::upload(const uint8_t *file_buf, size_t buf_size){
-
-    #if defined ESP8266
-        yield();
-    #endif
-
-    uint8_t c;
-    uint8_t timeout = 0;
-    String string = String("");
-
-    for(uint16_t i = 0; i < buf_size; i++){
-
-		// Users must split the .tft file contents into 4096 byte sized packets with the final partial packet size equal to the last remaining bytes (<4096 bytes).
-		if(_sent_packets == 4096){
-
-			// wait for the Nextion to return its 0x05 byte confirming reception and readiness to receive the next packets
-			this->recvRetString(string,500,true);  
-			if(string.indexOf(0x05) != -1){ 
-
-				// reset sent packets counter
-				_sent_packets = 0;
-
-				// reset receive String
-				string = "";
-			}else{
-				if(timeout >= 8){
-					statusMessage = F("serial connection lost");
-					_printInfoLine(statusMessage);
-					return false;
-				}
-
-				timeout++;
-			}
-
-			// delay current byte
-			i--;
-
-		}else{
-
-			// read buffer
-			c = file_buf[i];
-
-			// write byte to nextion over serial
-			if (nexSerial.write(c) != 1U) {
-				statusMessage = F("nextion UART write failed");
-				return false;
-			}
-			// Yield while transferring large firmware images to avoid OTA task WDT.
-			if ((i & 0xFFU) == 0xFFU) delay(1);
-
-			// update sent packets counter
-			_sent_packets++;
-		}
+    if (!file_buf && buf_size) return false;
+    size_t offset = 0U;
+    while (offset < buf_size) {
+        if (_sent_packets == NextionTftUpload::PacketSize) {
+            if (!NextionTftUpload::acknowledgePacket(nexSerial)) {
+                statusMessage = F("serial connection lost");
+                return false;
+            }
+            _sent_packets = 0U;
+        }
+        const size_t room = NextionTftUpload::PacketSize - _sent_packets;
+        const size_t remaining = buf_size - offset;
+        const size_t count = remaining < room ? remaining : room;
+        if (!NextionTftUpload::writeChunk(nexSerial, file_buf + offset, count)) {
+            statusMessage = F("nextion UART write failed");
+            return false;
+        }
+        _sent_packets += count;
+        offset += count;
+        delay(1);
     }
-
     return true;
 }
 
@@ -411,7 +378,7 @@ bool ESPNexUpload::finishUpload() {
         return false;
     }
     nexSerial.flush();
-    if (!NextionTftUpload::waitByte(nexSerial, 0x05, 5000U)) {
+    if (!NextionTftUpload::acknowledgePacket(nexSerial)) {
         statusMessage = F("nextion final block acknowledgement timeout");
         return false;
     }
