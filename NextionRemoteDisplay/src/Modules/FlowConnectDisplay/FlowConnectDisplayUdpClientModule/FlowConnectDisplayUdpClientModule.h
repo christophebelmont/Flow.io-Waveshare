@@ -62,6 +62,7 @@ private:
     static constexpr uint32_t VersionRecheckPeriodMs = 60000U;
     static constexpr uint32_t ConfigRenderDelayMs = 120U;
     static constexpr uint32_t ConfigValuesDelayMs = 80U;
+    static constexpr uint32_t ConfigRenderRetryMs = 120U;
     static constexpr uint8_t NEXTION_EVENT_QUEUE_SIZE = 6U;
     static constexpr uint32_t InputLockMaxMs = 5000U;
     static constexpr uint16_t NextionSleepNoTouchSeconds = 30U;
@@ -162,6 +163,7 @@ private:
     uint32_t configRenderDueMs_ = 0;
     bool configValuesPending_ = false;
     uint32_t configValuesDueMs_ = 0;
+    uint32_t configValuesStartedMs_ = 0;
 
     HmiEvent eventQueue_[NEXTION_EVENT_QUEUE_SIZE]{};
     uint8_t eventHead_ = 0;
@@ -197,6 +199,7 @@ private:
     void scheduleConfigRender_(uint32_t nowMs, const char* reason);
     void scheduleConfigValuesRefresh_(uint32_t nowMs, const char* reason);
     void serviceConfigRendering_(uint32_t nowMs);
+    void cancelConfigRendering_(uint32_t nowMs, const char* reason);
     void resetConfigView_();
     void renderCachedConfigView_(const HmiEvent& event, uint32_t nowMs);
     void setInputLocked_(bool locked, const char* reason, uint32_t nowMs);

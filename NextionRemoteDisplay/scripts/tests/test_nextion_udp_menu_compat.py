@@ -18,10 +18,16 @@ assert "detectDisplayIdentity()" in driver
 assert "NX4832K035" in driver
 assert "HmiCommandId::HomeOperatingModeCycle" in driver
 assert "HmiCommandId::HomeWinterModeSelect" in driver
-for condition in ("view.canHome", "view.canBack", "view.canValidate"):
-    assert f"threeDMenu || {condition}" in driver, condition
-for button in ("bHome", "bBack", "bValid"):
-    assert f'tsw {button},%u' in driver, button
+assert "threeDMenu || view.canHome" in driver
+assert 'tsw bHome,%u' in driver
+# Back/Validate policy is now mutualized across both UART drivers.
+presentation = src("../shared/hmi/NextionConfigPresentation.h")
+assert "NextionConfigPresentation::updateNavigation(" in driver
+assert driver.count("updateConfigNavigation_(view.canBack, view.canValidate, fullRowMenu)") == 2
+assert 'button(1U, "bBack", canBack)' in presentation
+assert 'button(2U, "bValid", canValidate)' in presentation
+assert "alwaysVisible || allowed" in presentation
+assert "touch(name, false)" in presentation and "touch(name, true)" in presentation
 assert "NextionConfigPresentation::update(" in driver
 assert '"tsw %s,%u"' in driver
 assert '"click mDrawScroll,0"' in driver

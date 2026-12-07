@@ -863,6 +863,7 @@ void FlowConnectDisplayUdpClientModule::handlePacket_(const HmiUdpHeader& header
         case HmiUdpMsgType::ConfigViewSnapshot: {
             if (header.len != sizeof(HmiUdpConfigViewSnapshotPayload) || !payload) return;
             const auto* p = reinterpret_cast<const HmiUdpConfigViewSnapshotPayload*>(payload);
+            if (!configPageActive_ && nextion_.isHomePage()) break;
             uint8_t activePageId = 0xFFU;
             const bool hasActivePageId = nextion_.currentPage(activePageId);
             const bool cachedViewMatchesPage = configViewCacheValid_ &&
@@ -921,6 +922,7 @@ void FlowConnectDisplayUdpClientModule::handlePacket_(const HmiUdpHeader& header
         case HmiUdpMsgType::ConfigStart: {
             if (header.len != sizeof(HmiUdpConfigStartPayload) || !payload) return;
             const auto* p = reinterpret_cast<const HmiUdpConfigStartPayload*>(payload);
+            if (!configPageActive_ && nextion_.isHomePage()) break;
             configViewCacheValid_ = false;
             configViewCachePageId_ = 0xFFU;
             resetConfigView_();
@@ -1111,6 +1113,7 @@ void FlowConnectDisplayUdpClientModule::pollNextion_()
                 continue;
             }
             configPageActive_ = false;
+            cancelConfigRendering_(millis(), "config-exit");
         }
         const bool menuEvent = isMenuEvent_(event.type);
         if (menuEvent && event.contextRef == 0U && configView_.contextRef != 0U) {
@@ -1121,6 +1124,7 @@ void FlowConnectDisplayUdpClientModule::pollNextion_()
         if (actualHomePage) {
             sleepTimeoutApplied_ = false;
             configPageActive_ = false;
+            cancelConfigRendering_(millis(), "home");
             uint8_t page = 0;
             if (nextion_.currentPage(page)) lastFlowConnectPage_ = page;
             setFlowConnectionVisible_(linked_, "nextion-home", true);
@@ -1368,6 +1372,7 @@ void FlowConnectDisplayUdpClientModule::servicePageProbe_(uint32_t nowMs)
             configPageActive_ = true;
         } else if (nextion_.isHomePage()) {
             configPageActive_ = false;
+            cancelConfigRendering_(nowMs, "home-page-probe");
         }
         if (pageChanged && nextion_.isHomePage()) {
             setFlowConnectionVisible_(linked_, "home-page-probe", true);
@@ -1389,6 +1394,7 @@ void FlowConnectDisplayUdpClientModule::scheduleConfigRender_(uint32_t nowMs, co
 
 void FlowConnectDisplayUdpClientModule::scheduleConfigValuesRefresh_(uint32_t nowMs, const char* reason)
 {
+    if (!configValuesPending_) configValuesStartedMs_ = nowMs;
     configValuesPending_ = true;
     configValuesDueMs_ = nowMs + ConfigValuesDelayMs;
     LOGD("FCD config values refresh scheduled reason=%s",
@@ -1428,42 +1434,56 @@ void FlowConnectDisplayUdpClientModule::renderCachedConfigView_(const HmiEvent& 
          (unsigned)sizeof(configView_));
 }
 
+void FlowConnectDisplayUdpClientModule::cancelConfigRendering_(uint32_t nowMs, const char* reason)
+{
+    configBatchActive_ = false;
+    configRenderPending_ = false;
+    configValuesPending_ = false;
+    setInputLocked_(false, reason, nowMs);
+}
+
 void FlowConnectDisplayUdpClientModule::serviceConfigRendering_(uint32_t nowMs)
 {
+    if (!linked_ || nextion_.isSleeping() || !configPageActive_) return;
     if (configRenderPending_ && (int32_t)(nowMs - configRenderDueMs_) >= 0) {
-        const bool ok = nextion_.renderConfigMenu(configView_);
+        // The driver can be temporarily unavailable (page transition or
+        // minimum render interval). Retain the latest view until it renders
+        // or the existing touch-lock watchdog expires.
+        if ((uint32_t)(nowMs - inputLockedAtMs_) >= InputLockMaxMs) return;
+        if (!nextion_.isConfigPage() || !nextion_.renderConfigMenu(configView_)) {
+            configRenderDueMs_ = nowMs + ConfigRenderRetryMs;
+            LOGD("FCD config render deferred; retry scheduled");
+            return;
+        }
         configRenderPending_ = false;
-        const bool loadingHidden = ok && nextion_.setObjectVisible("tLoading", false);
-        LOGD("FCD config render complete ok=%u page=%u rows=%u loadingHidden=%u",
-             ok ? 1 : 0,
+        // The full render included any value updates accumulated meanwhile.
+        configValuesPending_ = false;
+        const bool loadingHidden = nextion_.setObjectVisible("tLoading", false);
+        LOGD("FCD config render complete page=%u rows=%u loadingHidden=%u",
              (unsigned)(configView_.pageIndex + 1U),
              (unsigned)configView_.rowCountOnPage,
              loadingHidden ? 1U : 0U);
         logDisplayState_("config-render-complete");
-        setInputLocked_(false, ok ? "config-render-complete" : "config-render-failed", nowMs);
-        if (!ok) {
-            LOGW("FCD config render failed; waiting for next view update");
-        }
+        setInputLocked_(false, "config-render-complete", nowMs);
     }
 
-    if (configValuesPending_ && (int32_t)(nowMs - configValuesDueMs_) >= 0) {
-        const bool ok = nextion_.refreshConfigMenuValues(configView_);
-        configValuesPending_ = false;
-        LOGD("FCD config values refresh complete ok=%u", ok ? 1U : 0U);
-        if (!ok) {
-            LOGW("FCD config values refresh failed; waiting for next update");
+    if (!configBatchActive_ && !configRenderPending_ && configValuesPending_ &&
+        (int32_t)(nowMs - configValuesDueMs_) >= 0) {
+        if ((uint32_t)(nowMs - configValuesStartedMs_) >= InputLockMaxMs) {
+            configValuesPending_ = false;
+            LOGW("FCD config values refresh retry deadline expired");
+        } else if (nextion_.isConfigPage() && nextion_.refreshConfigMenuValues(configView_)) {
+            configValuesPending_ = false;
+            LOGD("FCD config values refresh complete");
+        } else {
+            configValuesDueMs_ = nowMs + ConfigRenderRetryMs;
         }
     }
 }
 
 void FlowConnectDisplayUdpClientModule::setInputLocked_(bool locked, const char* reason, uint32_t nowMs)
 {
-    if (inputLocked_ == locked) {
-        if (locked) {
-            inputLockedAtMs_ = nowMs;
-        }
-        return;
-    }
+    if (inputLocked_ == locked) return;
     inputLocked_ = locked;
     if (locked) {
         inputLockedAtMs_ = nowMs;
@@ -1639,6 +1659,9 @@ void FlowConnectDisplayUdpClientModule::handleLinkLost_()
         pendingLastSendMs_ = 0U;
     }
     configPageActive_ = false;
+    configBatchActive_ = false;
+    configRenderPending_ = false;
+    configValuesPending_ = false;
     if (!nextion_.isSleeping()) {
         setFlowConnectionVisible_(false, "link-lost");
         setInputLocked_(false, "link-lost", millis());

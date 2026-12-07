@@ -13,6 +13,8 @@ on:
       - 'scripts/tests/test_nextion_*.py'
       - 'scripts/tests/test_remote_filtration_animation.py'
       - 'scripts/tests/test_esp32_ota_nextion_overlay.py'
+      - 'scripts/tests/test_hmi_udp_configstore_recovery.py'
+      - 'src/Modules/Network/HmiUdpServerModule/**'
       - 'scripts/tests/test_manifest_stability.py'
       - 'scripts/export_binaries.py'
       - 'test/host/nextion_page_events.cpp'
@@ -44,6 +46,7 @@ jobs:
           python scripts/tests/test_esp32_ota_nextion_overlay.py
           python scripts/tests/test_nextion_remote_recovery_policy.py
           python scripts/tests/test_hmi_udp_reconnect.py
+          python scripts/tests/test_hmi_udp_configstore_recovery.py
           python scripts/tests/test_nextion_home_skin_shared.py
           python nextion/scripts/test_nextion_pillow_compat.py
       - name: Install firmware-pinned ArduinoJson test dependency

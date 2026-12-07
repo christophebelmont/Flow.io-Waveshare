@@ -581,8 +581,11 @@ bool HmiUdpServerModule::sendAck_(uint16_t seq)
 
 void HmiUdpServerModule::readUdp_(uint32_t nowMs)
 {
-    int packetSize = udp_.parsePacket();
-    for (uint8_t packetsRead = 0U; packetSize > 0 && packetsRead < 4U; ++packetsRead) {
+    // NetworkUDP::parsePacket() buffers a datagram and returns zero until
+    // it is consumed. Never parse one beyond the per-tick receive budget.
+    for (uint8_t packetsRead = 0U; packetsRead < 4U; ++packetsRead) {
+        const int packetSize = udp_.parsePacket();
+        if (packetSize <= 0) break;
         if (packetSize <= (int)sizeof(buffers_->rx)) {
             const int len = udp_.read(buffers_->rx, sizeof(buffers_->rx));
             const HmiUdpHeader* header = nullptr;
@@ -606,7 +609,6 @@ void HmiUdpServerModule::readUdp_(uint32_t nowMs)
         } else {
             while (udp_.available() > 0) (void)udp_.read();
         }
-        packetSize = udp_.parsePacket();
     }
 }
 
