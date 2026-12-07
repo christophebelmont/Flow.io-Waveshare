@@ -656,6 +656,13 @@ function uploadFirmwareFile(options) {
 // Embedded Flow.io control: the ESP32 itself requests the firmware from the
 // existing update host. No cross-origin browser download and no full firmware
 // buffer in either ESP32's RAM. One HTTP response streams genuine Flash progress.
+function validManifestArtifactPath(path, filename) {
+  const segments = String(path).split("/");
+  return segments.shift() === "" && segments.pop() === filename &&
+    segments.every(segment => /^[A-Za-z0-9_.-]+$/.test(segment) &&
+      segment !== "." && segment !== "..");
+}
+
 async function pullManifestFirmware(data) {
   const button = $("firmwareUpload");
   const progress = $("firmwareProgress");
@@ -668,7 +675,7 @@ async function pullManifestFirmware(data) {
     if (source.protocol !== "http:" || source.username || source.password ||
         source.search || source.hash ||
         !/^\d{1,3}(?:\.\d{1,3}){3}$/.test(source.hostname) ||
-        source.pathname !== "/binary/" + data.filename ||
+        !validManifestArtifactPath(source.pathname, data.filename) ||
         !/^FlowIO_RemoteDisplay_ESP32-\d+\.\d+\.\d+\.bin$/.test(String(data.filename || "")) ||
         !Number.isSafeInteger(data.size) || data.size < 4096 || data.size > 0x180000 ||
         !/^[0-9a-f]{64}$/.test(String(data.sha256 || ""))) {
@@ -755,7 +762,7 @@ async function pullManifestNextionFirmware(data) {
     if (source.protocol !== "http:" || source.username || source.password ||
         source.search || source.hash ||
         !/^\d{1,3}(?:\.\d{1,3}){3}$/.test(source.hostname) ||
-        source.pathname !== "/binary/" + data.filename ||
+        !validManifestArtifactPath(source.pathname, data.filename) ||
         !/^FlowIO_Nextion_NX[A-Za-z0-9_-]+-\d+\.\d+\.\d+\.tft$/.test(String(data.filename || "")) ||
         !Number.isSafeInteger(data.size) || data.size < 256 ||
         data.size > 8 * 1024 * 1024 ||

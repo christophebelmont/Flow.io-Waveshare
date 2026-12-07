@@ -1396,7 +1396,7 @@ void WifiProvisioningModule::handleFirmwarePull_(WiFiClient& client, size_t cont
     }
 
     // Only canonical release files at private IPv4 LAN hosts are eligible:
-    // no credentials, redirects, DNS, paths outside /binary or query strings.
+    // no credentials, redirects, DNS, noncanonical artifact paths or query strings.
     constexpr const char* prefix = "FlowIO_RemoteDisplay_ESP32-";
     const size_t prefixLength = strlen(prefix);
     const size_t nameLength = strlen(name);

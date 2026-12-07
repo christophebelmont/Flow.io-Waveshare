@@ -6877,7 +6877,7 @@ void WebInterfaceModule::startServer_()
         while (host.endsWith("/")) host.remove(host.length() - 1);
         while (path.endsWith("/") && path.length() > 1U) path.remove(path.length() - 1);
         if (!path.startsWith("/")) path = "/" + path;
-        // Only the configured private IPv4 release host and canonical /binary
+        // Only the configured private IPv4 release host and canonical configured
         // directory are eligible. No DNS/redirects/credentials/arbitrary URLs.
         String authority = host.startsWith("http://") ? host.substring(7) : "";
         const int colon = authority.indexOf(':');
@@ -6896,12 +6896,27 @@ void WebInterfaceModule::startServer_()
             for (size_t i = 0U; i < portText.length(); ++i)
                 if (portText[i] < '0' || portText[i] > '9') portValid = false;
         }
-        if (!privateLan || !portValid || path != "/binary") {
+        bool pathValid = true;
+        if (path != "/") {
+            size_t start = 1U;
+            for (size_t i = 1U; i <= path.length(); ++i) {
+                if (i == path.length() || path[i] == '/') {
+                    const String segment = path.substring(start, i);
+                    if (segment.isEmpty() || segment == "." || segment == "..") pathValid = false;
+                    start = i + 1U;
+                } else {
+                    const char c = path[i];
+                    if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                          (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '.')) pathValid = false;
+                }
+            }
+        }
+        if (!privateLan || !portValid || !pathValid) {
             request->send(400, "application/json",
                           "{\"ok\":false,\"error\":\"release_host_not_private_lan\"}");
             return;
         }
-        const String source = host + path + "/" + filename;
+        const String source = host + (path == "/" ? String("") : path) + "/" + filename;
         if (source.length() >= 256U) {
             request->send(400, "application/json",
                           "{\"ok\":false,\"error\":\"release_url_too_long\"}");
@@ -7044,12 +7059,27 @@ void WebInterfaceModule::startServer_()
             for (size_t i = 0U; i < portText.length(); ++i)
                 if (portText[i] < '0' || portText[i] > '9') portValid = false;
         }
-        if (!privateLan || !portValid || path != "/binary") {
+        bool pathValid = true;
+        if (path != "/") {
+            size_t start = 1U;
+            for (size_t i = 1U; i <= path.length(); ++i) {
+                if (i == path.length() || path[i] == '/') {
+                    const String segment = path.substring(start, i);
+                    if (segment.isEmpty() || segment == "." || segment == "..") pathValid = false;
+                    start = i + 1U;
+                } else {
+                    const char c = path[i];
+                    if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                          (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '.')) pathValid = false;
+                }
+            }
+        }
+        if (!privateLan || !portValid || !pathValid) {
             request->send(400, "application/json",
                           "{\"ok\":false,\"error\":\"release_host_not_private_lan\"}");
             return;
         }
-        const String source = host + path + "/" + filename;
+        const String source = host + (path == "/" ? String("") : path) + "/" + filename;
         if (source.length() >= 256U) {
             request->send(400, "application/json",
                           "{\"ok\":false,\"error\":\"release_url_too_long\"}");
