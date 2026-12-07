@@ -83,7 +83,9 @@ Le TFT utilisable pour une OTA se trouve dans `binary/`.
 Les commandes `pio run` (compilation complète) et `pio run -e nextion`
 (compilation Nextion seule) génèrent le TFT et le manifeste dans le répertoire
 **local** `binary/`. Elles ne publient pas ces fichiers sur un serveur HTTP
-distant. Si le serveur est séparé, recopier ensemble :
+distant. Le serveur OTA est défini exclusivement dans le Config Store (`flow.io/system/fwupdate` : `update_host` et `update_path`). Le répertoire local `binary/` est une sortie de compilation ; `/binary` est seulement la valeur initiale du répertoire HTTP. Publier le manifeste et ses artefacts ensemble dans le répertoire HTTP configuré (par exemple `/firmwares`, `/flowio/dev` ou `/`). Les chemins des artefacts sont relatifs au manifeste. Cette règle couvre firmware et SPIFFS Flow.io, TFT local, firmware RemoteDisplay et TFT distant.
+
+Recopier ensemble les fichiers locaux suivants vers le répertoire HTTP configuré :
 
 - `binary/FlowIO_Nextion_NX4832K035_011-7.0.0.tft`
 - `binary/manifest.json`

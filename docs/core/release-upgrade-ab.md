@@ -27,6 +27,10 @@ les deux partitions par leur label explicite avec le sous-type `ANY`. Cette
 distinction garantit qu’une première installation USB écrit bien `spiffs0`, sans
 laisser le choix du slot au comportement implicite de l’outil de build.
 
+## Distribution HTTP
+
+Le serveur OTA est défini exclusivement dans le Config Store (`flow.io/system/fwupdate` : `update_host` et `update_path`). Le répertoire local `binary/` est une sortie de compilation ; `/binary` est seulement la valeur initiale du répertoire HTTP. Publier le manifeste et ses artefacts ensemble dans le répertoire HTTP configuré (par exemple `/firmwares`, `/flowio/dev` ou `/`). Les chemins des artefacts sont relatifs au manifeste. Cette règle couvre firmware et SPIFFS Flow.io, TFT local, firmware RemoteDisplay et TFT distant.
+
 ## Package local
 
 Le build de l’environnement `Flowio-waveshare-esp32-s3` exporte dans `binary/` :
@@ -52,17 +56,17 @@ ramène automatiquement à l’autre couple application/filesystem.
 
 ## Première installation USB
 
-Le passage à cette table de partitions est volontairement une opération USB. Il
-faut flasher le firmware, la table et `spiffs0`; aucune migration OTA depuis
-l’ancien partitionnement n’est prévue. Avec PlatformIO, la cible `upload` installe
+Pour une installation USB neuve, il faut flasher le firmware, la table et
+`spiffs0`. La restriction USB de la conception initiale ne décrit pas la
+migration OTA historique en deux étapes : voir [migration legacy](ota-two-step-legacy-migration-2026-11-20.md).
+Ne pas supposer que toutes les anciennes tables de partitions sont compatibles. Avec PlatformIO, la cible `upload` installe
 l’application et la table, puis la cible `uploadfs` installe l’image de release
 dans `spiffs0`.
 
 Le mécanisme historique d’upgrade depuis le serveur reste disponible. Lors d’un
 upgrade firmware seul, le SPIFFS courant est recopié vers le slot inactif avant
 l’écriture de l’application, ce qui garantit au minimum un slot Web exploitable.
-L’upgrade SPIFFS historique conserve son comportement en place sur le slot actif;
-le package ZIP local est le chemin transactionnel garantissant le couple complet.
+Cette description concerne le mécanisme historique ; pour la migration en deux étapes et les restrictions après synchronisation, consulter le document de migration ci-dessus.
 
 ## Réinstallation sans conservation des réglages (NVS 128 Kio)
 

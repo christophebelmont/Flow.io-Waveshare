@@ -89,12 +89,12 @@ older Core packages from overriding the `pio` entry point in a shared penv.
   built, its exporter also copies the versioned RemoteDisplay `.bin` to the
   root `binary/` catalogue and adds `artifacts["remote-display"]` to the
   **root `binary/manifest.json`** (independent of `release.json`).
-  Publish the resulting root `binary/` files together to the update host.
+  Publish the resulting local root `binary/` files together to the HTTP directory configured in the Flow.io Config Store.
 - A connected RemoteDisplay displays its ESP32 firmware version via a small
   optional UDP v7 message, separately from the TFT version and physical model.
   The OTA page selects the release automatically from the checked root
   manifest, validates target, filename, size, source host and SHA-256, and
-  transfers bytes directly **browser → RemoteDisplay HTTP**.
+  uses native RemoteDisplay HTTP pull on compatible firmware (see Direct RemoteDisplay firmware OTA below). Browser upload is a legacy compatibility path.
 - The RemoteDisplay Web portal remains available for direct maintenance but
   is not displayed inside the normal Flow.io firmware update flow. A hidden
   same-origin iframe is used solely as an HTTP upload bridge, authorized by
@@ -115,7 +115,7 @@ older Core packages from overriding the `pio` entry point in a shared penv.
   opaque HTTP response nor a socket reset is counted as OTA success. If an
   operation fails or completes, the next update click opens a fresh attempt.
   This version-recheck happens after the transfer, not during the transfer.
-- The update HTTP server must allow browser cross-origin reads of the binary
+- For legacy browser transfers that fetch the binary directly, the update HTTP server must allow browser cross-origin reads of the binary
   from the Flow.io page (CORS `Access-Control-Allow-Origin` for the Flow.io
   origin, or `*` for public release artifacts). Without CORS the automatic
   download fails safely before transmitting firmware; the OTA page shows

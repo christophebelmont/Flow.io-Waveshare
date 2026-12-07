@@ -152,3 +152,9 @@ Lors du premier démarrage, deux accès sont protégés par le même mot de pass
 - le compte administrateur de l'interface web, identifiant `admin`.
 
 > **Avertissement** — Le mot de passe `flowio1234` est public et connu d'avance. Il doit être changé dès la première connexion: le mot de passe du compte administrateur se modifie depuis la page **Comptes** de l'interface web, et le mot de passe du point d'accès de provisioning est remplacé par les identifiants Wi-Fi renseignés lors du provisioning.
+
+## 9. Configurer le serveur de mises à jour OTA
+
+Le serveur OTA est défini exclusivement dans le Config Store (`flow.io/system/fwupdate` : `update_host` et `update_path`). Le répertoire local `binary/` est une sortie de compilation ; `/binary` est seulement la valeur initiale du répertoire HTTP. Publier le manifeste et ses artefacts ensemble dans le répertoire HTTP configuré (par exemple `/firmwares`, `/flowio/dev` ou `/`). Les chemins des artefacts sont relatifs au manifeste. Cette règle couvre firmware et SPIFFS Flow.io, TFT local, firmware RemoteDisplay et TFT distant.
+
+Vérifier les artefacts avant publication avec `python scripts/verify_release_manifests.py --scope all`. Dans l’interface Web, renseigner **Hôte serveur MAJ** (hôte et port si nécessaire) et **Répertoire MAJ**, puis vérifier les mises à jour. Pour les pulls RemoteDisplay, conserver un serveur HTTP sur IPv4 privée, sans redirection.

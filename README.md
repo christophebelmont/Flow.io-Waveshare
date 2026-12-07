@@ -227,13 +227,15 @@ La commande `pio run` conserve **deux manifestes indépendants** :
 - `binary/manifest.json` : firmware **Flow.io ESP32-S3**, **SPIFFS** et les TFT **Nextion 3,5″ / 5″ / 7″**, chacun avec taille et SHA-256.
 - `NextionRemoteDisplay/binary/manifest.json` : firmware **RemoteDisplay ESP32 classique**, avec taille et SHA-256.
 
-Le premier est utilisé par le mécanisme OTA Flow.io/Nextion ; le second identifie le firmware du module distant et ne doit pas être fusionné avec celui du contrôleur S3. Un build Flow.io seul réutilise les TFT précompilés manquants, **sans lancer leur compilation**, pour conserver un manifeste OTA exploitable. Les vérifications croisées sont disponibles avec :
+Le catalogue principal est utilisé par Flow.io pour les OTA Flow.io/Nextion et RemoteDisplay. Après compilation du RemoteDisplay, son export ajoute l’entrée `artifacts["remote-display"]` et le binaire correspondant au catalogue principal. Le manifeste autonome RemoteDisplay conserve son propre schéma, distinct du manifeste transactionnel A/B du S3. Un build Flow.io seul réutilise les TFT précompilés manquants, **sans lancer leur compilation**, pour conserver un manifeste OTA exploitable. Les vérifications croisées sont disponibles avec :
 
 ```bash
 python scripts/verify_release_manifests.py --scope all
 ```
 
-Ne publier les répertoires de firmware qu'après la réussite de cette vérification.
+Ne publier les fichiers de firmware qu'après la réussite de cette vérification.
+
+Le serveur OTA est défini exclusivement dans le Config Store (`flow.io/system/fwupdate` : `update_host` et `update_path`). Le répertoire local `binary/` est une sortie de compilation ; `/binary` est seulement la valeur initiale du répertoire HTTP. Publier le manifeste et ses artefacts ensemble dans le répertoire HTTP configuré (par exemple `/firmwares`, `/flowio/dev` ou `/`). Les chemins des artefacts sont relatifs au manifeste. Cette règle couvre firmware et SPIFFS Flow.io, TFT local, firmware RemoteDisplay et TFT distant.
 
 
 ### Manifeste OTA local
