@@ -2,25 +2,32 @@
 
 #include "HmiDisplayIdentity.h"
 #include <string.h>
-#include <stdlib.h>
 
 namespace NextionPagePolicy {
 inline constexpr uint8_t FunctionsPage35V7 = 4U;
 
-// Legacy TFTs predate the current native page/menu contract.
-// Until all deployed HMIs advertise a profile, use a generation boundary,
-// never an exact release match.
+// The only deployed legacy layout is the original TFT release.
+inline constexpr const char* LegacyLayoutVersion = "6.0.0";
 inline bool hasModernLayout(const char* version)
 {
-    if (!version || !version[0]) return false;
-    char* end = nullptr;
-    const unsigned long generation = strtoul(version, &end, 10);
-    return end != version && *end == '.' && generation >= 7U;
+    return version && version[0] && strcmp(version, LegacyLayoutVersion) != 0;
 }
 
 inline bool isSmallDisplay(const HmiDisplayIdentity& identity)
 {
     return strcmp(identity.compatibility, "NX4832K035_011") == 0;
+}
+
+inline bool fullRowMenu(const HmiDisplayIdentity& identity, const char* version)
+{
+    return hasModernLayout(version) && isSmallDisplay(identity);
+}
+
+inline bool wideConfigRows(const HmiDisplayIdentity& identity, const char* version)
+{
+    return hasModernLayout(version) &&
+           (strncmp(identity.compatibility, "NX8048P050", 10U) == 0 ||
+            strncmp(identity.compatibility, "NX8048P070", 10U) == 0);
 }
 
 // The 3.5-inch V7 native page order is defined in its canonical HMI
