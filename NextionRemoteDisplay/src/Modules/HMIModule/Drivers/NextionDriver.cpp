@@ -8,6 +8,7 @@
 #include "../../../../../shared/hmi/NextionHomeSkin.h"
 #include "../../../../../shared/hmi/NextionPagePolicy.h"
 #include "../../../../../shared/hmi/NextionTftUpload.h"
+#include "../../../../../shared/hmi/NextionBaudDiscovery.h"
 #include "Modules/HMIModule/Drivers/NextionDisplayIdentity.h"
 
 #include <stdarg.h>
@@ -314,8 +315,15 @@ bool NextionDriver::uploadFirmware(size_t imageSize, HmiFirmwareReadCallback rea
     // Retry only the initial whmi-wri handshake: never change the established
     // 460800-baud TFT transfer, and never write any TFT byte without 0x05.
     // The first attempt deliberately preserves the previously working path.
+    const uint32_t detectedBaud = NextionBaudDiscovery::find(cfg_.baud,
+        [this](uint32_t baud) {
+            return NextionBaudDiscovery::probe(*cfg_.serial, baud,
+                [this](uint32_t rate) { cfg_.serial->updateBaudRate(rate); },
+                [this](const char* command) { (void)sendCmd_(command); });
+        });
+    cfg_.serial->updateBaudRate(cfg_.baud);
     const auto startResult = NextionTftUpload::start(
-        *cfg_.serial, imageSize, cfg_.baud, UploadBaud,
+        *cfg_.serial, imageSize, detectedBaud ? detectedBaud : cfg_.baud, UploadBaud,
         [this](uint32_t baud) { cfg_.serial->updateBaudRate(baud); },
         [this](const char* command) { return sendCmd_(command); },
         lastUploadCommandBaud_);
@@ -325,6 +333,7 @@ bool NextionDriver::uploadFirmware(size_t imageSize, HmiFirmwareReadCallback rea
             ? "tft_uart_whmi_command_failed" : "tft_uart_initial_ack_timeout";
     }
     if (!uploadReady) {
+        cfg_.serial->updateBaudRate(cfg_.baud);
         delete[] packet;
         return false;
     }
