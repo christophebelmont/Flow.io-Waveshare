@@ -15,7 +15,7 @@ inline constexpr const char* OriginPageCommand = "page pageHome";
 inline constexpr const char* AnimPageCommand = "page pageHomeAnim";
 
 inline bool supportsDualHome(const char* version, bool markerRead, uint32_t marker) {
-    return version != nullptr && strcmp(version, "7.0.0") == 0 &&
+    return version != nullptr && version[0] != '\0' &&
            markerRead && marker == 1U;
 }
 inline bool wantsAnim(uint32_t stateBits) {
@@ -56,7 +56,7 @@ public:
     void probe(bool versionDetected, const char* version, ReadNumber read) {
         uint32_t marker = 0U;
         const bool markerRead = versionDetected && version != nullptr &&
-            strcmp(version, "7.0.0") == 0 && read(DualHomeProbe, marker, 140U);
+            version[0] != '\0' && read(DualHomeProbe, marker, 140U);
         dualHomeAvailable_ = supportsDualHome(version, markerRead, marker);
         uint32_t nativeSkin = 0U;
         nativeHomeNavigation_ = dualHomeAvailable_ &&
