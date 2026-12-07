@@ -295,47 +295,19 @@ uint16_t ESPNexUpload::recvRetString(String &response, uint32_t timeout,bool rec
 
 
 bool ESPNexUpload::_setPrepareForFirmwareUpdate(uint32_t upload_baudrate){
-
-    #if defined ESP8266
-        yield();
-    #endif
-
-    String response = String(""); 
-    String cmd = String("");
-
-	cmd = F("00");
-	this->sendCommand(cmd.c_str());
-	delay(0.1);
-
-	this->recvRetString(response, 800,true); // normal response time is 400ms
-
-    String filesize_str = String(_undownloadByte,10);
-    String baudrate_str = String(upload_baudrate);
-    cmd = "whmi-wri " + filesize_str + "," + baudrate_str + ",0";
-
-	this->sendCommand(cmd.c_str());
-
-	// Without flush, the whmi command will NOT transmitted by the ESP in the current baudrate
-	// because switching to another baudrate (nexSerialBegin command) has an higher prio.
-	// The ESP will first jump to the new 'upload_baudrate' and than process the serial 'transmit buffer'
-	// The flush command forced the ESP to wait until the 'transmit buffer' is empty
-	nexSerial.flush();
-	
-	_beginSerial(upload_baudrate);
-    _printInfoLine(F("changing upload baudrate..."));
-    _printInfoLine(String(upload_baudrate));
-
-	this->recvRetString(response, 800,true); // normal response time is 400ms
-	
-	// The Nextion display will, if it's ready to accept data, send a 0x05 byte.
-    if(response.indexOf(0x05) != -1)
-    { 
-		_printInfoLine(F("preparation for firmware update done"));
-        return 1;
-    }else { 
-		_printInfoLine(F("preparation for firmware update failed"));
-		return 0;
-	}
+    uint32_t lastCommandBaud = 0U;
+    const auto result = NextionTftUpload::start(
+        nexSerial, _undownloadByte, _baudrate, upload_baudrate,
+        [this](uint32_t baud) {
+#if defined ESP32
+            nexSerial.updateBaudRate(baud);
+#else
+            _beginSerial(baud);
+#endif
+        },
+        [this](const char* command) { sendCommand(command); return true; },
+        lastCommandBaud);
+    return result == NextionTftUpload::StartResult::Ok;
 }
 
 
