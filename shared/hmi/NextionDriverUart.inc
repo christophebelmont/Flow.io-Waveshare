@@ -443,3 +443,281 @@ bool NextionDriver::pollEvent(HmiEvent& out)
 
     return false;
 }
+
+bool NextionDriver::parseCustomFrame_(const uint8_t* frame, uint8_t len, HmiEvent& out)
+{
+    if (!frame || len == 0) return false;
+
+    const uint8_t opcode = frame[0];
+    const uint8_t* payload = frame + 1;
+    const uint8_t payloadLen = (len > 0U) ? (uint8_t)(len - 1U) : 0U;
+
+    switch (opcode) {
+        case NEXTION_CMD_PAGE: {
+            if (payloadLen < 1U) return false;
+            uint32_t contextRef = 0U;
+            if (payloadLen >= 5U) {
+                contextRef = (uint32_t)payload[1] |
+                             ((uint32_t)payload[2] << 8) |
+                             ((uint32_t)payload[3] << 16) |
+                             ((uint32_t)payload[4] << 24);
+            }
+            const bool restoreContext = contextRef != 0U && isMenuPageId_(payload[0]);
+            const bool emitted = handlePageId_(payload[0], true, out);
+            // Context can resume the current menu without a page change.
+            // Otherwise preserve the Home, Page or ConfigExit navigation event.
+            if (restoreContext) {
+                out.type = HmiEventType::ConfigEnter;
+                out.pageId = payload[0];
+            }
+            if (out.type == HmiEventType::ConfigEnter) {
+                out.contextRef = contextRef;
+            }
+            return emitted || restoreContext;
+        }
+
+        case NEXTION_CMD_NAV:
+            if (payloadLen < 1U) return false;
+#ifdef FLOWIO_NEXTION_REMOTE_DRIVER
+            if (payload[0] >= NAV_BACK && payload[0] <= NAV_PREV) noteConfigPageNavigation_();
+#else
+            if (payload[0] >= NAV_BACK && payload[0] <= NAV_PREV) configRebuildRequired_ = true;
+#endif
+            switch (payload[0]) {
+                case NAV_HOME:
+                    out.type = HmiEventType::Home;
+                    return true;
+                case NAV_BACK:
+                    out.type = HmiEventType::Back;
+                    return true;
+                case NAV_VALIDATE:
+                    out.type = HmiEventType::Validate;
+                    return true;
+                case NAV_NEXT:
+                    out.type = HmiEventType::NextPage;
+                    return true;
+                case NAV_PREV:
+                    out.type = HmiEventType::PrevPage;
+                    return true;
+                case NAV_CONFIG_EXIT:
+                    pageReady_ = false;
+                    out.type = HmiEventType::ConfigExit;
+                    return true;
+                default:
+                    return false;
+            }
+
+        case NEXTION_CMD_ROW_ACTIVATE:
+            if (payloadLen < 1U || payload[0] >= ConfigMenuModel::RowsPerPage) return false;
+            out.type = HmiEventType::RowActivate;
+            out.row = payload[0];
+            return true;
+
+        case NEXTION_CMD_ROW_TOGGLE:
+            if (payloadLen < 1U || payload[0] >= ConfigMenuModel::RowsPerPage) return false;
+            out.type = HmiEventType::RowToggle;
+            out.row = payload[0];
+            return true;
+
+        case NEXTION_CMD_ROW_CYCLE:
+            if (payloadLen < 2U || payload[0] >= ConfigMenuModel::RowsPerPage) return false;
+            out.type = HmiEventType::RowCycle;
+            out.row = payload[0];
+            out.direction = (payload[1] == 0U || payload[1] == 0xFFU) ? -1 : 1;
+            return true;
+
+        case NEXTION_CMD_ROW_EDIT:
+            if (payloadLen < 1U || payload[0] >= ConfigMenuModel::RowsPerPage) return false;
+#ifndef FLOWIO_NEXTION_REMOTE_DRIVER
+            configRebuildRequired_ = true;
+#endif
+            out.type = HmiEventType::RowEdit;
+            out.row = payload[0];
+            return true;
+
+        case NEXTION_CMD_ROW_SET_TEXT: {
+            if (payloadLen < 2U || payload[0] >= ConfigMenuModel::RowsPerPage) return false;
+#ifdef FLOWIO_NEXTION_REMOTE_DRIVER
+            noteConfigPageNavigation_();
+#else
+            configRebuildRequired_ = true;
+#endif
+            out.type = HmiEventType::RowSetText;
+            out.row = payload[0];
+            const uint8_t textLen = (uint8_t)(payloadLen - 1U);
+            const uint8_t copyLen = (textLen < sizeof(out.text) - 1U) ? textLen : (uint8_t)(sizeof(out.text) - 1U);
+            memcpy(out.text, payload + 1, copyLen);
+            out.text[copyLen] = '\0';
+            return true;
+        }
+
+        case NEXTION_CMD_ROW_SET_SLIDER:
+            if (payloadLen < 2U || payload[0] >= ConfigMenuModel::RowsPerPage) return false;
+            out.type = HmiEventType::RowSetSlider;
+            out.row = payload[0];
+            if (payloadLen >= 5U) {
+                float value = 0.0f;
+                memcpy(&value, payload + 1, sizeof(value));
+                out.sliderValue = value;
+            } else {
+                out.sliderValue = (float)payload[1];
+            }
+            return true;
+
+        case NEXTION_CMD_HOME_ACTION:
+            if (payloadLen < 1U) return false;
+            out.type = HmiEventType::Command;
+            out.value = (payloadLen >= 2U) ? payload[1] : 1U;
+            switch (payload[0]) {
+                case HOME_ACTION_FILTRATION:
+                    out.command = (payloadLen >= 2U) ? HmiCommandId::HomeFiltrationSet : HmiCommandId::HomeFiltrationToggle;
+                    return true;
+#ifdef FLOWIO_NEXTION_REMOTE_DRIVER
+                case HOME_ACTION_AUTO_MODE:
+                    if (payloadLen >= 2U) {
+                        // 6.0.0 used 0/1 (Manual/Auto); 7.0.0 may use 0/1/2.
+                        out.command = HmiCommandId::HomeOperatingModeSet;
+                        return true;
+                    }
+                    if (isFullRowMenuLayout_()) {
+                        out.command = HmiCommandId::HomeOperatingModeCycle;
+                        return true;
+                    }
+                    return legacyAutoToggle_(out);
+#else
+                case HOME_ACTION_OPERATING_MODE:
+                    out.command = (payloadLen >= 2U) ? HmiCommandId::HomeOperatingModeSet : HmiCommandId::HomeOperatingModeCycle;
+                    return true;
+#endif
+                case HOME_ACTION_SYNC:
+                    out.command = HmiCommandId::HomeSyncRequest;
+                    return true;
+                case HOME_ACTION_CONFIG_OPEN:
+                    out.command = HmiCommandId::HomeConfigOpen;
+                    return true;
+                case HOME_ACTION_PH_PUMP:
+                    out.command = (payloadLen >= 2U) ? HmiCommandId::HomePhPumpSet : HmiCommandId::HomePhPumpToggle;
+                    return true;
+                case HOME_ACTION_ORP_PUMP:
+                    out.command = (payloadLen >= 2U) ? HmiCommandId::HomeOrpPumpSet : HmiCommandId::HomeOrpPumpToggle;
+                    return true;
+                case HOME_ACTION_PH_PUMP_TOGGLE:
+                    out.command = HmiCommandId::HomePhPumpToggle;
+                    return true;
+                case HOME_ACTION_ORP_PUMP_TOGGLE:
+                    out.command = HmiCommandId::HomeOrpPumpToggle;
+                    return true;
+                case HOME_ACTION_FILTRATION_TOGGLE:
+                    out.command = HmiCommandId::HomeFiltrationToggle;
+                    return true;
+#ifdef FLOWIO_NEXTION_REMOTE_DRIVER
+                case HOME_ACTION_AUTO_MODE_TOGGLE:
+                    if (isFullRowMenuLayout_()) {
+                        out.command = HmiCommandId::HomeOperatingModeCycle;
+                        return true;
+                    }
+                    return legacyAutoToggle_(out);
+                case HOME_ACTION_ORP_AUTO_MODE_TOGGLE:
+                case HOME_ACTION_PH_AUTO_MODE_TOGGLE:
+                    // Retired independent ORP/pH auto controls have no safe
+                    // equivalent in the unified Manual/Auto/Winter pool mode.
+                    // Never forward the old wire IDs (6/7) as new commands.
+                    return false;
+                case HOME_ACTION_WINTER_MODE_TOGGLE:
+                    if (isFullRowMenuLayout_()) {
+                        out.command = HmiCommandId::HomeWinterModeSelect;
+                        return true;
+                    }
+                    // Older TFTs display Winter as a toggle. Switching out
+                    // of Winter returns to Manual, never changes to Auto.
+                    if (!homeStateKnown_) return false;
+                    if ((homeStateBits_ & (1UL << HMI_HOME_STATE_WINTER_MODE)) != 0U) {
+                        out.command = HmiCommandId::HomeOperatingModeSet;
+                        out.value = 0U;
+                    } else {
+                        out.command = HmiCommandId::HomeWinterModeSelect;
+                    }
+                    return true;
+#else
+                case HOME_ACTION_OPERATING_MODE_CYCLE:
+                    out.command = HmiCommandId::HomeOperatingModeCycle;
+                    return true;
+                case HOME_ACTION_WINTER_MODE_SELECT:
+                    out.command = HmiCommandId::HomeWinterModeSelect;
+                    return true;
+#endif
+                case HOME_ACTION_LIGHTS_TOGGLE:
+                    out.command = HmiCommandId::HomeLightsToggle;
+                    return true;
+                case HOME_ACTION_ROBOT_TOGGLE:
+                    out.command = HmiCommandId::HomeRobotToggle;
+                    return true;
+                case HOME_ACTION_HEATER_TOGGLE:
+                    out.command = HmiCommandId::HomeHeaterToggle;
+                    return true;
+                case HOME_ACTION_FILLING_TOGGLE:
+                    out.command = HmiCommandId::HomeFillingToggle;
+                    return true;
+                case HOME_ACTION_ANIM_CAPABILITIES:
+                    homeNavigation_.reportActive(out.value == 1U);
+                    out.command = HmiCommandId::HomeAnimCapabilities;
+                    return true;
+                case HOME_ACTION_DISPLAY_WIFI_FACTORY_RESET:
+                    out.command = HmiCommandId::DisplayWifiFactoryReset;
+                    return true;
+                default:
+                    return false;
+            }
+
+        default:
+            return false;
+    }
+}
+
+bool NextionDriver::handlePageId_(uint8_t pageId, bool emitEvents, HmiEvent& out)
+{
+    const bool wasKnown = currentPageKnown_;
+    const uint8_t prevPage = currentPage_;
+    const bool wasConfigPage = pageReady_;
+
+    currentPageKnown_ = true;
+    currentPage_ = pageId;
+    pageReady_ = isMenuPageId_(pageId);
+    // Only older dual-home HMIs require a redirect after native navigation.
+    if (homeNavigation_.legacyReturnNeedsRedirect(
+            isHomePageId_(pageId) && wasKnown && !isHomePageId_(prevPage), emitEvents)) {
+        (void)requestHomePage();
+    }
+
+    if (!emitEvents) return false;
+    const bool pageChanged = (!wasKnown || prevPage != pageId);
+#ifdef FLOWIO_NEXTION_REMOTE_DRIVER
+    if (pageChanged) {
+        configVisibilityMask_ = 0U;
+        // Returning from a keyboard recreates the menu with HMI defaults.
+        // Neither visible nor hidden states from the previous page are known.
+        configVisibilityKnownMask_ = 0U;
+    }
+#endif
+    if (pageReady_ && !wasConfigPage) {
+        out.type = HmiEventType::ConfigEnter;
+        out.pageId = pageId;
+        return true;
+    }
+    if (!pageReady_ && wasConfigPage) {
+        out.type = HmiEventType::ConfigExit;
+        out.pageId = pageId;
+        return true;
+    }
+    if (isHomePageId_(pageId) && pageChanged) {
+        out.type = HmiEventType::Home;
+        out.pageId = pageId;
+        return true;
+    }
+    if (pageChanged) {
+        out.type = HmiEventType::Page;
+        out.pageId = pageId;
+        return true;
+    }
+    return false;
+}
