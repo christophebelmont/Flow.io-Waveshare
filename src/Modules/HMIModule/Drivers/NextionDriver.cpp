@@ -171,10 +171,6 @@ bool NextionDriver::begin()
     (void)detectDisplayVersion();
     // Page 10 exists ONLY in the combined Origin + Anim HMI. Check a native
     // global marker before ever navigating to it; older 7.0.0 TFTs remain safe.
-    homeNavigation_.probe(versionDetected_, displayVersion_,
-        [this](const char* name, uint32_t& value, uint16_t timeout) {
-            return readNumber_(name, value, timeout);
-        });
     // ESP32 OTA leaves the independent Nextion running, including any
     // pixel-only black update overlay. A page reload after ESP32 reboot
     // is required to recover all of the existing HMI components.
@@ -689,6 +685,13 @@ bool NextionDriver::detectDisplayVersion(uint16_t timeoutMs, bool force)
     strncpy(displayVersion_, detected, sizeof(displayVersion_) - 1U);
     displayVersion_[sizeof(displayVersion_) - 1U] = '\0';
     versionDetected_ = true;
+    // Probe on version discovery, including delayed discovery after boot/OTA.
+    if (refreshPresentation || !homeNavigation_.dualHomeAvailable()) {
+        homeNavigation_.probe(versionDetected_, displayVersion_,
+            [this](const char* name, uint32_t& value, uint16_t timeout) {
+                return readNumber_(name, value, timeout);
+            });
+    }
     if (refreshPresentation && identityDetected_) {
         presentation_.probe(displayVersion_, displayIdentity_.compatibility,
             [this](const char* expr, uint32_t& value, uint16_t timeout) {
