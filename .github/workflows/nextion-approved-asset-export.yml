@@ -15,7 +15,7 @@ jobs:
   export-source:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v6
       - name: Verify native approved source without transformations
         run: |
           python - <<'PY'
