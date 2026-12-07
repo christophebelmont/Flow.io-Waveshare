@@ -138,7 +138,6 @@ private:
     uint32_t configVisibilityKnownMask_ = 0U;
 
     bool isFullRowMenuLayout_() const;
-    bool legacyAutoToggle_(HmiEvent& out) const;
     bool parseCustomFrame_(const uint8_t* frame, uint8_t len, HmiEvent& out);
     bool handlePageId_(uint8_t pageId, bool emitEvents, HmiEvent& out);
     // Logical HMI event IDs differ from Nextion physical page numbers.
