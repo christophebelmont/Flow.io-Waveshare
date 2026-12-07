@@ -105,7 +105,43 @@ void check(const char* model, const char* version, bool dual, bool native) {
     for (const char* command : {"vis bBack,", "vis bValid,", "tsw bBack,", "tsw bValid,"})
         assert(!f.sent(command));
 }
+// Reproduce the exact V7 3.5-inch sequence: custom logical ConfigEnter
+// followed by a periodic native sendme report of physical page 5.
+void checkSmallDisplayNativePageReports() {
+    Fixture f("NX4832K035_011", "7.0.0", false, false);
+    assert(f.driver.hasDisplayIdentity());
+    f.page(10);
+    ConfigMenuView view{};
+    view.pageCount = 1U;
+    auto native = [&](uint8_t id, HmiEvent& event) {
+        f.serial.received.insert(f.serial.received.end(), {0x66,id,0xFF,0xFF,0xFF});
+        return f.driver.pollEvent(event);
+    };
+    HmiEvent event{};
+    for (unsigned i = 0; i < 3; ++i) {
+        testNowMs += 5000U;
+        assert(!native(5U, event)); // no false ConfigExit, stable logical page
+        assert(f.driver.isConfigPage() && !f.driver.isAlarmPage());
+        assert(f.driver.renderConfigMenu(view));
+    }
+    assert(native(2U, event) && event.type == HmiEventType::ConfigExit);
+    assert(event.pageId == 12U && !f.driver.isConfigPage());
+    assert(native(3U, event) && event.type == HmiEventType::Page);
+    assert(event.pageId == 13U && !f.driver.isConfigPage());
+    f.page(10U);
+    assert(!native(5U, event));
+    assert(f.driver.isConfigPage());
+    assert(native(1U, event) && event.type == HmiEventType::ConfigExit);
+    assert(f.driver.isHomePage());
+    f.page(11U);
+    assert(!native(7U, event));
+    assert(f.driver.isAlarmPage());
+    assert(native(4U, event) && event.type == HmiEventType::ConfigExit);
+    assert(event.pageId == 4U && !f.driver.isConfigPage());
+    assert(native(0U, event) && !f.driver.isHomePage());
+}
 int main() {
+    checkSmallDisplayNativePageReports();
     check("NX8048P050_011","7.0.0",true,true);
     check("NX8048P070_011","7.0.0",true,true);
     check("NX8048P050_011","7.0.0",true,false);

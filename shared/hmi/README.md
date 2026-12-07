@@ -12,7 +12,7 @@ and RTC conversion: `HmiUdpProtocol.cpp/.h` in this directory.
 | `shared/hmi/NextionDisplayIdentity.cpp/.h` | Real Nextion model parser (also forwarded by both firmware trees) |
 | `shared/hmi/HmiCommandIds.h` | One canonical command ID list |
 | `shared/hmi/HmiEventTypes.h` | Canonical HMI touch events, home states, alarms, field enums |
-| `shared/hmi/NextionPagePolicy.h` | Model-specific Functions page and connection indicator policy |
+| `shared/hmi/NextionPagePolicy.h` | Model-specific native page mapping, Functions page and connection indicator policy |
 | `shared/hmi/NextionHomeSkin.h` | Shared Origin/Anim navigation state machine, probes, synchronization and native/legacy policy |
 | `shared/hmi/HmiDriverTypes.h` | Canonical abstract driver interface, includes event types |
 | `shared/hmi/HmiViews/ConfigMenuView.h` | Shared configuration view models templated for 64/28-byte keys |
@@ -46,3 +46,14 @@ and 345-byte UDP snapshot, plus a six-row fixed wire contract.
 
 Both build environments keep their forwarding headers for auto-compilation
 and legacy include compatibility.
+
+## Native Nextion page reports
+
+On the canonical 3.5-inch V7 HMI, native `sendme` reports physical page 5
+for ConfigStore and 7 for alarms; the custom UART PAGE events use logical
+10 and 11 respectively. Both drivers normalize the native reports through
+`NextionPagePolicy.h` before updating the page state. Keyboard and globals
+reports must not be mistaken for Home, ConfigStore or alarms. The host
+regression test verifies the canonical HMI page order and exercises actual
+UART frames on both drivers, including repeated reports while ConfigStore
+is active. Legacy layouts retain their existing behavior.

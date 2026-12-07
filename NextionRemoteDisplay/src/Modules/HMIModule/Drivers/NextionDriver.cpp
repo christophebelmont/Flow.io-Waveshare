@@ -1518,8 +1518,9 @@ bool NextionDriver::pollEvent(HmiEvent& out)
                 const bool valid = pageResponseBuf_[1] == NEXTION_FF &&
                                    pageResponseBuf_[2] == NEXTION_FF &&
                                    pageResponseBuf_[3] == NEXTION_FF;
-                const uint8_t pageId = homeNavigation_.logicalPage(
-                    pageResponseBuf_[0], cfg_.homePageId);
+                const uint8_t pageId = NextionPagePolicy::nativePage35V7(
+                    homeNavigation_.logicalPage(pageResponseBuf_[0], cfg_.homePageId),
+                    displayIdentity_, versionDetected_ ? displayVersion_ : nullptr);
                 pageResponseActive_ = false;
                 pageResponseLen_ = 0U;
                 emitDebug_(valid ? "page-rx" : "page-drop", pageResponseBuf_, PageResponseBufSize);

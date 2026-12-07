@@ -2,6 +2,7 @@
 from pathlib import Path
 import subprocess
 import tempfile
+import tomllib
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -37,6 +38,13 @@ class NextionPageEventTests(unittest.TestCase):
                             "test/host/nextion_config_presentation.cpp", "-o", str(binary)],
                            cwd=ROOT, check=True, timeout=60)
             subprocess.run([str(binary)], cwd=ROOT, check=True, timeout=60)
+
+    def test_small_display_native_page_contract(self):
+        source = ROOT / "nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0/source/app.toml"
+        with source.open("rb") as stream:
+            pages = tomllib.load(stream)["pages"]
+        self.assertEqual(pages, ["globals", "pageHome", "pageKeyPad", "pageKeyBoard",
+                                 "pageHomeSwtch", "pageCfgMenu", "pageReboot", "pageAlarms"])
 
     def test_pagination_and_encoding_on_both_uart_drivers(self):
         for source, include in (("src", "include"),
