@@ -26,6 +26,7 @@
 // #define DEBUG_SERIAL_ENABLE
 #include "ESPNexUpload.h"
 #include "../../../shared/hmi/NextionTftUpload.h"
+#include "../../../shared/hmi/NextionBaudDiscovery.h"
 
 
 #if defined ESP8266
@@ -132,74 +133,17 @@ bool ESPNexUpload::prepareUpload(uint32_t file_size){
 
 
 uint32_t ESPNexUpload::_getBaudrate(void){
-
-    _baudrate = 0;
-    uint32_t baudrate_array[7] = {115200,19200,9600,57600,38400,4800,2400};
-    for(uint8_t i = 0; i < 7; i++)
-    {
-        if(_searchBaudrate(baudrate_array[i]))
-        {
-            _baudrate = baudrate_array[i];
-            _printInfoLine(F("baudrate determined"));
-            break;
-        }
-		delay(1500); // wait for 1500 ms
-    }
+    _baudrate = NextionBaudDiscovery::find(115200U,
+        [this](uint32_t baud) { return _searchBaudrate(baud); });
     return _baudrate;
 }
 
 
 
 bool ESPNexUpload::_searchBaudrate(uint32_t baudrate){
-
-    #if defined ESP8266
-        yield();
-    #endif
-
-    String response = String("");
-	_printInfoLine();
-	dbSerialPrint(F("init nextion serial interface on baudrate: "));
-	dbSerialPrintln(baudrate);
-
-    _beginSerial(baudrate);
-	_printInfoLine(F("ESP baudrate established, try to connect to display"));
-	const char _nextion_FF_FF[3] = {0xFF, 0xFF, 0x00};
-
-    this->sendCommand("DRAKJHSUYDGBNCJHGJKSHBDN");
-	this->sendCommand("",true,true); // 0x00 0xFF 0xFF 0xFF
-
-	this->recvRetString(response);
-	if(response.length() == 0 || response[0] != 0x1A){
-		_printInfoLine(F("first indication that baudrate is wrong"));
-	}else {
-		_printInfoLine(F("first respone from display, first indication that baudrate is correct"));
-	}
-	
-	this->sendCommand("connect"); // first connect attempt
-	
-    this->recvRetString(response);
-    if(response.indexOf(F("comok")) == -1){
-		_printInfoLine(F("display doesn't accept the first connect request"));
-    } else {
-		_printInfoLine(F("display accept the first connect request"));
-	}
-
-	response = String("");  
-	delay(110); // based on serial analyser from Nextion editor V0.58 to Nextion display NX4024T032_011R
-	this->sendCommand(_nextion_FF_FF, false);
-
-	this->sendCommand("connect"); // second attempt
-	this->recvRetString(response);
-	if(response.indexOf(F("comok")) == -1 && (response.length() == 0 || response[0] != 0x1A)) {
-		_printInfoLine(F("display doesn't accept the second connect request"));
-		_printInfoLine(F("conclusion, wrong baudrate"));
-		return 0;
-	}else {
-		_printInfoLine(F("display accept the second connect request"));
-		_printInfoLine(F("conclusion, correct baudrate"));
-	}
-
-	return 1;
+    return NextionBaudDiscovery::probe(nexSerial, baudrate,
+        [this](uint32_t baud) { _beginSerial(baud); },
+        [this](const char* command) { sendCommand(command); });
 }
 
 
