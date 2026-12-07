@@ -828,15 +828,10 @@ bool NextionDriver::renderConfigMenu(const ConfigMenuView& view)
     // generic version feature. The 5/7-inch shared HMI is also 7.0.0
     // but deliberately keeps its legacy 800x480 menu components/events.
     // Shared 800x480 5/7-inch HMI: two-column rows, not 3.5-inch hotspots.
-    const bool wideConfigRows = versionDetected_ &&
-                                NextionPagePolicy::hasModernLayout(displayVersion_) &&
-                                identityDetected_ &&
-                                (strncmp(displayIdentity_.compatibility, "NX8048P050", 10U) == 0 ||
-                                 strncmp(displayIdentity_.compatibility, "NX8048P070", 10U) == 0);
-    const bool fullRowMenu = versionDetected_ &&
-                             NextionPagePolicy::hasModernLayout(displayVersion_) &&
-                             identityDetected_ &&
-                             strncmp(displayIdentity_.compatibility, "NX4832K035", 10U) == 0;
+    const bool wideConfigRows = identityDetected_ &&
+        NextionPagePolicy::wideConfigRows(displayIdentity_, versionDetected_ ? displayVersion_ : nullptr);
+    const bool fullRowMenu = identityDetected_ &&
+        NextionPagePolicy::fullRowMenu(displayIdentity_, versionDetected_ ? displayVersion_ : nullptr);
     (void)sendCmd_("vis tLoading,0");
     if (wideConfigRows)
         (void)sendCmd_("vis tBckGround,0");
@@ -956,15 +951,10 @@ bool NextionDriver::refreshConfigMenuValues(const ConfigMenuView& view)
     // generic version feature. The 5/7-inch shared HMI is also 7.0.0
     // but deliberately keeps its legacy 800x480 menu components/events.
     // Shared 800x480 5/7-inch HMI: two-column rows, not 3.5-inch hotspots.
-    const bool wideConfigRows = versionDetected_ &&
-                                NextionPagePolicy::hasModernLayout(displayVersion_) &&
-                                identityDetected_ &&
-                                (strncmp(displayIdentity_.compatibility, "NX8048P050", 10U) == 0 ||
-                                 strncmp(displayIdentity_.compatibility, "NX8048P070", 10U) == 0);
-    const bool fullRowMenu = versionDetected_ &&
-                             NextionPagePolicy::hasModernLayout(displayVersion_) &&
-                             identityDetected_ &&
-                             strncmp(displayIdentity_.compatibility, "NX4832K035", 10U) == 0;
+    const bool wideConfigRows = identityDetected_ &&
+        NextionPagePolicy::wideConfigRows(displayIdentity_, versionDetected_ ? displayVersion_ : nullptr);
+    const bool fullRowMenu = identityDetected_ &&
+        NextionPagePolicy::fullRowMenu(displayIdentity_, versionDetected_ ? displayVersion_ : nullptr);
     if (fullRowMenu)
         (void)sendCmdFmt_("vaCfgEdit.val=%u",
                           view.mode == ConfigMenuMode::Edit ? 1U : 0U);
