@@ -20,7 +20,7 @@ permissions:
 jobs:
 
   github-publication-matrix:
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os == 'macos-latest' && 'macos-15-intel' || matrix.os }}
     strategy:
       fail-fast: false
       matrix:
@@ -43,7 +43,7 @@ jobs:
         run: python -m compileall -q nextion/scripts/hmi_reference.py nextion/scripts/run_nextion.py nextion/scripts/nextion_git_publish.py
 
   hmi-policy-matrix:
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os == 'macos-latest' && 'macos-15-intel' || matrix.os }}
     strategy:
       fail-fast: false
       matrix:
