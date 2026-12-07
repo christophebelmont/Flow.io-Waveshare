@@ -17,7 +17,7 @@ public:
     template <typename ReadNumber>
     void probe(const char* version, const char* model, ReadNumber read) {
         reset();
-        if (!version || strcmp(version, "7.0.0") != 0 || !model ||
+        if (!version || !version[0] || !model ||
             (strncmp(model, "NX8048P050", 10U) != 0 &&
              strncmp(model, "NX8048P070", 10U) != 0)) return;
         uint32_t flags = 0U;
