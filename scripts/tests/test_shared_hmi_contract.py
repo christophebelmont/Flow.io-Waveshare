@@ -93,7 +93,8 @@ remote = read("NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.
 client = read("NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp")
 assert "NextionPagePolicy::hasModernLayout" in remote
 assert 'LegacyLayoutVersion = "6.0.0"' in read("shared/hmi/NextionPagePolicy.h")
-assert "identityDetected_" in remote and "NX4832K035" in remote
+assert "identityDetected_" in remote
+assert "NX4832K035" in read("shared/hmi/NextionPagePolicy.h")
 assert 'const bool threeDMenu = isFullRowMenuLayout_()' in remote
 assert "parseNextionConnectResponse(response, detected)" in remote
 assert "if (!homeStateKnown_) return false;" in remote
