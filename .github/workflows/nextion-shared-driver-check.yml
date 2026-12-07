@@ -8,6 +8,11 @@ on:
       - 'src/Modules/HMIModule/Drivers/**'
       - 'NextionRemoteDisplay/src/Modules/HMIModule/Drivers/**'
       - 'src/Modules/Network/FirmwareUpdateModule/**'
+      - 'scripts/tests/test_shared_hmi_contract.py'
+      - 'scripts/tests/test_nextion_home_skin_shared.py'
+      - 'scripts/tests/test_esp32_ota_nextion_overlay.py'
+      - 'NextionRemoteDisplay/scripts/tests/test_nextion_identity_sleep_cache.py'
+      - 'NextionRemoteDisplay/scripts/tests/test_nextion_udp_menu_compat.py'
       - '.github/workflows/nextion-shared-driver-check.yml'
 permissions:
   contents: read
