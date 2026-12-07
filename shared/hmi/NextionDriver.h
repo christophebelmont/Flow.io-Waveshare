@@ -159,7 +159,6 @@ private:
     bool setConfigVisibility_(uint8_t bit, const char* objectName, bool visible);
     void noteConfigPageNavigation_();
     bool sendRawCmd_(const char* cmd);
-    bool waitUploadAck_(uint16_t timeoutMs);
 #endif
 
     bool parseCustomFrame_(const uint8_t* frame, uint8_t len, HmiEvent& out);
