@@ -5,14 +5,14 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
-local = (ROOT / "src/Modules/HMIModule/Drivers/NextionDriver.cpp").read_text()
-remote = (ROOT / "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp").read_text()
-local_h = (ROOT / "src/Modules/HMIModule/Drivers/NextionDriver.h").read_text()
-remote_h = (ROOT / "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.h").read_text()
+local = (ROOT / "src/Modules/HMIModule/Drivers/NextionDriver.cpp").read_text() + (ROOT / "shared/hmi/NextionDriverUart.inc").read_text()
+remote = (ROOT / "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp").read_text() + (ROOT / "shared/hmi/NextionDriverUart.inc").read_text()
+local_h = (ROOT / "src/Modules/HMIModule/Drivers/NextionDriver.h").read_text() + (ROOT / "shared/hmi/NextionDriver.h").read_text()
+remote_h = (ROOT / "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.h").read_text() + (ROOT / "shared/hmi/NextionDriver.h").read_text()
 
 for driver, header in ((local, local_h), (remote, remote_h)):
     assert "NextionHomeSkin::Navigation homeNavigation_;" in header
-    for method in ("probe", "requestHome", "sync", "cacheStateBits",
+    for method in ("onVersionDetected", "requestHome", "sync", "cacheStateBits",
                    "needsSwitch", "homeCommand", "logicalPage", "reportActive",
                    "legacyReturnNeedsRedirect"):
         assert f"homeNavigation_.{method}(" in driver
@@ -57,7 +57,8 @@ int main() {
     assert(!NextionPagePolicy::showConnectionIndicator(true, small));
     assert(NextionPagePolicy::showConnectionIndicator(true, large));
     assert(!NextionPagePolicy::showConnectionIndicator(false, large));
-    assert(!NextionHomeSkin::supportsDualHome("6.0.0", true, 1));
+    assert(!NextionHomeSkin::supportsDualHome("6.0.0", false, 0));
+    assert(NextionHomeSkin::supportsDualHome("8.0.0", true, 1));
     assert(!NextionHomeSkin::supportsDualHome("7.0.0", false, 1));
     assert(!NextionHomeSkin::supportsDualHome("7.0.0", true, 0));
     assert(NextionHomeSkin::supportsDualHome("7.0.0", true, 1));
@@ -136,7 +137,8 @@ int main() {
     assert(writes == beforeWrites && nav.logicalPage(10, 0) == 10);
     int beforeReads = reads;
     nav.probe(true, "6.0.0", read);
-    assert(reads == beforeReads);
+    assert(reads == beforeReads + 1 && !nav.dualHomeAvailable());
+    beforeReads = reads;
     nav.probe(false, "7.0.0", read);
     assert(reads == beforeReads);
     return 0;
