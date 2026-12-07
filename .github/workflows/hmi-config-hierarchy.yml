@@ -27,6 +27,7 @@ on:
       - 'src/Modules/Network/WifiModule/text/cfgmods.fr.json'
       - 'src/Modules/**/text/cfgmods.fr.json'
       - 'data/webinterface/app.js'
+      - 'src/Modules/Network/WebInterfaceModule/RemoteNextionOta.cpp'
       - 'platformio.ini'
 permissions:
   contents: read
@@ -45,6 +46,8 @@ jobs:
         run: python scripts/tests/test_shared_core_contract.py
       - name: Generate the Web tree once and validate Nextion C++/MQTT/HA parity
         run: python scripts/tests/test_hmi_config_hierarchy.py
+      - name: Validate configurable RemoteDisplay OTA artifact paths
+        run: python NextionRemoteDisplay/scripts/tests/test_remote_pull_contract.py
       - name: Install PlatformIO with pinned firmware environment
         run: python -m pip install 'pioarduino==6.2.0'
       - name: Compile real Flow.io ESP32-S3 firmware
