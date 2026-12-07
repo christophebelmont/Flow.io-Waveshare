@@ -14,10 +14,13 @@ lectures de l'IA, jamais l'exécution des scripts ni les contrôles obligatoires
 **Échanges et audits** : enchaîner les phases existantes sans récapitulatifs
 redondants ; communiquer les décisions nécessaires, anomalies, blocages et le
 résultat final. Conserver les validations utilisateur requises et les preuves.
-Pour un audit, réutiliser les conclusions vérifiées et leur référence Git ;
-comparer cette référence à la tête actuelle et examiner les changements et
-leurs dépendances. Élargir si la référence manque, si les preuves sont périmées
-ou si un impact transversal est possible. Ne pas répéter les audits inchangés.
+Comparaison incrémentale par défaut : conserver les deux références Git et
+les conclusions vérifiées ; actualiser les deux branches, examiner uniquement
+les nouveaux commits, les fichiers modifiés et leurs dépendances, puis mettre
+à jour le bilan existant. Aucune réanalyse complète sans justification technique
+consignée (référence absente/invalide, historique réécrit, changement transversal).
+Priorité à l’économie de tokens : diffs ciblés et sorties compactes, sans relire
+ni répéter les analyses inchangées.
 Cette économie de lecture ne dispense d'aucun contrôle de fabrication.
 
 Avant toute modification C++ Nextion : comparer les deux ESP32, mutualiser la logique identique dans shared/hmi, conserver uniquement les adaptations propres aux cibles, tester le module partagé et compiler les deux firmwares.
