@@ -12,6 +12,18 @@ L'assistant ne doit introduire aucune nouvelle règle fonctionnelle, catégorie,
 
 Avant toute modification C++ liée au Nextion, comparer les implémentations Flow.io et RemoteDisplay. Placer dans shared/hmi une seule implémentation des règles, états, constantes, conversions, commandes et traitements communs ; ne garder dans chaque cible que ses adaptations UART, UDP, matériel et cycle de vie réellement spécifiques. Réutiliser les modules communs avant d'en créer un nouveau. Justifier les différences restantes et vérifier qu'aucune logique commune n'a été dupliquée. Tester le module partagé sur hôte et compiler les deux cibles ESP32. Une refactorisation C++ sans modification du HMI ne nécessite pas de reconstruire les TFT.
 
+## Reprise graphique verrouillée d’une référence Git
+
+Pour une reprise de plusieurs pages expressément autorisée, conserver le commit
+Git exact et verrouiller les empreintes des deux fichiers natifs de chaque page
+reprise dans le champ reference_import du plan de demande. La page Anim et ses
+ressources existantes restent hors périmètre. Les autres règles de contrôle,
+contrats, revue exacte du changement, captures natives et scénarios de chaque
+page restent obligatoires. Toute empreinte différente bloque la fabrication.
+Le fond natif déjà extrait et conservé peut être plus petit que la page :
+vérifier son empreinte et ses dimensions réelles sans redimensionner le PNG ;
+un nouveau fond doit toujours correspondre à la résolution de la page.
+
 ## Règle commune aux six phases
 
 Chaque phase consomme les informations, décisions et résultats déjà enregistrés par les phases précédentes. Ne jamais redemander une information connue, ni solliciter une seconde approbation du même objet inchangé, ni répéter un contrôle déjà réalisé sur les mêmes données. Les décisions de création de HMI et de page sont prises une seule fois en phase 1 ; la phase 2 prépare le fond et la phase 3 réalise la création. Les contrôles nouveaux portent uniquement sur les nouveaux résultats, ou sur les données effectivement modifiées. La vérification d'intégrité à une frontière de fabrication ou de publication ne constitue pas une nouvelle approbation utilisateur. En cas de changement, invalider seulement les résultats dépendants.

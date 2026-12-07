@@ -11,6 +11,36 @@ import hmi_reference as hmi
 
 
 class AuthorityTests(unittest.TestCase):
+    def test_exact_reference_import_scope(self):
+        ref = {"commit": "a" * 40, "pages": {"settings": {".nx": "b" * 64, ".page.toml": "c" * 64}}}
+        self.assertEqual(hmi.locked_reference_pages({"reference_import": ref}, ["home", "settings"]), ref["pages"])
+        with self.assertRaises(ValueError):
+            hmi.locked_reference_pages({"reference_import": ref}, ["home"])
+        with self.assertRaises(ValueError):
+            hmi.locked_reference_pages({"reference_import": ref}, ["home", "settings", "pageHomeAnim"])
+        ref["pages"]["settings"][".nx"] = "invalid"
+        with self.assertRaises(ValueError):
+            hmi.locked_reference_pages({"reference_import": ref}, ["home", "settings"])
+
+    def test_retained_native_wallpaper_does_not_resize(self):
+        import json
+        from PIL import Image
+        from validate_hmi import lock_background, read_wallpaper_lock
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "approved-wallpaper.png"
+            Image.new("RGB", (799, 480)).save(path)
+            digest = hmi._sha(path)
+            with self.assertRaises(ValueError):
+                lock_background(path, (800, 480), "home", hmi.BIG, digest)
+            record = lock_background(path, (800, 480), "home", hmi.BIG, digest,
+                                     retained_native_size=(799, 480))
+            lock = Path(folder) / "wallpaper.json"
+            lock.write_text(json.dumps(record))
+            self.assertEqual(read_wallpaper_lock(lock)[1]["retained_native_size"], [799, 480])
+            Image.new("RGB", (800, 480)).save(path)
+            with self.assertRaises(ValueError):
+                read_wallpaper_lock(lock)
+
     def test_locked_multi_page_scope_and_visual_guard(self):
         import json
         with tempfile.TemporaryDirectory() as folder:

@@ -41,12 +41,16 @@ def check_native_png(path, size):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def lock_background(path, size, page, model, approved_sha):
-    digest = check_native_png(path, size)
+def lock_background(path, size, page, model, approved_sha, *, retained_native_size=None):
+    native_size = tuple(retained_native_size or size)
+    if any(n <= 0 or n > limit for n, limit in zip(native_size, size)) or len(native_size) != 2:
+        raise ValueError("Fond natif hors de la page")
+    digest = check_native_png(path, native_size)
     if digest != approved_sha:
         raise ValueError("SHA-256 du PNG approuvé différent")
     return dict(status="owner-approved", page=page, model=model,
-                width=size[0], height=size[1], path=str(path), sha256=digest)
+                width=size[0], height=size[1], path=str(path), sha256=digest,
+                **({"retained_native_size": list(native_size)} if native_size != tuple(size) else {}))
 
 
 def read_wallpaper_lock(lock_path):
@@ -56,7 +60,11 @@ def read_wallpaper_lock(lock_path):
     if lock["status"] != "owner-approved":
         raise ValueError("Fond non approuvé")
     path = lock_path.parent / "approved-wallpaper.png"
-    if check_native_png(path, (lock["width"], lock["height"])) != lock["sha256"]:
+    size = (lock["width"], lock["height"])
+    native_size = lock.get("retained_native_size", size)
+    if len(native_size) != 2 or any(n <= 0 or n > limit for n, limit in zip(native_size, size)):
+        raise ValueError("Fond natif hors de la page")
+    if check_native_png(path, native_size) != lock["sha256"]:
         raise ValueError("Fond approuvé modifié")
     return path, lock
 

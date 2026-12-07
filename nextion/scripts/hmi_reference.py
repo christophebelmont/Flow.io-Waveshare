@@ -716,7 +716,17 @@ def prepare_wallpaper(model, choice=None, png=None, approved_sha=None, hmi=None,
         png = Path(png or input("Chemin du PNG définitif : ").strip())
     else:
         raise ValueError("Choix de fond invalide")
-    digest = check_native_png(png, size)
+    # An already extracted native background can be smaller than its page.
+    # Only retaining that exact verified resource (not importing a new one) is allowed.
+    retained_size = None
+    if choice == "c":
+        from PIL import Image
+        inventory = json.loads((dest / "inventory.json").read_text(encoding="utf-8"))
+        if source_fingerprints(dest / "source") != inventory["source_files"]:
+            raise ValueError("Extraction native modifiée")
+        with Image.open(png) as image:
+            retained_size = image.size
+    digest = check_native_png(png, retained_size or size)
     print(f"PNG exact à présenter : {png} ; SHA-256 : {digest}")
     if choice == "c" and approved_sha is None:
         approved_sha = digest  # Explicitly retaining the existing native background.
@@ -727,7 +737,7 @@ def prepare_wallpaper(model, choice=None, png=None, approved_sha=None, hmi=None,
                 image.show(title="Fond définitif à valider")
         print("Validation utilisateur requise ; relancer avec --approved-sha après présentation du PNG.")
         return
-    lock = lock_background(png, size, page, model, approved_sha)
+    lock = lock_background(png, size, page, model, approved_sha, retained_native_size=retained_size)
     target = dest / "approved-wallpaper.png"
     if target.exists() and _sha(target) != digest:
         raise RuntimeError("Fond déjà verrouillé différent ; nouvelle préparation requise")
@@ -822,6 +832,27 @@ def verify_secondary_page_layout(before, after, *, utf8_migration=False):
         raise ValueError("Nouveau composant graphique secondaire interdit")
 
 
+def locked_reference_pages(plan, scope):
+    """Exact owner-authorized Git import; no wildcard or visual bypass."""
+    reference = plan.get("reference_import")
+    if reference is None:
+        return {}
+    import re
+    if (not isinstance(reference, dict) or set(reference) != {"commit", "pages"}
+            or not re.fullmatch(r"[0-9a-f]{40}", reference["commit"])):
+        raise ValueError("Référence Git importée invalide")
+    pages = reference["pages"]
+    if (not isinstance(pages, dict) or not pages or not set(pages) <= set(scope)
+            or "pageHomeAnim" in scope):
+        raise ValueError("Pages graphiques hors périmètre")
+    for page, hashes in pages.items():
+        if (page == "pageHomeAnim" or not isinstance(hashes, dict)
+                or set(hashes) != {".page.toml", ".nx"}
+                or any(not re.fullmatch(r"[0-9a-f]{64}", sha) for sha in hashes.values())):
+            raise ValueError("Import graphique non verrouillé ou Anim protégé")
+    return pages
+
+
 def verify_design_resources(workspace, origin, source):
     """Keep resource IDs, permitting in-place replacement of target-only PNGs."""
     import tomllib
@@ -832,9 +863,11 @@ def verify_design_resources(workspace, origin, source):
     replaced = []
     scope = request_page_scope(workspace, origin)
     plan_path = workspace / "request-plan.json"
-    migrate = encoding_migration(json.loads(plan_path.read_text(encoding="utf-8"))) if plan_path.is_file() else False
+    plan = json.loads(plan_path.read_text(encoding="utf-8")) if plan_path.is_file() else {}
+    migrate = encoding_migration(plan)
+    reference_pages = locked_reference_pages(plan, scope)
     migrated_fonts = []
-    if (len(scope) > 1 or migrate) and (workspace / "design-request.sha256").read_text(encoding="utf-8").strip() != _sha(workspace / "request-plan.json"):
+    if (len(scope) > 1 or migrate or reference_pages) and (workspace / "design-request.sha256").read_text(encoding="utf-8").strip() != _sha(workspace / "request-plan.json"):
         raise ValueError("Périmètre modifié après verrouillage")
     if not origin.get("create_hmi"):
         baseline = workspace / "source"
@@ -886,8 +919,12 @@ def verify_design_resources(workspace, origin, source):
         for name in app.get("fonts", []):
             if decode_font((source / "fonts" / (name + ".zi")).read_bytes()).encoding != "utf-8":
                 raise ValueError(f"Police non migrée : {name}")
+    for page, fingerprints in reference_pages.items():
+        for suffix, expected in fingerprints.items():
+            if _sha(source / "pages" / (page + suffix)) != expected:
+                raise ValueError(f"Import graphique modifié après verrouillage : {page}{suffix}")
     for page in scope:
-        if page != origin["page"]:
+        if page != origin["page"] and page not in reference_pages:
             name = f"pages/{page}.page.toml"
             verify_secondary_page_layout(baseline / name, source / name, utf8_migration=migrate)
     originals = set(old.get("pictures", []))
@@ -996,6 +1033,11 @@ def lock_request_plan(dest, plan):
     if "pages" in plan:
         origin = json.loads((dest / "origin.json").read_text(encoding="utf-8"))
         record["pages"] = validate_page_scope(dest, origin, plan["pages"])
+    if "reference_import" in plan:
+        locked_reference_pages(plan, record.get("pages", []))
+        subprocess.run(["git", "cat-file", "-e", plan["reference_import"]["commit"] + "^{commit}"],
+                       cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
+        record["reference_import"] = plan["reference_import"]
     path = dest / "request-plan.json"
     with path.open("x", encoding="utf-8") as stream:
         json.dump(record, stream, ensure_ascii=False, sort_keys=True)
