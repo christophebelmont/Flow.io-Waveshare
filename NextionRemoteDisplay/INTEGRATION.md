@@ -173,7 +173,8 @@ once the respective device and target are verified.
 
 ## Independent OTA manifests (mandatory verification)
 
-The main OTA UI requires `binary/manifest.json` with **Flow.io ESP32-S3
+The main OTA UI requires `manifest.json` in the HTTP directory configured by
+`flow.io/system/fwupdate/update_path` (locally generated as `binary/manifest.json`) with **Flow.io ESP32-S3
 firmware**, paired **SPIFFS** and all **three model-specific Nextion TFTs**.
 The paired firmware+SPIFFS `flowio-release-<version>.json`, `release.json`
 and OTA ZIP keep their original, independent schemas. A standalone Flow.io
@@ -197,8 +198,14 @@ python scripts/verify_release_manifests.py --scope main
 python scripts/verify_release_manifests.py --scope remote
 ```
 
-All required artifacts must be present before publishing `binary/` and
-`NextionRemoteDisplay/binary/` to any OTA server.
+All required artifacts must be present before publishing the locally generated
+files from `binary/` and `NextionRemoteDisplay/binary/` to the OTA server.
+The local export directories are not HTTP path requirements. For the Flow.io
+managed OTA flows (firmware, SPIFFS, local Nextion TFT, RemoteDisplay firmware
+and remote Nextion TFT), the Config Store is the sole source of the release
+server host and directory. `/binary` is only the initial configuration default;
+other configured directories, including `/`, are supported. Keep manifest and
+artifacts together in the configured HTTP directory.
 
 ## Shared-code inventory: no duplicated HMI UDP implementation
 
@@ -369,14 +376,16 @@ written to the inactive OTA partition while downloading from the existing
 Flow.io release server; there is no complete firmware copy in ESP32 RAM,
 Flow.io PSRAM, the browser, or SPIFFS.
 
-Flow.io reads and structurally validates the existing `/binary/manifest.json`,
+Flow.io reads and structurally validates `manifest.json` from the HTTP host
+and directory configured in `flow.io/system/fwupdate` (`update_host` and
+`update_path`),
 selects `FlowIO_RemoteDisplay_ESP32-<version>.bin` and sends only the
 canonical URL, file name, expected length and SHA-256 through the trusted
 RemoteDisplay iframe. That iframe calls the RemoteDisplay's native
 `POST /api/system/firmware/pull` endpoint on **its own IP**.
 
 The remote firmware validates the request (private IPv4 host, plain HTTP,
-canonical `/binary/` file, no redirects, expected length no larger than the
+canonical artifact path with the expected file name, no redirects, expected length no larger than the
 0x180000-byte OTA slot). It then issues a **single HTTP GET** and writes
 the incoming bytes to `Update.write()` in blocks **no larger than 256 bytes**.
 SHA-256 is calculated incrementally. A premature EOF, timeout, unexpected
