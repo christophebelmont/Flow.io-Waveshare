@@ -6,6 +6,9 @@ or a physical OTA/reboot test.
 """
 from pathlib import Path
 import hashlib
+import subprocess
+import tempfile
+import shutil
 import unittest
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -21,6 +24,50 @@ class RemotePullContract(unittest.TestCase):
                       "WifiProvisioningModule.h").read_text(encoding="utf-8")
         cls.frame = (REMOTE / "data/webinterface/light.js").read_text(encoding="utf-8")
         cls.flow = (ROOT / "data/webinterface/app.js").read_text(encoding="utf-8")
+
+    def test_configurable_artifact_paths(self):
+        compiler = shutil.which("c++") or shutil.which("g++")
+        if not compiler:
+            self.skipTest("host C++ compiler unavailable")
+        flow_cpp = (ROOT / "src/Modules/Network/WebInterfaceModule/"
+                    "RemoteNextionOta.cpp").read_text(encoding="utf-8")
+        self.assertIn("new URL(release.artifact.path, upgradeManifestState.manifestUrl).pathname", self.flow)
+        self.assertIn("validOtaArtifactPath(uri, name)", self.cpp)
+        self.assertIn("validOtaArtifactPath(path, filename)", self.cpp)
+        self.assertIn("validOtaArtifactPath(slash, filename)", flow_cpp)
+        for source in (self.cpp, flow_cpp):
+            start = source.index("static bool validOtaArtifactPath(")
+            end = source.index("\n}", start) + 2
+            helper = source[start:end]
+            program = '#include <cstring>\n#include <cassert>\n' + helper + r'''
+int main() {
+    const char* names[] = {"FlowIO_RemoteDisplay_ESP32-2026.12.1.bin",
+                           "FlowIO_Nextion_NX8048P050_011-7.0.0.tft"};
+    const char* dirs[] = {"/", "/binary/", "/firmwares/", "/flowio/dev/", "/flowio/stable/"};
+    for (auto name : names) {
+        for (auto dir : dirs) {
+            char path[256];
+            std::strcpy(path, dir);
+            std::strcat(path, name);
+            assert(validOtaArtifactPath(path, name));
+        }
+        const char* bad[] = {"/../", "/./", "//", "/a//", "/a%2f/", "/a?b/", "/a\\\\b/"};
+        for (auto dir : bad) {
+            char path[256];
+            std::strcpy(path, dir);
+            std::strcat(path, name);
+            assert(!validOtaArtifactPath(path, name));
+        }
+        assert(!validOtaArtifactPath("/binary/wrong.bin", name));
+    }
+}
+'''
+            with tempfile.TemporaryDirectory() as tmp:
+                cpp = Path(tmp) / "paths.cpp"
+                exe = Path(tmp) / "paths"
+                cpp.write_text(program, encoding="utf-8")
+                subprocess.run([compiler, "-std=c++11", str(cpp), "-o", str(exe)], check=True)
+                subprocess.run([str(exe)], check=True)
 
     def test_native_pull_uses_bounded_buffer_and_ota_partition(self):
         for needle in ('handleFirmwarePull_(client, contentLen)',
