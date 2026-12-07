@@ -7,6 +7,7 @@
 #include "../../../../../shared/hmi/NextionFirmwareUpdateOverlay.h"
 #include "../../../../../shared/hmi/NextionHomeSkin.h"
 #include "../../../../../shared/hmi/NextionPagePolicy.h"
+#include "../../../../../shared/hmi/NextionUart.h"
 #include "../../../../../shared/hmi/NextionTftUpload.h"
 #include "../../../../../shared/hmi/NextionBaudDiscovery.h"
 #include "Modules/HMIModule/Drivers/NextionDisplayIdentity.h"
@@ -222,11 +223,7 @@ bool NextionDriver::sendRawCmd_(const char* cmd)
 {
     if (!started_ || !cfg_.serial || !cmd) return false;
     emitDebug_("tx-cmd", reinterpret_cast<const uint8_t*>(cmd), (uint8_t)strnlen(cmd, TxBufSize - 1U));
-    cfg_.serial->print(cmd);
-    cfg_.serial->write(NEXTION_FF);
-    cfg_.serial->write(NEXTION_FF);
-    cfg_.serial->write(NEXTION_FF);
-    return true;
+    return NextionUart::send(*cfg_.serial, cmd);
 }
 
 bool NextionDriver::requestPageReport()
@@ -1294,14 +1291,11 @@ bool NextionDriver::pollEvent(HmiEvent& out)
         }
 
         if (b == NEXTION_RSP_WAKE) {
-            sleeping_ = false;
-            // Replay the complete Home load script, not just the live values.
-            // The page report will re-establish Home and trigger a full sync.
-            if (NextionPagePolicy::needsHomeReloadAfterWake(
+            NextionUart::onWake(sleeping_,
+                NextionPagePolicy::needsHomeReloadAfterWake(
                     isHomePage(), firmwareUpdateScreenActive_, displayIdentity_,
-                    versionDetected_ ? displayVersion_ : nullptr)) {
-                (void)requestHomePage();
-            }
+                    versionDetected_ ? displayVersion_ : nullptr),
+                [this]() { (void)requestHomePage(); });
             out.type = HmiEventType::DisplayWake;
             return true;
         }
