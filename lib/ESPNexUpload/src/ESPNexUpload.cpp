@@ -25,6 +25,7 @@
 
 // #define DEBUG_SERIAL_ENABLE
 #include "ESPNexUpload.h"
+#include "../../../shared/hmi/NextionTftUpload.h"
 
 
 #if defined ESP8266
@@ -410,10 +411,17 @@ bool ESPNexUpload::finishUpload() {
         return false;
     }
     nexSerial.flush();
-    String response = String("");
-    this->recvRetString(response, 5000U, true);
-    if (response.indexOf((char)0x05) == -1) {
+    if (!NextionTftUpload::waitByte(nexSerial, 0x05, 5000U)) {
         statusMessage = F("nextion final block acknowledgement timeout");
+        return false;
+    }
+#if defined ESP32
+    nexSerial.updateBaudRate(_baudrate);
+#else
+    _beginSerial(_baudrate);
+#endif
+    if (!NextionTftUpload::waitReady(nexSerial)) {
+        statusMessage = F("nextion ready timeout");
         return false;
     }
     return true;
@@ -467,11 +475,6 @@ void ESPNexUpload::softReset(void){
 
 void ESPNexUpload::end(bool successful){
     // Never reset an incompletely flashed panel or erase the failure reason.
-    if (successful) {
-        delay(1600);
-        this->softReset();
-        nexSerial.flush();
-    }
     nexSerial.end();
     _sent_packets = 0;
     if (successful) {
