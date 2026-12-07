@@ -22,8 +22,6 @@
 namespace {
 
 
-static constexpr uint8_t HOME_ACTION_ORP_AUTO_MODE_TOGGLE = 11;
-static constexpr uint8_t HOME_ACTION_PH_AUTO_MODE_TOGGLE = 12;
 
 namespace NextionObject {
 static constexpr const char* WaterTempText = "globals.vaWaterTemp";
@@ -241,10 +239,7 @@ bool NextionDriver::uploadFirmware(size_t imageSize, HmiFirmwareReadCallback rea
     return ok;
 }
 
-bool NextionDriver::waitUploadAck_(uint16_t timeoutMs)
-{
-    return cfg_.serial && NextionTftUpload::waitByte(*cfg_.serial, 0x05, timeoutMs);
-}
+
 
 void NextionDriver::cacheHomeSkin(uint32_t stateBits)
 {
