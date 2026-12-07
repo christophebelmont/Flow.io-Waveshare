@@ -63,6 +63,11 @@ public:
             read(NativeHomeSkinProbe, nativeSkin, 140U);
     }
 
+    template <typename ReadNumber>
+    void onVersionDetected(bool changed, const char* version, ReadNumber read) {
+        if (changed || !dualHomeAvailable_) probe(true, version, read);
+    }
+
     bool dualHomeAvailable() const { return dualHomeAvailable_; }
     bool selectedAnim() const { return selectAnim(dualHomeAvailable_, preferredAnim_); }
     void setPreferred(bool anim) { preferredAnim_ = anim; }
