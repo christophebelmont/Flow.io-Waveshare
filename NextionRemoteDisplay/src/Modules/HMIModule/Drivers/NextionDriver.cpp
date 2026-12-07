@@ -6,6 +6,7 @@
 #include "Modules/HMIModule/Drivers/NextionDriver.h"
 #include "../../../../../shared/hmi/NextionFirmwareUpdateOverlay.h"
 #include "../../../../../shared/hmi/NextionHomeSkin.h"
+#include "../../../../../shared/hmi/NextionPagePolicy.h"
 #include "Modules/HMIModule/Drivers/NextionDisplayIdentity.h"
 
 #include <stdarg.h>
@@ -1627,6 +1628,13 @@ bool NextionDriver::pollEvent(HmiEvent& out)
 
         if (b == NEXTION_RSP_WAKE) {
             sleeping_ = false;
+            // Replay the complete Home load script, not just the live values.
+            // The page report will re-establish Home and trigger a full sync.
+            if (NextionPagePolicy::needsHomeReloadAfterWake(
+                    isHomePage(), firmwareUpdateScreenActive_, displayIdentity_,
+                    versionDetected_ ? displayVersion_ : nullptr)) {
+                (void)requestHomePage();
+            }
             out.type = HmiEventType::DisplayWake;
             return true;
         }

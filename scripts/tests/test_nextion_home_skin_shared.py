@@ -16,6 +16,8 @@ for driver, header in ((local, local_h), (remote, remote_h)):
                    "needsSwitch", "homeCommand", "logicalPage", "reportActive",
                    "legacyReturnNeedsRedirect"):
         assert f"homeNavigation_.{method}(" in driver
+    wake = driver[driver.index("if (b == NEXTION_RSP_WAKE)"): ]
+    assert wake.index("needsHomeReloadAfterWake(") < wake.index("requestHomePage()") < wake.index("HmiEventType::DisplayWake")
     for duplicate in ("dualHomeAvailable_", "nativeHomeNavigation_",
                       "preferredHomeAnim_", "activeHomeAnim_"):
         assert duplicate not in header and duplicate not in driver
@@ -45,6 +47,13 @@ int main() {
     assert(!NextionPagePolicy::isFunctionsPage(4, unknown, "7.0.0"));
     assert(!NextionPagePolicy::isFunctionsPage(4, small, nullptr));
     assert(!NextionPagePolicy::isFunctionsPage(1, small, "7.0.0"));
+    assert(NextionPagePolicy::needsHomeReloadAfterWake(true, false, small, "7.0.0"));
+    assert(!NextionPagePolicy::needsHomeReloadAfterWake(false, false, small, "7.0.0"));
+    assert(!NextionPagePolicy::needsHomeReloadAfterWake(true, true, small, "7.0.0"));
+    assert(!NextionPagePolicy::needsHomeReloadAfterWake(true, false, large, "7.0.0"));
+    assert(!NextionPagePolicy::needsHomeReloadAfterWake(true, false, unknown, "7.0.0"));
+    assert(!NextionPagePolicy::needsHomeReloadAfterWake(true, false, small, "6.0.0"));
+    assert(!NextionPagePolicy::needsHomeReloadAfterWake(true, false, small, nullptr));
     assert(!NextionPagePolicy::showConnectionIndicator(true, small));
     assert(NextionPagePolicy::showConnectionIndicator(true, large));
     assert(!NextionPagePolicy::showConnectionIndicator(false, large));

@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Exercise filtration timers and native Home return on the published HMI sources."""
 from pathlib import Path
+from io import BytesIO
+from PIL import Image, ImageChops
 
 from nxwright.mcp_server.headless import HeadlessSimulation
 
@@ -75,7 +77,32 @@ def check_functions_page():
         sim.stop()
 
 
+def check_home_wake_repaint():
+    source = ROOT / "FlowIO_Nextion_NX4832K035_011-7.0.0/source"
+    sim = HeadlessSimulation(source, page="pageHome")
+    try:
+        def screenshot():
+            return Image.open(BytesIO(sim.screen(picture=True)["png"])).convert("RGB")
+
+        sim.send("globals.vaStates.val=0")
+        sim.send("page pageHome")
+        expected = screenshot()
+        for _ in range(3):
+            sim.send("sleep=1")
+            sim.send("sleep=0")
+            # Simulate loss of pixel-only layers, then the shared UART driver's
+            # explicit page reload on 0x87 (without changing any live values).
+            sim.send("cls 0")
+            assert ImageChops.difference(expected, screenshot()).getbbox() is not None
+            sim.send("page pageHome")
+            assert ImageChops.difference(expected, screenshot()).getbbox() is None
+        print("PASS: 3.5 Home: complete pixel restoration over three wake/reload cycles")
+    finally:
+        sim.stop()
+
+
 if __name__ == "__main__":
+    check_home_wake_repaint()
     check_functions_page()
     check("NX4832K035_011", "pageHome", "temp", "tmAnim")
     # 5/7 share this HMI master, with separately verified device-specific TFTs.

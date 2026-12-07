@@ -19,6 +19,16 @@ inline bool isFunctionsPage(uint8_t pageId, const HmiDisplayIdentity& identity,
            version && strcmp(version, "7.0.0") == 0;
 }
 
+// The 3.5 V7 Home draws its background and static controls with xpic.
+// A native wake can restore widgets without replaying those drawing commands.
+inline bool needsHomeReloadAfterWake(bool homeVisible, bool overlayActive,
+                                    const HmiDisplayIdentity& identity,
+                                    const char* version)
+{
+    return homeVisible && !overlayActive && isSmallDisplay(identity) &&
+           version && strcmp(version, "7.0.0") == 0;
+}
+
 inline bool showConnectionIndicator(bool linked, const HmiDisplayIdentity& identity)
 {
     return linked && !isSmallDisplay(identity);
