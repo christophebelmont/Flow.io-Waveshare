@@ -147,6 +147,7 @@ private:
     bool isConfigPageId_(uint8_t pageId) const;
     bool isAlarmPageId_(uint8_t pageId) const;
     bool isMenuPageId_(uint8_t pageId) const;
+    bool updateConfigNavigation_(bool canBack, bool canValidate, bool alwaysVisible);
     void updateConfigPagination_(const ConfigMenuView& view);
     bool setConfigVisibility_(uint8_t bit, const char* objectName, bool visible);
     void noteConfigPageNavigation_();

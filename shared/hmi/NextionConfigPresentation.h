@@ -29,6 +29,24 @@ private:
     uint32_t flags_ = 0U;
 };
 
+// Captioned 3.5-inch controls remain visible but disabled when unavailable.
+// Other layouts hide unavailable controls. The alarm page has neither object.
+// The view owns permissions; a refresh must also revoke stale touch permissions.
+template <typename Show, typename Touch>
+bool updateNavigation(bool canBack, bool canValidate, bool alwaysVisible, bool alarm,
+                      Show show, Touch touch) {
+    if (alarm) return true;
+    bool ok = true;
+    const auto button = [&](uint8_t slot, const char* name, bool allowed) {
+        if (!allowed) ok = touch(name, false) && ok;
+        ok = show(slot, name, alwaysVisible || allowed) && ok;
+        if (allowed) ok = touch(name, true) && ok;
+    };
+    button(1U, "bBack", canBack);
+    button(2U, "bValid", canValidate);
+    return ok;
+}
+
 // Both transports use identical page bounds and touch permissions. Native
 // pagination changes only the presentation; the controller remains authoritative.
 template <typename SendNumber, typename Show, typename Touch, typename Redraw>

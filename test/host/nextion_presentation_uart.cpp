@@ -71,10 +71,39 @@ void check(const char* model, const char* version, bool dual, bool native) {
         if (native) assert(!f.sent("vis bPrev,") && !f.sent("vis bNext,"));
         view.canValidate=true; view.canBack=true;
     }
+    // Full render and values-only refresh must both restore/revoke permissions.
+    const bool captioned = std::string(model) == "NX4832K035_011" && std::string(version) == "7.0.0";
+    for (unsigned mask : {0U, 1U, 2U, 3U, 0U}) {
+        view.canBack = (mask & 1U) != 0;
+        view.canValidate = (mask & 2U) != 0;
+        f.page(11); f.page(10); // enter from another screen to invalidate cached visibility
+        testNowMs += 300; f.serial.transmitted.clear();
+        assert(f.driver.renderConfigMenu(view));
+        assert(f.sent(view.canBack ? "tsw bBack,1" : "tsw bBack,0"));
+        assert(f.sent(view.canValidate ? "tsw bValid,1" : "tsw bValid,0"));
+        assert(f.sent(captioned || view.canBack ? "vis bBack,1" : "vis bBack,0"));
+        assert(f.sent(captioned || view.canValidate ? "vis bValid,1" : "vis bValid,0"));
+        view.canBack = !view.canBack;
+        view.canValidate = !view.canValidate;
+        testNowMs += 300; f.serial.transmitted.clear();
+        assert(f.driver.refreshConfigMenuValues(view));
+        assert(f.sent(view.canBack ? "tsw bBack,1" : "tsw bBack,0"));
+        assert(f.sent(view.canValidate ? "tsw bValid,1" : "tsw bValid,0"));
+        if (!captioned) {
+            assert(f.sent(view.canBack ? "vis bBack,1" : "vis bBack,0"));
+            assert(f.sent(view.canValidate ? "vis bValid,1" : "vis bValid,0"));
+        }
+    }
     f.page(11);
     testNowMs+=300; f.serial.transmitted.clear();
     assert(f.driver.renderConfigMenu(view));
     assert(!f.sent("click mDrawScroll,0"));
+    for (const char* command : {"vis bBack,", "vis bValid,", "tsw bBack,", "tsw bValid,"})
+        assert(!f.sent(command));
+    f.serial.transmitted.clear();
+    assert(f.driver.refreshConfigMenuValues(view));
+    for (const char* command : {"vis bBack,", "vis bValid,", "tsw bBack,", "tsw bValid,"})
+        assert(!f.sent(command));
 }
 int main() {
     check("NX8048P050_011","7.0.0",true,true);

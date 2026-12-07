@@ -141,5 +141,6 @@ private:
     bool readConnectResponse_(char* out, size_t outLen, uint16_t timeoutMs);
     const char* homeTextObjectName_(HmiHomeTextField field) const;
     const char* homeGaugeObjectName_(HmiHomeGaugeField field) const;
+    bool updateConfigNavigation_(bool canBack, bool canValidate, bool alwaysVisible);
     void updateConfigPagination_(const ConfigMenuView& view);
 };

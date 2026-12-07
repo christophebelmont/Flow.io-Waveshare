@@ -278,12 +278,7 @@ bool NextionDriver::showConfigLoading(const char* title)
     }
     ok = sendText_("tPath", path) && ok;
     ok = sendCmd_("vis bHome,0") && ok;
-    // The alarm page intentionally has only Home/Prev/Next; do not address
-    // absent Back/Valid controls (Nextion returns errors for missing names).
-    if (!isAlarmPage()) {
-        ok = sendCmd_("vis bBack,0") && ok;
-        ok = sendCmd_("vis bValid,0") && ok;
-    }
+    ok = updateConfigNavigation_(false, false, false) && ok;
     if (isConfigPage() && !isAlarmPage() && presentation_.nativePagination()) {
         ok = sendCmd_("nPage.val=1") && ok;
         ok = sendCmd_("nPages.val=1") && ok;
@@ -850,14 +845,7 @@ bool NextionDriver::renderConfigMenu(const ConfigMenuView& view)
                           view.mode == ConfigMenuMode::Edit ? 1U : 0U);
     (void)sendCmd_("vis bHome,1");
     (void)sendCmdFmt_("tsw bHome,%u", view.canHome ? 1U : 0U);
-    // Config has Back/Validate. Alarm deliberately has neither; its
-    // bottom bar contains only Home, Prev and Next, like its native HMI.
-    if (!isAlarmPage()) {
-        (void)sendCmd_("vis bBack,1");
-        (void)sendCmdFmt_("tsw bBack,%u", view.canBack ? 1U : 0U);
-        (void)sendCmd_("vis bValid,1");
-        (void)sendCmdFmt_("tsw bValid,%u", view.canValidate ? 1U : 0U);
-    }
+    (void)updateConfigNavigation_(view.canBack, view.canValidate, fullRowMenu);
     updateConfigPagination_(view);
     (void)sendCmdFmt_("vaCtxRef.val=%lu", (unsigned long)view.contextRef);
 
@@ -979,6 +967,7 @@ bool NextionDriver::refreshConfigMenuValues(const ConfigMenuView& view)
     if (fullRowMenu)
         (void)sendCmdFmt_("vaCfgEdit.val=%u",
                           view.mode == ConfigMenuMode::Edit ? 1U : 0U);
+    (void)updateConfigNavigation_(view.canBack, view.canValidate, fullRowMenu);
     updateConfigPagination_(view);
     (void)sendCmdFmt_("vaCtxRef.val=%lu", (unsigned long)view.contextRef);
 
@@ -1068,6 +1057,13 @@ bool NextionDriver::refreshConfigMenuValues(const ConfigMenuView& view)
     }
 
     return true;
+}
+
+bool NextionDriver::updateConfigNavigation_(bool canBack, bool canValidate, bool alwaysVisible)
+{
+    return NextionConfigPresentation::updateNavigation(canBack, canValidate, alwaysVisible, isAlarmPage(),
+        [this](uint8_t, const char* name, bool shown) { return sendCmdFmt_("vis %s,%u", name, shown ? 1U : 0U); },
+        [this](const char* name, bool enabled) { return sendCmdFmt_("tsw %s,%u", name, enabled ? 1U : 0U); });
 }
 
 void NextionDriver::updateConfigPagination_(const ConfigMenuView& view)

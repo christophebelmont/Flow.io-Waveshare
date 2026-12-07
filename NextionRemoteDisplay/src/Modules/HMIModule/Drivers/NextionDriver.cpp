@@ -995,6 +995,13 @@ void NextionDriver::noteConfigPageNavigation_()
     configVisibilityKnownMask_ = 0U;
 }
 
+bool NextionDriver::updateConfigNavigation_(bool canBack, bool canValidate, bool alwaysVisible)
+{
+    return NextionConfigPresentation::updateNavigation(canBack, canValidate, alwaysVisible, isAlarmPage(),
+        [this](uint8_t slot, const char* name, bool shown) { return setConfigVisibility_(slot, name, shown); },
+        [this](const char* name, bool enabled) { return sendCmdFmt_("tsw %s,%u", name, enabled ? 1U : 0U); });
+}
+
 void NextionDriver::updateConfigPagination_(const ConfigMenuView& view)
 {
     const bool native = isConfigPage() && !isAlarmPage() && presentation_.nativePagination();
@@ -1027,10 +1034,7 @@ bool NextionDriver::renderConfigMenu(const ConfigMenuView& view)
     // make an unavailable action touchable. No behavior change for TFT 6.0.0.
     (void)setConfigVisibility_(0U, "bHome", threeDMenu || view.canHome);
     (void)sendCmdFmt_("tsw bHome,%u", view.canHome ? 1U : 0U);
-    (void)setConfigVisibility_(1U, "bBack", threeDMenu || view.canBack);
-    (void)sendCmdFmt_("tsw bBack,%u", view.canBack ? 1U : 0U);
-    (void)setConfigVisibility_(2U, "bValid", threeDMenu || view.canValidate);
-    (void)sendCmdFmt_("tsw bValid,%u", view.canValidate ? 1U : 0U);
+    (void)updateConfigNavigation_(view.canBack, view.canValidate, fullRowMenu);
     updateConfigPagination_(view);
     (void)sendCmdFmt_("vaCtxRef.val=%lu", (unsigned long)view.contextRef);
 
@@ -1135,6 +1139,7 @@ bool NextionDriver::refreshConfigMenuValues(const ConfigMenuView& view)
     if (fullRowMenu)
         (void)sendCmdFmt_("vaCfgEdit.val=%u",
                           view.mode == ConfigMenuMode::Edit ? 1U : 0U);
+    (void)updateConfigNavigation_(view.canBack, view.canValidate, fullRowMenu);
     updateConfigPagination_(view);
     (void)sendCmdFmt_("vaCtxRef.val=%lu", (unsigned long)view.contextRef);
 
