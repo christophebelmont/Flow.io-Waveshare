@@ -99,6 +99,8 @@ private:
     HmiDisplayIdentity displayIdentity_{};
     uint32_t lastRenderMs_ = 0;
     bool sleeping_ = false;
+    bool homeStateKnown_ = false;
+    uint32_t homeStateBits_ = 0U;
     bool firmwareUpdateScreenActive_ = false;
     NextionHomeSkin::Navigation homeNavigation_;
     NextionConfigPresentation::Features presentation_;
