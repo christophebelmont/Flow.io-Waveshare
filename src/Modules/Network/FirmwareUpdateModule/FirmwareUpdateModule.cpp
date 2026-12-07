@@ -35,7 +35,7 @@
 #include "Core/SystemLimits.h"
 #include "Modules/HMIModule/Drivers/NextionDisplayIdentity.h"
 
-#include <ESPNexUpload.h>
+#include "../../../../shared/hmi/NextionLocalUpload.h"
 
 #define LOG_MODULE_ID ((LogModuleId)LogModuleIdValue::FirmwareUpdateModule)
 #include "Core/ModuleLog.h"
@@ -2494,8 +2494,8 @@ bool FirmwareUpdateModule::runNextionUpdate_(const UpdateJob& job, char* errOut,
     activeSentBytes_ = 0U;
     portEXIT_CRITICAL(&lock_);
 
-    // ESPNexUpload uses Serial2 (the HMI UART), never Serial1 (Modbus RS485).
-    ESPNexUpload nextion(nextionUploadBaud_, nextionRxPin_, nextionTxPin_);
+    // The local uploader owns Serial2 (HMI), never Serial1 (Modbus RS485).
+    NextionLocalUpload nextion(nextionUploadBaud_, nextionRxPin_, nextionTxPin_);
     bool ok = nextion.prepareUpload((uint32_t)expected);
     if (!ok) {
         LOGE("[NEXTION-OTA] op=%lu stage=uart_connect_failed reason=%s",
