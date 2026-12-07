@@ -1,0 +1,76 @@
+{
+  "approved_hmi_sha256": "5fbdfb0517e9296502f913a180b1890ed739f93fc774992eb24c32868d4b2704",
+  "wallpaper_sha256": "83ddcbbb362e28d473da03a6f796c7a4950d9cffa017e231899aa3d69fadab52",
+  "owner_approval": {
+    "approved": true,
+    "evidence_sha256": "c53133649503aad5330eb9c7c47eca4519c5bd848fb211be7b35cb9648c8cdf9",
+    "decision": "Oui, je valide les rendus définitifs et leur publication"
+  },
+  "visual_comparison_passed": true,
+  "runtime_review_passed": true,
+  "runtime_files": {
+    "runtime-validation/runtime-report.json": "89c35491868f393c65c9e2f54926ab6634ec0e94bff200c0fe687a69d1b3b6bb",
+    "runtime-validation/scenario.json": "4aaf4456223da24b581f7e312744a71d009c2408d6cd0bf6da9fbdc338b13a9b",
+    "runtime-validation/single-page.png": "31003c422879395cbeb67abc4fc675f7bb6b4199651c1ab0313180fc04a9043d",
+    "runtime-validation/first-page.png": "311c3543ded838d13332d11e3b404cdbb4a73ea0f4c833fe756bb3c20d324a76",
+    "runtime-validation/next-request.png": "311c3543ded838d13332d11e3b404cdbb4a73ea0f4c833fe756bb3c20d324a76",
+    "runtime-validation/middle-page.png": "a5cd8438b6e0cd933592dbb82af02437da7c19b8c6cf7b8d28ad8ff59b3490fc",
+    "runtime-validation/last-page.png": "7a8b7b3f2d7c45a7dfcdba6f10b5518860283138128a5670cbb9ae6a6c3937bd",
+    "runtime-validation/prev-request.png": "7a8b7b3f2d7c45a7dfcdba6f10b5518860283138128a5670cbb9ae6a6c3937bd",
+    "runtime-validation/back-single.png": "31003c422879395cbeb67abc4fc675f7bb6b4199651c1ab0313180fc04a9043d",
+    "runtime-validation/clamped-page.png": "c22d26d726769493675b4e9146b64d84eb0108d0cab9cf12cfe0fbb6d114585c",
+    "runtime-validation/zero-count.png": "31003c422879395cbeb67abc4fc675f7bb6b4199651c1ab0313180fc04a9043d",
+    "runtime-validation/pageHome-fevrier.png": "cb84bba3c228b815840896a7e3bb218587c9e00cbfd3dbfa02d1e190218fe539",
+    "runtime-validation/pageHome-aout.png": "7a2e02a2a34828eb0e51d74a26cf6a780b7bf4825c38f0682dfe56a692a8c305",
+    "runtime-validation/pageHome-decembre.png": "fd1a8ee3822b2ee05b0ca7beedde4ae03ed0789414b67accf87338799bac6c16",
+    "runtime-validation/pageHomeAnim-fevrier.png": "203655273e3c7609e87a40860bdc99560d206ce0a7b07323f5e7ef0bcc300c45",
+    "runtime-validation/pageHomeAnim-aout.png": "1f0c9b80f20a205eb05d7aec9541ee44437feee1d4391bad9a22cb48f482fb5b",
+    "runtime-validation/pageHomeAnim-decembre.png": "a6730a9cd4f3888114161bfa3ccc1e06a53580f58d53521ccfa55b69f76f582f",
+    "runtime-validation/keyboard-utf8.png": "a60c634b93eb04bc2183501999a3ad54525eea413191f7ad1df16de54bb959ad",
+    "runtime-validation/keypad-utf8.png": "de7a253546ecabefb4482488f479a130ab332db74e0ad87ea6ec7d35bdea1224",
+    "runtime-validation/globals-capability.png": "61ff42b76b5a3fb9c82c0475520550501ade84c9f919dd58af66a6eae88acd06"
+  },
+  "visual_review": {
+    "fabrication_sha256": "b24e47a1304ddf70f2f6dd07e9f600ac08c82d297b796cf2bbc77236985ef379",
+    "wallpaper_sha256": "83ddcbbb362e28d473da03a6f796c7a4950d9cffa017e231899aa3d69fadab52",
+    "runtime_files": {
+      "runtime-validation/runtime-report.json": "89c35491868f393c65c9e2f54926ab6634ec0e94bff200c0fe687a69d1b3b6bb",
+      "runtime-validation/scenario.json": "4aaf4456223da24b581f7e312744a71d009c2408d6cd0bf6da9fbdc338b13a9b",
+      "runtime-validation/single-page.png": "31003c422879395cbeb67abc4fc675f7bb6b4199651c1ab0313180fc04a9043d",
+      "runtime-validation/first-page.png": "311c3543ded838d13332d11e3b404cdbb4a73ea0f4c833fe756bb3c20d324a76",
+      "runtime-validation/next-request.png": "311c3543ded838d13332d11e3b404cdbb4a73ea0f4c833fe756bb3c20d324a76",
+      "runtime-validation/middle-page.png": "a5cd8438b6e0cd933592dbb82af02437da7c19b8c6cf7b8d28ad8ff59b3490fc",
+      "runtime-validation/last-page.png": "7a8b7b3f2d7c45a7dfcdba6f10b5518860283138128a5670cbb9ae6a6c3937bd",
+      "runtime-validation/prev-request.png": "7a8b7b3f2d7c45a7dfcdba6f10b5518860283138128a5670cbb9ae6a6c3937bd",
+      "runtime-validation/back-single.png": "31003c422879395cbeb67abc4fc675f7bb6b4199651c1ab0313180fc04a9043d",
+      "runtime-validation/clamped-page.png": "c22d26d726769493675b4e9146b64d84eb0108d0cab9cf12cfe0fbb6d114585c",
+      "runtime-validation/zero-count.png": "31003c422879395cbeb67abc4fc675f7bb6b4199651c1ab0313180fc04a9043d",
+      "runtime-validation/pageHome-fevrier.png": "cb84bba3c228b815840896a7e3bb218587c9e00cbfd3dbfa02d1e190218fe539",
+      "runtime-validation/pageHome-aout.png": "7a2e02a2a34828eb0e51d74a26cf6a780b7bf4825c38f0682dfe56a692a8c305",
+      "runtime-validation/pageHome-decembre.png": "fd1a8ee3822b2ee05b0ca7beedde4ae03ed0789414b67accf87338799bac6c16",
+      "runtime-validation/pageHomeAnim-fevrier.png": "203655273e3c7609e87a40860bdc99560d206ce0a7b07323f5e7ef0bcc300c45",
+      "runtime-validation/pageHomeAnim-aout.png": "1f0c9b80f20a205eb05d7aec9541ee44437feee1d4391bad9a22cb48f482fb5b",
+      "runtime-validation/pageHomeAnim-decembre.png": "a6730a9cd4f3888114161bfa3ccc1e06a53580f58d53521ccfa55b69f76f582f",
+      "runtime-validation/keyboard-utf8.png": "a60c634b93eb04bc2183501999a3ad54525eea413191f7ad1df16de54bb959ad",
+      "runtime-validation/keypad-utf8.png": "de7a253546ecabefb4482488f479a130ab332db74e0ad87ea6ec7d35bdea1224",
+      "runtime-validation/globals-capability.png": "61ff42b76b5a3fb9c82c0475520550501ade84c9f919dd58af66a6eae88acd06"
+    },
+    "previews": {
+      "previews/NX8048P050_011-globals.png": "61ff42b76b5a3fb9c82c0475520550501ade84c9f919dd58af66a6eae88acd06",
+      "previews/NX8048P050_011-pageCfgMenu.png": "aecd8c184628921908f5ac584f70679a208195dbba58bb1b9774154edcc592ed",
+      "previews/NX8048P050_011-pageHome.png": "2d7a6687103a5999ad8122d1a08b949ed7e279d3f9b54340885f957f3e8b0d9b",
+      "previews/NX8048P050_011-pageHomeAnim.png": "2b7e180793cb38395a937b1d7eb7457c5d672095c0a7a84763edb571d6410d5a",
+      "previews/NX8048P050_011-pageKeyBoard.png": "a60c634b93eb04bc2183501999a3ad54525eea413191f7ad1df16de54bb959ad",
+      "previews/NX8048P050_011-pageKeyPad.png": "de7a253546ecabefb4482488f479a130ab332db74e0ad87ea6ec7d35bdea1224"
+    },
+    "reviewer": "ChatGPT",
+    "notes": "Revue complète des 24 captures natives; comparaison pixel à pixel avec la précédente fabrication HMI/TFT identique. 16 captures identiques, 8 Home varient uniquement dans le rectangle de l’heure (14:31 à 14:33); ces 8 captures ont été examinées de nouveau. Rail, curseur, masquage, restauration du fond, deux skins, mois accentués, température et clavier/pavé conformes. globals non visuel, 18 scénarios réussis.",
+    "visual_comparison_passed": true,
+    "runtime_review_passed": true,
+    "owner_decision": {
+      "approved": true,
+      "evidence_sha256": "c53133649503aad5330eb9c7c47eca4519c5bd848fb211be7b35cb9648c8cdf9",
+      "decision": "Oui, je valide les rendus définitifs et leur publication"
+    }
+  }
+}

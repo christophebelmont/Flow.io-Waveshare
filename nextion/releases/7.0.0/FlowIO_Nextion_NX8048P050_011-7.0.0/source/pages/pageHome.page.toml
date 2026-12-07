@@ -154,7 +154,7 @@ sta = 3
 font = "Montserra_24_medium"
 pco = "#ffffff"
 xcen = 0
-txt = "__._Â°C"
+txt = "__._°C"
 
 [[component]]
 name = "tmDateTime"
@@ -295,7 +295,7 @@ h = 31
 sta = 3
 font = "Montserrat_20"
 pco = "#ffffff"
-txt = "RÃ©gulation"
+txt = "Régulation"
 txt_maxl = 30
 
 [[component]]
@@ -348,7 +348,7 @@ h = 30
 sta = 3
 font = "Montserrat_20"
 pco = "#ffffff"
-txt = "RÃ©glages"
+txt = "Réglages"
 txt_maxl = 15
 
 [[component]]
@@ -656,7 +656,7 @@ sta = 3
 font = "Montserrat_40_bold"
 pco = "#ffffff"
 xcen = 0
-txt = "__._Â°C"
+txt = "__._°C"
 
 [[component]]
 name = "p3"

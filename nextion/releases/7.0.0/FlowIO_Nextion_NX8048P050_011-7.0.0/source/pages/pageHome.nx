@@ -146,7 +146,7 @@ on bUpdateBt.down:
     }else if(sys1==3)
     {
       // UTF-8 font bytes represented in the native ISO-8859-15 app encoding.
-      tTraitement.txt="OxygÃšne"
+      tTraitement.txt="Oxygène"
       btCHLPump.txt="l"
     }
     // Configured pH correction, bits 21..22; reserved value 3 remains Off.

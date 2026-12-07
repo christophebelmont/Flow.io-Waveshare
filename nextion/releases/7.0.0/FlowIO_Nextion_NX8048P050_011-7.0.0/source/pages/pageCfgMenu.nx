@@ -32,6 +32,11 @@ on pageCfgMenu.load:
   tmReboot.en=0
   jReboot.val=0
   vis jReboot,0
+  nPage.val=1
+  nPages.val=1
+  click mDrawScroll,0
+  tsw bPrev,0
+  tsw bNext,0
 
 on pageCfgMenu.unload:
   tmReboot.en=0
@@ -146,7 +151,7 @@ on tV1.down:
     globals.vaKbdCtxRef.val=vaCtxRef.val
     globals.vaKbdRow.val=1
     pageKeyPad.vaReturnPage.val=dp
-    // virgule autorisÃ©e pour consigne pH
+    // virgule autorisée pour consigne pH
     pageKeyPad.vaTxtMaxAv.val=5
     pageKeyPad.vaTxtMaxAp.val=0
     pageKeyPad.vaMaxi.val=9999
@@ -190,7 +195,7 @@ on tV2.down:
     globals.vaKbdCtxRef.val=vaCtxRef.val
     globals.vaKbdRow.val=2
     pageKeyPad.vaReturnPage.val=dp
-    // virgule autorisÃ©e pour consigne pH
+    // virgule autorisée pour consigne pH
     pageKeyPad.vaTxtMaxAv.val=5
     pageKeyPad.vaTxtMaxAp.val=0
     pageKeyPad.vaMaxi.val=9999
@@ -234,7 +239,7 @@ on tV3.down:
     globals.vaKbdCtxRef.val=vaCtxRef.val
     globals.vaKbdRow.val=3
     pageKeyPad.vaReturnPage.val=dp
-    // virgule autorisÃ©e pour consigne pH
+    // virgule autorisée pour consigne pH
     pageKeyPad.vaTxtMaxAv.val=5
     pageKeyPad.vaTxtMaxAp.val=0
     pageKeyPad.vaMaxi.val=9999
@@ -278,7 +283,7 @@ on tV4.down:
     globals.vaKbdCtxRef.val=vaCtxRef.val
     globals.vaKbdRow.val=4
     pageKeyPad.vaReturnPage.val=dp
-    // virgule autorisÃ©e pour consigne pH
+    // virgule autorisée pour consigne pH
     pageKeyPad.vaTxtMaxAv.val=5
     pageKeyPad.vaTxtMaxAp.val=0
     pageKeyPad.vaMaxi.val=9999
@@ -322,7 +327,7 @@ on tV5.down:
     globals.vaKbdCtxRef.val=vaCtxRef.val
     globals.vaKbdRow.val=5
     pageKeyPad.vaReturnPage.val=dp
-    // virgule autorisÃ©e pour consigne pH
+    // virgule autorisée pour consigne pH
     pageKeyPad.vaTxtMaxAv.val=5
     pageKeyPad.vaTxtMaxAp.val=0
     pageKeyPad.vaMaxi.val=9999
@@ -382,3 +387,49 @@ on bReboot.up:
   tmReboot.en=0
   jReboot.val=0
   vis jReboot,0
+
+on mDrawScroll.up:
+  // Controller supplies page and count; this event only draws the presentation.
+  if(nPages.val<1)
+  {
+    nPages.val=1
+  }
+  if(nPage.val<1)
+  {
+    nPage.val=1
+  }
+  if(nPage.val>nPages.val)
+  {
+    nPage.val=nPages.val
+  }
+  xpic 782,50,16,334,782,50,@pic(picture-0027)
+  if(nPages.val>1)
+  {
+    vis bPrev,1
+    vis bNext,1
+    // Restrict track to the right margin, outside all row touch areas.
+    fill 784,50,12,334,14791
+    vaScrollHeight.val=334/nPages.val
+    if(vaScrollHeight.val<16)
+    {
+      vaScrollHeight.val=16
+    }
+    vaScrollTravel.val=334-vaScrollHeight.val
+    vaScrollTmp.val=nPage.val-1
+    vaScrollY.val=vaScrollTravel.val*vaScrollTmp.val
+    vaScrollTmp.val=nPages.val-1
+    vaScrollY.val=vaScrollY.val/vaScrollTmp.val
+    vaScrollY.val=vaScrollY.val+50
+    vaScrollBottom.val=vaScrollY.val+vaScrollHeight.val
+    vaScrollBottom.val=vaScrollBottom.val-6
+    vaScrollY.val=vaScrollY.val+5
+    vaScrollTmp.val=vaScrollBottom.val-vaScrollY.val
+    vaScrollTmp.val=vaScrollTmp.val+1
+    cirs 789,vaScrollY.val,5,2898
+    fill 784,vaScrollY.val,11,vaScrollTmp.val,2898
+    cirs 789,vaScrollBottom.val,5,2898
+  }else
+  {
+    vis bPrev,0
+    vis bNext,0
+  }

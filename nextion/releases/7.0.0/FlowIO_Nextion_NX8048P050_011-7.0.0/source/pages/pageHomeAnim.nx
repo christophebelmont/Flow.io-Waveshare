@@ -260,7 +260,7 @@ on bUpdateBt.down:
     }else if(sys1==3)
     {
       // UTF-8 font bytes represented in the native ISO-8859-15 app encoding.
-      tTraitement.txt="OxygÃšne"
+      tTraitement.txt="Oxygène"
       btCHLPump.txt="l"
     }
     // Configured pH correction, bits 21..22; reserved value 3 remains Off.
@@ -412,18 +412,8 @@ on bUpdateGauge.down:
   }
   //Temperature
   xpic 344,127,188,62,344,127,@pic(picture-0025)
-  // Source string carries UTF-8 degree in the legacy ISO transport.
-  // The native counter font uses ISO-8859-15: replace precisely the three suffix bytes.
-  strlen globals.vaWaterTemp.txt,sys0
-  if(sys0>3)
-  {
-    sys0-=3
-    substr globals.vaWaterTemp.txt,tWaterTemp.txt,0,sys0
-    tWaterTemp.txt+="°C"
-  }else
-  {
-    tWaterTemp.txt="--.-°C"
-  }
+  // Source and native font both use UTF-8.
+  tWaterTemp.txt=globals.vaWaterTemp.txt
   tAnWaterShadow.txt=tWaterTemp.txt
   tAnWaterWeight.txt=tWaterTemp.txt
   xstr 346,129,186,60,@font(AnimWater52),0,0,1,1,3,tWaterTemp.txt

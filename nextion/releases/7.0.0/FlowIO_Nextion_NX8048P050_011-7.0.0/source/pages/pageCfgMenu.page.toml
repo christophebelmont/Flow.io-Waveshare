@@ -6,7 +6,7 @@ y = 0
 w = 800
 h = 480
 sta = 2
-pic = "picture-0000"
+pic = "picture-0027"
 
 [[component]]
 name = "tPath"
@@ -554,3 +554,31 @@ pic2 = "picture-0003"
 pco = "#c6c3c6"
 txt = "p"
 txt_maxl = 1
+
+[[component]]
+name = "mDrawScroll"
+type = "hotspot"
+x = 0
+y = 0
+w = 2
+h = 2
+
+[[component]]
+name = "vaScrollHeight"
+type = "variable"
+
+[[component]]
+name = "vaScrollY"
+type = "variable"
+
+[[component]]
+name = "vaScrollTravel"
+type = "variable"
+
+[[component]]
+name = "vaScrollTmp"
+type = "variable"
+
+[[component]]
+name = "vaScrollBottom"
+type = "variable"

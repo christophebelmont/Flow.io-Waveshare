@@ -312,7 +312,7 @@ on tm0.timer:
     covx va3.txt,vaFloat.val,0,0
   }
   covx t0.txt,vaReel.val,0,0
-  if(vaReel.val==vaMaxi.val&&vaNbPts.val>=1&&vaFloat.val!=0) // nb avec virgule and partie dï¿œcimale non nulle
+  if(vaReel.val==vaMaxi.val&&vaNbPts.val>=1&&vaFloat.val!=0) // nb avec virgule and partie décimale non nulle
   {
     t0.pco=63488
   }else if(vaReel.val>vaMaxi.val)
@@ -393,7 +393,7 @@ on bCleanText.down:
     covx va3.txt,vaFloat.val,0,0
   }
   covx t0.txt,vaReel.val,0,0
-  if(vaReel.val==vaMaxi.val&&vaNbPts.val>=1&&vaFloat.val!=0) // maxi nb avec virgule and partie dï¿œcimale non nulle
+  if(vaReel.val==vaMaxi.val&&vaNbPts.val>=1&&vaFloat.val!=0) // maxi nb avec virgule and partie décimale non nulle
   {
     vaError.val=1
     covx vaMaxi.val,t0.txt,0,0
@@ -405,14 +405,14 @@ on bCleanText.down:
   {
     vaError.val=1
     covx vaMini.val,t0.txt,0,0
-  }else if(vaNbPts.val>=1&&vaFloat.val!=0) // nb avec virgule and partie dï¿œcimale non nulle
+  }else if(vaNbPts.val>=1&&vaFloat.val!=0) // nb avec virgule and partie décimale non nulle
   {
     vaError.val=0
     //covx vaReel.val,t0.txt,0,0
     //covx vaFloat.val,va3.txt,0,0
     //t0.txt+="."
     //t0.txt+=va3.txt
-  }else if(vaNbPts.val>=1&&vaFloat.val==0) // nb avec virgule and partie dï¿œcimale nulle
+  }else if(vaNbPts.val>=1&&vaFloat.val==0) // nb avec virgule and partie décimale nulle
   {
     vaError.val=0
     covx vaReel.val,t0.txt,0,0

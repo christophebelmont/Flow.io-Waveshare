@@ -36,14 +36,14 @@ name = "vaWaterTemp"
 type = "variable"
 vscope = 1
 sta = 1
-txt = "__._Â°C"
+txt = "__._°C"
 
 [[component]]
 name = "vaAirTemp"
 type = "variable"
 vscope = 1
 sta = 1
-txt = "__._Â°C"
+txt = "__._°C"
 
 [[component]]
 name = "vaPhValue"
@@ -192,3 +192,9 @@ name = "vaHomeSkin"
 type = "variable"
 vscope = 1
 val = 2
+
+[[component]]
+name = "vaHmiFeatures"
+type = "variable"
+vscope = 1
+val = 3
