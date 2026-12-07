@@ -1018,6 +1018,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=("compile", "manifest", "sync", "force"))
     args = parser.parse_args()
+    # Remove obsolete preview copies for every Nextion target.
+    cleanup_legacy_previews()
     # Official Editor HMI is the sole source of truth. No renderer may
     # overwrite an extracted native picture during normal compilation.
     if args.mode in ("sync", "compile", "force"):
@@ -1026,9 +1028,6 @@ def main() -> None:
         return
     # Manifest-only exports existing TFTs; source synchronization is irrelevant.
     # The export helper retains its own TFT and manifest integrity checks.
-    # Also clean old preview copies in manifest-only mode: no legacy PNG
-    # should remain in binary/ after either PlatformIO Nextion target.
-    cleanup_legacy_previews()
     (ROOT / ".pio").mkdir(exist_ok=True)
     # Manifest-only refreshes the real HTTP catalogue from checked-in TFTs.
     # It cannot dirty Git because binary/manifest.json is untracked.
