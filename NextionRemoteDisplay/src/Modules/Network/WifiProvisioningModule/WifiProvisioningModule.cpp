@@ -1343,6 +1343,26 @@ void WifiProvisioningModule::setEsp32OtaScreen_(bool active)
 // from the existing LAN release server and write the inactive OTA partition in
 // 256-byte pieces. All traffic and progress belong to THIS one HTTP exchange;
 // the Flow.io ESP32-S3 is not a firmware proxy.
+static bool validOtaArtifactPath(const char* path, const char* filename) {
+    if (!path || !filename || *path != '/') return false;
+    const char* last = strrchr(path, '/');
+    if (!last || strcmp(last + 1, filename) != 0) return false;
+    for (const char* start = path + 1; start <= last;) {
+        const char* end = strchr(start, '/');
+        if (!end) return false;
+        const size_t n = (size_t)(end - start);
+        if (!n || (n == 1U && start[0] == '.') ||
+            (n == 2U && start[0] == '.' && start[1] == '.')) return false;
+        for (const char* p = start; p < end; ++p) {
+            const char c = *p;
+            if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                  (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '.')) return false;
+        }
+        start = end + 1;
+    }
+    return true;
+}
+
 void WifiProvisioningModule::handleFirmwarePull_(WiFiClient& client, size_t contentLength)
 {
     if (contentLength < 32U || contentLength >= sizeof(portalBody_) ||
@@ -1437,9 +1457,7 @@ void WifiProvisioningModule::handleFirmwarePull_(WiFiClient& client, size_t cont
         sendJson_(client, "400 Bad Request", "{\"ok\":false,\"error\":\"release_host_not_private_lan\"}");
         return;
     }
-    char expectedPath[128] = {};
-    snprintf(expectedPath, sizeof(expectedPath), "/binary/%s", name);
-    if (strcmp(uri, expectedPath) != 0) {
+    if (!validOtaArtifactPath(uri, name)) {
         sendJson_(client, "400 Bad Request", "{\"ok\":false,\"error\":\"invalid_pull_path\"}");
         return;
     }
@@ -1757,7 +1775,7 @@ void WifiProvisioningModule::handleNextionFirmwarePull_(WiFiClient& client, size
              requestedModel, requestedVersion);
     }
 
-    // Restrict HTTP fetches to /binary/ on a private IPv4 LAN server. Explicit
+    // Restrict HTTP fetches to canonical artifact paths on a private IPv4 LAN server. Explicit
     // port is permitted; DNS, redirects, credentials and query are forbidden.
     if (strncmp(url, "http://", 7U) != 0 ||
         strpbrk(url, "@?#%\\") != nullptr) {
@@ -1798,10 +1816,7 @@ void WifiProvisioningModule::handleNextionFirmwarePull_(WiFiClient& client, size
         sendJson_(client, "400 Bad Request", "{\"ok\":false,\"error\":\"tft_release_host_not_private_lan\"}");
         return;
     }
-    char expectedPath[136]{};
-    const int pathLen = snprintf(expectedPath, sizeof(expectedPath), "/binary/%s", filename);
-    if (pathLen <= 0 || (size_t)pathLen >= sizeof(expectedPath) ||
-        strcmp(path, expectedPath) != 0) {
+    if (!validOtaArtifactPath(path, filename)) {
         sendJson_(client, "400 Bad Request", "{\"ok\":false,\"error\":\"invalid_tft_pull_path\"}");
         return;
     }

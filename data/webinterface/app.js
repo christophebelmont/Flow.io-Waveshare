@@ -5424,7 +5424,7 @@
         if (image.protocol !== 'http:' ||
             !/^\d{1,3}(?:\.\d{1,3}){3}$/.test(image.hostname) ||
             image.search || image.hash || image.username || image.password ||
-            image.pathname !== '/binary/' + release.artifact.path ||
+            image.pathname !== new URL(release.artifact.path, upgradeManifestState.manifestUrl).pathname ||
             Number(release.artifact.size) > 0x180000) {
           throw new Error('URL du firmware invalide pour le téléchargement HTTP direct sur le LAN');
         }
