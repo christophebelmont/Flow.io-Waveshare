@@ -7,6 +7,7 @@ on:
       - feature/nextion-auto-github-publish-20261130
       - dev
       - feature/nextion-remote-display-integration
+  # Manual validation is supported in addition to push-triggered CI.
   workflow_dispatch:
 
 concurrency:

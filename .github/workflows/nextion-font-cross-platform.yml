@@ -22,6 +22,7 @@ on:
       - 'scripts/export_binaries.py'
       - 'scripts/tests/test_manifest_stability.py'
       - '.github/workflows/nextion-font-cross-platform.yml'
+  # Manual validation is supported in addition to push-triggered CI.
   workflow_dispatch:
 
 permissions:
