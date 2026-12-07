@@ -279,7 +279,7 @@ bool NextionDriver::uploadFirmware(size_t imageSize, HmiFirmwareReadCallback rea
 {
     // Keep the previously validated baud rate and 4096-byte ACK protocol.
     static constexpr uint32_t UploadBaud = 460800U;
-    static constexpr size_t UploadPacketSize = 4096U;
+    static constexpr size_t UploadPacketSize = NextionTftUpload::PacketSize;
     uploadFailure_ = "tft_uart_not_ready";
     lastUploadCommandBaud_ = 0U;
 
@@ -365,13 +365,12 @@ bool NextionDriver::uploadFirmware(size_t imageSize, HmiFirmwareReadCallback rea
             ok = false;
             break;
         }
-        if (cfg_.serial->write(packet, chunkSize) != chunkSize) {
+        if (!NextionTftUpload::writeChunk(*cfg_.serial, packet, chunkSize)) {
             uploadFailure_ = "tft_uart_packet_write_failed";
             ok = false;
             break;
         }
-        cfg_.serial->flush();
-        if (!waitUploadAck_(5000U)) {
+        if (!NextionTftUpload::acknowledgePacket(*cfg_.serial)) {
             uploadFailure_ = "tft_uart_packet_ack_timeout";
             ok = false;
             break;
