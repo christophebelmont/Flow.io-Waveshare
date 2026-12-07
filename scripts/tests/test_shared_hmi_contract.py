@@ -39,7 +39,7 @@ for driver_path in (
     "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
     "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
 ):
-    driver = read(driver_path)
+    driver = read(driver_path) + read("shared/hmi/NextionDriverUart.inc") + read("shared/hmi/NextionWireConstants.h")
     assert "HOME_ACTION_FILLING_TOGGLE = 19" in driver, driver_path
     assert "case HOME_ACTION_FILLING_TOGGLE:" in driver, driver_path
     assert "out.command = HmiCommandId::HomeFillingToggle;" in driver, driver_path
@@ -89,7 +89,7 @@ assert "sizeof(HmiUdpHeader) == 13" in wire
 assert "sizeof(HmiUdpConfigViewSnapshotPayload) == 345" in wire
 assert "struct HmiUdpHeader {" not in protocol
 
-remote = read("NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp")
+remote = read("NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp") + read("shared/hmi/NextionDriverUart.inc")
 client = read("NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp")
 assert 'strcmp(displayVersion_, "7.0.0") == 0' in remote
 assert "identityDetected_" in remote and "NX4832K035" in remote
