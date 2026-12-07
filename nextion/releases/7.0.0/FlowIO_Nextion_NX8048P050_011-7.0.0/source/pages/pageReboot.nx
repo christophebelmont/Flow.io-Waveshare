@@ -16,4 +16,10 @@ on tmHold.timer:
   rest
 
 on bCancel.down:
-  page pageHome
+  if(globals.vaHomeSkin.val==1)
+  {
+    page pageHomeAnim
+  }else
+  {
+    page pageHome
+  }

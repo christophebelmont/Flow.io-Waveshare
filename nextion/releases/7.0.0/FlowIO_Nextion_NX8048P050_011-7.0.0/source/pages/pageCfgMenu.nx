@@ -43,7 +43,13 @@ on tPath.up:
 on bHome.up:
   // A normal Home tap navigates immediately, never starting a reboot.
   printh 23 02 51 06
-  page pageHome
+  if(globals.vaHomeSkin.val==1)
+  {
+    page pageHomeAnim
+  }else
+  {
+    page pageHome
+  }
 
 on bValid.down:
   printh 23 02 51 03

@@ -186,3 +186,9 @@ name = "vaDualHome"
 type = "variable"
 vscope = 1
 val = 1
+
+[[component]]
+name = "vaHomeSkin"
+type = "variable"
+vscope = 1
+val = 2

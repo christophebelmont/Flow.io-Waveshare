@@ -32,7 +32,13 @@ on pageAlarms.unload:
   //printh 23 02 51 06
 
 on bHome.up:
-  page pageHome
+  if(globals.vaHomeSkin.val==1)
+  {
+    page pageHomeAnim
+  }else
+  {
+    page pageHome
+  }
 
 on bR0.up:
   printh 23 02 52 00
