@@ -2,12 +2,14 @@
 """No-hardware regression of the cross-OS Nextion artifact comparator."""
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 import struct
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from PIL import Image
 
@@ -28,10 +30,13 @@ class CrossOsParityTest(unittest.TestCase):
             source = self.root / name
             output = source / ".pio/nextion-output"
             for label, rel in parity.ARTIFACTS.items():
-                target = output / rel
+                target = source / "nextion/releases" / parity.VERSION / rel
                 target.parent.mkdir(parents=True, exist_ok=True)
                 payload = bytearray(b"Nextion" * 1400)
-                if label.endswith(("050", "070")):
+                if label == "TFT/035":
+                    struct.pack_into("<HH", payload, 0x0c, 480, 320)
+                    payload[0x2e:0x32] = parity.SMALL_ID
+                elif label.endswith(("050", "070")):
                     model = "NX8048P050_011" if label.endswith("050") else "NX8048P070_011"
                     struct.pack_into("<HH", payload, 0x0c, 800, 480)
                     payload[0x2e:0x32] = parity.MODEL_IDS[model]
@@ -42,13 +47,21 @@ class CrossOsParityTest(unittest.TestCase):
                 Image.new("RGB", dimensions, (10, 80, 120)).save(target)
             binary = source / "binary"
             binary.mkdir()
+            entries = []
+            for model in ("NX4832K035_011", *parity.MODEL_IDS):
+                filename = f"FlowIO_Nextion_{model}-{parity.VERSION}.tft"
+                payload = (source / "nextion/releases" / parity.VERSION / filename).read_bytes()
+                (binary / filename).write_bytes(payload)
+                entries.append({"display_compatibility": model, "version": parity.VERSION,
+                                "path": filename, "size": len(payload),
+                                "sha256": hashlib.sha256(payload).hexdigest()})
             (binary / "manifest.json").write_text(json.dumps({
-                "artifacts": {"nextion": [
-                    {"display_compatibility": model}
-                    for model in ("NX4832K035_011", *parity.MODEL_IDS)
-                ]}
+                "artifacts": {"nextion": entries}
             }), encoding="utf-8")
-            parity.collect(source, name, self.dest)
+            # The fixtures model the pinned CI interpreter independently of
+            # the interpreter executing this unit test.
+            with patch.object(parity.platform, "python_version", return_value="3.13.0"):
+                parity.collect(source, name, self.dest)
 
     def test_equal_firmware_and_previews_pass(self):
         result = parity.compare(self.dest, self.names)
@@ -82,6 +95,22 @@ class CrossOsParityTest(unittest.TestCase):
         report.write_text(json.dumps(data), encoding="utf-8")
         with self.assertRaisesRegex(RuntimeError, "build size delta"):
             parity.compare(self.dest, self.names)
+
+    def test_manifest_corruption_is_rejected(self):
+        source = self.root / self.names[0]
+        path = source / "binary" / f"FlowIO_Nextion_{parity.SMALL_MODEL}-{parity.VERSION}.tft"
+        path.write_bytes(path.read_bytes() + b"corruption")
+        with self.assertRaisesRegex(RuntimeError, "Manifest or exported TFT mismatch"):
+            parity.collect(source, self.names[0], self.dest)
+
+    def test_duplicate_current_model_is_rejected(self):
+        source = self.root / self.names[0]
+        path = source / "binary/manifest.json"
+        manifest = json.loads(path.read_text())
+        manifest["artifacts"]["nextion"].append(manifest["artifacts"]["nextion"][0])
+        path.write_text(json.dumps(manifest))
+        with self.assertRaisesRegex(RuntimeError, "wrong Nextion models"):
+            parity.collect(source, self.names[0], self.dest)
 
     def test_wrong_python_minor_version_is_rejected(self):
         report = self.dest / "windows-latest" / "report.json"

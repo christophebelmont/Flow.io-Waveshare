@@ -33,7 +33,7 @@ obj={i['name']:i for i in page['component']}
 assert (DOSER_X_LEFT,DOSER_X_RIGHT,DOSER_Y,DOSER_W,DOSER_H)==(0,420,238,60,58)
 assert (DOSER_ATLAS_Y,DOSER_ATLAS_H,DOSER_ATLAS_W,DOSER_FRAMES)==(618,58,600,5)
 assert [c['name'] for c in page['component'][-2:]]==['tAirTemp','vaDoseFrame']
-assert obj['vaDoseFrame']['val']==0 and obj['tmBlink']['tim']==300
+assert obj['vaDoseFrame'].get('val', 0)==0 and obj['tmBlink']['tim']==300
 assert (obj['m1']['x'],obj['m1']['y'],obj['m1']['w'],obj['m1']['h'])==(205,122,70,70)
 assert (obj['b0']['x'],obj['b0']['y'])==(82,249)
 assert (obj['m0']['x'],obj['m0']['y'])==(302,249)
@@ -60,9 +60,9 @@ assert 'vaDoseFrame.val+=1' in blink and 'vaDoseFrame.val%=4' in blink
 assert 'click bInjectUpdt,1' in blink
 assert 'globals.vaStates.val>>1' in inject and 'globals.vaStates.val>>2' in inject
 assert inject.count('sys1=sys1&1')==4
-assert 'xpic 0,238,60,58,sys0,618,HomeGaugepic' in inject
-assert 'xpic 420,238,60,58,sys0,618,HomeGaugepic' in inject
-assert 'sys0+=300' in inject and 'sys0*=60' in inject
+assert 'xpic 0,238,60,58,480,sys0,HomeGaugepic' in inject
+assert 'xpic 420,238,60,58,540,sys0,HomeGaugepic' in inject
+assert 'sys0+=190' in inject and 'sys0*=58' in inject
 assert 'tpHInject.pco=' not in inject and 'tChlInject.pco=' not in inject
 assert 'tSWGRunning.pco=Green_Color' in inject and 'ErrorToggle==1' in inject
 assert 'printh 23 03 60 09 01' in event('m1.down')

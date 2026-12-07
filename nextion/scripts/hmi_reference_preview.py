@@ -110,6 +110,21 @@ def render(source: Path, output: Path, model: str, page_name=None) -> None:
             print(f"[HMI MASTER] Native preview: {path.name}", flush=True)
         finally:
             sim.stop()
+    # Capture an actual all-ON state of the native switch page, not a
+    # hand-composited preview from the historical source-first renderer.
+    if page_name is None and model == "NX4832K035_011" and "pageHomeSwtch" in pages:
+        sim = HeadlessSimulation(source, page="pageHomeSwtch")
+        try:
+            sim.send("globals.vaStates.val=1662")
+            sim.send("click bUpdateBt,1")
+            switches = ["btPHPump", "btCHLPump", "btAuto", "btAutoPH",
+                        "btAutoORP", "btWinter", "btRobot", "btLight"]
+            assert all(sim.values([name + ".val"])[name + ".val"] == 1 for name in switches)
+            png = sim.screen(picture=True)["png"]
+            path = output / f"{model}-pageHomeSwtch-allON.png"
+            path.write_bytes(png)
+        finally:
+            sim.stop()
     (output / f"{model}-pages.json").write_text(
         json.dumps({"model": model, "pages": records}, indent=2) + "\n",
         encoding="utf-8")

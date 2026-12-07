@@ -85,8 +85,9 @@ jobs:
           PY
       - name: Verify manifest-only mode did not rewrite HMI or nxwright sources
         run: |
-          # The live HTTP catalogue changes; the tracked clone seed remains clean.
-          test "$(git ls-files -v binary/manifest.json | cut -c1)" = "S"
+          # The live HTTP catalogue and OTA copies must be entirely untracked.
+          test -z "$(git ls-files -- binary/)"
+          git check-ignore binary/manifest.json
           git diff --exit-code -- binary/manifest.json
           git diff --exit-code -- nextion/releases
           git diff --exit-code -- 'binary/*.tft'

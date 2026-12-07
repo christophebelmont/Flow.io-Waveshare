@@ -578,9 +578,11 @@ def expected_update_tree(root, destination, plan):
     with tempfile.TemporaryDirectory() as temp:
         env = dict(os.environ, GIT_INDEX_FILE=str(Path(temp) / "index"))
         def git(*args, input=None):
-            return subprocess.run(["git", "-C", str(root), *args], input=input,
-                                  env=env, text=True, capture_output=True,
-                                  check=True).stdout.strip()
+            # Binary stdin prevents Windows CRLF conversion in index-info paths.
+            data = input.encode("utf-8") if input is not None else None
+            return subprocess.run(["git", "-C", str(root), *args], input=data,
+                                  env=env, capture_output=True,
+                                  check=True).stdout.decode("utf-8").strip()
         git("read-tree", plan["base_commit"])
         entries = []
         for name, expected in plan["transfer"]["tree_changes"].items():

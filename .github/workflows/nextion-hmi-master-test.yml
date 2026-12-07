@@ -59,6 +59,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
+      - run: python -m pip install -r nextion/scripts/requirements-render.txt
       - run: python -m compileall -q nextion/scripts/hmi_reference.py nextion/scripts/hmi_reference_preview.py
       - run: python nextion/scripts/test_hmi_reference_policy.py
       - run: python scripts/tests/test_manifest_stability.py
@@ -142,7 +143,7 @@ jobs:
         run: |
           set -o pipefail
           model=NX4832K035_011
-          python nextion/scripts/hmi_reference.py prepare --model "$model"
+          python nextion/scripts/hmi_reference.py prepare --model "$model" --page pageHome
           python - <<'PY'
           from pathlib import Path
           import hashlib
@@ -164,7 +165,7 @@ jobs:
           original=Path("nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0.HMI")
           Path(".pio/hmi-before.sha").write_text(hashlib.sha256(original.read_bytes()).hexdigest())
           PY
-          python nextion/scripts/hmi_reference.py apply --model "$model" 2>&1 | tee hmi-chatgpt-apply.log
+          python nextion/scripts/hmi_reference.py apply --model "$model" --no-publish 2>&1 | tee hmi-chatgpt-apply.log
           python - <<'PY'
           from pathlib import Path
           import hashlib, json

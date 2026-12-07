@@ -55,8 +55,8 @@ assert obj["m0"]["x"]-(obj["b1"]["x"]+obj["b1"]["w"])==14
 native=evt("bInjectUpdt.down")
 assert "globals.vaStates.val>>1" in native
 assert "globals.vaStates.val>>2" in native
-assert "xpic 0,238,60,58,sys0,618,HomeGaugepic" in native
-assert "xpic 420,238,60,58,sys0,618,HomeGaugepic" in native
+assert "xpic 0,238,60,58,480,sys0,HomeGaugepic" in native
+assert "xpic 420,238,60,58,540,sys0,HomeGaugepic" in native
 assert "vis tpHInject,0" in native and "vis tChlInject,0" in native
 assert "globals.vaStates.val>>14" in native and "tSWGRunning.pco=Green_Color" in native
 assert "ErrorToggle==1" in native

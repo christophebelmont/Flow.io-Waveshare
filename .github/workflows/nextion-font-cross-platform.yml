@@ -49,7 +49,7 @@ jobs:
       - name: Regression of cross-OS HMI/TFT and PNG comparison
         run: python scripts/tests/test_nextion_os_parity.py
       - name: Compile nxwright HMI/TFT for all three models and compare real previews
-        run: pio run -e nextion
+        run: pio run -e nextion -t force
       - name: Validate HMI authority and publication policy
         run: python nextion/scripts/test_hmi_reference_policy.py
       - name: Validate manifest stability

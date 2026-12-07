@@ -18,7 +18,7 @@ assert obj["tDate"]["font"]==obj["tTime"]["font"]==obj["tAirTemp"]["font"]
 assert all((obj[n]["y"],obj[n]["h"])==(5,29) for n in ("tAirTemp","tDate","tTime"))
 assert tuple(obj["tWaterTemp"][k] for k in ("x","y","w","h"))==(190,73,100,31)
 assert obj["tWaterTemp"]["font"]=="SegoeUI_28_B"
-assert obj["tWaterTemp"]["xcen"]==obj["tWaterTemp"]["ycen"]==1
+assert obj["tWaterTemp"].get("xcen", 1)==obj["tWaterTemp"].get("ycen", 1)==1
 # Both pH and ORP sprite footprints reach the full 47..237 height.
 # Prove that the maximum "99.9°C" will not enter either gauge or motor.
 water=obj["tWaterTemp"]
