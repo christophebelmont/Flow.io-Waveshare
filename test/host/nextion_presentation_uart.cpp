@@ -31,7 +31,7 @@ struct Fixture {
         driver.setConfig(config);
         assert(driver.begin());
         assert(driver.requestHomePage());
-        assert(sent("get globals.vaHmiFeatures.val") == (std::string(model).find("NX8048") == 0 && std::string(version)=="7.0.0"));
+        assert(sent("get globals.vaHmiFeatures.val") == (std::string(model).find("NX8048") == 0));
         serial.transmitted.clear();
     }
     bool sent(const std::string& s) const {
@@ -72,7 +72,7 @@ void check(const char* model, const char* version, bool dual, bool native) {
         view.canValidate=true; view.canBack=true;
     }
     // Full render and values-only refresh must both restore/revoke permissions.
-    const bool captioned = std::string(model) == "NX4832K035_011" && std::string(version) == "7.0.0";
+    const bool captioned = std::string(model) == "NX4832K035_011" && std::string(version) != "6.0.0";
     for (unsigned mask : {0U, 1U, 2U, 3U, 0U}) {
         view.canBack = (mask & 1U) != 0;
         view.canValidate = (mask & 2U) != 0;
