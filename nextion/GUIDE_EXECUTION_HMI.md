@@ -20,6 +20,8 @@ leurs dépendances. Élargir si la référence manque, si les preuves sont péri
 ou si un impact transversal est possible. Ne pas répéter les audits inchangés.
 Cette économie de lecture ne dispense d'aucun contrôle de fabrication.
 
+Avant toute modification C++ Nextion : comparer les deux ESP32, mutualiser la logique identique dans shared/hmi, conserver uniquement les adaptations propres aux cibles, tester le module partagé et compiler les deux firmwares.
+
 1. **Préparer** : demander le HMI puis la page uniquement si inconnus.
    `H prepare --model M --page P` ; maître natif actif et extraction vérifiés.
 2. **Fond** : `H wallpaper --model M` ; présenter le PNG exact, attendre son

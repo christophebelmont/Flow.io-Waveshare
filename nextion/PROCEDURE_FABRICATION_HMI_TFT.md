@@ -8,6 +8,10 @@ Un seul processus de fabrication : le HMI désigné par son nom en phase 1 est l
 
 L'assistant ne doit introduire aucune nouvelle règle fonctionnelle, catégorie, phase, variante de processus ou décision de conception non explicitement validée par le propriétaire. Présenter toute proposition de changement avant de l'appliquer et attendre son accord explicite. Les corrections techniques qui rétablissent une règle déjà validée ne constituent pas une nouvelle règle. Cette consigne s'applique également aux scripts, aux tests et aux futures interventions de l'assistant.
 
+## Mutualisation obligatoire du firmware
+
+Avant toute modification C++ liée au Nextion, comparer les implémentations Flow.io et RemoteDisplay. Placer dans shared/hmi une seule implémentation des règles, états, constantes, conversions, commandes et traitements communs ; ne garder dans chaque cible que ses adaptations UART, UDP, matériel et cycle de vie réellement spécifiques. Réutiliser les modules communs avant d'en créer un nouveau. Justifier les différences restantes et vérifier qu'aucune logique commune n'a été dupliquée. Tester le module partagé sur hôte et compiler les deux cibles ESP32. Une refactorisation C++ sans modification du HMI ne nécessite pas de reconstruire les TFT.
+
 ## Règle commune aux six phases
 
 Chaque phase consomme les informations, décisions et résultats déjà enregistrés par les phases précédentes. Ne jamais redemander une information connue, ni solliciter une seconde approbation du même objet inchangé, ni répéter un contrôle déjà réalisé sur les mêmes données. Les décisions de création de HMI et de page sont prises une seule fois en phase 1 ; la phase 2 prépare le fond et la phase 3 réalise la création. Les contrôles nouveaux portent uniquement sur les nouveaux résultats, ou sur les données effectivement modifiées. La vérification d'intégrité à une frontière de fabrication ou de publication ne constitue pas une nouvelle approbation utilisateur. En cas de changement, invalider seulement les résultats dépendants.

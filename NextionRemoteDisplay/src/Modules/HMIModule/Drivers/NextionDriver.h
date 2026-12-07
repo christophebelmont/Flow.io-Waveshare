@@ -6,6 +6,8 @@
 
 #include "Modules/HMIModule/Drivers/HmiDriverTypes.h"
 
+#include "../../../../../shared/hmi/NextionHomeSkin.h"
+
 #include <Arduino.h>
 
 struct NextionDriverConfig {
@@ -110,12 +112,9 @@ private:
     uint32_t lastRenderMs_ = 0;
     bool sleeping_ = false;
     bool firmwareUpdateScreenActive_ = false;
-    bool dualHomeAvailable_ = false;
-    bool nativeHomeNavigation_ = false;
-    bool preferredHomeAnim_ = false;
+    NextionHomeSkin::Navigation homeNavigation_;
     bool bootHomePending_ = false;
     uint32_t bootHomeStartedMs_ = 0U;
-    bool activeHomeAnim_ = false;
     uint8_t firmwareUpdateRestorePage_ = 0U;
     const char* uploadFailure_ = "tft_uart_not_started";
     uint32_t lastUploadCommandBaud_ = 0U;

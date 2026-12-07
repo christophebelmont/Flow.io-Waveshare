@@ -41,4 +41,66 @@ inline uint8_t logicalPageFromNativeReport(
     return (dualHomeAvailable && nativePageId == 10U) ?
            logicalHomePageId : nativePageId;
 }
+// Shared state machine for both UART drivers. Only I/O callbacks and the
+// transport-specific boot/recovery lifecycle stay in the target adapters.
+class Navigation {
+public:
+    void reset(bool preservePreference = false) {
+        dualHomeAvailable_ = false;
+        nativeHomeNavigation_ = false;
+        activeAnim_ = false;
+        if (!preservePreference) preferredAnim_ = false;
+    }
+
+    template <typename ReadNumber>
+    void probe(bool versionDetected, const char* version, ReadNumber read) {
+        uint32_t marker = 0U;
+        const bool markerRead = versionDetected && version != nullptr &&
+            strcmp(version, "7.0.0") == 0 && read(DualHomeProbe, marker, 140U);
+        dualHomeAvailable_ = supportsDualHome(version, markerRead, marker);
+        uint32_t nativeSkin = 0U;
+        nativeHomeNavigation_ = dualHomeAvailable_ &&
+            read(NativeHomeSkinProbe, nativeSkin, 140U);
+    }
+
+    bool dualHomeAvailable() const { return dualHomeAvailable_; }
+    void setPreferred(bool anim) { preferredAnim_ = anim; }
+    void cacheStateBits(uint32_t bits) { setPreferred(wantsAnim(bits)); }
+    void reportActive(bool anim) { activeAnim_ = anim; }
+    const char* homeCommand() const { return pageCommand(dualHomeAvailable_, preferredAnim_); }
+    bool needsSwitch() const {
+        return NextionHomeSkin::needsSwitch(dualHomeAvailable_, preferredAnim_, activeAnim_);
+    }
+
+    template <typename WriteNumber>
+    bool sync(WriteNumber write) const {
+        return !nativeHomeNavigation_ || write(NativeHomeSkin, preferredAnim_ ? 1U : 0U);
+    }
+
+    template <typename WriteNumber, typename SendCommand>
+    bool requestHome(WriteNumber write, SendCommand send) {
+        if (!sync(write) || !send(homeCommand())) return false;
+        activeAnim_ = selectAnim(dualHomeAvailable_, preferredAnim_);
+        return true;
+    }
+
+    // Older dual-home HMIs always navigate to Origin. New native HMIs
+    // select the correct page themselves, so do not issue a second command.
+    bool legacyReturnNeedsRedirect(bool enteredHome, bool emitEvents) {
+        if (nativeHomeNavigation_ || !enteredHome) return false;
+        activeAnim_ = false;
+        return emitEvents && needsSwitch();
+    }
+
+    uint8_t logicalPage(uint8_t nativePage, uint8_t logicalHome) const {
+        return logicalPageFromNativeReport(nativePage, dualHomeAvailable_, logicalHome);
+    }
+
+private:
+    bool dualHomeAvailable_ = false;
+    bool nativeHomeNavigation_ = false;
+    bool preferredAnim_ = false;
+    bool activeAnim_ = false;
+};
+
 }  // namespace NextionHomeSkin

@@ -6,6 +6,8 @@
 
 #include "Modules/HMIModule/Drivers/HmiDriverTypes.h"
 
+#include "../../../../shared/hmi/NextionHomeSkin.h"
+
 #include <Arduino.h>
 
 struct NextionDriverConfig {
@@ -63,7 +65,7 @@ public:
     // Explicit, repeatable Home restoration after an ESP32 reboot/OTA.
     // Transmission is not proof of execution; caller waits for HomeSync.
     bool requestHomePage();
-    void setPreferredHomeAnim(bool anim) { preferredHomeAnim_ = anim; }
+    void setPreferredHomeAnim(bool anim) { homeNavigation_.setPreferred(anim); }
     // Temporary black screen during THIS ESP32's OTA (not a Nextion TFT OTA).
     bool showFirmwareUpdateScreen(bool remoteDisplay);
     bool restoreFirmwareUpdateScreen();
@@ -96,11 +98,8 @@ private:
     uint32_t lastRenderMs_ = 0;
     bool sleeping_ = false;
     bool firmwareUpdateScreenActive_ = false;
+    NextionHomeSkin::Navigation homeNavigation_;
     // Probe a native HMI marker; legacy 7.0.0 TFTs lack pageHomeAnim.
-    bool dualHomeAvailable_ = false;
-    bool nativeHomeNavigation_ = false;
-    bool preferredHomeAnim_ = false;
-    bool activeHomeAnim_ = false;
     uint8_t firmwareUpdateRestorePage_ = 0U;
 
     bool customFrameActive_ = false;

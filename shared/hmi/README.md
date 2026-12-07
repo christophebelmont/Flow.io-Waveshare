@@ -12,6 +12,7 @@ and RTC conversion: `HmiUdpProtocol.cpp/.h` in this directory.
 | `shared/hmi/NextionDisplayIdentity.cpp/.h` | Real Nextion model parser (also forwarded by both firmware trees) |
 | `shared/hmi/HmiCommandIds.h` | One canonical command ID list |
 | `shared/hmi/HmiEventTypes.h` | Canonical HMI touch events, home states, alarms, field enums |
+| `shared/hmi/NextionHomeSkin.h` | Shared Origin/Anim navigation state machine, probes, synchronization and native/legacy policy |
 | `shared/hmi/HmiDriverTypes.h` | Canonical abstract driver interface, includes event types |
 | `shared/hmi/HmiViews/ConfigMenuView.h` | Shared configuration view models templated for 64/28-byte keys |
 
