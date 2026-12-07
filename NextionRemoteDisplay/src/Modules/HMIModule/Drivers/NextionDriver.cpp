@@ -365,7 +365,9 @@ bool NextionDriver::uploadFirmware(size_t imageSize, HmiFirmwareReadCallback rea
             ok = false;
             break;
         }
-        if (!NextionTftUpload::writeChunk(*cfg_.serial, packet, chunkSize)) {
+        size_t pending = 0U;
+        if (NextionTftUpload::transfer(*cfg_.serial, packet, chunkSize, pending)
+            != NextionTftUpload::TransferResult::Ok) {
             uploadFailure_ = "tft_uart_packet_write_failed";
             ok = false;
             break;
