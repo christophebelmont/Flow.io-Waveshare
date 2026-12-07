@@ -45,7 +45,7 @@ static constexpr uint8_t NAV_NEXT = 4;
 static constexpr uint8_t NAV_PREV = 5;
 static constexpr uint8_t NAV_CONFIG_EXIT = 6;
 static constexpr uint8_t HOME_ACTION_FILTRATION = 1;
-static constexpr uint8_t HOME_ACTION_AUTO_MODE = 2;
+static constexpr uint8_t HOME_ACTION_OPERATING_MODE = 2;
 static constexpr uint8_t HOME_ACTION_SYNC = 3;
 static constexpr uint8_t HOME_ACTION_CONFIG_OPEN = 4;
 static constexpr uint8_t HOME_ACTION_PH_PUMP = 5;
@@ -53,10 +53,10 @@ static constexpr uint8_t HOME_ACTION_ORP_PUMP = 6;
 static constexpr uint8_t HOME_ACTION_PH_PUMP_TOGGLE = 7;
 static constexpr uint8_t HOME_ACTION_ORP_PUMP_TOGGLE = 8;
 static constexpr uint8_t HOME_ACTION_FILTRATION_TOGGLE = 9;
-static constexpr uint8_t HOME_ACTION_AUTO_MODE_TOGGLE = 10;
+static constexpr uint8_t HOME_ACTION_OPERATING_MODE_CYCLE = 10;
 static constexpr uint8_t HOME_ACTION_ORP_AUTO_MODE_TOGGLE = 11;
 static constexpr uint8_t HOME_ACTION_PH_AUTO_MODE_TOGGLE = 12;
-static constexpr uint8_t HOME_ACTION_WINTER_MODE_TOGGLE = 13;
+static constexpr uint8_t HOME_ACTION_WINTER_MODE_SELECT = 13;
 static constexpr uint8_t HOME_ACTION_LIGHTS_TOGGLE = 14;
 static constexpr uint8_t HOME_ACTION_ROBOT_TOGGLE = 15;
 static constexpr uint8_t HOME_ACTION_DISPLAY_WIFI_FACTORY_RESET = 16;
@@ -506,15 +506,7 @@ bool NextionDriver::isFullRowMenuLayout_() const
            NextionPagePolicy::fullRowMenu(displayIdentity_, versionDetected_ ? displayVersion_ : nullptr);
 }
 
-bool NextionDriver::legacyAutoToggle_(HmiEvent& out) const
-{
-    // Version 6 auto toggles only Manual/Auto. A three-mode cycle would
-    // accidentally select Winter, changing filtration behavior.
-    if (!homeStateKnown_) return false;
-    out.command = HmiCommandId::HomeOperatingModeSet;
-    out.value = (homeStateBits_ & (1UL << HMI_HOME_STATE_AUTO_MODE)) != 0U ? 0U : 1U;
-    return true;
-}
+
 
 bool NextionDriver::isLegacyV2() const
 {
