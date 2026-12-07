@@ -147,6 +147,7 @@ bool NextionDriver::begin()
     pageReady_ = false;
     configRebuildRequired_ = true;
     versionDetected_ = false;
+    homeStateKnown_ = false;
     presentation_.reset();
     identityDetected_ = false;
     displayVersion_[0] = '\0';
@@ -384,6 +385,8 @@ bool NextionDriver::publishHomeStateBits(uint32_t stateBits)
     homeNavigation_.cacheStateBits(stateBits);
     if (!syncHomeSkin_()) return false;
     if (!sendNum_(NextionObject::StateBits, stateBits)) return false;
+    homeStateBits_ = stateBits;
+    homeStateKnown_ = true;
     if (currentPageKnown_ && isHomePageId_(currentPage_) &&
         homeNavigation_.needsSwitch()) {
         // Never redirect from Config, Alarms or during an OTA screen.
