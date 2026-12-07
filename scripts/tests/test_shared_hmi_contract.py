@@ -91,15 +91,16 @@ assert "struct HmiUdpHeader {" not in protocol
 
 remote = read("NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp") + read("shared/hmi/NextionDriverUart.inc")
 client = read("NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp")
-assert 'strcmp(displayVersion_, "7.0.0") == 0' in remote
+assert "NextionPagePolicy::hasModernLayout" in remote
+assert 'LegacyLayoutVersion = "6.0.0"' in read("shared/hmi/NextionPagePolicy.h")
 assert "identityDetected_" in remote and "NX4832K035" in remote
 assert 'const bool threeDMenu = isFullRowMenuLayout_()' in remote
 assert "parseNextionConnectResponse(response, detected)" in remote
 assert "if (!homeStateKnown_) return false;" in remote
 assert "HMI_HOME_STATE_AUTO_MODE" in remote
 assert "HMI_HOME_STATE_WINTER_MODE" in remote
-assert "case HOME_ACTION_ORP_AUTO_MODE_TOGGLE:" in remote
-assert "case HOME_ACTION_PH_AUTO_MODE_TOGGLE:" in remote
+assert "case HOME_ACTION_ORP_AUTO_MODE_TOGGLE:" not in remote
+assert "case HOME_ACTION_PH_AUTO_MODE_TOGGLE:" not in remote
 assert "HomeOrpAutoModeToggle" not in remote
 assert "HomePhAutoModeToggle" not in remote
 assert "HmiCommandId::HomeOperatingModeSet" in remote
