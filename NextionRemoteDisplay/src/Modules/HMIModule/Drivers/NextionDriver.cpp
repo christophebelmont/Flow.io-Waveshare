@@ -187,39 +187,45 @@ bool NextionDriver::uploadFirmware(size_t imageSize, HmiFirmwareReadCallback rea
     }
 
     size_t offset = 0U;
+    size_t pending = 0U;
     bool ok = true;
     while (offset < imageSize) {
         const size_t chunkSize = (imageSize - offset < UploadPacketSize)
-                                     ? imageSize - offset
-                                     : UploadPacketSize;
+                                     ? imageSize - offset : UploadPacketSize;
         if (offset > 0U && !read(readCtx, packet, chunkSize, 10000U)) {
             uploadFailure_ = "tft_uart_packet_read_failed";
             ok = false;
             break;
         }
-        size_t pending = 0U;
-        if (NextionTftUpload::transfer(*cfg_.serial, packet, chunkSize, pending)
-            != NextionTftUpload::TransferResult::Ok) {
-            uploadFailure_ = "tft_uart_packet_write_failed";
-            ok = false;
-            break;
-        }
-        if (!NextionTftUpload::acknowledgePacket(*cfg_.serial)) {
-            uploadFailure_ = "tft_uart_packet_ack_timeout";
+        const auto result = NextionTftUpload::transfer(*cfg_.serial, packet, chunkSize, pending);
+        if (result != NextionTftUpload::TransferResult::Ok) {
+            uploadFailure_ = result == NextionTftUpload::TransferResult::AckTimeout
+                ? "tft_uart_packet_ack_timeout" : "tft_uart_packet_write_failed";
             ok = false;
             break;
         }
         offset += chunkSize;
+        // Acknowledge intermediate blocks before fetching more network data.
+        if (offset < imageSize) {
+            if (!NextionTftUpload::acknowledgePacket(*cfg_.serial)) {
+                uploadFailure_ = "tft_uart_packet_ack_timeout";
+                ok = false;
+                break;
+            }
+            pending = 0U;
+        }
     }
-
-    cfg_.serial->updateBaudRate(cfg_.baud);
     delete[] packet;
-    // The final 0x05 acknowledges reception, not internal TFT validation.
-    // Keep the caller's UART mutex held and listen without sending commands
-    // until the panel announces successful initialization (upload protocol v1.1).
-    if (ok && !NextionTftUpload::waitReady(*cfg_.serial)) {
-        uploadFailure_ = "tft_uart_ready_timeout";
-        ok = false;
+    if (ok) {
+        const auto result = NextionTftUpload::finish(*cfg_.serial, pending, cfg_.baud,
+            [this](uint32_t baud) { cfg_.serial->updateBaudRate(baud); });
+        if (result != NextionTftUpload::FinishResult::Ok) {
+            uploadFailure_ = result == NextionTftUpload::FinishResult::AckTimeout
+                ? "tft_uart_packet_ack_timeout" : "tft_uart_ready_timeout";
+            ok = false;
+        }
+    } else {
+        cfg_.serial->updateBaudRate(cfg_.baud);
     }
     versionDetected_ = false;
     presentation_.reset();
