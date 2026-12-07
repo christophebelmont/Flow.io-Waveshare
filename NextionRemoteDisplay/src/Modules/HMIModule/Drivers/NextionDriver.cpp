@@ -278,7 +278,7 @@ bool NextionDriver::setNumericValue(const char* objectName, uint32_t value)
 bool NextionDriver::uploadFirmware(size_t imageSize, HmiFirmwareReadCallback read, void* readCtx)
 {
     // Keep the previously validated baud rate and 4096-byte ACK protocol.
-    static constexpr uint32_t UploadBaud = 460800U;
+    static constexpr uint32_t UploadBaud = NextionTftUpload::UploadBaud;
     static constexpr size_t UploadPacketSize = NextionTftUpload::PacketSize;
     uploadFailure_ = "tft_uart_not_ready";
     lastUploadCommandBaud_ = 0U;
@@ -314,40 +314,15 @@ bool NextionDriver::uploadFirmware(size_t imageSize, HmiFirmwareReadCallback rea
     // Retry only the initial whmi-wri handshake: never change the established
     // 460800-baud TFT transfer, and never write any TFT byte without 0x05.
     // The first attempt deliberately preserves the previously working path.
-    const uint32_t commandBauds[] = {cfg_.baud, 9600U};
-    bool uploadReady = false;
-    for (size_t attempt = 0U; attempt < 2U && !uploadReady; ++attempt) {
-        const uint32_t commandBaud = commandBauds[attempt];
-        if (attempt > 0U && commandBaud == commandBauds[0]) continue;
-
-        cfg_.serial->updateBaudRate(commandBaud);
-        while (cfg_.serial->available() > 0) (void)cfg_.serial->read();
-        lastUploadCommandBaud_ = commandBaud;
-
-        if (attempt > 0U) {
-            // Nextion upload protocol v1.1: exit active reparse mode, then
-            // resynchronize with an empty command. Only run this recovery
-            // preamble after the normal initial ACK was absent.
-            (void)sendCmd_("DRAKJHSUYDGBNCJHGJKSHBDN");
-            (void)sendCmd_("");
-            cfg_.serial->flush();
-            delay(40U);
-            while (cfg_.serial->available() > 0) (void)cfg_.serial->read();
-        }
-
-        if (!sendCmdFmt_("whmi-wri %lu,%lu,0",
-                         (unsigned long)imageSize, (unsigned long)UploadBaud)) {
-            uploadFailure_ = "tft_uart_whmi_command_failed";
-            break;
-        }
-        cfg_.serial->flush();
-        cfg_.serial->updateBaudRate(UploadBaud);
-        uploadReady = waitUploadAck_(2000U);
-        if (!uploadReady) {
-            uploadFailure_ = "tft_uart_initial_ack_timeout";
-            // Restore the original UART before a recovery attempt or exit.
-            cfg_.serial->updateBaudRate(cfg_.baud);
-        }
+    const auto startResult = NextionTftUpload::start(
+        *cfg_.serial, imageSize, cfg_.baud, UploadBaud,
+        [this](uint32_t baud) { cfg_.serial->updateBaudRate(baud); },
+        [this](const char* command) { return sendCmd_(command); },
+        lastUploadCommandBaud_);
+    const bool uploadReady = startResult == NextionTftUpload::StartResult::Ok;
+    if (!uploadReady) {
+        uploadFailure_ = startResult == NextionTftUpload::StartResult::CommandFailed
+            ? "tft_uart_whmi_command_failed" : "tft_uart_initial_ack_timeout";
     }
     if (!uploadReady) {
         delete[] packet;
