@@ -47,4 +47,24 @@ bool acknowledgePacket(Serial& serial) {
     serial.flush();
     return waitByte(serial, 0x05, PacketAckTimeoutMs);
 }
+
+enum class TransferResult { Ok, WriteFailed, AckTimeout };
+template <typename Serial, typename Counter>
+TransferResult transfer(Serial& serial, const uint8_t* data, size_t size, Counter& pending) {
+    if ((!data && size) || pending > PacketSize) return TransferResult::WriteFailed;
+    while (size) {
+        if (pending == PacketSize) {
+            if (!acknowledgePacket(serial)) return TransferResult::AckTimeout;
+            pending = 0;
+        }
+        const size_t room = PacketSize - pending;
+        const size_t count = size < room ? size : room;
+        if (!writeChunk(serial, data, count)) return TransferResult::WriteFailed;
+        pending += count;
+        data += count;
+        size -= count;
+        delay(1);
+    }
+    return TransferResult::Ok;
+}
 }
