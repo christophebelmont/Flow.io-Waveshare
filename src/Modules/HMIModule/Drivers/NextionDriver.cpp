@@ -18,8 +18,6 @@
 
 namespace {
 
-
-
 namespace NextionObject {
 static constexpr const char* WaterTempText = "globals.vaWaterTemp";
 static constexpr const char* AirTempText = "globals.vaAirTemp";
@@ -92,71 +90,6 @@ static bool isAlarmRowKey_(const char* key)
 }
 
 } // namespace
-
-bool NextionDriver::begin()
-{
-    if (started_) return true;
-    if (!cfg_.serial) return false;
-
-    if (cfg_.rxPin >= 0 && cfg_.txPin >= 0) {
-        cfg_.serial->begin(cfg_.baud, SERIAL_8N1, cfg_.rxPin, cfg_.txPin);
-    } else {
-        cfg_.serial->begin(cfg_.baud);
-    }
-    delay(30);
-    started_ = true;
-    pageReady_ = false;
-    configRebuildRequired_ = true;
-    versionDetected_ = false;
-    homeStateKnown_ = false;
-    presentation_.reset();
-    identityDetected_ = false;
-    displayVersion_[0] = '\0';
-    displayIdentity_ = HmiDisplayIdentity{};
-    lastRenderMs_ = 0;
-    sleeping_ = false;
-    firmwareUpdateScreenActive_ = false;
-    // The local module supplies the persisted preference before begin().
-    homeNavigation_.reset(true);
-    firmwareUpdateRestorePage_ = cfg_.homePageId;
-    customFrameActive_ = false;
-    customExpectedLen_ = 0;
-    customLen_ = 0;
-    pageResponseActive_ = false;
-    pageResponseLen_ = 0;
-    touchResponseActive_ = false;
-    touchResponseLen_ = 0;
-    currentPageKnown_ = false;
-    currentPage_ = 0;
-
-    (void)refreshSleepState();
-    (void)detectDisplayIdentity();
-    (void)detectDisplayVersion();
-    // Page 10 exists ONLY in the combined Origin + Anim HMI. Check a native
-    // global marker before ever navigating to it; older 7.0.0 TFTs remain safe.
-    // ESP32 OTA leaves the independent Nextion running, including any
-    // pixel-only black update overlay. A page reload after ESP32 reboot
-    // is required to recover all of the existing HMI components.
-    // No .tft data is written and no HMI assets are changed.
-    // The HMI 7.0.0 page 0 is "globals", not the visible Home page.
-    // Always use its symbolic name: the numeric ID differs across HMIs.
-    (void)requestHomePage();
-    return true;
-}
-
-bool NextionDriver::requestHomePage()
-{
-    if (!started_ || !cfg_.serial || firmwareUpdateScreenActive_) return false;
-    if (sleeping_ && !wakeFromSleep()) return false;
-    if (!homeNavigation_.requestHome(
-            [this](const char* name, uint32_t value) { return sendNum_(name, value); },
-            [this](const char* cmd) { return sendCmd_(cmd); })) return false;
-    // Force pageHome's real load event to be observed, even if a stale
-    // native page-0 report previously described the technical globals page.
-    currentPageKnown_ = false;
-    pageReady_ = false;
-    return true;
-}
 
 void NextionDriver::end()
 {
