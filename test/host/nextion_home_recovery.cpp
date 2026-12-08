@@ -22,18 +22,22 @@ int main()
     // absent: no reported sleep or visible-page state participates.
     recovery.start(Reason::Motion, 1000);
     assert(recovery.motion());
-    assert(recovery.advance(1149) == Action::None);
-    assert(recovery.advance(1150) == Action::Reload);
-    assert(recovery.advance(2649) == Action::None);
-    assert(recovery.advance(2650) == Action::Reload); // dropped confirmation
+    const uint32_t first = 1000 + Recovery::MotionSettleMs;
+    assert(recovery.advance(first - 1) == Action::None);
+    assert(recovery.advance(first) == Action::Reload);
+    assert(recovery.advance(first + Recovery::RetryMs - 1) == Action::None);
+    assert(recovery.advance(first + Recovery::RetryMs) == Action::Reload); // dropped confirmation
     recovery.reset(); // actual pageHome load confirmation
     assert(!recovery.pending());
-    assert(recovery.advance(4150) == Action::None);
+    assert(recovery.advance(first + 2 * Recovery::RetryMs) == Action::None);
 
     // If native wake already loaded the page, no redundant command.
     recovery.start(Reason::Motion, 5000);
+    // Hardware log: native HomeSync arrived 264 ms after sleep=0.
+    // The old 150 ms fallback had already sent another page load.
+    assert(recovery.advance(5264) == Action::None);
     recovery.reset();
-    assert(recovery.advance(5150) == Action::None);
+    assert(recovery.advance(5000 + Recovery::MotionSettleMs) == Action::None);
 
     // Bound retries even with no display response; exercise millis wrap.
     uint32_t now = UINT32_MAX - 50U;

@@ -76,7 +76,8 @@ public:
     bool wakeFromSleep();
     enum class MotionWakeResult : uint8_t { AlreadyAwake, SentFromSleep, SentUnverified, Failed };
     // Verify actual sleep before a PIR wake. A missing UART response must
-    // not prevent waking the panel. The caller owns deferred Home recovery.
+    // not prevent waking the panel. On modern 3.5-inch TFTs select native
+    // Home before waking; the caller owns deferred fallback recovery.
     MotionWakeResult requestMotionWake();
     // Explicit, repeatable Home restoration after an ESP32 reboot/OTA.
     // Transmission is not proof of execution; caller waits for HomeSync.
@@ -130,6 +131,8 @@ private:
     HmiDisplayIdentity displayIdentity_{};
     uint32_t lastRenderMs_ = 0;
     bool sleeping_ = false;
+    // An explicit PIR wake owns Home restoration until the next sleep.
+    bool motionWakeOwnsHome_ = false;
     bool homeStateKnown_ = false;
     uint32_t homeStateBits_ = 0U;
     bool firmwareUpdateScreenActive_ = false;

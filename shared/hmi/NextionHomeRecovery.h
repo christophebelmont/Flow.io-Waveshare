@@ -10,7 +10,9 @@ public:
     enum class Action : uint8_t { None, Reload, Expired };
     static constexpr uint8_t MaxAttempts = 8U;
     static constexpr uint32_t RetryMs = 1500U;
-    static constexpr uint32_t MotionSettleMs = 150U;
+    // The physical 3.5-inch panel can take several hundred milliseconds
+    // before its native wup Home emits HomeSync. Let it finish first.
+    static constexpr uint32_t MotionSettleMs = RetryMs;
 
     void start(Reason reason, uint32_t now) {
         reason_ = reason;

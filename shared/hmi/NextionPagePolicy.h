@@ -4,6 +4,7 @@
 #include <string.h>
 
 namespace NextionPagePolicy {
+inline constexpr uint8_t NativeHomePage35V7 = 1U;
 inline constexpr uint8_t FunctionsPage35V7 = 4U;
 
 // The only deployed legacy layout is the original TFT release.
@@ -41,7 +42,7 @@ inline uint8_t nativePage35V7(uint8_t physicalPage, const HmiDisplayIdentity& id
         return physicalPage;
     switch (physicalPage) {
         case 0U: return 14U; // globals (not Home)
-        case 1U: return 0U;  // pageHome
+        case NativeHomePage35V7: return 0U;  // pageHome
         case 2U: return 12U; // pageKeyPad
         case 3U: return 13U; // pageKeyBoard
         case 5U: return 10U; // pageCfgMenu
@@ -59,7 +60,8 @@ inline bool isFunctionsPage(uint8_t pageId, const HmiDisplayIdentity& identity,
 }
 
 // On the modern 3.5 HMI, pageHome.load sets wup=1 and its unload
-// restores wup=255. The ESP32 must not overwrite this page-owned policy.
+// restores wup=255. Timeout configuration must preserve this policy;
+// a deliberate PIR return to Home can select it immediately before waking.
 inline bool hasNativeWakePagePolicy(const HmiDisplayIdentity& identity,
                                     const char* version)
 {

@@ -103,6 +103,7 @@ class NextionEsp32OtaOverlayContract(unittest.TestCase):
         self.assertIn('!nextionHomeRecovery_.motion() &&\n        (nextionSleepPending_ || remoteNextion)', loop)
         self.assertIn('!nextionHomeRecovery_.motion() &&\n        !configMenuActive_', loop)
         self.assertIn('if (!nextionHomeRecovery_.motion()) serviceRtcBridge_(now);', loop)
+        self.assertIn('if (!nextionHomeRecovery_.motion()) {\n        if (nextionSkinPending_', loop)
 
     def test_remote_display_ota_pull_and_upload_screen_restored_on_failures(self):
         portal = source("NextionRemoteDisplay/src/Modules/Network/WifiProvisioningModule/WifiProvisioningModule.cpp")

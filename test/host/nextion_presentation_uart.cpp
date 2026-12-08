@@ -222,7 +222,9 @@ void checkMotionWakeWithMissingEvents(bool sleepQueryResponds) {
     f.sleepQueryResponds = sleepQueryResponds;
     assert(f.driver.requestMotionWake() == (sleepQueryResponds
         ? NextionDriver::MotionWakeResult::SentFromSleep : NextionDriver::MotionWakeResult::SentUnverified));
-    assert(f.sent("get sleep") && f.sent("sleep=0") && !f.sent("page pageHome"));
+    assert(f.sent("get sleep") && f.sent("wup=1") && f.sent("sleep=0") && !f.sent("page pageHome"));
+    const std::string bytes(f.serial.transmitted.begin(), f.serial.transmitted.end());
+    assert(bytes.find("wup=1") < bytes.find("sleep=0"));
 
     NextionHomeRecovery recovery;
     recovery.start(NextionHomeRecovery::Reason::Motion, millis());
@@ -255,7 +257,7 @@ void checkMotionWhenAwake() {
         testNowMs += 1000U;
         f.serial.transmitted.clear();
         assert(f.driver.requestMotionWake() == NextionDriver::MotionWakeResult::AlreadyAwake);
-        assert(f.sent("get sleep") && !f.sent("sleep=0") && !f.sent("page pageHome"));
+        assert(f.sent("get sleep") && !f.sent("wup=") && !f.sent("sleep=0") && !f.sent("page pageHome"));
         assert(f.driver.isConfigPage());
     }
     // The firmware cache can also be stale in the other direction.
@@ -275,8 +277,50 @@ void checkMotionWhenAwake() {
     assert(f.driver.requestMotionWake() == NextionDriver::MotionWakeResult::SentFromSleep);
     assert(!f.driver.isSleeping() && f.sent("sleep=0") && !f.sent("page pageHome"));
 }
+// Hardware trace: delayed native HomeSync occurs 264 ms after sleep=0.
+// Neither an early nor a late UART wake notification may reload Home.
+void checkNativeMotionWake(bool earlyWakeReport, bool fromHome) {
+    Fixture f("NX4832K035_011", "7.0.0", false, false);
+    f.page(fromHome ? 0U : 10U);
+    f.physicalSleeping = true;
+    f.serial.transmitted.clear();
+    assert(f.driver.requestMotionWake() == NextionDriver::MotionWakeResult::SentFromSleep);
+    assert(f.sent("wup=1") && f.sent("sleep=0") && !f.sent("page pageHome"));
+    NextionHomeRecovery recovery;
+    const uint32_t start = millis();
+    recovery.start(NextionHomeRecovery::Reason::Motion, start);
+    HmiEvent event{};
+    auto wake = [&]() {
+        f.serial.received.insert(f.serial.received.end(), {0x87,0xFF,0xFF,0xFF});
+        assert(f.driver.pollEvent(event) && event.type == HmiEventType::DisplayWake);
+        assert(!f.sent("page pageHome"));
+    };
+    if (earlyWakeReport) wake();
+    testNowMs = start + 264U;
+    assert(recovery.advance(millis()) == NextionHomeRecovery::Action::None);
+    f.serial.received.insert(f.serial.received.end(), {'#',2,0x50,0,'#',3,0x60,3,0});
+    do {
+        assert(f.driver.pollEvent(event));
+    } while (event.type != HmiEventType::Command);
+    assert(event.command == HmiCommandId::HomeSyncRequest);
+    recovery.reset();
+    if (!earlyWakeReport) wake();
+    assert(recovery.advance(start + NextionHomeRecovery::MotionSettleMs) ==
+           NextionHomeRecovery::Action::None);
+    assert(!f.sent("page pageHome"));
+    // A subsequent real sleep restores the unchanged tactile-wake path.
+    f.serial.received.insert(f.serial.received.end(), {0x86,0xFF,0xFF,0xFF});
+    assert(f.driver.pollEvent(event) && event.type == HmiEventType::DisplaySleep);
+    f.serial.received.insert(f.serial.received.end(), {0x87,0xFF,0xFF,0xFF});
+    assert(f.driver.pollEvent(event) && event.type == HmiEventType::DisplayWake);
+    assert(f.sent("page pageHome"));
+}
 int main() {
     checkSmallDisplayNativePageReports();
+    checkNativeMotionWake(true, true);
+    checkNativeMotionWake(false, true);
+    checkNativeMotionWake(true, false);
+    checkNativeMotionWake(false, false);
     checkMotionWhenAwake();
     checkMotionWakeWithMissingEvents(true);
     checkMotionWakeWithMissingEvents(false);

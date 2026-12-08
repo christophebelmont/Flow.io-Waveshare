@@ -350,7 +350,7 @@ bool NextionDriver::sendWake_()
 void NextionDriver::onWake_()
 {
     NextionUart::onWake(sleeping_,
-        NextionPagePolicy::needsHomeReloadAfterWake(
+        !motionWakeOwnsHome_ && NextionPagePolicy::needsHomeReloadAfterWake(
             isHomePage(), firmwareUpdateScreenActive_, displayIdentity_,
             versionDetected_ ? displayVersion_ : nullptr),
         [this]() { (void)requestHomePage(); });
@@ -370,8 +370,17 @@ NextionDriver::MotionWakeResult NextionDriver::requestMotionWake()
 {
     const bool sleepVerified = refreshSleepState(140U);
     if (sleepVerified && !sleeping_) return MotionWakeResult::AlreadyAwake;
-    // Do not issue an immediate Home reload while the panel is waking.
+    // wup can be written in sleep mode. Select the native page before
+    // sleep=0 so the panel paints Home once, as with a tactile wake.
+    const bool nativeHome = NextionPagePolicy::hasNativeWakePagePolicy(
+        displayIdentity_, versionDetected_ ? displayVersion_ : nullptr);
+    if (nativeHome && !sendCmdFmt_("wup=%u", (unsigned)NextionPagePolicy::NativeHomePage35V7)) {
+        return MotionWakeResult::Failed;
+    }
     if (!sendWake_()) return MotionWakeResult::Failed;
+    // A later 0x87 is only a notification of this same wake, not a new
+    // reason to issue page Home. Recovery waits for the native HomeSync.
+    motionWakeOwnsHome_ = nativeHome;
     return sleepVerified ? MotionWakeResult::SentFromSleep : MotionWakeResult::SentUnverified;
 }
 
@@ -416,6 +425,7 @@ bool NextionDriver::refreshSleepState(uint16_t timeoutMs)
     communicationDetected_ = true;
 #endif
     sleeping_ = value != 0U;
+    if (sleeping_) motionWakeOwnsHome_ = false;
     return true;
 }
 
@@ -519,6 +529,7 @@ bool NextionDriver::pollEvent(HmiEvent& out)
 
         if (b == NEXTION_RSP_SLEEP) {
             sleeping_ = true;
+            motionWakeOwnsHome_ = false;
             out.type = HmiEventType::DisplaySleep;
             return true;
         }
@@ -1028,6 +1039,7 @@ bool NextionDriver::begin()
     invalidateDisplayIdentity_();
     lastRenderMs_ = 0;
     sleeping_ = false;
+    motionWakeOwnsHome_ = false;
     firmwareUpdateScreenActive_ = false;
     // The local module supplies the persisted preference before begin().
 #ifdef FLOWIO_NEXTION_REMOTE_DRIVER

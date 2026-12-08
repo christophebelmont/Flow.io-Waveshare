@@ -3818,11 +3818,15 @@ void HMIModule::loop()
         // traffic and delays touch handling, especially on remote UDP links.
         (void)refreshConfigMenuValues_();
     }
-    if (nextionSkinPending_ && driverReady_ && !displaySleeping && publishHomeStateBits_()) {
-        nextionSkinPending_ = false;
-    }
-    if (!displaySleeping && (homePageVisible_ || functionsPageVisible_())) {
-        flushHomePublish_();
+    // Keep queued telemetry until the native or fallback Home load confirms
+    // completion. Do not paint or send state into Home while it is waking.
+    if (!nextionHomeRecovery_.motion()) {
+        if (nextionSkinPending_ && driverReady_ && !displaySleeping && publishHomeStateBits_()) {
+            nextionSkinPending_ = false;
+        }
+        if (!displaySleeping && (homePageVisible_ || functionsPageVisible_())) {
+            flushHomePublish_();
+        }
     }
 
     if (driver_) driver_->tick(now);
