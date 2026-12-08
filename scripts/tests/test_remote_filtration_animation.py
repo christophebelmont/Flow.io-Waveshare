@@ -21,7 +21,7 @@ def event(source: str, name: str) -> str:
 server = read("src/Modules/Network/HmiUdpServerModule/HmiUdpServerModule.cpp")
 client = read("NextionRemoteDisplay/src/Modules/FlowConnectDisplay/"
               "FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp")
-remote_driver = read("NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp")
+remote_driver = read("shared/hmi/NextionDriverUart.inc")
 
 # Flow.io already queues ACK-required state packets and retries until an ACK.
 # Avoid changing the UDP wire format or doubling the packets.

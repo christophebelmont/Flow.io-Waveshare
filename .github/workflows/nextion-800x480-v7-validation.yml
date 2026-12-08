@@ -26,6 +26,8 @@ on:
       - 'nextion/scripts/test_nextion_800x480_dual.py'
       - 'nextion/releases/6.0.0/**'
       - 'src/Modules/HMIModule/Drivers/NextionDriver.cpp'
+      - 'shared/hmi/NextionDriverUart.inc'
+      - 'shared/hmi/NextionPagePolicy.h'
       - 'scripts/export_binaries.py'
       - 'nextion/scripts/refresh_nextion_manifest.py'
   workflow_dispatch:
@@ -61,8 +63,13 @@ jobs:
           python nextion/scripts/test_nextion_800x480_no_dummy_overlap.py
           python - <<'PY'
           from pathlib import Path
-          code = Path("src/Modules/HMIModule/Drivers/NextionDriver.cpp").read_text(encoding="utf-8")
-          assert code.count('strncmp(displayIdentity_.compatibility, "NX4832K035", 10U) == 0') == 2, "3.5-only 7.0 menu needs two model guards"
+          code = Path("shared/hmi/NextionDriverUart.inc").read_text(encoding="utf-8")
+          policy = Path("shared/hmi/NextionPagePolicy.h").read_text(encoding="utf-8")
+          assert code.count("const bool fullRowMenu = isFullRowMenuLayout_();") == 2
+          assert "identityDetected_ &&" in code.split("bool NextionDriver::isFullRowMenuLayout_() const", 1)[1].split("}", 1)[0]
+          assert "NextionPagePolicy::fullRowMenu(displayIdentity_" in code
+          assert "hasModernLayout(version) && isSmallDisplay(identity)" in policy
+          assert 'strcmp(identity.compatibility, "NX4832K035_011") == 0' in policy
           print("PASS: HMI 7.0 compact menu gated to physical 3.5-inch model")
           PY
       - name: Compile all three targets from the two authoritative native HMI masters

@@ -96,10 +96,12 @@ int main() {
         self.assertIn('tft_recovery_model_mismatch', pull)
         self.assertIn('tft_model_mismatch', pull)
         self.assertIn('nextion_model_not_detected', pull)
-        self.assertIn('mbedtls_sha256_finish(&verify, digest)', pull)
-        self.assertLess(pull.index('mbedtls_sha256_finish(&verify, digest)'),
+        self.assertIn('verify.finish(digest)', pull)
+        self.assertLess(pull.index('verify.finish(digest)'),
                         pull.index('hmiSvc_->uploadNextionFirmware('))
-        self.assertIn('if (strcmp(digestText, expectedSha) != 0)', pull)
+        self.assertIn('if (!OtaSha256::matches(digest, expectedDigest))', pull)
+        self.assertLess(pull.index('if (!OtaSha256::matches(digest, expectedDigest))'),
+                        pull.index('hmiSvc_->uploadNextionFirmware('))
         self.assertIn('tft_second_pass_integrity_failed_after_uart', pull)
 
     def test_direct_legacy_upload_not_silently_bypassed(self):
