@@ -217,8 +217,7 @@ const LocalUiBoardSpec& localUiBoardSpec_(const BoardSpec& board)
         {
             25,
             26,
-            13,
-            115200U
+            13
         }
     };
     const LocalUiBoardSpec* cfg = boardLocalUiConfig(board);
@@ -410,8 +409,8 @@ FirmwareUpdateModule::FirmwareUpdateModule(const BoardSpec& board)
     flowIoEnablePin_ = boardCfg.update.flowIoEnablePin;
     nextionRxPin_ = panelUart.rxPin;
     nextionTxPin_ = panelUart.txPin;
+    nextionNormalBaud_ = panelUart.baud;
     nextionRebootPin_ = boardCfg.update.nextionRebootPin;
-    nextionUploadBaud_ = boardCfg.update.nextionUploadBaud;
 }
 
 static bool writeSimpleError_(char* out, size_t outLen, const char* msg)
@@ -2477,7 +2476,7 @@ bool FirmwareUpdateModule::runNextionUpdate_(const UpdateJob& job, char* errOut,
     portEXIT_CRITICAL(&lock_);
 
     // The local uploader owns Serial2 (HMI), never Serial1 (Modbus RS485).
-    NextionLocalUpload nextion(nextionUploadBaud_, nextionRxPin_, nextionTxPin_);
+    NextionLocalUpload nextion(nextionNormalBaud_, nextionRxPin_, nextionTxPin_);
     bool ok = nextion.prepareUpload((uint32_t)expected);
     if (!ok) {
         LOGE("[NEXTION-OTA] op=%lu stage=uart_connect_failed reason=%s",

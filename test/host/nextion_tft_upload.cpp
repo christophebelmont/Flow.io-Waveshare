@@ -48,8 +48,41 @@ struct Panel {
         return n;
     }
 };
+// Emulate the suspended local UART, including baud discovery and preflight.
+using String = std::string;
+static constexpr int SERIAL_8N1 = 0;
+struct LocalSerial : Panel {
+    std::string command;
+    unsigned terminators = 0;
+    bool ended = false;
+    void begin(uint32_t rate, int, int, int) { set(rate); }
+    void updateBaudRate(uint32_t rate) { set(rate); }
+    void end() { ended = true; }
+    void print(const char* text) { command = text; terminators = 0; }
+    using Panel::write;
+    size_t write(uint8_t byte) {
+        assert(byte == 0xff);
+        if (++terminators != 3) return 1;
+        if (command == "connect" && baud == commandBaud) {
+            const std::string reply = "comok mock";
+            input.insert(input.end(), reply.begin(), reply.end());
+            input.insert(input.end(), {0xff, 0xff, 0xff});
+        } else if (command.find("print \"") == 0 && baud == commandBaud) {
+            const auto value = command.substr(7, command.size()-8);
+            input.insert(input.end(), value.begin(), value.end());
+        } else if ((command == "get sleep" || command == "get dim") && baud == commandBaud) {
+            input.insert(input.end(), {0x71, 1, 0, 0, 0, 0xff, 0xff, 0xff});
+        } else {
+            assert(send(command.c_str()));
+        }
+        return 1;
+    }
+};
+static LocalSerial Serial2;
+#include "NextionLocalUpload.h"
+
 static StartResult begin(Panel& p, uint32_t& last) {
-    return start(p,p.size,115200,UploadBaud,[&](uint32_t b){p.set(b);},
+    return start(p,p.size,115200,[&](uint32_t b){p.set(b);},
                  [&](const char* s){return p.send(s);},last);
 }
 static FinishResult complete(Panel& p,size_t pending) {
@@ -64,7 +97,7 @@ int main() {
     size_t cases=0;
     // Cover local streaming chunks and RemoteDisplay 4096-byte reads, including
     // exact block boundaries, partial tails and realistic multi-megabyte images.
-    for(size_t size : {size_t(1),size_t(4095),size_t(4096),size_t(4097),size_t(8192),size_t(8193),size_t(1233260),size_t(1854492),size_t(3596796),size_t(3766920),size_t(6*1024*1024)}) {
+    for(size_t size : {size_t(1),size_t(4095),size_t(4096),size_t(4097),size_t(8192),size_t(8193),size_t(1233260),size_t(1854492),size_t(3596796),size_t(3766920),size_t(4160064),size_t(1883856),size_t(2089200),size_t(6*1024*1024)}) {
         for (size_t chunk : {size_t(257),size_t(4096),size_t(65536)}) {
             for (uint32_t command : {115200U,9600U}) {
                 Panel p; p.size=size; p.commandBaud=command; uint32_t last=0; clockMs=0;
@@ -123,7 +156,7 @@ int main() {
             auto data=image(size);
             auto set=[&](uint32_t b){panel.set(b);};
             auto send=[&](const char* c){return panel.send(c);};
-            assert(session.begin(panel,size,115200,UploadBaud,set,send,last));
+            assert(session.begin(panel,size,115200,set,send,last));
             for(size_t offset=0;offset<size;) {
                 const size_t count=std::min(streaming ? size_t(4096) : size_t(257), size-offset);
                 assert(session.write(panel,data.data()+offset,count));
@@ -148,7 +181,7 @@ int main() {
             if(mode==3) panel.missingAck=3;
             if(mode==4) panel.ready=false;
             if(mode==5) panel.failWrite=true;
-            const bool begun=session.begin(panel,panel.size,115200,UploadBaud,set,send,last);
+            const bool begun=session.begin(panel,panel.size,115200,set,send,last);
             if(mode==1) {assert(!begun && session.failure()==Failure::InitialAck && panel.received==0);}
             else {
                 assert(begun);
@@ -166,6 +199,27 @@ int main() {
         }
         ++sessionCases;
     }
+    // The real local adapter must discover the panel at either command rate,
+    // upload at the common 460800 rate, and listen for ready at normal 115200.
+    for (uint32_t commandRate : {115200U, 9600U}) {
+        Serial2 = LocalSerial{};
+        Serial2.size = 8193;
+        Serial2.commandBaud = commandRate;
+        NextionLocalUpload local(115200U, 44, 43);
+        auto data = image(Serial2.size);
+        assert(local.prepareUpload(uint32_t(data.size())));
+        assert(Serial2.baud == UploadBaud);
+        for (size_t off = 0; off < data.size();) {
+            const size_t count = std::min(size_t(1024), data.size()-off);
+            assert(local.upload(data.data()+off,count));
+            off += count;
+        }
+        assert(local.finishUpload());
+        assert(Serial2.baud == 115200 && Serial2.received == data.size());
+        local.end(true);
+        assert(Serial2.ended);
+    }
+    std::printf("PASS: real local adapter, normal and recovery command baud, common TFT speed and normal restore\n");
     uint8_t expected[OtaSha256::DigestSize]{}, actual[OtaSha256::DigestSize]{};
     std::string lower(64,'a'), upper(64,'A');
     assert(OtaSha256::parse(lower.c_str(),expected,false));
@@ -176,5 +230,5 @@ int main() {
     lower[63]='g'; assert(!OtaSha256::parse(lower.c_str(),actual));
     actual[31]^=1; assert(!OtaSha256::matches(actual,expected));
     std::printf("PASS: %zu shared TFT session scenarios, repeated updates and SHA-256 validation\n",sessionCases);
-    std::printf("PASS: %zu native UART TFT update scenarios (66 success + 7 failures)\n",cases);
+    std::printf("PASS: %zu native UART TFT update scenarios (84 success + 7 failures)\n",cases);
 }

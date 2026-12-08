@@ -6,14 +6,14 @@
 // Owns the suspended local HMI UART only during a TFT update.
 class NextionLocalUpload {
 public:
-    NextionLocalUpload(uint32_t baud, int rx, int tx)
-        : uploadBaud_(baud), rx_(rx), tx_(tx) {}
+    NextionLocalUpload(uint32_t normalBaud, int rx, int tx)
+        : normalBaud_(normalBaud), rx_(rx), tx_(tx) {}
     String statusMessage;
     bool prepareUpload(uint32_t size) {
         auto set = [this](uint32_t baud) { Serial2.begin(baud, SERIAL_8N1, rx_, tx_); };
         auto send = [](const char* cmd) { return NextionUart::send(Serial2, cmd); };
-        normalBaud_ = NextionBaudDiscovery::discover(Serial2, 115200U, set, send);
-        if (!normalBaud_) return fail("nextion baud discovery failed");
+        const uint32_t commandBaud = NextionBaudDiscovery::discover(Serial2, normalBaud_, set, send);
+        if (!commandBaud) return fail("nextion baud discovery failed");
         delay(100);
         send("runmod=2");
         delay(60);
@@ -23,9 +23,9 @@ public:
             return fail("nextion sleep/dim preflight failed");
         if (sleep) { if (!NextionUart::requestWake(send)) return fail("nextion wake failed"); delay(1000); }
         if (!dim) { send("dim=100"); delay(15); }
-        uint32_t commandBaud = 0;
-        return session_.begin(Serial2, size, normalBaud_, uploadBaud_,
-            [](uint32_t baud) { Serial2.updateBaudRate(baud); }, send, commandBaud) || failTransfer();
+        uint32_t lastCommandBaud = 0;
+        return session_.begin(Serial2, size, commandBaud,
+            [](uint32_t baud) { Serial2.updateBaudRate(baud); }, send, lastCommandBaud) || failTransfer();
     }
     bool upload(const uint8_t* data, size_t count) {
         return session_.write(Serial2, data, count) || failTransfer();
@@ -36,7 +36,7 @@ public:
     }
     void end(bool) { Serial2.end(); session_.reset(); }
 private:
-    uint32_t uploadBaud_, normalBaud_ = 0;
+    const uint32_t normalBaud_;
     int rx_, tx_;
     NextionTftUpload::Session session_;
     bool failTransfer() { return fail(NextionTftUpload::diagnostic(session_.failure())); }

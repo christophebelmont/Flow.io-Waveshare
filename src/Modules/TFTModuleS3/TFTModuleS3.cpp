@@ -332,8 +332,7 @@ const LocalUiBoardSpec& fallbackBoardSpec_()
         {
             -1,
             -1,
-            -1,
-            115200U
+            -1
         }
     };
     return kFallback;

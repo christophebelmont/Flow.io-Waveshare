@@ -172,7 +172,7 @@ private:
     int8_t nextionRxPin_ = -1;
     int8_t nextionTxPin_ = -1;
     int8_t nextionRebootPin_ = -1;
-    uint32_t nextionUploadBaud_ = 115200U;
+    uint32_t nextionNormalBaud_ = 115200U;
 
     portMUX_TYPE lock_ = portMUX_INITIALIZER_UNLOCKED;
     UpdateJob queuedJob_{};

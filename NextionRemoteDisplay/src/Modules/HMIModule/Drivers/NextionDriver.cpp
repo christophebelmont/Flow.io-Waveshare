@@ -36,7 +36,6 @@ bool NextionDriver::setNumericValue(const char* objectName, uint32_t value)
 bool NextionDriver::uploadFirmware(size_t imageSize, HmiFirmwareReadCallback read, void* readCtx)
 {
     // Keep the previously validated baud rate and 4096-byte ACK protocol.
-    static constexpr uint32_t UploadBaud = NextionTftUpload::UploadBaud;
     static constexpr size_t UploadPacketSize = NextionTftUpload::PacketSize;
     uploadFailure_ = "tft_uart_not_ready";
     lastUploadCommandBaud_ = 0U;
@@ -71,7 +70,7 @@ bool NextionDriver::uploadFirmware(size_t imageSize, HmiFirmwareReadCallback rea
         [this](const char* command) { return sendCmd_(command); });
     cfg_.serial->updateBaudRate(cfg_.baud);
     NextionTftUpload::Session session;
-    if (!session.begin(*cfg_.serial, imageSize, detectedBaud ? detectedBaud : cfg_.baud, UploadBaud,
+    if (!session.begin(*cfg_.serial, imageSize, detectedBaud ? detectedBaud : cfg_.baud,
         [this](uint32_t baud) { cfg_.serial->updateBaudRate(baud); },
         [this](const char* command) { return sendCmd_(command); }, lastUploadCommandBaud_)) {
         uploadFailure_ = NextionTftUpload::diagnostic(session.failure());

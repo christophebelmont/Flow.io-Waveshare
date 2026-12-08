@@ -68,17 +68,18 @@ TransferResult transfer(Serial& serial, const uint8_t* data, size_t size, Counte
     return TransferResult::Ok;
 }
 
+// Single transfer rate for Flow.io and RemoteDisplay; command baud is independent.
 inline constexpr uint32_t UploadBaud = 460800U;
 inline constexpr uint32_t InitialAckTimeoutMs = 2000U;
 inline constexpr uint32_t RecoveryBaud = 9600U;
 enum class StartResult { Ok, CommandFailed, AckTimeout };
 template <typename Serial, typename SetBaud, typename Send>
 StartResult start(Serial& serial, size_t imageSize, uint32_t commandBaud,
-                  uint32_t uploadBaud, SetBaud setBaud, Send send,
+                  SetBaud setBaud, Send send,
                   uint32_t& lastCommandBaud) {
     char command[64];
     const int n = snprintf(command, sizeof(command), "whmi-wri %lu,%lu,0",
-                           (unsigned long)imageSize, (unsigned long)uploadBaud);
+                           (unsigned long)imageSize, (unsigned long)UploadBaud);
     if (!imageSize || n <= 0 || (size_t)n >= sizeof(command)) return StartResult::CommandFailed;
     const uint32_t bauds[] = {commandBaud, RecoveryBaud};
     for (size_t attempt = 0; attempt < 2; ++attempt) {
@@ -98,7 +99,7 @@ StartResult start(Serial& serial, size_t imageSize, uint32_t commandBaud,
             return StartResult::CommandFailed;
         }
         serial.flush();
-        setBaud(uploadBaud);
+        setBaud(UploadBaud);
         if (waitByte(serial, 0x05, InitialAckTimeoutMs)) return StartResult::Ok;
         setBaud(commandBaud);
     }
@@ -137,11 +138,11 @@ inline const char* diagnostic(Failure failure) {
 class Session {
 public:
     template <typename Serial, typename SetBaud, typename Send>
-    bool begin(Serial& serial, size_t size, uint32_t commandBaud, uint32_t uploadBaud,
+    bool begin(Serial& serial, size_t size, uint32_t commandBaud,
                SetBaud setBaud, Send send, uint32_t& lastCommandBaud) {
         reset();
         remaining_ = size;
-        const auto result = start(serial, size, commandBaud, uploadBaud, setBaud, send, lastCommandBaud);
+        const auto result = start(serial, size, commandBaud, setBaud, send, lastCommandBaud);
         failure_ = result == StartResult::Ok ? Failure::None :
                    result == StartResult::CommandFailed ? Failure::Command : Failure::InitialAck;
         active_ = failure_ == Failure::None;

@@ -74,7 +74,11 @@ policies (wide rows, legacy arrow painting and boot timing) remain explicit.
 ACK protocol, terminal ACK/ready frame and typed UART error diagnostics. The
 Flow.io adapter stages and verifies the complete TFT in PSRAM; RemoteDisplay
 retains the two-pass HTTP verification and ACK-before-next-read streaming path.
-Both use the same baud discovery and wake command helpers. The local adapter
+Both use the same baud discovery and wake command helpers. The common TFT
+session fixes transfer speed at 460800 baud for both targets; normal HMI
+communication remains configured at 115200 baud. Recovery at 9600 baud is
+for the initial command only, never for TFT data. No board-specific upload
+rate can override the common session. The local adapter
 retains its suspended-UART echo and sleep/dim preflight; RemoteDisplay retains
 its mutex, verified physical identity cache and paired-source restrictions.
 `shared/core/OtaSha256*.h` owns digest parsing/comparison and the incremental
