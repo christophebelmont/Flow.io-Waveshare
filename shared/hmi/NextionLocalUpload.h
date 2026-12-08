@@ -12,9 +12,7 @@ public:
     bool prepareUpload(uint32_t size) {
         auto set = [this](uint32_t baud) { Serial2.begin(baud, SERIAL_8N1, rx_, tx_); };
         auto send = [](const char* cmd) { return NextionUart::send(Serial2, cmd); };
-        normalBaud_ = NextionBaudDiscovery::find(115200U, [&](uint32_t baud) {
-            return NextionBaudDiscovery::probe(Serial2, baud, set, send);
-        });
+        normalBaud_ = NextionBaudDiscovery::discover(Serial2, 115200U, set, send);
         if (!normalBaud_) return fail("nextion baud discovery failed");
         delay(100);
         send("runmod=2");
@@ -23,31 +21,25 @@ public:
         uint32_t sleep = 0, dim = 0;
         if (!number("get sleep", sleep) || !number("get dim", dim) || !echo("ABC"))
             return fail("nextion sleep/dim preflight failed");
-        if (sleep) { send("sleep=0"); delay(1000); }
+        if (sleep) { if (!NextionUart::requestWake(send)) return fail("nextion wake failed"); delay(1000); }
         if (!dim) { send("dim=100"); delay(15); }
         uint32_t commandBaud = 0;
-        auto result = NextionTftUpload::start(Serial2, size, normalBaud_, uploadBaud_,
-            [](uint32_t baud) { Serial2.updateBaudRate(baud); }, send, commandBaud);
-        return result == NextionTftUpload::StartResult::Ok || fail("nextion initial ACK failed");
+        return session_.begin(Serial2, size, normalBaud_, uploadBaud_,
+            [](uint32_t baud) { Serial2.updateBaudRate(baud); }, send, commandBaud) || failTransfer();
     }
     bool upload(const uint8_t* data, size_t count) {
-        auto result = NextionTftUpload::transfer(Serial2, data, count, pending_);
-        return result == NextionTftUpload::TransferResult::Ok ||
-            fail(result == NextionTftUpload::TransferResult::AckTimeout ?
-                 "nextion block ACK timeout" : "nextion UART write failed");
+        return session_.write(Serial2, data, count) || failTransfer();
     }
     bool finishUpload() {
-        const auto result = NextionTftUpload::finish(Serial2, pending_, normalBaud_,
-            [](uint32_t baud) { Serial2.updateBaudRate(baud); });
-        return result == NextionTftUpload::FinishResult::Ok ||
-            fail(result == NextionTftUpload::FinishResult::AckTimeout ?
-                 "nextion final block ACK timeout" : "nextion ready timeout");
+        return session_.complete(Serial2, normalBaud_,
+            [](uint32_t baud) { Serial2.updateBaudRate(baud); }) || failTransfer();
     }
-    void end(bool) { Serial2.end(); pending_ = 0; }
+    void end(bool) { Serial2.end(); session_.reset(); }
 private:
     uint32_t uploadBaud_, normalBaud_ = 0;
     int rx_, tx_;
-    size_t pending_ = 0;
+    NextionTftUpload::Session session_;
+    bool failTransfer() { return fail(NextionTftUpload::diagnostic(session_.failure())); }
     bool fail(const char* reason) { statusMessage = reason; return false; }
     void drain() { while (Serial2.available() > 0) (void)Serial2.read(); }
     bool echo(const char* value) {
@@ -86,3 +78,4 @@ private:
         return true;
     }
 };
+

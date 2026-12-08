@@ -48,4 +48,9 @@ bool probe(Serial& serial, uint32_t baud, SetBaud setBaud, Send send) {
     }
     return false;
 }
+
+template <typename Serial, typename SetBaud, typename Send>
+uint32_t discover(Serial& serial, uint32_t preferred, SetBaud setBaud, Send send) {
+    return find(preferred, [&](uint32_t baud) { return probe(serial, baud, setBaud, send); });
+}
 }

@@ -95,7 +95,8 @@ assert "NextionPagePolicy::hasModernLayout" in remote
 assert 'LegacyLayoutVersion = "6.0.0"' in read("shared/hmi/NextionPagePolicy.h")
 assert "identityDetected_" in remote
 assert "NX4832K035" in read("shared/hmi/NextionPagePolicy.h")
-assert 'const bool threeDMenu = isFullRowMenuLayout_()' in remote
+assert 'const bool fullRowMenu = isFullRowMenuLayout_()' in remote
+assert 'NextionPagePolicy::fullRowMenu(displayIdentity_' in remote
 assert "parseNextionConnectResponse(response, detected)" in remote
 assert "if (!homeStateKnown_) return false;" in remote
 assert "HMI_HOME_STATE_AUTO_MODE" in remote
@@ -184,3 +185,4 @@ with tempfile.TemporaryDirectory(prefix="flowio-shared-hmi-") as directory:
 print("PASS: common HMI wire v7 binary layout, event IDs, 64/28-byte view keys")
 print("PASS: ESP32/ESP32-S3 Nextion identity parser")
 print("PASS: v6 legacy mode mapping; v7 3.5 hotspots gated by model identity")
+

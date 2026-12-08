@@ -152,14 +152,14 @@ private:
     uint8_t touchResponseBuf_[TouchResponseBufSize]{};
     bool currentPageKnown_ = false;
     uint8_t currentPage_ = 0;
-#if defined(FLOWIO_NEXTION_REMOTE_HEADER)
     uint32_t configVisibilityMask_ = 0U;
     uint32_t configVisibilityKnownMask_ = 0U;
     bool isFullRowMenuLayout_() const;
     bool setConfigVisibility_(uint8_t bit, const char* objectName, bool visible);
     void noteConfigPageNavigation_();
-    bool sendRawCmd_(const char* cmd);
-#endif
+    void resetReceiveState_();
+    void invalidateDisplayIdentity_();
+    void invalidatePageState_();
 
     bool parseCustomFrame_(const uint8_t* frame, uint8_t len, HmiEvent& out);
     bool handlePageId_(uint8_t pageId, bool emitEvents, HmiEvent& out);
@@ -187,3 +187,4 @@ private:
     bool updateConfigNavigation_(bool canBack, bool canValidate, bool alwaysVisible);
     void updateConfigPagination_(const ConfigMenuView& view);
 };
+

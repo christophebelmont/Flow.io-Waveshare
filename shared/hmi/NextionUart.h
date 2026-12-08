@@ -13,4 +13,6 @@ void onWake(bool& sleeping, bool reloadHome, Reload reload) {
     sleeping = false;
     if (reloadHome) reload();
 }
+template <typename Send>
+bool requestWake(Send send) { return send("sleep=0"); }
 }

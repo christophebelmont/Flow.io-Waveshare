@@ -196,9 +196,13 @@ int main() {
         self.assertIn("DRAKJHSUYDGBNCJHGJKSHBDN", engine)
         self.assertIn('send("")', engine)
         self.assertIn("waitByte(serial, 0x05, InitialAckTimeoutMs)", engine)
-        self.assertLess(upload.index("NextionTftUpload::start("), upload.index("NextionTftUpload::transfer("))
-        self.assertLess(upload.index("if (!uploadReady) {"), upload.index("NextionTftUpload::transfer("))
-        self.assertIn("NextionTftUpload::finish(", upload)
+        self.assertLess(upload.index("session.begin("), upload.index("session.write("))
+        self.assertLess(upload.index("if (!session.begin("), upload.index("session.write("))
+        self.assertIn("session.complete(", upload)
+        self.assertIn("session.acknowledgeIntermediate(", upload)
+        self.assertIn("const auto result = start(", engine)
+        self.assertIn("const auto result = transfer(", engine)
+        self.assertIn("const auto result = finish(", engine)
         self.assertIn("lastUploadCommandBaud_", upload)
         self.assertIn("uint32_t lastUploadCommandBaud() const", header)
         finish = engine.split("FinishResult finish(", 1)[1]
@@ -240,7 +244,7 @@ int main() {
         self.assertNotIn('cachedDisplayIdentityKnown_', preflight)
         self.assertNotIn('cachedDisplayIdentity_', preflight)
         self.assertIn('no physical UART identity detected this boot', preflight)
-        self.assertIn('identityDetected_ = false;', driver[driver.index('bool NextionDriver::uploadFirmware('):
+        self.assertIn('invalidateDisplayIdentity_();', driver[driver.index('bool NextionDriver::uploadFirmware('):
                                                     driver.index("\n}", driver.index("bool NextionDriver::uploadFirmware("))])
         self.assertIn('getLocalDisplayIdentity(hmiSvc_->ctx, &physical)', self.portal)
         self.assertIn('NextionTftRecovery::allowed(physicalKnown ? &physical : nullptr,', self.portal)
@@ -350,11 +354,14 @@ int main() {
             encoding="utf-8") + "\n" + (ROOT / "shared/hmi/NextionDriverUart.inc").read_text(encoding="utf-8")
         begin = driver[driver.index('bool NextionDriver::begin()'):
                        driver.index("\n}", driver.index('bool NextionDriver::begin()'))]
-        self.assertIn('identityDetected_ = false;', begin)
+        self.assertIn('invalidateDisplayIdentity_();', begin)
+        reset = driver.split('void NextionDriver::invalidateDisplayIdentity_()', 1)[1].split('\n}', 1)[0]
+        self.assertIn('identityDetected_ = false;', reset)
+        self.assertIn('versionDetected_ = false;', reset)
         self.assertIn('(void)detectDisplayIdentity();', begin)
         upload = driver[driver.index('bool NextionDriver::uploadFirmware('):
                         driver.index("\n}", driver.index("bool NextionDriver::uploadFirmware("))]
-        self.assertIn('identityDetected_ = false;', upload)
+        self.assertIn('invalidateDisplayIdentity_();', upload)
         detect = driver[driver.index('bool NextionDriver::detectDisplayIdentity('):
                         driver.index('bool NextionDriver::detectDisplayVersion(')]
         self.assertIn('identityDetected_ = true;', detect)
@@ -362,3 +369,4 @@ int main() {
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+

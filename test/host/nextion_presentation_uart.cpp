@@ -94,6 +94,19 @@ void check(const char* model, const char* version, bool dual, bool native) {
             assert(f.sent(view.canValidate ? "vis bValid,1" : "vis bValid,0"));
         }
     }
+    // Both adapters suppress identical visibility writes, but never suppress
+    // touch permissions. A new page or explicit visibility write invalidates.
+    f.page(11); f.page(10);
+    testNowMs+=300; f.serial.transmitted.clear();
+    assert(f.driver.renderConfigMenu(view));
+    assert(f.sent("vis tL0,"));
+    testNowMs+=300; f.serial.transmitted.clear();
+    assert(f.driver.renderConfigMenu(view));
+    assert(!f.sent("vis tL0,") && f.sent("tsw tL0,"));
+    assert(f.driver.setObjectVisible("tL0",true));
+    testNowMs+=300; f.serial.transmitted.clear();
+    assert(f.driver.renderConfigMenu(view));
+    assert(f.sent("vis tL0,"));
     f.page(11);
     testNowMs+=300; f.serial.transmitted.clear();
     assert(f.driver.renderConfigMenu(view));
@@ -148,3 +161,4 @@ int main() {
     check("NX8048P050_011","6.0.0",false,false);
     check("NX4832K035_011","7.0.0",false,false);
 }
+

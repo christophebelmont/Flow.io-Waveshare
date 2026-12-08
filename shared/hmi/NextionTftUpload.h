@@ -117,4 +117,78 @@ FinishResult finish(Serial& serial, size_t pending, uint32_t normalBaud, SetBaud
     setBaud(normalBaud);
     return waitReady(serial) ? FinishResult::Ok : FinishResult::ReadyTimeout;
 }
+
+// Common transaction state. Adapters retain ownership of the UART, data source
+// and recovery policy. Every error is reported before another block can start.
+enum class Failure { None, NotStarted, Command, InitialAck, Write, PacketAck, FinalAck, Ready };
+inline const char* diagnostic(Failure failure) {
+    switch (failure) {
+        case Failure::None: return nullptr;
+        case Failure::NotStarted: return "tft_uart_not_ready";
+        case Failure::Command: return "tft_uart_whmi_command_failed";
+        case Failure::InitialAck: return "tft_uart_initial_ack_timeout";
+        case Failure::Write: return "tft_uart_packet_write_failed";
+        case Failure::PacketAck: return "tft_uart_packet_ack_timeout";
+        case Failure::FinalAck: return "tft_uart_packet_ack_timeout";
+        case Failure::Ready: return "tft_uart_ready_timeout";
+    }
+    return "tft_uart_unknown";
+}
+class Session {
+public:
+    template <typename Serial, typename SetBaud, typename Send>
+    bool begin(Serial& serial, size_t size, uint32_t commandBaud, uint32_t uploadBaud,
+               SetBaud setBaud, Send send, uint32_t& lastCommandBaud) {
+        reset();
+        remaining_ = size;
+        const auto result = start(serial, size, commandBaud, uploadBaud, setBaud, send, lastCommandBaud);
+        failure_ = result == StartResult::Ok ? Failure::None :
+                   result == StartResult::CommandFailed ? Failure::Command : Failure::InitialAck;
+        active_ = failure_ == Failure::None;
+        return active_;
+    }
+    template <typename Serial>
+    bool write(Serial& serial, const uint8_t* data, size_t size) {
+        if (!active_ || failure_ != Failure::None) return false;
+        if (size > remaining_) { failure_ = Failure::Write; return false; }
+        const auto result = transfer(serial, data, size, pending_);
+        failure_ = result == TransferResult::Ok ? Failure::None :
+                   result == TransferResult::WriteFailed ? Failure::Write : Failure::PacketAck;
+        if (failure_ == Failure::None) remaining_ -= size;
+        return failure_ == Failure::None;
+    }
+    // Streaming readers must acknowledge a complete intermediate packet
+    // before requesting the next chunk. PSRAM readers can defer until write().
+    template <typename Serial>
+    bool acknowledgeIntermediate(Serial& serial) {
+        if (!active_ || failure_ != Failure::None) return false;
+        if (!remaining_ || pending_ != PacketSize || !acknowledgePacket(serial)) {
+            failure_ = Failure::PacketAck;
+            return false;
+        }
+        pending_ = 0;
+        return true;
+    }
+    template <typename Serial, typename SetBaud>
+    bool complete(Serial& serial, uint32_t normalBaud, SetBaud setBaud) {
+        if (!active_ || failure_ != Failure::None || remaining_) {
+            if (failure_ == Failure::None) failure_ = Failure::Write;
+            active_ = false;
+            setBaud(normalBaud);
+            return false;
+        }
+        active_ = false;
+        const auto result = finish(serial, pending_, normalBaud, setBaud);
+        failure_ = result == FinishResult::Ok ? Failure::None :
+                   result == FinishResult::AckTimeout ? Failure::FinalAck : Failure::Ready;
+        return failure_ == Failure::None;
+    }
+    Failure failure() const { return failure_; }
+    void reset() { pending_ = 0; remaining_ = 0; active_ = false; failure_ = Failure::NotStarted; }
+private:
+    size_t pending_ = 0;
+    size_t remaining_ = 0;
+    bool active_ = false;
+    Failure failure_ = Failure::NotStarted;
+};
 }

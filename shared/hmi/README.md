@@ -57,3 +57,27 @@ reports must not be mistaken for Home, ConfigStore or alarms. The host
 regression test verifies the canonical HMI page order and exercises actual
 UART frames on both drivers, including repeated reports while ConfigStore
 is active. Legacy layouts retain their existing behavior.
+
+
+## Shared UART implementation and TFT sessions
+
+Both target adapters include `NextionDriverUart.inc`, which owns the component
+names, version checks, UART RX reset, skin publication, page/identity invalidation
+and ConfigStore visibility cache. Page transition, edit, external visibility
+changes and presentation changes invalidate the cache. Touch permission commands
+are always emitted, independently of cached visibility. Per-target layout
+policies (wide rows, legacy arrow painting and boot timing) remain explicit.
+
+`NextionTftUpload::Session` owns the handshake, exact image length, 4096-byte
+ACK protocol, terminal ACK/ready frame and typed UART error diagnostics. The
+Flow.io adapter stages and verifies the complete TFT in PSRAM; RemoteDisplay
+retains the two-pass HTTP verification and ACK-before-next-read streaming path.
+Both use the same baud discovery and wake command helpers. The local adapter
+retains its suspended-UART echo and sleep/dim preflight; RemoteDisplay retains
+its mutex, verified physical identity cache and paired-source restrictions.
+`shared/core/OtaSha256*.h` owns digest parsing/comparison and the incremental
+mbedTLS SHA-256 context; target-specific acquisition and progress stay separate.
+
+Run the targeted workflow for C++ UART simulations, failure matrix, UDP/HMI
+regressions, and both PlatformIO builds. No HMI/TFT rebuild is needed for
+C++-only changes.

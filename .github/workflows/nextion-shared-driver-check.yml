@@ -5,6 +5,8 @@ on:
     branches: [dev]
     paths:
       - 'shared/hmi/**'
+      - 'shared/core/OtaSha256*.h'
+      - 'NextionRemoteDisplay/src/Modules/Network/WifiProvisioningModule/**'
       - 'src/Modules/HMIModule/Drivers/**'
       - 'NextionRemoteDisplay/src/Modules/HMIModule/Drivers/**'
       - 'src/Modules/Network/FirmwareUpdateModule/**'
@@ -14,6 +16,9 @@ on:
       - 'NextionRemoteDisplay/scripts/tests/test_nextion_identity_sleep_cache.py'
       - 'NextionRemoteDisplay/scripts/tests/test_nextion_udp_menu_compat.py'
       - 'test/host/nextion_tft_upload.cpp'
+      - 'test/host/nextion_presentation_uart.cpp'
+      - 'scripts/tests/test_nextion_page_events.py'
+      - 'NextionRemoteDisplay/scripts/tests/test_remote_pull_contract.py'
       - 'test/host/nextion_upload_stubs/**'
       - 'scripts/tests/simulate_nextion_ota_failure_matrix.mjs'
       - '.github/workflows/nextion-shared-driver-check.yml'
@@ -30,7 +35,7 @@ jobs:
           python-version: '3.11'
       - name: Simulate Nextion TFT updates
         run: |
-          g++ -std=c++17 -O2 -Wall -Wextra -Werror -Itest/host/nextion_upload_stubs -Ishared/hmi test/host/nextion_tft_upload.cpp -o /tmp/nextion-tft-upload
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -Itest/host/nextion_upload_stubs -Ishared/hmi -Ishared/core test/host/nextion_tft_upload.cpp -o /tmp/nextion-tft-upload
           /tmp/nextion-tft-upload
           node scripts/tests/simulate_nextion_ota_failure_matrix.mjs
       - name: Install PlatformIO
@@ -46,3 +51,7 @@ jobs:
           python scripts/tests/test_esp32_ota_nextion_overlay.py
           python NextionRemoteDisplay/scripts/tests/test_nextion_identity_sleep_cache.py
           python NextionRemoteDisplay/scripts/tests/test_nextion_udp_menu_compat.py
+          python NextionRemoteDisplay/scripts/tests/test_remote_pull_contract.py
+          python scripts/tests/test_nextion_page_events.py
+          python nextion/scripts/test_nextion_pillow_compat.py
+

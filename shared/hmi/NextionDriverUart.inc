@@ -1,5 +1,81 @@
 // Shared NextionDriver member implementations. Include once in each driver translation unit.
 
+namespace {
+
+namespace NextionObject {
+static constexpr const char* WaterTempText = "globals.vaWaterTemp";
+static constexpr const char* AirTempText = "globals.vaAirTemp";
+static constexpr const char* PhText = "globals.vaPhValue";
+static constexpr const char* OrpText = "globals.vaOrpValue";
+static constexpr const char* TimeText = "tTime";
+static constexpr const char* DateText = "tDate";
+static constexpr const char* ErrorMessageText = "globals.vaErrMsg";
+static constexpr const char* DayText = "globals.vaDayText";
+static constexpr const char* MonthText = "globals.vaMonthText";
+static constexpr const char* AnimPressure = "globals.vaAnPrBar";
+static constexpr const char* AnimTotal = "globals.vaAnM3";
+static constexpr const char* AnimIndex = "globals.vaAnIdx";
+static constexpr const char* AnimPhLevel = "globals.vaAnPHpc";
+static constexpr const char* AnimTreatmentLevel = "globals.vaAnORpc";
+static constexpr const char* AnimWeather = "globals.vaAnWX";
+static constexpr const char* AnimFlow = "globals.vaAnFlow";
+static constexpr const char* AnimRpm = "globals.vaAnRPM";
+static constexpr const char* AnimPacSetpoint = "globals.vaAnPACsp";
+static constexpr const char* PhGaugePercent = "vapHPercent";
+static constexpr const char* OrpGaugePercent = "vaOrpPercent";
+static constexpr const char* StateBits = "globals.vaStates";
+static constexpr const char* AlarmBits = "globals.vaAlarms";
+static constexpr const char* DisplayVersionExpr = "globals.vaVersion.txt";
+} // namespace NextionObject
+
+static bool versionMajorEquals_(const char* version, uint8_t expected)
+{
+    if (!version || version[0] < '0' || version[0] > '9') return false;
+    uint16_t major = 0U;
+    size_t pos = 0U;
+    while (version[pos] >= '0' && version[pos] <= '9') {
+        major = (uint16_t)(major * 10U + (uint16_t)(version[pos] - '0'));
+        if (major > 99U) return false;
+        ++pos;
+    }
+    return pos > 0U && version[pos] == '.' && major == expected;
+}
+
+static bool isVersionTextValid_(const char* version)
+{
+    if (!version) return false;
+    uint8_t part = 0U;
+    uint8_t digits = 0U;
+    for (size_t i = 0U; version[i] != '\0'; ++i) {
+        const char c = version[i];
+        if (c >= '0' && c <= '9') {
+            if (++digits > 2U) return false;
+            continue;
+        }
+        if (c == '.' && digits > 0U && part < 2U) {
+            ++part;
+            digits = 0U;
+            continue;
+        }
+        return false;
+    }
+    return part == 2U && digits > 0U;
+}
+
+static bool isAlarmRowKey_(const char* key)
+{
+    return key &&
+           key[0] == 'a' &&
+           key[1] == 'l' &&
+           key[2] == 'a' &&
+           key[3] == 'r' &&
+           key[4] == 'm' &&
+           key[5] == '_';
+}
+
+} // namespace
+
+
 bool NextionDriver::sendCmdFmt_(const char* fmt, ...)
 {
     if (!fmt) return false;
@@ -189,13 +265,7 @@ bool NextionDriver::readNumber_(const char* expr, uint32_t& value, uint16_t time
     while (cfg_.serial->available() > 0) {
         (void)cfg_.serial->read();
     }
-    customFrameActive_ = false;
-    customExpectedLen_ = 0U;
-    customLen_ = 0U;
-    pageResponseActive_ = false;
-    pageResponseLen_ = 0U;
-    touchResponseActive_ = false;
-    touchResponseLen_ = 0U;
+    resetReceiveState_();
 
     if (!sendCmdFmt_("get %s", expr)) return false;
     return readNumberResponse_(value, timeoutMs);
@@ -208,13 +278,7 @@ bool NextionDriver::readText_(const char* expr, char* out, size_t outLen, uint16
     while (cfg_.serial->available() > 0) {
         (void)cfg_.serial->read();
     }
-    customFrameActive_ = false;
-    customExpectedLen_ = 0U;
-    customLen_ = 0U;
-    pageResponseActive_ = false;
-    pageResponseLen_ = 0U;
-    touchResponseActive_ = false;
-    touchResponseLen_ = 0U;
+    resetReceiveState_();
 
     if (!sendCmdFmt_("get %s", expr)) return false;
     return readTextResponse_(out, outLen, timeoutMs);
@@ -228,13 +292,7 @@ bool NextionDriver::detectDisplayIdentity(uint16_t timeoutMs, bool force)
     while (cfg_.serial->available() > 0) {
         (void)cfg_.serial->read();
     }
-    customFrameActive_ = false;
-    customExpectedLen_ = 0U;
-    customLen_ = 0U;
-    pageResponseActive_ = false;
-    pageResponseLen_ = 0U;
-    touchResponseActive_ = false;
-    touchResponseLen_ = 0U;
+    resetReceiveState_();
 
     if (!sendCmd_("")) return false;
     delay(40);
@@ -252,6 +310,7 @@ bool NextionDriver::detectDisplayIdentity(uint16_t timeoutMs, bool force)
         strcmp(displayIdentity_.compatibility, detected.compatibility) != 0;
     displayIdentity_ = detected;
     identityDetected_ = true;
+    if (refreshPresentation) noteConfigPageNavigation_();
     if (refreshPresentation && versionDetected_) {
         presentation_.probe(displayVersion_, displayIdentity_.compatibility,
             [this](const char* expr, uint32_t& value, uint16_t timeout) {
@@ -278,7 +337,7 @@ bool NextionDriver::configureSleep(uint16_t noTouchSeconds, bool wakeOnTouch, bo
 bool NextionDriver::wakeFromSleep()
 {
     if (!started_) return false;
-    if (!sendCmd_("sleep=0")) return false;
+    if (!NextionUart::requestWake([this](const char* cmd) { return sendCmd_(cmd); })) return false;
     sleeping_ = false;
     return true;
 }
@@ -296,6 +355,7 @@ bool NextionDriver::detectDisplayVersion(uint16_t timeoutMs, bool force)
     strncpy(displayVersion_, detected, sizeof(displayVersion_) - 1U);
     displayVersion_[sizeof(displayVersion_) - 1U] = '\0';
     versionDetected_ = true;
+    if (refreshPresentation) noteConfigPageNavigation_();
     // Probe on version discovery, including delayed discovery after boot/OTA.
     homeNavigation_.onVersionDetected(refreshPresentation, displayVersion_,
         [this](const char* name, uint32_t& value, uint16_t timeout) {
@@ -478,11 +538,7 @@ bool NextionDriver::parseCustomFrame_(const uint8_t* frame, uint8_t len, HmiEven
 
         case NEXTION_CMD_NAV:
             if (payloadLen < 1U) return false;
-#ifdef FLOWIO_NEXTION_REMOTE_DRIVER
             if (payload[0] >= NAV_BACK && payload[0] <= NAV_PREV) noteConfigPageNavigation_();
-#else
-            if (payload[0] >= NAV_BACK && payload[0] <= NAV_PREV) configRebuildRequired_ = true;
-#endif
             switch (payload[0]) {
                 case NAV_HOME:
                     out.type = HmiEventType::Home;
@@ -528,20 +584,14 @@ bool NextionDriver::parseCustomFrame_(const uint8_t* frame, uint8_t len, HmiEven
 
         case NEXTION_CMD_ROW_EDIT:
             if (payloadLen < 1U || payload[0] >= ConfigMenuModel::RowsPerPage) return false;
-#ifndef FLOWIO_NEXTION_REMOTE_DRIVER
-            configRebuildRequired_ = true;
-#endif
+            noteConfigPageNavigation_();
             out.type = HmiEventType::RowEdit;
             out.row = payload[0];
             return true;
 
         case NEXTION_CMD_ROW_SET_TEXT: {
             if (payloadLen < 2U || payload[0] >= ConfigMenuModel::RowsPerPage) return false;
-#ifdef FLOWIO_NEXTION_REMOTE_DRIVER
             noteConfigPageNavigation_();
-#else
-            configRebuildRequired_ = true;
-#endif
             out.type = HmiEventType::RowSetText;
             out.row = payload[0];
             const uint8_t textLen = (uint8_t)(payloadLen - 1U);
@@ -669,16 +719,9 @@ bool NextionDriver::handlePageId_(uint8_t pageId, bool emitEvents, HmiEvent& out
         (void)requestHomePage();
     }
 
-    if (!emitEvents) return false;
     const bool pageChanged = (!wasKnown || prevPage != pageId);
-#ifdef FLOWIO_NEXTION_REMOTE_DRIVER
-    if (pageChanged) {
-        configVisibilityMask_ = 0U;
-        // Returning from a keyboard recreates the menu with HMI defaults.
-        // Neither visible nor hidden states from the previous page are known.
-        configVisibilityKnownMask_ = 0U;
-    }
-#endif
+    if (pageChanged || (pageReady_ && !wasConfigPage)) noteConfigPageNavigation_();
+    if (!emitEvents) return false;
     if (pageReady_ && !wasConfigPage) {
         out.type = HmiEventType::ConfigEnter;
         out.pageId = pageId;
@@ -740,6 +783,7 @@ bool NextionDriver::setObjectVisible(const char* objectName, bool visible)
 {
     if (!started_ || !objectName || objectName[0] == '\0') return false;
     if (sleeping_) return false;
+    noteConfigPageNavigation_();
     return sendCmdFmt_("vis %s,%u", objectName, visible ? 1U : 0U);
 }
 
@@ -862,8 +906,7 @@ bool NextionDriver::showFirmwareUpdateScreen(bool remoteDisplay)
     } else {
         // A partial UART draw must never leave the old interface blank.
         (void)restoreSavedPage_(previousPage);
-        currentPageKnown_ = false;
-        pageReady_ = false;
+        invalidatePageState_();
     }
     return ok;
 }
@@ -875,8 +918,7 @@ bool NextionDriver::restoreFirmwareUpdateScreen()
     // reported logical codes are not Nextion physical page numbers.
     const bool ok = restoreSavedPage_(firmwareUpdateRestorePage_);
     firmwareUpdateScreenActive_ = false;
-    currentPageKnown_ = false;
-    pageReady_ = false;
+    invalidatePageState_();
     return ok;
 }
 
@@ -954,17 +996,7 @@ bool NextionDriver::begin()
     delay(30);
     started_ = true;
     pageReady_ = false;
-#ifndef FLOWIO_NEXTION_REMOTE_DRIVER
-    configRebuildRequired_ = true;
-#else
-    communicationDetected_ = false;
-#endif
-    versionDetected_ = false;
-    homeStateKnown_ = false;
-    presentation_.reset();
-    identityDetected_ = false;
-    displayVersion_[0] = '\0';
-    displayIdentity_ = HmiDisplayIdentity{};
+    invalidateDisplayIdentity_();
     lastRenderMs_ = 0;
     sleeping_ = false;
     firmwareUpdateScreenActive_ = false;
@@ -975,19 +1007,10 @@ bool NextionDriver::begin()
     homeNavigation_.reset(true);
 #endif
     firmwareUpdateRestorePage_ = cfg_.homePageId;
-    customFrameActive_ = false;
-    customExpectedLen_ = 0;
-    customLen_ = 0;
-    pageResponseActive_ = false;
-    pageResponseLen_ = 0;
-    touchResponseActive_ = false;
-    touchResponseLen_ = 0;
+    resetReceiveState_();
     currentPageKnown_ = false;
     currentPage_ = 0;
-#ifdef FLOWIO_NEXTION_REMOTE_DRIVER
-    configVisibilityMask_ = 0U;
-    configVisibilityKnownMask_ = 0U;
-#endif
+    noteConfigPageNavigation_();
 
     (void)refreshSleepState();
     (void)detectDisplayIdentity();
@@ -1016,8 +1039,7 @@ bool NextionDriver::requestHomePage()
 #ifdef FLOWIO_NEXTION_REMOTE_DRIVER
     bootHomePending_ = false;
 #endif
-    currentPageKnown_ = false;
-    pageReady_ = false;
+    invalidatePageState_();
     return true;
 }
 
@@ -1031,9 +1053,9 @@ bool NextionDriver::renderConfigMenu(const ConfigMenuView& view)
         return false;
     }
 
+    const bool fullRowMenu = isFullRowMenuLayout_();
 #ifdef FLOWIO_NEXTION_REMOTE_DRIVER
-    const bool threeDMenu = isFullRowMenuLayout_();
-    const bool fullRowMenu = threeDMenu;
+    const bool threeDMenu = fullRowMenu;
     if (threeDMenu) (void)sendCmd_("vis tLoading,0");
 #else
     // The full-row 7.0 menu is a 3.5-inch HMI layout feature, not a
@@ -1042,8 +1064,6 @@ bool NextionDriver::renderConfigMenu(const ConfigMenuView& view)
     // Shared 800x480 5/7-inch HMI: two-column rows, not 3.5-inch hotspots.
     const bool wideConfigRows = identityDetected_ &&
         NextionPagePolicy::wideConfigRows(displayIdentity_, versionDetected_ ? displayVersion_ : nullptr);
-    const bool fullRowMenu = identityDetected_ &&
-        NextionPagePolicy::fullRowMenu(displayIdentity_, versionDetected_ ? displayVersion_ : nullptr);
     (void)sendCmd_("vis tLoading,0");
     if (wideConfigRows)
         (void)sendCmd_("vis tBckGround,0");
@@ -1055,7 +1075,7 @@ bool NextionDriver::renderConfigMenu(const ConfigMenuView& view)
 #ifdef FLOWIO_NEXTION_REMOTE_DRIVER
     (void)setConfigVisibility_(0U, "bHome", threeDMenu || view.canHome);
 #else
-    (void)sendCmd_("vis bHome,1");
+    (void)setConfigVisibility_(0U, "bHome", true);
 #endif
     (void)sendCmdFmt_("tsw bHome,%u", view.canHome ? 1U : 0U);
     (void)updateConfigNavigation_(view.canBack, view.canValidate, fullRowMenu);
@@ -1106,20 +1126,12 @@ bool NextionDriver::renderConfigMenu(const ConfigMenuView& view)
         if (editType > 3U) editType = 0U;
         if (!row.visible || !row.valueVisible || !row.editable) editType = 0U;
 
-#ifdef FLOWIO_NEXTION_REMOTE_DRIVER
         const uint8_t visibilityBit = (uint8_t)(5U + (i * 3U));
         (void)setConfigVisibility_(visibilityBit, leftObj, row.visible);
         (void)sendCmdFmt_("tsw %s,%u", leftObj, leftTouchable ? 1U : 0U);
         (void)setConfigVisibility_((uint8_t)(visibilityBit + 1U), rightObj, showValue);
         (void)setConfigVisibility_((uint8_t)(visibilityBit + 2U), rowButtonObj, showRowButton);
         (void)sendCmdFmt_("tsw %s,%u", rowButtonObj, showRowButton ? 1U : 0U);
-#else
-        (void)sendCmdFmt_("vis %s,%u", leftObj, row.visible ? 1U : 0U);
-        (void)sendCmdFmt_("tsw %s,%u", leftObj, leftTouchable ? 1U : 0U);
-        (void)sendCmdFmt_("vis %s,%u", rightObj, showValue ? 1U : 0U);
-        (void)sendCmdFmt_("vis %s,%u", rowButtonObj, showRowButton ? 1U : 0U);
-        (void)sendCmdFmt_("tsw %s,%u", rowButtonObj, showRowButton ? 1U : 0U);
-#endif
         if (alarmRow) {
             const uint32_t leftBco = alarmCritical ? 53925U : (alarmLatchOk ? 64520U : 12710U);
             (void)sendCmdFmt_("%s.bco=%lu", leftObj, (unsigned long)leftBco);
@@ -1189,21 +1201,19 @@ bool NextionDriver::refreshConfigMenuValues(const ConfigMenuView& view)
 {
     if (!started_ || !pageReady_) return false;
     if (sleeping_) return false;
+    const bool fullRowMenu = isFullRowMenuLayout_();
 #ifdef FLOWIO_NEXTION_REMOTE_DRIVER
     // A keyboard return or navigation invalidates the whole page, so a
     // values-only reply must also restore labels, buttons and visibility.
     if (configVisibilityKnownMask_ == 0U) return renderConfigMenu(view);
-    const bool fullRowMenu = isFullRowMenuLayout_();
 #else
-    if (configRebuildRequired_) return renderConfigMenu(view);
+    if (configRebuildRequired_ || configVisibilityKnownMask_ == 0U) return renderConfigMenu(view);
     // The full-row 7.0 menu is a 3.5-inch HMI layout feature, not a
     // generic version feature. The 5/7-inch shared HMI is also 7.0.0
     // but deliberately keeps its legacy 800x480 menu components/events.
     // Shared 800x480 5/7-inch HMI: two-column rows, not 3.5-inch hotspots.
     const bool wideConfigRows = identityDetected_ &&
         NextionPagePolicy::wideConfigRows(displayIdentity_, versionDetected_ ? displayVersion_ : nullptr);
-    const bool fullRowMenu = identityDetected_ &&
-        NextionPagePolicy::fullRowMenu(displayIdentity_, versionDetected_ ? displayVersion_ : nullptr);
 #endif
     if (fullRowMenu)
         (void)sendCmdFmt_("vaCfgEdit.val=%u",
@@ -1239,7 +1249,6 @@ bool NextionDriver::refreshConfigMenuValues(const ConfigMenuView& view)
         char rowButtonObj[8]{};
         snprintf(leftObj, sizeof(leftObj), "tL%u", (unsigned)i);
         snprintf(rowButtonObj, sizeof(rowButtonObj), "bR%u", (unsigned)i);
-#ifdef FLOWIO_NEXTION_REMOTE_DRIVER
         const uint8_t visibilityBit = (uint8_t)(5U + (i * 3U));
         if (fullRowMenu) {
             // In-place value refreshes must restore full-row touch as well.
@@ -1247,34 +1256,16 @@ bool NextionDriver::refreshConfigMenuValues(const ConfigMenuView& view)
             (void)sendCmdFmt_("tsw %s,%u", rowButtonObj, showRowButton ? 1U : 0U);
             (void)sendCmdFmt_("tsw %s,0", leftObj);
         }
-
         if (alarmRow) {
             const uint32_t leftBco = alarmCritical ? 53925U : (alarmLatchOk ? 64520U : 12710U);
             (void)sendCmdFmt_("%s.bco=%lu", leftObj, (unsigned long)leftBco);
             (void)setConfigVisibility_((uint8_t)(visibilityBit + 2U), rowButtonObj, showRowButton);
             (void)sendCmdFmt_("tsw %s,%u", rowButtonObj, showRowButton ? 1U : 0U);
-            if (alarmLatchOk) {
-                if (!fullRowMenu) (void)sendCmdFmt_("%s.bco=%u", rowButtonObj, 64520U);
-            }
-        }
-#else
-        if (fullRowMenu) {
-            // In-place value refreshes must restore full-row touch as well.
-            (void)sendCmdFmt_("vis %s,%u", rowButtonObj, showRowButton ? 1U : 0U);
-            (void)sendCmdFmt_("tsw %s,%u", rowButtonObj, showRowButton ? 1U : 0U);
-            (void)sendCmdFmt_("tsw %s,0", leftObj);
-        }
-
-        if (alarmRow) {
-            const uint32_t leftBco = alarmCritical ? 53925U : (alarmLatchOk ? 64520U : 12710U);
-            (void)sendCmdFmt_("%s.bco=%lu", leftObj, (unsigned long)leftBco);
-            (void)sendCmdFmt_("vis %s,%u", rowButtonObj, showRowButton ? 1U : 0U);
-            (void)sendCmdFmt_("tsw %s,%u", rowButtonObj, showRowButton ? 1U : 0U);
-            if (alarmLatchOk) {
-                // 7.0.0: no background property on the transparent hotspot.
-            }
-        }
+#ifdef FLOWIO_NEXTION_REMOTE_DRIVER
+            if (alarmLatchOk && !fullRowMenu)
+                (void)sendCmdFmt_("%s.bco=%u", rowButtonObj, 64520U);
 #endif
+        }
 
         char editTypeObj[16]{};
         snprintf(editTypeObj, sizeof(editTypeObj), "vaEditType%u", (unsigned)i);
@@ -1298,14 +1289,14 @@ bool NextionDriver::refreshConfigMenuValues(const ConfigMenuView& view)
         if (!row.visible || !showValue) {
             char rightObjHidden[8]{};
             snprintf(rightObjHidden, sizeof(rightObjHidden), "tV%u", (unsigned)i);
-            (void)sendCmdFmt_("vis %s,0", rightObjHidden);
+            (void)setConfigVisibility_((uint8_t)(visibilityBit + 1U), rightObjHidden, false);
             (void)sendCmdFmt_("tsw %s,0", rightObjHidden);
             continue;
         }
         if (!row.valueVisible) {
             char emptyRight[8]{};
             snprintf(emptyRight, sizeof(emptyRight), "tV%u", (unsigned)i);
-            (void)sendCmdFmt_("vis %s,1", emptyRight);
+            (void)setConfigVisibility_((uint8_t)(visibilityBit + 1U), emptyRight, true);
             (void)sendCmdFmt_("tsw %s,0", emptyRight);
             (void)sendCmdFmt_("%s.val=0", emptyRight);
             (void)sendText_(emptyRight, "");
@@ -1314,7 +1305,7 @@ bool NextionDriver::refreshConfigMenuValues(const ConfigMenuView& view)
 
         char rightObj[8]{};
         snprintf(rightObj, sizeof(rightObj), "tV%u", (unsigned)i);
-        (void)sendCmdFmt_("vis %s,1", rightObj);
+        (void)setConfigVisibility_((uint8_t)(visibilityBit + 1U), rightObj, true);
 #endif
         if (alarmRow && showValue) {
             (void)sendCmdFmt_("%s.bco=%lu", rightObj, (unsigned long)(alarmCritical ? 53925U : 64520U));
@@ -1341,19 +1332,15 @@ bool NextionDriver::refreshConfigMenuValues(const ConfigMenuView& view)
 bool NextionDriver::updateConfigNavigation_(bool canBack, bool canValidate, bool alwaysVisible)
 {
     return NextionConfigPresentation::updateNavigation(canBack, canValidate, alwaysVisible, isAlarmPage(),
-#ifdef FLOWIO_NEXTION_REMOTE_DRIVER
         [this](uint8_t slot, const char* name, bool shown) { return setConfigVisibility_(slot, name, shown); },
-#else
-        [this](uint8_t, const char* name, bool shown) { return sendCmdFmt_("vis %s,%u", name, shown ? 1U : 0U); },
-#endif
         [this](const char* name, bool enabled) { return sendCmdFmt_("tsw %s,%u", name, enabled ? 1U : 0U); });
 }
 
 void NextionDriver::updateConfigPagination_(const ConfigMenuView& view)
 {
     const bool native = isConfigPage() && !isAlarmPage() && presentation_.nativePagination();
-#ifdef FLOWIO_NEXTION_REMOTE_DRIVER
     configVisibilityKnownMask_ &= ~((1UL << 3U) | (1UL << 4U));
+#ifdef FLOWIO_NEXTION_REMOTE_DRIVER
     NextionConfigPresentation::update(view.pageIndex, view.pageCount, native, isFullRowMenuLayout_(),
 #else
     NextionConfigPresentation::update(view.pageIndex, view.pageCount, native, true,
@@ -1362,4 +1349,102 @@ void NextionDriver::updateConfigPagination_(const ConfigMenuView& view)
         [this](const char* name, bool shown) { (void)sendCmdFmt_("vis %s,%u", name, shown ? 1U : 0U); },
         [this](const char* name, bool enabled) { (void)sendCmdFmt_("tsw %s,%u", name, enabled ? 1U : 0U); },
         [this]() { (void)sendCmd_("click mDrawScroll,0"); });
+}
+
+bool NextionDriver::sendCmd_(const char* cmd)
+{
+    if (!started_ || !cfg_.serial || !cmd) return false;
+#ifdef FLOWIO_NEXTION_REMOTE_DRIVER
+    emitDebug_("tx-cmd", reinterpret_cast<const uint8_t*>(cmd), (uint8_t)strnlen(cmd, TxBufSize - 1U));
+#endif
+    return NextionUart::send(*cfg_.serial, cmd);
+}
+bool NextionDriver::isFullRowMenuLayout_() const
+{
+    // 7.0.0 5-inch/7-inch TFTs keep the 800x480 legacy widgets.
+    // Unknown model => conservative layout; do not write hotspot-only values.
+    return identityDetected_ &&
+           NextionPagePolicy::fullRowMenu(displayIdentity_, versionDetected_ ? displayVersion_ : nullptr);
+}
+
+
+bool NextionDriver::publishHomeStateBits(uint32_t stateBits)
+{
+#ifdef FLOWIO_NEXTION_REMOTE_DRIVER
+    // The authoritative skin may arrive before the remote UART is available.
+    cacheHomeSkin(stateBits);
+#endif
+    if (!started_ || sleeping_ || firmwareUpdateScreenActive_) return false;
+#ifdef FLOWIO_NEXTION_REMOTE_DRIVER
+    if (bootHomePending_ && !requestHomePage()) return false;
+#else
+    homeNavigation_.cacheStateBits(stateBits);
+#endif
+    if (!syncHomeSkin_()) return false;
+    if (!sendNum_(NextionObject::StateBits, stateBits)) return false;
+    homeStateBits_ = stateBits;
+    homeStateKnown_ = true;
+    if (currentPageKnown_ && isHomePageId_(currentPage_) && homeNavigation_.needsSwitch())
+        return requestHomePage();
+    return true;
+}
+
+void NextionDriver::resetReceiveState_()
+{
+    customFrameActive_ = false;
+    customExpectedLen_ = 0U;
+    customLen_ = 0U;
+    pageResponseActive_ = false;
+    pageResponseLen_ = 0U;
+    touchResponseActive_ = false;
+    touchResponseLen_ = 0U;
+}
+
+void NextionDriver::invalidateDisplayIdentity_()
+{
+    versionDetected_ = false;
+    identityDetected_ = false;
+    displayVersion_[0] = '\0';
+    displayIdentity_ = HmiDisplayIdentity{};
+    presentation_.reset();
+    homeStateKnown_ = false;
+#ifdef FLOWIO_NEXTION_REMOTE_DRIVER
+    communicationDetected_ = false;
+#endif
+}
+bool NextionDriver::setConfigVisibility_(uint8_t bit, const char* objectName, bool visible)
+{
+    if (bit >= 23U || !objectName || objectName[0] == '\0') return false;
+    const uint32_t bitMask = 1UL << bit;
+    const bool wasKnown = (configVisibilityKnownMask_ & bitMask) != 0U;
+    const bool wasVisible = (configVisibilityMask_ & bitMask) != 0U;
+    if (wasKnown && wasVisible == visible) return true;
+
+    if (!sendCmdFmt_("vis %s,%u", objectName, visible ? 1U : 0U)) {
+        configVisibilityKnownMask_ &= ~bitMask;
+        return false;
+    }
+    if (visible) configVisibilityMask_ |= bitMask;
+    else configVisibilityMask_ &= ~bitMask;
+    configVisibilityKnownMask_ |= bitMask;
+    return true;
+}
+
+void NextionDriver::noteConfigPageNavigation_()
+{
+    // Navigation scripts can change visibility locally. Reapply every field
+    // on the next render instead of trusting the previous screen's state.
+    configVisibilityMask_ = 0U;
+    configVisibilityKnownMask_ = 0U;
+#ifndef FLOWIO_NEXTION_REMOTE_DRIVER
+    configRebuildRequired_ = true;
+#endif
+}
+
+
+void NextionDriver::invalidatePageState_()
+{
+    pageReady_ = false;
+    currentPageKnown_ = false;
+    noteConfigPageNavigation_();
 }

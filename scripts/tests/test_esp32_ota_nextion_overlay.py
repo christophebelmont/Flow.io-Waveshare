@@ -135,7 +135,9 @@ class NextionEsp32OtaOverlayContract(unittest.TestCase):
         assert 'handleNextionFirmwarePull_' in portal
         nextion_ota = portal.split('void WifiProvisioningModule::handleNextionFirmwarePull_', 1)[1]
         self.assertNotIn('setEsp32OtaScreen_(', nextion_ota)
-        self.assertIn('mbedtls_sha256_update(&verify', nextion_ota)
+        self.assertIn('verify.update(portalFileBuf_', nextion_ota)
+        self.assertLess(nextion_ota.index('OtaSha256::matches(digest, expectedDigest)'), nextion_ota.index('hmiSvc_->uploadNextionFirmware('))
+        self.assertIn('mbedtls_sha256_update(&ctx_', source('shared/core/OtaSha256Context.h'))
         self.assertIn('hmiSvc_->uploadNextionFirmware(', nextion_ota)
         for prefix in ("src", "NextionRemoteDisplay/src"):
             hmi = source(prefix + "/Core/Services/IHmi.h")
@@ -144,3 +146,4 @@ class NextionEsp32OtaOverlayContract(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+

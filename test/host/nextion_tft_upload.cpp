@@ -1,5 +1,6 @@
 // Native test of the production TFT upload primitives, with a deterministic UART.
 #include "NextionTftUpload.h"
+#include "OtaSha256.h"
 #include <algorithm>
 #include <cassert>
 #include <deque>
@@ -112,5 +113,68 @@ int main() {
         }
         ++cases;
     }
+    // Exercise the transaction used by BOTH production adapters, including
+    // streamed ACKs, fragmented PSRAM chunks, and repeated updates.
+    size_t sessionCases=0;
+    Session session;
+    for (size_t size : {size_t(4096), size_t(4097), size_t(3596796), size_t(3766920)}) {
+        for (bool streaming : {false,true}) {
+            Panel panel; panel.size=size; uint32_t last=0;
+            auto data=image(size);
+            auto set=[&](uint32_t b){panel.set(b);};
+            auto send=[&](const char* c){return panel.send(c);};
+            assert(session.begin(panel,size,115200,UploadBaud,set,send,last));
+            for(size_t offset=0;offset<size;) {
+                const size_t count=std::min(streaming ? size_t(4096) : size_t(257), size-offset);
+                assert(session.write(panel,data.data()+offset,count));
+                offset+=count;
+                if(streaming && offset<size) assert(session.acknowledgeIntermediate(panel));
+            }
+            assert(session.complete(panel,115200,set));
+            assert(panel.received==size && panel.baud==115200);
+            assert(!session.write(panel,data.data(),1));
+            ++sessionCases;
+        }
+    }
+    for (int mode=0;mode<8;++mode) {
+        Panel panel; panel.size=8193; uint32_t last=0; auto data=image(panel.size);
+        auto set=[&](uint32_t b){panel.set(b);};
+        auto send=[&](const char* c){return panel.send(c);};
+        session.reset();
+        if(mode==0) {assert(!session.write(panel,data.data(),1)); assert(panel.received==0);}
+        else {
+            if(mode==1) panel.commandBaud=19200;
+            if(mode==2) panel.missingAck=1;
+            if(mode==3) panel.missingAck=3;
+            if(mode==4) panel.ready=false;
+            if(mode==5) panel.failWrite=true;
+            const bool begun=session.begin(panel,panel.size,115200,UploadBaud,set,send,last);
+            if(mode==1) {assert(!begun && session.failure()==Failure::InitialAck && panel.received==0);}
+            else {
+                assert(begun);
+                if(mode==6) {assert(!session.write(panel,data.data(),data.size()+1)); assert(panel.received==0);}
+                else if(mode==7) {assert(session.write(panel,data.data(),4096)); assert(!session.complete(panel,115200,set));}
+                else {
+                    const bool written=session.write(panel,data.data(),data.size());
+                    if(mode==2) {assert(!written && session.failure()==Failure::PacketAck && panel.received==4096);}
+                    else if(mode==5) {assert(!written && session.failure()==Failure::Write);}
+                    else {assert(written); assert(!session.complete(panel,115200,set));
+                        assert(session.failure()==(mode==3?Failure::FinalAck:Failure::Ready));}
+                }
+            }
+            assert(session.failure()!=Failure::None && diagnostic(session.failure()));
+        }
+        ++sessionCases;
+    }
+    uint8_t expected[OtaSha256::DigestSize]{}, actual[OtaSha256::DigestSize]{};
+    std::string lower(64,'a'), upper(64,'A');
+    assert(OtaSha256::parse(lower.c_str(),expected,false));
+    assert(OtaSha256::parse(upper.c_str(),actual));
+    assert(OtaSha256::matches(actual,expected));
+    assert(!OtaSha256::parse(upper.c_str(),actual,false));
+    assert(!OtaSha256::parse("abc",actual));
+    lower[63]='g'; assert(!OtaSha256::parse(lower.c_str(),actual));
+    actual[31]^=1; assert(!OtaSha256::matches(actual,expected));
+    std::printf("PASS: %zu shared TFT session scenarios, repeated updates and SHA-256 validation\n",sessionCases);
     std::printf("PASS: %zu native UART TFT update scenarios (66 success + 7 failures)\n",cases);
 }

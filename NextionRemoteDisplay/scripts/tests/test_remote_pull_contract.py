@@ -133,10 +133,10 @@ for (const name of ["FlowIO_RemoteDisplay_ESP32-2026.12.1.bin",
                        'NextionTftRecovery::allowed(physicalKnown ? &physical : nullptr,',
                        'tft_release_host_not_private_lan',
                        'invalid_tft_pull_path', 'HTTPC_DISABLE_FOLLOW_REDIRECTS',
-                       'mbedtls_sha256_update(&verify', 'strcmp(digestText, expectedSha)',
+                       'verify.update(portalFileBuf_', 'OtaSha256::matches(digest, expectedDigest)',
                        'report("verified", imageSize)',
                        'hmiSvc_->uploadNextionFirmware(',
-                       'mbedtls_sha256_update(transfer->sha',
+                       'transfer->sha->update(',
                        'tft_second_pass_integrity_failed_after_uart',
                        'report("accepted", imageSize)'):
             with self.subTest(needle=needle):
