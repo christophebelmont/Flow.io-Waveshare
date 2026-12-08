@@ -87,11 +87,19 @@ class NextionEsp32OtaOverlayContract(unittest.TestCase):
         self.assertIn('localRelease_.rebootPending = true;', firmware)
         self.assertIn('if (localReleaseRebootDue) {', firmware)
         self.assertIn('ESP.restart();', firmware)
-        self.assertIn('nextionBootHomePending_', hmi)
+        self.assertIn('nextionHomeRecovery_.pending()', hmi)
         self.assertIn('nextion_.requestHomePage()', hmi)
         self.assertIn('HmiCommandId::HomeSyncRequest', hmi)
-        self.assertIn('HMI Nextion boot Home confirmed', hmi)
-        self.assertIn('HMI Nextion boot Home unconfirmed after 8 retries', hmi)
+        self.assertIn('HMI Nextion %s Home confirmed', hmi)
+        self.assertIn('HMI Nextion %s Home unconfirmed after %u retries', hmi)
+        motion = hmi.split('void HMIModule::updateNextionMotionWake_', 1)[1].split('bool HMIModule::render_', 1)[0]
+        self.assertIn('NextionHomeRecovery::Reason::Motion', motion)
+        self.assertIn('hasNativeWakePagePolicy(', motion)
+        self.assertIn('if (reload && !nextionHomeRecovery_.motion())', motion)
+        loop = hmi.split('void HMIModule::loop()', 1)[1]
+        self.assertIn('!nextionHomeRecovery_.motion() &&\n        (nextionSleepPending_ || remoteNextion)', loop)
+        self.assertIn('!nextionHomeRecovery_.motion() &&\n        !configMenuActive_', loop)
+        self.assertIn('if (!nextionHomeRecovery_.motion()) serviceRtcBridge_(now);', loop)
 
     def test_remote_display_ota_pull_and_upload_screen_restored_on_failures(self):
         portal = source("NextionRemoteDisplay/src/Modules/Network/WifiProvisioningModule/WifiProvisioningModule.cpp")

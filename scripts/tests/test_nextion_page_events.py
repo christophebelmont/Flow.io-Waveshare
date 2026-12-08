@@ -31,6 +31,14 @@ class NextionPageEventTests(unittest.TestCase):
                                         text=True, timeout=60)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_motion_home_recovery(self):
+        with tempfile.TemporaryDirectory(prefix="flow-nextion-motion-") as directory:
+            binary = Path(directory) / "test"
+            subprocess.run(["c++", "-std=c++17", "-Wall", "-Wextra", "-Werror", "-I.",
+                            "test/host/nextion_home_recovery.cpp", "-o", str(binary)],
+                           cwd=ROOT, check=True, timeout=60)
+            subprocess.run([str(binary)], cwd=ROOT, check=True, timeout=60)
+
     def test_shared_presentation_policy(self):
         with tempfile.TemporaryDirectory(prefix="flow-nextion-policy-") as directory:
             binary = Path(directory) / "test"

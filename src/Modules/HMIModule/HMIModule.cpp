@@ -610,11 +610,12 @@ void HMIModule::selectBootTransport_()
     driverReady_ = false;
     // The HMI 7.0.0 emits HomeSyncRequest from its actual pageHome.load;
     // UART TX success alone does not prove that the black OTA page exited.
-    nextionBootHomePending_ = choice == HmiBootTransport::LocalUart &&
-                              nextion_.hasDisplayVersion() &&
-                              strcmp(nextion_.displayVersion(), "7.0.0") == 0;
-    nextionBootHomeAttempts_ = 0U;
-    nextionBootHomeLastAttemptMs_ = 0U;
+    nextionHomeRecovery_.reset();
+    if (choice == HmiBootTransport::LocalUart &&
+        nextion_.hasDisplayVersion() &&
+        strcmp(nextion_.displayVersion(), "7.0.0") == 0) {
+        nextionHomeRecovery_.start(NextionHomeRecovery::Reason::Boot, millis());
+    }
     nextionVersionDetected_ = false;
     nextionVersion_[0] = '\0';
     homePageVisible_ = false;
@@ -873,9 +874,7 @@ void HMIModule::init(ConfigStore& cfg, ServiceRegistry& services)
     firmwareUpdateScreenDrawn_ = false;
     firmwareUpdateScreenDrawAttemptMs_ = 0U;
     firmwareUpdateScreenWakeMs_ = 0U;
-    nextionBootHomePending_ = false;
-    nextionBootHomeAttempts_ = 0U;
-    nextionBootHomeLastAttemptMs_ = 0U;
+    nextionHomeRecovery_.reset();
     hmiSvc_.setFirmwareUpdateScreen =
         ServiceBinding::bind<&HMIModule::setFirmwareUpdateScreen_>;
     hmiSvc_.getRemoteDisplayBootGeneration =
@@ -2354,6 +2353,20 @@ void HMIModule::handleEvent_(const Event& e)
     queueHomePublish_(homePublishMask);
 }
 
+void HMIModule::activateHomePage_()
+{
+    nextionSleepPending_ = true;
+    animTelemetryEnabled_ = false;  // Each page load must renegotiate.
+    homePageVisible_ = true;
+    menuSessionActive_ = false;
+    menuPageVisible_ = false;
+    alarmPageActive_ = false;
+    configMenuActive_ = false;
+    viewDirty_ = false;
+    resetClockPublishStamps_();
+    queueHomePublish_(kHomePublishAll);
+}
+
 void HMIModule::handleDriverEvent_(const HmiEvent& e)
 {
     if (e.type == HmiEventType::Home || e.type == HmiEventType::Page ||
@@ -2399,11 +2412,17 @@ void HMIModule::handleDriverEvent_(const HmiEvent& e)
         }
         if (e.command == HmiCommandId::HomeSyncRequest &&
             driver_ == static_cast<IHmiDriver*>(&nextion_) &&
-            nextionBootHomePending_) {
-            nextionBootHomePending_ = false;
-            LOGI("HMI Nextion boot Home confirmed by physical pageHome load after attempts=%u",
-                 (unsigned)nextionBootHomeAttempts_);
-            if (!homePageVisible_ && !configMenuActive_ && !alarmPageActive_) {
+            nextionHomeRecovery_.pending()) {
+            const bool motion = nextionHomeRecovery_.motion();
+            LOGI("HMI Nextion %s Home confirmed by physical pageHome load after attempts=%u",
+                 motion ? "PIR" : "boot", (unsigned)nextionHomeRecovery_.attempts());
+            nextionHomeRecovery_.reset();
+            // A physical HomeSync is authoritative even when the preceding
+            // PAGE notification was lost during a synchronous UART read.
+            if (motion) {
+                observedDisplayPage_ = 0U;
+                activateHomePage_();
+            } else if (!homePageVisible_ && !configMenuActive_ && !alarmPageActive_) {
                 homePageVisible_ = true;
                 resetClockPublishStamps_();
                 queueHomePublish_(kHomePublishAll);
@@ -2437,16 +2456,7 @@ void HMIModule::handleDriverEvent_(const HmiEvent& e)
     }
 
     if (e.type == HmiEventType::Home) {
-        nextionSleepPending_ = true;
-        animTelemetryEnabled_ = false;  // Each page load must renegotiate.
-        homePageVisible_ = true;
-        menuSessionActive_ = false;
-        menuPageVisible_ = false;
-        alarmPageActive_ = false;
-        configMenuActive_ = false;
-        viewDirty_ = false;
-        resetClockPublishStamps_();
-        queueHomePublish_(kHomePublishAll);
+        activateHomePage_();
         LOGI("HMI home page active (event Home)");
     } else if (e.type == HmiEventType::Page) {
         homePageVisible_ = false;
@@ -3316,13 +3326,22 @@ void HMIModule::updateNextionMotionWake_(uint32_t nowMs)
     }
 
     lastNextionMotionWakeAttemptMs_ = nowMs;
+    const bool wasSleeping = nextion_.isSleeping();
     const bool woke = nextion_.wakeFromSleep();
     if (!woke) {
         LOGW("HMI Nextion motion wake failed io_id=%u", (unsigned)cfgData_.nextionMotionIoId);
         return;
     }
 
-    LOGI("HMI Nextion woke by motion io_id=%u", (unsigned)cfgData_.nextionMotionIoId);
+    const bool reload = NextionPagePolicy::hasNativeWakePagePolicy(
+        nextion_.displayIdentity(), nextion_.hasDisplayVersion() ? nextion_.displayVersion() : nullptr);
+    if (reload && !nextionHomeRecovery_.motion()) {
+        // On PIR wake the controller can be missing 0x86/0x87. The physical
+        // screen may also still be exiting sleep when sleep=0 is sent.
+        nextionHomeRecovery_.start(NextionHomeRecovery::Reason::Motion, millis());
+    }
+    LOGI("HMI Nextion motion wake sent io_id=%u wasSleeping=%u homeRecovery=%u",
+         (unsigned)cfgData_.nextionMotionIoId, wasSleeping ? 1U : 0U, reload ? 1U : 0U);
     resetClockPublishStamps_();
     queueHomePublish_(kHomePublishAll);
     lastHomePeriodicRefreshMs_ = nowMs;
@@ -3620,28 +3639,23 @@ void HMIModule::loop()
         while (driver_->pollEvent(ev)) {
             handleDriverEvent_(ev);
         }
-        // HMI 7 page 0 is globals, whereas legacy virtual Home events
-        // also use page ID 0. Only pageHome's explicit HomeSyncRequest is a
-        // physical confirmation. Repeat a lost boot UART page command with
-        // a bounded budget; never interfere with the config/alarm pages.
-        if (nextionBootHomePending_ &&
-            driverReady_ &&
-            driver_ == static_cast<IHmiDriver*>(&nextion_) &&
-            !nextion_.isSleeping() &&
-            !configMenuActive_ && !alarmPageActive_) {
-            const uint32_t recoveryNow = millis();
-            if (nextionBootHomeAttempts_ < 8U &&
-                (nextionBootHomeAttempts_ == 0U ||
-                 (uint32_t)(recoveryNow - nextionBootHomeLastAttemptMs_) >= 1500U)) {
-                ++nextionBootHomeAttempts_;
-                nextionBootHomeLastAttemptMs_ = recoveryNow;
+        // Only HomeSyncRequest confirms that the page load script ran.
+        // Motion recovery is allowed to return to Home even from a menu;
+        // boot recovery retains its existing navigation and sleep guards.
+        if (nextionHomeRecovery_.pending() &&
+            driverReady_ && driver_ == static_cast<IHmiDriver*>(&nextion_) &&
+            (nextionHomeRecovery_.motion() ||
+             (!nextion_.isSleeping() && !configMenuActive_ && !alarmPageActive_))) {
+            const bool motion = nextionHomeRecovery_.motion();
+            const auto action = nextionHomeRecovery_.advance(millis());
+            if (action == NextionHomeRecovery::Action::Reload) {
                 const bool sent = nextion_.requestHomePage();
-                LOGI("HMI Nextion boot Home recovery attempt=%u/8 sent=%u",
-                     (unsigned)nextionBootHomeAttempts_, sent ? 1U : 0U);
-            } else if (nextionBootHomeAttempts_ >= 8U &&
-                       (uint32_t)(recoveryNow - nextionBootHomeLastAttemptMs_) >= 1500U) {
-                nextionBootHomePending_ = false;
-                LOGW("HMI Nextion boot Home unconfirmed after 8 retries (check UART RX/pageHome)");
+                LOGI("HMI Nextion %s Home recovery attempt=%u/%u sent=%u",
+                     motion ? "PIR" : "boot", (unsigned)nextionHomeRecovery_.attempts(),
+                     (unsigned)NextionHomeRecovery::MaxAttempts, sent ? 1U : 0U);
+            } else if (action == NextionHomeRecovery::Action::Expired) {
+                LOGW("HMI Nextion %s Home unconfirmed after %u retries (check UART RX/pageHome)",
+                     motion ? "PIR" : "boot", (unsigned)NextionHomeRecovery::MaxAttempts);
             }
         }
     } else {
@@ -3653,7 +3667,10 @@ void HMIModule::loop()
     // A periodic remote resend also covers packet loss, reconnection and panel resets.
     const bool localNextion = driver_ == static_cast<IHmiDriver*>(&nextion_);
     const bool remoteNextion = driver_ == static_cast<IHmiDriver*>(&remoteUdp_);
+    // Synchronous UART reads clear queued input before asking a question.
+    // Do not consume an in-flight HomeSync while restoring Home after PIR.
     if (driverReady_ && (localNextion || remoteNextion) &&
+        !nextionHomeRecovery_.motion() &&
         (nextionSleepPending_ || remoteNextion) &&
         (lastNextionSleepAttemptMs_ == 0U ||
          (uint32_t)(now - lastNextionSleepAttemptMs_) >= (nextionSleepPending_ ? 1000U : 10000U))) {
@@ -3705,6 +3722,7 @@ void HMIModule::loop()
     if (driverReady_ &&
         driver_ == static_cast<IHmiDriver*>(&nextion_) &&
         !displaySleeping &&
+        !nextionHomeRecovery_.motion() &&
         !configMenuActive_ &&
         (uint32_t)(now - lastDisplayVersionProbeMs_) >= kDisplayVersionProbePeriodMs) {
         lastDisplayVersionProbeMs_ = now;
@@ -3746,7 +3764,7 @@ void HMIModule::loop()
         (void)frontLedPanel_.setEnabled(false);
         lastLedApplyTryMs_ = now;
     }
-    serviceRtcBridge_(now);
+    if (!nextionHomeRecovery_.motion()) serviceRtcBridge_(now);
     queueClockPublishIfDue_(now);
     refreshLocale_();
     if (driverReady_ &&

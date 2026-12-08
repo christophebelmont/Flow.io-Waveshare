@@ -1,4 +1,5 @@
 #pragma once
+#include "../../../shared/hmi/NextionHomeRecovery.h"
 /**
  * @file HMIModule.h
  * @brief UI orchestration module (menu model + HMI driver).
@@ -139,11 +140,8 @@ private:
     // Selected once during boot. A remote UDP reconnection never changes transport.
     bool bootTransportSelected_ = false;
     HmiBootTransport bootTransport_ = HmiBootTransport::Disabled;
-    // HMI 7.0.0 Home announces HomeSync from its load script. Retry the
-    // post-ESP32-reboot page restoration until that event is received.
-    bool nextionBootHomePending_ = false;
-    uint8_t nextionBootHomeAttempts_ = 0U;
-    uint32_t nextionBootHomeLastAttemptMs_ = 0U;
+    // Retry the post-reboot or PIR wake restoration until HomeSync arrives.
+    NextionHomeRecovery nextionHomeRecovery_;
     bool displayDisabledByVersion_ = false;
     bool homePageVisible_ = false;
     uint8_t observedDisplayPage_ = 0xFFU;
@@ -245,6 +243,7 @@ private:
     void handleEvent_(const Event& e);
     PendingDataKeys pendingDataKeys_;
     void handleDriverEvent_(const HmiEvent& e);
+    void activateHomePage_();
     bool requestRefresh_();
     bool openConfigHome_();
     bool openConfigModule_(const char* module);

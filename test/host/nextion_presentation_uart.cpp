@@ -1,4 +1,5 @@
 #include "Modules/HMIModule/Drivers/NextionDriver.h"
+#include "../../shared/hmi/NextionHomeRecovery.h"
 #include <cassert>
 #include <string>
 #include <initializer_list>
@@ -205,8 +206,43 @@ void checkWake(const char* model, const char* version, bool reloadHome) {
     assert(!f.sent("page pageHome")); // OTA overlay retains ownership
     assert(f.driver.restoreFirmwareUpdateScreen());
 }
+// No 0x86 or 0x87: the PIR command can still wake the hardware. Model
+// the controller's deferred recovery using the production UART driver.
+void checkMotionWakeWithMissingEvents() {
+    Fixture f("NX4832K035_011", "7.0.0", false, false);
+    f.page(0U);
+    f.serial.transmitted.clear();
+    assert(!f.driver.isSleeping());
+    assert(f.driver.wakeFromSleep());
+    assert(f.sent("sleep=0") && !f.sent("page pageHome"));
+
+    NextionHomeRecovery recovery;
+    recovery.start(NextionHomeRecovery::Reason::Motion, millis());
+    testNowMs += NextionHomeRecovery::MotionSettleMs;
+    assert(recovery.advance(millis()) == NextionHomeRecovery::Action::Reload);
+    assert(f.driver.requestHomePage());
+    assert(f.sent("page pageHome"));
+
+    // No response to the first command: retry, then consume the real
+    // HMI's load notifications and stop retrying.
+    f.serial.transmitted.clear();
+    testNowMs += NextionHomeRecovery::RetryMs;
+    assert(recovery.advance(millis()) == NextionHomeRecovery::Action::Reload);
+    assert(f.driver.requestHomePage());
+    assert(f.sent("page pageHome"));
+    f.page(0U);
+    f.serial.received.insert(f.serial.received.end(), {'#',3,0x60,3,0});
+    HmiEvent event{};
+    assert(f.driver.pollEvent(event));
+    assert(event.type == HmiEventType::Command);
+    assert(event.command == HmiCommandId::HomeSyncRequest);
+    recovery.reset();
+    assert(recovery.advance(millis() + NextionHomeRecovery::RetryMs) ==
+           NextionHomeRecovery::Action::None);
+}
 int main() {
     checkSmallDisplayNativePageReports();
+    checkMotionWakeWithMissingEvents();
     checkWake("NX4832K035_011", "7.0.0", true);
     checkWake("NX4832K035_011", "6.0.0", false);
     checkWake("NX8048P050_011", "7.0.0", false);
