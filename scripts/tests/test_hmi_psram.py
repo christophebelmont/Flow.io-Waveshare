@@ -22,10 +22,6 @@ class HmiPsramTests(unittest.TestCase):
         module = ROOT/'src/Modules/Network/HmiUdpServerModule'
         source = (module/'HmiUdpServerModule.cpp').read_text()
         header = (module/'HmiUdpServerModule.h').read_text()
-        protocol = (ROOT/'src/Core/Hmi/HmiUdpProtocol.h').read_text()
-        protocol_source = (ROOT/'src/Core/Hmi/HmiUdpProtocol.cpp').read_text()
-        types = protocol[protocol.index('enum class HmiUdpMsgType'):protocol.index('struct HmiUdpHelloPayload')]
-        types += '\n#pragma pack(pop)\n'
         methods = ['bool begin()',
                    'bool sendImmediate_(HmiUdpMsgType type, const void* payload, uint8_t payloadLen, uint8_t flags)',
                    'bool enqueueReliable_(HmiUdpMsgType type, const void* payload, uint8_t payloadLen)',
@@ -44,26 +40,16 @@ class HmiPsramTests(unittest.TestCase):
 #define LOGD(...) ((void)0)
 #define LOGW(...) ((void)0)
 #define LOGI(...) ((void)0)
-constexpr size_t HMI_UDP_MAX_PACKET=512;
-constexpr uint16_t HMI_UDP_PORT=42110;
-constexpr uint8_t HMI_UDP_MAGIC0='F', HMI_UDP_MAGIC1='H', HMI_UDP_VERSION=7;
-constexpr uint8_t HMI_UDP_FLAG_ACK_REQUIRED=1, HMI_UDP_FLAG_IS_ACK=2;
+#include "shared/hmi/HmiUdpTransport.h"
 struct IPAddress { uint8_t octets[4]{}; uint8_t operator[](unsigned i) const { return octets[i]; } };
 struct FakeWiFi { IPAddress localIP() const { return IPAddress{{192,168,1,2}}; } };
 static FakeWiFi WiFi;
 uint32_t millis() { return 1; }
-'''+types+r'''
-uint16_t hmiUdpCrc16(const uint8_t* data, size_t len, uint16_t seed=0xffff);
-static constexpr size_t kCrcOffset=offsetof(HmiUdpHeader, crc);
-'''
-        for signature in ['static uint16_t packetCrc_', 'uint16_t hmiUdpCrc16(',
-                          'bool hmiUdpBuildPacket(', 'bool hmiUdpValidatePacket(']:
-            code += function(protocol_source, signature)+'\n'
-        code += r'''
 struct Udp {
     unsigned starts=0;
     std::vector<std::vector<uint8_t>> packets;
     bool begin(uint16_t) { ++starts; return true; }
+    void stop() {}
     bool beginPacket(IPAddress,uint16_t) { return true; }
     size_t write(const uint8_t* p,size_t n) { packets.emplace_back(p,p+n); return n; }
     int endPacket() { return 1; }
@@ -72,20 +58,17 @@ class HmiUdpServerModule {
 public:
     static constexpr uint8_t HMI_UDP_OUT_QUEUE_SIZE=12, HMI_UDP_OUT_PAYLOAD_MAX=64;
     static constexpr size_t HMI_UDP_LARGE_PAYLOAD_MAX=HMI_UDP_MAX_PACKET-sizeof(HmiUdpHeader);
-    static constexpr uint32_t ReliableRetryMs=150;
-    static constexpr uint8_t ReliableMaxAttempts=7;
 '''+structure(header, '    struct OutPacket {')+'\n'+structure(header, '    struct PacketBuffers {')+r'''
     SpiRamPtr<PacketBuffers> buffers_;
     Udp udp_;
     bool started_=false, displayOnline_=true;
     IPAddress remoteIp_{};
     int remotePort_=0;
-    uint8_t outHead_=0, outTail_=0, reliableAttempts_=0;
-    uint16_t txSeq_=1, lastRxSeq_=0, reliablePendingSeq_=0;
-    size_t reliablePendingLen_=0;
-    HmiUdpMsgType reliablePendingType_=HmiUdpMsgType::Error;
-    uint32_t reliableLastSendMs_=0;
+    uint8_t outHead_=0, outTail_=0;
+    uint16_t txSeq_=1, lastRxSeq_=0;
+    HmiUdpTransport::ReliableState reliable_{};
     bool wifiConnected_() const { return true; }
+    void markDisplayOffline_(const char*, bool) {}
 '''
         code += '\n'.join('    '+m+';' for m in methods)+'\n};\n'
         for m in methods:
@@ -131,7 +114,9 @@ int main() {
     large.push_back(0);
     assert(!hmi.sendReliableLarge_(HmiUdpMsgType::ConfigViewSnapshot,large.data(),large.size()));
     for (unsigned n=1; n<=7; ++n) hmi.serviceReliableTx_(1+150*n);
-    assert(hmi.reliablePendingLen_==0 && hmi.outHead_==hmi.outTail_);
+    assert(hmi.reliable_.len > 0 && hmi.outHead_==hmi.outTail_);
+    hmi.clearReliableQueue_(true);
+    assert(hmi.reliable_.len==0);
 }
 '''
         with tempfile.TemporaryDirectory() as tmp:
@@ -143,8 +128,9 @@ inline void* heap_caps_malloc(size_t n,unsigned) { return malloc(n); }
 inline void heap_caps_free(void* p) { free(p); }
 ''')
             (path/'main.cpp').write_text(code)
-            build = subprocess.run(['clang++','-std=c++17','-fsanitize=address,undefined',
-                                    '-I'+tmp,'-I'+str(ROOT/'src'),str(path/'main.cpp'),
+            build = subprocess.run(['c++','-std=c++17','-fsanitize=address,undefined',
+                                    '-I'+tmp,'-I'+str(ROOT),'-I'+str(ROOT/'src'),str(path/'main.cpp'),
+                                    str(ROOT/'src/Core/Hmi/HmiUdpProtocol.cpp'),
                                     '-o',str(path/'test')], capture_output=True,text=True)
             self.assertEqual(build.returncode,0,build.stderr)
             run = subprocess.run([str(path/'test')], capture_output=True,text=True)

@@ -6,6 +6,8 @@ and RTC conversion: `HmiUdpProtocol.cpp/.h` in this directory.
 | Location | Function |
 | --- | --- |
 | `shared/hmi/HmiUdpProtocol.cpp/.h` | Real packet builder, CRC and public API (`.h` includes wire types) |
+| `shared/hmi/HmiUdpTransport.h` | Common reliable slot, ACK, sequence arithmetic, bounded receive, datagram send, queues, peer filtering and lease helpers |
+| `shared/hmi/HmiUdpTiming.h` | Common discovery, heartbeat, lease and retransmission timing |
 | `shared/hmi/HmiWireTypes.h` | Canonical UDP v7 packed payloads, flags and message IDs; fixed ABI checks |
 | `src/Core/Hmi/HmiUdpProtocol.cpp/.h` | ESP32-S3 compile/include adapters only |
 | `NextionRemoteDisplay/src/Core/Hmi/HmiUdpProtocol.cpp/.h` | Classic ESP32 compile/include adapters only |
@@ -81,3 +83,32 @@ mbedTLS SHA-256 context; target-specific acquisition and progress stay separate.
 Run the targeted workflow for C++ UART simulations, failure matrix, UDP/HMI
 regressions, and both PlatformIO builds. No HMI/TFT rebuild is needed for
 C++-only changes.
+
+
+## UDP v7 transport and session policy
+
+Both endpoints use `HmiUdpTransport.h` with their existing packet storage:
+Flow.io keeps its packet buffers in PSRAM; RemoteDisplay uses internal RAM.
+The packed protocol, CRC, message identifiers, payload sizes and UDP port
+are unchanged. The receiver validates message direction and exact length
+before updating the lease or acknowledging a message. Unpaired server/client
+discovery starts with Hello/Welcome respectively; once paired, non-peer
+addresses cannot update the session or acknowledge transactions. Re-pairing
+from a new address is possible after the existing 4-second lease expires.
+This is peer filtering, not cryptographic authentication.
+
+The reliable slot retains identical bytes and sequence across retries:
+150, 300, 600, 1200 and capped 2000 ms; there is no finite retry limit.
+ACK matching, sequence wrap, queue operations and lease timing use shared
+primitives. The server retains event deduplication on transient link loss
+and clears display-bound pending data before a fresh snapshot. The client
+retains a pending user event across link loss, but not stale RTC responses.
+The model identity ACK remains an independent channel. Coalescing and
+the moment at which application-specific ACKs are emitted remain the
+responsibility of their respective endpoints. RX budgets are 4 datagrams
+per server tick and 8 per client tick (no extra parse beyond the budget).
+
+Targeted native regressions: `test/host/hmi_udp_transport.cpp` exercises
+sequence wrap, direction/length checks, retry saturation, peer filtering,
+ring wrap, short writes and receive bursts; the Python integration tests
+also execute production server adapter functions against fake UDP/PSRAM.

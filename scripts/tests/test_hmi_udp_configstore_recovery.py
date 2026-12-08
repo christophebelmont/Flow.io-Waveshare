@@ -27,43 +27,52 @@ source = r'''
 #include <cstdint>
 #include <cstddef>
 #include <deque>
+#include "shared/hmi/HmiUdpTransport.h"
 template<class... Args> void log(const char*, Args...) {}
 #define LOGI(...) log(__VA_ARGS__)
 #define LOGD(...) log(__VA_ARGS__)
 #define LOGW(...) log(__VA_ARGS__)
 struct IPAddress {
-    IPAddress(int = 0) {}
-    unsigned operator[](unsigned) const { return 0; }
+    unsigned value = 0;
+    IPAddress(unsigned v = 0) : value(v) {}
+    unsigned operator[](unsigned) const { return value; }
+    bool operator==(const IPAddress& other) const { return value == other.value; }
 };
 struct { IPAddress localIP() { return {}; } } WiFi;
-constexpr unsigned HMI_UDP_PORT = 42110;
-enum class HmiUdpMsgType { Ack };
-constexpr uint8_t HMI_UDP_FLAG_IS_ACK = 2;
-struct HmiUdpHeader { uint8_t type, flags; uint16_t seq, ack; };
-bool hmiUdpValidatePacket(uint8_t* b, size_t, const HmiUdpHeader*& h, const uint8_t*& p) {
-    h = reinterpret_cast<HmiUdpHeader*>(b); p = nullptr; return true;
-}
 struct FakeUdp {
     std::deque<int> queue;
     bool buffered = false;
+    unsigned source = 1;
+    HmiUdpMsgType type = HmiUdpMsgType::Hello;
+    bool invalidCrc = false;
     int parsePacket() {
         if (buffered || queue.empty()) return 0;
-        buffered = true; return sizeof(HmiUdpHeader);
+        buffered = true; return sizeof(HmiUdpHeader) + sizeof(HmiUdpHelloPayload);
     }
     int read(uint8_t* p, size_t) {
-        assert(buffered); p[0] = queue.front(); queue.pop_front();
-        buffered = false; return sizeof(HmiUdpHeader);
+        assert(buffered);
+        size_t len = 0;
+        HmiUdpHelloPayload hello{};
+        assert(hmiUdpBuildPacket(p, HMI_UDP_MAX_PACKET, len, type,
+                                 queue.front(), 0, 0, &hello, sizeof(hello)));
+        if (invalidCrc) p[len-1] ^= 1;
+        queue.pop_front(); buffered = false; return static_cast<int>(len);
     }
     int available() { return buffered; }
     int read() { buffered = false; return 0; }
-    int remoteIP() { return 1; }
+    IPAddress remoteIP() { return IPAddress(source); }
     int remotePort() { return 1; }
 };
 struct HmiUdpServerModule {
     FakeUdp udp_;
     struct Buffers { uint8_t rx[512]; } storage, *buffers_ = &storage;
-    int remoteIp_, remotePort_, handled = 0;
-    unsigned reliablePendingSeq_ = 0;
+    IPAddress remoteIp_, authenticatedRemoteIp_{1};
+    int remotePort_, handled = 0;
+    bool displayOnline_ = true;
+    HmiUdpTransport::ReliableState reliable_{};
+    bool isValidInboundMessage_(const HmiUdpHeader& h) const {
+        return hmiUdpValidInbound(h, HmiUdpReceiver::Server);
+    }
     void handlePacket_(const HmiUdpHeader&, const uint8_t*, uint32_t) { ++handled; }
     void readUdp_(uint32_t);
 };
@@ -99,6 +108,16 @@ int main() {
     s.readUdp_(0); assert(s.handled == 4 && !s.udp_.buffered);
     s.readUdp_(1); assert(s.handled == 8 && !s.udp_.buffered);
     s.readUdp_(2); assert(s.handled == 9 && s.udp_.queue.empty());
+    // A valid CRC from a foreign host cannot replace the paired address.
+    s.udp_.source = 2; s.udp_.queue = {10};
+    s.readUdp_(3); assert(s.handled == 9 && s.remoteIp_.value == 1);
+    // Malformed or wrong-direction payloads never reach the session handler.
+    s.udp_.source = 1; s.udp_.invalidCrc = true; s.udp_.queue = {11};
+    s.readUdp_(4); assert(s.handled == 9);
+    s.udp_.invalidCrc = false; s.udp_.type = HmiUdpMsgType::Welcome; s.udp_.queue = {12};
+    s.readUdp_(5); assert(s.handled == 9);
+    s.displayOnline_ = false; s.udp_.source = 2; s.udp_.type = HmiUdpMsgType::Hello; s.udp_.queue = {13};
+    s.readUdp_(6); assert(s.handled == 10 && s.remoteIp_.value == 2);
     FlowConnectDisplayUdpClientModule c;
     c.serviceConfigRendering_(120); // temporarily not ready
     assert(c.configRenderPending_ && c.inputLocked_ && c.nextion_.renders == 1);
@@ -125,7 +144,7 @@ with tempfile.TemporaryDirectory() as tmp:
     path = Path(tmp) / "test.cpp"
     path.write_text(source)
     binary = Path(tmp) / "test"
-    subprocess.run(["g++", "-std=c++17", "-Wall", "-Wextra", str(path), "-o", str(binary)], check=True)
+    subprocess.run(["g++", "-std=c++17", "-Wall", "-Wextra", "-I" + str(ROOT), "-I" + str(ROOT/"src"), str(path), str(ROOT/"src/Core/Hmi/HmiUdpProtocol.cpp"), "-o", str(binary)], check=True)
     subprocess.run([str(binary)], check=True)
 
 print("PASS: UDP bursts across receive budgets; transient render/refresh failures; navigation cancellation and retry deadline")

@@ -207,7 +207,7 @@ void FlowConnectDisplayUdpClientModule::tick(uint32_t nowMs)
                 sendHello_(nowMs, true);
             }
             sendPing_(nowMs, SleepPingPeriodMs);
-            if ((uint32_t)(nowMs - lastSeenMs_) > SleepLinkTimeoutMs) {
+            if (HmiUdpTransport::elapsed(nowMs, lastSeenMs_, SleepLinkTimeoutMs)) {
                 handleLinkLost_();
             }
             return;
@@ -253,7 +253,7 @@ void FlowConnectDisplayUdpClientModule::tick(uint32_t nowMs)
         pollNextion_();
         servicePageProbe_(nowMs);
         serviceEventTx_();
-        if ((uint32_t)(nowMs - lastSeenMs_) > LinkTimeoutMs) {
+        if (HmiUdpTransport::elapsed(nowMs, lastSeenMs_, LinkTimeoutMs)) {
             handleLinkLost_();
         }
     }
@@ -475,9 +475,7 @@ void FlowConnectDisplayUdpClientModule::sendHello_(uint32_t nowMs, bool force)
     }
     const IPAddress targetIp = linked_ ? flowIp_ : IPAddress(255, 255, 255, 255);
     const uint16_t targetPort = linked_ ? flowPort_ : HMI_UDP_PORT;
-    if (!udp_.beginPacket(targetIp, targetPort)) return;
-    udp_.write(txBuf_, packetLen);
-    udp_.endPacket();
+    if (!HmiUdpTransport::send(udp_, targetIp, targetPort, txBuf_, packetLen).ok(packetLen)) return;
     // Only one extra small datagram at the existing 60-second forced Hello.
     if (linked_ && force) (void)sendDisplayIdentity_();
 }
@@ -629,27 +627,18 @@ void FlowConnectDisplayUdpClientModule::sendPing_(uint32_t nowMs, uint32_t perio
 
 void FlowConnectDisplayUdpClientModule::readUdp_(uint32_t nowMs)
 {
-    int packetSize = udp_.parsePacket();
-    while (packetSize > 0) {
-        if (packetSize <= (int)sizeof(rxBuf_)) {
-            const int len = udp_.read(rxBuf_, sizeof(rxBuf_));
-            const HmiUdpHeader* header = nullptr;
-            const uint8_t* payload = nullptr;
-            if (len > 0 && hmiUdpValidatePacket(rxBuf_, (size_t)len, header, payload)) {
-                const IPAddress source = udp_.remoteIP();
-                // Once paired, ignore valid-CRC packets from foreign hosts.
-                // Otherwise they could alter the IP trusted by embedded OTA.
-                if (!linked_ || source == flowIp_) {
-                    flowIp_ = source;
-                    flowPort_ = udp_.remotePort();
-                    handlePacket_(*header, payload, nowMs);
-                }
-            }
-        } else {
-            while (udp_.available() > 0) (void)udp_.read();
-        }
-        packetSize = udp_.parsePacket();
-    }
+    // Bound work per tick; keep enough headroom for a burst of six menu rows.
+    HmiUdpTransport::receive(udp_, rxBuf_, sizeof(rxBuf_), 8U,
+        [&](const HmiUdpHeader& header, const uint8_t* payload) {
+            if (!hmiUdpValidInbound(header, HmiUdpReceiver::Client)) return;
+            const auto type = static_cast<HmiUdpMsgType>(header.type);
+            const IPAddress source = udp_.remoteIP();
+            if (!HmiUdpTransport::peerAccepted(linked_, flowIp_, source, type, HmiUdpMsgType::Welcome)) return;
+            flowIp_ = source;
+            flowPort_ = udp_.remotePort();
+            handlePacket_(header, payload, nowMs);
+        },
+        [](const uint8_t*, size_t) {});
 }
 
 void FlowConnectDisplayUdpClientModule::handlePacket_(const HmiUdpHeader& header, const uint8_t* payload, uint32_t nowMs)
@@ -659,7 +648,7 @@ void FlowConnectDisplayUdpClientModule::handlePacket_(const HmiUdpHeader& header
     const HmiUdpMsgType msgType = (HmiUdpMsgType)header.type;
     const bool nextionSleeping = nextion_.isSleeping();
     LOGD("flow.io -> FCD msg=%s seq=%u ack=%u flags=0x%02X len=%u",
-         msgTypeName_(msgType),
+         hmiUdpMessageName(msgType),
          (unsigned)header.seq,
          (unsigned)header.ack,
          (unsigned)header.flags,
@@ -672,11 +661,11 @@ void FlowConnectDisplayUdpClientModule::handlePacket_(const HmiUdpHeader& header
         msgType != HmiUdpMsgType::SleepTimeout) {
         const bool ackSent = sendAck_(header.seq);
         LOGI("FCD -> flow.io ACK for %s seq=%u sent=%u",
-             msgTypeName_(msgType),
+             hmiUdpMessageName(msgType),
              (unsigned)header.seq,
              ackSent ? 1U : 0U);
     }
-    if ((header.flags & HMI_UDP_FLAG_IS_ACK) != 0U || msgType == HmiUdpMsgType::Ack) {
+    if (HmiUdpTransport::isAck(header)) {
         lastAck_ = header.ack;
         if (identityReportPending_ && identityPendingSeq_ != 0U &&
             header.ack == identityPendingSeq_) {
@@ -687,17 +676,15 @@ void FlowConnectDisplayUdpClientModule::handlePacket_(const HmiUdpHeader& header
         LOGI("flow.io -> FCD ACK seq=%u ack=%u pending=%s seq=%u match=%u",
              (unsigned)header.seq,
              (unsigned)header.ack,
-             pendingLen_ > 0U ? msgTypeName_(pendingType_) : "none",
-             (unsigned)pendingSeq_,
-             pendingLen_ > 0U && header.ack == pendingSeq_ ? 1U : 0U);
-        if (pendingLen_ > 0 && header.ack == pendingSeq_) {
+             reliable_.len > 0U ? hmiUdpMessageName(reliable_.type) : "none",
+             (unsigned)reliable_.seq,
+             reliable_.matchesAck(header) ? 1U : 0U);
+        if (reliable_.matchesAck(header)) {
             LOGD("FCD %s ACK received seq=%u attempts=%u",
-                 msgTypeName_(pendingType_),
-                 (unsigned)pendingSeq_,
-                 (unsigned)pendingAttempts_);
-            pendingLen_ = 0;
-            pendingType_ = HmiUdpMsgType::Error;
-            pendingAttempts_ = 0;
+                 hmiUdpMessageName(reliable_.type),
+                 (unsigned)reliable_.seq,
+                 (unsigned)reliable_.attempts);
+            reliable_.clear();
         }
         return;
     }
@@ -707,7 +694,7 @@ void FlowConnectDisplayUdpClientModule::handlePacket_(const HmiUdpHeader& header
         msgType != HmiUdpMsgType::Pong &&
         msgType != HmiUdpMsgType::FullRefresh &&
         msgType != HmiUdpMsgType::SleepTimeout) {
-        LOGD("FCD ignore %s while Nextion is sleeping", msgTypeName_(msgType));
+        LOGD("FCD ignore %s while Nextion is sleeping", hmiUdpMessageName(msgType));
         return;
     }
 
@@ -879,7 +866,7 @@ void FlowConnectDisplayUdpClientModule::handlePacket_(const HmiUdpHeader& header
             configView_.canValidate = (p->flags & HMI_UDP_CONFIG_VIEW_CAN_VALIDATE) != 0U;
             configView_.isHome = (p->flags & HMI_UDP_CONFIG_VIEW_IS_HOME) != 0U;
             configView_.mode = p->mode == (uint8_t)ConfigMenuMode::Edit ? ConfigMenuMode::Edit : ConfigMenuMode::Browse;
-            copyText_(configView_.breadcrumb, sizeof(configView_.breadcrumb), p->title);
+            hmiUdpCopyText(configView_.breadcrumb, sizeof(configView_.breadcrumb), p->title);
             for (uint8_t i = 0; i < HMI_UDP_CONFIG_SNAPSHOT_ROWS; ++i) {
                 const HmiUdpConfigRowPayload& src = p->rows[i];
                 const uint8_t rowIndex = src.row < ConfigMenuModel::RowsPerPage ? src.row : i;
@@ -893,8 +880,8 @@ void FlowConnectDisplayUdpClientModule::handlePacket_(const HmiUdpHeader& header
                 row.canEdit = (src.flags & HMI_UDP_CONFIG_ROW_CAN_EDIT) != 0U;
                 row.widget = (ConfigMenuWidget)src.widget;
                 row.editType = src.editType;
-                copyText_(row.label, sizeof(row.label), src.label);
-                copyText_(row.value, sizeof(row.value), src.value);
+                hmiUdpCopyText(row.label, sizeof(row.label), src.label);
+                hmiUdpCopyText(row.value, sizeof(row.value), src.value);
             }
             configPageActive_ = true;
             configViewCacheValid_ = hasActivePageId;
@@ -933,7 +920,7 @@ void FlowConnectDisplayUdpClientModule::handlePacket_(const HmiUdpHeader& header
             configView_.canBack = (p->flags & HMI_UDP_CONFIG_VIEW_CAN_BACK) != 0U;
             configView_.canValidate = (p->flags & HMI_UDP_CONFIG_VIEW_CAN_VALIDATE) != 0U;
             configView_.isHome = (p->flags & HMI_UDP_CONFIG_VIEW_IS_HOME) != 0U;
-            copyText_(configView_.breadcrumb, sizeof(configView_.breadcrumb), p->title);
+            hmiUdpCopyText(configView_.breadcrumb, sizeof(configView_.breadcrumb), p->title);
             configPageActive_ = true;
             configBatchActive_ = true;
             configRenderPending_ = false;
@@ -963,8 +950,8 @@ void FlowConnectDisplayUdpClientModule::handlePacket_(const HmiUdpHeader& header
             configView_.mode = (p->flags & HMI_UDP_CONFIG_MODE_EDIT) != 0U ? ConfigMenuMode::Edit : ConfigMenuMode::Browse;
             row.widget = (ConfigMenuWidget)p->widget;
             row.editType = p->editType;
-            copyText_(row.label, sizeof(row.label), p->label);
-            copyText_(row.value, sizeof(row.value), p->value);
+            hmiUdpCopyText(row.label, sizeof(row.label), p->label);
+            hmiUdpCopyText(row.value, sizeof(row.value), p->value);
             LOGD("FCD config row row=%u widget=%s editType=%u flags=0x%02X label='%s' value='%s'",
                  (unsigned)p->row,
                  widgetName_(row.widget),
@@ -1019,35 +1006,16 @@ bool FlowConnectDisplayUdpClientModule::sendPacket_(HmiUdpMsgType type, const vo
 {
     if (!started_ || !wifiConnected_()) return false;
     size_t packetLen = 0;
-    if (!hmiUdpBuildPacket(txBuf_, sizeof(txBuf_), packetLen, type, txSeq_++, lastRxSeq_, flags, payload, payloadLen)) {
+    if (!hmiUdpBuildPacket(txBuf_, sizeof(txBuf_), packetLen, type, txSeq_++, lastRxSeq_, flags, payload, payloadLen))
         return false;
-    }
-    if (!udp_.beginPacket(flowIp_, flowPort_)) return false;
-    const size_t written = udp_.write(txBuf_, packetLen);
-    const int endResult = udp_.endPacket();
-    const bool sent = written == packetLen && endResult == 1;
-    return sent;
+    return HmiUdpTransport::send(udp_, flowIp_, flowPort_, txBuf_, packetLen).ok(packetLen);
 }
 
 bool FlowConnectDisplayUdpClientModule::sendAck_(uint16_t seq)
 {
     size_t packetLen = 0;
-    if (!hmiUdpBuildPacket(txBuf_,
-                           sizeof(txBuf_),
-                           packetLen,
-                           HmiUdpMsgType::Ack,
-                           txSeq_++,
-                           seq,
-                           HMI_UDP_FLAG_IS_ACK,
-                           nullptr,
-                           0U)) {
-        return false;
-    }
-    if (!udp_.beginPacket(flowIp_, flowPort_)) return false;
-    const size_t written = udp_.write(txBuf_, packetLen);
-    const int endResult = udp_.endPacket();
-    const bool sent = written == packetLen && endResult == 1;
-    return sent;
+    if (!HmiUdpTransport::buildAck(txBuf_, sizeof(txBuf_), packetLen, txSeq_++, seq)) return false;
+    return HmiUdpTransport::send(udp_, flowIp_, flowPort_, txBuf_, packetLen).ok(packetLen);
 }
 
 void FlowConnectDisplayUdpClientModule::pollNextion_()
@@ -1061,8 +1029,7 @@ void FlowConnectDisplayUdpClientModule::pollNextion_()
             configBatchActive_ = false;
             configRenderPending_ = false;
             configValuesPending_ = false;
-            pendingLen_ = 0;
-            pendingAttempts_ = 0;
+            reliable_.clear();
             inputLocked_ = false;
             if (linked_) {
                 (void)enqueueEvent_(event);
@@ -1115,7 +1082,7 @@ void FlowConnectDisplayUdpClientModule::pollNextion_()
             configPageActive_ = false;
             cancelConfigRendering_(millis(), "config-exit");
         }
-        const bool menuEvent = isMenuEvent_(event.type);
+        const bool menuEvent = hmiUdpIsMenuEvent(event.type);
         if (menuEvent && event.contextRef == 0U && configView_.contextRef != 0U) {
             event.contextRef = configView_.contextRef;
         }
@@ -1151,7 +1118,7 @@ void FlowConnectDisplayUdpClientModule::pollNextion_()
 
 void FlowConnectDisplayUdpClientModule::serviceEventTx_()
 {
-    if (pendingLen_ > 0) return;
+    if (reliable_.len > 0) return;
     HmiEvent event{};
     if (!peekEvent_(event)) return;
     if (sendEvent_(event)) {
@@ -1161,39 +1128,25 @@ void FlowConnectDisplayUdpClientModule::serviceEventTx_()
 
 bool FlowConnectDisplayUdpClientModule::enqueueEvent_(const HmiEvent& event)
 {
-    const uint8_t next = (uint8_t)((eventHead_ + 1U) % NEXTION_EVENT_QUEUE_SIZE);
-    if (next == eventTail_) {
-        LOGW("FCD Nextion event queue full drop type=%s command=%s",
-             eventTypeName_(event.type),
-             commandName_(event.command));
-        return false;
-    }
-    eventQueue_[eventHead_] = event;
-    eventHead_ = next;
-    return true;
+    if (HmiUdpTransport::push(eventQueue_, eventHead_, eventTail_, event)) return true;
+    LOGW("FCD Nextion event queue full drop type=%s command=%s",
+         eventTypeName_(event.type), commandName_(event.command));
+    return false;
 }
 
 bool FlowConnectDisplayUdpClientModule::dequeueEvent_(HmiEvent& out)
 {
-    out = HmiEvent{};
-    if (eventHead_ == eventTail_) return false;
-    out = eventQueue_[eventTail_];
-    eventTail_ = (uint8_t)((eventTail_ + 1U) % NEXTION_EVENT_QUEUE_SIZE);
-    return true;
+    return HmiUdpTransport::dequeue(eventQueue_, eventHead_, eventTail_, out);
 }
 
 bool FlowConnectDisplayUdpClientModule::peekEvent_(HmiEvent& out) const
 {
-    out = HmiEvent{};
-    if (eventHead_ == eventTail_) return false;
-    out = eventQueue_[eventTail_];
-    return true;
+    return HmiUdpTransport::peek(eventQueue_, eventHead_, eventTail_, out);
 }
 
 void FlowConnectDisplayUdpClientModule::popEvent_()
 {
-    if (eventHead_ == eventTail_) return;
-    eventTail_ = (uint8_t)((eventTail_ + 1U) % NEXTION_EVENT_QUEUE_SIZE);
+    HmiUdpTransport::pop(eventQueue_, eventHead_, eventTail_);
 }
 
 bool FlowConnectDisplayUdpClientModule::sendEvent_(const HmiEvent& event)
@@ -1208,46 +1161,25 @@ bool FlowConnectDisplayUdpClientModule::sendEvent_(const HmiEvent& event)
              eventTypeName_(event.type),
              commandName_(event.command),
              (unsigned)event.row,
-             pendingLen_ > 0U ? msgTypeName_(pendingType_) : "none",
-             (unsigned)pendingSeq_);
+             reliable_.len > 0U ? hmiUdpMessageName(reliable_.type) : "none",
+             (unsigned)reliable_.seq);
     }
     return ok;
 }
 
 bool FlowConnectDisplayUdpClientModule::queueReliablePacket_(HmiUdpMsgType type, const void* payload, uint8_t payloadLen)
 {
-    if (pendingLen_ > 0) {
+    if (reliable_.len) {
         LOGW("FCD reliable TX busy drop refused type=%s pending=%s seq=%u",
-             msgTypeName_(type),
-             msgTypeName_(pendingType_),
-             (unsigned)pendingSeq_);
+             hmiUdpMessageName(type), hmiUdpMessageName(reliable_.type), (unsigned)reliable_.seq);
         return false;
     }
-    pendingSeq_ = txSeq_;
-    pendingType_ = type;
-    size_t packetLen = 0;
-    if (!hmiUdpBuildPacket(pendingBuf_,
-                           sizeof(pendingBuf_),
-                           packetLen,
-                           type,
-                           txSeq_++,
-                           lastRxSeq_,
-                           HMI_UDP_FLAG_ACK_REQUIRED,
-                           payload,
-                           payloadLen)) {
-        pendingSeq_ = 0;
-        pendingType_ = HmiUdpMsgType::Error;
-        return false;
-    }
-    LOGI("FCD queued %s seq=%u len=%u",
-         msgTypeName_(type),
-         (unsigned)pendingSeq_,
-         (unsigned)packetLen);
-    pendingLen_ = packetLen;
-    pendingAttempts_ = 0;
-    pendingLastSendMs_ = 0;
+    if (!reliable_.prepare(pendingBuf_, sizeof(pendingBuf_), type, txSeq_, lastRxSeq_,
+                           payload, payloadLen)) return false;
+    LOGI("FCD queued %s seq=%u len=%u", hmiUdpMessageName(type),
+         (unsigned)reliable_.seq, (unsigned)reliable_.len);
     servicePendingAck_(millis());
-    return pendingLen_ > 0;
+    return reliable_.len > 0U;
 }
 
 bool FlowConnectDisplayUdpClientModule::sendRtcReadResponse_()
@@ -1314,8 +1246,7 @@ bool FlowConnectDisplayUdpClientModule::requestWifiFactoryReset_()
 
     linked_ = false;
     started_ = false;
-    pendingLen_ = 0;
-    pendingAttempts_ = 0;
+    reliable_.clear();
     wifiFactoryResetPending_ = true;
     wifiFactoryResetAtMs_ = millis() + 900U;
     (void)nextion_.publishHomeText(HmiHomeTextField::ErrorMessage, "WiFi reset...");
@@ -1527,7 +1458,7 @@ void FlowConnectDisplayUdpClientModule::logDisplayState_(const char* reason, boo
     lastLoggedConfigPageCount_ = configView_.pageCount;
     lastLoggedConfigRows_ = configView_.rowCountOnPage;
     lastLoggedConfigMode_ = configView_.mode;
-    copyText_(lastLoggedConfigPath_, sizeof(lastLoggedConfigPath_), configView_.breadcrumb);
+    hmiUdpCopyText(lastLoggedConfigPath_, sizeof(lastLoggedConfigPath_), configView_.breadcrumb);
 
     LOGD("FCD state reason=%s nextionPage=%s%u logicalPage=%u(%s) configPage=%u/%u mode=%s rows=%u submenu='%s' inputLocked=%u batch=%u renderPending=%u valuesPending=%u",
          reason ? reason : "state",
@@ -1548,7 +1479,7 @@ void FlowConnectDisplayUdpClientModule::logDisplayState_(const char* reason, boo
 
 void FlowConnectDisplayUdpClientModule::logEvent_(const char* prefix, const HmiEvent& event) const
 {
-    if (isMenuEvent_(event.type)) {
+    if (hmiUdpIsMenuEvent(event.type)) {
         LOGI("%s event=%s command=%s ctxRef=%lu row=%u value=%u dir=%d slider=%.2f text='%s'",
              prefix ? prefix : "HMI",
              eventTypeName_(event.type),
@@ -1578,43 +1509,13 @@ void FlowConnectDisplayUdpClientModule::logEvent_(const char* prefix, const HmiE
          event.text);
 }
 
-bool FlowConnectDisplayUdpClientModule::isMenuEvent_(HmiEventType type)
-{
-    return type == HmiEventType::Back ||
-           type == HmiEventType::Validate ||
-           type == HmiEventType::NextPage ||
-           type == HmiEventType::PrevPage ||
-           type == HmiEventType::RowActivate ||
-           type == HmiEventType::RowToggle ||
-           type == HmiEventType::RowCycle ||
-           type == HmiEventType::RowSetText ||
-           type == HmiEventType::RowSetSlider ||
-           type == HmiEventType::RowEdit ||
-           type == HmiEventType::ConfigEnter ||
-           type == HmiEventType::ConfigExit;
-}
-
 void FlowConnectDisplayUdpClientModule::servicePendingAck_(uint32_t nowMs)
 {
-    if (pendingLen_ == 0 || !linked_) return;
-    uint32_t retryDelayMs = AckRetryMs;
-    if (pendingAttempts_ > 1U) {
-        const uint8_t backoffShift = pendingAttempts_ >= 5U ? 4U : (uint8_t)(pendingAttempts_ - 1U);
-        retryDelayMs <<= backoffShift;
-        if (retryDelayMs > AckRetryMaxMs) retryDelayMs = AckRetryMaxMs;
-    }
-    if (pendingAttempts_ > 0U && (uint32_t)(nowMs - pendingLastSendMs_) < retryDelayMs) return;
-    if (!udp_.beginPacket(flowIp_, flowPort_)) return;
-    const size_t written = udp_.write(pendingBuf_, pendingLen_);
-    const int endResult = udp_.endPacket();
-    if (written == pendingLen_ && endResult == 1) {
-        if (pendingAttempts_ < UINT8_MAX) ++pendingAttempts_;
-        pendingLastSendMs_ = nowMs;
-        LOGI("FCD sent %s seq=%u attempt=%u len=%u",
-             msgTypeName_(pendingType_),
-             (unsigned)pendingSeq_,
-             (unsigned)pendingAttempts_,
-             (unsigned)pendingLen_);
+    if (!linked_ || !reliable_.due(nowMs)) return;
+    if (HmiUdpTransport::send(udp_, flowIp_, flowPort_, pendingBuf_, reliable_.len).ok(reliable_.len)) {
+        reliable_.sent(nowMs);
+        LOGI("FCD sent %s seq=%u attempt=%u len=%u", hmiUdpMessageName(reliable_.type),
+             (unsigned)reliable_.seq, (unsigned)reliable_.attempts, (unsigned)reliable_.len);
     }
 }
 
@@ -1652,12 +1553,7 @@ void FlowConnectDisplayUdpClientModule::handleLinkLost_()
     // resumes automatically; the same sequence is retried after Welcome so
     // Flow.io can deduplicate it if it had accepted the event before its ACK
     // was lost. Display-bound rendering is reconstructed from a fresh snapshot.
-    if (pendingType_ != HmiUdpMsgType::HmiEvent) {
-        pendingLen_ = 0U;
-        pendingType_ = HmiUdpMsgType::Error;
-        pendingAttempts_ = 0U;
-        pendingLastSendMs_ = 0U;
-    }
+    reliable_.resetSession(true);
     configPageActive_ = false;
     configBatchActive_ = false;
     configRenderPending_ = false;
@@ -1680,19 +1576,6 @@ void FlowConnectDisplayUdpClientModule::handleLinkLost_()
 bool FlowConnectDisplayUdpClientModule::wifiConnected_() const
 {
     return wifiSvc_ && wifiSvc_->isConnected && wifiSvc_->isConnected(wifiSvc_->ctx);
-}
-
-void FlowConnectDisplayUdpClientModule::copyText_(char* out, size_t outLen, const char* in)
-{
-    if (!out || outLen == 0) return;
-    out[0] = '\0';
-    if (!in) return;
-    size_t i = 0;
-    while (i + 1 < outLen && in[i] != '\0') {
-        out[i] = in[i];
-        ++i;
-    }
-    out[i] = '\0';
 }
 
 void FlowConnectDisplayUdpClientModule::nextionDebugCallback_(void*, const char* kind, const uint8_t* data, uint8_t len)
@@ -1739,36 +1622,6 @@ void FlowConnectDisplayUdpClientModule::nextionDebugCallback_(void*, const char*
          kind ? kind : "?",
          (unsigned)len,
          hex);
-}
-
-const char* FlowConnectDisplayUdpClientModule::msgTypeName_(HmiUdpMsgType type)
-{
-    switch (type) {
-        case HmiUdpMsgType::Hello: return "Hello";
-        case HmiUdpMsgType::DisplayIdentity: return "DisplayIdentity";
-        case HmiUdpMsgType::Welcome: return "Welcome";
-        case HmiUdpMsgType::Ping: return "Ping";
-        case HmiUdpMsgType::Pong: return "Pong";
-        case HmiUdpMsgType::Ack: return "Ack";
-        case HmiUdpMsgType::HomeText: return "HomeText";
-        case HmiUdpMsgType::HomeGauge: return "HomeGauge";
-        case HmiUdpMsgType::HomeStateBits: return "HomeStateBits";
-        case HmiUdpMsgType::SleepTimeout: return "SleepTimeout";
-        case HmiUdpMsgType::HomeAlarmBits: return "HomeAlarmBits";
-        case HmiUdpMsgType::FullRefresh: return "FullRefresh";
-        case HmiUdpMsgType::HomeV2Needles: return "HomeV2Needles";
-        case HmiUdpMsgType::HmiEvent: return "HmiEvent";
-        case HmiUdpMsgType::ConfigStart: return "ConfigStart";
-        case HmiUdpMsgType::ConfigRow: return "ConfigRow";
-        case HmiUdpMsgType::ConfigEnd: return "ConfigEnd";
-        case HmiUdpMsgType::ConfigValues: return "ConfigValues";
-        case HmiUdpMsgType::ConfigViewSnapshot: return "ConfigViewSnapshot";
-        case HmiUdpMsgType::RtcReadRequest: return "RtcReadRequest";
-        case HmiUdpMsgType::RtcReadResponse: return "RtcReadResponse";
-        case HmiUdpMsgType::RtcWrite: return "RtcWrite";
-        case HmiUdpMsgType::Error: return "Error";
-        default: return "?";
-    }
 }
 
 const char* FlowConnectDisplayUdpClientModule::eventTypeName_(HmiEventType type)

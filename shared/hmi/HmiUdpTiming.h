@@ -13,4 +13,6 @@ namespace HmiUdpTiming {
 inline constexpr uint32_t HelloPeriodMs = 500U;
 inline constexpr uint32_t PingPeriodMs = 1000U;
 inline constexpr uint32_t LinkTimeoutMs = 4000U;
+inline constexpr uint32_t ReliableRetryMs = 150U;
+inline constexpr uint32_t ReliableRetryMaxMs = 2000U;
 } // namespace HmiUdpTiming

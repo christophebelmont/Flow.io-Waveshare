@@ -5,6 +5,12 @@ on:
     branches: [dev]
     paths:
       - 'shared/hmi/**'
+      - 'src/Modules/Network/HmiUdpServerModule/**'
+      - 'NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/**'
+      - 'test/host/hmi_udp_transport.cpp'
+      - 'scripts/tests/test_hmi_udp_configstore_recovery.py'
+      - 'scripts/tests/test_hmi_psram.py'
+      - 'scripts/tests/test_hmi_udp_reconnect.py'
       - 'shared/core/OtaSha256*.h'
       - 'NextionRemoteDisplay/src/Modules/Network/WifiProvisioningModule/**'
       - 'src/Modules/HMIModule/Drivers/**'
@@ -33,6 +39,14 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
+      - name: Shared UDP v7 transport and session regressions
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -I. -Isrc test/host/hmi_udp_transport.cpp src/Core/Hmi/HmiUdpProtocol.cpp -o /tmp/hmi-udp-transport
+          /tmp/hmi-udp-transport
+          python scripts/tests/test_hmi_udp_configstore_recovery.py
+          python scripts/tests/test_hmi_psram.py
+          python scripts/tests/test_hmi_udp_reconnect.py
+          python scripts/tests/test_remote_filtration_animation.py
       - name: Simulate Nextion TFT updates
         run: |
           g++ -std=c++17 -O2 -Wall -Wextra -Werror -Itest/host/nextion_upload_stubs -Ishared/hmi -Ishared/core test/host/nextion_tft_upload.cpp -o /tmp/nextion-tft-upload
