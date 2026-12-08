@@ -63,6 +63,9 @@ is active. Legacy layouts retain their existing behavior.
 
 ## Shared UART implementation and TFT sessions
 
+The [current TFT OTA guide and hardware validation](../../docs/integration/nextion-ota.md)
+records the 8/8 physical updates on 3.5″ and 7″, with 5″ not physically tested.
+
 Both target adapters include `NextionDriverUart.inc`, which owns the component
 names, version checks, UART RX reset, skin publication, page/identity invalidation
 and ConfigStore visibility cache. Page transition, edit, external visibility

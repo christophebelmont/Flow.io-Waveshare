@@ -1,5 +1,9 @@
 # Quality Gates modules - Waveshare ESP32-S3
 
+> Photographie historique du 28 août 2026 : scores et constats conservés.
+> Pour les évolutions Nextion/UDP du 8 décembre, voir [code partagé](../../shared/hmi/README.md),
+> [transport actif](../hmi-nextion-boot-transport.md) et [validation OTA](../integration/nextion-ota.md).
+
 Cette page suit l'état qualité des modules du firmware `Flowio-waveshare-esp32-s3`.
 Elle remplace l'ancienne matrice historique `FlowIO` / `Supervisor` par une
 vue centrée sur le profil réellement compilé et instancié par

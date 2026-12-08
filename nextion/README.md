@@ -34,4 +34,4 @@ pio run -e nextion -t manifest
 
 La commande manifest recrée les TFT locaux et le manifeste depuis les sources publiées, sans recompilation ni publication automatique. Le TFT et son manifeste doivent être servis ensemble à Flow.io. La validation logicielle ne vaut pas validation physique : contrôler le transfert OTA, le réveil, les animations, les valeurs et les commandes sur l'écran réel.
 
-Pour le câblage et la compatibilité des écrans, voir [Écrans Nextion](../docs/hardware/nextion-displays.md). Pour les modes du contrôleur, voir [Modes PoolLogic](../docs/integration/poollogic-operating-modes.md).
+Pour la mise à jour TFT à 460 800 bauds et les essais physiques des deux firmwares, voir [OTA Nextion](../docs/integration/nextion-ota.md). Pour le câblage et la compatibilité des écrans, voir [Écrans Nextion](../docs/hardware/nextion-displays.md). Pour les modes du contrôleur, voir [Modes PoolLogic](../docs/integration/poollogic-operating-modes.md).

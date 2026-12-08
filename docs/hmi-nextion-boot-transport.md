@@ -11,7 +11,7 @@ au prochain redémarrage de Flow.io.
   restent vérifiées pour le rendu et la sécurité OTA ; si le TFT est absent
   ou les broches indisponibles, aucun écran ne prend le relais.
 - **remote (UDP)** : seul le transport Remote Display est initialisé. Il
-  attend un Hello authentifié même si le Remote Display est absent au boot.
+  attend un Hello accepté selon le jeton configuré même si le Remote Display est absent au boot.
 - **none** : aucun transport Nextion actif, aucun sondage UART ou UDP,
   aucune mise à jour TFT. Les autres fonctions de Flow.io restent actives.
 - **Aucune bascule automatique**, y compris après un branchement, une perte
@@ -36,6 +36,10 @@ Un `Hello` accepté est nécessaire pour connaître l'IP de mise à jour OTA ; i
 - Migration MQTT/HA : au prochain établissement de la connexion MQTT, Flow.io publie quatre messages MQTT vides *retained* pour effacer `rt/remotedisplay/ip`, `connected`, `firmware_version` et `nextion_version`. Le producteur HA envoie de la même façon les quatre découvertes obsolètes vers `homeassistant/{sensor|binary_sensor}/<node>/<object>/config`, avec une charge vide *retained*, QoS 1. Les anciens capteurs HA disparaissent lorsque ces messages ont été acceptés par le broker. Opération idempotente et compatible avec les nouveaux capteurs. Si les préfixes, device IDs ou brokers ont été changés depuis la précédente version, leurs anciens topics sur l'ancien broker restent à nettoyer séparément.
 
 Les méthodes HMI utilisées par l'OTA ne renvoient que le matériel sélectionné au boot ; une interface UDP non appairée n'expose pas d'adresse OTA et un UART local inutilisé n'est pas sondé.
+
+Le protocole commun utilise `HmiUdpTiming.h` : heartbeat 1 s et expiration
+du bail 4 s, y compris pendant la veille du TFT. La mise à jour série est
+commune à 460 800 bauds ; voir [OTA Nextion](integration/nextion-ota.md).
 
 ## Essais recommandés
 

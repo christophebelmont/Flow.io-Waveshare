@@ -5,6 +5,10 @@
 **Branche source :** `stephdust/Flow.io-Waveshare:fix/nextion-psram-uart-priority-20261124`  
 **Cible de PR :** `christophebelmont/Flow.io-Waveshare:dev`
 
+> Document historique du 24 novembre. Le chargeur `ESPNexUpload` décrit ici
+> a depuis été remplacé par la session mutualisée `NextionTftUpload::Session`.
+> Voir [le fonctionnement actuel et les essais physiques](../integration/nextion-ota.md).
+
 ## Contexte et incident
 
 La mise à jour du firmware Nextion échouait à l'étape `flashing` avec `get baudrate error`. Un des redémarrages observés portait `reset_reason: 7` (watchdog). L'ancien outil de programmation Nextion utilisait `Serial1`, affecté au RS485 Modbus, alors que le pilote HMI normal utilise `Serial2`. L'interface web pouvait afficher un **5 % artificiel** même sans progression réelle du transfert.

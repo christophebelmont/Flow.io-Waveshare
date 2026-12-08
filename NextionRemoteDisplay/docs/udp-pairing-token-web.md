@@ -18,7 +18,7 @@ Aucun serveur Web supplémentaire n'est créé.
    Laisser le token vide dans **les deux appareils** pour un appairage ouvert.
 
 Sur **Flow.io ESP32-S3**, le champ correspondant se trouve dans le
-ConfigStore : `hmi/nextion_udp/token`. Si Flow.io exige un token, saisir
+ConfigStore : `hmi/nextion/token` (transport `remote` sélectionné au boot). Si Flow.io exige un token, saisir
 **exactement le même** sur Remote Display (casse et espaces compris), sinon
 l'appairage UDP sera refusé. Un redémarrage du Remote Display renégocie
 l'appairage ; Flow.io reste en écoute des annonces tardives sans scanner le

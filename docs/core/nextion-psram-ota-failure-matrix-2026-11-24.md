@@ -1,5 +1,9 @@
 # Nextion OTA hardening — PSRAM, Modbus priority and failure-injection report
 
+> Historical report dated November 24. For the current shared UART session,
+> 460800-baud transfer on both ESP32 targets and December hardware validation,
+> see [Nextion TFT OTA](../integration/nextion-ota.md).
+
 **Date:** 2026-11-24  
 **Branch:** `stephdust/Flow.io-Waveshare:fix/nextion-psram-uart-priority-20261124`  
 **Status (updated November 24, 2026):** the user reports a **successful Nextion firmware update on their hardware** after compiling this branch. Regression simulations and source checks also passed. Christophe's independent review, multi-model testing, simultaneous-OTA exclusions and hardware failure-injection checks remain pending.

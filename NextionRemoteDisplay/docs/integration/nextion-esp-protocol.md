@@ -9,7 +9,7 @@ Le protocole est volontairement mixte :
 - `ESP -> Nextion` : commandes Nextion natives (`.txt`, `.val`, `page ...`)
 - `Nextion -> ESP` : protocole binaire compact `# <len> <opcode> <payload...>`
 
-Le port série utilisé côté FlowIO est `Serial2` sur `RX16 / TX17` à `115200`.
+Le port série utilisé côté RemoteDisplay est `Serial2` sur `RX16 / TX17` à `115200` en fonctionnement normal. Le transfert TFT utilise le moteur commun à 460 800 bauds ; voir [la référence OTA](../../../docs/integration/nextion-ota.md) et [les sources partagées](../../../shared/hmi/README.md).
 
 ## Principes
 

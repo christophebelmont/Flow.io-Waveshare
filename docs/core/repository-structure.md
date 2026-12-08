@@ -19,6 +19,8 @@ Cette page indique où intervenir selon le type de changement. Elle complète l'
 ├── include/                fichiers de compatibilité exposés au build
 ├── lib/                    bibliothèques locales
 ├── nextion/                sources liées à l'afficheur Nextion
+├── NextionRemoteDisplay/   firmware ESP32 classique indépendant
+├── shared/                 code commun aux deux cibles
 ├── scripts/                génération et préparation du build
 ├── test/                   tests automatisés
 ├── platformio.ini          environnement et dépendances PlatformIO
@@ -58,6 +60,16 @@ Les dossiers `text/` placés dans les modules contiennent les libellés, traduct
 Le profil assemble la carte Waveshare, le domaine Pool et les modules actifs. Il crée les instances, configure les points IO, associe les rôles métier aux slots logiques et enregistre les fonctions disponibles pour cette cible.
 
 Les affectations IO par défaut sont centralisées dans `WaveshareIoLayout.h`; leur construction est réalisée dans `WaveshareIoAssembly.cpp`.
+
+## Code commun et RemoteDisplay
+
+Les sources partagées sont compilées via les adaptateurs locaux de chaque
+cible. [`shared/hmi/`](../../shared/hmi/README.md) contient le protocole UDP v7,
+le transport fiable, les primitives UART, l'identité et la session de mise à
+jour TFT ; [`shared/core/`](../../shared/core/README.md) contient notamment
+les primitives SHA-256. `NextionRemoteDisplay/src/` reste une racine de
+compilation distincte ; serveur UDP, client UDP et orchestration de l'OTA
+conservent leurs responsabilités respectives. Voir [architecture OTA Nextion](../integration/nextion-ota.md).
 
 ## Interface web et fichiers embarqués
 

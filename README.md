@@ -214,11 +214,13 @@ The remote Nextion companion is now developed in this repository under
 [`NextionRemoteDisplay/`](NextionRemoteDisplay/INTEGRATION.md). Build its
 independent ESP32 DevKit V1 image with `pio run -e NextionRemoteDisplay`.
 The ESP32-S3 Flow.io and native `nextion` environments stay separate; bare `pio run` selects only Waveshare.
-Shared HMI UDP framing, command IDs and model detection live in `shared/hmi/`;
-this is a single code source compiled for both chips. The ESP32 firmware and
-its SHA-256 manifest are exported only into `NextionRemoteDisplay/binary/`.
-Keep the old RemoteDisplay repository available until real UART/UDP,
-Nextion 6.0.0-to-7.0.0 upgrade and Wi-Fi provisioning tests are validated.
+The [shared HMI implementation](shared/hmi/README.md) provides UDP v7 framing,
+reliable transport, model detection, UART driver primitives and the TFT upload
+session for both chips. The standalone RemoteDisplay export is
+`NextionRemoteDisplay/binary/`; the main catalogue also references its artifact.
+See the [Nextion TFT update guide and hardware validation](docs/integration/nextion-ota.md):
+460800 baud for both targets, 115200 baud in normal operation, eight successful
+physical updates on 3.5″ and 7″; 5″ is not physically tested.
 
 ### Manifests OTA des trois projets
 

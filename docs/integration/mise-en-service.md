@@ -38,7 +38,7 @@ L'environnement exécute les scripts de génération de version, modèle de donn
 |---|---|
 | W5500 Ethernet | MOSI 13, MISO 14, SCLK 15, CS 16, INT 12, RST 39 |
 | I2C IO | SDA 42, SCL 41, 400 kHz |
-| UART HMI | UART2, RX 44, TX 43, 115200 bauds |
+| UART HMI | UART2, RX 44, TX 43, 115 200 bauds en fonctionnement ; 460 800 pendant le [transfert TFT](nextion-ota.md) |
 | Console | UART0 / USB, 115200 bauds |
 | OneWire eau | GPIO20 |
 | OneWire air | GPIO19 |

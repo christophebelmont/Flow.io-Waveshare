@@ -59,6 +59,8 @@ Les diagnostics mémoire `FLOW_MEMORY_DIAGNOSTICS` conservent leur option dédi�
 - [Mise en service du profil Waveshare](integration/mise-en-service.md)
 - [Cartographie complète des entrées, sorties et raccordements](core/waveshare-io-map.md)
 - [Protocole entre l'ESP32 et l'écran Nextion](integration/nextion-esp-protocol.md)
+- [Mise à jour TFT Nextion locale et distante, validation matérielle](integration/nextion-ota.md)
+- [Sélection du transport Nextion au démarrage](hmi-nextion-boot-transport.md)
 
 ### Comprendre le dépôt et l'architecture
 

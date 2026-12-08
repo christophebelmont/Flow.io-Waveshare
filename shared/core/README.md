@@ -13,8 +13,11 @@ target-specific include or compile adapters.
 Each build compiles the canonical implementation once through a local
 `.cpp` adapter. `shared/core/` itself is not a PlatformIO source root.
 Target-specific ServiceId, ConfigStore, EventBus, IConfig, IHmi,
-ConfigMenuModel, UART/board definitions, OTA and all Nextion 6/7 runtime
-behavior remain **separate**.
+ConfigMenuModel, UART/board definitions and OTA acquisition/orchestration
+remain **separate**. Nextion runtime and TFT transfer primitives are now
+[shared under HMI](../hmi/README.md). `OtaSha256.h` centralizes digest
+parsing/comparison and `OtaSha256Context.h` the incremental mbedTLS context;
+see [TFT OTA](../../docs/integration/nextion-ota.md).
 
 Test: `python scripts/tests/test_shared_core_contract.py`.
 

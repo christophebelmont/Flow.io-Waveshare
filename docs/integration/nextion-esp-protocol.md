@@ -16,14 +16,15 @@ UDP sur le port `42110`. Le format des paquets est `HmiUdpHeader` (magic `FH`,
 version 7, longueur exacte et CRC16). La version reste 7 : cette mise à jour
 ne modifie ni les structures ni les types de messages du protocole.
 
-Flow Connect Display envoie un `Hello` puis des `Ping` toutes les 2 secondes.
-Seuls les paquets v7 dont CRC, longueur et type/payload sont valides renouvellent
-le bail de connexion. Lorsque l'écran est éveillé, Waveshare déclare le lien
-perdu après 6 secondes sans paquet valide, soit trois périodes de heartbeat;
-Flow Connect Display utilise le même délai. Après l'événement de veille Nextion,
-Waveshare conserve l'état de session pendant 120 secondes, car Flow Connect
-Display peut suspendre les heartbeats pendant le sommeil du TFT. Les paquets
-invalides ne renouvellent jamais ces délais.
+Flow Connect Display envoie un `Hello` toutes les 500 ms avant appairage,
+puis des `Ping` toutes les secondes, même pendant la veille du TFT. Le bail
+des deux appareils est de 4 secondes. Les paquets doivent respecter le CRC,
+la longueur exacte et le sens du message ; seul le pair IP accepté peut
+renouveler le bail ou acquitter une transaction. Une nouvelle IP peut
+s'appairer après expiration du bail. Ce filtrage et le token CRC32 ne
+constituent pas une authentification cryptographique.
+Les constantes et primitives communes sont dans `HmiUdpTiming.h` et
+`HmiUdpTransport.h` ; voir [l'implémentation commune](../../shared/hmi/README.md).
 
 À chaque nouveau `Hello` accepté, y compris après reconnexion, flow.io demande
 un rafraîchissement complet Home. Il republie les champs et valeurs nécessaires
@@ -34,12 +35,13 @@ Les événements critiques restent acquittés et retransmis; un événement déj
 traité, identifié par son numéro de séquence, n'est pas exécuté une seconde fois
 mais reçoit de nouveau son ACK.
 
-Le serveur traite au plus quatre datagrammes par tick pour borner le travail
-d'une rafale. La lecture RTC distante conserve le contrat synchrone historique,
+Les budgets de réception sont de quatre datagrammes par tick côté serveur
+et huit côté client. Les retransmissions fiables conservent leur séquence
+et utilisent un délai croissant de 150 ms à 2 s, sans limite de tentatives. La lecture RTC distante conserve le contrat synchrone historique,
 avec un délai maximal ramené à 200 ms; les heartbeats et retransmissions sont
 servis pendant cette attente.
 
-Le port série utilisé par le profil Waveshare est `Serial2` sur `RX44 / TX43` à `115200` bauds. Cette affectation provient de `src/Board/WaveshareBoard.h` et est résolue par `src/Board/BoardSerialMap.h`.
+Le port série utilisé par le profil Waveshare est `Serial2` sur `RX44 / TX43` à `115200` bauds. Cette affectation provient de `src/Board/WaveshareBoard.h` et est résolue par `src/Board/BoardSerialMap.h`. Le transfert TFT utilise 460 800 bauds sur les deux cibles et restaure le débit normal ; voir [la référence OTA](nextion-ota.md). Le [transport actif](../hmi-nextion-boot-transport.md) est choisi au démarrage.
 
 ## Principes
 

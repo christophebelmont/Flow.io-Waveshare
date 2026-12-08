@@ -2,13 +2,13 @@
 
 ## Rôle
 
-Couche d'orchestration HMI locale:
+Couche d'orchestration HMI locale ou distante :
 - lit/édite la configuration via `ConfigStoreService`
 - maintient un menu de configuration paginé (6 lignes/page)
 - délègue le rendu et les entrées au driver matériel interactif (`IHmiDriver`)
 - pilote en option des sorties d'affichage annexes (LEDs façade, émetteur RF433 Venice)
 
-En V1, le driver interactif embarqué est `NextionDriver`.
+Le driver interactif local est `NextionDriver` ; le driver distant `RemoteHmiUdpDriver` utilise le serveur UDP v7 et le client RemoteDisplay. Les primitives UART et UDP sont [mutualisées](../../shared/hmi/README.md).
 Une sortie déportée `TfaVeniceRf433Sink` peut aussi émettre la température d'eau
 vers un récepteur TFA Venice compatible.
 Le menu Nextion de configuration est activé dans le profil Waveshare, mais il ne
@@ -106,6 +106,8 @@ Des hints peuvent forcer le widget et les contraintes (bornes/options).
 - Référence de protocole et objets:
   - voir `docs/integration/nextion-esp-protocol.md`
 
+Le transfert TFT est géré séparément par le moteur partagé à 460 800 bauds ; voir [mise à jour TFT](../integration/nextion-ota.md).
+
 ## Événements internes
 
 Sur `EventId::ConfigChanged`, si le module affiché est impacté, l'écran est resynchronisé automatiquement.
@@ -115,7 +117,8 @@ Sur `EventId::ConfigChanged`, si le module affiché est impacté, l'écran est r
 Trois branches de config dédiées sont exposées:
 
 - `hmi/nextion`
-  - `enabled`: active/désactive l'écriture vers l'écran Nextion
+  - `transport` : `local` (défaut), `remote` ou `none`, appliqué au prochain boot
+  - `token` : jeton optionnel d'appairage UDP, voir [sélection du transport](../hmi-nextion-boot-transport.md)
 - `hmi/leds`
   - `enabled`: active/désactive le bandeau de LEDs PCF8574A dédié
   - `waveshare_enabled`: active/désactive la LED WS2812 Waveshare d'état système
