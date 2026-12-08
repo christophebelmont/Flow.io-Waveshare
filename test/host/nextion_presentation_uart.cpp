@@ -21,6 +21,7 @@ struct Fixture {
             if (cmd == "connect") append(std::string("comok 1,101,") + model + ",99,0,0,0");
             else if (cmd == "get globals.vaVersion.txt") append(std::string(1,char(0x70)) + version);
             else if (cmd == "get sleep") number(0);
+            else if (cmd == "get thsp") number(30);
             else if (cmd == "get globals.vaHmiFeatures.val" && native) number(3);
             else if (cmd == "get globals.vaDualHome.val" && dual) number(1);
             else if (cmd == "get globals.vaHomeSkin.val" && dual) number(0);
@@ -153,8 +154,63 @@ void checkSmallDisplayNativePageReports() {
     assert(event.pageId == 4U && !f.driver.isConfigPage());
     assert(native(0U, event) && !f.driver.isHomePage());
 }
+// The PIR sends sleep=0 through the ESP32. A serial-command wake need
+// not produce the automatic 0x87 notification. Exercise the real driver
+// with and without that notification, not just its static page policy.
+void checkWake(const char* model, const char* version, bool reloadHome) {
+    Fixture f(model, version, false, false);
+    f.page(0U);
+    f.serial.transmitted.clear();
+    assert(f.driver.configureSleep(30, true, false));
+    assert(f.sent("wup=255") != reloadHome);
+    auto event = [&](uint8_t code, HmiEventType type) {
+        f.serial.received.insert(f.serial.received.end(), {code,0xFF,0xFF,0xFF});
+        HmiEvent e{};
+        assert(f.driver.pollEvent(e) && e.type == type);
+    };
+    for (unsigned cycle = 0; cycle < 3; ++cycle) {
+        event(0x86, HmiEventType::DisplaySleep);
+        assert(f.driver.isSleeping());
+        f.serial.transmitted.clear();
+        assert(f.driver.wakeFromSleep());
+        assert(!f.driver.isSleeping());
+        assert(f.sent("sleep=0"));
+        assert(f.sent("page pageHome") == reloadHome);
+        // A late automatic wake frame must not issue a second page command.
+        f.serial.transmitted.clear();
+        event(0x87, HmiEventType::DisplayWake);
+        assert(!f.sent("page pageHome"));
+        if (reloadHome) f.page(0U);
+        f.serial.transmitted.clear();
+        assert(f.driver.wakeFromSleep()); // PIR edge while already awake
+        assert(!f.sent("page pageHome"));
+    }
+    event(0x86, HmiEventType::DisplaySleep);
+    f.serial.transmitted.clear();
+    event(0x87, HmiEventType::DisplayWake);
+    assert(f.sent("page pageHome") == reloadHome);
+    if (reloadHome) f.page(0U);
+    f.page(10U);
+    event(0x86, HmiEventType::DisplaySleep);
+    f.serial.transmitted.clear();
+    assert(f.driver.wakeFromSleep());
+    assert(!f.sent("page pageHome") && f.driver.isConfigPage());
+    f.page(0U);
+    event(0x86, HmiEventType::DisplaySleep);
+    f.serial.transmitted.clear();
+    assert(f.driver.showFirmwareUpdateScreen(false));
+    assert(!f.sent("page pageHome") && f.sent("page 0"));
+    f.serial.transmitted.clear();
+    event(0x87, HmiEventType::DisplayWake);
+    assert(!f.sent("page pageHome")); // OTA overlay retains ownership
+    assert(f.driver.restoreFirmwareUpdateScreen());
+}
 int main() {
     checkSmallDisplayNativePageReports();
+    checkWake("NX4832K035_011", "7.0.0", true);
+    checkWake("NX4832K035_011", "6.0.0", false);
+    checkWake("NX8048P050_011", "7.0.0", false);
+    checkWake("NX8048P070_011", "7.0.0", false);
     check("NX8048P050_011","7.0.0",true,true);
     check("NX8048P070_011","7.0.0",true,true);
     check("NX8048P050_011","7.0.0",true,false);

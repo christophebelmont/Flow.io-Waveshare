@@ -17,7 +17,9 @@ for driver, header in ((local, local_h), (remote, remote_h)):
                    "legacyReturnNeedsRedirect"):
         assert f"homeNavigation_.{method}(" in driver
     wake = driver[driver.index("if (b == NEXTION_RSP_WAKE)"): ]
-    assert wake.index("needsHomeReloadAfterWake(") < wake.index("requestHomePage()") < wake.index("HmiEventType::DisplayWake")
+    assert wake.index("onWake_()") < wake.index("HmiEventType::DisplayWake")
+    handler = driver.split("void NextionDriver::onWake_()", 1)[1].split("bool NextionDriver::wakeFromSleep()", 1)[0]
+    assert handler.index("needsHomeReloadAfterWake(") < handler.index("requestHomePage()")
     for duplicate in ("dualHomeAvailable_", "nativeHomeNavigation_",
                       "preferredHomeAnim_", "activeHomeAnim_"):
         assert duplicate not in header and duplicate not in driver

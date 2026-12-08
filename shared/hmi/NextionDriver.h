@@ -171,6 +171,8 @@ private:
     bool isMenuPageId_(uint8_t pageId) const;
     void emitDebug_(const char* kind, const uint8_t* data, uint8_t len) const;
 
+    bool sendWake_();
+    void onWake_();
     bool sendCmd_(const char* cmd);
     bool sendCmdFmt_(const char* fmt, ...);
     bool syncHomeSkin_();

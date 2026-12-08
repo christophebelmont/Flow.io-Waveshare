@@ -58,14 +58,21 @@ inline bool isFunctionsPage(uint8_t pageId, const HmiDisplayIdentity& identity,
            hasModernLayout(version);
 }
 
+// On the modern 3.5 HMI, pageHome.load sets wup=1 and its unload
+// restores wup=255. The ESP32 must not overwrite this page-owned policy.
+inline bool hasNativeWakePagePolicy(const HmiDisplayIdentity& identity,
+                                    const char* version)
+{
+    return isSmallDisplay(identity) && hasModernLayout(version);
+}
+
 // The 3.5 V7 Home draws its background and static controls with xpic.
 // A native wake can restore widgets without replaying those drawing commands.
 inline bool needsHomeReloadAfterWake(bool homeVisible, bool overlayActive,
                                     const HmiDisplayIdentity& identity,
                                     const char* version)
 {
-    return homeVisible && !overlayActive && isSmallDisplay(identity) &&
-           hasModernLayout(version);
+    return homeVisible && !overlayActive && hasNativeWakePagePolicy(identity, version);
 }
 
 inline bool showConnectionIndicator(bool linked, const HmiDisplayIdentity& identity)

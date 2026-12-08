@@ -329,16 +329,40 @@ bool NextionDriver::configureSleep(uint16_t noTouchSeconds, bool wakeOnTouch, bo
     ok = sendCmdFmt_("thup=%u", wakeOnTouch ? 1U : 0U) && ok;
     ok = sendCmdFmt_("usup=%u", wakeOnSerial ? 1U : 0U) && ok;
     ok = sendCmd_("ussp=0") && ok;
-    ok = sendCmd_("wup=255") && ok;
+    // Modern 3.5 Home owns its wake page (wup=1 on load, 255 on exit).
+    // Reconfiguring the timeout must not disable the HMI's native redraw.
+    if (!NextionPagePolicy::hasNativeWakePagePolicy(
+            displayIdentity_, versionDetected_ ? displayVersion_ : nullptr)) {
+        ok = sendCmd_("wup=255") && ok;
+    }
     uint32_t applied = 0U;
     return ok && readNumber_("thsp", applied, 140U) && applied == noTouchSeconds;
 }
 
-bool NextionDriver::wakeFromSleep()
+bool NextionDriver::sendWake_()
 {
     if (!started_) return false;
     if (!NextionUart::requestWake([this](const char* cmd) { return sendCmd_(cmd); })) return false;
     sleeping_ = false;
+    return true;
+}
+
+void NextionDriver::onWake_()
+{
+    NextionUart::onWake(sleeping_,
+        NextionPagePolicy::needsHomeReloadAfterWake(
+            isHomePage(), firmwareUpdateScreenActive_, displayIdentity_,
+            versionDetected_ ? displayVersion_ : nullptr),
+        [this]() { (void)requestHomePage(); });
+}
+
+bool NextionDriver::wakeFromSleep()
+{
+    const bool wasSleeping = sleeping_;
+    if (!sendWake_()) return false;
+    // A PIR-triggered serial wake does not rely on a subsequent automatic
+    // 0x87 report. Reload only when transitioning from a known sleep state.
+    if (wasSleeping) onWake_();
     return true;
 }
 
@@ -491,11 +515,7 @@ bool NextionDriver::pollEvent(HmiEvent& out)
         }
 
         if (b == NEXTION_RSP_WAKE) {
-            NextionUart::onWake(sleeping_,
-                NextionPagePolicy::needsHomeReloadAfterWake(
-                    isHomePage(), firmwareUpdateScreenActive_, displayIdentity_,
-                    versionDetected_ ? displayVersion_ : nullptr),
-                [this]() { (void)requestHomePage(); });
+            onWake_();
             out.type = HmiEventType::DisplayWake;
             return true;
         }
@@ -895,7 +915,7 @@ bool NextionDriver::showFirmwareUpdateScreen(bool remoteDisplay)
     if (!started_ || !cfg_.serial) return false;
     if (firmwareUpdateScreenActive_) return true;
     const uint8_t previousPage = currentPageKnown_ ? currentPage_ : cfg_.homePageId;
-    if (!wakeFromSleep()) return false;
+    if (!sendWake_()) return false;
     delay(80U);
     const bool ok = NextionFirmwareUpdateOverlay::draw(
         displayIdentity_.compatibility, remoteDisplay,
@@ -1030,7 +1050,7 @@ bool NextionDriver::begin()
 bool NextionDriver::requestHomePage()
 {
     if (!started_ || !cfg_.serial || firmwareUpdateScreenActive_) return false;
-    if (sleeping_ && !wakeFromSleep()) return false;
+    if (sleeping_ && !sendWake_()) return false;
     if (!homeNavigation_.requestHome(
             [this](const char* name, uint32_t value) { return sendNum_(name, value); },
             [this](const char* cmd) { return sendCmd_(cmd); })) return false;
