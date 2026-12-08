@@ -16,7 +16,7 @@ assert 'LegacyLayoutVersion = "6.0.0"' in src("../shared/hmi/NextionPagePolicy.h
 assert "identityDetected_" in driver
 assert "parseNextionConnectResponse(response, detected)" in driver
 assert "detectDisplayIdentity()" in driver
-assert "NX4832K035" in driver
+assert "NX4832K035" in src("../shared/hmi/NextionPagePolicy.h")
 assert "HmiCommandId::HomeOperatingModeCycle" in driver
 assert "HmiCommandId::HomeWinterModeSelect" in driver
 assert "threeDMenu || view.canHome" in driver
@@ -57,8 +57,11 @@ assert driver.count("row.valueVisible && (row.canEdit || row.canEnter)") == 2
 assert 'if (!threeDMenu) (void)sendCmdFmt_("%s.bco=%u", rowButtonObj, 64520U)' in driver
 assert 'if (!threeDMenu) (void)sendCmdFmt_("%s.bco=%u", rowButtonObj, 64520U)' in driver
 assert driver.count('"vaCfgEdit.val=%u"') == 2
-assert driver.count('const bool fullRowMenu =') == 2
+assert driver.count('const bool fullRowMenu = identityDetected_ &&') == 2
+assert 'const bool fullRowMenu = threeDMenu;' in driver
+assert 'const bool fullRowMenu = isFullRowMenuLayout_();' in driver
 assert 'view.mode == ConfigMenuMode::Edit && row.valueVisible && row.editable' in driver
 assert 'leftTouchable = false; // prevent duplicate events under the hotspot' in driver
 print("PASS: full-row TFT 7.0.0 touch, editor delegation and legacy 6.0.0 fallback")
 print("PASS: UDP v7, TFT 6.0.0 and 7.0.0, 5 controls, context restore, 6 rows")
+
