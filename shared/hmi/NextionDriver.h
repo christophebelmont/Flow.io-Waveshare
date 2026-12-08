@@ -74,6 +74,10 @@ public:
     bool refreshSleepState(uint16_t timeoutMs = 0U);
     bool isSleeping() const { return sleeping_; }
     bool wakeFromSleep();
+    enum class MotionWakeResult : uint8_t { AlreadyAwake, SentFromSleep, SentUnverified, Failed };
+    // Verify actual sleep before a PIR wake. A missing UART response must
+    // not prevent waking the panel. The caller owns deferred Home recovery.
+    MotionWakeResult requestMotionWake();
     // Explicit, repeatable Home restoration after an ESP32 reboot/OTA.
     // Transmission is not proof of execution; caller waits for HomeSync.
     bool requestHomePage();

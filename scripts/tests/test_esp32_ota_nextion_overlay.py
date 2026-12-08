@@ -95,7 +95,10 @@ class NextionEsp32OtaOverlayContract(unittest.TestCase):
         motion = hmi.split('void HMIModule::updateNextionMotionWake_', 1)[1].split('bool HMIModule::render_', 1)[0]
         self.assertIn('NextionHomeRecovery::Reason::Motion', motion)
         self.assertIn('hasNativeWakePagePolicy(', motion)
-        self.assertIn('if (reload && !nextionHomeRecovery_.motion())', motion)
+        self.assertIn('if (reload && nextionHomeRecovery_.motion()) return;', motion)
+        self.assertIn('nextion_.requestMotionWake()', motion)
+        self.assertLess(motion.index('MotionWakeResult::AlreadyAwake'),
+                        motion.index('nextionHomeRecovery_.start('))
         loop = hmi.split('void HMIModule::loop()', 1)[1]
         self.assertIn('!nextionHomeRecovery_.motion() &&\n        (nextionSleepPending_ || remoteNextion)', loop)
         self.assertIn('!nextionHomeRecovery_.motion() &&\n        !configMenuActive_', loop)

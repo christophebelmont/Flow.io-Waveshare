@@ -9,6 +9,8 @@ uint32_t testNowMs = 0;
 struct Fixture {
     HardwareSerial serial;
     NextionDriver driver;
+    bool physicalSleeping = false;
+    bool sleepQueryResponds = true;
     Fixture(const char* model, const char* version, bool dual, bool native) {
         serial.onPrint = [this, model, version, dual, native](const char* command) {
             const std::string cmd(command);
@@ -21,7 +23,10 @@ struct Fixture {
             };
             if (cmd == "connect") append(std::string("comok 1,101,") + model + ",99,0,0,0");
             else if (cmd == "get globals.vaVersion.txt") append(std::string(1,char(0x70)) + version);
-            else if (cmd == "get sleep") number(0);
+            else if (cmd == "get sleep") {
+                if (sleepQueryResponds) number(physicalSleeping ? 1U : 0U);
+            }
+            else if (cmd == "sleep=0") physicalSleeping = false;
             else if (cmd == "get thsp") number(30);
             else if (cmd == "get globals.vaHmiFeatures.val" && native) number(3);
             else if (cmd == "get globals.vaDualHome.val" && dual) number(1);
@@ -208,13 +213,16 @@ void checkWake(const char* model, const char* version, bool reloadHome) {
 }
 // No 0x86 or 0x87: the PIR command can still wake the hardware. Model
 // the controller's deferred recovery using the production UART driver.
-void checkMotionWakeWithMissingEvents() {
+void checkMotionWakeWithMissingEvents(bool sleepQueryResponds) {
     Fixture f("NX4832K035_011", "7.0.0", false, false);
     f.page(0U);
     f.serial.transmitted.clear();
     assert(!f.driver.isSleeping());
-    assert(f.driver.wakeFromSleep());
-    assert(f.sent("sleep=0") && !f.sent("page pageHome"));
+    f.physicalSleeping = true;
+    f.sleepQueryResponds = sleepQueryResponds;
+    assert(f.driver.requestMotionWake() == (sleepQueryResponds
+        ? NextionDriver::MotionWakeResult::SentFromSleep : NextionDriver::MotionWakeResult::SentUnverified));
+    assert(f.sent("get sleep") && f.sent("sleep=0") && !f.sent("page pageHome"));
 
     NextionHomeRecovery recovery;
     recovery.start(NextionHomeRecovery::Reason::Motion, millis());
@@ -240,9 +248,38 @@ void checkMotionWakeWithMissingEvents() {
     assert(recovery.advance(millis() + NextionHomeRecovery::RetryMs) ==
            NextionHomeRecovery::Action::None);
 }
+void checkMotionWhenAwake() {
+    Fixture f("NX4832K035_011", "7.0.0", false, false);
+    f.page(10U); // a new PIR edge must not interrupt menu navigation
+    for (unsigned i = 0; i < 3; ++i) {
+        testNowMs += 1000U;
+        f.serial.transmitted.clear();
+        assert(f.driver.requestMotionWake() == NextionDriver::MotionWakeResult::AlreadyAwake);
+        assert(f.sent("get sleep") && !f.sent("sleep=0") && !f.sent("page pageHome"));
+        assert(f.driver.isConfigPage());
+    }
+    // The firmware cache can also be stale in the other direction.
+    f.serial.received.insert(f.serial.received.end(), {0x86,0xFF,0xFF,0xFF});
+    HmiEvent event{};
+    assert(f.driver.pollEvent(event) && f.driver.isSleeping());
+    f.serial.transmitted.clear();
+    assert(f.driver.requestMotionWake() == NextionDriver::MotionWakeResult::AlreadyAwake);
+    assert(!f.driver.isSleeping() && !f.sent("sleep=0"));
+
+    // Real, reported sleep: only the delayed recovery may send page Home.
+    f.page(0U);
+    f.physicalSleeping = true;
+    f.serial.received.insert(f.serial.received.end(), {0x86,0xFF,0xFF,0xFF});
+    assert(f.driver.pollEvent(event) && f.driver.isSleeping());
+    f.serial.transmitted.clear();
+    assert(f.driver.requestMotionWake() == NextionDriver::MotionWakeResult::SentFromSleep);
+    assert(!f.driver.isSleeping() && f.sent("sleep=0") && !f.sent("page pageHome"));
+}
 int main() {
     checkSmallDisplayNativePageReports();
-    checkMotionWakeWithMissingEvents();
+    checkMotionWhenAwake();
+    checkMotionWakeWithMissingEvents(true);
+    checkMotionWakeWithMissingEvents(false);
     checkWake("NX4832K035_011", "7.0.0", true);
     checkWake("NX4832K035_011", "6.0.0", false);
     checkWake("NX8048P050_011", "7.0.0", false);

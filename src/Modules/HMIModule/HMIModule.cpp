@@ -3325,23 +3325,39 @@ void HMIModule::updateNextionMotionWake_(uint32_t nowMs)
         return;
     }
 
+    const bool reload = NextionPagePolicy::hasNativeWakePagePolicy(
+        nextion_.displayIdentity(), nextion_.hasDisplayVersion() ? nextion_.displayVersion() : nullptr);
+    if (reload && nextionHomeRecovery_.motion()) return;
+
     lastNextionMotionWakeAttemptMs_ = nowMs;
     const bool wasSleeping = nextion_.isSleeping();
-    const bool woke = nextion_.wakeFromSleep();
+    bool woke = false;
+    const char* sleepProbe = "not-used";
+    if (reload) {
+        const auto result = nextion_.requestMotionWake();
+        // A PIR edge is not a wake if the physical panel is already awake.
+        // Keep the missed-notification fallback for sleeping/unresponsive panels.
+        if (result == NextionDriver::MotionWakeResult::AlreadyAwake) {
+            LOGD("HMI Nextion PIR ignored: display already awake");
+            return;
+        }
+        woke = result != NextionDriver::MotionWakeResult::Failed;
+        sleepProbe = result == NextionDriver::MotionWakeResult::SentFromSleep ? "asleep" : "unverified";
+    } else {
+        woke = nextion_.wakeFromSleep();
+    }
     if (!woke) {
         LOGW("HMI Nextion motion wake failed io_id=%u", (unsigned)cfgData_.nextionMotionIoId);
         return;
     }
 
-    const bool reload = NextionPagePolicy::hasNativeWakePagePolicy(
-        nextion_.displayIdentity(), nextion_.hasDisplayVersion() ? nextion_.displayVersion() : nullptr);
-    if (reload && !nextionHomeRecovery_.motion()) {
-        // On PIR wake the controller can be missing 0x86/0x87. The physical
-        // screen may also still be exiting sleep when sleep=0 is sent.
+    if (reload) {
+        // Home recovery owns the repaint after a confirmed or unverified
+        // sleep, and ends as soon as the real page load is acknowledged.
         nextionHomeRecovery_.start(NextionHomeRecovery::Reason::Motion, millis());
     }
-    LOGI("HMI Nextion motion wake sent io_id=%u wasSleeping=%u homeRecovery=%u",
-         (unsigned)cfgData_.nextionMotionIoId, wasSleeping ? 1U : 0U, reload ? 1U : 0U);
+    LOGI("HMI Nextion motion wake sent io_id=%u wasSleeping=%u homeRecovery=%u sleepProbe=%s",
+         (unsigned)cfgData_.nextionMotionIoId, wasSleeping ? 1U : 0U, reload ? 1U : 0U, sleepProbe);
     resetClockPublishStamps_();
     queueHomePublish_(kHomePublishAll);
     lastHomePeriodicRefreshMs_ = nowMs;

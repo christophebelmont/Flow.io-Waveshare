@@ -366,6 +366,15 @@ bool NextionDriver::wakeFromSleep()
     return true;
 }
 
+NextionDriver::MotionWakeResult NextionDriver::requestMotionWake()
+{
+    const bool sleepVerified = refreshSleepState(140U);
+    if (sleepVerified && !sleeping_) return MotionWakeResult::AlreadyAwake;
+    // Do not issue an immediate Home reload while the panel is waking.
+    if (!sendWake_()) return MotionWakeResult::Failed;
+    return sleepVerified ? MotionWakeResult::SentFromSleep : MotionWakeResult::SentUnverified;
+}
+
 bool NextionDriver::detectDisplayVersion(uint16_t timeoutMs, bool force)
 {
     if (versionDetected_ && !force) return true;
