@@ -1,0 +1,137 @@
+{
+  "status": "GRAPHIC_APPROVAL_REQUIRED",
+  "model": "NX8048P050_011",
+  "page": "pageHome",
+  "pages": [
+    "pageKeyBoard",
+    "pageAlarms",
+    "globals",
+    "pageHome",
+    "pageKeyPad",
+    "pageReboot",
+    "pageCfgMenu"
+  ],
+  "hmi": "FlowIO_Nextion_NX8048P050_011-7.0.0.HMI",
+  "version": "7.0.0",
+  "base_master_sha256": "5fbdfb0517e9296502f913a180b1890ed739f93fc774992eb24c32868d4b2704",
+  "wallpaper_sha256": "9586529d9ebaffc85af71e2de847cc38004c4f85acc51373096ef081c999de8d",
+  "design_review_sha256": "a0a4e1ebdcc4d4463343dd98a269e82f47b15c2f26b21a29d4fce998343af2ad",
+  "extracted_files": {
+    "app.toml": "7004ce78e43046c354b1c696851dc2cb849df87f8a09461f4b4a673c2252f11d",
+    "defaults.toml": "97775fbff7e5bae424ff45b3b753cf6c902552d215a260bc44e9b93ba0ae822e",
+    "fonts/AnimCounter19.zi": "801ff156d3aeb07e06604fdb35aa48d47c0f478f99f7fd13b1f0b6b7dbbbda7d",
+    "fonts/AnimFrench20.zi": "2b168ca4f04f58fa103cd672236e72f5a23e65fe8d415044505b6285c422ab14",
+    "fonts/AnimWater52.zi": "af9f47187f49b05da1072190fcee4a161b970c0d3db499afe931ce44161b980e",
+    "fonts/Home_Icons_40.zi": "c182683b33e2bf9f4904853bbc03153e237b9d9b0f4d2d5c0b917de959b0e3b3",
+    "fonts/Home_Icons_40_C.zi": "1948de61cf174706ff46cdc701d7eb70f021d2ee49ab7478e639ba4f8153b403",
+    "fonts/InterMedium_24.zi": "6e72ecdc32129f99a5d12373b8f23762172ad9544632ab9ecf584c60f6a97ce7",
+    "fonts/Inter_38_bold.zi": "59143cae940a298f4b37c6f8b980794c061dd43ef4a583fa5818f759cb4ca189",
+    "fonts/Intert_20_medium.zi": "1e2144423b34e2ed1d8eb4bd05cc0ef83198127e9ef63738e008e4789c604ca7",
+    "fonts/Keyboard_Text_50.zi": "57c4374552987b0601ff3ab234f766825fb76668ab77c2835b5d25ee9789b866",
+    "fonts/Montserra_24_medium.zi": "20f28b23f92245308c96788d319ccd55aa58ba6bbd4ebc78902b9c3191b06f1b",
+    "fonts/Montserrat_20.zi": "e322a46b3ed55671e35e206bee19bb9bad6375ab27403d64a4dfdb8c32d47740",
+    "fonts/Montserrat_32_Light.zi": "34f148cb88742d457d336f07c9eef2b9cef6bd12da6f3f23e5e5bcca65a82b34",
+    "fonts/Montserrat_40_bold.zi": "3b0b7104d020fbb5b746ffcc3c4710f110f7b42006e882a489932e423271b96e",
+    "fonts/SegoeB_28.zi": "b6f1b1f19cdbab8097ef2536dbc0a5277104ba054345829eb35eddafa5edf0a6",
+    "fonts/SegoeUI_16.zi": "e90053063b2b272f77c499040462fa5999275547bf9ace241f70ed67fac2f1df",
+    "fonts/SegoeUI_59_Keypad.zi": "8263acee68ade36c0fbcbbffe177ea7c14d7ee322e1e5bc3eec540303cbf9bcc",
+    "fonts/Segoe_30_Keyboard.zi": "b7f0e53d1a4ae7d657c1045fd5b0f49cd12653333ea3719de985b043ee439955",
+    "fonts/Title.zi": "659c9ec78b5d29d0eefb206e5a897406f92bccf5ebc2635161ac71c8cb57dc94",
+    "pages/Splash.nx": "68e0aa42b90f396cad2895ca29736a25c7c87cfa7d6518a2119b9135e49c40ff",
+    "pages/Splash.page.toml": "1f8616674916c99b0e2676d0c2e46aade575f7a4c033376b37b0528c593880f4",
+    "pages/globals.nx": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pages/globals.page.toml": "5d20b927996829e7f8e274f8abdd56e8d38eee1b8d2b1dd38355c6452fffc7f2",
+    "pages/page09.nx": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pages/page09.page.toml": "5283e37fea6cb36beb5df680ce567fdd48d852ea72df34fb5f53b7993e45c682",
+    "pages/pageAlarms.nx": "6ed85fc613eb1084efc71991a0c00fb4349b37997af38e4c96f8746054d409ef",
+    "pages/pageAlarms.page.toml": "cfcf260c61d34edcf7404e75e53b39f3219f23e238e36ff287d9e736009a540f",
+    "pages/pageCfgMenu.nx": "cd63e768eb1388f9745541e413f58a0b474ec0b1ebefff1ab9f55faf32de3e04",
+    "pages/pageCfgMenu.page.toml": "2ca48aacba426d403600aeebe931c660f50e5fbee8536be1d4e8f17a3857adb1",
+    "pages/pageHelp.nx": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "pages/pageHelp.page.toml": "f5265f7b13cffe393a3df578fb863c40bc77b19d084a1df6cd03c3bf0169a52a",
+    "pages/pageHome.nx": "476fc7bac8dddd4ba990d5fbaeb6472f98d9c3ddede1e6cb5213650e0142d0f3",
+    "pages/pageHome.page.toml": "e6a89bd041d83506b434990f5652ddf927de0214634c231d4e4cff55a91d51ef",
+    "pages/pageHomeAnim.nx": "3ec0bc426c40efe6168a110fde65cf69b1ade4c82f1ff2d6f63d9ba3f4cf791f",
+    "pages/pageHomeAnim.page.toml": "4ffb94e983be10df0f1b7e50b68f23e1a99a24910fbf8d9839843feeb49adf19",
+    "pages/pageKeyBoard.nx": "33622b7263a6734fcf8647fe2b0d37713011c5bbc5625591a98f2aba14b72be7",
+    "pages/pageKeyBoard.page.toml": "ef7018d3fabd4c6261f52e1a565c8c255561a16928851c209fffc43ceca0d264",
+    "pages/pageKeyPad.nx": "0e952f2305a09ff3d92d03cd4fd40fdcd899a1c82a57f683062004c9e23d7052",
+    "pages/pageKeyPad.page.toml": "803dfe1c9fc54b931e9bb9510cd97276f17683c7f7cabb3cb3973b5d05fdae49",
+    "pages/pageReboot.nx": "9d567a15a25bfcd62b1ddf76b10faffac5af1173eb66f6a4e45bddebfbd9ddaa",
+    "pages/pageReboot.page.toml": "6487cfe7feda320ae72dc515cbf4ec6cf0668dd23059aef9890b7f170e1dda98",
+    "pictures/picture-0000.png": "9586529d9ebaffc85af71e2de847cc38004c4f85acc51373096ef081c999de8d",
+    "pictures/picture-0001.png": "df3cd6eb17e501c84b21b2e13e3a8964e35f2c4e35a93e07fd1928b1e5c3f09a",
+    "pictures/picture-0002.png": "af335036de430725e586ffd8ab689f7cde29765a362db6af28625b5d4a5aaaad",
+    "pictures/picture-0003.png": "53185be08161b75c3d5bc29d2ce2d6d149e6f2d4893054dbde983f77b309921d",
+    "pictures/picture-0004.png": "880c7dec242264a37648e03bbc2817f64fc27485b55a3e166d281dc24e485ba9",
+    "pictures/picture-0005.png": "07c1a3232509581f93cfab541a4b0c79818b50e81afd5c4af8fee3c18a936f43",
+    "pictures/picture-0006.png": "25b964d04b4721ef490c21b2b9a6375b1fbd888cd21f448d5144e4581d473382",
+    "pictures/picture-0007.png": "1ab30af4ed43ece2b29d5242cc7498341e8dc88e5f08798031836eca4486ad5a",
+    "pictures/picture-0008.png": "5db0441d1259c702e1d4cc3035c1a517fbc9d928e383b7895217f2bdb028daa0",
+    "pictures/picture-0009.png": "c1f51f08630df51025750e245c71f4ad5de3dfce9fc7106fb0d76d3889f64ffc",
+    "pictures/picture-0010.png": "988b0da254d52039ac1b90d5bd59a38f36ae1e42eab42fe1cd0579cd6d19ea89",
+    "pictures/picture-0011.png": "e639a838a1399a813dc36a7c8b13923a2bf9703e8d1d949cc29f43bfda577b10",
+    "pictures/picture-0012.png": "7836151243d56be03deac8cc21a51b939bb9948f8c2d32cb1849972abf440a97",
+    "pictures/picture-0013.png": "857539dae84e8cdeabfe9b01ea537bb4add1bdbe28c62c0d0c75074a1a5ec0a0",
+    "pictures/picture-0014.png": "fe01fc423cee3dc5f644d90ff3ebc85faf21b44bcc42d7b3132dc6f2159f1e8f",
+    "pictures/picture-0015.png": "888d1d1dc986e8172de0165645eb9e7ba71b751f09798c08bd71f361bb505502",
+    "pictures/picture-0016.png": "022ec1fb3ab8a4510715d01230ac6dc0c65a9810a264dab53658f3f0cf6dd201",
+    "pictures/picture-0017.png": "9a6ceb9ba34429cdc897256078e0cb6a1bbbaa7e37922f1f51cc38380a54026c",
+    "pictures/picture-0018.png": "23bcc1301a15ebb93230337e42487c8b1f18c67a1be116016a3bb4b80c8f380b",
+    "pictures/picture-0019.png": "e649efe8c40eef18fd5d40bab375204b1ff9574c9fd1b060a4dc7463e40088df",
+    "pictures/picture-0020.png": "e649efe8c40eef18fd5d40bab375204b1ff9574c9fd1b060a4dc7463e40088df",
+    "pictures/picture-0021.png": "e649efe8c40eef18fd5d40bab375204b1ff9574c9fd1b060a4dc7463e40088df",
+    "pictures/picture-0022.png": "0387ce0055f9740bc2cf11cd9a86b819c10fa5b69e565c9db4c24919956d76a1",
+    "pictures/picture-0023.png": "e649efe8c40eef18fd5d40bab375204b1ff9574c9fd1b060a4dc7463e40088df",
+    "pictures/picture-0024.png": "e649efe8c40eef18fd5d40bab375204b1ff9574c9fd1b060a4dc7463e40088df",
+    "pictures/picture-0025.png": "7357abe025572563efe36746b835ca51408cca0cd23830fad462d7e9c104e567",
+    "pictures/picture-0026.png": "e649efe8c40eef18fd5d40bab375204b1ff9574c9fd1b060a4dc7463e40088df",
+    "pictures/picture-0027.png": "83ddcbbb362e28d473da03a6f796c7a4950d9cffa017e231899aa3d69fadab52",
+    "pictures/picture-0028.png": "ff9fa795991a30258f12d50a05f7b6853116110b69dff04ed141ef6648ba8167",
+    "program.nx": "81e97cbac2ba7b43b611da23944d486ed3f256c3eb6ff4622db8265fd4fdfc75"
+  },
+  "artifacts": {
+    "FlowIO_Nextion_NX8048P050_011-7.0.0.HMI": {
+      "sha256": "b504b852123ed6d25e43da15aa3cef1c0fb7efdbbc9f153da1fb138ea1f5edc5",
+      "size": 12125371
+    },
+    "FlowIO_Nextion_NX8048P050_011-7.0.0.tft": {
+      "sha256": "cfc0873eb33f81dc159337b22a6262190e01f39c3f7ea3728d541a9b7b7269b0",
+      "size": 3596796
+    },
+    "FlowIO_Nextion_NX8048P070_011-7.0.0.tft": {
+      "sha256": "ae7536a74f73ca9bfe2f9df2da0ba30c40ca7534403fc79c22be9ba6851d717a",
+      "size": 3596796
+    },
+    "previews/NX8048P050_011-globals.png": {
+      "sha256": "9f67a19f84e1cea9ee986be547e40d1dcb4e67392f59f68b1353443b7f496d32",
+      "size": 2351
+    },
+    "previews/NX8048P050_011-pageAlarms.png": {
+      "sha256": "f1f4230f8403adf7908d26c163539e554ea420a888340e249b413fb286040fb0",
+      "size": 261819
+    },
+    "previews/NX8048P050_011-pageCfgMenu.png": {
+      "sha256": "fe2619302001e6d09f70f2d7fc90ae7f74ab29a0a10bb7dbbf820e083c097821",
+      "size": 247273
+    },
+    "previews/NX8048P050_011-pageHome.png": {
+      "sha256": "3a295fdfe94062be670634bc9e6e7ec41832e408134d0e8ed085271a093f1577",
+      "size": 312394
+    },
+    "previews/NX8048P050_011-pageKeyBoard.png": {
+      "sha256": "4d7b249db91bbd66c483837c14ab054a46fbb000abb9f7d0838dc24d2e749f30",
+      "size": 367468
+    },
+    "previews/NX8048P050_011-pageKeyPad.png": {
+      "sha256": "58003e9e4a7d424968ea4dd5768d5b63fa64fcdcf8c631943b757ca3db6dedd0",
+      "size": 295795
+    },
+    "previews/NX8048P050_011-pageReboot.png": {
+      "sha256": "428a70e9b2073197cf8c8c99f1647823eeb950aff7e92658e7cc958e709baafd",
+      "size": 3810
+    }
+  },
+  "contract_registry_sha256": "4820a3fd6fe143858f9f97bff94f3538fc4ef5d3b9fa9555f1519ae50cc13ad6",
+  "contract_registry_base_sha256": null
+}

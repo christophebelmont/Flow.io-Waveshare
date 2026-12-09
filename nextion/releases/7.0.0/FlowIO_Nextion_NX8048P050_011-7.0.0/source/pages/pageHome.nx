@@ -1,0 +1,318 @@
+on pageHome.load:
+  // Configuration indicators: their appearance is driven by Flow.io state.
+  tsw btWaterTemp,0
+  btWaterTemp.val=1
+  tsw btFiltAuto,0
+  printh 23 02 50 00
+  printh 23 03 60 03 00
+  tsw btAlarms,0
+  vis tFConnectState,0
+  // Reuse the native Home Wi-Fi slot, with live 0..4 RSSI sprites.
+  // The legacy font glyph stays in the HMI but must not cover the atlas.
+  vis tWifiState,0
+  vaPrevStates.val=-1
+  vis bUpdateBt,0
+  vis bUpdateGauge,0
+  vis bDateTime,0
+
+on pageHome.loadend:
+  click bUpdateBt,1
+  click bUpdateGauge,1
+  click bDateTime,1
+  // Permanent native picture components tIconWT/t1 redraw with the page.
+  // No vis hide or one-shot xpic: these disappeared on real P-series panels.
+
+on tmDateTime.timer:
+  click bDateTime,1
+
+on tmUpdateGauge.timer:
+  click bUpdateGauge,1
+
+on btWaterTemp.down:
+  printh 23 03 60 0A 01
+
+on btWaterTemp.up:
+  // Restore the reported state after the native dual-state touch toggle.
+  // Flow.io will publish the new mode if the command succeeds.
+  vaPrevStates.val=-1
+  click bUpdateBt,1
+
+on btRobot.down:
+  printh 23 03 60 0F 01
+
+on btRobot.up:
+  vaPrevStates.val=-1
+  click bUpdateBt,1
+
+on btLight.down:
+  printh 23 03 60 0E 01
+
+on bMenu.down:
+  //printh 23 03 60 04 01
+
+on bMenu.up:
+  page pageCfgMenu
+
+on btAlarms.up:
+  page pageAlarms
+
+on tmUpdateBt.timer:
+  click bUpdateBt,1
+
+on btPump.down:
+  printh 23 03 60 09 01
+
+on btPump.up:
+  // A dual-state touch is not confirmation from Flow.io. Restore actual state
+  // even when a rejected command republishes exactly the same state bits.
+  vaPrevStates.val=-1
+  click bUpdateBt,1
+
+on btPHPump.down:
+  printh 23 03 60 07 01
+
+on btPHPump.up:
+  vaPrevStates.val=-1
+  click bUpdateBt,1
+
+on btCHLPump.down:
+  printh 23 03 60 08 01
+
+on btCHLPump.up:
+  vaPrevStates.val=-1
+  click bUpdateBt,1
+
+on btHeater.down:
+  printh 23 03 60 11 01
+
+on btHeater.up:
+  vaPrevStates.val=-1
+  click bUpdateBt,1
+
+on bUpdateBt.down:
+  //Update Alarm puce
+  if(globals.vaAlarms.val!=0)
+  {
+    tmAlarmBlink.en=1
+    btAlarms.val=1
+  }else
+  {
+    tmAlarmBlink.en=0
+    btAlarms.val=0
+    tAlerts.pco=50712
+  }
+  if(globals.vaStates.val!=vaPrevStates.val)
+  {
+    vaPrevStates.val=globals.vaStates.val
+    // bit 0
+    sys1=globals.vaStates.val
+    sys1=sys1/1
+    sys1=sys1%2
+    btPump.val=sys1
+    tmPropeller.en=sys1
+    // Pump status follows actual filtration, independently of operating mode.
+    if(sys1==1)
+    {
+      t11.pco=19466
+    }else
+    {
+      t11.pco=65535
+    }
+    // bit 1
+    sys1=globals.vaStates.val
+    sys1=sys1/2
+    sys1=sys1%2
+    btPHPump.val=sys1
+    // bit 2
+    sys1=globals.vaStates.val
+    sys1=sys1/4
+    sys1=sys1%2
+    btCHLPump.val=sys1
+    // Configured treatment, bits 19..20. Keep the matching icon in manual mode.
+    // Legacy bit 5 describes chlorine regulation, not the treatment method.
+    sys1=globals.vaStates.val/524288
+    sys1=sys1%4
+    tTraitement.txt="Off"
+    btCHLPump.txt=""
+    if(sys1==1)
+    {
+      tTraitement.txt="Chlore"
+      btCHLPump.txt="i"
+    }else if(sys1==2)
+    {
+      tTraitement.txt="Electrolyse"
+      btCHLPump.txt="c"
+    }else if(sys1==3)
+    {
+      // UTF-8 font bytes represented in the native ISO-8859-15 app encoding.
+      tTraitement.txt="Oxygène"
+      btCHLPump.txt="l"
+    }
+    // Configured pH correction, bits 21..22; reserved value 3 remains Off.
+    sys1=globals.vaStates.val/2097152
+    sys1=sys1%4
+    tRegulation.txt="Off"
+    if(sys1==1)
+    {
+      tRegulation.txt="pH-"
+    }else if(sys1==2)
+    {
+      tRegulation.txt="pH+"
+    }
+    // Existing Auto (3) and Winter (6) bits; no change to the 035 protocol.
+    // sys2 is true only while automatic treatment/regulation is enabled.
+    sys2=globals.vaStates.val/8
+    sys2=sys2%2
+    tMode.txt="Manuel"
+    if(sys2==1)
+    {
+      tMode.txt="Auto"
+      sys1=globals.vaStates.val/64
+      sys1=sys1%2
+      if(sys1==1)
+      {
+        tMode.txt="Hiver"
+        sys2=0
+      }
+    }
+    // Treatment and pH regulation are inactive in Manual and Winter.
+    if(sys2==0)
+    {
+      tTraitement.txt="Off"
+      tRegulation.txt="Off"
+    }
+    // Real ESP32 Wi-Fi RSSI level: Home state bits 16..18, 0..4.
+    // Picture #14 holds five transparent monochrome states for both 5/7 inch.
+    // Legacy bits 7 and 8 remain available without overriding real RSSI.
+    sys0=globals.vaStates.val
+    sys0=sys0/65536
+    sys0=sys0%8
+    if(sys0>4)
+    {
+      sys0=0
+    }
+    sys1=sys0*40
+    // Restore the wallpaper so falling RSSI clears previously white arcs.
+    xpic 430,6,40,40,430,6,@pic(picture-0000)
+    xpic 430,6,40,40,sys1,0,@pic(picture-0012)
+    // bit 9
+    sys1=globals.vaStates.val
+    sys1=sys1/512
+    sys1=sys1%2
+    btRobot.val=sys1
+    // bit 10
+    sys1=globals.vaStates.val
+    sys1=sys1/1024
+    sys1=sys1%2
+    btLight.val=sys1
+    // bit 11
+    sys1=globals.vaStates.val
+    sys1=sys1/2048
+    sys1=sys1%2
+    btHeater.val=sys1
+  }
+
+on bUpdateGauge.down:
+  //Update error message
+  tErrorMessage.txt=globals.vaErrMsg.txt
+  //Temperature
+  tWaterTemp.txt=globals.vaWaterTemp.txt
+  tAirTemp.txt=globals.vaAirTemp.txt
+  //Update Values
+  tORP.txt=globals.vaOrpValue.txt
+  tpH.txt=globals.vaPhValue.txt
+  //Update Gauge Colors
+  varTM20=vapHPercent.val
+  if(varTM20>126&&varTM20<155)
+  {
+    varTM21=19466
+  }else if(varTM20>101&&varTM20<178)
+  {
+    varTM21=19917
+  }else if(varTM20>81&&varTM20<200)
+  {
+    varTM21=63011
+  }else if(varTM20>51&&varTM20<230)
+  {
+    varTM21=58340
+  }else if(varTM20>20&&varTM20<261)
+  {
+    varTM21=53924
+  }else
+  {
+    varTM21=49605
+  }
+  vapHPercent.pco=varTM21
+  vapHPercent.pco2=varTM21
+  //Update Op
+  varTM20=vaOrpPercent.val
+  if(varTM20>126&&varTM20<155)
+  {
+    varTM21=19466
+  }else if(varTM20>101&&varTM20<178)
+  {
+    varTM21=19917
+  }else if(varTM20>81&&varTM20<200)
+  {
+    varTM21=63011
+  }else if(varTM20>51&&varTM20<230)
+  {
+    varTM21=58340
+  }else if(varTM20>20&&varTM20<261)
+  {
+    varTM21=53924
+  }else
+  {
+    varTM21=49605
+  }
+  vaOrpPercent.pco=varTM21
+  vaOrpPercent.pco2=varTM21
+
+on bDateTime.down:
+  // Build Time
+  vaTmpDateTime.txt=""
+  covx rtc3,vaBuildDatTime.txt,2,0
+  vaTmpDateTime.txt+=vaBuildDatTime.txt
+  vaTmpDateTime.txt+=":"
+  covx rtc4,vaBuildDatTime.txt,2,0
+  vaTmpDateTime.txt+=vaBuildDatTime.txt
+  if(vaTmpDateTime.txt!=tTime.txt)
+  {
+    tTime.txt=vaTmpDateTime.txt
+  }
+  // Build Date
+  vaTmpDateTime.txt=""
+  covx rtc2,vaBuildDatTime.txt,2,0
+  vaTmpDateTime.txt+=vaBuildDatTime.txt
+  vaTmpDateTime.txt+=" "
+  vaTmpDateTime.txt+=globals.vaMonthText.txt
+  if(vaTmpDateTime.txt!=tDate.txt)
+  {
+    tDate.txt=vaTmpDateTime.txt
+  }
+
+on tmPropeller.timer:
+  covx varPROP00,btPump.txt,0,0
+  varPROP00+=1
+  varPROP00%=10
+
+on tmAlarmBlink.timer:
+  tAlerts.pco=58340
+  if(vaUpDown.val==1)
+  {
+    tAlerts.aph+=15
+  }else if(vaUpDown.val==0)
+  {
+    tAlerts.aph-=15
+  }
+  if(tAlerts.aph>=110)
+  {
+    vaUpDown.val=0
+  }
+  if(tAlerts.aph<=50)
+  {
+    vaUpDown.val=1
+  }
+
+on tAlerts.up:
+  page pageAlarms

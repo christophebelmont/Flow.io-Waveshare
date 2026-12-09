@@ -33,7 +33,7 @@ import venv
 ROOT = Path(__file__).resolve().parents[2]
 VERSION = "7.0.0"
 MODEL = "NX4832K035_011"
-SOURCE = ROOT / "nextion" / "tests" / MODEL / VERSION / "source"
+SOURCE = ROOT / "nextion" / "releases" / VERSION / f"FlowIO_Nextion_{MODEL}-{VERSION}" / "source"
 LARGE_MODEL = "NX8048P050_011"
 RELEASE = ROOT / "nextion" / "releases" / VERSION
 HMI_NAME = f"FlowIO_Nextion_{MODEL}-{VERSION}.HMI"
@@ -150,7 +150,7 @@ CACHE_RECORD = OUTPUT / "nxwright-build-cache.json"
 
 
 def large_source_path() -> Path:
-    return ROOT / "nextion" / "tests" / LARGE_MODEL / VERSION / "source"
+    return ROOT / "nextion" / "releases" / VERSION / f"FlowIO_Nextion_{LARGE_MODEL}-{VERSION}" / "source"
 
 
 def _input_fingerprint(source: Path | None = None) -> str:
@@ -238,7 +238,7 @@ def _cache_valid(record_path: Path, paths: list[Path], fingerprint: str) -> bool
         return all(path.is_file() and path.stat().st_size > 0
                    and record["outputs"].get(path.relative_to(OUTPUT).as_posix()) == _sha(path)
                    for path in paths)
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError):
         return False
 
 
@@ -485,18 +485,18 @@ def snapshot_publication(session: Path, *,
     large_prefix = stage.BASE_NAME + "-"
     for page in ("Splash", "globals", "pageAlarms", "pageCfgMenu", "pageHelp",
                  "pageHome", "pageKeyBoard", "pageKeyPad", "pageReboot"):
-        paths.add(RELEASE / (large_prefix + page + ".png"))
+        paths.add(RELEASE / stage.BASE_NAME / "previews" / (large_prefix + page + ".png"))
     for suffix in ("wifi-rssi-5-levels.png",
                    "colored-temperature-icons-source-composite.png",
                    "config-full-width-browse-rows-source-composite.png",
                    "alarms-full-width-browse-rows-source-composite.png",
                    "footer-native-all-borders-complete.png"):
-        paths.add(RELEASE / (large_prefix + suffix))
-    paths.add(SOURCE.parent / PREVIEW_NAME)
+        paths.add(RELEASE / stage.BASE_NAME / "previews" / (large_prefix + suffix))
+    paths.add(SOURCE.parent / "previews" / PREVIEW_NAME)
     paths.update(binary.glob("*.tft"))
     paths.add(binary / "manifest.json")
     # Include expected output names even if missing, so rollback removes them.
-    paths.update(RELEASE / p.name for p in _output_paths()
+    paths.update((SOURCE.parent / "previews" if p.suffix == ".png" else RELEASE) / p.name for p in _output_paths()
                  if p.name != "picture-0003.png")
     for model in (MODEL, "NX8048P050_011", "NX8048P070_011"):
         paths.add(binary / f"FlowIO_Nextion_{model}-{VERSION}.tft")
@@ -660,7 +660,7 @@ def sync_editor() -> None:
     plans = []
     conflicts = []
     for model in guard.MODELS:
-        source = ROOT / "nextion" / "tests" / model / VERSION / "source"
+        source = ROOT / "nextion" / "releases" / VERSION / f"FlowIO_Nextion_{model}-{VERSION}" / "source"
         hmi = RELEASE / f"FlowIO_Nextion_{model}-{VERSION}.HMI"
         receipt = source.parent / "editor-sync.json"
         work = session / model
@@ -718,8 +718,8 @@ def sync_editor() -> None:
         if old_app.get("pictures") != new_app.get("pictures"):
             conflicts.append(f"{model}: picture mapping changed; manual review required")
         before, after, local = map(inventory, (baseline, extracted, original))
-        candidate = work / "candidate"
-        shutil.copytree(original, candidate)
+        working_copy = work / "working_copy"
+        shutil.copytree(original, working_copy)
         generated = ({"pictures/picture-0003.png"} | {
             f"pictures/picture-{i:04d}.png" for i in range(24, 64)}
             if model == MODEL else {f"pictures/picture-{i:04d}.png" for i in range(14, 36)})
@@ -755,7 +755,7 @@ def sync_editor() -> None:
                 else:
                     conflicts.append(f"{model}: generated picture {name}: {detail}")
                 continue
-            target = candidate / name
+            target = working_copy / name
             if current != old and not equivalent(original / name, baseline / name):
                 # Merge non-overlapping edits to Nextion event code only.
                 # Never auto-resolve conflicting lines, binary resources or TOML.
@@ -784,19 +784,19 @@ def sync_editor() -> None:
         if not conflicts:
             # The canonical 3.5-inch sources intentionally omit generated
             # pictures 24..63: the real build renders them into its scratch
-            # copy. Checking the raw candidate would incorrectly report
+            # copy. Checking the raw working copy would incorrectly report
             # missing assets even for an already reconciled HMI.
-            checked = candidate
+            checked = working_copy
             if model == MODEL:
-                validation = work / "candidate-validation"
+                validation = work / "working-copy-validation"
                 validation.mkdir()
-                checked = _render_sync_generated_pictures(candidate, validation, python)
+                checked = _render_sync_generated_pictures(working_copy, validation, python)
             execute(str(nx), "check", str(checked))
-        plans.append((source, hmi, receipt, work, candidate, local, _sha(backup)))
+        plans.append((source, hmi, receipt, work, working_copy, local, _sha(backup)))
     if conflicts:
         raise RuntimeError("Import blocked; originals untouched. Review " + str(session)
                            + "\n" + "\n".join(conflicts))
-    for source, hmi, receipt, work, candidate, local, digest in plans:
+    for source, hmi, receipt, work, working_copy, local, digest in plans:
         if inventory(source) != local or _sha(hmi) != digest:
             raise RuntimeError(f"Concurrent edit during import: {source}")
     if os.getenv("FLOW_NEXTION_SYNC_PREVIEW") == "1":
@@ -806,9 +806,9 @@ def sync_editor() -> None:
     publishing = False
     applied = []
     try:
-        for source, hmi, receipt, work, candidate, local, digest in plans:
+        for source, hmi, receipt, work, working_copy, local, digest in plans:
             applied.append((source, receipt, work))
-            desired = inventory(candidate)
+            desired = inventory(working_copy)
             for name in sorted(local.keys() | desired.keys()):
                 if local.get(name) == desired.get(name):
                     continue
@@ -817,26 +817,26 @@ def sync_editor() -> None:
                     target.unlink()
                 else:
                     target.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copy2(candidate / name, target)
+                    shutil.copy2(working_copy / name, target)
             record = {"hmi_sha256": digest, "nxwright_commit": NXWRIGHT_COMMIT,
                       "import_format": 1}
             receipt.write_text(json.dumps(record, sort_keys=True) + "\n", encoding="utf-8")
         # Rebuild all three TFTs from the reconciled sources, without exporting
         # any manifest before both pipelines have completed their checks.
         build_all(session, force=True, publish_sources=True)
-        for source, hmi, receipt, work, candidate, local, digest in plans:
+        for source, hmi, receipt, work, working_copy, local, digest in plans:
             if _sha(hmi) != digest:
                 raise RuntimeError(f"Editor HMI changed during build: {hmi}")
         publishing = True
         for path in _output_paths():
             if path.name != "picture-0003.png":
-                publish_file(path, RELEASE / path.name)
+                publish_file(path, (SOURCE.parent / "previews" if path.suffix == ".png" else RELEASE) / path.name)
         publish_file(OUTPUT / "picture-0003.png", SOURCE / "pictures/picture-0003.png")
-        publish_file(PREVIEW_OUTPUT, SOURCE.parent / PREVIEW_NAME)
+        publish_file(PREVIEW_OUTPUT, SOURCE.parent / "previews" / PREVIEW_NAME)
         import stage_nextion_800x480_release as stage
         stage.main()
         # Receipts must describe the final rebuilt HMI, not the Editor input.
-        for source, hmi, receipt, work, candidate, local, digest in plans:
+        for source, hmi, receipt, work, working_copy, local, digest in plans:
             record = {"hmi_sha256": _sha(hmi), "nxwright_commit": NXWRIGHT_COMMIT,
                       "import_format": 1}
             receipt.write_text(json.dumps(record, sort_keys=True) + "\n", encoding="utf-8")
@@ -884,14 +884,12 @@ def _auto_record_verified_pair() -> None:
 
 
 def _binary_manifest_current() -> bool:
-    """A validated unchanged release needs no new manifest timestamp.
-
-    Do not copy host-dependent recompilations (Windows Arial/Linux DejaVu)
-    into a release when neither the HMI nor its nxwright sources changed.
-    """
+    """Check the OTA catalogue against the canonical TFTs."""
+    from nextion_tft_selection import release_sources
     binary = ROOT / "binary"
     manifest = binary / "manifest.json"
     try:
+        active = release_sources(ROOT, VERSION)
         payload = json.loads(manifest.read_text(encoding="utf-8"))
         entries = [item for item in payload["artifacts"]["nextion"]
                    if item.get("version") == VERSION]
@@ -910,6 +908,8 @@ def _binary_manifest_current() -> bool:
                     or path.stat().st_size < 4096
                     or item.get("size") != path.stat().st_size
                     or item.get("sha256") != _sha(path)):
+                return False
+            if model in active and _sha(path) != _sha(active[model]):
                 return False
         return True
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
@@ -1018,16 +1018,16 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=("compile", "manifest", "sync", "force"))
     args = parser.parse_args()
+    # Remove obsolete preview copies for every Nextion target.
+    cleanup_legacy_previews()
     # Official Editor HMI is the sole source of truth. No renderer may
     # overwrite an extracted native picture during normal compilation.
     if args.mode in ("sync", "compile", "force"):
         import hmi_reference
         hmi_reference.compile_from_hmi(force=args.mode == "force")
         return
-    execute(sys.executable, str(ROOT / "nextion/scripts/check_editor_sync.py"))
-    # Also clean old preview copies in manifest-only mode: no legacy PNG
-    # should remain in binary/ after either PlatformIO Nextion target.
-    cleanup_legacy_previews()
+    # Manifest-only exports existing TFTs; source synchronization is irrelevant.
+    # The export helper retains its own TFT and manifest integrity checks.
     (ROOT / ".pio").mkdir(exist_ok=True)
     # Manifest-only refreshes the real HTTP catalogue from checked-in TFTs.
     # It cannot dirty Git because binary/manifest.json is untracked.

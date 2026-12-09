@@ -1,0 +1,596 @@
+{
+  "model": "NX8048P050_011",
+  "page": "pageCfgMenu",
+  "cases": [
+    {
+      "name": "single-page",
+      "steps": [
+        {
+          "send": "nPage.val=1"
+        },
+        {
+          "send": "nPages.val=1"
+        },
+        {
+          "send": "click mDrawScroll,0"
+        },
+        {
+          "send": "tsw bPrev,0"
+        },
+        {
+          "send": "tsw bNext,0"
+        },
+        {
+          "send": "tL0.txt=\"Réglage 1\""
+        },
+        {
+          "send": "tV0.txt=\"Valeur 1\""
+        },
+        {
+          "send": "vis tL0,1"
+        },
+        {
+          "send": "vis tV0,1"
+        },
+        {
+          "send": "tL1.txt=\"Réglage 2\""
+        },
+        {
+          "send": "tV1.txt=\"Valeur 2\""
+        },
+        {
+          "send": "vis tL1,1"
+        },
+        {
+          "send": "vis tV1,1"
+        },
+        {
+          "send": "tL2.txt=\"Réglage 3\""
+        },
+        {
+          "send": "tV2.txt=\"Valeur 3\""
+        },
+        {
+          "send": "vis tL2,1"
+        },
+        {
+          "send": "vis tV2,1"
+        },
+        {
+          "send": "tL3.txt=\"Réglage 4\""
+        },
+        {
+          "send": "tV3.txt=\"Valeur 4\""
+        },
+        {
+          "send": "vis tL3,1"
+        },
+        {
+          "send": "vis tV3,1"
+        },
+        {
+          "send": "tL4.txt=\"Réglage 5\""
+        },
+        {
+          "send": "tV4.txt=\"Valeur 5\""
+        },
+        {
+          "send": "vis tL4,1"
+        },
+        {
+          "send": "vis tV4,1"
+        },
+        {
+          "send": "tL5.txt=\"Réglage 6\""
+        },
+        {
+          "send": "tV5.txt=\"Valeur 6\""
+        },
+        {
+          "send": "vis tL5,1"
+        },
+        {
+          "send": "vis tV5,1"
+        }
+      ],
+      "values": {
+        "nPage.val": 1,
+        "nPages.val": 1
+      }
+    },
+    {
+      "name": "first-page",
+      "steps": [
+        {
+          "send": "nPage.val=1"
+        },
+        {
+          "send": "nPages.val=3"
+        },
+        {
+          "send": "click mDrawScroll,0"
+        },
+        {
+          "send": "tsw bPrev,0"
+        },
+        {
+          "send": "tsw bNext,1"
+        }
+      ],
+      "values": {
+        "nPage.val": 1,
+        "nPages.val": 3
+      },
+      "pixels": [
+        {
+          "against": "single-page",
+          "outside": [
+            [
+              782,
+              50,
+              16,
+              334
+            ],
+            "nPage",
+            "nPages",
+            "bPrev",
+            "bNext"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "next-request",
+      "steps": [
+        {
+          "touch": "bNext"
+        }
+      ],
+      "serial": [
+        "SIM SEND: 23 02 51 04"
+      ],
+      "values": {
+        "nPage.val": 1,
+        "nPages.val": 3
+      }
+    },
+    {
+      "name": "middle-page",
+      "steps": [
+        {
+          "send": "nPage.val=2"
+        },
+        {
+          "send": "nPages.val=3"
+        },
+        {
+          "send": "click mDrawScroll,0"
+        },
+        {
+          "send": "tsw bPrev,1"
+        },
+        {
+          "send": "tsw bNext,1"
+        }
+      ],
+      "values": {
+        "nPage.val": 2,
+        "nPages.val": 3
+      },
+      "pixels": [
+        {
+          "against": "first-page",
+          "outside": [
+            [
+              782,
+              50,
+              16,
+              334
+            ],
+            "nPage",
+            "nPages",
+            "bPrev",
+            "bNext"
+          ]
+        },
+        {
+          "against": "first-page",
+          "region": [
+            782,
+            50,
+            16,
+            334
+          ],
+          "changed": true
+        }
+      ]
+    },
+    {
+      "name": "last-page",
+      "steps": [
+        {
+          "send": "nPage.val=3"
+        },
+        {
+          "send": "nPages.val=3"
+        },
+        {
+          "send": "click mDrawScroll,0"
+        },
+        {
+          "send": "tsw bPrev,1"
+        },
+        {
+          "send": "tsw bNext,0"
+        }
+      ],
+      "values": {
+        "nPage.val": 3,
+        "nPages.val": 3
+      },
+      "pixels": [
+        {
+          "against": "middle-page",
+          "outside": [
+            [
+              782,
+              50,
+              16,
+              334
+            ],
+            "nPage",
+            "nPages",
+            "bPrev",
+            "bNext"
+          ]
+        },
+        {
+          "against": "middle-page",
+          "region": [
+            782,
+            50,
+            16,
+            334
+          ],
+          "changed": true
+        }
+      ]
+    },
+    {
+      "name": "prev-request",
+      "steps": [
+        {
+          "touch": "bPrev"
+        }
+      ],
+      "serial": [
+        "SIM SEND: 23 02 51 05"
+      ],
+      "values": {
+        "nPage.val": 3,
+        "nPages.val": 3
+      }
+    },
+    {
+      "name": "back-single",
+      "steps": [
+        {
+          "send": "nPage.val=1"
+        },
+        {
+          "send": "nPages.val=1"
+        },
+        {
+          "send": "click mDrawScroll,0"
+        },
+        {
+          "send": "tsw bPrev,0"
+        },
+        {
+          "send": "tsw bNext,0"
+        }
+      ],
+      "values": {
+        "nPage.val": 1,
+        "nPages.val": 1
+      },
+      "pixels": [
+        {
+          "against": "single-page",
+          "outside": [
+            [
+              782,
+              50,
+              16,
+              334
+            ],
+            "nPage",
+            "nPages",
+            "bPrev",
+            "bNext"
+          ]
+        },
+        {
+          "against": "single-page",
+          "region": [
+            782,
+            50,
+            16,
+            334
+          ],
+          "changed": false
+        }
+      ]
+    },
+    {
+      "name": "clamped-page",
+      "steps": [
+        {
+          "send": "nPage.val=255"
+        },
+        {
+          "send": "nPages.val=2"
+        },
+        {
+          "send": "click mDrawScroll,0"
+        },
+        {
+          "send": "tsw bPrev,1"
+        },
+        {
+          "send": "tsw bNext,0"
+        }
+      ],
+      "values": {
+        "nPage.val": 2,
+        "nPages.val": 2
+      }
+    },
+    {
+      "name": "zero-count",
+      "steps": [
+        {
+          "send": "nPage.val=0"
+        },
+        {
+          "send": "nPages.val=0"
+        },
+        {
+          "send": "click mDrawScroll,0"
+        },
+        {
+          "send": "tsw bPrev,0"
+        },
+        {
+          "send": "tsw bNext,0"
+        }
+      ],
+      "values": {
+        "nPage.val": 1,
+        "nPages.val": 1
+      }
+    },
+    {
+      "name": "pageHome-fevrier",
+      "start_page": "pageHome",
+      "expected_page": "pageHome",
+      "steps": [
+        {
+          "send": "globals.vaMonthText.txt=\"Février\""
+        },
+        {
+          "send": "globals.vaWaterTemp.txt=\"21.5°C\""
+        },
+        {
+          "send": "rtc0=2026"
+        },
+        {
+          "send": "rtc2=7"
+        },
+        {
+          "send": "click bDateTime,1"
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ],
+      "values": {
+        "globals.vaMonthText.txt": "Février",
+        "tDate.txt": "07 Février",
+        "globals.vaWaterTemp.txt": "21.5°C",
+        "tWaterTemp.txt": "21.5°C"
+      }
+    },
+    {
+      "name": "pageHome-aout",
+      "start_page": "pageHome",
+      "expected_page": "pageHome",
+      "steps": [
+        {
+          "send": "globals.vaMonthText.txt=\"Août\""
+        },
+        {
+          "send": "globals.vaWaterTemp.txt=\"21.5°C\""
+        },
+        {
+          "send": "rtc0=2026"
+        },
+        {
+          "send": "rtc2=7"
+        },
+        {
+          "send": "click bDateTime,1"
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ],
+      "values": {
+        "globals.vaMonthText.txt": "Août",
+        "tDate.txt": "07 Août",
+        "globals.vaWaterTemp.txt": "21.5°C",
+        "tWaterTemp.txt": "21.5°C"
+      }
+    },
+    {
+      "name": "pageHome-decembre",
+      "start_page": "pageHome",
+      "expected_page": "pageHome",
+      "steps": [
+        {
+          "send": "globals.vaMonthText.txt=\"Décembre\""
+        },
+        {
+          "send": "globals.vaWaterTemp.txt=\"21.5°C\""
+        },
+        {
+          "send": "rtc0=2026"
+        },
+        {
+          "send": "rtc2=7"
+        },
+        {
+          "send": "click bDateTime,1"
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ],
+      "values": {
+        "globals.vaMonthText.txt": "Décembre",
+        "tDate.txt": "07 Décembre",
+        "globals.vaWaterTemp.txt": "21.5°C",
+        "tWaterTemp.txt": "21.5°C"
+      }
+    },
+    {
+      "name": "pageHomeAnim-fevrier",
+      "start_page": "pageHomeAnim",
+      "expected_page": "pageHomeAnim",
+      "steps": [
+        {
+          "send": "globals.vaMonthText.txt=\"Février\""
+        },
+        {
+          "send": "globals.vaWaterTemp.txt=\"21.5°C\""
+        },
+        {
+          "send": "rtc0=2026"
+        },
+        {
+          "send": "rtc2=7"
+        },
+        {
+          "send": "click bDateTime,1"
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ],
+      "values": {
+        "globals.vaMonthText.txt": "Février",
+        "tDate.txt": "07 Février 2026",
+        "globals.vaWaterTemp.txt": "21.5°C",
+        "tWaterTemp.txt": "21.5°C"
+      }
+    },
+    {
+      "name": "pageHomeAnim-aout",
+      "start_page": "pageHomeAnim",
+      "expected_page": "pageHomeAnim",
+      "steps": [
+        {
+          "send": "globals.vaMonthText.txt=\"Août\""
+        },
+        {
+          "send": "globals.vaWaterTemp.txt=\"21.5°C\""
+        },
+        {
+          "send": "rtc0=2026"
+        },
+        {
+          "send": "rtc2=7"
+        },
+        {
+          "send": "click bDateTime,1"
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ],
+      "values": {
+        "globals.vaMonthText.txt": "Août",
+        "tDate.txt": "07 Août 2026",
+        "globals.vaWaterTemp.txt": "21.5°C",
+        "tWaterTemp.txt": "21.5°C"
+      }
+    },
+    {
+      "name": "pageHomeAnim-decembre",
+      "start_page": "pageHomeAnim",
+      "expected_page": "pageHomeAnim",
+      "steps": [
+        {
+          "send": "globals.vaMonthText.txt=\"Décembre\""
+        },
+        {
+          "send": "globals.vaWaterTemp.txt=\"21.5°C\""
+        },
+        {
+          "send": "rtc0=2026"
+        },
+        {
+          "send": "rtc2=7"
+        },
+        {
+          "send": "click bDateTime,1"
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ],
+      "values": {
+        "globals.vaMonthText.txt": "Décembre",
+        "tDate.txt": "07 Décembre 2026",
+        "globals.vaWaterTemp.txt": "21.5°C",
+        "tWaterTemp.txt": "21.5°C"
+      }
+    },
+    {
+      "name": "keyboard-utf8",
+      "start_page": "pageKeyBoard",
+      "expected_page": "pageKeyBoard",
+      "steps": [],
+      "values": {
+        "Enter.txt": "©",
+        "Del.txt": "¹",
+        "Back.txt": "®",
+        "Shift.txt": "ª",
+        "Left.txt": "«",
+        "Right.txt": "»"
+      }
+    },
+    {
+      "name": "keypad-utf8",
+      "start_page": "pageKeyPad",
+      "expected_page": "pageKeyPad",
+      "steps": [],
+      "values": {
+        "b12.txt": "¹",
+        "b14.txt": "©",
+        "bplus.txt": "¥",
+        "bminus.txt": "¦",
+        "b0.txt": "®"
+      }
+    },
+    {
+      "name": "globals-capability",
+      "start_page": "globals",
+      "expected_page": "globals",
+      "steps": [],
+      "values": {
+        "vaHmiFeatures.val": 3
+      }
+    }
+  ]
+}

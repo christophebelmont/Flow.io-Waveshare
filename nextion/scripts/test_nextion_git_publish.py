@@ -24,6 +24,36 @@ def git(root: Path, *args: str) -> str:
 
 
 class GitHubPublicationTests(unittest.TestCase):
+    def test_derived_files_follow_canonical_master(self):
+        for model in tracking.MODELS:
+            master = tracking.hmi_path(self.root, model)
+            derived = master.with_suffix("")
+            self.assertEqual(tracking.source_path(self.root, model), derived / "source")
+            self.assertEqual(tracking.receipt_path(self.root, model), derived / "editor-sync.json")
+            self.assertEqual(pub.update_replace_dirs(self.root, {"model": model, "page": "pageHomeAnim"}),
+                             [(derived / "source").relative_to(self.root).as_posix(),
+                              (derived / "validation/pageHomeAnim").relative_to(self.root).as_posix()])
+
+    def test_native_candidate_transport_exact_plan(self):
+        from hmi_build_cache import inventory
+        package = self.base / "package"
+        target = package / "nextion/releases/7.0.0/native.HMI"
+        target.parent.mkdir(parents=True)
+        target.write_bytes(b"native candidate fixture")
+        base = git(self.root, "rev-parse", "HEAD")
+        files = inventory(package, [target])
+        blobs, transfer = pub.differential_transfer(self.root, package, files, base)
+        plan = dict(base_commit=base, files=files, git_blobs=blobs, transfer=transfer)
+        (package.parent / (package.name + ".publication-plan.json")).write_text(json.dumps(plan))
+        with mock.patch.object(pub, "_github_origin", return_value=True), \
+             mock.patch.object(pub, "verified_publication_plan", return_value=plan), \
+             mock.patch.object(pub, "_is_ci", return_value=False):
+            result = pub.publish_update(self.root, self.base / "stage", package, "dev")
+        self.assertEqual(result["status"], "UPDATE_PUBLICATION_CONFIRMED")
+        self.assertEqual(git(self.root, "show", result["commit"] + ":nextion/releases/7.0.0/native.HMI"),
+                         "native candidate fixture")
+        self.assertEqual(git(self.root, "rev-parse", "HEAD"), base)
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.base = Path(self.temp.name)
@@ -134,7 +164,6 @@ class GitHubPublicationTests(unittest.TestCase):
         self._change_checked_files()
         paths = pub._artifact_paths("7.0.0")
         git(self.root, "add", "-A", "--", *[x for x in paths if not x.startswith("binary/")])
-        git(self.root, "add", "-f", "-A", "--", *[x for x in paths if x.startswith("binary/")])
         git(self.root, "commit", "-m", "local HMI work")
         head = git(self.root, "rev-parse", "HEAD")
         remote = git(self.root, "rev-parse", "origin/dev")
@@ -363,7 +392,8 @@ class GitHubPublicationTests(unittest.TestCase):
         self.assertNotIn("src/firmware.cpp", files)
         self.assertNotIn("binary/manifest.json", files)
         for model in pub.MODELS:
-            self.assertIn(f"binary/FlowIO_Nextion_{model}-7.0.0.tft", files)
+            self.assertIn(f"nextion/releases/7.0.0/FlowIO_Nextion_{model}-7.0.0.tft", files)
+            self.assertNotIn(f"binary/FlowIO_Nextion_{model}-7.0.0.tft", files)
         self.assertEqual(git(self.root, "rev-parse", "origin/dev"),
                          git(self.root, "rev-parse", "HEAD"))
         self.assertEqual(git(self.root, "diff", "--cached", "--name-only"),
@@ -382,7 +412,6 @@ class GitHubPublicationTests(unittest.TestCase):
         self._change_checked_files()
         paths = pub._artifact_paths("7.0.0")
         git(self.root, "add", "-A", "--", *[x for x in paths if not x.startswith("binary/")])
-        git(self.root, "add", "-f", "-A", "--", *[x for x in paths if x.startswith("binary/")])
         git(self.root, "commit", "-m", "manual approved HMI update")
         expected_head = git(self.root, "rev-parse", "HEAD")
         pub.publish(self.root)
@@ -525,6 +554,35 @@ class MacOSPathSimulationTests(GitHubPublicationTests):
         "Users/steph/Library/Application Support/"
         "Études Nextion/Flow.io-Waveshare"
     )
+
+    def test_differential_package_and_remote_confirmation(self):
+        from hmi_build_cache import inventory
+        package = self.base / "package"
+        package.mkdir()
+        (package / "src").mkdir()
+        original = self.root / "src/firmware.cpp"
+        (package / "src/firmware.cpp").write_bytes(original.read_bytes())
+        (package / "archive.cpp").write_bytes(original.read_bytes())
+        (package / "new.txt").write_text("new unique blob")
+        (package / "copy.txt").write_text("new unique blob")
+        base = git(self.root, "rev-parse", "HEAD")
+        files = inventory(package, sorted(p for p in package.rglob("*") if p.is_file()))
+        blobs, transfer = pub.differential_transfer(self.root, package, files, base)
+        self.assertEqual(len(transfer["upload_blobs"]), 1)
+        self.assertEqual(len(transfer["reused_blobs"]), 1)
+        self.assertEqual(transfer["unchanged_paths"], ["src/firmware.cpp"])
+        self.assertEqual(transfer["upload_bytes"], len("new unique blob"))
+        plan = dict(base_commit=base, files=files, git_blobs=blobs, transfer=transfer)
+        (self.base / "package.publication-plan.json").write_text(json.dumps(plan))
+        for name in transfer["tree_changes"]:
+            (self.root / name).write_bytes((package / name).read_bytes())
+        git(self.root, "add", "-A")
+        git(self.root, "commit", "-m", "publish exact package")
+        commit = git(self.root, "rev-parse", "HEAD")
+        git(self.root, "push", "origin", "dev")
+        self.assertEqual(pub.confirm_update_publication(self.root, package, "dev", commit)["commit"], commit)
+        with self.assertRaises(pub.PublicationError):
+            pub.confirm_update_publication(self.root, package, "dev", base)
 
     def test_macos_runner_ci_never_publishes(self):
         self._change_checked_files()

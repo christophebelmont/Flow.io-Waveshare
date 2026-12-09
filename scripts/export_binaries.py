@@ -17,6 +17,11 @@ from version_utils import normalize_config_string
 
 Import("env")
 
+# Export uses the canonical versioned release only. The PlatformIO env exists ONLY after Import("env") in SCons.
+# SCons extra_scripts execute without __file__, so use $PROJECT_DIR.
+sys.path.insert(0, str(Path(env.subst("$PROJECT_DIR")) / "nextion" / "scripts"))
+from nextion_tft_selection import release_sources
+
 
 _ARTIFACT_RE = re.compile(
     r"^(?P<software>[A-Za-z0-9][A-Za-z0-9._-]*)-(?P<version>[0-9][0-9A-Za-z._-]*)\.(?P<ext>bin|tft)$"
@@ -559,7 +564,7 @@ def _copy_if_exists(src_path, dst_name, *, manifest_destination=None):
     # The caller generates the catalogue after the complete OTA package is ready.
 
 
-def _export_nextion_release(*, manifest_destination=None):
+def _export_nextion_release(*, manifest_destination=None, verify_manifest=True):
     """Export all model-specific 7.0.0 TFTs from the shared DEV release.
 
     DEV is a test branch, so the 5-inch TFT is exported while Christophe's
@@ -583,27 +588,20 @@ def _export_nextion_release(*, manifest_destination=None):
         got = {_parse_nextion_filename(p.name)["display_compatibility"]: p.name for p in tft_files}
         if got != expected or len(tft_files) != 3:
             raise RuntimeError(f"release Nextion 7.0.0 incomplete: {got}; expected: {expected}")
-        # A filename alone cannot prove that the correct hardware was built.
-        device_ids = {
-            "NX8048P050_011": bytes.fromhex("883d9555"),
-            "NX8048P070_011": bytes.fromhex("a7ba27da"),
-        }
-        for model, device_id in device_ids.items():
-            src = release_dir / expected[model]
-            with src.open("rb") as stream:
-                header = stream.read(0x32)
-            if (len(header) < 0x32
-                    or struct.unpack_from("<HH", header, 0x0c) != (800, 480)
-                    or header[0x2e:0x32] != device_id):
-                raise RuntimeError(f"Nextion 7.0.0 TFT incompatible with {model}")
-            if not 4096 <= src.stat().st_size <= 6 * 1024 * 1024:
-                raise RuntimeError(f"Nextion 7.0.0 TFT invalid/too large: {src.name}")
+        release_sources(_project_dir(), version, verify_manifest=verify_manifest)
 
-    for src in tft_files:
+    selected_files = tft_files
+    # Rehydrate historical OTA releases on a clean clone too. All canonical
+    # files remain versioned outside the generated binary/ directory.
+    sources = [(src, version) for src in selected_files]
+    for folder in sorted(release_dir.parent.iterdir()):
+        if folder != release_dir and folder.is_dir():
+            sources.extend((src, folder.name) for src in sorted(folder.glob("*.tft")))
+    for src, expected_version in sources:
         parsed = _parse_nextion_filename(src.name)
-        if parsed["version"] != version:
+        if parsed["version"] != expected_version:
             raise RuntimeError(
-                f"version TFT incohérente pour '{src.name}': {parsed['version']} != {version}"
+                f"version TFT incohérente pour '{src.name}': {parsed['version']} != {expected_version}"
             )
         dst = _binary_dir() / src.name
         # Writing to a temp file prevents a manifest from pointing to a
@@ -631,6 +629,7 @@ def _ensure_missing_nextion_tfts():
     """
     version = _resolve_define_version("TFT_FIRMW")
     release = _project_dir() / "nextion" / "releases" / version
+    release_sources(_project_dir(), version)
     binary = _binary_dir()
     required_models = ("NX4832K035_011", "NX8048P050_011", "NX8048P070_011")
     missing = []
@@ -699,3 +698,8 @@ if env.subst("$PIOENV") == _WAVESHARE_ENV:
     env.Depends("$BUILD_DIR/${PROGNAME}.bin", release_filesystem)
 
 env.AddPostAction("$BUILD_DIR/spiffs.bin", _export_spiffs_bin)
+
+# Reconcile the small OTA catalogue at construction time too: cached SCons
+# builds must not leave stale TFTs after a Git pull or branch switch.
+if env.subst("$PIOENV") == _WAVESHARE_ENV:
+    _export_nextion_release()

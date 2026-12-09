@@ -8,7 +8,6 @@ on:
       - ci/nextion-cross-platform-*
     paths:
       - 'nextion/scripts/**'
-      - 'nextion/tests/**'
       - 'nextion/releases/**'
       - 'scripts/verify_nextion_os_parity.py'
       - 'scripts/tests/test_nextion_os_parity.py'
@@ -18,12 +17,12 @@ on:
   pull_request:
     paths:
       - 'nextion/scripts/**'
-      - 'nextion/tests/**'
       - 'nextion/releases/**'
       - 'scripts/verify_nextion_os_parity.py'
       - 'scripts/export_binaries.py'
       - 'scripts/tests/test_manifest_stability.py'
       - '.github/workflows/nextion-font-cross-platform.yml'
+  # Manual validation is supported in addition to push-triggered CI.
   workflow_dispatch:
 
 permissions:
@@ -35,7 +34,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os == 'macos-latest' && 'macos-15-intel' || matrix.os }}
     timeout-minutes: 65
     steps:
       - uses: actions/checkout@v6
@@ -51,7 +50,7 @@ jobs:
       - name: Regression of cross-OS HMI/TFT and PNG comparison
         run: python scripts/tests/test_nextion_os_parity.py
       - name: Compile nxwright HMI/TFT for all three models and compare real previews
-        run: pio run -e nextion
+        run: pio run -e nextion -t force
       - name: Validate HMI authority and publication policy
         run: python nextion/scripts/test_hmi_reference_policy.py
       - name: Validate manifest stability
@@ -62,7 +61,7 @@ jobs:
       - name: Inspect produced HMI/TFT and collect nxwright PNG previews
         run: python scripts/verify_nextion_os_parity.py collect --os ${{ matrix.os }} --output .pio/nextion-os-parity
       - name: Upload built artifacts metadata and real screenshots
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: nextion-os-${{ matrix.os }}
           path: .pio/nextion-os-parity/
@@ -81,7 +80,7 @@ jobs:
       - name: Install same Pillow used in nxwright builds
         run: python -m pip install -r nextion/scripts/requirements-render.txt
       - name: Download all three OS results
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v6
         with:
           pattern: nextion-os-*
           path: .pio/nextion-os-parity
@@ -90,7 +89,7 @@ jobs:
         run: python scripts/verify_nextion_os_parity.py compare --input .pio/nextion-os-parity --os ubuntu-latest windows-latest macos-latest
       - name: Preserve visual differences and validation report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: nextion-cross-os-parity-report
           path: |

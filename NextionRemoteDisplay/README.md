@@ -26,12 +26,12 @@ les fonctions qui ne servent pas à l'afficheur.
 
 ## Compilation et téléversement
 
-PlatformIO sélectionne `FlowConnectDisplay` par défaut :
+Depuis la racine du dépôt intégré, sélectionner explicitement l'environnement `NextionRemoteDisplay` :
 
 ```sh
-pio run
-pio run -t upload
-pio device monitor
+pio run -e NextionRemoteDisplay
+pio run -e NextionRemoteDisplay -t upload
+pio device monitor -b 115200
 ```
 
 La cible est définie dans `platformio.ini` avec `board = esp32doit-devkit-v1`.
@@ -44,10 +44,11 @@ Le terminal série est configuré à `115200` bauds.
    enregistré n'est disponible.
 3. Raccorder le Nextion en UART à `115200` bauds : TX Nextion vers GPIO16/RX
    ESP32, RX Nextion depuis GPIO17/TX ESP32, avec une masse commune.
-4. Mettre le contrôleur Flow.io/Waveshare sur le même réseau. Le client distant
+4. Choisir `hmi/nextion/transport=remote` côté Flow.io et redémarrer le S3.
+   Mettre les deux appareils sur le même réseau. Le client distant
    diffuse `Hello`, puis établit le lien avec le contrôleur sur UDP/42110.
 5. Laisser le token UDP vide des deux côtés pour l'appairage par défaut. Si un
-   token est activé côté Flow.io, Remote Display doit recevoir le même
+   token est activé dans `hmi/nextion/token` côté Flow.io, Remote Display doit recevoir le même
    token dans `fcd/udp/token` via sa configuration persistante.
 
 Le portail captif configure le Wi-Fi et permet les mises à jour ESP32 et
@@ -65,8 +66,9 @@ jour OTA depuis la page web.
 
 ## Contrat UDP
 
-Le format des paquets et leurs contrôles sont définis dans
-`src/Core/Hmi/HmiUdpProtocol.h`. Le client distant gère découverte, `Welcome`,
+Le format, les contrôles et le transport fiable sont définis dans
+[`shared/hmi/`](../shared/hmi/README.md) ; `src/Core/Hmi/HmiUdpProtocol.h`
+est un adaptateur. Le client distant gère découverte, `Welcome`,
 keepalive, ACK/retransmission, rendu de l'écran d'accueil et du menu de
 configuration, événements tactiles et synchronisation RTC. Les messages sont
 binaires compacts et ne transportent pas de JSON.
@@ -74,6 +76,13 @@ binaires compacts et ne transportent pas de JSON.
 La documentation d'intégration du firmware Flow.io est disponible dans
 `docs/remote-display-udp.md`.
 
+## Mise à jour TFT
+
+Le moteur commun transfère le TFT à 460 800 bauds et restaure 115 200 bauds ;
+la commande de secours à 9 600 bauds ne change pas le débit de transfert.
+Depuis Flow.io, le RemoteDisplay appairé télécharge directement le TFT
+HTTP en deux passes et confirme les ACK UART. Voir [OTA et validation physique](../docs/integration/nextion-ota.md).
+
 ## Synchronisation avec Flow.io-Waveshare
 
-La navigation ConfigStore et ses chemins virtuels sont définis **uniquement dans Flow.io**. Ce firmware distant reçoit les vues HMI par UDP et renvoie les actions de l'écran Nextion ; il n'embarque pas de copie des alias. Après toute évolution Nextion sur Flow.io, vérifier si le pilote UART du Remote Display doit aussi être mis à jour. Voir [le contrat de compatibilité Nextion UART/UDP](docs/remote-display-udp.md) et exécuter `python scripts/tests/test_nextion_udp_menu_compat.py` suivi de `pio run -e FlowConnectDisplay`.
+La navigation ConfigStore et ses chemins virtuels sont définis **uniquement dans Flow.io**. Ce firmware distant reçoit les vues HMI par UDP et renvoie les actions de l'écran Nextion ; il n'embarque pas de copie des alias. Après toute évolution du pilote partagé, vérifier les deux cibles et le [contrat UART/UDP](docs/remote-display-udp.md). Depuis la racine, exécuter `python NextionRemoteDisplay/scripts/tests/test_nextion_udp_menu_compat.py` puis compiler séquentiellement `pio run -e Flowio-waveshare-esp32-s3` et `pio run -e NextionRemoteDisplay`.

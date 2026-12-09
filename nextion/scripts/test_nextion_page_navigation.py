@@ -10,7 +10,7 @@ import re
 import tomllib
 
 ROOT = Path(__file__).resolve().parents[2]
-SRC = ROOT / "nextion/tests/NX4832K035_011/7.0.0/source"
+SRC = ROOT / "nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0/source"
 app = tomllib.loads((SRC / "app.toml").read_text(encoding="utf-8"))
 pages = app["pages"]
 assert len(pages) == 8, "review page inventory before asset cleanup"

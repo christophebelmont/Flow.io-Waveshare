@@ -6,19 +6,6 @@ namespace {
 
 static constexpr size_t kCrcOffset = offsetof(HmiUdpHeader, crc);
 
-static void copyText_(char* out, size_t outLen, const char* in)
-{
-    if (!out || outLen == 0) return;
-    out[0] = '\0';
-    if (!in) return;
-    size_t i = 0;
-    while (i + 1 < outLen && in[i] != '\0') {
-        out[i] = in[i];
-        ++i;
-    }
-    out[i] = '\0';
-}
-
 static uint16_t packetCrc_(const HmiUdpHeader& header, const uint8_t* payload)
 {
     uint16_t crc = hmiUdpCrc16(reinterpret_cast<const uint8_t*>(&header), kCrcOffset);
@@ -116,7 +103,7 @@ void hmiUdpEventToPayload(const HmiEvent& event, HmiUdpEventPayload& out)
     out.value = event.value;
     out.direction = event.direction;
     out.sliderValue = event.sliderValue;
-    copyText_(out.text, sizeof(out.text), event.text);
+    hmiUdpCopyText(out.text, sizeof(out.text), event.text);
 }
 
 void hmiUdpPayloadToEvent(const HmiUdpEventPayload& payload, HmiEvent& out)
@@ -130,7 +117,7 @@ void hmiUdpPayloadToEvent(const HmiUdpEventPayload& payload, HmiEvent& out)
     out.value = payload.value;
     out.direction = payload.direction;
     out.sliderValue = payload.sliderValue;
-    copyText_(out.text, sizeof(out.text), payload.text);
+    hmiUdpCopyText(out.text, sizeof(out.text), payload.text);
 }
 
 void hmiUdpRtcToPayload(const HmiRtcDateTime& rtc, HmiUdpRtcPayload& out)
@@ -152,3 +139,98 @@ void hmiUdpPayloadToRtc(const HmiUdpRtcPayload& payload, HmiRtcDateTime& out)
     out.minute = payload.minute;
     out.second = payload.second;
 }
+
+void hmiUdpCopyText(char* out, size_t outLen, const char* in)
+{
+    if (!out || outLen == 0) return;
+    out[0] = '\0';
+    if (!in) return;
+    size_t i = 0;
+    while (i + 1 < outLen && in[i] != '\0') {
+        out[i] = in[i];
+        ++i;
+    }
+    out[i] = '\0';
+}
+
+
+bool hmiUdpValidInbound(const HmiUdpHeader& header, HmiUdpReceiver receiver)
+{
+    const auto type = static_cast<HmiUdpMsgType>(header.type);
+    // Accept legacy Ack with no flag, but never interpret a data message as Ack.
+    if ((header.flags & HMI_UDP_FLAG_IS_ACK) && type != HmiUdpMsgType::Ack) return false;
+    const bool server = receiver == HmiUdpReceiver::Server;
+    switch (type) {
+        case HmiUdpMsgType::Hello: return server && header.len == sizeof(HmiUdpHelloPayload);
+        case HmiUdpMsgType::Welcome: return !server && header.len == sizeof(HmiUdpWelcomePayload);
+        case HmiUdpMsgType::DisplayIdentity: return server && header.len == sizeof(HmiUdpDisplayIdentityPayload);
+        case HmiUdpMsgType::FirmwareInfo: return server && header.len == sizeof(HmiUdpFirmwareInfoPayload);
+        case HmiUdpMsgType::HmiEvent: return server && header.len == sizeof(HmiUdpEventPayload);
+        case HmiUdpMsgType::RtcReadResponse: return server && header.len == sizeof(HmiUdpRtcPayload);
+        case HmiUdpMsgType::Ping: return server && header.len == 0U;
+        case HmiUdpMsgType::Pong:
+        case HmiUdpMsgType::Ack:
+        case HmiUdpMsgType::FullRefresh: return header.len == 0U;
+        case HmiUdpMsgType::RtcReadRequest: return !server && header.len == 0U;
+        case HmiUdpMsgType::RtcWrite: return !server && header.len == sizeof(HmiUdpRtcPayload);
+        case HmiUdpMsgType::HomeText: return !server && header.len == sizeof(HmiUdpHomeTextPayload);
+        case HmiUdpMsgType::HomeGauge: return !server && header.len == sizeof(HmiUdpHomeGaugePayload);
+        case HmiUdpMsgType::HomeV2Needles: return !server && header.len == sizeof(HmiUdpHomeV2NeedlesPayload);
+        case HmiUdpMsgType::HomeStateBits: return !server && header.len == sizeof(HmiUdpStateBitsPayload);
+        case HmiUdpMsgType::HomeAlarmBits: return !server && header.len == sizeof(HmiUdpAlarmBitsPayload);
+        case HmiUdpMsgType::SleepTimeout: return !server && header.len == sizeof(HmiUdpSleepTimeoutPayload);
+        case HmiUdpMsgType::ConfigStart: return !server && header.len == sizeof(HmiUdpConfigStartPayload);
+        case HmiUdpMsgType::ConfigRow: return !server && header.len == sizeof(HmiUdpConfigRowPayload);
+        case HmiUdpMsgType::ConfigEnd: return !server && header.len == sizeof(HmiUdpConfigEndPayload);
+        case HmiUdpMsgType::ConfigViewSnapshot: return !server && header.len == sizeof(HmiUdpConfigViewSnapshotPayload);
+        default: return false;
+    }
+}
+
+const char* hmiUdpMessageName(HmiUdpMsgType type)
+{
+    switch (type) {
+        case HmiUdpMsgType::Hello: return "Hello";
+        case HmiUdpMsgType::DisplayIdentity: return "DisplayIdentity";
+        case HmiUdpMsgType::FirmwareInfo: return "FirmwareInfo";
+        case HmiUdpMsgType::Welcome: return "Welcome";
+        case HmiUdpMsgType::Ping: return "Ping";
+        case HmiUdpMsgType::Pong: return "Pong";
+        case HmiUdpMsgType::Ack: return "Ack";
+        case HmiUdpMsgType::HomeText: return "HomeText";
+        case HmiUdpMsgType::HomeGauge: return "HomeGauge";
+        case HmiUdpMsgType::HomeStateBits: return "HomeStateBits";
+        case HmiUdpMsgType::SleepTimeout: return "SleepTimeout";
+        case HmiUdpMsgType::HomeAlarmBits: return "HomeAlarmBits";
+        case HmiUdpMsgType::FullRefresh: return "FullRefresh";
+        case HmiUdpMsgType::HomeV2Needles: return "HomeV2Needles";
+        case HmiUdpMsgType::HmiEvent: return "HmiEvent";
+        case HmiUdpMsgType::ConfigStart: return "ConfigStart";
+        case HmiUdpMsgType::ConfigRow: return "ConfigRow";
+        case HmiUdpMsgType::ConfigEnd: return "ConfigEnd";
+        case HmiUdpMsgType::ConfigValues: return "ConfigValues";
+        case HmiUdpMsgType::ConfigViewSnapshot: return "ConfigViewSnapshot";
+        case HmiUdpMsgType::RtcReadRequest: return "RtcReadRequest";
+        case HmiUdpMsgType::RtcReadResponse: return "RtcReadResponse";
+        case HmiUdpMsgType::RtcWrite: return "RtcWrite";
+        case HmiUdpMsgType::Error: return "Error";
+        default: return "?";
+    }
+}
+
+bool hmiUdpIsMenuEvent(HmiEventType type)
+{
+    return type == HmiEventType::Back ||
+           type == HmiEventType::Validate ||
+           type == HmiEventType::NextPage ||
+           type == HmiEventType::PrevPage ||
+           type == HmiEventType::RowActivate ||
+           type == HmiEventType::RowToggle ||
+           type == HmiEventType::RowCycle ||
+           type == HmiEventType::RowSetText ||
+           type == HmiEventType::RowSetSlider ||
+           type == HmiEventType::RowEdit ||
+           type == HmiEventType::ConfigEnter ||
+           type == HmiEventType::ConfigExit;
+}
+

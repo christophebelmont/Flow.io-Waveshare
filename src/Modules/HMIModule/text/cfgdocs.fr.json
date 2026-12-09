@@ -15,6 +15,12 @@
       "label_t": "cfgdocs.hmi.leds.waveshare_enabled.label",
       "help_t": "cfgdocs.hmi.leds.waveshare_enabled.help"
     },
+    "hmi/nextion/sleep_timeout": {
+      "type": "UInt16",
+      "label_t": "cfgdocs.hmi.nextion.sleep_timeout.label",
+      "help_t": "cfgdocs.hmi.nextion.sleep_timeout.help",
+      "unit": "s"
+    },
     "hmi/nextion/motion_io_id": {
       "type": "UInt16",
       "label_t": "cfgdocs.hmi.nextion.motion_io_id.label",
@@ -34,7 +40,42 @@
     "hmi/nextion/transport": {
       "type": "CharArray",
       "label_t": "cfgdocs.hmi.nextion.transport.label",
-      "help_t": "cfgdocs.hmi.nextion.transport.help"
+      "help_t": "cfgdocs.hmi.nextion.transport.help",
+      "enum_set": "nextion_transport"
+    },
+    "hmi/nextion/home_skin": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.hmi.nextion.home_skin.label",
+      "help_t": "cfgdocs.hmi.nextion.home_skin.help",
+      "enum_set": "nextion_home_skin"
+    }
+  },
+  "meta": {
+    "enum_sets": {
+      "nextion_home_skin": [
+        {
+          "value": "origin",
+          "label": "Origin"
+        },
+        {
+          "value": "anim",
+          "label": "Anim"
+        }
+      ],
+      "nextion_transport": [
+        {
+          "value": "local",
+          "label": "local (UART)"
+        },
+        {
+          "value": "remote",
+          "label": "remote (UDP)"
+        },
+        {
+          "value": "none",
+          "label": "none"
+        }
+      ]
     }
   }
 }

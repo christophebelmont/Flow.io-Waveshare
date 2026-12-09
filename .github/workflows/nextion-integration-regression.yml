@@ -1,0 +1,71 @@
+name: Nextion integration — native runtime and host regressions
+on:
+  push:
+    branches:
+      - dev
+      - integration/nextion-skin-to-dev-20261207
+    paths:
+      - 'nextion/releases/**'
+      - 'nextion/scripts/test_nextion_anim_runtime.py'
+      - 'nextion/tests/**'
+      - 'nextion/scripts/hmi_reference_preview.py'
+      - 'nextion/scripts/test_nextion_filtration_navigation_runtime.py'
+      - 'scripts/tests/test_nextion_*.py'
+      - 'scripts/tests/test_remote_filtration_animation.py'
+      - 'scripts/tests/test_esp32_ota_nextion_overlay.py'
+      - 'scripts/tests/test_hmi_udp_configstore_recovery.py'
+      - 'src/Modules/Network/HmiUdpServerModule/**'
+      - 'scripts/tests/test_manifest_stability.py'
+      - 'scripts/export_binaries.py'
+      - 'test/host/nextion_page_events.cpp'
+      - 'test/host/nextion_config_presentation.cpp'
+      - 'test/host/nextion_presentation_uart.cpp'
+      - 'test/host/nextion_stubs/**'
+      - 'shared/hmi/**'
+      - 'src/Modules/HMIModule/**'
+      - 'NextionRemoteDisplay/src/**'
+      - '.github/workflows/nextion-integration-regression.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regressions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Check manifest, OTA, shared protocol and compatibility
+        run: |
+          python scripts/tests/test_manifest_stability.py
+          python scripts/tests/test_nextion_canonical_export.py
+          python scripts/tests/test_remote_filtration_animation.py
+          python scripts/tests/test_nextion_wifi_rssi.py
+          python scripts/tests/test_esp32_ota_nextion_overlay.py
+          python scripts/tests/test_nextion_remote_recovery_policy.py
+          python scripts/tests/test_hmi_udp_reconnect.py
+          python scripts/tests/test_hmi_udp_configstore_recovery.py
+          python scripts/tests/test_nextion_home_skin_shared.py
+          python nextion/scripts/test_nextion_pillow_compat.py
+      - name: Install firmware-pinned ArduinoJson test dependency
+        run: |
+          mkdir -p .pio/libdeps/Flowio-waveshare-esp32-s3
+          git clone --depth 1 --branch v6.21.5 https://github.com/bblanchon/ArduinoJson.git .pio/libdeps/Flowio-waveshare-esp32-s3/ArduinoJson
+      - name: Simulate production C++ UART parser, pagination and Home restoration
+        run: |
+          python scripts/tests/test_nextion_page_events.py
+          python scripts/tests/test_hmi_home_mode_details.py
+      - name: Install pinned Nextion runtime simulator
+        run: python -m pip install 'git+https://github.com/nixiewright/nxwright.git@e9443a409cc9deb866db7486854fa962d382accc'
+      - name: Validate native navigation and filtration on the 3.5 and shared 5/7 masters
+        run: python nextion/scripts/test_nextion_filtration_navigation_runtime.py
+      - name: Validate live Anim rendering and telemetry
+        run: |
+          python nextion/scripts/test_nextion_anim_runtime.py --source nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source --out .pio/integration-anim-runtime
+      - name: Validate native pagination and UTF-8 on the shared 5/7 master
+        run: |
+          python nextion/scripts/hmi_reference_preview.py runtime nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source .pio/integration-pagination-runtime --model NX8048P050_011 --page pageCfgMenu --scenario nextion/tests/pagination-utf8-800x480.json
+      - name: Verify canonical HMI and TFT sources remain unchanged
+        run: git diff --exit-code -- nextion/releases

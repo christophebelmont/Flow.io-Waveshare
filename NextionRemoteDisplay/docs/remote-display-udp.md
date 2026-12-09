@@ -7,16 +7,19 @@ WebSocket ni JSON côté `FlowIO`.
 
 ## Profils
 
-- `FlowIO` garde le `NextionDriver` local par défaut.
-- `FlowIO` peut utiliser le driver distant avec `hmi/nextion_udp/enabled=true`
-  ou le define `FLOW_HMI_REMOTE_UDP=1`.
+- `FlowIO` utilise `NextionDriver` en mode `local` (par défaut).
+- `hmi/nextion/transport=remote` sélectionne le driver distant au prochain
+  démarrage ; `none` désactive le transport. Aucun basculement automatique.
+  Voir [la sélection du transport](../../docs/hmi-nextion-boot-transport.md).
 - `FlowConnectDisplay` contient seulement Wi-Fi, logs série, config minimale,
   `NextionDriver` et `FlowConnectDisplayUdpClientModule`.
 
 ## Protocole
 
-Les paquets utilisent `HmiUdpHeader` dans
-`src/Core/Hmi/HmiUdpProtocol.h`:
+Le contrat canonique `HmiUdpHeader` est dans `shared/hmi/HmiWireTypes.h` ;
+`HmiUdpProtocol.h/.cpp` gère le format et le CRC, `HmiUdpTransport.h` et
+`HmiUdpTiming.h` les primitives et temporisations communes. Voir
+[les sources partagées](../../shared/hmi/README.md) :
 
 - magic `FH`, version `7`
 - port UDP `42110`
@@ -27,8 +30,8 @@ Messages principaux:
 
 - `Hello` en broadcast depuis `FlowConnectDisplay`
 - `Welcome` depuis `FlowIO`
-- `Ping` / `Pong` toutes les 2 secondes; le display déclare le lien perdu après
-  6 secondes sans paquet valide (trois périodes de heartbeat manquées)
+- `Ping` / `Pong` toutes les secondes, même écran en veille ; le bail expire
+  après 4 secondes sans paquet valide du pair accepté
 - `HomeText`, `HomeGauge`, `HomeStateBits`, `HomeAlarmBits`
 - Les écrans Nextion V1 et V2 utilisent le même transport `HomeGauge` pour les
   jauges pH/ORP. `HomeV2Needles` reste décodable pour compatibilité, mais
@@ -61,16 +64,22 @@ complet et `HMIModule` relance la validation de compatibilité.
 
 `HmiEvent` et `HomeStateBits` sont envoyés avec `ACK_REQUIRED`. `FlowIO`
 répond `Ack` aux événements; `FlowConnectDisplay` répond `Ack` au bitmap d'état. Les
-émetteurs réessaient après environ 150 ms. `FlowIO` ignore un doublon
+émetteurs réessaient avec un délai de 150, 300, 600, 1200 puis 2000 ms
+(plafond), sans limite de tentatives. `FlowIO` ignore un doublon
 d'événement déjà traité mais renvoie toujours l'ACK.
 
 ## Découverte et lien
 
-Au démarrage, `FlowConnectDisplay` diffuse `Hello` sur `255.255.255.255:42110`.
+Avant appairage, `FlowConnectDisplay` diffuse `Hello` toutes les 500 ms sur `255.255.255.255:42110`.
 `FlowIO` mémorise l'adresse source, répond `Welcome`, puis demande un
 rafraîchissement complet de l'écran via le chemin HMI existant.
 
-Si aucun paquet n'est vu pendant environ 9 secondes:
+Le sens et la longueur exacte des messages sont vérifiés avant toute
+actualisation du bail ou ACK. Une fois appairé, seul le pair IP accepté
+peut renouveler la session ; une nouvelle IP peut s'appairer après son
+expiration. Budgets RX : 4 datagrammes par tick côté S3, 8 côté distant.
+
+Après 4 secondes sans paquet valide du pair :
 
 - `FlowIO` marque le display offline.
 - `FlowConnectDisplay` affiche `Connexion Flow.io perdue` via le Nextion et reprend les
@@ -82,25 +91,31 @@ Voir le contrat d'intégration dans `docs/integration/nextion-esp-protocol.md`.
 
 ## Token
 
-Le token partagé optionnel côté `FlowIO` est configuré dans `hmi/nextion_udp/token`.
+Le token partagé optionnel côté `FlowIO` est configuré dans `hmi/nextion/token`.
 Côté `FlowConnectDisplay`, il est configuré dans `fcd/udp/token`. Il n'est
 jamais envoyé en clair: `FlowConnectDisplay` place seulement `tokenCrc` dans
 `Hello`. Si le token `FlowIO` est vide, tout Flow Connect Display est accepté;
 sinon le CRC doit correspondre.
 
 Le portail captif configure le Wi-Fi et permet les mises à jour des firmwares
-ESP32 et Nextion. Il n'expose pas encore le token `fcd/udp/token`; laisser le token vide côté FlowIO pour
-l'appairage standard, ou renseigner la valeur correspondante dans la
-configuration persistante de FlowConnectDisplay.
+ESP32 et Nextion. Le token `fcd/udp/token` est modifiable depuis le portail ;
+voir [la configuration du token](udp-pairing-token-web.md). Le CRC32 et le
+filtrage IP ne constituent pas une authentification cryptographique.
 
 Le portail AP permet aussi de téléverser un fichier `.tft` vers le Nextion.
 Le fichier est relayé directement depuis la connexion HTTP vers l'UART, sans
 stockage du TFT en flash ni allocation de sa taille en RAM. Le transfert suit
 le protocole Nextion v1.1 : blocs de 4096 octets et attente de l'ACK `0x05`
-après chaque bloc. L'ESP utilise 460800 bauds pendant le transfert puis restaure
-le débit normal de 115200 bauds. La page reste disponible en mode AP; si le
+après chaque bloc et le dernier bloc partiel. La session commune aux deux
+ESP32 utilise 460 800 bauds pendant le transfert, puis restaure 115 200 bauds
+et attend la trame de démarrage Nextion. Le secours à 9 600 bauds concerne
+la commande initiale uniquement. La page reste disponible en mode AP; si le
 transfert est interrompu après le démarrage du bootloader Nextion, un nouveau
 chargement ou un redémarrage physique de l'écran peut être nécessaire.
+
+Depuis la page Mises à jour de Flow.io, la mise à jour distante utilise
+plutôt le téléchargement HTTP direct en deux passes avec vérification
+SHA-256. Voir [la procédure commune et les 8 essais physiques réussis](../../docs/integration/nextion-ota.md).
 
 ## RTC
 
@@ -122,6 +137,6 @@ Lors du retour du clavier vers la même page de configuration, le `PAGE` context
 
 **Navigation 3,5″ TFT 7.0.0 à ligne entière :** les composants `bR0..bR5` sont des hotspots invisibles couvrant chacun la totalité de la barre (470 × 34 px), et non plus de petites zones de flèche. En navigation, l'appui génère `RowActivate` ; Flow.io ouvre un dossier ou affiche les valeurs d'une feuille. En édition, `vaCfgEdit=1` dans le TFT délègue le toucher sur le reste de la ligne à l'événement natif `click tVx,1` (clavier/interrupteur/liste), sans ajout au protocole UDP v7. Le firmware distant doit mettre à jour ce mode et l'état tactile des lignes lors des rendus et rafraîchissements. Cette commande additionnelle n'est envoyée qu'au TFT 7.0.0 ; les boutons dessinés des écrans 6.0.0 (5″/7″) gardent leur fonctionnement initial. Sur le 3,5″, Reboot requiert 40 × 50 ms = 2 secondes de maintien, sans changement du protocole UDP.
 
-**Vérifications à chaque modification HMI/Nextion :** confronter ce pilote avec `Flow.io-Waveshare`, vérifier les deux transports (UART local et UDP distant), les versions 6.0.0/7.0.0, les interactions Home/Back/Prev/Next/Valid, les valeurs modifiées après retour de clavier, la connexion/reconnexion UDP et les tests des deux firmwares. Le contrôle automatisé se lance avec `python scripts/tests/test_nextion_udp_menu_compat.py` puis `pio run -e FlowConnectDisplay`. Le dépôt Flow.io dispose aussi de `scripts/tests/test_hmi_udp_remote_compat.py` pour contrôler les deux dépôts ensemble.
+**Vérifications à chaque modification HMI/Nextion :** confronter ce pilote avec `Flow.io-Waveshare`, vérifier les deux transports (UART local et UDP distant), les versions 6.0.0/7.0.0, les interactions Home/Back/Prev/Next/Valid, les valeurs modifiées après retour de clavier, la connexion/reconnexion UDP et les tests des deux firmwares. Depuis la racine du dépôt intégré, exécuter `python NextionRemoteDisplay/scripts/tests/test_nextion_udp_menu_compat.py` et les contrôles de [transport partagé](../../shared/hmi/README.md), puis compiler les deux cibles ESP32 séquentiellement.
 
-**Validation logicielle avant publication :** le correctif des trois comportements ci-dessus a déjà été compilé dans la CI croisée de Flow.io (exécution `46133458281`). Le test sur écran physique reste distinct et nécessaire.
+**Historique ConfigStore :** le correctif des trois comportements ci-dessus a été compilé dans la CI croisée de Flow.io (exécution `46133458281`). Cela ne constitue pas une validation physique du menu. Le bilan physique OTA distinct est consigné dans [OTA Nextion](../../docs/integration/nextion-ota.md).

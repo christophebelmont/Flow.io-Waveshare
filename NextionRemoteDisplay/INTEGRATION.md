@@ -16,13 +16,13 @@ pio run -e NextionRemoteDisplay -t upload
 pio device monitor -b 115200
 ```
 
-This environment uses ESP32 DevKit V1, Arduino/pioarduino 55.03.313 (same platform tool release as the Waveshare S3, while retaining the classic ESP32 DevKit V1 board), without PSRAM. Firmware and its SHA-256 manifest are exported to `NextionRemoteDisplay/binary/` without affecting the Waveshare `binary/`, release manifests or OTA paths.
+This environment uses ESP32 DevKit V1, Arduino/pioarduino 55.03.313 (same platform tool release as the Waveshare S3, while retaining the classic ESP32 DevKit V1 board), without PSRAM. Firmware and its standalone SHA-256 manifest are exported to `NextionRemoteDisplay/binary/`; its artifact is also added to the root release catalogue, independently of the S3 A/B manifest.
 
 Bare `pio run` builds only Waveshare firmware/SPIFFS. Use `pio run -e all` for the sequential complete build (S3, Nextion, RemoteDisplay) and validation of both OTA manifests; each individual `-e` environment remains available. The Waveshare environment no longer includes a nested Nextion target. `pio run -e nextion` and each other single-environment command remain available. `NextionRemoteDisplay/src` and `NextionRemoteDisplay/include` are isolated from the main S3 sources.
 
 ## Compatibility and status
 
-The remote ESP32 uses UART for its Nextion screen and UDP port 42110 for Flow.io communications. The imported firmware reports remote version 0.7.2 and still carries its historical Nextion version 6.0.0 setting; support for the latest Nextion HMI must be checked on real hardware. Do not remove the original repository until ESP32 build, Wi-Fi onboarding, UDP pairing, touch navigation and OTA have passed.
+The remote ESP32 uses UART for its Nextion screen and UDP port 42110 for Flow.io communications. The original imported 0.7.2 firmware used TFT 6.0.0; the current integrated dev build declares RemoteDisplay 2026.12.3 and TFT 7.0.0. On 2026-12-08 the maintainer accepted the shared TFT upload after eight successful physical updates (3.5″ and 7″, both transports); no physical 5″ was available. See the [current OTA reference and test record](../docs/integration/nextion-ota.md). This validation concerns TFT OTA, not every feature or migration of the old repository.
 
 Original remote repository history remains available at the URL above; this folder is a source snapshot, not a Git subtree preserving the commit ancestry.
 
@@ -31,10 +31,13 @@ Original remote repository history remains available at the URL above; this fold
 The following sources are now authoritative under `shared/hmi/`:
 
 - `HmiUdpProtocol.h/.cpp`: UDP v7 framing, CRC, command serialization.
+- `HmiUdpTransport.h`, `HmiUdpTiming.h`: reliable slots, ACKs, sequence wrap, bounded queues and receives, peer filtering and common timing.
+- `NextionDriverUart.inc`, `NextionBaudDiscovery.h`, `NextionUart.h`: shared UART driver and command helpers.
+- `NextionTftUpload.h`: one TFT session for both targets, fixed 460800 baud, block ACKs and ready-frame validation; `shared/core/OtaSha256*.h` provides the shared SHA-256 utilities.
 - `HmiCommandIds.h`: canonical numeric commands interpreted by Flow.io.
 - `HmiDisplayIdentity.h`, `NextionDisplayIdentity.h/.cpp`: canonical Nextion model detection, compatible TFT filename parsing and version comparison.
 
-The old file locations are *thin compile/include adapters*, not divergent copies. Each PlatformIO environment compiles the shared implementation using its own hardware/compiler flags. GPIO, UART configuration, Wi-Fi, OTA, partitions and memory management remain separate.
+The old file locations are *thin compile/include adapters*, not divergent copies. Each PlatformIO environment compiles the shared implementation using its own hardware/compiler flags. GPIO, normal UART configuration, Wi-Fi, OTA acquisition/orchestration, partitions and memory management remain separate. The common TFT transfer rate cannot be overridden by a board setting.
 
 ### TFT 6.0.0 -> 7.0.0 behavior
 
@@ -42,7 +45,7 @@ One ESP32 RemoteDisplay firmware supports both versions without an intervening E
 
 For legacy 6.0.0 controls, Auto toggles explicitly select Manual or Auto using the last published status bits; they do not cycle unexpectedly into Winter. The old Winter toggle enters Winter, or returns to Manual if already in Winter. Until the first state bitmap arrives, these legacy mode toggles are ignored rather than making an unsafe assumption. Independent pH/ORP auto buttons (old event IDs 6/7) are retired in Flow.io and are deliberately *not* remapped to an unrelated action. Other existing controls and legacy menu layout are retained.
 
-The Nextion TFT upload remains a streamed UART transfer of 4096-byte blocks; firmware ESP32 OTA remains independent. The portal now checks the **canonical filename's Nextion model** against the model reported by the connected display, and refuses a transfer if identity is unknown or differs. This is a protection against accidentally choosing the wrong named artifact, **not a cryptographic inspection of the TFT contents**. Choose an original trusted firmware file matching its name; do not rename a TFT for a different model. Old generically-named TFT files must be obtained with their model-specific canonical release filename before using the portal. Keep the 4096-byte streaming transfer unchanged, and verify on real 3.5/5/7-inch hardware before decommissioning the old repository.
+The direct maintenance portal still supports streamed UART transfers of 4096-byte blocks through the common session; firmware ESP32 OTA remains independent. The portal now checks the **canonical filename's Nextion model** against the model reported by the connected display, and refuses a transfer if identity is unknown or differs. This is a protection against accidentally choosing the wrong named artifact, **not a cryptographic inspection of the TFT contents**. Choose an original trusted firmware file matching its name; do not rename a TFT for a different model. Old generically-named TFT files must be obtained with their model-specific canonical release filename before using the portal. For manifest-driven Flow.io updates and the separate recovery authorization, see [the current OTA reference](../docs/integration/nextion-ota.md).
 
 ### Regression gates
 
@@ -53,7 +56,7 @@ pio run -e NextionRemoteDisplay
 pio run -e Flowio-waveshare-esp32-s3 -t buildprog
 ```
 
-GitHub Actions runs the contract checks and builds both targets. Physical touch/reboot/update testing still required.
+GitHub Actions runs the contract checks and builds both targets. Physical testing is tracked separately; TFT OTA is accepted on the 3.5″ and 7″ models, not physically tested on the 5″. Other hardware behavior is not certified by this result.
 
 ## PlatformIO Core compatibility regression
 
@@ -89,12 +92,12 @@ older Core packages from overriding the `pio` entry point in a shared penv.
   built, its exporter also copies the versioned RemoteDisplay `.bin` to the
   root `binary/` catalogue and adds `artifacts["remote-display"]` to the
   **root `binary/manifest.json`** (independent of `release.json`).
-  Publish the resulting root `binary/` files together to the update host.
+  Publish the resulting local root `binary/` files together to the HTTP directory configured in the Flow.io Config Store.
 - A connected RemoteDisplay displays its ESP32 firmware version via a small
   optional UDP v7 message, separately from the TFT version and physical model.
   The OTA page selects the release automatically from the checked root
   manifest, validates target, filename, size, source host and SHA-256, and
-  transfers bytes directly **browser → RemoteDisplay HTTP**.
+  uses native RemoteDisplay HTTP pull on compatible firmware (see Direct RemoteDisplay firmware OTA below). Browser upload is a legacy compatibility path.
 - The RemoteDisplay Web portal remains available for direct maintenance but
   is not displayed inside the normal Flow.io firmware update flow. A hidden
   same-origin iframe is used solely as an HTTP upload bridge, authorized by
@@ -115,7 +118,7 @@ older Core packages from overriding the `pio` entry point in a shared penv.
   opaque HTTP response nor a socket reset is counted as OTA success. If an
   operation fails or completes, the next update click opens a fresh attempt.
   This version-recheck happens after the transfer, not during the transfer.
-- The update HTTP server must allow browser cross-origin reads of the binary
+- For legacy browser transfers that fetch the binary directly, the update HTTP server must allow browser cross-origin reads of the binary
   from the Flow.io page (CORS `Access-Control-Allow-Origin` for the Flow.io
   origin, or `*` for public release artifacts). Without CORS the automatic
   download fails safely before transmitting firmware; the OTA page shows
@@ -155,25 +158,19 @@ older Core packages from overriding the `pio` entry point in a shared penv.
 
 ### MQTT runtime / Home Assistant diagnostics
 
-The confirmed RemoteDisplay peer is reported using the existing MQTT
-`<baseTopic>/<deviceId>/rt` hierarchy. No extra HTTP or UDP probe is needed:
-
-- `rt/remotedisplay/connected`: retained `True` / `False`.
-- `rt/remotedisplay/ip`: retained confirmed IPv4 address or `-`.
-- `rt/remotedisplay/firmware_version`: retained ESP32 firmware version or `-`.
-
-The MQTT task checks in-memory status every 3 s, publishes only changes,
-and republishes a snapshot on reconnect. When the paired peer disconnects,
-stale IP/version values are overwritten with `-` and the connection with
-`False`. Home Assistant publishes diagnostic IP and firmware sensors with
-unavailable state for `-`, and a connectivity binary sensor. The HA
-entities are defined even if the remote is not online at boot, so the
-one-shot discovery remains stable. Normal OTA update buttons stay available
-once the respective device and target are verified.
+Flow.io publishes the active Nextion under one MQTT
+`<baseTopic>/<deviceId>/rt/nextion/` hierarchy: `transport`, `connected`,
+`firmware_version` (TFT), `remote/ip` and
+`remote/esp32_firmware_version` (ESP32). No extra HTTP or UDP probe is
+required. Values are retained, checked every 3 s and published on change;
+unavailable fields become `-`. The five Home Assistant diagnostics and
+cleanup of the obsolete `rt/remotedisplay/` keys are described in
+[the current transport contract](../docs/hmi-nextion-boot-transport.md).
 
 ## Independent OTA manifests (mandatory verification)
 
-The main OTA UI requires `binary/manifest.json` with **Flow.io ESP32-S3
+The main OTA UI requires `manifest.json` in the HTTP directory configured by
+`flow.io/system/fwupdate/update_path` (locally generated as `binary/manifest.json`) with **Flow.io ESP32-S3
 firmware**, paired **SPIFFS** and all **three model-specific Nextion TFTs**.
 The paired firmware+SPIFFS `flowio-release-<version>.json`, `release.json`
 and OTA ZIP keep their original, independent schemas. A standalone Flow.io
@@ -197,12 +194,18 @@ python scripts/verify_release_manifests.py --scope main
 python scripts/verify_release_manifests.py --scope remote
 ```
 
-All required artifacts must be present before publishing `binary/` and
-`NextionRemoteDisplay/binary/` to any OTA server.
+All required artifacts must be present before publishing the locally generated
+files from `binary/` and `NextionRemoteDisplay/binary/` to the OTA server.
+The local export directories are not HTTP path requirements. For the Flow.io
+managed OTA flows (firmware, SPIFFS, local Nextion TFT, RemoteDisplay firmware
+and remote Nextion TFT), the Config Store is the sole source of the release
+server host and directory. `/binary` is only the initial configuration default;
+other configured directories, including `/`, are supported. Keep manifest and
+artifacts together in the configured HTTP directory.
 
 ## Shared-code inventory: no duplicated HMI UDP implementation
 
-Only `shared/hmi/HmiUdpProtocol.cpp/.h` implements/declares the UDP packet
+The canonical `shared/hmi/HmiUdpProtocol.cpp/.h` implements/declares the UDP packet
 format and CRC. The files with the same names under `src/Core/Hmi/` and
 `NextionRemoteDisplay/src/Core/Hmi/` are tiny **compile/include adapters**:
 PlatformIO automatically discovers C++ source files in each target's
@@ -219,7 +222,11 @@ types; its two target-local headers only forward to it.
 `src/Modules/Network/HmiUdpServerModule/` runs the **controller-side
 server**. `NextionRemoteDisplay/src/Modules/FlowConnectDisplay/
 FlowConnectDisplayUdpClientModule/` runs the **display-side client**.
-These complementary modules are not duplicate sources.
+These complementary modules are not duplicate sources. They both use
+`HmiUdpTransport.h` and `HmiUdpTiming.h` for reliable transport and session
+primitives, retaining their distinct application policies and PSRAM/internal
+RAM storage. The common UDP v7 layout and port 42110 are unchanged.
+See the [transport contract](../shared/hmi/README.md).
 
 Some similarly named types remain intentionally target-specific. In
 particular, `Core/Services/IHmi.h` differs because the local S3 and
@@ -265,9 +272,13 @@ Validation: `python scripts/tests/test_shared_core_contract.py`, followed
 by both firmware compiles, v6/v7 HMI regression checks and OTA verification.
 
 
-## OTA RemoteDisplay accessible from the Flow.io Updates page
+## Historical RemoteDisplay browser upload bridge
 
-When `hmi/nextion_udp/enabled` is active, Flow.io shows a dedicated
+This section documents the earlier ESP32 firmware upload mechanism; the
+current manifest-based workflow is described above. It is not the current
+Nextion TFT update path.
+
+When the remote transport is active (`hmi/nextion/transport=remote` at boot), Flow.io shows a dedicated
 **RemoteDisplay** update row. It obtains the remote unit's current IPv4 address
 from an accepted, live HMI UDP `Hello`, not from the controller's local IP.
 A disconnected remote stays visible but the update button remains disabled.
@@ -337,30 +348,24 @@ transport. Manifest checking selects the highest-version TFT with an
 | 5″ | `NX8048P050_011` | `FlowIO_Nextion_NX8048P050_011-7.0.0.tft` |
 | 7″ | `NX8048P070_011` | `FlowIO_Nextion_NX8048P070_011-7.0.0.tft` |
 
-If the RemoteDisplay is offline or the physical model is unknown, the
-Nextion update action is **disabled**, rather than permitting manual model
-override or falling back to the inactive local Waveshare UART.
+When the peer is offline the update is unavailable. If the physical identity
+is unknown while the peer is available, the user may explicitly select a
+manifest-backed recovery model. If a verified model becomes available before
+programming, it must match. No fallback to the inactive local UART is allowed.
 
-When remote is connected and identified, the same Nextion update button
-opens the RemoteDisplay's **own-IP** TFT uploader inside the Flow.io Updates
-page. It offers a link to the exact manifest-matched TFT file so it can be
-downloaded and selected in the remote uploader. The remote ESP32 checks the
-physical Nextion UART model **again** against the canonical filename before
-transmitting bytes over UART. Flow.io's local `/fwupdate/nextion` is refused
-in remote mode, including if called outside the Web UI.
+The normal Flow.io Updates page posts the selected metadata to its own
+`/api/upgrade/remote-nextion/start` endpoint. The S3 worker commands the
+paired RemoteDisplay at `/api/system/nextion-firmware/pull`, and the remote
+downloads the TFT directly from the release server in two passes: full size
+and SHA-256 preverification, then streamed UART programming and second-pass
+digest checking. The browser and S3 do not relay the TFT bytes. The S3 reads
+progress from the same remote HTTP response; the browser reads S3 status, not
+the remote portal. UART ACKs and the final ready frame determine success, not
+a reboot of the ESP32. The common session restores 115200 baud after transfer
+at 460800; its fallback command rate is 9600.
 
-Progress is based on real browser-to-remote HTTP upload bytes and delivered
-to Flow.io through local `postMessage` without Wi-Fi polling. HTTP 202 after
-TFT upload means the RemoteDisplay's UART write completed; it does **not**
-indicate a reboot of the RemoteDisplay ESP32, and its `boot_id` must not be
-polled for a Nextion-only update. The screen's visual reboot still requires
-hardware confirmation.
-
-Regression tests:
-`node scripts/tests/test_nextion_active_transport_browser.js` and
-`python scripts/tests/test_remote_ota_network_light.py`; verify both
-ESP32 builds with `pio run -e all` before hardware testing.
-
+See the [current OTA reference, regression gates and physical validation](../docs/integration/nextion-ota.md).
+The manual portal's raw upload remains a separate maintenance path.
 
 ## Direct RemoteDisplay firmware OTA (0.7.3)
 
@@ -369,14 +374,16 @@ written to the inactive OTA partition while downloading from the existing
 Flow.io release server; there is no complete firmware copy in ESP32 RAM,
 Flow.io PSRAM, the browser, or SPIFFS.
 
-Flow.io reads and structurally validates the existing `/binary/manifest.json`,
+Flow.io reads and structurally validates `manifest.json` from the HTTP host
+and directory configured in `flow.io/system/fwupdate` (`update_host` and
+`update_path`),
 selects `FlowIO_RemoteDisplay_ESP32-<version>.bin` and sends only the
 canonical URL, file name, expected length and SHA-256 through the trusted
 RemoteDisplay iframe. That iframe calls the RemoteDisplay's native
 `POST /api/system/firmware/pull` endpoint on **its own IP**.
 
 The remote firmware validates the request (private IPv4 host, plain HTTP,
-canonical `/binary/` file, no redirects, expected length no larger than the
+canonical artifact path with the expected file name, no redirects, expected length no larger than the
 0x180000-byte OTA slot). It then issues a **single HTTP GET** and writes
 the incoming bytes to `Update.write()` in blocks **no larger than 256 bytes**.
 SHA-256 is calculated incrementally. A premature EOF, timeout, unexpected

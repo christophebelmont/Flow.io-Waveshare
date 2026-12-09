@@ -1,0 +1,71 @@
+name: Nextion shared driver — targeted checks
+on:
+  workflow_dispatch:
+  push:
+    branches: [dev]
+    paths:
+      - 'shared/hmi/**'
+      - 'src/Modules/Network/HmiUdpServerModule/**'
+      - 'NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/**'
+      - 'test/host/hmi_udp_transport.cpp'
+      - 'scripts/tests/test_hmi_udp_configstore_recovery.py'
+      - 'scripts/tests/test_hmi_psram.py'
+      - 'scripts/tests/test_hmi_udp_reconnect.py'
+      - 'shared/core/OtaSha256*.h'
+      - 'NextionRemoteDisplay/src/Modules/Network/WifiProvisioningModule/**'
+      - 'src/Modules/HMIModule/Drivers/**'
+      - 'NextionRemoteDisplay/src/Modules/HMIModule/Drivers/**'
+      - 'src/Modules/Network/FirmwareUpdateModule/**'
+      - 'scripts/tests/test_shared_hmi_contract.py'
+      - 'scripts/tests/test_nextion_home_skin_shared.py'
+      - 'scripts/tests/test_esp32_ota_nextion_overlay.py'
+      - 'NextionRemoteDisplay/scripts/tests/test_nextion_identity_sleep_cache.py'
+      - 'NextionRemoteDisplay/scripts/tests/test_nextion_udp_menu_compat.py'
+      - 'test/host/nextion_tft_upload.cpp'
+      - 'test/host/nextion_presentation_uart.cpp'
+      - 'scripts/tests/test_nextion_page_events.py'
+      - 'NextionRemoteDisplay/scripts/tests/test_remote_pull_contract.py'
+      - 'test/host/nextion_upload_stubs/**'
+      - 'scripts/tests/simulate_nextion_ota_failure_matrix.mjs'
+      - '.github/workflows/nextion-shared-driver-check.yml'
+permissions:
+  contents: read
+jobs:
+  targeted:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Shared UDP v7 transport and session regressions
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -I. -Isrc test/host/hmi_udp_transport.cpp src/Core/Hmi/HmiUdpProtocol.cpp -o /tmp/hmi-udp-transport
+          /tmp/hmi-udp-transport
+          python scripts/tests/test_hmi_udp_configstore_recovery.py
+          python scripts/tests/test_hmi_psram.py
+          python scripts/tests/test_hmi_udp_reconnect.py
+          python scripts/tests/test_remote_filtration_animation.py
+      - name: Simulate Nextion TFT updates
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -Itest/host/nextion_upload_stubs -Ishared/hmi -Ishared/core test/host/nextion_tft_upload.cpp -o /tmp/nextion-tft-upload
+          /tmp/nextion-tft-upload
+          node scripts/tests/simulate_nextion_ota_failure_matrix.mjs
+      - name: Install PlatformIO
+        run: python -m pip install 'pioarduino==6.2.0'
+      - name: Compile Flow.io
+        run: pio run -e Flowio-waveshare-esp32-s3
+      - name: Compile RemoteDisplay
+        run: pio run -e NextionRemoteDisplay
+      - name: Shared driver regression checks
+        run: |
+          python scripts/tests/test_shared_hmi_contract.py
+          python scripts/tests/test_nextion_home_skin_shared.py
+          python scripts/tests/test_esp32_ota_nextion_overlay.py
+          python NextionRemoteDisplay/scripts/tests/test_nextion_identity_sleep_cache.py
+          python NextionRemoteDisplay/scripts/tests/test_nextion_udp_menu_compat.py
+          python NextionRemoteDisplay/scripts/tests/test_remote_pull_contract.py
+          python scripts/tests/test_nextion_page_events.py
+          python nextion/scripts/test_nextion_pillow_compat.py
+

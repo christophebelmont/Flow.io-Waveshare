@@ -1,0 +1,10 @@
+{
+  "model": "NX8048P050_011",
+  "pages": [
+    {
+      "page": "pageKeyBoard",
+      "name": "NX8048P050_011-pageKeyBoard.png",
+      "sha256": "a60c634b93eb04bc2183501999a3ad54525eea413191f7ad1df16de54bb959ad"
+    }
+  ]
+}

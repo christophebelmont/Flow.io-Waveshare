@@ -1,4 +1,5 @@
 #pragma once
+#include "../../../shared/hmi/NextionHomeRecovery.h"
 /**
  * @file HMIModule.h
  * @brief UI orchestration module (menu model + HMI driver).
@@ -14,6 +15,7 @@
 #include "Core/Services/Services.h"
 #include "Domain/Pool/PoolIds.h"
 #include "Modules/HMIModule/ConfigMenuModel.h"
+#include "Modules/HMIModule/HmiBootTransport.h"
 #include "Modules/HMIModule/Drivers/HmiDriverTypes.h"
 #include "Modules/HMIModule/Drivers/NextionDriver.h"
 #include "Modules/HMIModule/Drivers/Pcf8574LedPanelDriver.h"
@@ -64,6 +66,9 @@ private:
         bool ledsEnabled = true;
         bool waveshareLedEnabled =
             true;
+        char nextionTransport[8] = "local";
+        char nextionHomeSkin[8] = "origin";
+        uint16_t nextionSleepTimeout = 60U;
         IoId nextionMotionIoId =
             ioIdFromSlot(digitalInputSlot(PoolInputSlots::Pir));
         bool veniceEnabled = false;
@@ -78,13 +83,23 @@ private:
         NVS_KEY(NvsKeys::Hmi::WaveshareLedEnabled), "waveshare_enabled", "hmi/leds",
         ConfigType::Bool, &cfgData_.waveshareLedEnabled, ConfigPersistence::Persistent, 0
     };
-    // Informational only: updated once when the boot transport is selected.
-    // No NVS key, no persistence, and API writes are rejected.
-    char transportText_[8] = "none";
     ConfigVariable<char,0> transportVar_{
-        nullptr, "transport", "hmi/nextion",
-        ConfigType::CharArray, transportText_, ConfigPersistence::Runtime, sizeof(transportText_)
+        NVS_KEY(NvsKeys::Hmi::NextionTransport), "transport", "hmi/nextion",
+        ConfigType::CharArray, cfgData_.nextionTransport,
+        ConfigPersistence::Persistent, sizeof(cfgData_.nextionTransport)
     };
+    ConfigVariable<char,0> nextionHomeSkinVar_{
+        NVS_KEY(NvsKeys::Hmi::NextionHomeSkin), "home_skin", "hmi/nextion",
+        ConfigType::CharArray, cfgData_.nextionHomeSkin,
+        ConfigPersistence::Persistent, sizeof(cfgData_.nextionHomeSkin)
+    };
+    ConfigVariable<uint16_t,0> nextionSleepTimeoutVar_{
+        NVS_KEY(NvsKeys::Hmi::NextionSleepTimeout), "sleep_timeout", "hmi/nextion",
+        ConfigType::UInt16, &cfgData_.nextionSleepTimeout, ConfigPersistence::Persistent, 0
+    };
+    bool nextionSleepPending_ = true;
+    bool nextionSkinPending_ = false;
+    uint32_t lastNextionSleepAttemptMs_ = 0U;
     ConfigVariable<IoId,0> nextionMotionIoIdVar_{
         NVS_KEY(NvsKeys::Hmi::NextionMotionIoId), "motion_io_id", "hmi/nextion",
         ConfigType::UInt16, &cfgData_.nextionMotionIoId, ConfigPersistence::Persistent, 0
@@ -124,13 +139,14 @@ private:
     bool driverReady_ = false;
     // Selected once during boot. A remote UDP reconnection never changes transport.
     bool bootTransportSelected_ = false;
-    // HMI 7.0.0 Home announces HomeSync from its load script. Retry the
-    // post-ESP32-reboot page restoration until that event is received.
-    bool nextionBootHomePending_ = false;
-    uint8_t nextionBootHomeAttempts_ = 0U;
-    uint32_t nextionBootHomeLastAttemptMs_ = 0U;
+    HmiBootTransport bootTransport_ = HmiBootTransport::Disabled;
+    // Retry the post-reboot or PIR wake restoration until HomeSync arrives.
+    NextionHomeRecovery nextionHomeRecovery_;
     bool displayDisabledByVersion_ = false;
     bool homePageVisible_ = false;
+    uint8_t observedDisplayPage_ = 0xFFU;
+    // Opt-in via Home action 0x12: Origin never receives unknown Anim fields.
+    bool animTelemetryEnabled_ = false;
     bool menuSessionActive_ = false;
     bool menuPageVisible_ = false;
     bool alarmPageActive_ = false;
@@ -175,6 +191,7 @@ private:
     uint8_t filtrationDeviceSlot_ = PoolIds::DeviceFiltrationPump;
     uint8_t phPumpDeviceSlot_ = PoolIds::DevicePhPump;
     uint8_t orpPumpDeviceSlot_ = PoolIds::DeviceChlorinePump;
+    uint8_t swgDeviceSlot_ = PoolIds::DeviceChlorineGenerator;
     uint8_t robotDeviceSlot_ = PoolIds::DeviceRobot;
     uint8_t lightsDeviceSlot_ = PoolIds::DeviceLights;
     uint8_t heaterDeviceSlot_ = PoolIds::DeviceWaterHeater;
@@ -226,6 +243,7 @@ private:
     void handleEvent_(const Event& e);
     PendingDataKeys pendingDataKeys_;
     void handleDriverEvent_(const HmiEvent& e);
+    void activateHomePage_();
     bool requestRefresh_();
     bool openConfigHome_();
     bool openConfigModule_(const char* module);
@@ -260,6 +278,7 @@ private:
     bool restoreConfigContext_(uint32_t token);
     void refreshHomeBindings_();
     bool resolveIoRuntimeIndex_(IoId ioId, uint8_t& outIndex) const;
+    bool resolveTreatmentDevice_(uint8_t& slot, bool& electrolysis) const;
     bool readPoolOperatingConfiguration_(PoolOperatingConfiguration& config) const;
     bool readPidSetpoints_(float& phSetpoint, float& orpSetpoint) const;
     bool readPoolDeviceActualOn_(uint8_t slot, bool& on) const;
@@ -278,6 +297,7 @@ private:
     void resetClockPublishStamps_();
     void queueClockPublishIfDue_(uint32_t nowMs);
     void queueHomePublish_(uint32_t mask);
+    bool functionsPageVisible_() const;
     void flushHomePublish_();
     bool executeHmiCommand_(HmiCommandId command, uint8_t value);
     bool executeCommandBool_(const char* cmdName, bool value);

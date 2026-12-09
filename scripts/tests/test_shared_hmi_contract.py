@@ -32,6 +32,24 @@ events = read("shared/hmi/HmiEventTypes.h")
 assert '#include "HmiCommandIds.h"' in events
 assert "enum class HmiEventType" in events
 assert "HMI_HOME_STATE_WINTER_MODE = 6" in events
+assert "HMI_HOME_STATE_FILLING_ON = 12" in events
+command_ids = read("shared/hmi/HmiCommandIds.h")
+assert "HomeFillingToggle = 19" in command_ids
+for driver_path in (
+    "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+    "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+):
+    driver = read(driver_path) + read("shared/hmi/NextionDriverUart.inc") + read("shared/hmi/NextionWireConstants.h")
+    assert "HOME_ACTION_FILLING_TOGGLE = 19" in driver, driver_path
+    assert "case HOME_ACTION_FILLING_TOGGLE:" in driver, driver_path
+    assert "out.command = HmiCommandId::HomeFillingToggle;" in driver, driver_path
+server = read("src/Modules/HMIModule/HMIModule.cpp")
+assert "case HmiCommandId::HomeFillingToggle:" in server
+assert 'executeCommandBool_("poollogic.fill_pump.write", !current)' in server
+assert "readPoolDeviceActualOn_(fillingDeviceSlot_, current)" in server
+assert "bits |= (1UL << HMI_HOME_STATE_FILLING_ON)" in server
+pl = read("src/Modules/PoolLogicModule/PoolLogicCommands.cpp")
+assert '"poollogic.fill_pump.write", "poollogic.fill_pump.toggle"' in pl
 assert "HMI_HOME_ALARM_PSI = 5" in events
 assert "struct HmiEvent" in events
 
@@ -71,17 +89,20 @@ assert "sizeof(HmiUdpHeader) == 13" in wire
 assert "sizeof(HmiUdpConfigViewSnapshotPayload) == 345" in wire
 assert "struct HmiUdpHeader {" not in protocol
 
-remote = read("NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp")
+remote = read("NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp") + read("shared/hmi/NextionDriverUart.inc")
 client = read("NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp")
-assert 'strcmp(displayVersion_, "7.0.0") == 0' in remote
-assert "identityDetected_" in remote and "NX4832K035" in remote
-assert 'const bool threeDMenu = isFullRowMenuLayout_()' in remote
+assert "NextionPagePolicy::hasModernLayout" in remote
+assert 'LegacyLayoutVersion = "6.0.0"' in read("shared/hmi/NextionPagePolicy.h")
+assert "identityDetected_" in remote
+assert "NX4832K035" in read("shared/hmi/NextionPagePolicy.h")
+assert 'const bool fullRowMenu = isFullRowMenuLayout_()' in remote
+assert 'NextionPagePolicy::fullRowMenu(displayIdentity_' in remote
 assert "parseNextionConnectResponse(response, detected)" in remote
 assert "if (!homeStateKnown_) return false;" in remote
 assert "HMI_HOME_STATE_AUTO_MODE" in remote
 assert "HMI_HOME_STATE_WINTER_MODE" in remote
-assert "case HOME_ACTION_ORP_AUTO_MODE_TOGGLE:" in remote
-assert "case HOME_ACTION_PH_AUTO_MODE_TOGGLE:" in remote
+assert "case HOME_ACTION_ORP_AUTO_MODE_TOGGLE:" not in remote
+assert "case HOME_ACTION_PH_AUTO_MODE_TOGGLE:" not in remote
 assert "HomeOrpAutoModeToggle" not in remote
 assert "HomePhAutoModeToggle" not in remote
 assert "HmiCommandId::HomeOperatingModeSet" in remote
@@ -164,3 +185,4 @@ with tempfile.TemporaryDirectory(prefix="flowio-shared-hmi-") as directory:
 print("PASS: common HMI wire v7 binary layout, event IDs, 64/28-byte view keys")
 print("PASS: ESP32/ESP32-S3 Nextion identity parser")
 print("PASS: v6 legacy mode mapping; v7 3.5 hotspots gated by model identity")
+

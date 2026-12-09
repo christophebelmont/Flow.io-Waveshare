@@ -23,18 +23,21 @@ from PIL import Image, ImageChops, __version__ as pillow_version
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = "7.0.0"
 OS_NAMES = ("ubuntu-latest", "windows-latest", "macos-latest")
+SMALL_MODEL = "NX4832K035_011"
+SMALL_ID = bytes.fromhex("be24d31b")
 MODEL_IDS = {"NX8048P050_011": bytes.fromhex("883d9555"),
              "NX8048P070_011": bytes.fromhex("a7ba27da")}
 ARTIFACTS = {
     "HMI/035": f"FlowIO_Nextion_NX4832K035_011-{VERSION}.HMI",
     "TFT/035": f"FlowIO_Nextion_NX4832K035_011-{VERSION}.tft",
-    "HMI/800": f"800x480/{VERSION}/FlowIO_Nextion_NX8048P050_011-{VERSION}.HMI",
-    "TFT/050": f"800x480/{VERSION}/FlowIO_Nextion_NX8048P050_011-{VERSION}.tft",
-    "TFT/070": f"800x480/{VERSION}/FlowIO_Nextion_NX8048P070_011-{VERSION}.tft",
+    "HMI/800": f"FlowIO_Nextion_NX8048P050_011-{VERSION}.HMI",
+    "TFT/050": f"FlowIO_Nextion_NX8048P050_011-{VERSION}.tft",
+    "TFT/070": f"FlowIO_Nextion_NX8048P070_011-{VERSION}.tft",
 }
-SMALL_PAGES = ("pageHome", "pageHomeSwtch", "pageCfgMenu", "pageAlarms", "pageReboot")
+SMALL_PAGES = ("globals", "pageHome", "pageHomeSwtch", "pageCfgMenu", "pageAlarms",
+               "pageReboot", "pageKeyPad", "pageKeyBoard", "pageHomeSwtch-allON")
 LARGE_PAGES = ("globals", "Splash", "pageHome", "pageCfgMenu", "pageReboot",
-               "pageKeyBoard", "pageKeyPad", "pageAlarms", "pageHelp")
+               "pageKeyBoard", "pageKeyPad", "pageAlarms", "pageHelp", "page09", "pageHomeAnim")
 
 
 def sha(path: Path) -> str:
@@ -49,12 +52,14 @@ def artifact_details(path: Path, label: str) -> dict:
     if not path.is_file() or path.stat().st_size < 4096:
         raise RuntimeError(f"Missing/invalid built {label}: {path}")
     result = {"size": path.stat().st_size, "sha256": sha(path)}
-    if label in ("TFT/050", "TFT/070"):
-        model = "NX8048P050_011" if label.endswith("050") else "NX8048P070_011"
+    if label.startswith("TFT/"):
+        model = SMALL_MODEL if label.endswith("035") else ("NX8048P050_011" if label.endswith("050") else "NX8048P070_011")
+        expected_id = SMALL_ID if model == SMALL_MODEL else MODEL_IDS[model]
+        expected_resolution = (480, 320) if model == SMALL_MODEL else (800, 480)
         with path.open("rb") as stream:
             header = stream.read(0x32)
         dimensions = struct.unpack_from("<HH", header, 0x0c)
-        if dimensions != (800, 480) or header[0x2e:0x32] != MODEL_IDS[model]:
+        if dimensions != expected_resolution or header[0x2e:0x32] != expected_id:
             raise RuntimeError(f"{label}: wrong embedded Nextion identity or resolution")
         result["resolution"] = list(dimensions)
         result["device_id"] = header[0x2e:0x32].hex()
@@ -62,17 +67,12 @@ def artifact_details(path: Path, label: str) -> dict:
 
 
 def preview_paths(output: Path) -> dict[str, Path]:
-    small_dir = output / "NX4832K035_011" / VERSION
-    large_dir = output / "800x480" / VERSION / "previews" / VERSION
     found = {}
-    for page in SMALL_PAGES:
-        name = f"FlowIO_Nextion_NX4832K035_011-{VERSION}-{page}.png"
-        found[f"035/{page}"] = small_dir / name
-    # The switches "allON" image is a separate regression state.
-    found["035/pageHomeSwtch-allON"] = small_dir / (
-        f"FlowIO_Nextion_NX4832K035_011-{VERSION}-pageHomeSwtch-allON.png")
-    for page in LARGE_PAGES:
-        found[f"800/{page}"] = large_dir / f"{VERSION}-{page}.png"
+    for label, model, pages in (("035", "NX4832K035_011", SMALL_PAGES),
+                                ("800", "NX8048P050_011", LARGE_PAGES)):
+        directory = output / model / VERSION / "hmi-master-pages"
+        for page in pages:
+            found[f"{label}/{page}"] = directory / f"{model}-{page}.png"
     return found
 
 
@@ -82,7 +82,7 @@ def collect(root: Path, os_name: str, destination: Path) -> None:
     build_dir = root / ".pio" / "nextion-output"
     dest = destination / os_name
     dest.mkdir(parents=True, exist_ok=True)
-    records = {key: artifact_details(build_dir / name, key)
+    records = {key: artifact_details(root / "nextion/releases" / VERSION / name, key)
                for key, name in ARTIFACTS.items()}
     images = {}
     for name, path in preview_paths(build_dir).items():
@@ -97,7 +97,7 @@ def collect(root: Path, os_name: str, destination: Path) -> None:
             # Legacy globals/Splash and the obsolete pageHelp may legitimately
             # render black. Every active Home, Config, Alarms, Reboot, switch
             # and keyboard page must still contain visible, nonzero pixels.
-            empty_allowed = {"800/globals", "800/Splash", "800/pageHelp"}
+            empty_allowed = {"035/globals", "800/globals", "800/Splash", "800/pageHelp", "800/page09"}
             if rgb.getbbox() is None and name not in empty_allowed:
                 raise RuntimeError(f"{name}: blank active-page screenshot")
             dst = dest / "previews" / f"{name}.png"
@@ -106,10 +106,16 @@ def collect(root: Path, os_name: str, destination: Path) -> None:
             images[name] = {"size": list(rgb.size), "sha256": sha(dst),
                             "path": dst.relative_to(dest).as_posix()}
     manifest = json.loads((root / "binary/manifest.json").read_text(encoding="utf-8"))
-    models = {entry.get("display_compatibility") for entry in
-              manifest.get("artifacts", {}).get("nextion", [])}
-    if models != {"NX4832K035_011", *MODEL_IDS}:
+    entries = [entry for entry in manifest.get("artifacts", {}).get("nextion", [])
+               if entry.get("version") == VERSION]
+    models = {entry.get("display_compatibility") for entry in entries}
+    if len(entries) != 3 or models != {"NX4832K035_011", *MODEL_IDS}:
         raise RuntimeError(f"Published manifest has wrong Nextion models: {models}")
+    for entry in entries:
+        path = root / "binary" / entry["path"]
+        canonical = root / "nextion/releases" / VERSION / entry["path"]
+        if sha(path) != sha(canonical) or sha(path) != entry["sha256"] or path.stat().st_size != entry["size"]:
+            raise RuntimeError(f"Manifest or exported TFT mismatch: {path}")
     report = {
         "os": os_name, "python": platform.python_version(),
         "pillow": pillow_version, "nxwright_version_source": "e9443a409cc9deb866db7486854fa962d382accc",

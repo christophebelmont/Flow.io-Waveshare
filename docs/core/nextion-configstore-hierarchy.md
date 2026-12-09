@@ -72,11 +72,16 @@ Le journal `HMI` signale séparément une **construction de vue lente** (250 ms 
 
 Test supplémentaire : `python scripts/tests/test_hmi_config_leaf_runtime.py`, qui compile et exécute sur l'hôte les véritables méthodes C++ du modèle, avec des modules physiques dont l'export JSON est volontairement indisponible. Il vérifie l'ouverture des feuilles, le retour arrière, la non-édition des dossiers virtuels et l'absence de prélectures JSON.
 
-### Vérification croisée des deux dépôts
+### Historique — vérification croisée avant intégration des dépôts
 
 Le test `python scripts/tests/test_hmi_udp_remote_compat.py --remote-root /chemin/Flow.io-RemoteDisplay` vérifie le contrat entre les deux dépôts et compile l'algorithme de titre en C++ natif. La CI extrait le vrai dépôt RemoteDisplay en lecture seule, vérifie les sources du protocole, applique en **copie temporaire** `python scripts/tests/apply_remote_display_menu_patch.py --remote-root remote-display --apply`, puis compile **les deux firmwares ESP32**. Ne jamais supposer que le code modifié dans la copie CI a été publié dans RemoteDisplay.
 
 Pour intégrer le correctif dans le vrai dépôt distant (après autorisation GitHub en écriture), créer une branche RemoteDisplay, appliquer le script avec `--apply`, vérifier `pio run -e FlowConnectDisplay` et ouvrir une PR vers `main`. Les fichiers TFT ne changent pas automatiquement ; installer la version adaptée physiquement sur le Nextion.
+
+Le RemoteDisplay est désormais intégré au même dépôt. Pour les changements
+actuels, utiliser les [tests de transport partagé](../../shared/hmi/README.md)
+et compiler les deux cibles ESP32 depuis la racine, sans appliquer le patch
+historique à un second dépôt.
 
 ### Matrice d'essais matériels
 

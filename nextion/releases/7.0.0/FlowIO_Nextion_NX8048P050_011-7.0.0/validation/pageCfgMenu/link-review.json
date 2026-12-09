@@ -1,0 +1,23 @@
+{
+  "page": "pageCfgMenu",
+  "model": "NX8048P050_011",
+  "wallpaper_sha256": "83ddcbbb362e28d473da03a6f796c7a4950d9cffa017e231899aa3d69fadab52",
+  "reviewed_components": [
+    "bNext",
+    "bPrev",
+    "mDrawScroll",
+    "nPage",
+    "nPages",
+    "vaScrollBottom",
+    "vaScrollHeight",
+    "vaScrollTmp",
+    "vaScrollTravel",
+    "vaScrollY"
+  ],
+  "reused_contracts": [],
+  "missing": [],
+  "status": "SOURCE_REVIEW_COMPLETE",
+  "runtime_tested": false,
+  "unused_contracts": [],
+  "removed_contracts": []
+}

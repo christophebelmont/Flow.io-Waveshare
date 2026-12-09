@@ -1,0 +1,10 @@
+{
+  "model": "NX8048P050_011",
+  "pages": [
+    {
+      "page": "pageReboot",
+      "name": "NX8048P050_011-pageReboot.png",
+      "sha256": "f70e99ab8a10000f4bd2be4035920d6ce7e8197766c38be442e066797ad9eca8"
+    }
+  ]
+}

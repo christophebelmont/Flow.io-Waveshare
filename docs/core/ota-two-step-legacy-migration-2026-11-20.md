@@ -29,7 +29,10 @@ La migration se déroule normalement en **deux clics et deux redémarrages**. Le
 
 ## Distribution et avertissements
 
-Pour chaque version publier **ensemble** dans le répertoire HTTP `binary/` :
+Pour chaque version publier **ensemble** dans le répertoire HTTP configuré par
+`flow.io/system/fwupdate/update_path`, sur le serveur `update_host`.
+Le répertoire local de génération reste `binary/` ; `/binary` est uniquement
+la valeur initiale du Config Store, pas une contrainte HTTP :
 
 - `flowios3-VERSION.bin`
 - `flowios3-spiffs-VERSION.bin`

@@ -35,7 +35,8 @@
 #include "Core/SystemLimits.h"
 #include "Modules/HMIModule/Drivers/NextionDisplayIdentity.h"
 
-#include <ESPNexUpload.h>
+#include "../../../../shared/hmi/NextionLocalUpload.h"
+#include "../../../../shared/core/OtaSha256Context.h"
 
 #define LOG_MODULE_ID ((LogModuleId)LogModuleIdValue::FirmwareUpdateModule)
 #include "Core/ModuleLog.h"
@@ -216,8 +217,7 @@ const LocalUiBoardSpec& localUiBoardSpec_(const BoardSpec& board)
         {
             25,
             26,
-            13,
-            115200U
+            13
         }
     };
     const LocalUiBoardSpec* cfg = boardLocalUiConfig(board);
@@ -268,29 +268,12 @@ bool buildManifestSiblingUrl_(const char* manifestUrl,
 
 bool parseSha256_(const char* text, uint8_t out[32])
 {
-    if (!text || !out || strlen(text) != 64U) return false;
-    for (size_t i = 0U; i < 32U; ++i) {
-        const char hi = text[i * 2U];
-        const char lo = text[i * 2U + 1U];
-        const auto nibble = [](char value) -> int {
-            if (value >= '0' && value <= '9') return value - '0';
-            if (value >= 'a' && value <= 'f') return value - 'a' + 10;
-            if (value >= 'A' && value <= 'F') return value - 'A' + 10;
-            return -1;
-        };
-        const int high = nibble(hi);
-        const int low = nibble(lo);
-        if (high < 0 || low < 0) return false;
-        out[i] = (uint8_t)((high << 4) | low);
-    }
-    return true;
+    return OtaSha256::parse(text, out);
 }
 
 bool sha256Matches_(const uint8_t actual[32], const uint8_t expected[32])
 {
-    uint8_t difference = 0U;
-    for (size_t i = 0U; i < 32U; ++i) difference |= actual[i] ^ expected[i];
-    return difference == 0U;
+    return OtaSha256::matches(actual, expected);
 }
 
 bool isLocalReleaseImageTarget_(FirmwareUpdateTarget target)
@@ -426,8 +409,8 @@ FirmwareUpdateModule::FirmwareUpdateModule(const BoardSpec& board)
     flowIoEnablePin_ = boardCfg.update.flowIoEnablePin;
     nextionRxPin_ = panelUart.rxPin;
     nextionTxPin_ = panelUart.txPin;
+    nextionNormalBaud_ = panelUart.baud;
     nextionRebootPin_ = boardCfg.update.nextionRebootPin;
-    nextionUploadBaud_ = boardCfg.update.nextionUploadBaud;
 }
 
 static bool writeSimpleError_(char* out, size_t outLen, const char* msg)
@@ -1252,6 +1235,12 @@ bool FirmwareUpdateModule::startUpdate_(FirmwareUpdateTarget target,
             hmiSvc_->getRemoteDisplayStatus(hmiSvc_->ctx, &remoteEnabled, nullptr, nullptr) &&
             remoteEnabled) {
             return writeSimpleError_(errOut, errOutLen, "remote Nextion OTA must use RemoteDisplay HTTP endpoint");
+        }
+        char transport[8]{};
+        if (!hmiSvc_ || !hmiSvc_->getDisplayTransport ||
+            !hmiSvc_->getDisplayTransport(hmiSvc_->ctx, transport, sizeof(transport)) ||
+            strcmp(transport, "local") != 0) {
+            return writeSimpleError_(errOut, errOutLen, "local Nextion transport not selected");
         }
         NextionArtifactSelection selection{};
         portENTER_CRITICAL(&lock_);
@@ -2434,23 +2423,21 @@ bool FirmwareUpdateModule::runNextionUpdate_(const UpdateJob& job, char* errOut,
     setOtaStage_("nextion_verify", 0U);
     // Hash every byte before switching the panel to its bootloader. SHA-256
     // is mandatory: the generated manifest already supplies it for each TFT.
-    mbedtls_sha256_context hash{};
-    mbedtls_sha256_init(&hash);
-    bool hashOk = mbedtls_sha256_starts(&hash, 0) == 0;
+    OtaSha256::Context hash;
+    bool hashOk = hash.begin();
     for (size_t offset = 0U; hashOk && offset < expected;) {
         size_t count = expected - offset > 16U * 1024U
             ? 16U * 1024U : expected - offset;
         if (count > staged.contiguousBytes(offset))
             count = staged.contiguousBytes(offset);
-        hashOk = mbedtls_sha256_update(&hash, staged.at(offset), count) == 0;
+        hashOk = hash.update(staged.at(offset), count);
         offset += count;
         setOtaStage_("nextion_verify",
                      (uint8_t)(((uint64_t)offset * 100U) / expected));
         vTaskDelay(1);
     }
     uint8_t digest[32]{};
-    if (hashOk) hashOk = mbedtls_sha256_finish(&hash, digest) == 0;
-    mbedtls_sha256_free(&hash);
+    if (hashOk) hashOk = hash.finish(digest);
     if (!hashOk)
         return writeSimpleError_(errOut, errOutLen, "Nextion PSRAM SHA-256 computation failed");
     if (!sha256Matches_(digest, job.nextionSha256))
@@ -2488,8 +2475,8 @@ bool FirmwareUpdateModule::runNextionUpdate_(const UpdateJob& job, char* errOut,
     activeSentBytes_ = 0U;
     portEXIT_CRITICAL(&lock_);
 
-    // ESPNexUpload uses Serial2 (the HMI UART), never Serial1 (Modbus RS485).
-    ESPNexUpload nextion(nextionUploadBaud_, nextionRxPin_, nextionTxPin_);
+    // The local uploader owns Serial2 (HMI), never Serial1 (Modbus RS485).
+    NextionLocalUpload nextion(nextionNormalBaud_, nextionRxPin_, nextionTxPin_);
     bool ok = nextion.prepareUpload((uint32_t)expected);
     if (!ok) {
         LOGE("[NEXTION-OTA] op=%lu stage=uart_connect_failed reason=%s",

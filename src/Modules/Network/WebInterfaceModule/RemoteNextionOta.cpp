@@ -97,6 +97,26 @@ bool validSha(const char* sha) {
     return true;
 }
 
+static bool validOtaArtifactPath(const char* path, const char* filename) {
+    if (!path || !filename || *path != '/') return false;
+    const char* last = strrchr(path, '/');
+    if (!last || strcmp(last + 1, filename) != 0) return false;
+    for (const char* start = path + 1; start <= last;) {
+        const char* end = strchr(start, '/');
+        if (!end) return false;
+        const size_t n = (size_t)(end - start);
+        if (!n || (n == 1U && start[0] == '.') ||
+            (n == 2U && start[0] == '.' && start[1] == '.')) return false;
+        for (const char* p = start; p < end; ++p) {
+            const char c = *p;
+            if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                  (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '.')) return false;
+        }
+        start = end + 1;
+    }
+    return true;
+}
+
 bool validReleaseUrl(const char* url, const char* filename) {
     if (!url || !filename || strncmp(url, "http://", 7U) ||
         strlen(url) >= 256U || strpbrk(url, "@?#%\\") != nullptr) return false;
@@ -122,9 +142,7 @@ bool validReleaseUrl(const char* url, const char* filename) {
         !(ip[0] == 10U ||
           (ip[0] == 172U && ip[1] >= 16U && ip[1] <= 31U) ||
           (ip[0] == 192U && ip[1] == 168U))) return false;
-    char expected[136]{};
-    snprintf(expected, sizeof(expected), "/binary/%s", filename);
-    return strcmp(slash, expected) == 0;
+    return validOtaArtifactPath(slash, filename);
 }
 
 bool waitForOriginalPeer(const Job& job) {

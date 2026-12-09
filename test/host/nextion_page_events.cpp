@@ -193,12 +193,17 @@ void test_ota_restores_home_by_name_and_other_pages_by_id()
     assert(!f.sent("page 12"));
 }
 
+<<<<<<< HEAD
 void test_config_scrollbar_follows_pagination()
+=======
+void test_config_pagination_and_alarm_controls()
+>>>>>>> stephdust/dev
 {
     Fixture f;
     ConfigMenuView view{};
     view.pageCount = 3;
     assert(f.page(10).type == HmiEventType::ConfigEnter);
+<<<<<<< HEAD
     const auto assertHmiOwnsVisibility = [&f]() {
         for (const char* command : {"vis bBack,", "vis bValid,", "vis bPrev,",
                                     "vis bNext,", "tsw bBack,", "tsw bValid,"}) {
@@ -207,11 +212,15 @@ void test_config_scrollbar_follows_pagination()
     };
     assert(f.driver.showConfigLoading("Configuration"));
     assertHmiOwnsVisibility();
+=======
+    assert(f.driver.showConfigLoading("Configuration"));
+>>>>>>> stephdust/dev
     for (uint8_t page = 0; page < view.pageCount; ++page) {
         view.pageIndex = page;
         testNowMs += 200;
         f.serial.transmitted.clear();
         assert(f.driver.renderConfigMenu(view));
+<<<<<<< HEAD
         assertHmiOwnsVisibility();
         const std::string bytes(f.serial.transmitted.begin(), f.serial.transmitted.end());
         const std::string pageCommand = "nPage.val=" + std::to_string(page + 1);
@@ -220,18 +229,47 @@ void test_config_scrollbar_follows_pagination()
         assert(f.sent("click mDrawScroll,0"));
         assert(bytes.find("nPages.val=3") < bytes.find("click mDrawScroll,0"));
         assert(bytes.find("tsw bNext,") < bytes.find("click mDrawScroll,0"));
+=======
+        const std::string pageCommand = "nPage.val=" + std::to_string(page + 1);
+        assert(f.sent(pageCommand.c_str()));
+        assert(f.sent("nPages.val=3"));
+        assert(f.sent(page > 0 ? "tsw bPrev,1" : "tsw bPrev,0"));
+        assert(f.sent(page + 1 < view.pageCount ? "tsw bNext,1" : "tsw bNext,0"));
+        assert(!f.sent("click mDrawScroll,0")); // absent on the canonical HMI
+>>>>>>> stephdust/dev
     }
     (void)f.page(11);
     assert(f.driver.isAlarmPage());
     testNowMs += 200;
     f.serial.transmitted.clear();
     assert(f.driver.renderConfigMenu(view));
+<<<<<<< HEAD
     assert(!f.sent("click mDrawScroll,0"));
+=======
+    for (const char* command : {"vis bBack,", "vis bValid,", "tsw bBack,", "tsw bValid,"})
+        assert(!f.sent(command));
+}
+
+void test_heater_action()
+{
+    Fixture f;
+    const HmiEvent event = f.receive({'#', 3, 0x60, 0x11, 1});
+    assert(event.type == HmiEventType::Command);
+    assert(event.command == HmiCommandId::HomeHeaterToggle);
+    assert(f.receive({'#', 3, 0x60, 0x13, 1}).command == HmiCommandId::HomeFillingToggle);
+    const auto capability = f.receive({'#', 3, 0x60, 0x12, 1});
+    assert(capability.command == HmiCommandId::HomeAnimCapabilities && capability.value == 1);
+>>>>>>> stephdust/dev
 }
 
 int main()
 {
+<<<<<<< HEAD
     test_config_scrollbar_follows_pagination();
+=======
+    test_heater_action();
+    test_config_pagination_and_alarm_controls();
+>>>>>>> stephdust/dev
     test_ota_restores_home_by_name_and_other_pages_by_id();
     test_home_after_explicit_menu_exit();
     test_page_reports_preserve_navigation_types();

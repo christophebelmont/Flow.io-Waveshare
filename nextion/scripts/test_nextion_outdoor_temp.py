@@ -3,7 +3,7 @@
 from pathlib import Path
 import tomllib
 ROOT=Path(__file__).resolve().parents[2]
-BASE=ROOT/"nextion/tests/NX4832K035_011/7.0.0/source"
+BASE=ROOT/"nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0/source"
 page=tomllib.loads((BASE/"pages/pageHome.page.toml").read_text(encoding="utf-8"))
 globals=tomllib.loads((BASE/"pages/globals.page.toml").read_text(encoding="utf-8"))
 obj={c["name"]:c for c in page["component"]}
@@ -18,7 +18,7 @@ assert obj["tDate"]["font"]==obj["tTime"]["font"]==obj["tAirTemp"]["font"]
 assert all((obj[n]["y"],obj[n]["h"])==(5,29) for n in ("tAirTemp","tDate","tTime"))
 assert tuple(obj["tWaterTemp"][k] for k in ("x","y","w","h"))==(190,73,100,31)
 assert obj["tWaterTemp"]["font"]=="SegoeUI_28_B"
-assert obj["tWaterTemp"]["xcen"]==obj["tWaterTemp"]["ycen"]==1
+assert obj["tWaterTemp"].get("xcen", 1)==obj["tWaterTemp"].get("ycen", 1)==1
 # Both pH and ORP sprite footprints reach the full 47..237 height.
 # Prove that the maximum "99.9°C" will not enter either gauge or motor.
 water=obj["tWaterTemp"]

@@ -21,7 +21,7 @@ Sources constructeur : [page produit](https://www.waveshare.com/product/esp32-s3
 |---|---|
 | W5500 Ethernet | GPIO13 MOSI, 14 MISO, 15 SCLK, 16 CS, 12 INT, 39 RST |
 | Bus I2C partagé | GPIO42 SDA, GPIO41 SCL, 400 kHz |
-| UART Nextion | UART2, RX44, TX43, 115200 bauds |
+| UART Nextion | UART2, RX44, TX43, 115 200 bauds en fonctionnement ; 460 800 bauds pour le [transfert TFT](../integration/nextion-ota.md) |
 | OneWire eau | GPIO20 |
 | OneWire air | GPIO19 |
 | Entrées utilisateur | GPIO5 à GPIO11 |

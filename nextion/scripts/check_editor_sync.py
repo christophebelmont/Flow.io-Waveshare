@@ -33,7 +33,7 @@ def ensure(root: Path, models: tuple[str, ...] = MODELS) -> None:
         raise ValueError("select at least one canonical Nextion source model")
     git(root, "rev-parse", "--show-toplevel")
     for model in models:
-        source = f"nextion/tests/{model}/{VERSION}/source"
+        source = f"nextion/releases/{VERSION}/FlowIO_Nextion_{model}-{VERSION}/source"
         hmi = f"nextion/releases/{VERSION}/FlowIO_Nextion_{model}-{VERSION}.HMI"
         if not (root / source / "app.toml").is_file():
             raise RuntimeError(f"missing nxwright source: {source}")

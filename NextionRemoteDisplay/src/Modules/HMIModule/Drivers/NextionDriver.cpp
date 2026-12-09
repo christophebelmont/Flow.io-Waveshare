@@ -1,3 +1,4 @@
+#include "../../../../../shared/hmi/NextionWireConstants.h"
 /**
  * @file NextionDriver.cpp
  * @brief Implementation file.
@@ -5,6 +6,11 @@
 
 #include "Modules/HMIModule/Drivers/NextionDriver.h"
 #include "../../../../../shared/hmi/NextionFirmwareUpdateOverlay.h"
+#include "../../../../../shared/hmi/NextionHomeSkin.h"
+#include "../../../../../shared/hmi/NextionPagePolicy.h"
+#include "../../../../../shared/hmi/NextionUart.h"
+#include "../../../../../shared/hmi/NextionTftUpload.h"
+#include "../../../../../shared/hmi/NextionBaudDiscovery.h"
 #include "Modules/HMIModule/Drivers/NextionDisplayIdentity.h"
 
 #include <stdarg.h>
@@ -13,231 +19,12 @@
 #include <stdlib.h>
 #include <string.h>
 
-namespace {
-
-static constexpr uint8_t NEXTION_FF = 0xFF;
-static constexpr uint8_t NEXTION_RSP_STRING = 0x70;
-static constexpr uint8_t NEXTION_RSP_NUMBER = 0x71;
-static constexpr uint8_t NEXTION_RSP_PAGE = 0x66;
-static constexpr uint8_t NEXTION_RSP_TOUCH = 0x65;
-static constexpr uint8_t NEXTION_RSP_SLEEP = 0x86;
-static constexpr uint8_t NEXTION_RSP_WAKE = 0x87;
-static constexpr uint8_t NEXTION_CUSTOM_START = '#';
-static constexpr uint8_t NEXTION_CMD_PAGE = 0x50;
-static constexpr uint8_t NEXTION_CMD_NAV = 0x51;
-static constexpr uint8_t NEXTION_CMD_ROW_ACTIVATE = 0x52;
-static constexpr uint8_t NEXTION_CMD_ROW_TOGGLE = 0x53;
-static constexpr uint8_t NEXTION_CMD_ROW_CYCLE = 0x54;
-static constexpr uint8_t NEXTION_CMD_ROW_EDIT = 0x55;
-static constexpr uint8_t NEXTION_CMD_ROW_SET_TEXT = 0x56;
-static constexpr uint8_t NEXTION_CMD_ROW_SET_SLIDER = 0x57;
-static constexpr uint8_t NEXTION_CMD_HOME_ACTION = 0x60;
-
-static constexpr uint8_t NAV_HOME = 1;
-static constexpr uint8_t NAV_BACK = 2;
-static constexpr uint8_t NAV_VALIDATE = 3;
-static constexpr uint8_t NAV_NEXT = 4;
-static constexpr uint8_t NAV_PREV = 5;
-static constexpr uint8_t NAV_CONFIG_EXIT = 6;
-static constexpr uint8_t HOME_ACTION_FILTRATION = 1;
-static constexpr uint8_t HOME_ACTION_AUTO_MODE = 2;
-static constexpr uint8_t HOME_ACTION_SYNC = 3;
-static constexpr uint8_t HOME_ACTION_CONFIG_OPEN = 4;
-static constexpr uint8_t HOME_ACTION_PH_PUMP = 5;
-static constexpr uint8_t HOME_ACTION_ORP_PUMP = 6;
-static constexpr uint8_t HOME_ACTION_PH_PUMP_TOGGLE = 7;
-static constexpr uint8_t HOME_ACTION_ORP_PUMP_TOGGLE = 8;
-static constexpr uint8_t HOME_ACTION_FILTRATION_TOGGLE = 9;
-static constexpr uint8_t HOME_ACTION_AUTO_MODE_TOGGLE = 10;
-static constexpr uint8_t HOME_ACTION_ORP_AUTO_MODE_TOGGLE = 11;
-static constexpr uint8_t HOME_ACTION_PH_AUTO_MODE_TOGGLE = 12;
-static constexpr uint8_t HOME_ACTION_WINTER_MODE_TOGGLE = 13;
-static constexpr uint8_t HOME_ACTION_LIGHTS_TOGGLE = 14;
-static constexpr uint8_t HOME_ACTION_ROBOT_TOGGLE = 15;
-static constexpr uint8_t HOME_ACTION_DISPLAY_WIFI_FACTORY_RESET = 16;
-
-namespace NextionObject {
-static constexpr const char* WaterTempText = "globals.vaWaterTemp";
-static constexpr const char* AirTempText = "globals.vaAirTemp";
-static constexpr const char* PhText = "globals.vaPhValue";
-static constexpr const char* OrpText = "globals.vaOrpValue";
-static constexpr const char* TimeText = "tTime";
-static constexpr const char* DateText = "tDate";
-static constexpr const char* ErrorMessageText = "globals.vaErrMsg";
-static constexpr const char* DayText = "globals.vaDayText";
-static constexpr const char* MonthText = "globals.vaMonthText";
-static constexpr const char* PhGaugePercent = "vapHPercent";
-static constexpr const char* OrpGaugePercent = "vaOrpPercent";
-static constexpr const char* StateBits = "globals.vaStates";
-static constexpr const char* AlarmBits = "globals.vaAlarms";
-static constexpr const char* DisplayVersionExpr = "globals.vaVersion.txt";
-} // namespace NextionObject
-
-static bool versionMajorEquals_(const char* version, uint8_t expected)
-{
-    if (!version || version[0] < '0' || version[0] > '9') return false;
-    uint16_t major = 0U;
-    size_t pos = 0U;
-    while (version[pos] >= '0' && version[pos] <= '9') {
-        major = (uint16_t)(major * 10U + (uint16_t)(version[pos] - '0'));
-        if (major > 99U) return false;
-        ++pos;
-    }
-    return pos > 0U && version[pos] == '.' && major == expected;
-}
-
-static bool isVersionTextValid_(const char* version)
-{
-    if (!version) return false;
-    uint8_t part = 0U;
-    uint8_t digits = 0U;
-    for (size_t i = 0U; version[i] != '\0'; ++i) {
-        const char c = version[i];
-        if (c >= '0' && c <= '9') {
-            if (++digits > 2U) return false;
-            continue;
-        }
-        if (c == '.' && digits > 0U && part < 2U) {
-            ++part;
-            digits = 0U;
-            continue;
-        }
-        return false;
-    }
-    return part == 2U && digits > 0U;
-}
-
-static bool isAlarmRowKey_(const char* key)
-{
-    return key &&
-           key[0] == 'a' &&
-           key[1] == 'l' &&
-           key[2] == 'a' &&
-           key[3] == 'r' &&
-           key[4] == 'm' &&
-           key[5] == '_';
-}
-
-} // namespace
-
-bool NextionDriver::begin()
-{
-    if (started_) return true;
-    if (!cfg_.serial) return false;
-
-    if (cfg_.rxPin >= 0 && cfg_.txPin >= 0) {
-        cfg_.serial->begin(cfg_.baud, SERIAL_8N1, cfg_.rxPin, cfg_.txPin);
-    } else {
-        cfg_.serial->begin(cfg_.baud);
-    }
-    delay(30);
-    started_ = true;
-    pageReady_ = false;
-    versionDetected_ = false;
-    communicationDetected_ = false;
-    identityDetected_ = false;
-    displayIdentity_ = HmiDisplayIdentity{};
-    homeStateKnown_ = false;
-    displayVersion_[0] = '\0';
-    lastRenderMs_ = 0;
-    sleeping_ = false;
-    firmwareUpdateScreenActive_ = false;
-    firmwareUpdateRestorePage_ = cfg_.homePageId;
-    customFrameActive_ = false;
-    customExpectedLen_ = 0;
-    customLen_ = 0;
-    pageResponseActive_ = false;
-    pageResponseLen_ = 0;
-    touchResponseActive_ = false;
-    touchResponseLen_ = 0;
-    currentPageKnown_ = false;
-    currentPage_ = 0;
-    configVisibilityMask_ = 0U;
-    configVisibilityKnownMask_ = 0U;
-
-    (void)refreshSleepState();
-    (void)detectDisplayIdentity();
-    (void)detectDisplayVersion();
-    // ESP32 OTA leaves the independent Nextion running, including any
-    // pixel-only black update overlay. A page reload after ESP32 reboot
-    // is required to recover all of the existing HMI components.
-    // No .tft data is written and no HMI assets are changed.
-    // The HMI 7.0.0 page 0 is "globals", not the visible Home page.
-    // Always use its symbolic name: the numeric ID differs across HMIs.
-    (void)requestHomePage();
-    return true;
-}
-
-bool NextionDriver::requestHomePage()
-{
-    if (!started_ || !cfg_.serial || firmwareUpdateScreenActive_) return false;
-    if (sleeping_ && !wakeFromSleep()) return false;
-    if (!sendCmd_("page pageHome")) return false;
-    currentPageKnown_ = false;
-    pageReady_ = false;
-    return true;
-}
-
 void NextionDriver::tick(uint32_t nowMs)
 {
-    (void)nowMs;
-}
-
-bool NextionDriver::sendCmd_(const char* cmd)
-{
-    return sendRawCmd_(cmd);
-}
-
-bool NextionDriver::sendRawCmd_(const char* cmd)
-{
-    if (!started_ || !cfg_.serial || !cmd) return false;
-    emitDebug_("tx-cmd", reinterpret_cast<const uint8_t*>(cmd), (uint8_t)strnlen(cmd, TxBufSize - 1U));
-    cfg_.serial->print(cmd);
-    cfg_.serial->write(NEXTION_FF);
-    cfg_.serial->write(NEXTION_FF);
-    cfg_.serial->write(NEXTION_FF);
-    return true;
-}
-
-bool NextionDriver::requestPageReport()
-{
-    if (sleeping_) return false;
-    return sendCmd_("sendme");
-}
-
-bool NextionDriver::currentPage(uint8_t& out) const
-{
-    if (!currentPageKnown_) return false;
-    out = currentPage_;
-    return true;
-}
-
-bool NextionDriver::isHomePage() const
-{
-    return currentPageKnown_ && isHomePageId_(currentPage_);
-}
-
-bool NextionDriver::isConfigPage() const
-{
-    return currentPageKnown_ && isMenuPageId_(currentPage_);
-}
-
-bool NextionDriver::isAlarmPage() const
-{
-    return currentPageKnown_ && isAlarmPageId_(currentPage_);
-}
-
-bool NextionDriver::setTouchEnabled(bool enabled)
-{
-    if (sleeping_) return false;
-    return sendCmdFmt_("tsw 255,%u", enabled ? 1U : 0U);
-}
-
-bool NextionDriver::setObjectVisible(const char* objectName, bool visible)
-{
-    if (!started_ || !objectName || objectName[0] == '\0') return false;
-    if (sleeping_) return false;
-    return sendCmdFmt_("vis %s,%u", objectName, visible ? 1U : 0U);
+    if (bootHomePending_ && !sleeping_ && !firmwareUpdateScreenActive_ &&
+        (uint32_t)(nowMs - bootHomeStartedMs_) >= 5000U) {
+        (void)requestHomePage();
+    }
 }
 
 bool NextionDriver::setNumericValue(const char* objectName, uint32_t value)
@@ -249,8 +36,7 @@ bool NextionDriver::setNumericValue(const char* objectName, uint32_t value)
 bool NextionDriver::uploadFirmware(size_t imageSize, HmiFirmwareReadCallback read, void* readCtx)
 {
     // Keep the previously validated baud rate and 4096-byte ACK protocol.
-    static constexpr uint32_t UploadBaud = 460800U;
-    static constexpr size_t UploadPacketSize = 4096U;
+    static constexpr size_t UploadPacketSize = NextionTftUpload::PacketSize;
     uploadFailure_ = "tft_uart_not_ready";
     lastUploadCommandBaud_ = 0U;
 
@@ -265,13 +51,7 @@ bool NextionDriver::uploadFirmware(size_t imageSize, HmiFirmwareReadCallback rea
     }
 
     while (cfg_.serial->available() > 0) (void)cfg_.serial->read();
-    customFrameActive_ = false;
-    customExpectedLen_ = 0U;
-    customLen_ = 0U;
-    pageResponseActive_ = false;
-    pageResponseLen_ = 0U;
-    touchResponseActive_ = false;
-    touchResponseLen_ = 0U;
+    resetReceiveState_();
 
     size_t firstChunkSize = imageSize < UploadPacketSize ? imageSize : UploadPacketSize;
     if (!read(readCtx, packet, firstChunkSize, 10000U)) {
@@ -285,43 +65,20 @@ bool NextionDriver::uploadFirmware(size_t imageSize, HmiFirmwareReadCallback rea
     // Retry only the initial whmi-wri handshake: never change the established
     // 460800-baud TFT transfer, and never write any TFT byte without 0x05.
     // The first attempt deliberately preserves the previously working path.
-    const uint32_t commandBauds[] = {cfg_.baud, 9600U};
-    bool uploadReady = false;
-    for (size_t attempt = 0U; attempt < 2U && !uploadReady; ++attempt) {
-        const uint32_t commandBaud = commandBauds[attempt];
-        if (attempt > 0U && commandBaud == commandBauds[0]) continue;
-
-        cfg_.serial->updateBaudRate(commandBaud);
-        while (cfg_.serial->available() > 0) (void)cfg_.serial->read();
-        lastUploadCommandBaud_ = commandBaud;
-
-        if (attempt > 0U) {
-            // Nextion upload protocol v1.1: exit active reparse mode, then
-            // resynchronize with an empty command. Only run this recovery
-            // preamble after the normal initial ACK was absent.
-            (void)sendCmd_("DRAKJHSUYDGBNCJHGJKSHBDN");
-            (void)sendCmd_("");
-            cfg_.serial->flush();
-            delay(40U);
-            while (cfg_.serial->available() > 0) (void)cfg_.serial->read();
-        }
-
-        if (!sendCmdFmt_("whmi-wri %lu,%lu,0",
-                         (unsigned long)imageSize, (unsigned long)UploadBaud)) {
-            uploadFailure_ = "tft_uart_whmi_command_failed";
-            break;
-        }
-        cfg_.serial->flush();
-        cfg_.serial->updateBaudRate(UploadBaud);
-        uploadReady = waitUploadAck_(2000U);
-        if (!uploadReady) {
-            uploadFailure_ = "tft_uart_initial_ack_timeout";
-            // Restore the original UART before a recovery attempt or exit.
-            cfg_.serial->updateBaudRate(cfg_.baud);
-        }
-    }
-    if (!uploadReady) {
+    const uint32_t detectedBaud = NextionBaudDiscovery::discover(*cfg_.serial, cfg_.baud,
+        [this](uint32_t rate) { cfg_.serial->updateBaudRate(rate); },
+        [this](const char* command) { return sendCmd_(command); });
+    cfg_.serial->updateBaudRate(cfg_.baud);
+    NextionTftUpload::Session session;
+    if (!session.begin(*cfg_.serial, imageSize, detectedBaud ? detectedBaud : cfg_.baud,
+        [this](uint32_t baud) { cfg_.serial->updateBaudRate(baud); },
+        [this](const char* command) { return sendCmd_(command); }, lastUploadCommandBaud_)) {
+        uploadFailure_ = NextionTftUpload::diagnostic(session.failure());
+        cfg_.serial->updateBaudRate(cfg_.baud);
         delete[] packet;
+        invalidateDisplayIdentity_();
+        homeNavigation_.reset(true);
+        invalidatePageState_();
         return false;
     }
 
@@ -329,491 +86,50 @@ bool NextionDriver::uploadFirmware(size_t imageSize, HmiFirmwareReadCallback rea
     bool ok = true;
     while (offset < imageSize) {
         const size_t chunkSize = (imageSize - offset < UploadPacketSize)
-                                     ? imageSize - offset
-                                     : UploadPacketSize;
+                                     ? imageSize - offset : UploadPacketSize;
         if (offset > 0U && !read(readCtx, packet, chunkSize, 10000U)) {
             uploadFailure_ = "tft_uart_packet_read_failed";
             ok = false;
             break;
         }
-        if (cfg_.serial->write(packet, chunkSize) != chunkSize) {
-            uploadFailure_ = "tft_uart_packet_write_failed";
-            ok = false;
-            break;
-        }
-        cfg_.serial->flush();
-        if (!waitUploadAck_(5000U)) {
-            uploadFailure_ = "tft_uart_packet_ack_timeout";
+        if (!session.write(*cfg_.serial, packet, chunkSize)) {
+            uploadFailure_ = NextionTftUpload::diagnostic(session.failure());
             ok = false;
             break;
         }
         offset += chunkSize;
+        // ACK before requesting another network packet.
+        if (offset < imageSize && !session.acknowledgeIntermediate(*cfg_.serial)) {
+            uploadFailure_ = NextionTftUpload::diagnostic(session.failure());
+            ok = false;
+            break;
+        }
     }
-
-    cfg_.serial->updateBaudRate(cfg_.baud);
     delete[] packet;
-    versionDetected_ = false;
-    displayVersion_[0] = '\0';
-    identityDetected_ = false;
-    displayIdentity_ = HmiDisplayIdentity{};
-    homeStateKnown_ = false;
-    communicationDetected_ = false;
-    pageReady_ = false;
-    currentPageKnown_ = false;
+    if (ok) {
+        ok = session.complete(*cfg_.serial, cfg_.baud,
+            [this](uint32_t baud) { cfg_.serial->updateBaudRate(baud); });
+        if (!ok) uploadFailure_ = NextionTftUpload::diagnostic(session.failure());
+    } else {
+        cfg_.serial->updateBaudRate(cfg_.baud);
+    }
+    invalidateDisplayIdentity_();
+    homeNavigation_.reset(true);
+    invalidatePageState_();
     if (ok) uploadFailure_ = nullptr;
     return ok;
 }
 
-bool NextionDriver::waitUploadAck_(uint16_t timeoutMs)
+
+
+void NextionDriver::cacheHomeSkin(uint32_t stateBits)
 {
-    if (!cfg_.serial) return false;
-    const uint32_t startedAtMs = millis();
-    while ((uint32_t)(millis() - startedAtMs) < timeoutMs) {
-        while (cfg_.serial->available() > 0) {
-            const int value = cfg_.serial->read();
-            if (value == 0x05) return true;
-        }
-        delay(1);
-    }
-    return false;
+    homeNavigation_.cacheStateBits(stateBits);
 }
 
-bool NextionDriver::sendCmdFmt_(const char* fmt, ...)
+bool NextionDriver::syncCachedHomeSkin()
 {
-    if (!fmt) return false;
-    char cmd[TxBufSize]{};
-    va_list ap;
-    va_start(ap, fmt);
-    const int n = vsnprintf(cmd, sizeof(cmd), fmt, ap);
-    va_end(ap);
-    if (n <= 0 || (size_t)n >= sizeof(cmd)) return false;
-    return sendCmd_(cmd);
-}
-
-bool NextionDriver::sendNum_(const char* objectName, uint32_t value)
-{
-    if (!objectName || objectName[0] == '\0') return false;
-    return sendCmdFmt_("%s.val=%lu", objectName, (unsigned long)value);
-}
-
-bool NextionDriver::sendInt_(const char* objectName, int32_t value)
-{
-    if (!objectName || objectName[0] == '\0') return false;
-    return sendCmdFmt_("%s.val=%ld", objectName, (long)value);
-}
-
-void NextionDriver::sanitizeText_(char* out, size_t outLen, const char* in) const
-{
-    if (!out || outLen == 0) return;
-    if (!in) in = "";
-
-    size_t pos = 0;
-    for (size_t i = 0; in[i] != '\0' && pos + 1 < outLen; ++i) {
-        const unsigned char uc = (unsigned char)in[i];
-        if (uc < 32U) continue;
-        const char c = (char)uc;
-        if (c == '"' || c == '\\') {
-            if (pos + 2 >= outLen) break;
-            out[pos++] = '\\';
-            out[pos++] = c;
-            continue;
-        }
-        out[pos++] = c;
-    }
-    out[pos] = '\0';
-}
-
-bool NextionDriver::sendText_(const char* objectName, const char* value)
-{
-    if (!objectName || objectName[0] == '\0') return false;
-    char safe[96]{};
-    char cmd[TxBufSize]{};
-    sanitizeText_(safe, sizeof(safe), value);
-
-    const size_t nameLen = strlen(objectName);
-    const size_t safeLen = strlen(safe);
-    if (nameLen + safeLen + 8U >= sizeof(cmd)) return false;
-
-    size_t pos = 0U;
-    memcpy(cmd + pos, objectName, nameLen);
-    pos += nameLen;
-    cmd[pos++] = '.';
-    cmd[pos++] = 't';
-    cmd[pos++] = 'x';
-    cmd[pos++] = 't';
-    cmd[pos++] = '=';
-    cmd[pos++] = '"';
-    memcpy(cmd + pos, safe, safeLen);
-    pos += safeLen;
-    cmd[pos++] = '"';
-    cmd[pos] = '\0';
-    return sendCmd_(cmd);
-}
-
-const char* NextionDriver::homeTextObjectName_(HmiHomeTextField field) const
-{
-    switch (field) {
-        case HmiHomeTextField::WaterTemp:
-            return NextionObject::WaterTempText;
-        case HmiHomeTextField::AirTemp:
-            return NextionObject::AirTempText;
-        case HmiHomeTextField::Ph:
-            return NextionObject::PhText;
-        case HmiHomeTextField::Orp:
-            return NextionObject::OrpText;
-        case HmiHomeTextField::Time:
-            return NextionObject::TimeText;
-        case HmiHomeTextField::Date:
-            return NextionObject::DateText;
-        case HmiHomeTextField::ErrorMessage:
-            return NextionObject::ErrorMessageText;
-        case HmiHomeTextField::DayText:
-            return NextionObject::DayText;
-        case HmiHomeTextField::MonthText:
-            return NextionObject::MonthText;
-        default:
-            return nullptr;
-    }
-}
-
-const char* NextionDriver::homeGaugeObjectName_(HmiHomeGaugeField field) const
-{
-    switch (field) {
-        case HmiHomeGaugeField::PhPercent:
-            return NextionObject::PhGaugePercent;
-        case HmiHomeGaugeField::OrpPercent:
-            return NextionObject::OrpGaugePercent;
-        default:
-            return nullptr;
-    }
-}
-
-bool NextionDriver::publishHomeText(HmiHomeTextField field, const char* text)
-{
-    if (!started_) return false;
-    if (sleeping_) return false;
-    return sendText_(homeTextObjectName_(field), text);
-}
-
-bool NextionDriver::publishHomeGaugePercent(HmiHomeGaugeField field, uint16_t percent)
-{
-    if (!started_) return false;
-    if (sleeping_) return false;
-    return sendNum_(homeGaugeObjectName_(field), percent);
-}
-
-bool NextionDriver::publishHomeStateBits(uint32_t stateBits)
-{
-    if (!started_ || sleeping_) return false;
-    if (!sendNum_(NextionObject::StateBits, stateBits)) return false;
-    homeStateBits_ = stateBits;
-    homeStateKnown_ = true;
-    return true;
-}
-
-bool NextionDriver::publishHomeAlarmBits(uint32_t alarmBits)
-{
-    if (!started_) return false;
-    if (sleeping_) return false;
-    return sendNum_(NextionObject::AlarmBits, alarmBits);
-}
-
-bool NextionDriver::isFullRowMenuLayout_() const
-{
-    // 7.0.0 5-inch/7-inch TFTs keep the 800x480 legacy widgets.
-    // Unknown model => conservative layout; do not write hotspot-only values.
-    return versionDetected_ && strcmp(displayVersion_, "7.0.0") == 0 &&
-           identityDetected_ &&
-           strncmp(displayIdentity_.compatibility, "NX4832K035", 10U) == 0;
-}
-
-bool NextionDriver::legacyAutoToggle_(HmiEvent& out) const
-{
-    // Version 6 auto toggles only Manual/Auto. A three-mode cycle would
-    // accidentally select Winter, changing filtration behavior.
-    if (!homeStateKnown_) return false;
-    out.command = HmiCommandId::HomeOperatingModeSet;
-    out.value = (homeStateBits_ & (1UL << HMI_HOME_STATE_AUTO_MODE)) != 0U ? 0U : 1U;
-    return true;
-}
-
-bool NextionDriver::isLegacyV2() const
-{
-    return versionDetected_ && versionMajorEquals_(displayVersion_, 2U);
-}
-
-bool NextionDriver::publishV2Needles(const NextionV2NeedlePublish& publish)
-{
-    if (!started_ || !isLegacyV2()) return false;
-    if (sleeping_) return false;
-
-    bool ok = true;
-    if (publish.ph) ok = sendInt_("vaPHNiddle", publish.phNeedle) && ok;
-    if (publish.orp) ok = sendInt_("vaOrpNiddle", publish.orpNeedle) && ok;
-    if (publish.psi) ok = sendNum_("vaPSINiddle", publish.psiNeedle) && ok;
-    return ok;
-}
-
-bool NextionDriver::readNumberResponse_(uint32_t& value, uint16_t timeoutMs)
-{
-    value = 0U;
-    if (!started_ || !cfg_.serial) return false;
-
-    uint8_t frame[12]{};
-    uint8_t len = 0U;
-    uint8_t ffCount = 0U;
-    const uint32_t start = millis();
-
-    while ((uint32_t)(millis() - start) < (uint32_t)timeoutMs) {
-        while (cfg_.serial->available() > 0) {
-            const int rb = cfg_.serial->read();
-            if (rb < 0) break;
-            const uint8_t b = (uint8_t)rb;
-
-            if (b == NEXTION_FF) {
-                ++ffCount;
-                if (ffCount >= 3U) {
-                    if (len >= 5U && frame[0] == NEXTION_RSP_NUMBER) {
-                        value = (uint32_t)frame[1] |
-                                ((uint32_t)frame[2] << 8) |
-                                ((uint32_t)frame[3] << 16) |
-                                ((uint32_t)frame[4] << 24);
-                        return true;
-                    }
-                    len = 0U;
-                    ffCount = 0U;
-                }
-                continue;
-            }
-
-            while (ffCount > 0U) {
-                if (len < sizeof(frame)) frame[len++] = NEXTION_FF;
-                --ffCount;
-            }
-
-            if (len < sizeof(frame)) {
-                frame[len++] = b;
-            } else {
-                len = 0U;
-                ffCount = 0U;
-            }
-        }
-        delay(1);
-    }
-
-    return false;
-}
-
-bool NextionDriver::readTextResponse_(char* out, size_t outLen, uint16_t timeoutMs)
-{
-    if (!out || outLen == 0U) return false;
-    out[0] = '\0';
-    if (!started_ || !cfg_.serial) return false;
-
-    char frame[HMI_DISPLAY_VERSION_TEXT_MAX]{};
-    uint8_t len = 0U;
-    uint8_t ffCount = 0U;
-    bool stringFrame = false;
-    const uint32_t start = millis();
-
-    while ((uint32_t)(millis() - start) < (uint32_t)timeoutMs) {
-        while (cfg_.serial->available() > 0) {
-            const int rb = cfg_.serial->read();
-            if (rb < 0) break;
-            const uint8_t b = (uint8_t)rb;
-
-            if (b == NEXTION_FF) {
-                ++ffCount;
-                if (ffCount >= 3U) {
-                    if (stringFrame) {
-                        frame[len] = '\0';
-                        strncpy(out, frame, outLen - 1U);
-                        out[outLen - 1U] = '\0';
-                        return true;
-                    }
-                    len = 0U;
-                    ffCount = 0U;
-                    stringFrame = false;
-                }
-                continue;
-            }
-
-            if (ffCount > 0U) {
-                len = 0U;
-                ffCount = 0U;
-                stringFrame = false;
-            }
-
-            if (!stringFrame) {
-                if (b == NEXTION_RSP_STRING) {
-                    stringFrame = true;
-                    len = 0U;
-                }
-                continue;
-            }
-
-            if (len + 1U < sizeof(frame)) {
-                frame[len++] = (char)b;
-            } else {
-                len = 0U;
-                ffCount = 0U;
-                stringFrame = false;
-            }
-        }
-        delay(1);
-    }
-
-    return false;
-}
-
-bool NextionDriver::readNumber_(const char* expr, uint32_t& value, uint16_t timeoutMs)
-{
-    if (!started_ || !cfg_.serial || !expr || expr[0] == '\0') return false;
-
-    while (cfg_.serial->available() > 0) {
-        (void)cfg_.serial->read();
-    }
-    customFrameActive_ = false;
-    customExpectedLen_ = 0U;
-    customLen_ = 0U;
-    pageResponseActive_ = false;
-    pageResponseLen_ = 0U;
-    touchResponseActive_ = false;
-    touchResponseLen_ = 0U;
-
-    if (!sendCmdFmt_("get %s", expr)) return false;
-    return readNumberResponse_(value, timeoutMs);
-}
-
-bool NextionDriver::readText_(const char* expr, char* out, size_t outLen, uint16_t timeoutMs)
-{
-    if (!started_ || !cfg_.serial || !expr || expr[0] == '\0' || !out || outLen == 0U) return false;
-
-    while (cfg_.serial->available() > 0) {
-        (void)cfg_.serial->read();
-    }
-    customFrameActive_ = false;
-    customExpectedLen_ = 0U;
-    customLen_ = 0U;
-    pageResponseActive_ = false;
-    pageResponseLen_ = 0U;
-    touchResponseActive_ = false;
-    touchResponseLen_ = 0U;
-
-    if (!sendCmdFmt_("get %s", expr)) return false;
-    return readTextResponse_(out, outLen, timeoutMs);
-}
-
-bool NextionDriver::readConnectResponse_(char* out, size_t outLen, uint16_t timeoutMs)
-{
-    if (!out || outLen == 0U || !started_ || !cfg_.serial) return false;
-    out[0] = '\0';
-
-    size_t len = 0U;
-    uint8_t ffCount = 0U;
-    const uint32_t start = millis();
-    while ((uint32_t)(millis() - start) < (uint32_t)timeoutMs) {
-        while (cfg_.serial->available() > 0) {
-            const int rb = cfg_.serial->read();
-            if (rb < 0) break;
-            const uint8_t value = (uint8_t)rb;
-            if (value == NEXTION_FF) {
-                if (++ffCount >= 3U) {
-                    if (len > 0U) {
-                        out[len] = '\0';
-                        if (strncmp(out, "comok ", 6U) == 0) return true;
-                    }
-                    len = 0U;
-                    ffCount = 0U;
-                }
-                continue;
-            }
-            if (ffCount > 0U) {
-                len = 0U;
-                ffCount = 0U;
-            }
-            if (len + 1U >= outLen) {
-                len = 0U;
-                continue;
-            }
-            out[len++] = (char)value;
-        }
-        delay(1);
-    }
-    out[0] = '\0';
-    return false;
-}
-
-bool NextionDriver::detectDisplayIdentity(uint16_t timeoutMs, bool force)
-{
-    if (identityDetected_ && !force) return true;
-    if (!started_ || !cfg_.serial || sleeping_) return false;
-
-    while (cfg_.serial->available() > 0) {
-        (void)cfg_.serial->read();
-    }
-    customFrameActive_ = false;
-    customExpectedLen_ = 0U;
-    customLen_ = 0U;
-    pageResponseActive_ = false;
-    pageResponseLen_ = 0U;
-    touchResponseActive_ = false;
-    touchResponseLen_ = 0U;
-
-    if (!sendCmd_("")) return false;
-    delay(40);
-    if (!sendCmd_("connect")) return false;
-
-    char response[192]{};
-    const uint16_t effectiveTimeout = timeoutMs != 0U ? timeoutMs : cfg_.displayIdentityReadTimeoutMs;
-    HmiDisplayIdentity detected{};
-    if (!readConnectResponse_(response, sizeof(response), effectiveTimeout) ||
-        !parseNextionConnectResponse(response, detected)) {
-        return false;
-    }
-
-    displayIdentity_ = detected;
-    identityDetected_ = true;
-    return true;
-}
-
-bool NextionDriver::detectDisplayVersion(uint16_t timeoutMs, bool force)
-{
-    if (versionDetected_ && !force) return true;
-
-    char detected[HMI_DISPLAY_VERSION_TEXT_MAX]{};
-    const uint16_t effectiveTimeout = timeoutMs != 0U ? timeoutMs : cfg_.displayVersionReadTimeoutMs;
-    if (!readText_(NextionObject::DisplayVersionExpr, detected, sizeof(detected), effectiveTimeout)) return false;
-    if (!isVersionTextValid_(detected)) return false;
-
-    strncpy(displayVersion_, detected, sizeof(displayVersion_) - 1U);
-    displayVersion_[sizeof(displayVersion_) - 1U] = '\0';
-    versionDetected_ = true;
-    communicationDetected_ = true;
-    return true;
-}
-
-bool NextionDriver::configureSleep(uint16_t noTouchSeconds, bool wakeOnTouch, bool wakeOnSerial)
-{
-    if (!started_ || sleeping_) return false;
-    bool ok = true;
-    ok = sendCmdFmt_("thsp=%u", (unsigned)noTouchSeconds) && ok;
-    ok = sendCmdFmt_("thup=%u", wakeOnTouch ? 1U : 0U) && ok;
-    ok = sendCmdFmt_("usup=%u", wakeOnSerial ? 1U : 0U) && ok;
-    ok = sendCmd_("ussp=0") && ok;
-    ok = sendCmd_("wup=255") && ok;
-    return ok;
-}
-
-bool NextionDriver::refreshSleepState(uint16_t timeoutMs)
-{
-    if (!started_) return false;
-    uint32_t value = 0U;
-    const uint16_t effectiveTimeout = timeoutMs != 0U ? timeoutMs : cfg_.displayVersionReadTimeoutMs;
-    if (!readNumber_("sleep", value, effectiveTimeout)) return false;
-    communicationDetected_ = true;
-    sleeping_ = value != 0U;
-    return true;
+    return started_ && !sleeping_ && !firmwareUpdateScreenActive_ && syncHomeSkin_();
 }
 
 bool NextionDriver::restartDisplay()
@@ -824,56 +140,21 @@ bool NextionDriver::restartDisplay()
     // The Nextion reboots into its configured startup page and will
     // announce that page again. Clear only volatile render/page state:
     // 'rest' doesn't change the installed TFT or physical model.
-    pageReady_ = false;
-    currentPageKnown_ = false;
+    invalidatePageState_();
     homeStateKnown_ = false;
-    configVisibilityMask_ = 0U;
-    configVisibilityKnownMask_ = 0U;
-    customFrameActive_ = false;
-    customExpectedLen_ = 0U;
-    customLen_ = 0U;
-    pageResponseActive_ = false;
-    pageResponseLen_ = 0U;
-    touchResponseActive_ = false;
-    touchResponseLen_ = 0U;
+    resetReceiveState_();
     sleeping_ = false;
     return true;
 }
 
 // HMI pages report logical IDs (Home=0, Config=10, Alarms=11) that are
 // NOT their physical Nextion page numbers. Select stable symbolic names.
-bool NextionDriver::restoreSavedPage_(uint8_t logicalPageId)
-{
-    if (isHomePageId_(logicalPageId)) return sendCmd_("page pageHome");
-    if (isConfigPageId_(logicalPageId)) return sendCmd_("page pageCfgMenu");
-    if (isAlarmPageId_(logicalPageId)) return sendCmd_("page pageAlarms");
-    // A keyboard/other transient screen cannot be reconstructed from its
-    // virtual ID; Home is a safe and supported recovery destination.
-    return sendCmd_("page pageHome");
-}
 
-bool NextionDriver::showFirmwareUpdateScreen(bool remoteDisplay)
-{
-    if (!started_ || !cfg_.serial) return false;
-    if (firmwareUpdateScreenActive_) return true;
-    const uint8_t previousPage = currentPageKnown_ ? currentPage_ : cfg_.homePageId;
-    if (!wakeFromSleep()) return false;
-    delay(80U);
-    const bool ok = NextionFirmwareUpdateOverlay::draw(
-        displayIdentity_.compatibility, remoteDisplay,
-        [this](const char* command) { return sendCmd_(command); });
-    if (ok) {
-        firmwareUpdateRestorePage_ = previousPage;
-        firmwareUpdateScreenActive_ = true;
-    } else {
-        // A partial UART draw must never leave the old interface blank.
-        (void)restoreSavedPage_(previousPage);
-        currentPageKnown_ = false;
-        pageReady_ = false;
-    }
-    return ok;
-}
+#define FLOWIO_NEXTION_REMOTE_DRIVER
+#include "../../../../../shared/hmi/NextionDriverUart.inc"
+#undef FLOWIO_NEXTION_REMOTE_DRIVER
 
+<<<<<<< HEAD
 bool NextionDriver::restoreFirmwareUpdateScreen()
 {
     if (!firmwareUpdateScreenActive_) return true;
@@ -1544,3 +825,5 @@ bool NextionDriver::pollEvent(HmiEvent& out)
 
     return false;
 }
+=======
+>>>>>>> stephdust/dev

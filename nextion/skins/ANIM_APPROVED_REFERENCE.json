@@ -1,0 +1,78 @@
+{
+  "schema": 1,
+  "skin": "Anime",
+  "page": "pageHomeAnim",
+  "width": 800,
+  "height": 480,
+  "models": [
+    "NX8048P050_011",
+    "NX8048P070_011"
+  ],
+  "owner_approved_reference": {
+    "filename": "nextion_anime_apercu_final_pression_corrigee.png",
+    "sha256": "5a4bbb8229fe4315db9e0201fa2edd67d74be151eacfb3bafd50cd1fcd09aba3",
+    "description": "Dernier dessin final Anime 800x480 accepté dans cette conversation après correction du cadran Pression, 4 décembre 2026; aucune réinterprétation du fond autorisée"
+  },
+  "working_artwork": {
+    "path": "nextion/skins/anim-owner-approved-final-20261204.png",
+    "sha256": "5a4bbb8229fe4315db9e0201fa2edd67d74be151eacfb3bafd50cd1fcd09aba3",
+    "note": "PNG bit-à-bit du dernier aperçu explicitement approuvé, stocké à côté de l'ancien fond pour préserver l'historique"
+  },
+  "review_policy": "owner-native-visual-approval-required-before-hmi-tft-commit",
+  "approved_filling_elbow_20261204": {
+    "approval": "User approved fixed 90-degree elbow and only red lever moving on 2026-12-04",
+    "approved_full_comparison": "vanne_corrigee_coude_identique_fermee_ouverte.png",
+    "approved_full_comparison_sha256": "93101654c64077d8a66c86b4cb343353efcba3bb0ca99122061c3ef3e6ed83cb",
+    "local_states": "nextion/skins/anim-valve-elbow-approved-20261204.png",
+    "local_states_sha256": "bf0512fa74dad81eafe349ca63c3b3857dc0c967154df170d38e52eeb2b958b1",
+    "local_bbox": [
+      690,
+      314,
+      800,
+      375
+    ],
+    "states": [
+      "closed_horizontal",
+      "open_vertical"
+    ],
+    "scope": "Only this local bounded patch may change outside previously approved live data holes; steel pipe and elbow identical in both states"
+  },
+  "prepared_live_underlay": {
+    "path": "nextion/skins/anim-final-live-background-20261204.png",
+    "sha256": "0aeebb849891908afd634be676e08d23f874dd30af532326d3be9737a09053c9",
+    "note": "Image dérivée par suppression locale de démonstrations (date, eau, pH/ORP/pression, PAC, bidons); aucune reconstruction globale.",
+    "orp_axis_cleanup": {
+      "date": "2026-12-04",
+      "reference_sha256": "5a4bbb8229fe4315db9e0201fa2edd67d74be151eacfb3bafd50cd1fcd09aba3",
+      "box": [
+        602,
+        82,
+        639,
+        126
+      ],
+      "restoration": "local 37x44 pixels only: erase previously baked angled ORP red shaft and offset white hub; Nextion draws the SINGLE live needle and centered hub",
+      "protected": "700 scale and ORP label unchanged; exterior to bounded box pixel-exact"
+    },
+    "ph_lcd_dash_cleanup": {
+      "date": "2026-12-04",
+      "previous_sha256": "4f0fbef6bb0e2d5d410ecaf1b40c185adea4070cb23dc5d2a23409e4650a90c2",
+      "edit_box": [
+        170,
+        170,
+        219,
+        177
+      ],
+      "changed_pixels": 268,
+      "purpose": "Remove two residual white demonstration dashes below the native pH value, without changing either cyan LCD bezel or the Nextion live text",
+      "protected": "All 800x480 pixels outside the 49x7 internal pH glass region remain identical; ORP dynamic needle and other approved assets unchanged"
+    },
+    "matching_doser_bottle": {
+      "date": "2026-12-04",
+      "scope": "ORP bottle body only: (210,307)-(276,369); correct same silhouette as pH body translated 81px",
+      "purpose": "Match two bidons exactly in body geometry while preserving blue/yellow liquid, each level, fittings, percentage live text and native button/timer behavior",
+      "source_png_sha256": "0aeebb849891908afd634be676e08d23f874dd30af532326d3be9737a09053c9",
+      "protected": "Original 800x480 owner artwork preserved outside bounded ORP bottle edit and previously approved live-data regions",
+      "preview": "nextion_anime_bidons_identiques_v3.png"
+    }
+  }
+}

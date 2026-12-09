@@ -1,7 +1,7 @@
 # Nextion Flow.io 7.0.0 — 3,5″ + 5″ + 7″ (DEV de test)
 
 > **Branche `stephdust/dev` : environnement de développement et de test.**
-> Les trois HMI/TFT y sont disponibles pour les essais, sans attendre la
+> Les deux HMI et trois TFT y sont disponibles pour les essais, sans attendre la
 > validation matérielle finale. La branche de Christophe reste indépendante.
 > 3,5″ : matériel validé. 7″ : essais en cours. 5″ : essais ultérieurs de Christophe.
 
@@ -13,10 +13,10 @@ Dans ce répertoire :
 - **deux TFT physiquement distincts** : `FlowIO_Nextion_NX8048P050_011-7.0.0.tft` et `FlowIO_Nextion_NX8048P070_011-7.0.0.tft`.
 
 Les deux TFT 800 × 480 sont recompilés ensemble depuis
-[`nextion/tests/NX8048P050_011/7.0.0/source/`](../../tests/NX8048P050_011/7.0.0/source/)
+[`nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/`](FlowIO_Nextion_NX8048P050_011-7.0.0/source/)
 par le workflow `nextion-800x480-v7-validation.yml`, puis copiés ici après
-validation `nxwright` et comparaison des PNG. La source commune reste dans
-`tests/` ; aucun TFT n'est créé par simple renommage de fichier.
+validation `nxwright` et comparaison des PNG. La source commune reste dans le sous-dossier du HMI
+(`source/`) ; aucun TFT n'est créé par simple renommage de fichier.
 
 Pour une compilation locale, `pio run -e nextion` compile toujours **le 3,5″**
 et copie **les TFT 5″/7″ versionnés de ce répertoire** dans `binary/`, puis
@@ -30,9 +30,21 @@ de **test** ne signifie pas que les 5″ et 7″ ont été validés physiquement
 
 Cette release contient le HMI et le TFT 7.0.0 compilés avec **nxwright**
 depuis le projet éditable
-[`nextion/tests/NX4832K035_011/7.0.0/source/`](../../tests/NX4832K035_011/7.0.0/source/).
+[`nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0/source/`](FlowIO_Nextion_NX4832K035_011-7.0.0/source/).
 Le HMI 7.0.0 qui fonctionnait précédemment reste sauvegardé dans la branche
 `backup/nextion-v7-validated-20261127`. La release 6.0.0 reste conservée.
+
+## Organisation des fichiers dérivés
+
+Les deux fichiers HMI et les trois TFT restent à la racine de la release (OTA).
+Chaque HMI possède son propre dossier, du même nom sans extension :
+
+- `source/` : extraction native nxwright (images, polices, pages et macros).
+- `previews/` : aperçus des pages.
+- `validation/` : preuves par page, lorsqu'elles existent.
+- `editor-sync.json` : reçu de synchronisation.
+
+Le HMI 800 × 480 et tous ses dérivés sont communs aux écrans 5″ et 7″.
 
 ## Deux commandes PlatformIO
 
@@ -71,7 +83,9 @@ Le TFT utilisable pour une OTA se trouve dans `binary/`.
 Les commandes `pio run` (compilation complète) et `pio run -e nextion`
 (compilation Nextion seule) génèrent le TFT et le manifeste dans le répertoire
 **local** `binary/`. Elles ne publient pas ces fichiers sur un serveur HTTP
-distant. Si le serveur est séparé, recopier ensemble :
+distant. Le serveur OTA est défini exclusivement dans le Config Store (`flow.io/system/fwupdate` : `update_host` et `update_path`). Le répertoire local `binary/` est une sortie de compilation ; `/binary` est seulement la valeur initiale du répertoire HTTP. Publier le manifeste et ses artefacts ensemble dans le répertoire HTTP configuré (par exemple `/firmwares`, `/flowio/dev` ou `/`). Les chemins des artefacts sont relatifs au manifeste. Cette règle couvre firmware et SPIFFS Flow.io, TFT local, firmware RemoteDisplay et TFT distant.
+
+Recopier ensemble les fichiers locaux suivants vers le répertoire HTTP configuré :
 
 - `binary/FlowIO_Nextion_NX4832K035_011-7.0.0.tft`
 - `binary/manifest.json`
@@ -138,7 +152,7 @@ nxwright est réussie, mais la validation matérielle finale est encore requise
 avant tout PR vers Christophe.
 
 Documentation : [Nextion](../../README.md) ·
-[Tests et sources](../../tests/NX4832K035_011/7.0.0/README.md).
+[Tests et sources](FlowIO_Nextion_NX4832K035_011-7.0.0/README.md).
 
 ## Température extérieure sur Home 3,5″
 

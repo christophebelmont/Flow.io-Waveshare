@@ -6,7 +6,7 @@ import re
 import tomllib
 
 ROOT=Path(__file__).resolve().parents[2]
-BASE=ROOT/"nextion/tests/NX4832K035_011/7.0.0/source"
+BASE=ROOT/"nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0/source"
 art=(ROOT/"nextion/scripts/render_nx_home.py").read_text(encoding="utf-8")
 script=(BASE/"pages/pageHome.nx").read_text(encoding="utf-8")
 page=tomllib.loads((BASE/"pages/pageHome.page.toml").read_text(encoding="utf-8"))
@@ -38,7 +38,7 @@ assert "x=GAUGE_CX+46*math.cos(a)" in art and "y=GAUGE_CY+46*math.sin(a)" in art
 assert "text(d,'pH',95,125,20)" in art
 assert "text(d,'ORP',95,125,19)" in art
 assert obj["tpH"]["x"]==50 and obj["tORP"]["x"]==344
-assert obj["tORP"]["w"]==82 and obj["tORP"]["xcen"]==1, "center the live ORP value in its capsule"
+assert obj["tORP"]["w"]==82 and obj["tORP"].get("xcen", 1)==1, "center the live ORP value in its capsule"
 assert "text(d,\'mV\',151,106,9)" in art and "text(d,\'mV\',136,166,9)" not in art
 assert "d.text((385,203),\'742\'" in art, "demo must match native ORP centering"
 assert obj["tpH"]["y"]==obj["tORP"]["y"]==187

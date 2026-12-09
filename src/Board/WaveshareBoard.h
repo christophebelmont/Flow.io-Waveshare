@@ -421,7 +421,7 @@ inline constexpr LocalUiInputSpec kWaveshareESP32S3Inputs{
  * Downstream firmware-update control pins.
  *
  * Field order:
- *   flowIoEnablePin, flowIoBootPin, nextionRebootPin, nextionUploadBaud.
+ *   flowIoEnablePin, flowIoBootPin, nextionRebootPin.
  *
  * This Waveshare profile is a local Waveshare build and does not control a
  * separate downstream FlowIO target, so the control pins are disabled with -1.
@@ -429,14 +429,13 @@ inline constexpr LocalUiInputSpec kWaveshareESP32S3Inputs{
  * or reboot an external Nextion panel.
  *
  * NVS behavior:
- *   Not stored in NVS. These update-control pins and the Nextion upload baud
- *   are compiled values.
+ *   Not stored in NVS. These update-control pins are compiled values.
+ *   TFT transfer baud is defined by the shared NextionTftUpload session.
  */
 inline constexpr LocalUpdateSpec kWaveshareESP32S3Update{
     -1,      // flowIoEnablePin: local flow.io build has no downstream flow.io target.
     -1,      // flowIoBootPin.
-    -1,      // nextionRebootPin.
-    115200U  // nextionUploadBaud.
+    -1       // nextionRebootPin.
 };
 
 /*

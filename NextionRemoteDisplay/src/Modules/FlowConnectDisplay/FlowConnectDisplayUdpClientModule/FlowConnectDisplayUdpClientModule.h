@@ -8,6 +8,7 @@
 
 #include "Core/Hmi/HmiUdpProtocol.h"
 #include "Core/Hmi/HmiUdpTiming.h"
+#include "../../../../../shared/hmi/HmiUdpTransport.h"
 #include "Core/Module.h"
 #include "Core/NvsKeys.h"
 #include "Core/ServiceBinding.h"
@@ -47,10 +48,8 @@ private:
     // Four missed 1 s heartbeats; same lease on both ESP32s.
     static constexpr uint32_t LinkTimeoutMs = HmiUdpTiming::LinkTimeoutMs;
     static constexpr uint32_t SleepLinkTimeoutMs = HmiUdpTiming::LinkTimeoutMs;
-    static constexpr uint32_t AckRetryMs = 150U;
     // Keep the same reliable packet pending until ACK or link loss. A finite
     // retry budget silently discarded user actions during transient outages.
-    static constexpr uint32_t AckRetryMaxMs = 2000U;
     static constexpr uint32_t HomeRefreshThrottleMs = 10000U;
     static constexpr uint32_t PageProbePeriodMs = 5000U;
     static constexpr uint32_t VersionProbeRetryMs = 2000U;
@@ -62,6 +61,7 @@ private:
     static constexpr uint32_t VersionRecheckPeriodMs = 60000U;
     static constexpr uint32_t ConfigRenderDelayMs = 120U;
     static constexpr uint32_t ConfigValuesDelayMs = 80U;
+    static constexpr uint32_t ConfigRenderRetryMs = 120U;
     static constexpr uint8_t NEXTION_EVENT_QUEUE_SIZE = 6U;
     static constexpr uint32_t InputLockMaxMs = 5000U;
     static constexpr uint16_t NextionSleepNoTouchSeconds = 30U;
@@ -78,6 +78,8 @@ private:
 
     WiFiUDP udp_{};
     NextionDriver nextion_{};
+    bool sleepTimeoutApplied_ = false;
+    uint16_t appliedSleepTimeout_ = 0U;
     SemaphoreHandle_t nextionMutex_ = nullptr;
     HmiService hmiService_{};
     ConfigStore* cfgStore_ = nullptr;
@@ -146,11 +148,7 @@ private:
     char lastLoggedConfigPath_[sizeof(ConfigMenuView::breadcrumb)]{};
 
     uint8_t pendingBuf_[HMI_UDP_MAX_PACKET]{};
-    size_t pendingLen_ = 0;
-    uint16_t pendingSeq_ = 0;
-    HmiUdpMsgType pendingType_ = HmiUdpMsgType::Error;
-    uint8_t pendingAttempts_ = 0;
-    uint32_t pendingLastSendMs_ = 0;
+    HmiUdpTransport::ReliableState reliable_{};
 
     ConfigMenuView configView_{};
     bool configViewCacheValid_ = false;
@@ -160,6 +158,7 @@ private:
     uint32_t configRenderDueMs_ = 0;
     bool configValuesPending_ = false;
     uint32_t configValuesDueMs_ = 0;
+    uint32_t configValuesStartedMs_ = 0;
 
     HmiEvent eventQueue_[NEXTION_EVENT_QUEUE_SIZE]{};
     uint8_t eventHead_ = 0;
@@ -195,12 +194,12 @@ private:
     void scheduleConfigRender_(uint32_t nowMs, const char* reason);
     void scheduleConfigValuesRefresh_(uint32_t nowMs, const char* reason);
     void serviceConfigRendering_(uint32_t nowMs);
+    void cancelConfigRendering_(uint32_t nowMs, const char* reason);
     void resetConfigView_();
     void renderCachedConfigView_(const HmiEvent& event, uint32_t nowMs);
     void setInputLocked_(bool locked, const char* reason, uint32_t nowMs);
     void logDisplayState_(const char* reason, bool force = false);
     void logEvent_(const char* prefix, const HmiEvent& event) const;
-    static bool isMenuEvent_(HmiEventType type);
     void servicePendingAck_(uint32_t nowMs);
     void setFlowConnectionVisible_(bool visible, const char* reason, bool force = false);
     void markSeen_(uint32_t nowMs);
@@ -212,9 +211,7 @@ private:
     bool getPairedFlowioIp_(char* out, size_t outLen) const;
     bool uploadNextionFirmware_(size_t imageSize, HmiFirmwareReadCallback read, void* readCtx);
     const char* getNextionUploadFailure_() const { return nextion_.uploadFailure(); }
-    static void copyText_(char* out, size_t outLen, const char* in);
     static void nextionDebugCallback_(void* ctx, const char* kind, const uint8_t* data, uint8_t len);
-    static const char* msgTypeName_(HmiUdpMsgType type);
     static const char* eventTypeName_(HmiEventType type);
     static const char* commandName_(HmiCommandId command);
     static const char* menuModeName_(ConfigMenuMode mode);

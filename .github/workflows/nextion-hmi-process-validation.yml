@@ -1,0 +1,261 @@
+name: Nextion HMI process validation (NO PUBLISH)
+
+on:
+  push:
+    branches:
+      - feature/nextion-anim-skin-20261202
+    paths:
+      - "nextion/scripts/hmi_reference.py"
+      - "nextion/scripts/hmi_process_support.py"
+      - "nextion/scripts/hmi_geometry.py"
+      - "nextion/scripts/nextion_git_publish.py"
+      - "nextion/scripts/audit_anim_extraction.py"
+      - "nextion/scripts/extract_hmi_cached.py"
+      - "nextion/scripts/hmi_build_cache.py"
+      - "nextion/scripts/test_hmi_reference_policy.py"
+      - "nextion/scripts/test_hmi_build_cache.py"
+      - "nextion/scripts/validate_hmi.py"
+      - "nextion/scripts/test_validate_hmi.py"
+      - ".github/workflows/*.yml"
+      - ".github/workflows/*.yaml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nextion-hmi-process-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  phase-one:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Reject obsolete Node 20 GitHub actions
+        run: |
+          python - <<'PY'
+          import re
+          from pathlib import Path
+          minimum = {"checkout": 6, "setup-python": 6, "upload-artifact": 6, "download-artifact": 6}
+          failures = []
+          for path in sorted(Path(".github/workflows").glob("*.y*ml")):
+              for number, line in enumerate(path.read_text().splitlines(), 1):
+                  match = re.search(r"uses:\s*actions/([\w-]+)@v(\d+)", line)
+                  if match and match[1] in minimum and int(match[2]) < minimum[match[1]]:
+                      failures.append(f"{path}:{number}: {match[0]}")
+          if failures:
+              raise SystemExit("\n".join(failures))
+          print("GitHub action version policy: OK")
+          PY
+      - name: Install pinned NXWright
+        run: python -m pip install --quiet 'git+https://github.com/nixiewright/nxwright.git@e9443a409cc9deb866db7486854fa962d382accc' Pillow
+      - name: Test phases 1–3 preparation, cache and link review policies
+        run: |
+          cd nextion/scripts
+          python -m unittest -q test_hmi_reference_policy test_hmi_build_cache test_validate_hmi
+      - name: Check Pillow compatibility
+        run: python nextion/scripts/test_nextion_pillow_compat.py
+      - name: Verify shared HMI command contract
+        run: python scripts/tests/test_shared_hmi_contract.py
+      - name: Extract both native HMI families and verify cache reuse
+        run: |
+          set -euo pipefail
+          mkdir -p .pio/phase-one
+          for model in NX4832K035_011 NX8048P050_011; do
+            master="nextion/releases/7.0.0/FlowIO_Nextion_${model}-7.0.0.HMI"
+            work=".pio/phase-one/$model"
+            mkdir -p "$work"
+            sha256sum "$master" > "$work/master.sha"
+            for pass in first second; do
+              python nextion/scripts/extract_hmi_cached.py "$master" "$work/$pass" --nxwright "$(command -v nxwright)" --version e9443a409cc9deb866db7486854fa962d382accc --record "$work/cache.json" | tee "$work/$pass.log"
+            done
+            grep 'CACHE HIT' "$work/second.log"
+            page=$(python -c 'import sys,tomllib; from pathlib import Path; print(tomllib.loads((Path(sys.argv[1])/"app.toml").read_text())["pages"][1])' "$work/second")
+            python nextion/scripts/audit_anim_extraction.py "$work/second" --page "$page" --master "$master" > "$work/inventory.json"
+            PYTHONPATH=nextion/scripts python -c 'import sys,tomllib; from pathlib import Path; from validate_hmi import native_background; s=Path(sys.argv[1]); pages=tomllib.loads((s/"app.toml").read_text())["pages"]; found=[native_background(s,p) for p in pages]; print("Native backgrounds:", sum(p is not None for p in found))' "$work/second"
+            sha256sum --check "$work/master.sha"
+          done
+          git diff --exit-code -- nextion/releases binary
+      - name: Continue existing approval simulation through phase 6 (no publication)
+        run: |
+          set -euo pipefail
+          PYTHONPATH=nextion/scripts python - <<'PY'
+          from pathlib import Path
+          import json, tomllib, shutil, sys
+          from unittest.mock import patch
+          from PIL import Image
+          import hmi_reference as hmi
+          from validate_hmi import read_wallpaper_lock, validate
+          root = Path(".pio/phase-one")
+          stages = []
+          for model, size in ((hmi.SMALL, (480, 320)), (hmi.BIG, (800, 480))):
+              dest = root / model
+              source = dest / "second"
+              pages = tomllib.loads((source / "app.toml").read_text())["pages"]
+              page = "testNewPage"
+              assert page not in pages, "Reserved CI test page already exists"
+              from audit_anim_extraction import inventory
+              from unittest.mock import patch
+              with patch("builtins.input", side_effect=["n"] if page not in pages else AssertionError("Unexpected question")):
+                  selected, create = hmi.select_page(pages, page)
+              report = inventory(source, selected=[pages[0] if create else selected])
+              master = Path("nextion/releases/7.0.0") / f"FlowIO_Nextion_{model}-7.0.0.HMI"
+              (dest / "origin.json").write_text(json.dumps(dict(model=model, page=selected, create_page=create,
+                  hmi=master.name, hmi_sha256=hmi._sha(master),
+                  page_index=len(pages) if create else pages.index(selected))))
+              report["source_files"] = hmi.source_fingerprints(source)
+              (dest / "inventory.json").write_text(json.dumps(report))
+              test_wallpaper = dest / "test-only.png"
+              Image.new("RGB", size, "navy").save(test_wallpaper)
+              import hashlib
+              digest = hashlib.sha256(test_wallpaper.read_bytes()).hexdigest()
+              with patch.object(hmi, "EDIT_ROOT", root), patch("builtins.input", side_effect=AssertionError("Phase 2 repeated a known question")):
+                  shutil.copytree(source, dest / "source")
+                  hmi.prepare_wallpaper(model, png=test_wallpaper, approved_sha=digest)
+                  png, lock = read_wallpaper_lock(dest / "wallpaper.json")
+                  assert png.read_bytes() == test_wallpaper.read_bytes()
+                  # Continue once from the existing simulated approval, no new
+                  # approval or test vector. NXWright checks the new source.
+                  hmi.lock_request_plan(dest, dict(request="Simulation CI : création de la page native de test", requirements=["Page de test et fond"], checks=[dict(file="app.toml", path=["pages"], equals=pages + [selected] if create else pages)]))
+                  design = hmi.prepare_design(model, nx=shutil.which("nxwright"))
+                  # The existing simulation changes only its background, not
+                  # dynamic components. Complete its real phase 3 receipt.
+                  definition = design / "pages" / (selected + ".page.toml")
+                  events = design / "pages" / (selected + ".nx")
+                  review = dict(page=selected, model=model,
+                      page_sha256=hmi._sha(definition), events_sha256=hmi._sha(events),
+                      event_review="Existing simulation: native empty page or unchanged events",
+                      event_components=[], components={},
+                      geometry=dict(wallpaper_sha256=digest, components={}))
+                  baseline = hmi.source_fingerprints(dest / "source")
+                  actual = hmi.source_fingerprints(design)
+                  changed = {name: actual.get(name) for name in set(baseline) | set(actual)
+                             if baseline.get(name) != actual.get(name)}
+                  (dest / "request-contract.json").write_text(json.dumps(dict(
+                      request="Simulation CI : création de la page native de test",
+                      baseline=baseline, plan_sha256=hmi._sha(dest / "request-plan.json"), requirements=[dict(description="Page de test et fond", files=changed, checks=[dict(file="app.toml", path=["pages"], equals=__import__("tomllib").loads((design / "app.toml").read_text())["pages"])])])))
+                  # Synthetic CI owner decision only: enumerate unproven changes using the same gate.
+                  try:
+                      hmi.verify_request_contract(dest, design, review)
+                  except ValueError as exc:
+                      prefix = "Validation utilisateur requise pour : "
+                      if not str(exc).startswith(prefix):
+                          raise
+                      review["request_conformity"] = {"uncertainties": str(exc)[len(prefix):].split("; ")}
+                      try:
+                          hmi.check_request_conformity(dest, design, review)
+                      except ValueError:
+                          pending = json.loads((dest / "request-uncertainty.json").read_text())
+                          review["request_conformity"]["owner_decision"] = dict(
+                              approved=True, evidence_sha256=pending["evidence_sha256"],
+                              decision="Synthetic CI fixture only")
+                  review_path = dest / "review.json"
+                  review_path.write_text(json.dumps(review))
+                  hmi.review_links(model, review_path, geometry=True)
+                  with patch.object(hmi, "python_in_venv", return_value=Path(sys.executable)):
+                      stage = hmi.fabricate(model)
+                  print("Phase 4 fabrication:", stage.name)
+                  # Simulate owner approval of this test-only HMI, never production.
+                  hmi.verify_tft(stage, hmi._sha(stage / hmi._asset_name(model, "HMI")))
+                  stages.append(stage)
+              print("PASS: test-only phase two approval", model, page)
+          from nextion_git_publish import prepare_release, commit_release_package
+          import subprocess
+          package = prepare_release(stages, Path("nextion/ota-published-manifest.json"), root / "phase6-package")
+          isolated = root / "phase6-git"
+          isolated.mkdir()
+          def git(*args):
+              subprocess.run(["git", "-C", str(isolated), *args], check=True)
+          git("init")
+          git("config", "user.name", "Nextion simulation")
+          git("config", "user.email", "nextion@example.invalid")
+          print("Phase 6 isolated commit:", commit_release_package(isolated, package))
+          PY
+          git diff --exit-code -- nextion/releases binary
+
+      - name: Simulate native new HMI creation and request validation
+        run: |
+          PYTHONPATH=nextion/scripts python - <<'PY'
+          import json, shutil
+          from pathlib import Path
+          from unittest.mock import patch
+          from PIL import Image
+          import hmi_reference as hmi
+          root = Path(".pio/new-hmi-simulation")
+          root.mkdir(parents=True)
+          for model in (hmi.SMALL, hmi.BIG):
+              name = f"TestOnly-{model}.HMI"
+              with patch.object(hmi, "EDIT_ROOT", root):
+                  with patch("builtins.input", return_value="7.0.1"):
+                      hmi.prepare_creation(model, name, "testHome")
+                  dest = root / "new" / name
+                  png = dest / "test.png"
+                  Image.new("RGB", (480, 320) if model == hmi.SMALL else (800, 480), "navy").save(png)
+                  hmi.prepare_wallpaper(model, hmi=name, png=png, approved_sha=hmi._sha(png))
+                  checks = [dict(file="app.toml", path=["pages"], equals=["testHome"])]
+                  hmi.lock_request_plan(dest, dict(request="CI new HMI", requirements=["Home"], checks=checks))
+                  design = hmi.prepare_design(model, hmi=name, nx=shutil.which("nxwright"))
+                  contract = dict(request="CI new HMI", baseline=hmi.request_baseline(dest),
+                      plan_sha256=hmi._sha(dest / "request-plan.json"),
+                      requirements=[dict(description="Home", files=hmi.source_fingerprints(design), checks=checks)])
+                  (dest / "request-contract.json").write_text(json.dumps(contract))
+                  try:
+                      hmi.verify_request_contract(dest, design, {})
+                  except ValueError as exc:
+                      prefix = "Validation utilisateur requise pour : "
+                      assert str(exc).startswith(prefix), str(exc)
+                      uncertainties = str(exc)[len(prefix):].split("; ")
+                  else:
+                      raise AssertionError("New native resources require explicit approval")
+                  definition = design / "pages/testHome.page.toml"
+                  events = design / "pages/testHome.nx"
+                  review = dict(page="testHome", model=model, page_sha256=hmi._sha(definition),
+                      events_sha256=hmi._sha(events), event_review="Synthetic empty page",
+                      event_components=[], components={}, geometry=dict(wallpaper_sha256=hmi._sha(png), components={}),
+                      request_conformity=dict(uncertainties=uncertainties))
+                  try:
+                      hmi.check_request_conformity(dest, design, review)
+                  except ValueError:
+                      pending = json.loads((dest / "request-uncertainty.json").read_text())
+                      review["request_conformity"]["owner_decision"] = dict(approved=True,
+                          evidence_sha256=pending["evidence_sha256"], decision="Synthetic CI fixture only")
+                  review_path = dest / "review.json"
+                  review_path.write_text(json.dumps(review))
+                  hmi.review_links(model, review_path, hmi=name, geometry=True)
+                  import sys
+                  try:
+                      with patch.object(hmi, "python_in_venv", return_value=Path(sys.executable)):
+                          stage = hmi.fabricate(model, hmi=name)
+                  except RuntimeError:
+                      import tomllib
+                      for recovered in dest.glob("phase4-*/extracted/app.toml"):
+                          before = tomllib.loads((design / "app.toml").read_text())
+                          after = tomllib.loads(recovered.read_text())
+                          for key in sorted(set(before) | set(after)):
+                              if before.get(key) != after.get(key):
+                                  print("Native roundtrip difference:", key, repr(before.get(key)), "->", repr(after.get(key)))
+                      raise
+                  assert (stage / name).is_file()
+                  for target in ((model,) if model == hmi.SMALL else hmi.ALL_TFT[1:]):
+                      assert (stage / hmi._asset_name(target, "tft", "7.0.1")).is_file()
+                  hmi.verify_tft(stage, hmi._sha(stage / name))
+                  print("New HMI native design, uncertainty gate and TFT fabrication: OK")
+          PY
+          git diff --exit-code -- nextion/releases binary
+
+      - name: Retain detailed diagnostics
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: nextion-diagnostics
+          path: |
+            .pio/nextion-logs/*.log
+            .pio/phase-one/**/*.log
+            .pio/new-hmi-simulation/**/*.log
+          if-no-files-found: ignore
+          retention-days: 7

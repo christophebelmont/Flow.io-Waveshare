@@ -12,6 +12,8 @@ ROOT = Path(__file__).resolve().parents[2]
 
 class _DummyEnv:
     def get(self, name, default=None):
+        if name == "CPPDEFINES":
+            return [("TFT_FIRMW", '"7.0.0"')]
         if name == "FLOW_SPIFFS_CONTENT_SHA256":
             return "test-validated-spiffs-input-signature"
         return default
@@ -34,7 +36,7 @@ class _DummyEnv:
         raise KeyError(name)
 
     def subst(self, value):
-        return "Flowio-waveshare-esp32-s3" if value == "$PIOENV" else value
+        return {"$PIOENV": "Flowio-waveshare-esp32-s3", "$PROJECT_DIR": str(ROOT)}.get(value, value)
 
     def DataToBin(self, *args, **kwargs):
         return "spiffs.bin"

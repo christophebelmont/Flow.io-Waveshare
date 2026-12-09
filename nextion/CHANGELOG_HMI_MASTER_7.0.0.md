@@ -71,8 +71,8 @@ The automatic GitHub publication helper stages only the validated Nextion HMI fi
 - `nextion/scripts/run_nextion.py`, `pio_nextion_targets.py`
 - `nextion/scripts/build_nextion_800x480.py`
 - `nextion/scripts/nextion_git_publish.py`
-- `nextion/tests/NX4832K035_011/7.0.0/`
-- `nextion/tests/NX8048P050_011/7.0.0/`
+- `nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0/`
+- `nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/`
 - `nextion/releases/7.0.0/` and the three-model Nextion entries in `binary/manifest.json`
 
 All listed behavior is specific to the Nextion HMI/nxwright/TFT pipeline. No ESP32 application or remote-display firmware changes are part of this proposal.

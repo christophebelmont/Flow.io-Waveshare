@@ -1,5 +1,8 @@
 # Changelog — Nextion OTA Reliability Improvements
 
+> Historical changelog. The current shared upload session and hardware
+> validation are documented in [Nextion TFT OTA](../integration/nextion-ota.md).
+
 **Date:** November 24, 2026
 
 ## Improvements

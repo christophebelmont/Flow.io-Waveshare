@@ -1,0 +1,744 @@
+{
+  "schema": 1,
+  "model": "NX8048P050_011",
+  "page": "pageCfgMenu",
+  "components": {
+    "mDrawScroll": {
+      "signature": "733370a8214cd766944071eb0c39dd74a9ba68b2f52135f80a8bb20a046809ed",
+      "contract": {
+        "purpose": "Pagination native; mDrawScroll",
+        "access": "READ",
+        "directions": {
+          "read": {
+            "type": "commande de rendu ou entier non signé",
+            "unit": "index de page unitaire, nombre de pages",
+            "conversion": "index 0 -> 1; clamp [1,count], count >= 1",
+            "validity": "pageCount borné; mode legacy détecté",
+            "permissions": "Lecture de la vue autoritative",
+            "safety": "Aucun changement des équipements; tsw envoyé par ESP32",
+            "confirmation": "Vue retournée par Flow.io; HMI ne change pas la page métier par lui-même",
+            "targets": {
+              "flowio": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "src/Modules/HMIModule/ConfigMenuModel.cpp",
+                    "sha256": "c3fe01f73f33fa2c0d9e258ce47e2295c035ee3181aaf1a03199e7bf0c242281",
+                    "lines": [
+                      430,
+                      447
+                    ]
+                  },
+                  {
+                    "path": "src/Modules/HMIModule/HMIModule.cpp",
+                    "sha256": "e936da798c613c392bb9303ea5195b08229702d8c401167ec0bbe3542be40b82",
+                    "lines": [
+                      3355,
+                      3368
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionConfigPresentation.h",
+                    "sha256": "e8a65384ea8200fea152e0a1da068e4ce12ca906eef7b51fad1b3f937a762b97",
+                    "lines": [
+                      1,
+                      44
+                    ]
+                  }
+                ]
+              },
+              "uart": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                    "sha256": "fd85a05e8f5f4ef4e60d64c66fb24813b8974f994e3deb912e8f487e6b05c130",
+                    "lines": [
+                      1073,
+                      1081
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionConfigPresentation.h",
+                    "sha256": "e8a65384ea8200fea152e0a1da068e4ce12ca906eef7b51fad1b3f937a762b97",
+                    "lines": [
+                      1,
+                      44
+                    ]
+                  }
+                ]
+              },
+              "remotedisplay": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                    "sha256": "8e6c93b3769e5cf64f33358e54bea1adaa3f48bc61a264312fa7970e410a8599",
+                    "lines": [
+                      998,
+                      1007
+                    ]
+                  },
+                  {
+                    "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                    "sha256": "661cb8a76d2432f11ac438f9d56fac6cfc0c05a6586dced18d657d583fdd57ab",
+                    "lines": [
+                      1412,
+                      1418
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionConfigPresentation.h",
+                    "sha256": "e8a65384ea8200fea152e0a1da068e4ce12ca906eef7b51fad1b3f937a762b97",
+                    "lines": [
+                      1,
+                      44
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "nPage": {
+      "signature": "42ecf4e2821031e563714d9fc3c1564a539825b917b7e15a34858ab6ea7d5f77",
+      "contract": {
+        "purpose": "Pagination native; nPage",
+        "access": "READ",
+        "directions": {
+          "read": {
+            "type": "commande de rendu ou entier non signé",
+            "unit": "index de page unitaire, nombre de pages",
+            "conversion": "index 0 -> 1; clamp [1,count], count >= 1",
+            "validity": "pageCount borné; mode legacy détecté",
+            "permissions": "Lecture de la vue autoritative",
+            "safety": "Aucun changement des équipements; tsw envoyé par ESP32",
+            "confirmation": "Vue retournée par Flow.io; HMI ne change pas la page métier par lui-même",
+            "targets": {
+              "flowio": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "src/Modules/HMIModule/ConfigMenuModel.cpp",
+                    "sha256": "c3fe01f73f33fa2c0d9e258ce47e2295c035ee3181aaf1a03199e7bf0c242281",
+                    "lines": [
+                      430,
+                      447
+                    ]
+                  },
+                  {
+                    "path": "src/Modules/HMIModule/HMIModule.cpp",
+                    "sha256": "e936da798c613c392bb9303ea5195b08229702d8c401167ec0bbe3542be40b82",
+                    "lines": [
+                      3355,
+                      3368
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionConfigPresentation.h",
+                    "sha256": "e8a65384ea8200fea152e0a1da068e4ce12ca906eef7b51fad1b3f937a762b97",
+                    "lines": [
+                      1,
+                      44
+                    ]
+                  }
+                ]
+              },
+              "uart": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                    "sha256": "fd85a05e8f5f4ef4e60d64c66fb24813b8974f994e3deb912e8f487e6b05c130",
+                    "lines": [
+                      1073,
+                      1081
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionConfigPresentation.h",
+                    "sha256": "e8a65384ea8200fea152e0a1da068e4ce12ca906eef7b51fad1b3f937a762b97",
+                    "lines": [
+                      1,
+                      44
+                    ]
+                  }
+                ]
+              },
+              "remotedisplay": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                    "sha256": "8e6c93b3769e5cf64f33358e54bea1adaa3f48bc61a264312fa7970e410a8599",
+                    "lines": [
+                      998,
+                      1007
+                    ]
+                  },
+                  {
+                    "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                    "sha256": "661cb8a76d2432f11ac438f9d56fac6cfc0c05a6586dced18d657d583fdd57ab",
+                    "lines": [
+                      1412,
+                      1418
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionConfigPresentation.h",
+                    "sha256": "e8a65384ea8200fea152e0a1da068e4ce12ca906eef7b51fad1b3f937a762b97",
+                    "lines": [
+                      1,
+                      44
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "nPages": {
+      "signature": "ee16f5d70bb1ce28c4b3f5b8ec052dc9ff8a16cfb7c950adb1d86f2e3922edd7",
+      "contract": {
+        "purpose": "Pagination native; nPages",
+        "access": "READ",
+        "directions": {
+          "read": {
+            "type": "commande de rendu ou entier non signé",
+            "unit": "index de page unitaire, nombre de pages",
+            "conversion": "index 0 -> 1; clamp [1,count], count >= 1",
+            "validity": "pageCount borné; mode legacy détecté",
+            "permissions": "Lecture de la vue autoritative",
+            "safety": "Aucun changement des équipements; tsw envoyé par ESP32",
+            "confirmation": "Vue retournée par Flow.io; HMI ne change pas la page métier par lui-même",
+            "targets": {
+              "flowio": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "src/Modules/HMIModule/ConfigMenuModel.cpp",
+                    "sha256": "c3fe01f73f33fa2c0d9e258ce47e2295c035ee3181aaf1a03199e7bf0c242281",
+                    "lines": [
+                      430,
+                      447
+                    ]
+                  },
+                  {
+                    "path": "src/Modules/HMIModule/HMIModule.cpp",
+                    "sha256": "e936da798c613c392bb9303ea5195b08229702d8c401167ec0bbe3542be40b82",
+                    "lines": [
+                      3355,
+                      3368
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionConfigPresentation.h",
+                    "sha256": "e8a65384ea8200fea152e0a1da068e4ce12ca906eef7b51fad1b3f937a762b97",
+                    "lines": [
+                      1,
+                      44
+                    ]
+                  }
+                ]
+              },
+              "uart": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                    "sha256": "fd85a05e8f5f4ef4e60d64c66fb24813b8974f994e3deb912e8f487e6b05c130",
+                    "lines": [
+                      1073,
+                      1081
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionConfigPresentation.h",
+                    "sha256": "e8a65384ea8200fea152e0a1da068e4ce12ca906eef7b51fad1b3f937a762b97",
+                    "lines": [
+                      1,
+                      44
+                    ]
+                  }
+                ]
+              },
+              "remotedisplay": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                    "sha256": "8e6c93b3769e5cf64f33358e54bea1adaa3f48bc61a264312fa7970e410a8599",
+                    "lines": [
+                      998,
+                      1007
+                    ]
+                  },
+                  {
+                    "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                    "sha256": "661cb8a76d2432f11ac438f9d56fac6cfc0c05a6586dced18d657d583fdd57ab",
+                    "lines": [
+                      1412,
+                      1418
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionConfigPresentation.h",
+                    "sha256": "e8a65384ea8200fea152e0a1da068e4ce12ca906eef7b51fad1b3f937a762b97",
+                    "lines": [
+                      1,
+                      44
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "bPrev": {
+      "signature": "0019611a9ecbcceea1c8250864a9162c94a432502c834533df7927643780d1d6",
+      "contract": {
+        "purpose": "Pagination native; bPrev",
+        "access": "READ_WRITE",
+        "directions": {
+          "read": {
+            "type": "commande de rendu ou entier non signé",
+            "unit": "index de page unitaire, nombre de pages",
+            "conversion": "index 0 -> 1; clamp [1,count], count >= 1",
+            "validity": "pageCount borné; mode legacy détecté",
+            "permissions": "Lecture de la vue autoritative",
+            "safety": "Aucun changement des équipements; tsw envoyé par ESP32",
+            "confirmation": "Vue retournée par Flow.io; HMI ne change pas la page métier par lui-même",
+            "targets": {
+              "flowio": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "src/Modules/HMIModule/ConfigMenuModel.cpp",
+                    "sha256": "c3fe01f73f33fa2c0d9e258ce47e2295c035ee3181aaf1a03199e7bf0c242281",
+                    "lines": [
+                      430,
+                      447
+                    ]
+                  },
+                  {
+                    "path": "src/Modules/HMIModule/HMIModule.cpp",
+                    "sha256": "e936da798c613c392bb9303ea5195b08229702d8c401167ec0bbe3542be40b82",
+                    "lines": [
+                      3355,
+                      3368
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionConfigPresentation.h",
+                    "sha256": "e8a65384ea8200fea152e0a1da068e4ce12ca906eef7b51fad1b3f937a762b97",
+                    "lines": [
+                      1,
+                      44
+                    ]
+                  }
+                ]
+              },
+              "uart": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                    "sha256": "fd85a05e8f5f4ef4e60d64c66fb24813b8974f994e3deb912e8f487e6b05c130",
+                    "lines": [
+                      1073,
+                      1081
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionConfigPresentation.h",
+                    "sha256": "e8a65384ea8200fea152e0a1da068e4ce12ca906eef7b51fad1b3f937a762b97",
+                    "lines": [
+                      1,
+                      44
+                    ]
+                  }
+                ]
+              },
+              "remotedisplay": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                    "sha256": "8e6c93b3769e5cf64f33358e54bea1adaa3f48bc61a264312fa7970e410a8599",
+                    "lines": [
+                      998,
+                      1007
+                    ]
+                  },
+                  {
+                    "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                    "sha256": "661cb8a76d2432f11ac438f9d56fac6cfc0c05a6586dced18d657d583fdd57ab",
+                    "lines": [
+                      1412,
+                      1418
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionConfigPresentation.h",
+                    "sha256": "e8a65384ea8200fea152e0a1da068e4ce12ca906eef7b51fad1b3f937a762b97",
+                    "lines": [
+                      1,
+                      44
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "write": {
+            "type": "événement de navigation existant",
+            "unit": "pas de page",
+            "conversion": "PrevPage 0x05 / NextPage 0x04",
+            "validity": "ConfigMenuModel vérifie les bornes",
+            "permissions": "Action via Flow.io, touche autorisée par ESP32",
+            "safety": "aucune écriture équipement",
+            "confirmation": "vue retournée par Flow.io",
+            "targets": {
+              "flowio": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "src/Modules/HMIModule/ConfigMenuModel.cpp",
+                    "sha256": "c3fe01f73f33fa2c0d9e258ce47e2295c035ee3181aaf1a03199e7bf0c242281",
+                    "lines": [
+                      430,
+                      447
+                    ]
+                  },
+                  {
+                    "path": "src/Modules/HMIModule/HMIModule.cpp",
+                    "sha256": "e936da798c613c392bb9303ea5195b08229702d8c401167ec0bbe3542be40b82",
+                    "lines": [
+                      2630,
+                      2641
+                    ]
+                  }
+                ]
+              },
+              "uart": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                    "sha256": "fd85a05e8f5f4ef4e60d64c66fb24813b8974f994e3deb912e8f487e6b05c130",
+                    "lines": [
+                      1124,
+                      1135
+                    ]
+                  }
+                ]
+              },
+              "remotedisplay": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                    "sha256": "8e6c93b3769e5cf64f33358e54bea1adaa3f48bc61a264312fa7970e410a8599",
+                    "lines": [
+                      1267,
+                      1277
+                    ]
+                  },
+                  {
+                    "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                    "sha256": "661cb8a76d2432f11ac438f9d56fac6cfc0c05a6586dced18d657d583fdd57ab",
+                    "lines": [
+                      1560,
+                      1572
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "bNext": {
+      "signature": "faa4accef9d999e81de5232e4622d70186e11885267b5b4a0f6dac4b2dcad223",
+      "contract": {
+        "purpose": "Pagination native; bNext",
+        "access": "READ_WRITE",
+        "directions": {
+          "read": {
+            "type": "commande de rendu ou entier non signé",
+            "unit": "index de page unitaire, nombre de pages",
+            "conversion": "index 0 -> 1; clamp [1,count], count >= 1",
+            "validity": "pageCount borné; mode legacy détecté",
+            "permissions": "Lecture de la vue autoritative",
+            "safety": "Aucun changement des équipements; tsw envoyé par ESP32",
+            "confirmation": "Vue retournée par Flow.io; HMI ne change pas la page métier par lui-même",
+            "targets": {
+              "flowio": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "src/Modules/HMIModule/ConfigMenuModel.cpp",
+                    "sha256": "c3fe01f73f33fa2c0d9e258ce47e2295c035ee3181aaf1a03199e7bf0c242281",
+                    "lines": [
+                      430,
+                      447
+                    ]
+                  },
+                  {
+                    "path": "src/Modules/HMIModule/HMIModule.cpp",
+                    "sha256": "e936da798c613c392bb9303ea5195b08229702d8c401167ec0bbe3542be40b82",
+                    "lines": [
+                      3355,
+                      3368
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionConfigPresentation.h",
+                    "sha256": "e8a65384ea8200fea152e0a1da068e4ce12ca906eef7b51fad1b3f937a762b97",
+                    "lines": [
+                      1,
+                      44
+                    ]
+                  }
+                ]
+              },
+              "uart": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                    "sha256": "fd85a05e8f5f4ef4e60d64c66fb24813b8974f994e3deb912e8f487e6b05c130",
+                    "lines": [
+                      1073,
+                      1081
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionConfigPresentation.h",
+                    "sha256": "e8a65384ea8200fea152e0a1da068e4ce12ca906eef7b51fad1b3f937a762b97",
+                    "lines": [
+                      1,
+                      44
+                    ]
+                  }
+                ]
+              },
+              "remotedisplay": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                    "sha256": "8e6c93b3769e5cf64f33358e54bea1adaa3f48bc61a264312fa7970e410a8599",
+                    "lines": [
+                      998,
+                      1007
+                    ]
+                  },
+                  {
+                    "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                    "sha256": "661cb8a76d2432f11ac438f9d56fac6cfc0c05a6586dced18d657d583fdd57ab",
+                    "lines": [
+                      1412,
+                      1418
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionConfigPresentation.h",
+                    "sha256": "e8a65384ea8200fea152e0a1da068e4ce12ca906eef7b51fad1b3f937a762b97",
+                    "lines": [
+                      1,
+                      44
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "write": {
+            "type": "événement de navigation existant",
+            "unit": "pas de page",
+            "conversion": "PrevPage 0x05 / NextPage 0x04",
+            "validity": "ConfigMenuModel vérifie les bornes",
+            "permissions": "Action via Flow.io, touche autorisée par ESP32",
+            "safety": "aucune écriture équipement",
+            "confirmation": "vue retournée par Flow.io",
+            "targets": {
+              "flowio": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "src/Modules/HMIModule/ConfigMenuModel.cpp",
+                    "sha256": "c3fe01f73f33fa2c0d9e258ce47e2295c035ee3181aaf1a03199e7bf0c242281",
+                    "lines": [
+                      430,
+                      447
+                    ]
+                  },
+                  {
+                    "path": "src/Modules/HMIModule/HMIModule.cpp",
+                    "sha256": "e936da798c613c392bb9303ea5195b08229702d8c401167ec0bbe3542be40b82",
+                    "lines": [
+                      2630,
+                      2641
+                    ]
+                  }
+                ]
+              },
+              "uart": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                    "sha256": "fd85a05e8f5f4ef4e60d64c66fb24813b8974f994e3deb912e8f487e6b05c130",
+                    "lines": [
+                      1124,
+                      1135
+                    ]
+                  }
+                ]
+              },
+              "remotedisplay": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                    "sha256": "8e6c93b3769e5cf64f33358e54bea1adaa3f48bc61a264312fa7970e410a8599",
+                    "lines": [
+                      1267,
+                      1277
+                    ]
+                  },
+                  {
+                    "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                    "sha256": "661cb8a76d2432f11ac438f9d56fac6cfc0c05a6586dced18d657d583fdd57ab",
+                    "lines": [
+                      1560,
+                      1572
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "vaScrollBottom": {
+      "signature": "ab093d7203828c15cd7abdeb59975f2a559e919d04684f4f863b3535dc7447eb",
+      "contract": {
+        "purpose": "Calcul local du curseur de pagination",
+        "access": "LOCAL",
+        "directions": {}
+      }
+    },
+    "vaScrollHeight": {
+      "signature": "881b34e59b35abead6bac01e14c7c51f8610b8a372c3acde8c6d1b31d0c28bce",
+      "contract": {
+        "purpose": "Calcul local du curseur de pagination",
+        "access": "LOCAL",
+        "directions": {}
+      }
+    },
+    "vaScrollTmp": {
+      "signature": "728cfc147d88089741a5b5e64cec0264412e19855cc055c9133b08915b35f6e1",
+      "contract": {
+        "purpose": "Calcul local du curseur de pagination",
+        "access": "LOCAL",
+        "directions": {}
+      }
+    },
+    "vaScrollTravel": {
+      "signature": "39e9f608e3bf98847f63cca1138c169bcf22875a6de41659bc595181a139985e",
+      "contract": {
+        "purpose": "Calcul local du curseur de pagination",
+        "access": "LOCAL",
+        "directions": {}
+      }
+    },
+    "vaScrollY": {
+      "signature": "eaa700a8ff21ba3c2a01f123b13ef342e41ea47c6fac7d4323a09e2a08a8062b",
+      "contract": {
+        "purpose": "Calcul local du curseur de pagination",
+        "access": "LOCAL",
+        "directions": {}
+      }
+    }
+  },
+  "geometry": {
+    "mDrawScroll": {
+      "signature": "513061bc2d1fecaeb8f845b77076906267855487831848c8c38253e5c5a76e26",
+      "spec": {
+        "kind": "touch",
+        "zone": "mDrawScroll"
+      }
+    },
+    "nPage": {
+      "signature": "9c20ff1163a73c8e7cbcc09a0cfd2aeea851b347bb608844c9a93447b2f2b7b0",
+      "spec": {
+        "kind": "visual"
+      }
+    },
+    "nPages": {
+      "signature": "7adef7cc9a7299eb8a108b80f7eb9446ca1d1008db546dc659b128eb6c1eff1e",
+      "spec": {
+        "kind": "visual"
+      }
+    },
+    "bPrev": {
+      "signature": "0b5f417a13ce0b2204d42f7081fa9c01e433a6289a928efc0e23d5a0db2bff29",
+      "spec": {
+        "kind": "touch",
+        "zone": "bPrev"
+      }
+    },
+    "bNext": {
+      "signature": "04c17f6d890bf3dc174a43cd72a42b733d694d601e27667e992e64e12a86b83f",
+      "spec": {
+        "kind": "touch",
+        "zone": "bNext"
+      }
+    },
+    "vaScrollBottom": {
+      "signature": "863f6828117cb29f60b3e773d0ac52836e4228adff1555971792743adc12874a",
+      "spec": {
+        "kind": "nonvisual",
+        "reason": "Variable entière de calcul; aucun rectangle ni accès métier"
+      }
+    },
+    "vaScrollHeight": {
+      "signature": "5e32943dc543859d5de8d1b8d3762b149392938e0c7d924fdc0810c3043860f3",
+      "spec": {
+        "kind": "nonvisual",
+        "reason": "Variable entière de calcul; aucun rectangle ni accès métier"
+      }
+    },
+    "vaScrollTmp": {
+      "signature": "286646928785be9784f5d6eea6b7bf2b4f0139797524511c56dca68338f72aa4",
+      "spec": {
+        "kind": "nonvisual",
+        "reason": "Variable entière de calcul; aucun rectangle ni accès métier"
+      }
+    },
+    "vaScrollTravel": {
+      "signature": "30fb7c88b882dc85d89681095cf99c7d63ead0958bbd29c0f371a078c6bfbeee",
+      "spec": {
+        "kind": "nonvisual",
+        "reason": "Variable entière de calcul; aucun rectangle ni accès métier"
+      }
+    },
+    "vaScrollY": {
+      "signature": "0ee004a32041cde4a0be321b660bcd8222ac100852eedd3bdecfb3f7c53bd29a",
+      "spec": {
+        "kind": "nonvisual",
+        "reason": "Variable entière de calcul; aucun rectangle ni accès métier"
+      }
+    }
+  }
+}

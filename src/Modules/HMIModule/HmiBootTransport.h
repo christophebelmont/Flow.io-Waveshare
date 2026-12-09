@@ -1,7 +1,7 @@
 #pragma once
-// Boot-only selection of the single active Nextion transport on Waveshare.
-// Do not use the peer's online state as a trigger for a hot transport switch.
+// Boot-only explicit selection of the single Nextion transport.
 #include <stdint.h>
+#include <string_view>
 
 enum class HmiBootTransport : uint8_t {
     Disabled = 0,
@@ -9,17 +9,25 @@ enum class HmiBootTransport : uint8_t {
     RemoteUdp,
 };
 
-// The existing two NVS "enabled" switches are interpreted as a master
-// display permission for backwards compatibility. Neither is used as a
-// transport preference: a physically detected local Nextion always wins.
-// If there is no local screen, UDP is selected and will wait for the
-// authenticated RemoteDisplay Hello after the network comes up.
-constexpr HmiBootTransport selectHmiBootTransport(bool outputAllowed,
-                                                 bool localUartUsable,
-                                                 bool localDisplayDetected)
+constexpr bool isHmiTransportValid(std::string_view value)
 {
-    if (!outputAllowed) return HmiBootTransport::Disabled;
-    return (localUartUsable && localDisplayDetected)
-               ? HmiBootTransport::LocalUart
-               : HmiBootTransport::RemoteUdp;
+    return value == "local" || value == "remote" || value == "none";
+}
+
+// Missing or invalid persisted data uses the documented local default.
+// UART availability and peer presence never change the user's selection.
+constexpr HmiBootTransport selectHmiBootTransport(std::string_view value)
+{
+    if (value == "remote") return HmiBootTransport::RemoteUdp;
+    if (value == "none") return HmiBootTransport::Disabled;
+    return HmiBootTransport::LocalUart;
+}
+
+constexpr const char* hmiBootTransportName(HmiBootTransport choice)
+{
+    switch (choice) {
+        case HmiBootTransport::LocalUart: return "local";
+        case HmiBootTransport::RemoteUdp: return "remote";
+        default: return "none";
+    }
 }

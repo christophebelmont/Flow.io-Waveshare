@@ -27,6 +27,8 @@ on:
       - 'src/Modules/Network/WifiModule/text/cfgmods.fr.json'
       - 'src/Modules/**/text/cfgmods.fr.json'
       - 'data/webinterface/app.js'
+      - 'src/Modules/Network/WebInterfaceModule/RemoteNextionOta.cpp'
+      - 'src/Modules/Network/WebInterfaceModule/WebInterfaceServer.cpp'
       - 'platformio.ini'
 permissions:
   contents: read
@@ -37,14 +39,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - name: Audit tracked binary path references
+        run: |
+          git grep -n -I -i -E '(/binary|binary/|["\x27]binary["\x27])' -- . || test "$?" -eq 1
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
       - name: Validate shared Core and source-root isolation
         run: python scripts/tests/test_shared_core_contract.py
       - name: Generate the Web tree once and validate Nextion C++/MQTT/HA parity
         run: python scripts/tests/test_hmi_config_hierarchy.py
+      - name: Validate configurable RemoteDisplay OTA artifact paths
+        run: python NextionRemoteDisplay/scripts/tests/test_remote_pull_contract.py
       - name: Install PlatformIO with pinned firmware environment
         run: python -m pip install 'pioarduino==6.2.0'
       - name: Compile real Flow.io ESP32-S3 firmware

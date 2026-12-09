@@ -15,7 +15,7 @@ import sys
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[2]
-SOURCE = ROOT / "nextion/tests/NX8048P050_011/7.0.0/source"
+SOURCE = ROOT / "nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source"
 BG_NAME = "picture-0000.png"
 ASSET_NAME = "picture-0014.png"
 X, Y, W, H = 430, 6, 38, 40

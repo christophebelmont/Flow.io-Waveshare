@@ -9,6 +9,7 @@
 #include "Core/FirmwareVersion.h"
 #include "Modules/HMIModule/Drivers/NextionDisplayIdentity.h"
 #include "../../../../../shared/hmi/NextionTftRecovery.h"
+#include "../../../../../shared/core/OtaSha256Context.h"
 #if defined(FLOW_PROFILE_FLOW_CONNECT_DISPLAY)
 #include "Core/Generated/ProvisioningPortalAssets_Generated.h"
 #endif
@@ -1343,6 +1344,26 @@ void WifiProvisioningModule::setEsp32OtaScreen_(bool active)
 // from the existing LAN release server and write the inactive OTA partition in
 // 256-byte pieces. All traffic and progress belong to THIS one HTTP exchange;
 // the Flow.io ESP32-S3 is not a firmware proxy.
+static bool validOtaArtifactPath(const char* path, const char* filename) {
+    if (!path || !filename || *path != '/') return false;
+    const char* last = strrchr(path, '/');
+    if (!last || strcmp(last + 1, filename) != 0) return false;
+    for (const char* start = path + 1; start <= last;) {
+        const char* end = strchr(start, '/');
+        if (!end) return false;
+        const size_t n = (size_t)(end - start);
+        if (!n || (n == 1U && start[0] == '.') ||
+            (n == 2U && start[0] == '.' && start[1] == '.')) return false;
+        for (const char* p = start; p < end; ++p) {
+            const char c = *p;
+            if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                  (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '.')) return false;
+        }
+        start = end + 1;
+    }
+    return true;
+}
+
 void WifiProvisioningModule::handleFirmwarePull_(WiFiClient& client, size_t contentLength)
 {
     if (contentLength < 32U || contentLength >= sizeof(portalBody_) ||
@@ -1367,16 +1388,14 @@ void WifiProvisioningModule::handleFirmwarePull_(WiFiClient& client, size_t cont
         sendJson_(client, "400 Bad Request", "{\"ok\":false,\"error\":\"invalid_pull_metadata\"}");
         return;
     }
-    for (size_t i = 0; i < 64U; ++i) {
-        if (!((expectedSha[i] >= '0' && expectedSha[i] <= '9') ||
-              (expectedSha[i] >= 'a' && expectedSha[i] <= 'f'))) {
-            sendJson_(client, "400 Bad Request", "{\"ok\":false,\"error\":\"invalid_pull_sha256\"}");
-            return;
-        }
+    uint8_t expectedDigest[OtaSha256::DigestSize]{};
+    if (!OtaSha256::parse(expectedSha, expectedDigest, false)) {
+        sendJson_(client, "400 Bad Request", "{\"ok\":false,\"error\":\"invalid_pull_sha256\"}");
+        return;
     }
 
     // Only canonical release files at private IPv4 LAN hosts are eligible:
-    // no credentials, redirects, DNS, paths outside /binary or query strings.
+    // no credentials, redirects, DNS, noncanonical artifact paths or query strings.
     constexpr const char* prefix = "FlowIO_RemoteDisplay_ESP32-";
     const size_t prefixLength = strlen(prefix);
     const size_t nameLength = strlen(name);
@@ -1437,9 +1456,7 @@ void WifiProvisioningModule::handleFirmwarePull_(WiFiClient& client, size_t cont
         sendJson_(client, "400 Bad Request", "{\"ok\":false,\"error\":\"release_host_not_private_lan\"}");
         return;
     }
-    char expectedPath[128] = {};
-    snprintf(expectedPath, sizeof(expectedPath), "/binary/%s", name);
-    if (strcmp(uri, expectedPath) != 0) {
+    if (!validOtaArtifactPath(uri, name)) {
         sendJson_(client, "400 Bad Request", "{\"ok\":false,\"error\":\"invalid_pull_path\"}");
         return;
     }
@@ -1535,13 +1552,7 @@ void WifiProvisioningModule::handleFirmwarePull_(WiFiClient& client, size_t cont
     mbedtls_sha256_free(&sha);
     http.end();
     if (!failure) {
-        char digestText[65] = {};
-        constexpr char hex[] = "0123456789abcdef";
-        for (size_t i = 0; i < sizeof(digest); ++i) {
-            digestText[i * 2U] = hex[digest[i] >> 4U];
-            digestText[i * 2U + 1U] = hex[digest[i] & 15U];
-        }
-        if (strcmp(digestText, expectedSha) != 0) failure = "sha256_mismatch";
+        if (!OtaSha256::matches(digest, expectedDigest)) failure = "sha256_mismatch";
     }
     if (!failure && !Update.end(false)) failure = "invalid_firmware_image";
     if (failure) {
@@ -1706,12 +1717,10 @@ void WifiProvisioningModule::handleNextionFirmwarePull_(WiFiClient& client, size
         sendJson_(client, "400 Bad Request", "{\"ok\":false,\"error\":\"invalid_tft_pull_metadata\"}");
         return;
     }
-    for (size_t i = 0U; i < 64U; ++i) {
-        const char ch = expectedSha[i];
-        if (!((ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f'))) {
-            sendJson_(client, "400 Bad Request", "{\"ok\":false,\"error\":\"invalid_tft_pull_sha256\"}");
-            return;
-        }
+    uint8_t expectedDigest[OtaSha256::DigestSize]{};
+    if (!OtaSha256::parse(expectedSha, expectedDigest, false)) {
+        sendJson_(client, "400 Bad Request", "{\"ok\":false,\"error\":\"invalid_tft_pull_sha256\"}");
+        return;
     }
     // Never use a manifest filename to override the actual UART display
     // identity. A 5-inch/7-inch TFT can share image content but NOT the model
@@ -1757,7 +1766,7 @@ void WifiProvisioningModule::handleNextionFirmwarePull_(WiFiClient& client, size
              requestedModel, requestedVersion);
     }
 
-    // Restrict HTTP fetches to /binary/ on a private IPv4 LAN server. Explicit
+    // Restrict HTTP fetches to canonical artifact paths on a private IPv4 LAN server. Explicit
     // port is permitted; DNS, redirects, credentials and query are forbidden.
     if (strncmp(url, "http://", 7U) != 0 ||
         strpbrk(url, "@?#%\\") != nullptr) {
@@ -1798,10 +1807,7 @@ void WifiProvisioningModule::handleNextionFirmwarePull_(WiFiClient& client, size
         sendJson_(client, "400 Bad Request", "{\"ok\":false,\"error\":\"tft_release_host_not_private_lan\"}");
         return;
     }
-    char expectedPath[136]{};
-    const int pathLen = snprintf(expectedPath, sizeof(expectedPath), "/binary/%s", filename);
-    if (pathLen <= 0 || (size_t)pathLen >= sizeof(expectedPath) ||
-        strcmp(path, expectedPath) != 0) {
+    if (!validOtaArtifactPath(path, filename)) {
         sendJson_(client, "400 Bad Request", "{\"ok\":false,\"error\":\"invalid_tft_pull_path\"}");
         return;
     }
@@ -1847,11 +1853,9 @@ void WifiProvisioningModule::handleNextionFirmwarePull_(WiFiClient& client, size
     };
 
     // FIRST pass: stream and hash before entering the irreversible UART OTA.
-    mbedtls_sha256_context verify;
-    mbedtls_sha256_init(&verify);
-    const bool hashStarted = mbedtls_sha256_starts(&verify, 0) == 0;
+    OtaSha256::Context verify;
+    const bool hashStarted = verify.begin();
     if (!hashStarted) {
-        mbedtls_sha256_free(&verify);
         http.end();
         failStream("tft_sha256_init_failed");
         return;
@@ -1881,7 +1885,7 @@ void WifiProvisioningModule::handleNextionFirmwarePull_(WiFiClient& client, size
         const size_t size = min((size_t)available, min((size_t)sizeof(portalFileBuf_), imageSize - verified));
         const int n = source->read(portalFileBuf_, size);
         if (n <= 0) { vTaskDelay(pdMS_TO_TICKS(1)); continue; }
-        if (mbedtls_sha256_update(&verify, portalFileBuf_, (size_t)n) != 0) {
+        if (!verify.update(portalFileBuf_, (size_t)n)) {
             failure = "tft_preverify_sha256_failed";
             break;
         }
@@ -1895,19 +1899,12 @@ void WifiProvisioningModule::handleNextionFirmwarePull_(WiFiClient& client, size
         vTaskDelay(pdMS_TO_TICKS(1));
     }
     unsigned char digest[32]{};
-    if (!failure && mbedtls_sha256_finish(&verify, digest) != 0) {
+    if (!failure && !verify.finish(digest)) {
         failure = "tft_preverify_sha256_failed";
     }
-    mbedtls_sha256_free(&verify);
     http.end();
     if (failure) { failStream(failure); return; }
-    char digestText[65]{};
-    constexpr char hex[] = "0123456789abcdef";
-    for (size_t i = 0U; i < sizeof(digest); ++i) {
-        digestText[i * 2U] = hex[digest[i] >> 4U];
-        digestText[i * 2U + 1U] = hex[digest[i] & 15U];
-    }
-    if (strcmp(digestText, expectedSha) != 0) {
+    if (!OtaSha256::matches(digest, expectedDigest)) {
         failStream("tft_preverify_sha256_mismatch");
         return;
     }
@@ -1924,16 +1921,14 @@ void WifiProvisioningModule::handleNextionFirmwarePull_(WiFiClient& client, size
     struct TftStreamContext {
         WiFiClient* source;
         WiFiClient* reportClient;
-        mbedtls_sha256_context* sha;
+        OtaSha256::Context* sha;
         size_t imageSize;
         size_t received = 0U;
         size_t lastReported = 0U;
         const char* failure = nullptr;
     };
-    mbedtls_sha256_context transmittedHash;
-    mbedtls_sha256_init(&transmittedHash);
-    if (mbedtls_sha256_starts(&transmittedHash, 0) != 0) {
-        mbedtls_sha256_free(&transmittedHash);
+    OtaSha256::Context transmittedHash;
+    if (!transmittedHash.begin()) {
         http.end();
         failStream("tft_uart_sha256_init_failed");
         return;
@@ -1974,7 +1969,7 @@ void WifiProvisioningModule::handleNextionFirmwarePull_(WiFiClient& client, size
             const size_t count = min((size_t)available, len - filled);
             const int n = transfer->source->read(out + filled, count);
             if (n <= 0) { vTaskDelay(pdMS_TO_TICKS(1)); continue; }
-            if (mbedtls_sha256_update(transfer->sha, out + filled, (size_t)n) != 0) {
+            if (!transfer->sha->update(out + filled, (size_t)n)) {
                 transfer->failure = "tft_uart_sha256_failed";
                 return false;
             }
@@ -1987,8 +1982,7 @@ void WifiProvisioningModule::handleNextionFirmwarePull_(WiFiClient& client, size
         hmiSvc_->ctx, imageSize, readTft, &stream);
     unsigned char secondDigest[32]{};
     const bool secondHashOk =
-        mbedtls_sha256_finish(&transmittedHash, secondDigest) == 0;
-    mbedtls_sha256_free(&transmittedHash);
+        transmittedHash.finish(secondDigest);
     http.end();
     if (!uartOk) {
         const char* uartFailure = hmiSvc_->getNextionUploadFailure
@@ -1998,7 +1992,7 @@ void WifiProvisioningModule::handleNextionFirmwarePull_(WiFiClient& client, size
         return;
     }
     if (stream.received != imageSize || !secondHashOk ||
-        memcmp(secondDigest, digest, sizeof(digest)) != 0) {
+        !OtaSha256::matches(secondDigest, digest)) {
         // The TFT stream was already written; be explicit that the final
         // checksum failed rather than claiming the screen is updated.
         failStream("tft_second_pass_integrity_failed_after_uart");

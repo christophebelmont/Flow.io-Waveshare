@@ -115,12 +115,12 @@ assert '"connectivity", "diagnostic"' in ha
 # not change OTA routing or ESP32/TFT firmware validation.
 assert "key: 'nextion'" in ui
 assert "key: 'remote-display'" in ui
-assert ".filter((def) => def.key !== 'remote-display' || remoteDisplayReady())" in ui
+assert ".filter((def) => def.key !== 'remote-display' || remoteNextionEnabled)" in ui
 assert "const latest = portalUrl ? verifiedRemoteFirmwareEntry(manifest, manifestUrl) : null;" in ui
 assert "const current = portalUrl" in ui
 assert "openRemoteDisplayOtaMonitor(row.remotePortalUrl" in ui
 assert "openRemoteDisplayOtaMonitor(row.remoteNextionPortal" in ui
-assert "RemoteDisplay row must disappear when the ESP32 is offline" in web_test
+assert "offline RemoteDisplay stays visible but cannot flash the local UART or ESP32" in web_test
 
 print("PASS: five unified rt/nextion MQTT/HA states, distinct ESP32/TFT versions")
 print("PASS: four retained MQTT tombstones and four HA discovery deletions")

@@ -19,10 +19,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
       - name: Install only PlatformIO Core (no Espressif framework)
@@ -85,8 +85,9 @@ jobs:
           PY
       - name: Verify manifest-only mode did not rewrite HMI or nxwright sources
         run: |
-          # The live HTTP catalogue changes; the tracked clone seed remains clean.
-          test "$(git ls-files -v binary/manifest.json | cut -c1)" = "S"
+          # The live HTTP catalogue and OTA copies must be entirely untracked.
+          test -z "$(git ls-files -- binary/)"
+          git check-ignore binary/manifest.json
           git diff --exit-code -- binary/manifest.json
-          git diff --exit-code -- nextion/tests nextion/releases
+          git diff --exit-code -- nextion/releases
           git diff --exit-code -- 'binary/*.tft'

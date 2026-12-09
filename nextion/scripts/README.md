@@ -1,71 +1,31 @@
-# Chaîne officielle Nextion 7.0.0 — HMI maître
+# Outils de fabrication Nextion
 
-La **référence unique** est le fichier HMI officiel dans `nextion/releases/7.0.0/`.
-Nxwright (version épinglée, environnement Python isolé dans `.pio/`) sert
-à extraire les HMI, vérifier un aller-retour sans perte et compiler les TFT.
-Il existe **deux projets HMI** pour **trois écrans** :
+La [procédure officielle](../PROCEDURE_FABRICATION_HMI_TFT.md) définit les commandes, entrées, preuves, validations et conditions de publication. Lancer les commandes à la racine du dépôt avec l'environnement NXWright épinglé. Les deux HMI et trois cibles TFT sont décrits dans le [README Nextion](../README.md).
 
-- `NX4832K035_011` : 3,5 pouces, 480 × 320.
-- `NX8048P050_011` : HMI commun aux 5 et 7 pouces, 800 × 480.
-  Les TFT des modèles `NX8048P050_011` et `NX8048P070_011` sont
-  compilés séparément ; leurs identifiants matériels ne sont pas interchangeables.
-
-## Utilisation
-
-| Commande | Fonction |
+| Phase | Entrée opérationnelle |
 |---|---|
-| `pio run -e nextion` | Détecter les changements HMI, extraire, contrôler nxwright, simuler les pages, compiler les trois TFT, vérifier le manifeste puis publier les artefacts validés sur la branche courante. |
-| `pio run -e nextion -t sync` | Même pipeline HMI maître, pour intégrer les modifications de Nextion Editor. |
-| `pio run -e nextion -t force` | Forcer le contrôle, les simulations et la recompilation depuis les deux HMI officiels, même en présence d'un cache valide. |
-| `pio run -e nextion -t manifest` | Exporter les TFT déjà disponibles et vérifier le manifeste sans reconstruire les HMI et sans publication GitHub automatique. |
+| 1 | `hmi_reference.py prepare --model <modèle> --page <page>` |
+| 2 | `hmi_reference.py wallpaper` — présentation et verrouillage du PNG exact après approbation |
+| 3 | `hmi_reference.py design`, édition de la copie native, `plan-review`, puis `finish-design --review <revue.json>` |
+| 4 | `hmi_reference.py fabricate` — fabrication avec cache et aperçus natifs ; `runtime --stage <dossier> --scenario <json>` ; validation automatique du HMI exact après revue réelle et fond approuvé |
+| 5 | `hmi_reference.py verify-tft --stage <dossier> --approved-sha <sha>` |
+| 6 | `prepare-update --stage <dossier> --approval <json> --destination <dossier neuf>`, `firmware-impact --base <commit compatible>`, puis transfert vérifié ; ou `publish-release --release-stages <dossier 3.5> <dossier 5/7>` pour une release complète |
 
-### Modification depuis Nextion Editor
+Les paramètres exacts sont ceux de la procédure et de `hmi_reference.py --help`. Aucun HMI/TFT n'est publié avant les validations requises. Les contrôles Pillow, géométrie, protocole et intégrité doivent réussir ; l'inspection visuelle native est indispensable.
 
-Modifier et enregistrer le HMI officiel du modèle concerné, fermer Nextion
-Editor puis lancer `pio run -e nextion`. **Aucun `prepare` manuel n'est
-nécessaire.** Le programme extrait le HMI modifié et synchronise la source
-nxwright dérivée uniquement après réussite des validations.
+`pio run -e nextion -t manifest` reconstruit uniquement les copies OTA et leur manifeste local. Aucun fichier de `binary/` n'est suivi par Git. Les HMI/TFT de la version courante sont committés directement dans releases/.
 
-### Modification des sources par ChatGPT / développeur
+Le scénario réutilisable Anim 800 × 480 se trouve dans `nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/anim-runtime-scenario.json`. Il couvre les retours confirmés, les commandes tactiles, les modes et des valeurs formatées ; compléter les essais selon les modifications.
 
-1. Extraire une copie éditable du HMI : `python nextion/scripts/hmi_reference.py prepare --model NX8048P050_011`.
-2. Modifier uniquement la copie dans `.pio/nextion-hmi-edit/NX8048P050_011/source/`.
-3. Reconstruire et contrôler le nouveau HMI, puis les TFT :
-   `python nextion/scripts/hmi_reference.py apply --model NX8048P050_011`.
+### Enchaînement des phases 4–6
 
-Remplacer `NX8048P050_011` par `NX4832K035_011` pour le 3,5 pouces.
-
-## Validation et sécurité
-
-Le pipeline refuse les conflits entre un HMI modifié et des sources nxwright
-modifiées indépendamment. Il exige l'équivalence des pages, événements,
-polices et images après extraction/reconstruction. Les captures natives de
-toutes les pages sont conservées sous `.pio/nextion-output/<MODELE>/7.0.0/hmi-master-pages/`.
-Les deux TFT 800 × 480 sont contrôlés par leur identifiant matériel,
-leur taille et leurs empreintes SHA-256.
-
-Après validation locale, le commit/push automatique ne prend en charge que
-les HMI, les sources nxwright dérivées, les reçus de synchronisation,
-les trois TFT et le manifeste Nextion. Il sait ajouter **explicitement**
-les TFT validés même si `binary/` est exclu par `.gitignore` ;
-aucun autre firmware n'est ajouté par cette exception. Aucun push forcé.
-Un échec de publication est signalé distinctement d'un échec de compilation
-et peut être retenté sans perdre les artefacts locaux.
-
-Les jobs GitHub Actions ne poussent pas vers le dépôt.
-La validation logicielle ne dispense pas de tester les écrans physiques.
-
-Voir [HMI_REFERENCE.md](../HMI_REFERENCE.md) et
-[PROCESSUS_CONCEPTION_VALIDATION.md](../PROCESSUS_CONCEPTION_VALIDATION.md).
-
-## Modules maintenus
-
-| Script | Rôle |
-|---|---|
-| `hmi_reference.py` | HMI maître, nxwright, validation sans perte, compilation des TFT et orchestration |
-| `hmi_reference_preview.py` | Simulation réelle des pages et comparaison |
-| `auto_nextion_sync.py` | Reçus et détection HMI/sources dérivées |
-| `nextion_git_publish.py` | Vérification des artefacts, commit/push GitHub sécurisé |
-| `run_nextion.py` | Point d'entrée PlatformIO Nextion |
-| `build_nextion_800x480.py` | Compilation des TFT spécifiques 5 et 7 pouces |
-| `refresh_nextion_manifest.py` | Export et contrôle des trois TFT et du manifeste |
+`hmi_reference.py complete --model <modèle> --scenario <scenario.json> --destination <colis> --base <commit-compatible>`
+fabrique et simule, puis s'arrête si la revue visuelle native est absente. Reprendre avec
+`--stage <phase4> --approval <revue-visuelle.json>` après inspection effective des captures :
+les empreintes attendues sont dans `process-report.json`. Le reçu automatique, les TFT
+vérifiés et le colis isolé sont générés sans redemander une approbation du fond inchangé.
+Le transport Git authentifié utilise le plan différentiel ; une fois publié,
+`confirm-publication --stage <phase4> --destination <colis> --branch <branche> --commit <SHA>`
+vérifie le résultat distant. Aucun flash et aucune compilation parallèle.
+Les cas simples déjà explicités dans les contrats peuvent remplacer `--scenario`.
+Voir la procédure officielle pour les mesures de cadrans et le format de revue.

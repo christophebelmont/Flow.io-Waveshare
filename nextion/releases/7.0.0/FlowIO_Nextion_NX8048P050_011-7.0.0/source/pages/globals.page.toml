@@ -1,0 +1,205 @@
+[page]
+name = "globals"
+type = "page"
+x = 0
+y = 0
+w = 800
+h = 480
+
+[[component]]
+name = "sysUiProfile"
+type = "variable"
+vscope = 1
+val = 1
+
+[[component]]
+name = "vaStates"
+type = "variable"
+vscope = 1
+
+[[component]]
+name = "vaAlarms"
+type = "variable"
+vscope = 1
+
+[[component]]
+name = "vaVersion"
+type = "variable"
+vscope = 1
+sta = 1
+txt = "7.0.0"
+txt_maxl = 8
+val = 1
+
+[[component]]
+name = "vaWaterTemp"
+type = "variable"
+vscope = 1
+sta = 1
+txt = "__._°C"
+
+[[component]]
+name = "vaAirTemp"
+type = "variable"
+vscope = 1
+sta = 1
+txt = "__._°C"
+
+[[component]]
+name = "vaPhValue"
+type = "variable"
+vscope = 1
+sta = 1
+txt = "_.__"
+
+[[component]]
+name = "vaOrpValue"
+type = "variable"
+vscope = 1
+sta = 1
+txt = "___"
+
+[[component]]
+name = "vaErrMsg"
+type = "variable"
+vscope = 1
+sta = 1
+txt = ""
+txt_maxl = 31
+
+[[component]]
+name = "vaDayText"
+type = "variable"
+vscope = 1
+sta = 1
+txt = ""
+txt_maxl = 15
+
+[[component]]
+name = "vaMonthText"
+type = "variable"
+vscope = 1
+sta = 1
+txt = ""
+txt_maxl = 15
+
+[[component]]
+name = "vaKbdCtxRef"
+type = "variable"
+vscope = 1
+
+[[component]]
+name = "vaKbdRow"
+type = "variable"
+vscope = 1
+
+[[component]]
+name = "n0"
+type = "number"
+x = 0
+y = 0
+w = 100
+h = 30
+font = "Intert_20_medium"
+
+[[component]]
+name = "x0"
+type = "xfloat"
+x = 1
+y = 29
+w = 114
+h = 30
+font = "Intert_20_medium"
+<<<<<<< HEAD:nextion/tests/NX8048P050_011/7.0.0/source/pages/globals.page.toml
+=======
+
+[[component]]
+name = "vaAnPrBar"
+type = "variable"
+vscope = 1
+sta = 1
+txt = "--"
+txt_maxl = 24
+
+[[component]]
+name = "vaAnM3"
+type = "variable"
+vscope = 1
+sta = 1
+txt = "--"
+txt_maxl = 24
+
+[[component]]
+name = "vaAnPHpc"
+type = "variable"
+vscope = 1
+sta = 1
+txt = "--"
+txt_maxl = 24
+
+[[component]]
+name = "vaAnORpc"
+type = "variable"
+vscope = 1
+sta = 1
+txt = "--"
+txt_maxl = 24
+
+[[component]]
+name = "vaAnWX"
+type = "variable"
+vscope = 1
+sta = 1
+txt = "--"
+txt_maxl = 24
+
+[[component]]
+name = "vaAnFlow"
+type = "variable"
+vscope = 1
+sta = 1
+txt = "--"
+txt_maxl = 24
+
+[[component]]
+name = "vaAnRPM"
+type = "variable"
+vscope = 1
+sta = 1
+txt = "--"
+txt_maxl = 24
+
+[[component]]
+name = "vaAnPACsp"
+type = "variable"
+vscope = 1
+sta = 1
+txt = "--"
+txt_maxl = 24
+
+[[component]]
+name = "vaAnIdx"
+type = "variable"
+vscope = 1
+sta = 1
+txt = "--"
+txt_maxl = 24
+
+[[component]]
+name = "vaDualHome"
+type = "variable"
+vscope = 1
+val = 1
+
+[[component]]
+name = "vaHomeSkin"
+type = "variable"
+vscope = 1
+val = 2
+
+[[component]]
+name = "vaHmiFeatures"
+type = "variable"
+vscope = 1
+val = 3
+>>>>>>> stephdust/dev:nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pages/globals.page.toml

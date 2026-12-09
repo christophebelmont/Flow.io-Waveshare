@@ -19,14 +19,15 @@ on:
       - 'nextion/scripts/render_nextion_800x480_ui_assets.py'
       - 'nextion/scripts/test_nextion_800x480_no_dummy_overlap.py'
       - 'nextion/scripts/nxwright_p_gauge_compat.py'
-      - 'nextion/scripts/stage_nextion_800x480_candidate.py'
       - 'nextion/scripts/stage_nextion_800x480_release.py'
       - 'nextion/releases/7.0.0/FlowIO_Nextion_NX8048*'
-      - 'nextion/tests/NX8048P050_011/7.0.0/**'
+      - 'nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/**'
       - 'nextion/scripts/build_nextion_800x480.py'
       - 'nextion/scripts/test_nextion_800x480_dual.py'
       - 'nextion/releases/6.0.0/**'
       - 'src/Modules/HMIModule/Drivers/NextionDriver.cpp'
+      - 'shared/hmi/NextionDriverUart.inc'
+      - 'shared/hmi/NextionPagePolicy.h'
       - 'scripts/export_binaries.py'
       - 'nextion/scripts/refresh_nextion_manifest.py'
   workflow_dispatch:
@@ -36,246 +37,55 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Checkout sources and original binary HMI
-        uses: actions/checkout@v4
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
         with:
-          python-version: '3.11'
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Install PlatformIO and test dependencies
+        run: python -m pip install platformio -r nextion/scripts/requirements-render.txt
       - name: Verify source tools and historical target identities
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p .pio/nextion-output/800x480/7.0.0
-          python -m py_compile nextion/scripts/test_nextion_800x480_no_dummy_overlap.py nextion/scripts/build_nextion_800x480.py nextion/scripts/test_nextion_800x480_dual.py nextion/scripts/render_nextion_800x480_previews.py nextion/scripts/nxwright_p_gauge_compat.py nextion/scripts/stage_nextion_800x480_candidate.py nextion/scripts/stage_nextion_800x480_release.py nextion/scripts/render_nextion_800x480_wifi.py nextion/scripts/render_nextion_800x480_ui_assets.py
+          python -m py_compile nextion/scripts/test_nextion_800x480_no_dummy_overlap.py nextion/scripts/build_nextion_800x480.py nextion/scripts/test_nextion_800x480_dual.py nextion/scripts/render_nextion_800x480_previews.py nextion/scripts/nxwright_p_gauge_compat.py nextion/scripts/stage_nextion_800x480_release.py nextion/scripts/render_nextion_800x480_wifi.py nextion/scripts/render_nextion_800x480_ui_assets.py
           python -m py_compile scripts/export_binaries.py nextion/scripts/refresh_nextion_manifest.py
           python nextion/scripts/test_nextion_800x480_dual.py 2>&1 | tee .pio/nextion-output/800x480/7.0.0/preflight.log
           python nextion/scripts/test_nextion_800x480_no_dummy_overlap.py
           python - <<'PY'
           from pathlib import Path
-          code = Path("src/Modules/HMIModule/Drivers/NextionDriver.cpp").read_text(encoding="utf-8")
-          assert code.count('strncmp(displayIdentity_.compatibility, "NX4832K035", 10U) == 0') == 2, "3.5-only 7.0 menu needs two model guards"
+          code = Path("shared/hmi/NextionDriverUart.inc").read_text(encoding="utf-8")
+          policy = Path("shared/hmi/NextionPagePolicy.h").read_text(encoding="utf-8")
+          assert code.count("const bool fullRowMenu = isFullRowMenuLayout_();") == 2
+          assert "identityDetected_ &&" in code.split("bool NextionDriver::isFullRowMenuLayout_() const", 1)[1].split("}", 1)[0]
+          assert "NextionPagePolicy::fullRowMenu(displayIdentity_" in code
+          assert "hasModernLayout(version) && isSmallDisplay(identity)" in policy
+          assert 'strcmp(identity.compatibility, "NX4832K035_011") == 0' in policy
           print("PASS: HMI 7.0 compact menu gated to physical 3.5-inch model")
           PY
-      - name: Install pinned nxwright in isolated virtual environment
+      - name: Compile all three targets from the two authoritative native HMI masters
+        run: pio run -e nextion -t force
+      - name: Verify model identities, actual native previews and OTA manifest
         shell: bash
         run: |
-          set -euo pipefail
-          python -m venv .pio/nextion-nxwright-venv
-          .pio/nextion-nxwright-venv/bin/python -m pip install --upgrade pip
-          .pio/nextion-nxwright-venv/bin/python -m pip install --no-cache-dir 'git+https://github.com/nixiewright/nxwright.git@e9443a409cc9deb866db7486854fa962d382accc'
-          .pio/nextion-nxwright-venv/bin/nxwright --help
-      - name: Generate the single 5-tier Wi-Fi RSSI atlas used by both 5in and 7in
-        shell: bash
-        run: |
-          set -euo pipefail
-          .pio/nextion-nxwright-venv/bin/python nextion/scripts/render_nextion_800x480_wifi.py \
-            --source nextion/tests/NX8048P050_011/7.0.0/source \
-            --preview .pio/nextion-output/800x480/7.0.0/previews/wifi-rssi-5-levels.png
-          .pio/nextion-nxwright-venv/bin/python scripts/tests/test_nextion_wifi_rssi.py
-      - name: Create full-color Home icons and six-row extension atlases for BOTH targets
-        shell: bash
-        run: |
-          set -euo pipefail
-          .pio/nextion-nxwright-venv/bin/python nextion/scripts/render_nextion_800x480_ui_assets.py \
-            --source nextion/tests/NX8048P050_011/7.0.0/source \
-            --preview .pio/nextion-output/800x480/7.0.0/previews/ui-assets
-      - name: Rebuild the 7.0 shared HMI with scoped UI fixes
-        shell: bash
-        run: |
-          set -euo pipefail
-          nx=.pio/nextion-nxwright-venv/bin/nxwright
-          stage=nextion/tests/NX8048P050_011/7.0.0/source
-          output=.pio/nextion-output/800x480/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.HMI
-          grep -q '^name = "FlowIO_Nextion_NX8048P050_011-7.0.0"' "$stage/app.toml"
-          grep -q '^txt = "7.0.0"' "$stage/pages/globals.page.toml"
-          "$nx" check "$stage"
-          "$nx" build "$stage" "$output"
-          echo "=== Gauge update event ==="
-          grep -n -C 6 -E 'vapHPercent\.pco2|vaOrpPercent\.pco2' "$stage/pages/pageHome.nx" || true
-          echo "=== Matching component types ==="
-          grep -n -B 8 -A 15 -E '(vapHPercent|vaOrpPercent)' "$stage/pages/pageHome.page.toml" || true
-          mkdir -p .pio/nextion-output/800x480/7.0.0/diagnostics
-          cp "$stage/pages/pageHome.nx" .pio/nextion-output/800x480/7.0.0/diagnostics/pageHome.nx
-          cp "$stage/pages/pageHome.page.toml" .pio/nextion-output/800x480/7.0.0/diagnostics/pageHome.page.toml
-      - name: Render every HMI page at 800x480 and compare legacy vs rebuilt graphics
-        shell: bash
-        run: |
-          set -euo pipefail
-          .pio/nextion-nxwright-venv/bin/python nextion/scripts/render_nextion_800x480_previews.py \
-            --nxwright .pio/nextion-nxwright-venv/bin/nxwright \
-            --legacy-hmi nextion/releases/6.0.0/FlowIO_Nextion_NX8048P050_011-6.0.0.HMI \
-            --rebuilt-hmi .pio/nextion-output/800x480/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.HMI \
-            --output .pio/nextion-output/800x480/7.0.0/previews 2>&1 | tee .pio/nextion-output/800x480/7.0.0/preview.log
-      - name: Compile the 5in and 7in model-specific TFTs
-        shell: bash
-        run: |
-          set -euo pipefail
-          python nextion/scripts/build_nextion_800x480.py --source nextion/tests/NX8048P050_011/7.0.0/source --version 7.0.0 --build --download 2>&1 | tee .pio/nextion-output/800x480/7.0.0/build.log
-      - name: Confirm no changes to 6.0 files, releases or manifest
-        shell: bash
-        run: |
-          set -euo pipefail
-          # Generating the Wi-Fi picture in a fresh branch may create one
-          # new (untracked) source asset. Existing tracked sources must remain
-          # unchanged after deterministic regeneration.
-          # All three versioned UI pictures are regenerated deterministically.
-          # A new design revision may legitimately change these three files;
-          # the same CI job commits them alongside both TFTs after validation.
-          # Every other tracked asset must remain unchanged.
-          unexpected="$(git diff --name-only -- . \
-            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0015.png' \
-            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0016.png' \
-            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0017.png' \
-            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0018.png' \
-            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0019.png' \
-            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0020.png' \
-            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0021.png' \
-            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0022.png' \
-            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0023.png' \
-            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0024.png' \
-            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0025.png' \
-            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0026.png' \
-            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0027.png' \
-            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0028.png' \
-            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0029.png' \
-            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0030.png' \
-            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0031.png' \
-            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0032.png' \
-            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0033.png' \
-            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0034.png' \
-            ':(exclude)nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0035.png')"
-          if test -n "$unexpected"; then
-            echo "Unexpected changes in native Nextion sources:"
-            echo "$unexpected"
-            exit 1
-          fi
-          echo "Only the three approved generated UI assets may change."
-      # Do the normal PlatformIO command before staging a generated HMI into
-      # the tracked release path: check_editor_sync correctly blocks dirty HMI.
-      - name: Test full native PlatformIO Nextion command exports all 3 TFTs
-        shell: bash
-        run: |
-          set -euo pipefail
-          python -m pip install 'platformio>=6.2,<7'
-          pio run -e nextion 2>&1 | tee .pio/nextion-output/800x480/7.0.0/platformio-3models.log
-          pio run -e nextion -t manifest
-          python - <<'PY'
-          import hashlib, json
-          from pathlib import Path
-          release = Path('nextion/releases/7.0.0')
-          binary = Path('binary')
-          entries = json.loads((binary/'manifest.json').read_text())['artifacts']['nextion']
-          selected = {e['display_compatibility']: e for e in entries if e['version'] == '7.0.0'}
-          assert set(selected) == {'NX4832K035_011', 'NX8048P050_011', 'NX8048P070_011'}
-          for model in ('NX8048P050_011', 'NX8048P070_011'):
-              name = selected[model]['path']
-              assert (binary/name).read_bytes() == (release/name).read_bytes()
-              assert selected[model]['sha256'] == hashlib.sha256((release/name).read_bytes()).hexdigest()
-          assert (binary / selected['NX4832K035_011']['path']).is_file()
-          print('PASS: pio run -e nextion and -t manifest both export three model-specific V7 TFTs')
-          PY
-          git diff --exit-code -- nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0.tft
-      - name: Stage shared HMI and BOTH model-specific TFTs in dev release/7.0.0
-        shell: bash
-        run: |
-          set -euo pipefail
-          python nextion/scripts/stage_nextion_800x480_release.py
-          git diff --exit-code -- nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0.HMI \
-            nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0.tft
-      - name: Validate three-model local binary manifest and sha256
-        shell: bash
-        run: |
-          set -euo pipefail
-          python nextion/scripts/refresh_nextion_manifest.py \
-            --tft-source nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0.tft
-          python - <<'PY'
-          import hashlib
-          import json
-          from pathlib import Path
-          release = Path("nextion/releases/7.0.0")
-          output = Path("binary")
-          entries = json.loads((output / "manifest.json").read_text())["artifacts"]["nextion"]
-          entries = [e for e in entries if e.get("version") == "7.0.0"]
-          names = {
-              "NX4832K035_011": "FlowIO_Nextion_NX4832K035_011-7.0.0.tft",
-              "NX8048P050_011": "FlowIO_Nextion_NX8048P050_011-7.0.0.tft",
-              "NX8048P070_011": "FlowIO_Nextion_NX8048P070_011-7.0.0.tft",
-          }
-          assert len(entries) == 3, entries
-          assert {e["display_compatibility"] for e in entries} == set(names)
-          for entry in entries:
-              name = names[entry["display_compatibility"]]
-              source = release / name
-              exported = output / name
-              assert source.is_file() and exported.is_file()
-              assert source.read_bytes() == exported.read_bytes()
-              assert entry["path"] == name
-              assert entry["sha256"] == hashlib.sha256(source.read_bytes()).hexdigest()
-              assert entry["size"] == source.stat().st_size
-          print("PASS: all three V7 TFTs are exported with correct identities and SHA256")
-          PY
-      - name: Commit tested 800x480 HMI, two TFTs and page PNGs to dev test release
-        if: github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/feature/nextion-v7-3models-dev-release-20261129' || github.ref == 'refs/heads/feature/nextion-800x480-wifi-rssi-color-20261129' || github.ref == 'refs/heads/fix/nextion-800x480-remove-overlap-dummies-20261129' || github.ref == 'refs/heads/feature/nextion-800x480-cfg-alarms-fullwidth-footer-20261129' || github.ref == 'refs/heads/feature/nextion-800x480-reboot-button-20261129' || github.ref == 'refs/heads/feature/nextion-800x480-icons-full-table-footer-20261129' || github.ref == 'refs/heads/fix/nextion-800x480-native-assets-20261129'
-        shell: bash
-        run: |
-          set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f -- \
-            nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.HMI \
-            nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0.tft \
-            nextion/releases/7.0.0/FlowIO_Nextion_NX8048P070_011-7.0.0.tft \
-            nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0-*.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0014.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0015.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0016.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0017.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0018.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0019.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0020.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0021.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0022.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0023.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0024.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0025.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0026.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0027.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0028.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0029.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0030.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0031.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0032.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0033.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0034.png \
-            nextion/tests/NX8048P050_011/7.0.0/source/pictures/picture-0035.png
-          if git diff --cached --quiet; then
-            echo "Both 800x480 TFTs/HMI and page PNGs already match the dev release."
-          else
-            git commit -m "build(nextion): publish 5-inch and 7-inch V7 TFTs to dev test release [skip ci]"
-            for n in 1 2 3; do
-              git fetch origin "$GITHUB_REF_NAME"
-              git rebase "origin/$GITHUB_REF_NAME"
-              if git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"; then
-                echo "Published approved 800x480 test release to $GITHUB_REF_NAME"
-                exit 0
-              fi
-            done
-            echo "ERROR: could not safely push release without non-fast-forward" >&2
-            exit 1
-          fi
-      - name: Upload HMI, two TFTs, all page PNGs and logs for human review
-        if: always()
-        uses: actions/upload-artifact@v4
+          .pio/nextion-nxwright-venv/bin/python nextion/scripts/test_nextion_filtration_navigation_runtime.py
+          python scripts/verify_nextion_os_parity.py collect --os ubuntu-latest --output .pio/nextion-ci-report
+          git diff --exit-code -- 'nextion/releases/7.0.0/*.HMI' 'nextion/releases/7.0.0/*/source' nextion/releases/6.0.0
+          test -z "$(git ls-files -- binary/)"
+          test -z "$(find binary -name '*.bin' -print -quit)"
+      - uses: actions/upload-artifact@v6
         with:
-          name: Nextion-800x480-HMI7-validation
-          path: .pio/nextion-output/800x480/7.0.0/
-          if-no-files-found: warn
-          retention-days: 14
+          name: native-nextion-validation
+          path: |
+            .pio/nextion-ci-report/
+            nextion/releases/7.0.0/*.tft
+          if-no-files-found: error

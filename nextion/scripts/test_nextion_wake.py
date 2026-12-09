@@ -4,7 +4,7 @@ from pathlib import Path
 import re
 import tomllib
 ROOT=Path(__file__).resolve().parents[2]
-BASE=ROOT/"nextion/tests/NX4832K035_011/7.0.0/source"
+BASE=ROOT/"nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0/source"
 app=tomllib.loads((BASE/"app.toml").read_text(encoding="utf-8"))
 assert app["pages"].index("pageHome")==1 and app["rotation"]==90
 s=(BASE/"pages/pageHome.nx").read_text(encoding="utf-8")
@@ -26,10 +26,10 @@ assert "click bUpdateGauge,1" in post and "click bInjectUpdt,1" in post
 assert "xpic 0,47,190,190,0,0,HomeGaugepic" in update
 assert "xpic 290,47,190,190,190,0,HomeGaugepic" in update
 assert "xpic 205,122,70,70,0,510,HomeGaugepic" in post
-assert "xpic 219,136,42,42,350,510,HomeGaugepic" in post
-assert "xpic 425,1,43,38,sys1,580,HomeGaugepic" in update
+assert "xpic 219,136,42,42,380,0,HomeGaugepic" in post
+assert "xpic 425,1,43,38,sys1,510,HomeGaugepic" in update
 assert "xpic 192,249,96,53,510,0,HomeGaugepic" in update
-assert "xpic 192,249,96,53,390,0,HomeGaugepic" in update
+assert "xpic 192,249,96,53,510,53,HomeGaugepic" in update
 assert "vaDoseFrame.val=0" in post
 assert "click bInjectUpdt,1" in post
 print("PASS: wake fully restores both safety gauges, motor, alarm, RSSI and live temps")

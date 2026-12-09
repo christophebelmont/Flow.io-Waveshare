@@ -16,14 +16,15 @@ UDP sur le port `42110`. Le format des paquets est `HmiUdpHeader` (magic `FH`,
 version 7, longueur exacte et CRC16). La version reste 7 : cette mise à jour
 ne modifie ni les structures ni les types de messages du protocole.
 
-Flow Connect Display envoie un `Hello` puis des `Ping` toutes les 2 secondes.
-Seuls les paquets v7 dont CRC, longueur et type/payload sont valides renouvellent
-le bail de connexion. Lorsque l'écran est éveillé, Waveshare déclare le lien
-perdu après 6 secondes sans paquet valide, soit trois périodes de heartbeat;
-Flow Connect Display utilise le même délai. Après l'événement de veille Nextion,
-Waveshare conserve l'état de session pendant 120 secondes, car Flow Connect
-Display peut suspendre les heartbeats pendant le sommeil du TFT. Les paquets
-invalides ne renouvellent jamais ces délais.
+Flow Connect Display envoie un `Hello` toutes les 500 ms avant appairage,
+puis des `Ping` toutes les secondes, même pendant la veille du TFT. Le bail
+des deux appareils est de 4 secondes. Les paquets doivent respecter le CRC,
+la longueur exacte et le sens du message ; seul le pair IP accepté peut
+renouveler le bail ou acquitter une transaction. Une nouvelle IP peut
+s'appairer après expiration du bail. Ce filtrage et le token CRC32 ne
+constituent pas une authentification cryptographique.
+Les constantes et primitives communes sont dans `HmiUdpTiming.h` et
+`HmiUdpTransport.h` ; voir [l'implémentation commune](../../shared/hmi/README.md).
 
 À chaque nouveau `Hello` accepté, y compris après reconnexion, flow.io demande
 un rafraîchissement complet Home. Il republie les champs et valeurs nécessaires
@@ -34,12 +35,13 @@ Les événements critiques restent acquittés et retransmis; un événement déj
 traité, identifié par son numéro de séquence, n'est pas exécuté une seconde fois
 mais reçoit de nouveau son ACK.
 
-Le serveur traite au plus quatre datagrammes par tick pour borner le travail
-d'une rafale. La lecture RTC distante conserve le contrat synchrone historique,
+Les budgets de réception sont de quatre datagrammes par tick côté serveur
+et huit côté client. Les retransmissions fiables conservent leur séquence
+et utilisent un délai croissant de 150 ms à 2 s, sans limite de tentatives. La lecture RTC distante conserve le contrat synchrone historique,
 avec un délai maximal ramené à 200 ms; les heartbeats et retransmissions sont
 servis pendant cette attente.
 
-Le port série utilisé par le profil Waveshare est `Serial2` sur `RX44 / TX43` à `115200` bauds. Cette affectation provient de `src/Board/WaveshareBoard.h` et est résolue par `src/Board/BoardSerialMap.h`.
+Le port série utilisé par le profil Waveshare est `Serial2` sur `RX44 / TX43` à `115200` bauds. Cette affectation provient de `src/Board/WaveshareBoard.h` et est résolue par `src/Board/BoardSerialMap.h`. Le transfert TFT utilise 460 800 bauds sur les deux cibles et restaure le débit normal ; voir [la référence OTA](nextion-ota.md). Le [transport actif](../hmi-nextion-boot-transport.md) est choisi au démarrage.
 
 ## Principes
 
@@ -148,6 +150,115 @@ Bits actuellement utilisés :
 - bit `3` : alarme temps max pompe pH
 - bit `4` : alarme temps max pompe ORP
 - bit `5` : alarme PSI
+
+
+### Indication du mode sur Origin et Anim
+
+Le skin **Anim** reprend la sémantique du mode définie dans le HMI
+maître **Origin** : aucun nouvel identifiant ni message UDP n'est requis.
+Le champ natif `pageHome.tMode.txt` est visible et rafraîchi par
+`bUpdateBt` à partir de `globals.vaStates.val` :
+
+- `Manuel` : bit 3 = 0, bit 6 = 0 ;
+- `Auto` : bit 3 = 1, bit 6 = 0 ;
+- `Hiver` : bit 3 = 1, bit 6 = 1.
+
+Flow.io définit le bit 3 pour la filtration automatique en modes
+`Automatic` **et** `Winter` ; le bit 6 distingue `Winter`.
+Cette indication est **indépendante** du bit 0 (filtration réellement
+en marche). Le nom `tMode` et les événements de Christophe restent
+intacts. Le contrôle tactile `animMode`, distinct de celui de la pompe,
+réutilise l'action existante de cycle de mode `0x0A`.
+
+### Extension opt-in skin Anim (Nextion 5"/7", 800 × 480)
+
+Cette extension **ne change pas UDP v7**, les opcodes, les payloads, les
+identifiants de Home existants ni le HMI maître **Origin**. Les neuf
+`HmiHomeTextField` supplémentaires utilisent le message UDP `HomeText`
+existant (type 10, champ `field:uint8`, chaîne de 32 octets maximum).
+Le Remote Display doit disposer du décodeur de commandes Anim pour y accéder.
+
+**Négociation par page (obligatoire)** : `pageHome` du HMI **Anim**
+envoie dans cet ordre :
+
+```text
+printh 23 02 50 00
+printh 23 03 60 12 01
+printh 23 03 60 03 00
+```
+
+- `0x60/0x12` : `HomeAnimCapabilities`, version de capacités `1`
+  (pas une commande de pilotage).
+- Le premier événement `PAGE=HOME` invalide l'ancienne capacité.
+- Sans annonce explicite, **aucun champ additionnel** n'est envoyé :
+  Origin, le Nextion 3,5" et les TFT anciens conservent leur protocole.
+- Déconnexion / reconnexion Remote Display : le HMI Anim renégocie
+  l'extension lors de son entrée sur Home ; le rafraîchissement complet
+  est également redemandé au retour de session.
+- Les valeurs manquantes, périmées, non configurées ou ambiguës sont
+  la chaîne `--` : ne jamais afficher les valeurs fictives du dessin.
+
+| ID UDP HomeText | Variable globale Nextion | Donnée | Chaîne transmise (sans unité) |
+| --- | --- | --- | --- |
+| 9 | `globals.vaAnPrBar.txt` | Pression absolue eau | `1.40` (bar, 2 décimales) |
+| 10 | `globals.vaAnM3.txt` | Volume cumulé compteur | `1234.560` (m³, 3 décimales) |
+| 11 | `globals.vaAnPHpc.txt` | Bidon correcteur pH | `75` (% 0–100) |
+| 12 | `globals.vaAnORpc.txt` | Bidon traitement | `60` (% 0–100) |
+| 13 | `globals.vaAnWX.txt` | Code météo | `--` tant qu'aucun fournisseur vérifié n'est raccordé |
+| 14 | `globals.vaAnFlow.txt` | Débit instantané | `12.60` (m³/h, 2 décimales) |
+| 15 | `globals.vaAnRPM.txt` | Vitesse mesurée de filtration | `1650` (tr/min) |
+| 16 | `globals.vaAnPACsp.txt` | Consigne demandée chauffage PAC | `28.0` (°C, 1 décimale) |
+| 17 | `globals.vaAnIdx.txt` | Index du compteur d'eau (mode 1) | `123456` (nombre entier d'impulsions, éditable dans Flow.io) |
+
+**Origine et validité des valeurs :**
+
+- Pression : entrée analogique `poollogic/sensors.psi_io_id`, convertie
+  en bar uniquement si son unité déclarée est `bar` ou `psi`.
+- **Index compteur** : `ValueIds::Digital + i`, lecture `UInt64`
+  entière, valide, persistante dans le mode 1 (configurable via
+  `io.counter.set`). La donnée reçue est l'index d'impulsions, et non le
+  volume converti ; elle n'est jamais arrondie en `float`.
+- **Volume cumulé en m³** : `ValueIds::Total + i` du même
+  `water_counter_io_id`. En **mode 1**, `C0` est le coefficient
+  multiplicateur **litres par impulsion** ; `Total = index × C0`
+  en litres. L'afficheur divise ce total par 1000 pour présenter les
+  m³ avec trois décimales. Les valeurs sont acceptées seulement si la
+  source du total est bien ce compteur, si `C0` est strictement
+  positif et si la valeur est valide. La métadonnée du total affine
+  peut avoir une unité vide ; dans ce cas, la convention mode 1
+  `L/impulsion` documentée par Flow.io s'applique.
+- Le **mode 2** calcule uniquement un débit instantané : ni index
+  persistant ni total ne sont exposés. Les deux champs sont alors `--`,
+  sans créer de compteur fictif.
+- Débit instantané : `ValueIds::ConvertedRate` de
+  `water_counter_io_id`, converti à l'affichage en m³/h à partir des
+  unités configurées `l/min`, `l/h`, `m3/min`, `m3/h`. **Le binding
+  du débitmètre séparé doit être configuré** si ce n'est pas le même capteur ;
+  on n'invente pas de correspondance.
+- Niveaux : `InternalAnalogSources::TankMetric::FillPercent` des slots
+  de doseuses, valeurs estimées à partir de la capacité déclarée et de
+  la consommation suivie ; pas une mesure de hauteur physique.
+- Filtration RPM : `SerialEquipmentValues::Observed` du périphérique
+  de filtration, uniquement lorsque la mesure est fraîche, valide et
+  déclarée en `rpm`. Aucun retour matériel = `--`.
+- Consigne PAC : `poollogic/heater.heater_setpoint` (consigne
+  *demandée*, pas la température effectivement mesurée par la PAC).
+- Météo : source encore non raccordée ; `--` jusqu'à publication
+  d'une observation météorologique valide et horodatée.
+
+**Action supplémentaire `HOME_ACTION`** : `printh 23 03 60 11 01`
+demande `HomeHeaterToggle`. Flow.io lit l'état réel du chauffage,
+appelle `pooldevice.write` et garde les sécurités/interverrouillages
+existants. L'écran n'anticipe pas l'état ON/OFF : il le relit via le
+bit 11 de `globals.vaStates`. Les valeurs des boutons pH, ORP et
+filtration restent inchangées.
+
+> Cette extension ne constitue pas un nouveau firmware Origin. Les neuf
+> variables supplémentaires sont ajoutées exclusivement à la génération
+> dérivée du HMI Anim. Les deux valeurs du compteur disposent de
+> deux champs texte distincts `pageHome.tAnIdx` et
+> `pageHome.tAnM3`, actualisés depuis les variables globales. Ces
+> chiffres ne doivent jamais être figés dans le PNG.
 
 ### Page de configuration
 

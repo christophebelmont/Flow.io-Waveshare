@@ -78,7 +78,7 @@ def validate_tft(path: Path, model: str) -> dict:
 def plan(version: str) -> str:
     return "\n".join((
         "Nextion Intelligent 800x480: one HMI source, two TFT target builds.",
-        f"Source (future editable project): nextion/tests/{CANONICAL}/{version}/source/",
+        f"Source (future editable project): nextion/releases/{version}/FlowIO_Nextion_{CANONICAL}-{version}/source/",
         f"Shared HMI: {hmi_name(version)}",
         *(f"Dedicated TFT: {tft_name(model, version)} (device {device})"
           for model, (device, _) in MODELS.items()),
@@ -109,7 +109,11 @@ def screen_of(source: Path) -> str:
     return model
 
 
-def build(args: argparse.Namespace) -> None:
+def build(args: argparse.Namespace, *, destination: Path | None = None,
+          build_hmi: bool = True, runner=None, firmware_sources: dict[str, Path] | None = None) -> None:
+    invoke = runner or run
+    if firmware_sources is not None and (args.download or set(firmware_sources) != set(MODELS)):
+        raise ValueError("Explicit local firmware requires both model-specific TFTs and no download")
     if args.migrate_6 and (args.source is not None or args.legacy_hmi is not None):
         raise ValueError("--migrate-6 cannot be combined with --source/--legacy-hmi")
     if args.migrate_6 and args.version != "7.0.0":
@@ -122,7 +126,7 @@ def build(args: argparse.Namespace) -> None:
     if getattr(args, "ignore_editor_sync", False):
         print("[NEXTION 800x480] Explicit force: bypassing Editor provenance only.")
     else:
-        run(sys.executable, ROOT / "nextion/scripts/check_editor_sync.py", "--model", CANONICAL)
+        invoke(sys.executable, ROOT / "nextion/scripts/check_editor_sync.py", "--model", CANONICAL)
     nxwright = args.nxwright
     if nxwright is None:
         nxwright = ROOT / ".pio" / "nextion-nxwright-venv" / (
@@ -135,7 +139,7 @@ def build(args: argparse.Namespace) -> None:
         )
 
     source = args.source or (
-        ROOT / "nextion" / "tests" / CANONICAL / args.version / "source"
+        ROOT / "nextion" / "releases" / args.version / f"FlowIO_Nextion_{CANONICAL}-{args.version}" / "source"
     )
     if args.migrate_6:
         source = ROOT / "nextion" / "releases" / "6.0.0" / hmi_name("6.0.0")
@@ -156,7 +160,7 @@ def build(args: argparse.Namespace) -> None:
         stage = Path(tmp)
         original = stage / "shared"
         if args.legacy_hmi or args.migrate_6:
-            run(nxwright, "extract", source.resolve(), original)
+            invoke(nxwright, "extract", source.resolve(), original)
         else:
             if not source.is_dir():
                 raise ValueError("--source must point to an editable nxwright folder")
@@ -167,12 +171,12 @@ def build(args: argparse.Namespace) -> None:
             copy = stage / model
             shutil.copytree(original, copy)
             if screen_of(copy) != target:
-                run(nxwright, "device", copy, "--screen", target)
+                invoke(nxwright, "device", copy, "--screen", target)
             if screen_of(copy) != target:
                 raise RuntimeError(f"nxwright did not set model {target}")
-            run(nxwright, "check", copy)
-            if model == CANONICAL:
-                run(nxwright, "build", copy, stage / hmi_name(args.version))
+            invoke(nxwright, "check", copy)
+            if model == CANONICAL and build_hmi:
+                invoke(nxwright, "build", copy, stage / hmi_name(args.version))
             staged_tft = stage / tft_name(model, args.version)
             # Original 6.0 uses dynamic gauge .pco2 assignments on P-series.
             # The pinned nxwright gauge mapper has a narrow omission here:
@@ -183,10 +187,12 @@ def build(args: argparse.Namespace) -> None:
                 raise ValueError(f"nxwright Python missing: {nxpython}")
             command = [nxpython, ROOT / "nextion/scripts/nxwright_p_gauge_compat.py",
                        "compile", copy, staged_tft]
-            if args.download:
+            if firmware_sources is not None:
+                command.extend(("--firmware", firmware_sources[model]))
+            elif args.download:
                 command.append("--download")
-            run(*command)
-            run(nxwright, "tft-read", staged_tft)  # checks internal integrity
+            invoke(*command)
+            invoke(nxwright, "tft-read", staged_tft)  # checks internal integrity
             details = validate_tft(staged_tft, model)
             if details["size"] > MAX_OTA_BYTES:
                 raise ValueError(
@@ -197,9 +203,9 @@ def build(args: argparse.Namespace) -> None:
         if results[0]["sha256"] == results[1]["sha256"]:
             raise ValueError("5-inch and 7-inch TFT images are identical: unsafe")
         # Only after BOTH model-specific TFTs and the one HMI are checked:
-        destination = output_dir(args.version)
+        destination = destination or output_dir(args.version)
         destination.mkdir(parents=True, exist_ok=True)
-        for file in [stage / hmi_name(args.version)] + [
+        for file in ([stage / hmi_name(args.version)] if build_hmi else []) + [
             stage / tft_name(model, args.version) for model in MODELS
         ]:
             final = destination / file.name
@@ -243,3 +249,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+

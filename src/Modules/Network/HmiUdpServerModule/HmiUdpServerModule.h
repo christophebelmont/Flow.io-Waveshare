@@ -8,7 +8,9 @@
 #include "Core/SpiRamObject.h"
 
 #include "Core/Hmi/HmiUdpProtocol.h"
+#include "Modules/HMIModule/Drivers/HmiDriverTypes.h"
 #include "Core/Hmi/HmiUdpTiming.h"
+#include "../../../../shared/hmi/HmiUdpTransport.h"
 #include "Core/Module.h"
 #include "Core/NvsKeys.h"
 #include "Core/Services/Services.h"
@@ -47,6 +49,7 @@ public:
     bool sendHomeGauge(HmiHomeGaugeField field, uint16_t percent);
     bool sendHomeV2Needles(const NextionV2NeedlePublish& publish);
     bool sendHomeStateBits(uint32_t stateBits);
+    bool sendSleepTimeout(uint16_t seconds);
     bool sendHomeAlarmBits(uint32_t alarmBits);
 
     bool sendConfigStart(const ConfigMenuView& view);
@@ -71,10 +74,8 @@ private:
     // Without a paired peer, check the existing socket only four times/s.
     // RemoteDisplay itself announces its presence; no active discovery scan.
     static constexpr uint32_t UnpairedListenPeriodMs = 250U;
-    static constexpr uint32_t ReliableRetryMs = 150U;
     // Retry for the lifetime of the current session. UDP has no delivery
     // guarantee; a finite retry budget can permanently lose a UI snapshot.
-    static constexpr uint32_t ReliableRetryMaxMs = 2000U;
 
     struct OutPacket {
         HmiUdpMsgType type = HmiUdpMsgType::Error;
@@ -137,11 +138,7 @@ private:
 
     uint8_t outHead_ = 0;
     uint8_t outTail_ = 0;
-    size_t reliablePendingLen_ = 0;
-    uint16_t reliablePendingSeq_ = 0;
-    HmiUdpMsgType reliablePendingType_ = HmiUdpMsgType::Error;
-    uint8_t reliableAttempts_ = 0;
-    uint32_t reliableLastSendMs_ = 0;
+    HmiUdpTransport::ReliableState reliable_{};
 
     bool sendPacket_(HmiUdpMsgType type, const void* payload, uint8_t payloadLen, uint8_t flags = 0);
     bool sendImmediate_(HmiUdpMsgType type, const void* payload, uint8_t payloadLen, uint8_t flags = 0);
@@ -166,5 +163,4 @@ private:
     bool pushEvent_(const HmiEvent& event);
     bool wifiConnected_() const;
     bool tokenAccepted_(uint32_t tokenCrc) const;
-    static void copyText_(char* out, size_t outLen, const char* in);
 };

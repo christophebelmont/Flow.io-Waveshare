@@ -1,5 +1,8 @@
 # Proposition de Pull Request — Nextion PSRAM / UART2 / priorité Modbus
 
+> Proposition historique. Le fonctionnement actuel et les résultats des
+> essais physiques sont décrits dans [OTA Nextion](../integration/nextion-ota.md).
+
 **Titre recommandé :** `fix(nextion): OTA sécurisée en PSRAM, UART2 dédié et priorité sur Modbus`
 
 **Source :** `stephdust:fix/nextion-psram-uart-priority-20261124`  

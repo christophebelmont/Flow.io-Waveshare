@@ -152,25 +152,18 @@ Les TFT et leur manifeste restent publiés par `nextion` dans `binary/`, tandis
 que le firmware RemoteDisplay est publié indépendamment dans `NextionRemoteDisplay/binary/`.
 `pio run -e nextion -t manifest` actualise uniquement les TFT/manifeste sans compiler.
 
-### Compilation Nextion 7.0.0 avec PlatformIO (fork `dev`)
+### Fabrication Nextion 7.0.0
 
-Pour l'écran **NX4832K035_011 (480 × 320)** uniquement, depuis la racine du dépôt :
+Pour toute modification HMI, suivre la [procédure officielle de fabrication Nextion](nextion/PROCEDURE_FABRICATION_HMI_TFT.md), qui couvre le 3,5″ et le HMI commun 5″/7″. Ne pas lancer de compilation automatique à la place des validations du fond et du HMI natif.
 
-```bash
-pio run -e nextion
-```
-
-Compile le **HMI et le TFT avec nxwright**, publie le TFT dans `binary/` et régénère `binary/manifest.json` sans modifier les fichiers de release suivis par Git.
+Après publication du candidat vérifié, à la racine du projet :
 
 ```bash
+git pull --ff-only
 pio run -e nextion -t manifest
 ```
 
-**Commande rapide :** ne recompile rien ; recopie le TFT déjà présent dans `nextion/releases/7.0.0/` vers `binary/` et actualise uniquement le manifeste (taille et SHA-256).
-
-`-t manifest` est donc **facultatif** : sans lui, la compilation complète Nextion inclut déjà l'export et la mise à jour du manifeste. **Aucune de ces commandes ne compile l'ESP32 ou le SPIFFS.**
-
-Voir [la documentation Nextion](nextion/README.md#compilation-nextion-via-platformio-méthode-unique). La version reste **7.0.0** jusqu'au PR ; les modèles 5″/7″ ne sont pas concernés.
+Cette commande recrée uniquement les TFT locaux et leur manifeste depuis les releases et candidats actifs ; aucune recompilation ESP32, SPIFFS ou HMI/TFT.
 
 ## Le matériel flow.io
 
@@ -221,11 +214,13 @@ The remote Nextion companion is now developed in this repository under
 [`NextionRemoteDisplay/`](NextionRemoteDisplay/INTEGRATION.md). Build its
 independent ESP32 DevKit V1 image with `pio run -e NextionRemoteDisplay`.
 The ESP32-S3 Flow.io and native `nextion` environments stay separate; bare `pio run` selects only Waveshare.
-Shared HMI UDP framing, command IDs and model detection live in `shared/hmi/`;
-this is a single code source compiled for both chips. The ESP32 firmware and
-its SHA-256 manifest are exported only into `NextionRemoteDisplay/binary/`.
-Keep the old RemoteDisplay repository available until real UART/UDP,
-Nextion 6.0.0-to-7.0.0 upgrade and Wi-Fi provisioning tests are validated.
+The [shared HMI implementation](shared/hmi/README.md) provides UDP v7 framing,
+reliable transport, model detection, UART driver primitives and the TFT upload
+session for both chips. The standalone RemoteDisplay export is
+`NextionRemoteDisplay/binary/`; the main catalogue also references its artifact.
+See the [Nextion TFT update guide and hardware validation](docs/integration/nextion-ota.md):
+460800 baud for both targets, 115200 baud in normal operation, eight successful
+physical updates on 3.5″ and 7″; 5″ is not physically tested.
 
 ### Manifests OTA des trois projets
 
@@ -234,36 +229,17 @@ La commande `pio run` conserve **deux manifestes indépendants** :
 - `binary/manifest.json` : firmware **Flow.io ESP32-S3**, **SPIFFS** et les TFT **Nextion 3,5″ / 5″ / 7″**, chacun avec taille et SHA-256.
 - `NextionRemoteDisplay/binary/manifest.json` : firmware **RemoteDisplay ESP32 classique**, avec taille et SHA-256.
 
-Le premier est utilisé par le mécanisme OTA Flow.io/Nextion ; le second identifie le firmware du module distant et ne doit pas être fusionné avec celui du contrôleur S3. Un build Flow.io seul réutilise les TFT précompilés manquants, **sans lancer leur compilation**, pour conserver un manifeste OTA exploitable. Les vérifications croisées sont disponibles avec :
+Le catalogue principal est utilisé par Flow.io pour les OTA Flow.io/Nextion et RemoteDisplay. Après compilation du RemoteDisplay, son export ajoute l’entrée `artifacts["remote-display"]` et le binaire correspondant au catalogue principal. Le manifeste autonome RemoteDisplay conserve son propre schéma, distinct du manifeste transactionnel A/B du S3. Un build Flow.io seul réutilise les TFT précompilés manquants, **sans lancer leur compilation**, pour conserver un manifeste OTA exploitable. Les vérifications croisées sont disponibles avec :
 
 ```bash
 python scripts/verify_release_manifests.py --scope all
 ```
 
-Ne publier les répertoires de firmware qu'après la réussite de cette vérification.
+Ne publier les fichiers de firmware qu'après la réussite de cette vérification.
+
+Le serveur OTA est défini exclusivement dans le Config Store (`flow.io/system/fwupdate` : `update_host` et `update_path`). Le répertoire local `binary/` est une sortie de compilation ; `/binary` est seulement la valeur initiale du répertoire HTTP. Publier le manifeste et ses artefacts ensemble dans le répertoire HTTP configuré (par exemple `/firmwares`, `/flowio/dev` ou `/`). Les chemins des artefacts sont relatifs au manifeste. Cette règle couvre firmware et SPIFFS Flow.io, TFT local, firmware RemoteDisplay et TFT distant.
 
 
-### Manifeste OTA actuel après chaque compilation
+### Manifeste OTA local
 
-Le dépôt conserve `binary/manifest.json` comme **manifeste initial au clone**.
-Chaque compilation Flow.io, Nextion ou RemoteDisplay régénère ensuite ce même
-fichier à partir des vrais BIN/TFT et de leurs SHA-256, et met à jour son miroir
-non versionné `.pio/local-release/manifest.json`.
-
-Pour ne plus bloquer les `git pull`, le script active automatiquement
-`git update-index --skip-worktree -- binary/manifest.json` après génération,
-sans modifier les fichiers GitHub ni le serveur HTTP. Le manifeste ne fait plus
-partie des commits/push Nextion automatiques.
-
-Pour récupérer volontairement la version suivie par Git :
-
-```bash
-git update-index --no-skip-worktree -- binary/manifest.json
-git restore --source=HEAD --worktree -- binary/manifest.json
-```
-
-**Important :** Git peut encore bloquer un pull si un contributeur modifie
-explicitement le manifeste initial dans un commit distant. Ce fichier ne doit
-donc jamais être mis à jour automatiquement sur GitHub ; les publications
-explicites exigent une synchronisation locale volontaire. Les OTA utilisent
-toujours `binary/manifest.json` et les mêmes URL qu'auparavant.
+Les copies TFT et le manifeste `binary/manifest.json` sont générés localement depuis les véritables artefacts et leurs SHA-256. Aucun fichier de `binary/` n'est suivi par Git. L'instantané versionné des entrées OTA Nextion est `nextion/ota-published-manifest.json`. Après un clone ou pull, `pio run -e nextion -t manifest` restaure les copies locales à partir des sources publiées. Les TFT et leur manifeste sont servis ensemble via HTTP.

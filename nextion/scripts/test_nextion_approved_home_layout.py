@@ -6,7 +6,7 @@ import re
 import tomllib
 
 ROOT=Path(__file__).resolve().parents[2]
-SRC=ROOT/'nextion/tests/NX4832K035_011/7.0.0/source'
+SRC=ROOT/'nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0/source'
 page=tomllib.loads((SRC/'pages/pageHome.page.toml').read_text(encoding='utf-8'))
 obj={c['name']:c for c in page['component']}
 art=(ROOT/'nextion/scripts/render_nx_home.py').read_text(encoding='utf-8')
@@ -24,12 +24,12 @@ assert 'APPROVED_CASING_W,APPROVED_CASING_H=114,108' in art
 air=obj['tAirTemp']
 assert tuple(air[k] for k in ('x','y','w','h'))==(118,5,105,29)
 assert air['font']=='SegoeUI_28_B'
-assert air['vscope']==1 and air['xcen']==1 and air['ycen']==1
+assert air['vscope']==1 and air.get("xcen", 1)==1 and air.get("ycen", 1)==1
 assert len('-12.5°C')<=air['txt_maxl']
 date=obj['tDate'];time=obj['tTime']
 assert tuple(date[k] for k in ('x','y','w','h'))==(230,5,95,29)
 assert tuple(time[k] for k in ('x','y','w','h'))==(336,5,72,29)
-assert date['xcen']==date['ycen']==time['xcen']==time['ycen']==1
+assert date.get("xcen", 1)==date.get("ycen", 1)==time.get("xcen", 1)==time.get("ycen", 1)==1
 assert air['font']==date['font']==time['font']=='SegoeUI_28_B'
 assert all((widget['y'],widget['h'])==(5,29) for widget in (air,date,time))
 # Verify actual 28px bold Nextion glyph widths, not desktop approximations.

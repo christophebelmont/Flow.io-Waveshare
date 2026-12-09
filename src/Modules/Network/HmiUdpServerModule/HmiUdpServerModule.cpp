@@ -76,7 +76,7 @@ void HmiUdpServerModule::tick(uint32_t nowMs)
     readUdp_(nowMs);
     serviceReliableTx_(nowMs);
     const uint32_t offlineTimeout = displaySleeping_ ? SleepOfflineTimeoutMs : OfflineTimeoutMs;
-    if (displayOnline_ && (uint32_t)(nowMs - lastSeenMs_) >= offlineTimeout) {
+    if (displayOnline_ && HmiUdpTransport::elapsed(nowMs, lastSeenMs_, offlineTimeout)) {
         markDisplayOffline_("heartbeat-timeout", true);
         // A WiFiUDP socket can stop receiving after an interface transition or
         // a long period without a peer. Rebind at lease expiry so the next
@@ -115,7 +115,7 @@ bool HmiUdpServerModule::sendHomeText(HmiHomeTextField field, const char* text)
     if (shouldSuppressUiTx_()) return true;
     HmiUdpHomeTextPayload payload{};
     payload.field = (uint8_t)field;
-    copyText_(payload.text, sizeof(payload.text), text);
+    hmiUdpCopyText(payload.text, sizeof(payload.text), text);
     return sendPacket_(HmiUdpMsgType::HomeText, &payload, sizeof(payload));
 }
 
@@ -152,6 +152,13 @@ bool HmiUdpServerModule::sendHomeStateBits(uint32_t stateBits)
         LOGD("HMI UDP send HomeStateBits stateBits=0x%08lX", (unsigned long)stateBits);
     }
     return ok;
+}
+
+bool HmiUdpServerModule::sendSleepTimeout(uint16_t seconds)
+{
+    // Unlike Home traffic, settings must reach an asleep screen.
+    HmiUdpSleepTimeoutPayload payload{seconds};
+    return sendPacket_(HmiUdpMsgType::SleepTimeout, &payload, sizeof(payload), HMI_UDP_FLAG_ACK_REQUIRED);
 }
 
 bool HmiUdpServerModule::sendHomeAlarmBits(uint32_t alarmBits)
@@ -256,11 +263,7 @@ bool HmiUdpServerModule::requestRtcRead(HmiRtcDateTime& out, uint16_t timeoutMs)
 
 bool HmiUdpServerModule::pollEvent(HmiEvent& out)
 {
-    out = HmiEvent{};
-    if (eventHead_ == eventTail_) return false;
-    out = eventQueue_[eventTail_];
-    eventTail_ = (uint8_t)((eventTail_ + 1U) % HMI_UDP_EVENT_QUEUE_SIZE);
-    return true;
+    return HmiUdpTransport::dequeue(eventQueue_, eventHead_, eventTail_, out);
 }
 
 bool HmiUdpServerModule::sendPacket_(HmiUdpMsgType type, const void* payload, uint8_t payloadLen, uint8_t flags)
@@ -274,30 +277,18 @@ bool HmiUdpServerModule::sendPacket_(HmiUdpMsgType type, const void* payload, ui
 bool HmiUdpServerModule::sendImmediate_(HmiUdpMsgType type, const void* payload, uint8_t payloadLen, uint8_t flags)
 {
     if (!started_ || !displayOnline_ || !wifiConnected_()) return false;
-
     size_t packetLen = 0;
-    if (!hmiUdpBuildPacket(buffers_->tx,
-                           sizeof(buffers_->tx),
-                           packetLen,
-                           type,
-                           txSeq_++,
-                           lastRxSeq_,
-                           flags,
-                           payload,
-                           payloadLen)) {
-        return false;
-    }
-    if (!udp_.beginPacket(remoteIp_, remotePort_)) return false;
-    const size_t written = udp_.write(buffers_->tx, packetLen);
-    return written == packetLen && udp_.endPacket() == 1;
+    if (!hmiUdpBuildPacket(buffers_->tx, sizeof(buffers_->tx), packetLen, type, txSeq_++,
+                           lastRxSeq_, flags, payload, payloadLen)) return false;
+    return HmiUdpTransport::send(udp_, remoteIp_, remotePort_, buffers_->tx, packetLen).ok(packetLen);
 }
 
 bool HmiUdpServerModule::enqueueReliable_(HmiUdpMsgType type, const void* payload, uint8_t payloadLen)
 {
     if (!started_ || !displayOnline_ || !wifiConnected_()) return false;
-    if (payloadLen > HMI_UDP_OUT_PAYLOAD_MAX) return false;
+    if (payloadLen > HMI_UDP_OUT_PAYLOAD_MAX || (payloadLen && !payload)) return false;
 
-    if (type == HmiUdpMsgType::HomeStateBits) {
+    if (type == HmiUdpMsgType::HomeStateBits || type == HmiUdpMsgType::SleepTimeout) {
         uint8_t idx = outTail_;
         while (idx != outHead_) {
             OutPacket& queued = buffers_->outgoing[idx];
@@ -308,23 +299,18 @@ bool HmiUdpServerModule::enqueueReliable_(HmiUdpMsgType type, const void* payloa
                 }
                 return true;
             }
-            idx = (uint8_t)((idx + 1U) % HMI_UDP_OUT_QUEUE_SIZE);
+            idx = HmiUdpTransport::nextIndex(idx, buffers_->outgoing);
         }
     }
 
-    const uint8_t next = (uint8_t)((outHead_ + 1U) % HMI_UDP_OUT_QUEUE_SIZE);
-    if (next == outTail_) {
-        LOGW("HMI UDP reliable TX queue full type=%u len=%u", (unsigned)type, (unsigned)payloadLen);
-        return false;
-    }
-
-    OutPacket& pkt = buffers_->outgoing[outHead_];
+    OutPacket pkt{};
     pkt.type = type;
     pkt.len = payloadLen;
-    if (payloadLen > 0U && payload) {
-        memcpy(pkt.payload, payload, payloadLen);
+    if (payloadLen) memcpy(pkt.payload, payload, payloadLen);
+    if (!HmiUdpTransport::push(buffers_->outgoing, outHead_, outTail_, pkt)) {
+        LOGW("HMI UDP reliable TX queue full type=%s len=%u", hmiUdpMessageName(type), (unsigned)payloadLen);
+        return false;
     }
-    outHead_ = next;
     return true;
 }
 
@@ -334,26 +320,26 @@ bool HmiUdpServerModule::sendReliableLarge_(HmiUdpMsgType type, const void* payl
     if (payloadLen > HMI_UDP_LARGE_PAYLOAD_MAX) return false;
     if (payloadLen > 0U && !payload) return false;
 
-    if (reliablePendingLen_ > 0U) {
-        const size_t pendingPayloadLen = reliablePendingLen_ > sizeof(HmiUdpHeader)
-            ? reliablePendingLen_ - sizeof(HmiUdpHeader)
+    if (reliable_.len > 0U) {
+        const size_t pendingPayloadLen = reliable_.len > sizeof(HmiUdpHeader)
+            ? reliable_.len - sizeof(HmiUdpHeader)
             : 0U;
         const uint8_t* pendingPayload = buffers_->reliablePending + sizeof(HmiUdpHeader);
-        const bool samePending = reliablePendingType_ == type &&
+        const bool samePending = reliable_.type == type &&
                                  pendingPayloadLen == payloadLen &&
                                  (payloadLen == 0U || memcmp(pendingPayload, payload, payloadLen) == 0);
         if (samePending) {
             LOGD("HMI UDP reliable large duplicate suppressed type=%u seq=%u len=%u",
                  (unsigned)type,
-                 (unsigned)reliablePendingSeq_,
+                 (unsigned)reliable_.seq,
                  (unsigned)payloadLen);
             return true;
         }
 
         LOGD("HMI UDP reliable large busy type=%u pending=%u seq=%u len=%u",
              (unsigned)type,
-             (unsigned)reliablePendingType_,
-             (unsigned)reliablePendingSeq_,
+             (unsigned)reliable_.type,
+             (unsigned)reliable_.seq,
              (unsigned)payloadLen);
         return false;
     }
@@ -361,107 +347,42 @@ bool HmiUdpServerModule::sendReliableLarge_(HmiUdpMsgType type, const void* payl
     clearReliableQueue_(false);
     if (!buildReliablePending_(type, payload, payloadLen)) return false;
     serviceReliableTx_(millis());
-    return reliablePendingLen_ > 0U;
+    return reliable_.len > 0U;
 }
 
 bool HmiUdpServerModule::buildReliablePending_(HmiUdpMsgType type, const void* payload, size_t payloadLen)
 {
-    if (payloadLen > HMI_UDP_LARGE_PAYLOAD_MAX) return false;
-    if (payloadLen > 0U && !payload) return false;
-
-    reliablePendingSeq_ = txSeq_;
-    reliablePendingType_ = type;
-    reliableAttempts_ = 0;
-    reliableLastSendMs_ = 0;
-
-    size_t packetLen = 0;
-    if (!hmiUdpBuildPacket(buffers_->reliablePending,
-                           sizeof(buffers_->reliablePending),
-                           packetLen,
-                           type,
-                           txSeq_++,
-                           lastRxSeq_,
-                           HMI_UDP_FLAG_ACK_REQUIRED,
-                           payload,
-                           payloadLen)) {
-        reliablePendingSeq_ = 0;
-        reliablePendingType_ = HmiUdpMsgType::Error;
-        return false;
-    }
-
-    reliablePendingLen_ = packetLen;
-    return true;
+    return reliable_.prepare(buffers_->reliablePending, sizeof(buffers_->reliablePending),
+                             type, txSeq_, lastRxSeq_, payload, payloadLen);
 }
 
 bool HmiUdpServerModule::loadNextReliable_()
 {
-    if (reliablePendingLen_ > 0 || outHead_ == outTail_) return false;
-
+    if (reliable_.len || outHead_ == outTail_) return false;
     const OutPacket& pkt = buffers_->outgoing[outTail_];
-    reliablePendingSeq_ = txSeq_;
-    reliablePendingType_ = pkt.type;
-    reliableAttempts_ = 0;
-    reliableLastSendMs_ = 0;
-
-    size_t packetLen = 0;
-    if (!hmiUdpBuildPacket(buffers_->reliablePending,
-                           sizeof(buffers_->reliablePending),
-                           packetLen,
-                           pkt.type,
-                           txSeq_++,
-                           lastRxSeq_,
-                           HMI_UDP_FLAG_ACK_REQUIRED,
-                           pkt.len > 0U ? pkt.payload : nullptr,
-                           pkt.len)) {
-        reliablePendingSeq_ = 0;
-        reliablePendingType_ = HmiUdpMsgType::Error;
-        return false;
-    }
-
-    reliablePendingLen_ = packetLen;
-    outTail_ = (uint8_t)((outTail_ + 1U) % HMI_UDP_OUT_QUEUE_SIZE);
+    if (!buildReliablePending_(pkt.type, pkt.len ? pkt.payload : nullptr, pkt.len)) return false;
+    HmiUdpTransport::pop(buffers_->outgoing, outHead_, outTail_);
     return true;
 }
 
 void HmiUdpServerModule::serviceReliableTx_(uint32_t nowMs)
 {
     if (!started_ || !displayOnline_ || !wifiConnected_()) return;
-    if (reliablePendingLen_ == 0) {
-        (void)loadNextReliable_();
-    }
-    if (reliablePendingLen_ == 0) return;
-
-    uint32_t retryDelayMs = ReliableRetryMs;
-    if (reliableAttempts_ > 1U) {
-        const uint8_t backoffShift = reliableAttempts_ >= 5U ? 4U : (uint8_t)(reliableAttempts_ - 1U);
-        retryDelayMs <<= backoffShift;
-        if (retryDelayMs > ReliableRetryMaxMs) retryDelayMs = ReliableRetryMaxMs;
-    }
-    if (reliableAttempts_ > 0U && (uint32_t)(nowMs - reliableLastSendMs_) < retryDelayMs) return;
-    if (!udp_.beginPacket(remoteIp_, remotePort_)) return;
-    const size_t written = udp_.write(buffers_->reliablePending, reliablePendingLen_);
-    if (written == reliablePendingLen_ && udp_.endPacket() == 1) {
-        if (reliableAttempts_ < UINT8_MAX) ++reliableAttempts_;
-        reliableLastSendMs_ = nowMs;
-        LOGD("HMI UDP reliable TX type=%u seq=%u attempt=%u len=%u",
-             (unsigned)reliablePendingType_,
-             (unsigned)reliablePendingSeq_,
-             (unsigned)reliableAttempts_,
-             (unsigned)reliablePendingLen_);
+    if (!reliable_.len) (void)loadNextReliable_();
+    if (!reliable_.due(nowMs)) return;
+    if (HmiUdpTransport::send(udp_, remoteIp_, remotePort_, buffers_->reliablePending,
+                              reliable_.len).ok(reliable_.len)) {
+        reliable_.sent(nowMs);
+        LOGD("HMI UDP reliable TX type=%s seq=%u attempt=%u len=%u",
+             hmiUdpMessageName(reliable_.type), (unsigned)reliable_.seq,
+             (unsigned)reliable_.attempts, (unsigned)reliable_.len);
     }
 }
 
 void HmiUdpServerModule::clearReliableQueue_(bool clearPending)
 {
-    outHead_ = 0;
-    outTail_ = 0;
-    if (clearPending) {
-        reliablePendingLen_ = 0;
-        reliablePendingSeq_ = 0;
-        reliablePendingType_ = HmiUdpMsgType::Error;
-        reliableAttempts_ = 0;
-        reliableLastSendMs_ = 0;
-    }
+    HmiUdpTransport::clearQueue(outHead_, outTail_);
+    if (clearPending) reliable_.resetSession(false);
 }
 
 bool HmiUdpServerModule::copyAuthenticatedRemoteIp(char* out, size_t outLen) const
@@ -540,67 +461,52 @@ bool HmiUdpServerModule::sendAck_(uint16_t seq)
     if (!started_ || !buffers_) return false;
     size_t packetLen = 0;
     const uint16_t ackSeq = txSeq_++;
-    if (!hmiUdpBuildPacket(buffers_->tx,
-                           sizeof(buffers_->tx),
-                           packetLen,
-                           HmiUdpMsgType::Ack,
-                           ackSeq,
-                           seq,
-                           HMI_UDP_FLAG_IS_ACK,
-                           nullptr,
-                           0U)) {
+    if (!HmiUdpTransport::buildAck(buffers_->tx, sizeof(buffers_->tx), packetLen, ackSeq, seq)) {
         LOGI("HMI UDP ACK TX build failed type=%u seq=%u ack=%u flags=%u src=%u.%u.%u.%u:%u dst=%u.%u.%u.%u:%u pending=%u",
              (unsigned)HmiUdpMsgType::Ack, (unsigned)ackSeq, (unsigned)seq, (unsigned)HMI_UDP_FLAG_IS_ACK,
              (unsigned)WiFi.localIP()[0], (unsigned)WiFi.localIP()[1], (unsigned)WiFi.localIP()[2], (unsigned)WiFi.localIP()[3], (unsigned)HMI_UDP_PORT,
-             (unsigned)remoteIp_[0], (unsigned)remoteIp_[1], (unsigned)remoteIp_[2], (unsigned)remoteIp_[3], (unsigned)remotePort_, (unsigned)reliablePendingSeq_);
+             (unsigned)remoteIp_[0], (unsigned)remoteIp_[1], (unsigned)remoteIp_[2], (unsigned)remoteIp_[3], (unsigned)remotePort_, (unsigned)reliable_.seq);
         return false;
     }
-    const bool began = udp_.beginPacket(remoteIp_, remotePort_);
-    size_t written = 0U;
-    int ended = 0;
-    if (began) {
-        written = udp_.write(buffers_->tx, packetLen);
-        ended = udp_.endPacket();
-    }
-    const bool sent = began && written == packetLen && ended == 1;
+    const auto result = HmiUdpTransport::send(udp_, remoteIp_, remotePort_, buffers_->tx, packetLen);
+    const bool began = result.began;
+    const size_t written = result.written;
+    const int ended = result.ended;
+    const bool sent = result.ok(packetLen);
     const IPAddress localIp = WiFi.localIP();
     LOGI("HMI UDP ACK TX type=%u seq=%u ack=%u flags=%u src=%u.%u.%u.%u:%u dst=%u.%u.%u.%u:%u begin=%u write=%u/%u end=%d sent=%u pending=%u",
          (unsigned)HmiUdpMsgType::Ack, (unsigned)ackSeq, (unsigned)seq, (unsigned)HMI_UDP_FLAG_IS_ACK,
          (unsigned)localIp[0], (unsigned)localIp[1], (unsigned)localIp[2], (unsigned)localIp[3], (unsigned)HMI_UDP_PORT,
          (unsigned)remoteIp_[0], (unsigned)remoteIp_[1], (unsigned)remoteIp_[2], (unsigned)remoteIp_[3], (unsigned)remotePort_,
-         (unsigned)began, (unsigned)written, (unsigned)packetLen, ended, (unsigned)sent, (unsigned)reliablePendingSeq_);
+         (unsigned)began, (unsigned)written, (unsigned)packetLen, ended, (unsigned)sent, (unsigned)reliable_.seq);
     return sent;
 }
 
 void HmiUdpServerModule::readUdp_(uint32_t nowMs)
 {
-    int packetSize = udp_.parsePacket();
-    for (uint8_t packetsRead = 0U; packetSize > 0 && packetsRead < 4U; ++packetsRead) {
-        if (packetSize <= (int)sizeof(buffers_->rx)) {
-            const int len = udp_.read(buffers_->rx, sizeof(buffers_->rx));
-            const HmiUdpHeader* header = nullptr;
-            const uint8_t* payload = nullptr;
-            if (len > 0 && hmiUdpValidatePacket(buffers_->rx, (size_t)len, header, payload)) {
-                remoteIp_ = udp_.remoteIP();
-                remotePort_ = udp_.remotePort();
-                handlePacket_(*header, payload, nowMs);
-            } else if (len >= (int)sizeof(HmiUdpHeader)) {
-                const HmiUdpHeader& candidate = *reinterpret_cast<const HmiUdpHeader*>(buffers_->rx);
-                if (candidate.type == (uint8_t)HmiUdpMsgType::Ack || (candidate.flags & HMI_UDP_FLAG_IS_ACK) != 0U) {
-                    const IPAddress sourceIp = udp_.remoteIP();
-                    const IPAddress localIp = WiFi.localIP();
-                    LOGI("HMI UDP ACK RX invalid type=%u seq=%u ack=%u flags=%u src=%u.%u.%u.%u:%u dst=%u.%u.%u.%u:%u packetLen=%d pending=%u",
-                         (unsigned)candidate.type, (unsigned)candidate.seq, (unsigned)candidate.ack, (unsigned)candidate.flags,
-                         (unsigned)sourceIp[0], (unsigned)sourceIp[1], (unsigned)sourceIp[2], (unsigned)sourceIp[3], (unsigned)udp_.remotePort(),
-                         (unsigned)localIp[0], (unsigned)localIp[1], (unsigned)localIp[2], (unsigned)localIp[3], (unsigned)HMI_UDP_PORT,
-                         len, (unsigned)reliablePendingSeq_);
-                }
-            }
-        } else {
-            while (udp_.available() > 0) (void)udp_.read();
-        }
-        packetSize = udp_.parsePacket();
-    }
+    HmiUdpTransport::receive(udp_, buffers_->rx, sizeof(buffers_->rx), 4U,
+        [&](const HmiUdpHeader& header, const uint8_t* payload) {
+            if (!isValidInboundMessage_(header)) return;
+            const IPAddress source = udp_.remoteIP();
+            const auto type = static_cast<HmiUdpMsgType>(header.type);
+            if (!HmiUdpTransport::peerAccepted(displayOnline_ && authenticatedRemoteIp_[0] != 0U,
+                                               authenticatedRemoteIp_, source, type, HmiUdpMsgType::Hello)) return;
+            remoteIp_ = source;
+            remotePort_ = udp_.remotePort();
+            handlePacket_(header, payload, nowMs);
+        },
+        [&](const uint8_t* data, size_t len) {
+            if (len < sizeof(HmiUdpHeader)) return;
+            const auto& candidate = *reinterpret_cast<const HmiUdpHeader*>(data);
+            if (!HmiUdpTransport::isAck(candidate)) return;
+            const IPAddress sourceIp = udp_.remoteIP();
+            const IPAddress localIp = WiFi.localIP();
+            LOGI("HMI UDP ACK RX invalid type=%u seq=%u ack=%u flags=%u src=%u.%u.%u.%u:%u dst=%u.%u.%u.%u:%u packetLen=%u pending=%u",
+                 (unsigned)candidate.type, (unsigned)candidate.seq, (unsigned)candidate.ack, (unsigned)candidate.flags,
+                 (unsigned)sourceIp[0], (unsigned)sourceIp[1], (unsigned)sourceIp[2], (unsigned)sourceIp[3], (unsigned)udp_.remotePort(),
+                 (unsigned)localIp[0], (unsigned)localIp[1], (unsigned)localIp[2], (unsigned)localIp[3], (unsigned)HMI_UDP_PORT,
+                 (unsigned)len, (unsigned)reliable_.seq);
+        });
 }
 
 void HmiUdpServerModule::handlePacket_(const HmiUdpHeader& header, const uint8_t* payload, uint32_t nowMs)
@@ -608,31 +514,27 @@ void HmiUdpServerModule::handlePacket_(const HmiUdpHeader& header, const uint8_t
     if (!isValidInboundMessage_(header)) return;
     const bool sessionWasOnline = displayOnline_;
     const bool inboundSequenceRestarted = hasLastRxSeq_ &&
-        (uint16_t)(header.seq - lastRxSeq_) >= 0x8000U;
+        HmiUdpTransport::sequenceRestarted(header.seq, lastRxSeq_);
     lastRxSeq_ = header.seq;
     hasLastRxSeq_ = true;
     markRemote_(nowMs);
 
     const HmiUdpMsgType type = (HmiUdpMsgType)header.type;
-    if ((header.flags & HMI_UDP_FLAG_IS_ACK) != 0U || type == HmiUdpMsgType::Ack) {
-        const bool matched = reliablePendingLen_ > 0 && header.ack == reliablePendingSeq_;
+    if (HmiUdpTransport::isAck(header)) {
+        const bool matched = reliable_.matchesAck(header);
         const IPAddress sourceIp = udp_.remoteIP();
         const IPAddress localIp = WiFi.localIP();
         LOGI("HMI UDP ACK RX type=%u seq=%u ack=%u flags=%u src=%u.%u.%u.%u:%u dst=%u.%u.%u.%u:%u valid=1 pending=%u matched=%u",
              (unsigned)type, (unsigned)header.seq, (unsigned)header.ack, (unsigned)header.flags,
              (unsigned)sourceIp[0], (unsigned)sourceIp[1], (unsigned)sourceIp[2], (unsigned)sourceIp[3], (unsigned)udp_.remotePort(),
              (unsigned)localIp[0], (unsigned)localIp[1], (unsigned)localIp[2], (unsigned)localIp[3], (unsigned)HMI_UDP_PORT,
-             (unsigned)reliablePendingSeq_, (unsigned)matched);
+             (unsigned)reliable_.seq, (unsigned)matched);
         if (matched) {
             LOGD("HMI UDP reliable ACK type=%u seq=%u attempts=%u",
-                 (unsigned)reliablePendingType_,
-                 (unsigned)reliablePendingSeq_,
-                 (unsigned)reliableAttempts_);
-            reliablePendingLen_ = 0;
-            reliablePendingSeq_ = 0;
-            reliablePendingType_ = HmiUdpMsgType::Error;
-            reliableAttempts_ = 0;
-            reliableLastSendMs_ = 0;
+                 (unsigned)reliable_.type,
+                 (unsigned)reliable_.seq,
+                 (unsigned)reliable_.attempts);
+            reliable_.clear();
         }
         return;
     }
@@ -664,7 +566,7 @@ void HmiUdpServerModule::handlePacket_(const HmiUdpHeader& header, const uint8_t
                       (c >= 'A' && c <= 'Z') || c == '.' || c == '-' ||
                       c == '+' || c == '_')) return;
             }
-            copyText_(remoteFirmwareVersion_, sizeof(remoteFirmwareVersion_), info->version);
+            hmiUdpCopyText(remoteFirmwareVersion_, sizeof(remoteFirmwareVersion_), info->version);
             remoteFirmwareDetected_ = true;
             return;
         }
@@ -777,8 +679,7 @@ void HmiUdpServerModule::handlePacket_(const HmiUdpHeader& header, const uint8_t
                 // A process restart resets the display sequence space. A mere
                 // link outage does not: retain the deduplication window so an
                 // event whose ACK was lost cannot execute twice after reconnect.
-                eventHead_ = 0U;
-                eventTail_ = 0U;
+                HmiUdpTransport::clearQueue(eventHead_, eventTail_);
                 hasLastEventSeq_ = false;
                 lastEventSeq_ = 0U;
                 LOGI("HMI UDP display process sequence window reset");
@@ -830,8 +731,7 @@ void HmiUdpServerModule::handlePacket_(const HmiUdpHeader& header, const uint8_t
             break;
         case HmiUdpMsgType::HmiEvent: {
             if (header.len != sizeof(HmiUdpEventPayload) || !payload) return;
-            const uint16_t eventSequenceDistance = (uint16_t)(header.seq - lastEventSeq_);
-            if (hasLastEventSeq_ && (eventSequenceDistance == 0U || eventSequenceDistance >= 0x8000U)) {
+            if (hasLastEventSeq_ && HmiUdpTransport::sequenceReplay(header.seq, lastEventSeq_)) {
                 LOGD("HMI UDP duplicate event ignored seq=%u", (unsigned)header.seq);
                 if ((header.flags & HMI_UDP_FLAG_ACK_REQUIRED) != 0U) (void)sendAck_(header.seq);
                 return;
@@ -861,18 +761,7 @@ void HmiUdpServerModule::handlePacket_(const HmiUdpHeader& header, const uint8_t
                 if ((header.flags & HMI_UDP_FLAG_ACK_REQUIRED) != 0U) (void)sendAck_(header.seq);
                 lastEventSeq_ = header.seq;
                 hasLastEventSeq_ = true;
-                const bool menuEvent = event.type == HmiEventType::Back ||
-                                       event.type == HmiEventType::Validate ||
-                                       event.type == HmiEventType::NextPage ||
-                                       event.type == HmiEventType::PrevPage ||
-                                       event.type == HmiEventType::RowActivate ||
-                                       event.type == HmiEventType::RowToggle ||
-                                       event.type == HmiEventType::RowCycle ||
-                                       event.type == HmiEventType::RowSetText ||
-                                       event.type == HmiEventType::RowSetSlider ||
-                                       event.type == HmiEventType::RowEdit ||
-                                       event.type == HmiEventType::ConfigEnter ||
-                                       event.type == HmiEventType::ConfigExit;
+                const bool menuEvent = hmiUdpIsMenuEvent(event.type);
                 if (menuEvent) {
                     LOGI("HMI UDP menu event queued seq=%u type=%u row=%u value=%u",
                          (unsigned)header.seq,
@@ -927,28 +816,12 @@ void HmiUdpServerModule::markRemote_(uint32_t nowMs)
 
 bool HmiUdpServerModule::isValidInboundMessage_(const HmiUdpHeader& header) const
 {
-    const HmiUdpMsgType type = (HmiUdpMsgType)header.type;
-    switch (type) {
-        case HmiUdpMsgType::Hello: return header.len == sizeof(HmiUdpHelloPayload);
-        case HmiUdpMsgType::DisplayIdentity: return header.len == sizeof(HmiUdpDisplayIdentityPayload);
-        case HmiUdpMsgType::FirmwareInfo: return header.len == sizeof(HmiUdpFirmwareInfoPayload);
-        case HmiUdpMsgType::Ping:
-        case HmiUdpMsgType::Pong:
-        case HmiUdpMsgType::Ack:
-        case HmiUdpMsgType::FullRefresh: return header.len == 0U;
-        case HmiUdpMsgType::HmiEvent: return header.len == sizeof(HmiUdpEventPayload);
-        case HmiUdpMsgType::RtcReadResponse: return header.len == sizeof(HmiUdpRtcPayload);
-        default: return false;
-    }
+    return hmiUdpValidInbound(header, HmiUdpReceiver::Server);
 }
 
 bool HmiUdpServerModule::pushEvent_(const HmiEvent& event)
 {
-    const uint8_t next = (uint8_t)((eventHead_ + 1U) % HMI_UDP_EVENT_QUEUE_SIZE);
-    if (next == eventTail_) return false;
-    eventQueue_[eventHead_] = event;
-    eventHead_ = next;
-    return true;
+    return HmiUdpTransport::push(eventQueue_, eventHead_, eventTail_, event);
 }
 
 bool HmiUdpServerModule::wifiConnected_() const
@@ -961,19 +834,6 @@ bool HmiUdpServerModule::tokenAccepted_(uint32_t tokenCrc) const
 {
     if (cfgData_.token[0] == '\0') return true;
     return tokenCrc != 0U && tokenCrc == hmiUdpTokenCrc(cfgData_.token);
-}
-
-void HmiUdpServerModule::copyText_(char* out, size_t outLen, const char* in)
-{
-    if (!out || outLen == 0) return;
-    out[0] = '\0';
-    if (!in) return;
-    size_t i = 0;
-    while (i + 1 < outLen && in[i] != '\0') {
-        out[i] = in[i];
-        ++i;
-    }
-    out[i] = '\0';
 }
 
 void HmiUdpServerModule::fillConfigRowPayload_(HmiUdpConfigRowPayload& payload,
@@ -992,6 +852,6 @@ void HmiUdpServerModule::fillConfigRowPayload_(HmiUdpConfigRowPayload& payload,
     if (viewRow.canEnter) payload.flags |= HMI_UDP_CONFIG_ROW_CAN_ENTER;
     if (viewRow.canEdit) payload.flags |= HMI_UDP_CONFIG_ROW_CAN_EDIT;
     if (mode == ConfigMenuMode::Edit) payload.flags |= HMI_UDP_CONFIG_MODE_EDIT;
-    copyText_(payload.label, sizeof(payload.label), viewRow.label);
-    copyText_(payload.value, sizeof(payload.value), viewRow.value);
+    hmiUdpCopyText(payload.label, sizeof(payload.label), viewRow.label);
+    hmiUdpCopyText(payload.value, sizeof(payload.value), viewRow.value);
 }

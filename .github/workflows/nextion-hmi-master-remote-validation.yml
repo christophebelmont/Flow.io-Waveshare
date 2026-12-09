@@ -30,8 +30,8 @@ jobs:
             python: '3.13'
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
       - name: Validate GitHub publication and failure diagnostics
@@ -53,8 +53,8 @@ jobs:
             python: '3.13'
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
       - run: python -m compileall -q nextion/scripts/hmi_reference.py nextion/scripts/hmi_reference_preview.py
@@ -64,16 +64,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - name: Extract original HMI, rebuild and compile 3.5, 5 and 7 inch
         run: python nextion/scripts/test_hmi_master_roundtrip.py 2>&1 | tee hmi-master-roundtrip.log
         shell: bash
       - name: Check that the input HMI and nxwright sources were never edited
-        run: git diff --exit-code -- nextion/tests nextion/releases
-      - uses: actions/upload-artifact@v4
+        run: git diff --exit-code -- nextion/releases
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: hmi-master-roundtrip
@@ -86,10 +86,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - run: python -m pip install platformio
@@ -110,7 +110,7 @@ jobs:
           set -o pipefail
           pio run -e nextion 2>&1 | tee hmi-first-noop.log
           grep -q 'No changes: validated HMI/TFT manifest' hmi-first-noop.log
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: hmi-master-platformio
@@ -124,10 +124,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - run: python -m pip install platformio
@@ -165,10 +165,10 @@ jobs:
           model="NX4832K035_011"
           binary=Path(f"nextion/releases/7.0.0/FlowIO_Nextion_{model}-7.0.0.HMI")
           assert hashlib.sha256(binary.read_bytes()).hexdigest()!=Path(".pio/hmi-before.sha").read_text()
-          receipt=json.loads(Path(f"nextion/tests/{model}/7.0.0/editor-sync.json").read_text())
+          receipt=json.loads(Path(f"nextion/releases/7.0.0/FlowIO_Nextion_{model}-7.0.0/editor-sync.json").read_text())
           assert receipt["hmi_sha256"]==hashlib.sha256(binary.read_bytes()).hexdigest()
           import tomllib
-          page=tomllib.loads(Path(f"nextion/tests/{model}/7.0.0/source/pages/pageHome.page.toml").read_text())
+          page=tomllib.loads(Path(f"nextion/releases/7.0.0/FlowIO_Nextion_{model}-7.0.0/source/pages/pageHome.page.toml").read_text())
           water=next(x for x in page["component"] if x["name"]=="tWaterTemp")
           assert water["x"]==int(Path(".pio/expected-small-x").read_text())
           PY
@@ -209,10 +209,10 @@ jobs:
           import hashlib, json
           model="NX8048P050_011"
           hmi=Path(f"nextion/releases/7.0.0/FlowIO_Nextion_{model}-7.0.0.HMI")
-          receipt=json.loads(Path(f"nextion/tests/{model}/7.0.0/editor-sync.json").read_text())
+          receipt=json.loads(Path(f"nextion/releases/7.0.0/FlowIO_Nextion_{model}-7.0.0/editor-sync.json").read_text())
           assert receipt["hmi_sha256"]==hashlib.sha256(hmi.read_bytes()).hexdigest()
           import tomllib
-          page=tomllib.loads(Path(f"nextion/tests/{model}/7.0.0/source/pages/pageHome.page.toml").read_text())
+          page=tomllib.loads(Path(f"nextion/releases/7.0.0/FlowIO_Nextion_{model}-7.0.0/source/pages/pageHome.page.toml").read_text())
           icon=next(x for x in page["component"] if x["name"]=="tIconWT")
           assert icon["x"]==int(Path(".pio/expected-big-x").read_text())
           PY
@@ -220,7 +220,7 @@ jobs:
           grep -q 'No changes: validated HMI/TFT manifest' hmi-editor-noop.log
       - name: Show expected changed HMI and derived nxwright trees
         run: git status --short
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: hmi-master-edit-integration

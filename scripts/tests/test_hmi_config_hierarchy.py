@@ -250,7 +250,7 @@ assert "vr.editable = hasModule;" in model_cpp
 assert "if (!hasModule) return false;" in model_cpp
 assert "if (!hasModule || !hasAttributes)" not in model_cpp
 assert "hasAttributes = hasModule && moduleRowCount_" not in model_cpp
-driver = (ROOT / "src/Modules/HMIModule/Drivers/NextionDriver.cpp").read_text(encoding="utf-8")
+driver = (ROOT / "shared/hmi/NextionDriverUart.inc").read_text(encoding="utf-8")
 assert "row.canEnter || row.canEdit" in driver
 assert 'leftTouchable = false; // prevent duplicate events under the hotspot' in driver
 print("PASS: registered ConfigStore leaves are selectable without early JSON field probing")

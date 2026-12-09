@@ -1,0 +1,19 @@
+{
+  "status": "OTA_ARTIFACTS_VERIFIED",
+  "model": "NX8048P050_011",
+  "approved_hmi_sha256": "5fbdfb0517e9296502f913a180b1890ed739f93fc774992eb24c32868d4b2704",
+  "fabrication_sha256": "b24e47a1304ddf70f2f6dd07e9f600ac08c82d297b796cf2bbc77236985ef379",
+  "tfts": {
+    "NX8048P050_011": {
+      "file": "FlowIO_Nextion_NX8048P050_011-7.0.0.tft",
+      "sha256": "0dea2e12e5c4fddc9f633521f635518713ee84b7538b494007e40ef96a9a7894",
+      "size": 3467940
+    },
+    "NX8048P070_011": {
+      "file": "FlowIO_Nextion_NX8048P070_011-7.0.0.tft",
+      "sha256": "40a7f4491c263b4e21817a1f575b71edd40599c6b6ec49432c3c2bacda2baba9",
+      "size": 3467940
+    }
+  },
+  "runtime_ota_tested": false
+}
