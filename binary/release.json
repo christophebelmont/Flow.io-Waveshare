@@ -1,16 +1,16 @@
 {
   "format": 1,
   "product": "Flow.IO",
-  "version": "2026.11.1",
+  "version": "2026.12.7",
   "hardware": "WaveshareESP32S3",
   "firmware": {
-    "file": "flowios3-2026.11.1.bin",
-    "size": 3204656,
-    "sha256": "88d1774c5f9050b81525157e7d5e4ec16195b140c4f0677764a93f4fce2976e5"
+    "file": "flowios3-2026.12.7.bin",
+    "size": 2921328,
+    "sha256": "0b584ff3f985fd8860ab3161d397758e8355d007b9db78441f897bb5fcdd6d94"
   },
   "filesystem": {
-    "file": "flowios3-spiffs-2026.11.1.bin",
+    "file": "flowios3-spiffs-2026.12.7.bin",
     "size": 1572864,
-    "sha256": "de69aae818b76fe7088549b6e227ee6532266125605682c8d0d1d99b686f21cd"
+    "sha256": "6f7c52c0ff2600122dd8e7db913b73c98b5a9bbd6c7a8d61ee8c6cbf99273cde"
   }
 }

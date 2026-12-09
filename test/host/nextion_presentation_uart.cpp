@@ -75,8 +75,36 @@ void check(const char* model, const char* version, bool dual, bool native) {
         assert(f.sent(page ? "tsw bPrev,1" : "tsw bPrev,0"));
         assert(f.sent(page+1<pages ? "tsw bNext,1" : "tsw bNext,0"));
         assert(f.sent("click mDrawScroll,0")==native);
-        if (native) assert(!f.sent("vis bPrev,") && !f.sent("vis bNext,"));
+        if (native && pages > 1) assert(!f.sent("vis bPrev,") && !f.sent("vis bNext,"));
+        if (pages == 1) assert(f.sent("vis bPrev,0") && f.sent("vis bNext,0"));
         view.canValidate=true; view.canBack=true;
+    }
+    // EDIT must hide and disable pagination even with a multi-page snapshot.
+    view.pageCount = 3; view.pageIndex = 1;
+    view.mode = ConfigMenuMode::Edit;
+    for (bool refresh : {false, true}) {
+        testNowMs += 300; f.serial.transmitted.clear();
+        assert(refresh ? f.driver.refreshConfigMenuValues(view) : f.driver.renderConfigMenu(view));
+        assert(f.sent("nPage.val=2") && f.sent("nPages.val=3"));
+        assert(f.sent("vis bPrev,0") && f.sent("vis bNext,0"));
+        assert(f.sent("tsw bPrev,0") && f.sent("tsw bNext,0"));
+        assert(!f.sent("tFlowComms"));
+        assert(f.sent("click mDrawScroll,0") == native);
+    }
+    view.mode = ConfigMenuMode::Browse;
+    // Both numeric and text keyboards submit the same ROW_SET_TEXT opcode.
+    // Even when the logical page report is unchanged, restore the whole parent.
+    for (const std::string value : {"42", "Pool"}) {
+        f.serial.received.insert(f.serial.received.end(), {'#', uint8_t(value.size()+2), 0x56, 0});
+        f.serial.received.insert(f.serial.received.end(), value.begin(), value.end());
+        HmiEvent event{};
+        assert(f.driver.pollEvent(event) && event.type == HmiEventType::RowSetText);
+        assert(value == event.text);
+        testNowMs += 300; f.serial.transmitted.clear();
+        assert(f.driver.refreshConfigMenuValues(view));
+        assert(f.sent("tPath.txt=") && f.sent("vis tL0,"));
+        assert(f.sent("vis tLoading,0") == (std::string(model) == "NX4832K035_011" && std::string(version) != "6.0.0"));
+        assert(!f.sent("tFlowComms") && !f.sent("tBckGround"));
     }
     // Full render and values-only refresh must both restore/revoke permissions.
     const bool captioned = std::string(model) == "NX4832K035_011" && std::string(version) != "6.0.0";

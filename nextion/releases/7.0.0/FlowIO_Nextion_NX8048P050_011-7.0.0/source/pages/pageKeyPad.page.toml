@@ -50,7 +50,7 @@ h = 82
 sta = 3
 font = "InterMedium_24"
 bco = "#e7ebf7"
-picc = "picture-0015"
+picc = "picture-0017"
 pco = "#ffffff"
 xcen = 2
 ycen = 0
@@ -232,7 +232,7 @@ style = 1
 borderc = "#adaaad"
 borderw = 1
 font = "Keyboard_Text_50"
-picc = "picture-0015"
+picc = "picture-0017"
 pco = "#ffffff"
 xcen = 2
 ycen = 0
@@ -311,15 +311,9 @@ h = 70
 sta = 2
 font = "Keyboard_Text_50"
 pic = "picture-0003"
-<<<<<<< HEAD:nextion/tests/NX8048P050_011/7.0.0/source/pages/pageKeyPad.page.toml
-picc = "picture-0009"
-pic2 = "picture-0002"
-picc2 = "picture-0009"
-=======
 picc = "picture-0011"
 pic2 = "picture-0002"
 picc2 = "picture-0011"
->>>>>>> stephdust/dev:nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pages/pageKeyPad.page.toml
 pco = "#ffffff"
 pco2 = "#e7ebf7"
 txt = "¹"
@@ -335,15 +329,9 @@ h = 70
 sta = 2
 font = "Keyboard_Text_50"
 pic = "picture-0003"
-<<<<<<< HEAD:nextion/tests/NX8048P050_011/7.0.0/source/pages/pageKeyPad.page.toml
-picc = "picture-0009"
-pic2 = "picture-0002"
-picc2 = "picture-0009"
-=======
 picc = "picture-0011"
 pic2 = "picture-0002"
 picc2 = "picture-0011"
->>>>>>> stephdust/dev:nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pages/pageKeyPad.page.toml
 pco = "#ffffff"
 pco2 = "#e7ebf7"
 txt = "C"
@@ -359,15 +347,9 @@ h = 70
 sta = 2
 font = "Keyboard_Text_50"
 pic = "picture-0003"
-<<<<<<< HEAD:nextion/tests/NX8048P050_011/7.0.0/source/pages/pageKeyPad.page.toml
-picc = "picture-0009"
-pic2 = "picture-0002"
-picc2 = "picture-0009"
-=======
 picc = "picture-0011"
 pic2 = "picture-0002"
 picc2 = "picture-0011"
->>>>>>> stephdust/dev:nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pages/pageKeyPad.page.toml
 pco = "#ffffff"
 pco2 = "#e7ebf7"
 txt = "©"
@@ -383,15 +365,9 @@ h = 70
 sta = 2
 font = "Keyboard_Text_50"
 pic = "picture-0003"
-<<<<<<< HEAD:nextion/tests/NX8048P050_011/7.0.0/source/pages/pageKeyPad.page.toml
-picc = "picture-0009"
-pic2 = "picture-0002"
-picc2 = "picture-0009"
-=======
 picc = "picture-0011"
 pic2 = "picture-0002"
 picc2 = "picture-0011"
->>>>>>> stephdust/dev:nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pages/pageKeyPad.page.toml
 pco = "#ffffff"
 pco2 = "#e7ebf7"
 txt = "¥"
@@ -407,15 +383,9 @@ h = 70
 sta = 2
 font = "Keyboard_Text_50"
 pic = "picture-0003"
-<<<<<<< HEAD:nextion/tests/NX8048P050_011/7.0.0/source/pages/pageKeyPad.page.toml
-picc = "picture-0009"
-pic2 = "picture-0002"
-picc2 = "picture-0009"
-=======
 picc = "picture-0011"
 pic2 = "picture-0002"
 picc2 = "picture-0011"
->>>>>>> stephdust/dev:nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pages/pageKeyPad.page.toml
 pco = "#ffffff"
 pco2 = "#e7ebf7"
 txt = "¦"
@@ -525,17 +495,10 @@ w = 70
 h = 70
 sta = 3
 font = "Keyboard_Text_50"
-<<<<<<< HEAD:nextion/tests/NX8048P050_011/7.0.0/source/pages/pageKeyPad.page.toml
-pic = "picture-0009"
-picc = "picture-0009"
-pic2 = "picture-0009"
-picc2 = "picture-0009"
-=======
 pic = "picture-0011"
 picc = "picture-0011"
 pic2 = "picture-0011"
 picc2 = "picture-0011"
->>>>>>> stephdust/dev:nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pages/pageKeyPad.page.toml
 pco = "#ffffff"
 pco2 = "#e7ebf7"
 txt = "®"

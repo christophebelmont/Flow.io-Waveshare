@@ -110,8 +110,6 @@ y = 29
 w = 114
 h = 30
 font = "Intert_20_medium"
-<<<<<<< HEAD:nextion/tests/NX8048P050_011/7.0.0/source/pages/globals.page.toml
-=======
 
 [[component]]
 name = "vaAnPrBar"
@@ -202,4 +200,3 @@ name = "vaHmiFeatures"
 type = "variable"
 vscope = 1
 val = 3
->>>>>>> stephdust/dev:nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pages/globals.page.toml

@@ -57,21 +57,6 @@ for page, layout in PAGES.items():
         assert dummy not in components and dummy not in event, (
             f"{page}: obsolete overlapping dummy {dummy}")
     assert box(get(components, "tPath")) == (18, 2, 764, 40), page
-<<<<<<< HEAD
-    for btn_name in ("bHome","bBack","bPrev","bNext","bValid"):
-        btn = get(components, btn_name)
-        assert btn["type"] == "button" and btn["sta"] == 2
-        assert btn["txt"] == "", f"{page}/{btn_name}: non-empty legacy icon overlay"
-        assets = {
-            "bHome":(22,23), "bBack":(24,25), "bPrev":(26,27),
-            "bNext":(28,29), "bValid":(32,33),
-        }
-        normal, pressed = assets[btn_name]
-        assert btn["pic"] == f"picture-{normal:04}"
-        assert btn["pic2"] == f"picture-{pressed:04}", (
-            f"{page}/{btn_name}: incorrect 70x54 native footer texture"
-        )
-=======
     # The approved master uses native row widgets rather than the obsolete
     # full-table picture. Each footer retains native normal/pressed pictures
     # and the corresponding font glyph.
@@ -81,7 +66,6 @@ for page, layout in PAGES.items():
         assert btn["type"] == "button" and btn["sta"] == 2
         assert btn["font"] == "Home_Icons_40" and len(btn["txt"]) == 1
         assert {btn["pic"], btn["pic2"]} == {"picture-0002", "picture-0003"}
->>>>>>> stephdust/dev
     if page == "pageAlarms":
         for row in range(6):
             assert f"  vis tV{row},0\n" in event, "Alarm blank value visible at page load"

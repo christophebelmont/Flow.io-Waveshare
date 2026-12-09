@@ -19,17 +19,7 @@ assert "detectDisplayIdentity()" in driver
 assert "NX4832K035" in src("../shared/hmi/NextionPagePolicy.h")
 assert "HmiCommandId::HomeOperatingModeCycle" in driver
 assert "HmiCommandId::HomeWinterModeSelect" in driver
-assert "threeDMenu || view.canHome" in driver
-<<<<<<< HEAD
-for button in ("bBack", "bValid", "bPrev", "bNext"):
-    assert f'vis {button},' not in driver, button
-    assert not re.search(r'setConfigVisibility_\([^\n]*"' + button + r'"', driver), button
-for button in ("bBack", "bValid"):
-    assert f'tsw {button},' not in driver, button
-for button in ("bHome", "bPrev", "bNext"):
-    assert f'tsw {button},%u' in driver, button
-assert "TFT_FIRMW=" in config and "6.0.0" in config
-=======
+assert "fullRowMenu || view.canHome" in driver
 assert 'tsw bHome,%u' in driver
 # Back/Validate policy is now mutualized across both UART drivers.
 presentation = src("../shared/hmi/NextionConfigPresentation.h")
@@ -43,7 +33,6 @@ assert "NextionConfigPresentation::update(" in driver
 assert '"tsw %s,%u"' in driver
 assert '"click mDrawScroll,0"' in driver
 assert "TFT_FIRMW=${common.nextion_firmware_version}" in config
->>>>>>> stephdust/dev
 assert "const bool restoreContext = contextRef != 0U" in driver
 assert "out.type = HmiEventType::ConfigEnter;" in driver
 assert "out.contextRef = contextRef;" in driver
@@ -65,12 +54,11 @@ assert "network/modbus-tcp/502" not in client
 # The 3.5-inch 7.0.0 menu uses invisible row hotspots: never attempt
 # to paint a native bco on them. Keep the 6.0.0 legacy arrow code path.
 assert driver.count("row.valueVisible && (row.canEdit || row.canEnter)") == 2
-assert 'if (!threeDMenu) (void)sendCmdFmt_("%s.bco=%u", rowButtonObj, 64520U)' in driver
-assert 'if (!threeDMenu) (void)sendCmdFmt_("%s.bco=%u", rowButtonObj, 64520U)' in driver
+assert 'if (alarmLatchOk && !fullRowMenu)' in driver
+assert 'if (alarmLatchOk && !fullRowMenu)' in driver
 assert driver.count('"vaCfgEdit.val=%u"') == 2
 assert driver.count('const bool fullRowMenu = isFullRowMenuLayout_();') == 2
 assert 'NextionPagePolicy::fullRowMenu(displayIdentity_' in driver
-assert 'const bool threeDMenu = fullRowMenu;' in driver
 assert 'view.mode == ConfigMenuMode::Edit && row.valueVisible && row.editable' in driver
 assert 'leftTouchable = false; // prevent duplicate events under the hotspot' in driver
 print("PASS: full-row TFT 7.0.0 touch, editor delegation and legacy 6.0.0 fallback")

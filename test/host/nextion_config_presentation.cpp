@@ -26,20 +26,20 @@ template <size_t N> void exercisePagination() {
             unsigned page = index < total ? index + 1U : total;
             unsigned prev = pages > 1 && page > 1;
             unsigned next = pages > 1 && page < total;
-            for (bool native : {false, true}) for (bool legacyVisible : {false, true}) {
+            for (bool native : {false, true}) for (bool browsing : {false, true}) {
                 cmds.clear();
-                update(view.pageIndex, view.pageCount, native, legacyVisible, num, show, touch, redraw);
+                update(view.pageIndex, view.pageCount, native, browsing, num, show, touch, redraw);
                 assert(cmds[0] == "nPage=" + std::to_string(page));
                 assert(cmds[1] == "nPages=" + std::to_string(total));
-                if (native) {
-                    assert(cmds.size() == 5 && cmds[2] == "redraw");
-                } else {
-                    assert(cmds.size() == 6);
-                    assert(cmds[2] == "bPrev vis=" + std::to_string(legacyVisible || prev));
-                    assert(cmds[3] == "bNext vis=" + std::to_string(legacyVisible || next));
+                size_t position = 2;
+                if (native) assert(cmds[position++] == "redraw");
+                if (!native || !browsing || total == 1U) {
+                    assert(cmds[position++] == "bPrev vis=" + std::to_string(browsing && prev));
+                    assert(cmds[position++] == "bNext vis=" + std::to_string(browsing && next));
                 }
-                assert(cmds[cmds.size()-2] == "bPrev tsw=" + std::to_string(prev));
-                assert(cmds.back() == "bNext tsw=" + std::to_string(next));
+                assert(cmds[position++] == "bPrev tsw=" + std::to_string(browsing && prev));
+                assert(cmds[position++] == "bNext tsw=" + std::to_string(browsing && next));
+                assert(position == cmds.size());
             }
         }
     }

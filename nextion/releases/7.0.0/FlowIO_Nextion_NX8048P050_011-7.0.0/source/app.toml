@@ -36,8 +36,6 @@ pictures = [
     "picture-0015",
     "picture-0016",
     "picture-0017",
-<<<<<<< HEAD:nextion/tests/NX8048P050_011/7.0.0/source/app.toml
-=======
     "picture-0018",
     "picture-0019",
     "picture-0020",
@@ -49,23 +47,18 @@ pictures = [
     "picture-0026",
     "picture-0027",
     "picture-0028",
->>>>>>> stephdust/dev:nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/app.toml
 ]
 fonts = [
     "Title",
-    "Intert_20_medium",
-    "InterMedium_24",
-    "Inter_38_bold",
+    "Montserrat_20",
+    "Montserra_24_medium",
+    "Montserrat_40_bold",
     "Home_Icons_40",
     "Keyboard_Text_50",
     "SegoeUI_59_Keypad",
     "SegoeB_28",
     "SegoeUI_16",
     "Segoe_30_Keyboard",
-<<<<<<< HEAD:nextion/tests/NX8048P050_011/7.0.0/source/app.toml
-    "Montserrat_32_Light",
-    "Montserrat_20",
-=======
     "AnimFrench20",
     "AnimCounter19",
     "AnimWater52",
@@ -74,5 +67,4 @@ fonts = [
     "Inter_38_bold",
     "Home_Icons_40_C",
     "Montserrat_32_Light",
->>>>>>> stephdust/dev:nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/app.toml
 ]

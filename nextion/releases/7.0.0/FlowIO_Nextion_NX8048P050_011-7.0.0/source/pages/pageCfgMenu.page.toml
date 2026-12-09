@@ -33,11 +33,7 @@ w = 70
 h = 57
 sta = 3
 style = 0
-<<<<<<< HEAD:nextion/tests/NX8048P050_011/7.0.0/source/pages/pageCfgMenu.page.toml
-font = "Home_Icons_40"
-=======
 font = "Home_Icons_40_C"
->>>>>>> stephdust/dev:nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pages/pageCfgMenu.page.toml
 pco = "#c6c3c6"
 ycen = 0
 txt = "N"
@@ -460,9 +456,6 @@ x = 741
 y = 129
 w = 35
 h = 248
-<<<<<<< HEAD:nextion/tests/NX8048P050_011/7.0.0/source/pages/pageCfgMenu.page.toml
-pic = "picture-0017"
-=======
 pic = "picture-0028"
 
 [[component]]
@@ -590,4 +583,3 @@ pco2 = "#0071a5"
 xcen = 2
 txt = "R "
 txt_maxl = 2
->>>>>>> stephdust/dev:nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pages/pageCfgMenu.page.toml

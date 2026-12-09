@@ -29,8 +29,6 @@ on pageCfgMenu.load:
   vis bPrev,0
   vis bNext,0
   vis pTrack,0
-<<<<<<< HEAD:nextion/tests/NX8048P050_011/7.0.0/source/pages/pageCfgMenu.nx
-=======
   vis bR0,0
   vis bR1,0
   vis bR2,0
@@ -42,7 +40,6 @@ on pageCfgMenu.load:
   click mDrawScroll,0
   tsw bPrev,0
   tsw bNext,0
->>>>>>> stephdust/dev:nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pages/pageCfgMenu.nx
   // Reboot is now a dedicated footer button, never a Home long-press.
   tmReboot.en=0
   jReboot.val=0
@@ -402,11 +399,8 @@ on mDrawScroll.up:
     // Show navigation buttons
     vis bPrev,1
     vis bNext,1
-<<<<<<< HEAD:nextion/tests/NX8048P050_011/7.0.0/source/pages/pageCfgMenu.nx
-=======
     vis nPage,1
     vis nPages,1
->>>>>>> stephdust/dev:nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pages/pageCfgMenu.nx
     // Calculate thumb height
     vaH.val=240/nPages.val
     if(vaH.val<29)
@@ -440,9 +434,6 @@ on mDrawScroll.up:
     // Hide navigation buttons
     vis bPrev,0
     vis bNext,0
-<<<<<<< HEAD:nextion/tests/NX8048P050_011/7.0.0/source/pages/pageCfgMenu.nx
-  }
-=======
     vis nPage,0
     vis nPages,0
   }
@@ -464,4 +455,3 @@ on bR4.up:
 
 on bR5.up:
   printh 23 02 55 05
->>>>>>> stephdust/dev:nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pages/pageCfgMenu.nx

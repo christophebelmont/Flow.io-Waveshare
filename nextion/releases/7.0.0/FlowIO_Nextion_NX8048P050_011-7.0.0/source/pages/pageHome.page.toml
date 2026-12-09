@@ -195,13 +195,8 @@ w = 190
 h = 90
 sta = 2
 font = "InterMedium_24"
-<<<<<<< HEAD:nextion/tests/NX8048P050_011/7.0.0/source/pages/pageHome.page.toml
-pic = "picture-0015"
-pic2 = "picture-0016"
-=======
 pic = "picture-0017"
 pic2 = "picture-0018"
->>>>>>> stephdust/dev:nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pages/pageHome.page.toml
 pco = "#c6c3c6"
 txt = ""
 
@@ -224,13 +219,8 @@ w = 190
 h = 90
 sta = 2
 font = "InterMedium_24"
-<<<<<<< HEAD:nextion/tests/NX8048P050_011/7.0.0/source/pages/pageHome.page.toml
-pic = "picture-0015"
-pic2 = "picture-0016"
-=======
 pic = "picture-0017"
 pic2 = "picture-0018"
->>>>>>> stephdust/dev:nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pages/pageHome.page.toml
 pco = "#c6c3c6"
 txt = ""
 
@@ -284,7 +274,7 @@ x = 44
 y = 110
 w = 40
 h = 40
-pic = "picture-0013"
+pic = "picture-0015"
 
 [[component]]
 name = "t1"
@@ -293,7 +283,7 @@ x = 582
 y = 6
 w = 40
 h = 40
-pic = "picture-0014"
+pic = "picture-0016"
 
 [[component]]
 name = "t4"
@@ -494,10 +484,6 @@ txt_maxl = 20
 [[component]]
 name = "btHeater"
 type = "dual-state-button"
-<<<<<<< HEAD:nextion/tests/NX8048P050_011/7.0.0/source/pages/pageHome.page.toml
-sendkey = 2
-=======
->>>>>>> stephdust/dev:nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pages/pageHome.page.toml
 x = 151
 y = 239
 w = 70

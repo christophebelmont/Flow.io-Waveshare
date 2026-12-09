@@ -1095,29 +1095,15 @@ bool NextionDriver::renderConfigMenu(const ConfigMenuView& view)
     }
 
     const bool fullRowMenu = isFullRowMenuLayout_();
-#ifdef FLOWIO_NEXTION_REMOTE_DRIVER
-    const bool threeDMenu = fullRowMenu;
-    if (threeDMenu) (void)sendCmd_("vis tLoading,0");
-#else
-    // The full-row 7.0 menu is a 3.5-inch HMI layout feature, not a
-    // generic version feature. The 5/7-inch shared HMI is also 7.0.0
-    // but deliberately keeps its legacy 800x480 menu components/events.
-    // Shared 800x480 5/7-inch HMI: two-column rows, not 3.5-inch hotspots.
     const bool wideConfigRows = identityDetected_ &&
         NextionPagePolicy::wideConfigRows(displayIdentity_, versionDetected_ ? displayVersion_ : nullptr);
-    (void)sendCmd_("vis tLoading,0");
-    if (wideConfigRows)
-        (void)sendCmd_("vis tBckGround,0");
-#endif
+    // tLoading belongs to the 3.5-inch full-row layout only.
+    if (fullRowMenu) (void)sendCmd_("vis tLoading,0");
     (void)sendText_("tPath", view.breadcrumb);
     if (fullRowMenu)
         (void)sendCmdFmt_("vaCfgEdit.val=%u",
                           view.mode == ConfigMenuMode::Edit ? 1U : 0U);
-#ifdef FLOWIO_NEXTION_REMOTE_DRIVER
-    (void)setConfigVisibility_(0U, "bHome", threeDMenu || view.canHome);
-#else
-    (void)setConfigVisibility_(0U, "bHome", true);
-#endif
+    (void)setConfigVisibility_(0U, "bHome", fullRowMenu || view.canHome);
     (void)sendCmdFmt_("tsw bHome,%u", view.canHome ? 1U : 0U);
     (void)updateConfigNavigation_(view.canBack, view.canValidate, fullRowMenu);
     updateConfigPagination_(view);
@@ -1141,11 +1127,7 @@ bool NextionDriver::renderConfigMenu(const ConfigMenuView& view)
                                 row.visible &&
                                 row.valueVisible &&
                                 row.widget == ConfigMenuWidget::Switch;
-#ifdef FLOWIO_NEXTION_REMOTE_DRIVER
-        bool showValue = row.visible && row.valueVisible;
-#else
         bool showValue = row.visible && (row.valueVisible || (wideConfigRows && !isAlarmPage()));
-#endif
         bool showRowButton = row.visible &&
                              view.mode == ConfigMenuMode::Browse &&
                              row.valueVisible && (row.canEdit || row.canEnter);
@@ -1179,16 +1161,9 @@ bool NextionDriver::renderConfigMenu(const ConfigMenuView& view)
             if (showValue) {
                 (void)sendCmdFmt_("%s.bco=%lu", rightObj, (unsigned long)(alarmCritical ? 53925U : 64520U));
             }
-#ifdef FLOWIO_NEXTION_REMOTE_DRIVER
-            if (alarmLatchOk) {
-                // Only legacy 6.0.0 uses a painted row arrow; 7.0.0 uses a hotspot.
-                if (!threeDMenu) (void)sendCmdFmt_("%s.bco=%u", rowButtonObj, 64520U);
-            }
-#else
-            if (alarmLatchOk) {
-                // 7.0.0: bR is a transparent hotspot; it has no background property.
-            }
-#endif
+            // Only full-row hotspots lack a background property.
+            if (alarmLatchOk && !fullRowMenu)
+                (void)sendCmdFmt_("%s.bco=%u", rowButtonObj, 64520U);
         }
         (void)sendCmdFmt_("%s.val=%u", editTypeObj, (unsigned)editType);
         if (!showValue) {
@@ -1202,9 +1177,6 @@ bool NextionDriver::renderConfigMenu(const ConfigMenuView& view)
         char paddedLabel[64]{};
         snprintf(paddedLabel, sizeof(paddedLabel), " %s", row.label);
         (void)sendText_(leftObj, paddedLabel);
-#ifdef FLOWIO_NEXTION_REMOTE_DRIVER
-        if (!row.valueVisible) continue;
-#else
         if (!row.valueVisible) {
             // Browsing folders still fill a complete row, without a value.
             if (wideConfigRows && !isAlarmPage()) {
@@ -1214,7 +1186,6 @@ bool NextionDriver::renderConfigMenu(const ConfigMenuView& view)
             }
             continue;
         }
-#endif
 
         if (showSwitch) {
             const bool on = (strcmp(row.value, "ON") == 0);
@@ -1252,10 +1223,9 @@ bool NextionDriver::refreshConfigMenuValues(const ConfigMenuView& view)
     // The full-row 7.0 menu is a 3.5-inch HMI layout feature, not a
     // generic version feature. The 5/7-inch shared HMI is also 7.0.0
     // but deliberately keeps its legacy 800x480 menu components/events.
-    // Shared 800x480 5/7-inch HMI: two-column rows, not 3.5-inch hotspots.
+#endif
     const bool wideConfigRows = identityDetected_ &&
         NextionPagePolicy::wideConfigRows(displayIdentity_, versionDetected_ ? displayVersion_ : nullptr);
-#endif
     if (fullRowMenu)
         (void)sendCmdFmt_("vaCfgEdit.val=%u",
                           view.mode == ConfigMenuMode::Edit ? 1U : 0U);
@@ -1268,11 +1238,7 @@ bool NextionDriver::refreshConfigMenuValues(const ConfigMenuView& view)
         const bool alarmRow = isAlarmRowKey_(row.key);
         const bool alarmCritical = alarmRow && row.visible && strcmp(row.value, "f") == 0;
         const bool alarmLatchOk = alarmRow && row.visible && strcmp(row.value, "o") == 0;
-#ifdef FLOWIO_NEXTION_REMOTE_DRIVER
-        bool showValue = row.visible && row.valueVisible;
-#else
         bool showValue = row.visible && (row.valueVisible || (wideConfigRows && !isAlarmPage()));
-#endif
         bool showRowButton = row.visible &&
                              view.mode == ConfigMenuMode::Browse &&
                              row.valueVisible && (row.canEdit || row.canEnter);
@@ -1302,10 +1268,8 @@ bool NextionDriver::refreshConfigMenuValues(const ConfigMenuView& view)
             (void)sendCmdFmt_("%s.bco=%lu", leftObj, (unsigned long)leftBco);
             (void)setConfigVisibility_((uint8_t)(visibilityBit + 2U), rowButtonObj, showRowButton);
             (void)sendCmdFmt_("tsw %s,%u", rowButtonObj, showRowButton ? 1U : 0U);
-#ifdef FLOWIO_NEXTION_REMOTE_DRIVER
             if (alarmLatchOk && !fullRowMenu)
                 (void)sendCmdFmt_("%s.bco=%u", rowButtonObj, 64520U);
-#endif
         }
 
         char editTypeObj[16]{};
@@ -1314,19 +1278,6 @@ bool NextionDriver::refreshConfigMenuValues(const ConfigMenuView& view)
         if (editType > 3U) editType = 0U;
         if (!row.visible || !row.valueVisible || !row.editable) editType = 0U;
         (void)sendCmdFmt_("%s.val=%u", editTypeObj, (unsigned)editType);
-#ifdef FLOWIO_NEXTION_REMOTE_DRIVER
-        if (!row.visible || !showValue) {
-            char rightObjHidden[8]{};
-            snprintf(rightObjHidden, sizeof(rightObjHidden), "tV%u", (unsigned)i);
-            (void)setConfigVisibility_((uint8_t)(visibilityBit + 1U), rightObjHidden, false);
-            (void)sendCmdFmt_("tsw %s,0", rightObjHidden);
-            continue;
-        }
-
-        char rightObj[8]{};
-        snprintf(rightObj, sizeof(rightObj), "tV%u", (unsigned)i);
-        (void)setConfigVisibility_((uint8_t)(visibilityBit + 1U), rightObj, true);
-#else
         if (!row.visible || !showValue) {
             char rightObjHidden[8]{};
             snprintf(rightObjHidden, sizeof(rightObjHidden), "tV%u", (unsigned)i);
@@ -1347,7 +1298,6 @@ bool NextionDriver::refreshConfigMenuValues(const ConfigMenuView& view)
         char rightObj[8]{};
         snprintf(rightObj, sizeof(rightObj), "tV%u", (unsigned)i);
         (void)setConfigVisibility_((uint8_t)(visibilityBit + 1U), rightObj, true);
-#endif
         if (alarmRow && showValue) {
             (void)sendCmdFmt_("%s.bco=%lu", rightObj, (unsigned long)(alarmCritical ? 53925U : 64520U));
         }
@@ -1381,11 +1331,8 @@ void NextionDriver::updateConfigPagination_(const ConfigMenuView& view)
 {
     const bool native = isConfigPage() && !isAlarmPage() && presentation_.nativePagination();
     configVisibilityKnownMask_ &= ~((1UL << 3U) | (1UL << 4U));
-#ifdef FLOWIO_NEXTION_REMOTE_DRIVER
-    NextionConfigPresentation::update(view.pageIndex, view.pageCount, native, isFullRowMenuLayout_(),
-#else
-    NextionConfigPresentation::update(view.pageIndex, view.pageCount, native, true,
-#endif
+    NextionConfigPresentation::update(view.pageIndex, view.pageCount, native,
+        view.mode == ConfigMenuMode::Browse,
         [this](const char* name, unsigned value) { (void)sendCmdFmt_("%s.val=%u", name, value); },
         [this](const char* name, bool shown) { (void)sendCmdFmt_("vis %s,%u", name, shown ? 1U : 0U); },
         [this](const char* name, bool enabled) { (void)sendCmdFmt_("tsw %s,%u", name, enabled ? 1U : 0U); },

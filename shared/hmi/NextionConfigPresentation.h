@@ -50,19 +50,22 @@ bool updateNavigation(bool canBack, bool canValidate, bool alwaysVisible, bool a
 // Both transports use identical page bounds and touch permissions. Native
 // pagination changes only the presentation; the controller remains authoritative.
 template <typename SendNumber, typename Show, typename Touch, typename Redraw>
-void update(uint8_t pageIndex, uint8_t pageCount, bool native, bool legacyAlwaysVisible,
+void update(uint8_t pageIndex, uint8_t pageCount, bool native, bool browsing,
             SendNumber number, Show show, Touch touch, Redraw redraw) {
     const unsigned pages = pageCount ? pageCount : 1U;
     const unsigned page = pageIndex < pages ? (unsigned)pageIndex + 1U : pages;
-    const bool canPrev = pageCount > 1U && page > 1U;
-    const bool canNext = pageCount > 1U && page < pages;
+    const bool canPrev = browsing && pageCount > 1U && page > 1U;
+    const bool canNext = browsing && pageCount > 1U && page < pages;
     number("nPage", page);
     number("nPages", pages);
     if (native) {
         redraw();
-    } else {
-        show("bPrev", legacyAlwaysVisible || canPrev);
-        show("bNext", legacyAlwaysVisible || canNext);
+    }
+    // Native redraw may show the buttons again. Revoke visibility afterwards
+    // in EDIT and single-page menus, regardless of the installed HMI layout.
+    if (!native || !browsing || pages == 1U) {
+        show("bPrev", canPrev);
+        show("bNext", canNext);
     }
     touch("bPrev", canPrev);
     touch("bNext", canNext);

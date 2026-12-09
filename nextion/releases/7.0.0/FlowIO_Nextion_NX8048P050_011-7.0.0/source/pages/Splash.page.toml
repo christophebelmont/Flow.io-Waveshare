@@ -7,7 +7,7 @@ w = 800
 h = 480
 effect = 9
 sta = 2
-pic = "picture-0011"
+pic = "picture-0013"
 
 [[component]]
 name = "tm0"

@@ -554,8 +554,8 @@ w = 226
 h = 70
 sta = 2
 font = "Keyboard_Text_50"
-pic = "picture-0009"
-pic2 = "picture-0010"
+pic = "picture-0011"
+pic2 = "picture-0012"
 pco = "#ffffff"
 txt = " "
 
@@ -852,13 +852,8 @@ w = 70
 h = 70
 sta = 3
 font = "Keyboard_Text_50"
-<<<<<<< HEAD:nextion/tests/NX8048P050_011/7.0.0/source/pages/pageKeyBoard.page.toml
-pic = "picture-0009"
-pic2 = "picture-0009"
-=======
 pic = "picture-0011"
 pic2 = "picture-0011"
->>>>>>> stephdust/dev:nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pages/pageKeyBoard.page.toml
 pco = "#ffffff"
 pco2 = "#000000"
 txt = "«"
@@ -873,13 +868,8 @@ w = 70
 h = 70
 sta = 3
 font = "Keyboard_Text_50"
-<<<<<<< HEAD:nextion/tests/NX8048P050_011/7.0.0/source/pages/pageKeyBoard.page.toml
-pic = "picture-0009"
-pic2 = "picture-0009"
-=======
 pic = "picture-0011"
 pic2 = "picture-0011"
->>>>>>> stephdust/dev:nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source/pages/pageKeyBoard.page.toml
 pco = "#ffffff"
 pco2 = "#000000"
 txt = "»"
