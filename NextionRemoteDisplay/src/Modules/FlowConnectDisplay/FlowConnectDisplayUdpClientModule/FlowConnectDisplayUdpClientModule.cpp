@@ -17,6 +17,15 @@
 #define LOG_MODULE_ID ((LogModuleId)LogModuleIdValue::FlowConnectDisplayUdpClientModule)
 #include "Core/ModuleLog.h"
 
+namespace {
+constexpr uint32_t kForceEventLifetimeMs = 3000U;
+bool isForceEvent(const HmiEvent& event)
+{
+    return event.type == HmiEventType::Command &&
+        (event.command == HmiCommandId::HomeForceStatus || event.command == HmiCommandId::HomeForceRequest);
+}
+}
+
 void FlowConnectDisplayUdpClientModule::init(ConfigStore& cfgStore, ServiceRegistry& services)
 {
     cfgStore_ = &cfgStore;
@@ -1029,6 +1038,7 @@ void FlowConnectDisplayUdpClientModule::pollNextion_()
             configBatchActive_ = false;
             configRenderPending_ = false;
             configValuesPending_ = false;
+            dropForceEvents_();
             reliable_.clear();
             inputLocked_ = false;
             if (linked_) {
@@ -1056,6 +1066,17 @@ void FlowConnectDisplayUdpClientModule::pollNextion_()
         if (handleLocalCommand_(event)) {
             ++drained;
             continue;
+        }
+        if (isForceEvent(event)) {
+            // Status is refreshed periodically. Do not fill the reliable queue
+            // when offline or busy; a force request is never queued offline.
+            if (!linked_ || (event.command == HmiCommandId::HomeForceStatus &&
+                (reliable_.len || eventHead_ != eventTail_))) {
+                ++drained;
+                continue;
+            }
+            // Local queue timestamp only, cleared before serializing on UDP.
+            event.contextRef = millis();
         }
         if (event.type == HmiEventType::ConfigEnter) {
             // A contextual entry restores the menu after the local keyboard,
@@ -1121,6 +1142,10 @@ void FlowConnectDisplayUdpClientModule::serviceEventTx_()
     if (reliable_.len > 0) return;
     HmiEvent event{};
     if (!peekEvent_(event)) return;
+    if (isForceEvent(event) && (!linked_ || uint32_t(millis() - event.contextRef) > kForceEventLifetimeMs)) {
+        popEvent_();
+        return;
+    }
     if (sendEvent_(event)) {
         popEvent_();
     }
@@ -1149,12 +1174,27 @@ void FlowConnectDisplayUdpClientModule::popEvent_()
     HmiUdpTransport::pop(eventQueue_, eventHead_, eventTail_);
 }
 
+void FlowConnectDisplayUdpClientModule::dropForceEvents_()
+{
+    if (forceEventInFlight_ && reliable_.len) reliable_.clear();
+    forceEventInFlight_ = false;
+    const uint8_t count = (eventHead_ + NEXTION_EVENT_QUEUE_SIZE - eventTail_) % NEXTION_EVENT_QUEUE_SIZE;
+    for (uint8_t i = 0; i < count; ++i) {
+        HmiEvent event{};
+        if (!dequeueEvent_(event)) break;
+        if (!isForceEvent(event)) (void)enqueueEvent_(event);
+    }
+}
+
 bool FlowConnectDisplayUdpClientModule::sendEvent_(const HmiEvent& event)
 {
     HmiUdpEventPayload payload{};
     hmiUdpEventToPayload(event, payload);
+    if (isForceEvent(event)) payload.contextRef = 0;
     const bool ok = queueReliablePacket_(HmiUdpMsgType::HmiEvent, &payload, sizeof(payload));
     if (ok) {
+        forceEventInFlight_ = isForceEvent(event);
+        if (forceEventInFlight_) forceEventAtMs_ = event.contextRef;
         logEvent_("FCD -> flow.io", event);
     } else {
         LOGW("FCD failed to queue event for flow.io event=%s command=%s row=%u pending=%s seq=%u",
@@ -1174,6 +1214,7 @@ bool FlowConnectDisplayUdpClientModule::queueReliablePacket_(HmiUdpMsgType type,
              hmiUdpMessageName(type), hmiUdpMessageName(reliable_.type), (unsigned)reliable_.seq);
         return false;
     }
+    forceEventInFlight_ = false;
     if (!reliable_.prepare(pendingBuf_, sizeof(pendingBuf_), type, txSeq_, lastRxSeq_,
                            payload, payloadLen)) return false;
     LOGI("FCD queued %s seq=%u len=%u", hmiUdpMessageName(type),
@@ -1493,6 +1534,7 @@ void FlowConnectDisplayUdpClientModule::logEvent_(const char* prefix, const HmiE
         return;
     }
     if (event.type == HmiEventType::Command) {
+        if (event.command == HmiCommandId::HomeForceStatus) return;
         LOGI("%s command=%s value=%u",
              prefix ? prefix : "HMI", commandName_(event.command), (unsigned)event.value);
         return;
@@ -1511,6 +1553,11 @@ void FlowConnectDisplayUdpClientModule::logEvent_(const char* prefix, const HmiE
 
 void FlowConnectDisplayUdpClientModule::servicePendingAck_(uint32_t nowMs)
 {
+    if (forceEventInFlight_ && reliable_.len && uint32_t(nowMs - forceEventAtMs_) > kForceEventLifetimeMs) {
+        reliable_.clear();
+        forceEventInFlight_ = false;
+        return;
+    }
     if (!linked_ || !reliable_.due(nowMs)) return;
     if (HmiUdpTransport::send(udp_, flowIp_, flowPort_, pendingBuf_, reliable_.len).ok(reliable_.len)) {
         reliable_.sent(nowMs);
@@ -1553,6 +1600,9 @@ void FlowConnectDisplayUdpClientModule::handleLinkLost_()
     // resumes automatically; the same sequence is retried after Welcome so
     // Flow.io can deduplicate it if it had accepted the event before its ACK
     // was lost. Display-bound rendering is reconstructed from a fresh snapshot.
+    // Unlike ordinary UI actions, a timed force must never start later on
+    // reconnection. Its status can be polled again after the link recovers.
+    dropForceEvents_();
     reliable_.resetSession(true);
     configPageActive_ = false;
     configBatchActive_ = false;
@@ -1668,6 +1718,8 @@ const char* FlowConnectDisplayUdpClientModule::commandName_(HmiCommandId command
         case HmiCommandId::HomeOrpPumpToggle: return "HomeOrpPumpToggle";
         case HmiCommandId::DisplayWifiFactoryReset: return "DisplayWifiFactoryReset";
         case HmiCommandId::HomeHeaterToggle: return "HomeHeaterToggle";
+        case HmiCommandId::HomeForceStatus: return "HomeForceStatus";
+        case HmiCommandId::HomeForceRequest: return "HomeForceRequest";
         case HmiCommandId::HomeFillingToggle: return "HomeFillingToggle";
         case HmiCommandId::HomeAnimCapabilities: return "HomeAnimCapabilities";
         default: return "?";

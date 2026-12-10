@@ -1,4 +1,3 @@
-#pragma once
 #include <ArduinoJson.h>
 #include <cassert>
 #include <cstring>
@@ -10,17 +9,13 @@
 #include "Core/Control/ActuatorOverrideDuration.h"
 #include "Core/Services/IHA.h"
 #include "Core/Services/IPoolConfiguration.h"
-#include "Core/Services/PoolSerialTelemetry.h"
+#include "Core/Services/PoolDeviceSafety.h"
+#include <cmath>
 #include "Core/ConfigTypes.h"
 #include "Core/DataKeys.h"
 using SpiRamJsonDocument = DynamicJsonDocument;
-constexpr uint8_t POOL_DEVICE_MAX=16, POOL_MAX_SPEED_STEPS=6;
-constexpr int IO_ID_INVALID=-1;
-enum class PoolControlKind { Relay, Discrete, Rs485 };
-enum class PoolSetpointUnit { Percent, Celsius, Rpm };
-enum class PoolSerialModel { Custom, Polytropic };
-enum class PoolCommandPhase { Applied, Expired };
-enum class PoolFeedbackQuality { Good, Stale };
+constexpr uint8_t POOL_DEVICE_MAX=16;
+constexpr uint8_t POOL_DEVICE_BLOCK_NONE=0;
 enum class PoolInterlockState { Ready, StartRejected };
 enum class PoolDeviceSvcStatus { OK, InvalidArg, UnknownSlot, NotReady, IoError, Disabled, MaxUptime, Interlock };
 constexpr auto POOLDEV_SVC_OK=PoolDeviceSvcStatus::OK;
@@ -31,7 +26,6 @@ constexpr auto POOLDEV_SVC_ERR_IO=PoolDeviceSvcStatus::IoError;
 constexpr auto POOLDEV_SVC_ERR_DISABLED=PoolDeviceSvcStatus::Disabled;
 constexpr auto POOLDEV_SVC_ERR_MAX_UPTIME=PoolDeviceSvcStatus::MaxUptime;
 constexpr auto POOLDEV_SVC_ERR_INTERLOCK=PoolDeviceSvcStatus::Interlock;
-struct PoolDeviceTarget { bool running=false; float setpoint=100; uint8_t mode=0; };
 template<class T> bool validatePoolTarget(const T&,const PoolDeviceTarget& target){return target.setpoint>=0&&target.setpoint<=100;}
 enum class ErrorCode { MissingArgs, BadSlot, BadCmdJson, Failed, Disabled, NotReady, InterlockBlocked };
 void writeErrorJson(char* out, size_t len, ErrorCode, const char*) { snprintf(out,len,"{\"ok\":false}"); }
@@ -73,14 +67,14 @@ struct TimeService {
  void* ctx=nullptr;
  bool (*currentState)(void*,TimeState*)=[](void*,TimeState* s){s->currentTimeUtc=utc;return true;};
 };
-struct IoEndpointMeta { uint16_t bindingPort=1; };
 struct IoService {
  void* ctx=nullptr;
- void (*meta)(void*,int,IoEndpointMeta*)=[](void*,int id,IoEndpointMeta* m){m->bindingPort=id+1;};
+ IoStatus (*meta)(void*,IoId,IoEndpointMeta*)=[](void*,IoId id,IoEndpointMeta* m){m->bindingPort=id+1;return IO_OK;};
  void (*setOutputControlState)(void*,int,int,const ActuatorControlState*,bool)=nullptr;
 };
 #define LOGE(...) ((void)0)
 #define LOGI(...) ((void)0)
+#define LOGW(...) ((void)0)
 class PoolDeviceModule {
 public:
  struct PoolDeviceSlot {
@@ -88,16 +82,17 @@ public:
   std::string idStorage;
   const char* id=nullptr;
   struct { bool enabled=true; char label[24]="Equipment"; } def;
-  struct { struct { PoolControlKind kind=PoolControlKind::Relay; PoolSetpointUnit unit=PoolSetpointUnit::Percent; } capabilities;
-     struct { PoolSerialModel model=PoolSerialModel::Custom; } serial;
-     int outputs[POOL_MAX_SPEED_STEPS]={IO_ID_INVALID,IO_ID_INVALID,IO_ID_INVALID,IO_ID_INVALID,IO_ID_INVALID,IO_ID_INVALID}; } driverConfig;
+  PoolDriverConfig driverConfig{};
   bool driverReady=true, desiredOn=false, actualOn=false, dependencies=true, maxUptime=false;
-  struct { bool error=false; PoolFeedbackQuality quality=PoolFeedbackQuality::Good; PoolCommandPhase phase=PoolCommandPhase::Applied; PoolTelemetryState telemetry{}; } feedback;
+  PoolDeviceFeedback feedback{};
   PoolDeviceTarget desired, effective;
   float requestedRpm=0;
   bool retryExpiredCommand=false;
   bool bootResumePending=false;
-  uint32_t revision=0;
+  uint32_t revision=0, rs485LastObservationMs=0, aquaStableSinceMs=0;
+  bool rs485BootCommandConfirmed=true, aquaStableValid=false;
+  float aquaStableRpm=0;
+  uint8_t blockReason=0;
   PoolInterlockState interlockState=PoolInterlockState::Ready;
   ActuatorControlState control{};
   ActuatorOverridePolicy overridePolicy{};
@@ -109,6 +104,7 @@ public:
  } slots_[POOL_DEVICE_MAX];
  const PoolConfigurationService* poolConfigurationSvc_=nullptr;
  bool configurationSetpoint_(uint8_t,float&) const;
+ void adoptSerialFeedback_(uint8_t,uint32_t);
  void syncConfigurationSetpoint_(uint8_t);
  ConfigStore storage; ConfigStore* cfgStore_=&storage;
  ConfigVariable<float,0> cfgRequestedRpmVar_[POOL_DEVICE_MAX]{};
@@ -124,7 +120,9 @@ public:
  PoolDeviceModule() {
   for(unsigned i=0;i<POOL_DEVICE_MAX;++i) {
    slots_[i].idStorage="pd"+std::to_string(i);slots_[i].id=slots_[i].idStorage.c_str();
-   slots_[i].driverConfig.outputs[0]=int(i);
+   slots_[i].driverConfig.outputs[0]=IoId(i);
+   slots_[i].feedback.quality=PoolFeedbackQuality::Confirmed;
+   slots_[i].feedback.observedValid=true;
    cfgRequestedRpmVar_[i].value=&slots_[i].requestedRpm;
   }
  }
@@ -138,7 +136,8 @@ public:
    for (uint8_t i = 0; i < POOL_DEVICE_MAX; ++i) {
      if (!slots_[i].used) continue;
      bool refreshCountdown = false;
-     slots_[i].actualOn = resolveOverride_(i, slots_[i].dependencies && !slots_[i].maxUptime,
+     slots_[i].actualOn = resolveOverride_(i, slots_[i].dependencies && !slots_[i].maxUptime &&
+                                          !poolFeedbackInhibitsRun(slots_[i].driverConfig.capabilities.kind, slots_[i].feedback),
                                           nowMs, refreshCountdown);
    }
  }

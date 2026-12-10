@@ -66,6 +66,7 @@ enum class HmiHomeTextField : uint8_t {
     FiltrationRpm = 15,
     PacSetpointC = 16,
     WaterCounterIndex = 17,  // Mode-1 calibrated total in whole litres
+    ForceStatus = 18, // Opt-in via HomeForceStatus on the new common HMI.
 };
 
 enum class HmiHomeGaugeField : uint8_t {

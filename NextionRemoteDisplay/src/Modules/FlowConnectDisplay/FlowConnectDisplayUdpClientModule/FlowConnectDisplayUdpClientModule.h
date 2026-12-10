@@ -149,6 +149,8 @@ private:
 
     uint8_t pendingBuf_[HMI_UDP_MAX_PACKET]{};
     HmiUdpTransport::ReliableState reliable_{};
+    bool forceEventInFlight_ = false;
+    uint32_t forceEventAtMs_ = 0;
 
     ConfigMenuView configView_{};
     bool configViewCacheValid_ = false;
@@ -179,6 +181,7 @@ private:
     bool sendAck_(uint16_t seq);
     void pollNextion_();
     void serviceEventTx_();
+    void dropForceEvents_();
     bool enqueueEvent_(const HmiEvent& event);
     bool dequeueEvent_(HmiEvent& out);
     bool peekEvent_(HmiEvent& out) const;

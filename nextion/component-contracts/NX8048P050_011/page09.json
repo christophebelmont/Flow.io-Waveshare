@@ -1,0 +1,1592 @@
+{
+  "schema": 1,
+  "model": "NX8048P050_011",
+  "page": "page09",
+  "components": {
+    "tTitle": {
+      "signature": "98b38c7c94d17fe1765cdfd712c73b18184639b75d27c42e7da345964eb4e26b",
+      "contract": {
+        "access": "LOCAL",
+        "purpose": "Forçage temporaire",
+        "directions": {}
+      }
+    },
+    "tStatus": {
+      "signature": "c30016ea98f7347c3d81260dc267a1367823137ae7aa98d4b7a082f831f70e8c",
+      "contract": {
+        "access": "READ",
+        "purpose": "Lecture état...",
+        "directions": {
+          "read": {
+            "type": "texte de statut (32 octets), rôle uint8_t",
+            "unit": "secondes (décompte)",
+            "conversion": "résolution rôle/slot par PoolConfiguration, affichage de la durée restante réelle",
+            "validity": "rôle configuré et PoolDevice disponible",
+            "permissions": "aucune écriture pour lecture; commande système via autorité PoolDevice",
+            "safety": "aucun actionnement direct; interlocks, câblage, état, consigne et politiques contrôlés par PoolDevice",
+            "confirmation": "affichage état réel / refus sans présumer marche; commande exécutée seulement depuis page09",
+            "targets": {
+              "flowio": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "src/Modules/HMIModule/HMIModule.cpp",
+                    "sha256": "acc081521233ae47dc5cc6059948e5dc9a0e43a3551eeb49d1f27fec9788f331",
+                    "lines": [
+                      2808,
+                      2912
+                    ]
+                  }
+                ]
+              },
+              "uart": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                    "sha256": "9b3f9f6ffce6f4b87ee837aac9f8092f98f69d3c0067261c1a77a2182bf3b8bf",
+                    "lines": [
+                      76,
+                      76
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionDriverUart.inc",
+                    "sha256": "b22433925c83984d83c57884ad77f99a2be3f53a481e916c9e3eb4a5cca2a3d4",
+                    "lines": [
+                      754,
+                      762
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionDriverUart.inc",
+                    "sha256": "b22433925c83984d83c57884ad77f99a2be3f53a481e916c9e3eb4a5cca2a3d4",
+                    "lines": [
+                      893,
+                      893
+                    ]
+                  }
+                ]
+              },
+              "remotedisplay": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                    "sha256": "3e6f419c1f821946ca1c39b17ef4c9ef035489f15b4f4ca7f55600b047e157b7",
+                    "lines": [
+                      759,
+                      771
+                    ]
+                  },
+                  {
+                    "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                    "sha256": "9d91ad43b38ef5720af24a6995edbf7be0216d6075d91c7d18d05f90c91d6fee",
+                    "lines": [
+                      154,
+                      154
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionDriverUart.inc",
+                    "sha256": "b22433925c83984d83c57884ad77f99a2be3f53a481e916c9e3eb4a5cca2a3d4",
+                    "lines": [
+                      754,
+                      762
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionDriverUart.inc",
+                    "sha256": "b22433925c83984d83c57884ad77f99a2be3f53a481e916c9e3eb4a5cca2a3d4",
+                    "lines": [
+                      893,
+                      893
+                    ]
+                  },
+                  {
+                    "path": "src/Modules/HMIModule/Drivers/RemoteHmiUdpDriver.cpp",
+                    "sha256": "fb45e5e7165dc83caa7451176f402b724cc222549b7cc990767b46bb301b4de5",
+                    "lines": [
+                      14,
+                      22
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "bFiltr": {
+      "signature": "76eb36596f32a00bfbad89b9842b5975c44a4a6363db7e4357eee93d89d11a63",
+      "contract": {
+        "access": "READ",
+        "purpose": "Filtration",
+        "directions": {
+          "read": {
+            "type": "texte de statut (32 octets), rôle uint8_t",
+            "unit": "secondes (décompte)",
+            "conversion": "résolution rôle/slot par PoolConfiguration, affichage de la durée restante réelle",
+            "validity": "rôle configuré et PoolDevice disponible",
+            "permissions": "aucune écriture pour lecture; commande système via autorité PoolDevice",
+            "safety": "aucun actionnement direct; interlocks, câblage, état, consigne et politiques contrôlés par PoolDevice",
+            "confirmation": "affichage état réel / refus sans présumer marche; commande exécutée seulement depuis page09",
+            "targets": {
+              "flowio": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "src/Modules/HMIModule/HMIModule.cpp",
+                    "sha256": "acc081521233ae47dc5cc6059948e5dc9a0e43a3551eeb49d1f27fec9788f331",
+                    "lines": [
+                      2808,
+                      2912
+                    ]
+                  }
+                ]
+              },
+              "uart": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                    "sha256": "9b3f9f6ffce6f4b87ee837aac9f8092f98f69d3c0067261c1a77a2182bf3b8bf",
+                    "lines": [
+                      76,
+                      76
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionDriverUart.inc",
+                    "sha256": "b22433925c83984d83c57884ad77f99a2be3f53a481e916c9e3eb4a5cca2a3d4",
+                    "lines": [
+                      754,
+                      762
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionDriverUart.inc",
+                    "sha256": "b22433925c83984d83c57884ad77f99a2be3f53a481e916c9e3eb4a5cca2a3d4",
+                    "lines": [
+                      893,
+                      893
+                    ]
+                  }
+                ]
+              },
+              "remotedisplay": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                    "sha256": "3e6f419c1f821946ca1c39b17ef4c9ef035489f15b4f4ca7f55600b047e157b7",
+                    "lines": [
+                      759,
+                      771
+                    ]
+                  },
+                  {
+                    "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                    "sha256": "9d91ad43b38ef5720af24a6995edbf7be0216d6075d91c7d18d05f90c91d6fee",
+                    "lines": [
+                      154,
+                      154
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionDriverUart.inc",
+                    "sha256": "b22433925c83984d83c57884ad77f99a2be3f53a481e916c9e3eb4a5cca2a3d4",
+                    "lines": [
+                      754,
+                      762
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionDriverUart.inc",
+                    "sha256": "b22433925c83984d83c57884ad77f99a2be3f53a481e916c9e3eb4a5cca2a3d4",
+                    "lines": [
+                      893,
+                      893
+                    ]
+                  },
+                  {
+                    "path": "src/Modules/HMIModule/Drivers/RemoteHmiUdpDriver.cpp",
+                    "sha256": "fb45e5e7165dc83caa7451176f402b724cc222549b7cc990767b46bb301b4de5",
+                    "lines": [
+                      14,
+                      22
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "bPh": {
+      "signature": "cb172dfc94cbd7ee50df7b83374b9cf7e38cc51734ebd30271400672c7908333",
+      "contract": {
+        "access": "READ",
+        "purpose": "Pompe pH",
+        "directions": {
+          "read": {
+            "type": "texte de statut (32 octets), rôle uint8_t",
+            "unit": "secondes (décompte)",
+            "conversion": "résolution rôle/slot par PoolConfiguration, affichage de la durée restante réelle",
+            "validity": "rôle configuré et PoolDevice disponible",
+            "permissions": "aucune écriture pour lecture; commande système via autorité PoolDevice",
+            "safety": "aucun actionnement direct; interlocks, câblage, état, consigne et politiques contrôlés par PoolDevice",
+            "confirmation": "affichage état réel / refus sans présumer marche; commande exécutée seulement depuis page09",
+            "targets": {
+              "flowio": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "src/Modules/HMIModule/HMIModule.cpp",
+                    "sha256": "acc081521233ae47dc5cc6059948e5dc9a0e43a3551eeb49d1f27fec9788f331",
+                    "lines": [
+                      2808,
+                      2912
+                    ]
+                  }
+                ]
+              },
+              "uart": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                    "sha256": "9b3f9f6ffce6f4b87ee837aac9f8092f98f69d3c0067261c1a77a2182bf3b8bf",
+                    "lines": [
+                      76,
+                      76
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionDriverUart.inc",
+                    "sha256": "b22433925c83984d83c57884ad77f99a2be3f53a481e916c9e3eb4a5cca2a3d4",
+                    "lines": [
+                      754,
+                      762
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionDriverUart.inc",
+                    "sha256": "b22433925c83984d83c57884ad77f99a2be3f53a481e916c9e3eb4a5cca2a3d4",
+                    "lines": [
+                      893,
+                      893
+                    ]
+                  }
+                ]
+              },
+              "remotedisplay": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                    "sha256": "3e6f419c1f821946ca1c39b17ef4c9ef035489f15b4f4ca7f55600b047e157b7",
+                    "lines": [
+                      759,
+                      771
+                    ]
+                  },
+                  {
+                    "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                    "sha256": "9d91ad43b38ef5720af24a6995edbf7be0216d6075d91c7d18d05f90c91d6fee",
+                    "lines": [
+                      154,
+                      154
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionDriverUart.inc",
+                    "sha256": "b22433925c83984d83c57884ad77f99a2be3f53a481e916c9e3eb4a5cca2a3d4",
+                    "lines": [
+                      754,
+                      762
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionDriverUart.inc",
+                    "sha256": "b22433925c83984d83c57884ad77f99a2be3f53a481e916c9e3eb4a5cca2a3d4",
+                    "lines": [
+                      893,
+                      893
+                    ]
+                  },
+                  {
+                    "path": "src/Modules/HMIModule/Drivers/RemoteHmiUdpDriver.cpp",
+                    "sha256": "fb45e5e7165dc83caa7451176f402b724cc222549b7cc990767b46bb301b4de5",
+                    "lines": [
+                      14,
+                      22
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "bTreat": {
+      "signature": "7acba6e36d01f9c7e161bdbc5b6ec5159fa073267c740d05d1ffc57ce9e71b08",
+      "contract": {
+        "access": "READ",
+        "purpose": "Traitement",
+        "directions": {
+          "read": {
+            "type": "texte de statut (32 octets), rôle uint8_t",
+            "unit": "secondes (décompte)",
+            "conversion": "résolution rôle/slot par PoolConfiguration, affichage de la durée restante réelle",
+            "validity": "rôle configuré et PoolDevice disponible",
+            "permissions": "aucune écriture pour lecture; commande système via autorité PoolDevice",
+            "safety": "aucun actionnement direct; interlocks, câblage, état, consigne et politiques contrôlés par PoolDevice",
+            "confirmation": "affichage état réel / refus sans présumer marche; commande exécutée seulement depuis page09",
+            "targets": {
+              "flowio": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "src/Modules/HMIModule/HMIModule.cpp",
+                    "sha256": "acc081521233ae47dc5cc6059948e5dc9a0e43a3551eeb49d1f27fec9788f331",
+                    "lines": [
+                      2808,
+                      2912
+                    ]
+                  }
+                ]
+              },
+              "uart": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                    "sha256": "9b3f9f6ffce6f4b87ee837aac9f8092f98f69d3c0067261c1a77a2182bf3b8bf",
+                    "lines": [
+                      76,
+                      76
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionDriverUart.inc",
+                    "sha256": "b22433925c83984d83c57884ad77f99a2be3f53a481e916c9e3eb4a5cca2a3d4",
+                    "lines": [
+                      754,
+                      762
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionDriverUart.inc",
+                    "sha256": "b22433925c83984d83c57884ad77f99a2be3f53a481e916c9e3eb4a5cca2a3d4",
+                    "lines": [
+                      893,
+                      893
+                    ]
+                  }
+                ]
+              },
+              "remotedisplay": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                    "sha256": "3e6f419c1f821946ca1c39b17ef4c9ef035489f15b4f4ca7f55600b047e157b7",
+                    "lines": [
+                      759,
+                      771
+                    ]
+                  },
+                  {
+                    "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                    "sha256": "9d91ad43b38ef5720af24a6995edbf7be0216d6075d91c7d18d05f90c91d6fee",
+                    "lines": [
+                      154,
+                      154
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionDriverUart.inc",
+                    "sha256": "b22433925c83984d83c57884ad77f99a2be3f53a481e916c9e3eb4a5cca2a3d4",
+                    "lines": [
+                      754,
+                      762
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionDriverUart.inc",
+                    "sha256": "b22433925c83984d83c57884ad77f99a2be3f53a481e916c9e3eb4a5cca2a3d4",
+                    "lines": [
+                      893,
+                      893
+                    ]
+                  },
+                  {
+                    "path": "src/Modules/HMIModule/Drivers/RemoteHmiUdpDriver.cpp",
+                    "sha256": "fb45e5e7165dc83caa7451176f402b724cc222549b7cc990767b46bb301b4de5",
+                    "lines": [
+                      14,
+                      22
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "bRobot": {
+      "signature": "3e5e47aa0bb0c431e31a970e88329a8ac0504f718c8630fd1ec3316f0dd61469",
+      "contract": {
+        "access": "READ",
+        "purpose": "Robot",
+        "directions": {
+          "read": {
+            "type": "texte de statut (32 octets), rôle uint8_t",
+            "unit": "secondes (décompte)",
+            "conversion": "résolution rôle/slot par PoolConfiguration, affichage de la durée restante réelle",
+            "validity": "rôle configuré et PoolDevice disponible",
+            "permissions": "aucune écriture pour lecture; commande système via autorité PoolDevice",
+            "safety": "aucun actionnement direct; interlocks, câblage, état, consigne et politiques contrôlés par PoolDevice",
+            "confirmation": "affichage état réel / refus sans présumer marche; commande exécutée seulement depuis page09",
+            "targets": {
+              "flowio": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "src/Modules/HMIModule/HMIModule.cpp",
+                    "sha256": "acc081521233ae47dc5cc6059948e5dc9a0e43a3551eeb49d1f27fec9788f331",
+                    "lines": [
+                      2808,
+                      2912
+                    ]
+                  }
+                ]
+              },
+              "uart": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                    "sha256": "9b3f9f6ffce6f4b87ee837aac9f8092f98f69d3c0067261c1a77a2182bf3b8bf",
+                    "lines": [
+                      76,
+                      76
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionDriverUart.inc",
+                    "sha256": "b22433925c83984d83c57884ad77f99a2be3f53a481e916c9e3eb4a5cca2a3d4",
+                    "lines": [
+                      754,
+                      762
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionDriverUart.inc",
+                    "sha256": "b22433925c83984d83c57884ad77f99a2be3f53a481e916c9e3eb4a5cca2a3d4",
+                    "lines": [
+                      893,
+                      893
+                    ]
+                  }
+                ]
+              },
+              "remotedisplay": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                    "sha256": "3e6f419c1f821946ca1c39b17ef4c9ef035489f15b4f4ca7f55600b047e157b7",
+                    "lines": [
+                      759,
+                      771
+                    ]
+                  },
+                  {
+                    "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                    "sha256": "9d91ad43b38ef5720af24a6995edbf7be0216d6075d91c7d18d05f90c91d6fee",
+                    "lines": [
+                      154,
+                      154
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionDriverUart.inc",
+                    "sha256": "b22433925c83984d83c57884ad77f99a2be3f53a481e916c9e3eb4a5cca2a3d4",
+                    "lines": [
+                      754,
+                      762
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionDriverUart.inc",
+                    "sha256": "b22433925c83984d83c57884ad77f99a2be3f53a481e916c9e3eb4a5cca2a3d4",
+                    "lines": [
+                      893,
+                      893
+                    ]
+                  },
+                  {
+                    "path": "src/Modules/HMIModule/Drivers/RemoteHmiUdpDriver.cpp",
+                    "sha256": "fb45e5e7165dc83caa7451176f402b724cc222549b7cc990767b46bb301b4de5",
+                    "lines": [
+                      14,
+                      22
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "bFill": {
+      "signature": "980f9001ff116525daceace8eba14a33a298daa9eb6b6e7094ed980334aa569d",
+      "contract": {
+        "access": "READ",
+        "purpose": "Remplissage",
+        "directions": {
+          "read": {
+            "type": "texte de statut (32 octets), rôle uint8_t",
+            "unit": "secondes (décompte)",
+            "conversion": "résolution rôle/slot par PoolConfiguration, affichage de la durée restante réelle",
+            "validity": "rôle configuré et PoolDevice disponible",
+            "permissions": "aucune écriture pour lecture; commande système via autorité PoolDevice",
+            "safety": "aucun actionnement direct; interlocks, câblage, état, consigne et politiques contrôlés par PoolDevice",
+            "confirmation": "affichage état réel / refus sans présumer marche; commande exécutée seulement depuis page09",
+            "targets": {
+              "flowio": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "src/Modules/HMIModule/HMIModule.cpp",
+                    "sha256": "acc081521233ae47dc5cc6059948e5dc9a0e43a3551eeb49d1f27fec9788f331",
+                    "lines": [
+                      2808,
+                      2912
+                    ]
+                  }
+                ]
+              },
+              "uart": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                    "sha256": "9b3f9f6ffce6f4b87ee837aac9f8092f98f69d3c0067261c1a77a2182bf3b8bf",
+                    "lines": [
+                      76,
+                      76
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionDriverUart.inc",
+                    "sha256": "b22433925c83984d83c57884ad77f99a2be3f53a481e916c9e3eb4a5cca2a3d4",
+                    "lines": [
+                      754,
+                      762
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionDriverUart.inc",
+                    "sha256": "b22433925c83984d83c57884ad77f99a2be3f53a481e916c9e3eb4a5cca2a3d4",
+                    "lines": [
+                      893,
+                      893
+                    ]
+                  }
+                ]
+              },
+              "remotedisplay": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                    "sha256": "3e6f419c1f821946ca1c39b17ef4c9ef035489f15b4f4ca7f55600b047e157b7",
+                    "lines": [
+                      759,
+                      771
+                    ]
+                  },
+                  {
+                    "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                    "sha256": "9d91ad43b38ef5720af24a6995edbf7be0216d6075d91c7d18d05f90c91d6fee",
+                    "lines": [
+                      154,
+                      154
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionDriverUart.inc",
+                    "sha256": "b22433925c83984d83c57884ad77f99a2be3f53a481e916c9e3eb4a5cca2a3d4",
+                    "lines": [
+                      754,
+                      762
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionDriverUart.inc",
+                    "sha256": "b22433925c83984d83c57884ad77f99a2be3f53a481e916c9e3eb4a5cca2a3d4",
+                    "lines": [
+                      893,
+                      893
+                    ]
+                  },
+                  {
+                    "path": "src/Modules/HMIModule/Drivers/RemoteHmiUdpDriver.cpp",
+                    "sha256": "fb45e5e7165dc83caa7451176f402b724cc222549b7cc990767b46bb301b4de5",
+                    "lines": [
+                      14,
+                      22
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "bHeat": {
+      "signature": "85201b9cb238e9c3ed16e3a3d4433597a175cbc9fe3b5972c1b6896725a054c2",
+      "contract": {
+        "access": "READ",
+        "purpose": "Chauffage",
+        "directions": {
+          "read": {
+            "type": "texte de statut (32 octets), rôle uint8_t",
+            "unit": "secondes (décompte)",
+            "conversion": "résolution rôle/slot par PoolConfiguration, affichage de la durée restante réelle",
+            "validity": "rôle configuré et PoolDevice disponible",
+            "permissions": "aucune écriture pour lecture; commande système via autorité PoolDevice",
+            "safety": "aucun actionnement direct; interlocks, câblage, état, consigne et politiques contrôlés par PoolDevice",
+            "confirmation": "affichage état réel / refus sans présumer marche; commande exécutée seulement depuis page09",
+            "targets": {
+              "flowio": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "src/Modules/HMIModule/HMIModule.cpp",
+                    "sha256": "acc081521233ae47dc5cc6059948e5dc9a0e43a3551eeb49d1f27fec9788f331",
+                    "lines": [
+                      2808,
+                      2912
+                    ]
+                  }
+                ]
+              },
+              "uart": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                    "sha256": "9b3f9f6ffce6f4b87ee837aac9f8092f98f69d3c0067261c1a77a2182bf3b8bf",
+                    "lines": [
+                      76,
+                      76
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionDriverUart.inc",
+                    "sha256": "b22433925c83984d83c57884ad77f99a2be3f53a481e916c9e3eb4a5cca2a3d4",
+                    "lines": [
+                      754,
+                      762
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionDriverUart.inc",
+                    "sha256": "b22433925c83984d83c57884ad77f99a2be3f53a481e916c9e3eb4a5cca2a3d4",
+                    "lines": [
+                      893,
+                      893
+                    ]
+                  }
+                ]
+              },
+              "remotedisplay": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                    "sha256": "3e6f419c1f821946ca1c39b17ef4c9ef035489f15b4f4ca7f55600b047e157b7",
+                    "lines": [
+                      759,
+                      771
+                    ]
+                  },
+                  {
+                    "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                    "sha256": "9d91ad43b38ef5720af24a6995edbf7be0216d6075d91c7d18d05f90c91d6fee",
+                    "lines": [
+                      154,
+                      154
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionDriverUart.inc",
+                    "sha256": "b22433925c83984d83c57884ad77f99a2be3f53a481e916c9e3eb4a5cca2a3d4",
+                    "lines": [
+                      754,
+                      762
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionDriverUart.inc",
+                    "sha256": "b22433925c83984d83c57884ad77f99a2be3f53a481e916c9e3eb4a5cca2a3d4",
+                    "lines": [
+                      893,
+                      893
+                    ]
+                  },
+                  {
+                    "path": "src/Modules/HMIModule/Drivers/RemoteHmiUdpDriver.cpp",
+                    "sha256": "fb45e5e7165dc83caa7451176f402b724cc222549b7cc990767b46bb301b4de5",
+                    "lines": [
+                      14,
+                      22
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "b30s": {
+      "signature": "e6c106b13fb8f0ac44f9e226b5510e8642c3b46bf788db457de5905eb9c9c7a3",
+      "contract": {
+        "access": "WRITE",
+        "purpose": "30 s",
+        "directions": {
+          "write": {
+            "type": "rôle*8 + action uint8_t",
+            "unit": "secondes 30/120/300/1800 ou libération",
+            "conversion": "décodage HmiForceProtocol puis CommandService pooldevice.override_on/release",
+            "validity": "rôle configuré et PoolDevice disponible",
+            "permissions": "aucune écriture pour lecture; commande système via autorité PoolDevice",
+            "safety": "aucun actionnement direct; interlocks, câblage, état, consigne et politiques contrôlés par PoolDevice",
+            "confirmation": "affichage état réel / refus sans présumer marche; commande exécutée seulement depuis page09",
+            "targets": {
+              "flowio": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "src/Modules/HMIModule/HMIModule.cpp",
+                    "sha256": "acc081521233ae47dc5cc6059948e5dc9a0e43a3551eeb49d1f27fec9788f331",
+                    "lines": [
+                      2808,
+                      2912
+                    ]
+                  },
+                  {
+                    "path": "src/Modules/PoolDeviceModule/PoolDeviceOverrides.cpp",
+                    "sha256": "80f9ce31e027287679f9eb789aad5fa7b0cadabdcc4c7d6203fb800325d166b3",
+                    "lines": [
+                      276,
+                      412
+                    ]
+                  }
+                ]
+              },
+              "uart": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                    "sha256": "9b3f9f6ffce6f4b87ee837aac9f8092f98f69d3c0067261c1a77a2182bf3b8bf",
+                    "lines": [
+                      76,
+                      76
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionDriverUart.inc",
+                    "sha256": "b22433925c83984d83c57884ad77f99a2be3f53a481e916c9e3eb4a5cca2a3d4",
+                    "lines": [
+                      754,
+                      762
+                    ]
+                  }
+                ]
+              },
+              "remotedisplay": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                    "sha256": "9d91ad43b38ef5720af24a6995edbf7be0216d6075d91c7d18d05f90c91d6fee",
+                    "lines": [
+                      154,
+                      154
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionDriverUart.inc",
+                    "sha256": "b22433925c83984d83c57884ad77f99a2be3f53a481e916c9e3eb4a5cca2a3d4",
+                    "lines": [
+                      754,
+                      762
+                    ]
+                  },
+                  {
+                    "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                    "sha256": "3e6f419c1f821946ca1c39b17ef4c9ef035489f15b4f4ca7f55600b047e157b7",
+                    "lines": [
+                      1030,
+                      1210
+                    ]
+                  },
+                  {
+                    "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                    "sha256": "3e6f419c1f821946ca1c39b17ef4c9ef035489f15b4f4ca7f55600b047e157b7",
+                    "lines": [
+                      1588,
+                      1606
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "b2m": {
+      "signature": "9085f668f82c2bd4f7f4932a7b037ed77441efe6db0982d5d4994bd3ad0460ed",
+      "contract": {
+        "access": "WRITE",
+        "purpose": "2 min",
+        "directions": {
+          "write": {
+            "type": "rôle*8 + action uint8_t",
+            "unit": "secondes 30/120/300/1800 ou libération",
+            "conversion": "décodage HmiForceProtocol puis CommandService pooldevice.override_on/release",
+            "validity": "rôle configuré et PoolDevice disponible",
+            "permissions": "aucune écriture pour lecture; commande système via autorité PoolDevice",
+            "safety": "aucun actionnement direct; interlocks, câblage, état, consigne et politiques contrôlés par PoolDevice",
+            "confirmation": "affichage état réel / refus sans présumer marche; commande exécutée seulement depuis page09",
+            "targets": {
+              "flowio": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "src/Modules/HMIModule/HMIModule.cpp",
+                    "sha256": "acc081521233ae47dc5cc6059948e5dc9a0e43a3551eeb49d1f27fec9788f331",
+                    "lines": [
+                      2808,
+                      2912
+                    ]
+                  },
+                  {
+                    "path": "src/Modules/PoolDeviceModule/PoolDeviceOverrides.cpp",
+                    "sha256": "80f9ce31e027287679f9eb789aad5fa7b0cadabdcc4c7d6203fb800325d166b3",
+                    "lines": [
+                      276,
+                      412
+                    ]
+                  }
+                ]
+              },
+              "uart": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                    "sha256": "9b3f9f6ffce6f4b87ee837aac9f8092f98f69d3c0067261c1a77a2182bf3b8bf",
+                    "lines": [
+                      76,
+                      76
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionDriverUart.inc",
+                    "sha256": "b22433925c83984d83c57884ad77f99a2be3f53a481e916c9e3eb4a5cca2a3d4",
+                    "lines": [
+                      754,
+                      762
+                    ]
+                  }
+                ]
+              },
+              "remotedisplay": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                    "sha256": "9d91ad43b38ef5720af24a6995edbf7be0216d6075d91c7d18d05f90c91d6fee",
+                    "lines": [
+                      154,
+                      154
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionDriverUart.inc",
+                    "sha256": "b22433925c83984d83c57884ad77f99a2be3f53a481e916c9e3eb4a5cca2a3d4",
+                    "lines": [
+                      754,
+                      762
+                    ]
+                  },
+                  {
+                    "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                    "sha256": "3e6f419c1f821946ca1c39b17ef4c9ef035489f15b4f4ca7f55600b047e157b7",
+                    "lines": [
+                      1030,
+                      1210
+                    ]
+                  },
+                  {
+                    "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                    "sha256": "3e6f419c1f821946ca1c39b17ef4c9ef035489f15b4f4ca7f55600b047e157b7",
+                    "lines": [
+                      1588,
+                      1606
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "b5m": {
+      "signature": "63f0ab9a4a33ba44acb75ad00db51fe531074fb14cf67612dac05123f7f2f115",
+      "contract": {
+        "access": "WRITE",
+        "purpose": "5 min",
+        "directions": {
+          "write": {
+            "type": "rôle*8 + action uint8_t",
+            "unit": "secondes 30/120/300/1800 ou libération",
+            "conversion": "décodage HmiForceProtocol puis CommandService pooldevice.override_on/release",
+            "validity": "rôle configuré et PoolDevice disponible",
+            "permissions": "aucune écriture pour lecture; commande système via autorité PoolDevice",
+            "safety": "aucun actionnement direct; interlocks, câblage, état, consigne et politiques contrôlés par PoolDevice",
+            "confirmation": "affichage état réel / refus sans présumer marche; commande exécutée seulement depuis page09",
+            "targets": {
+              "flowio": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "src/Modules/HMIModule/HMIModule.cpp",
+                    "sha256": "acc081521233ae47dc5cc6059948e5dc9a0e43a3551eeb49d1f27fec9788f331",
+                    "lines": [
+                      2808,
+                      2912
+                    ]
+                  },
+                  {
+                    "path": "src/Modules/PoolDeviceModule/PoolDeviceOverrides.cpp",
+                    "sha256": "80f9ce31e027287679f9eb789aad5fa7b0cadabdcc4c7d6203fb800325d166b3",
+                    "lines": [
+                      276,
+                      412
+                    ]
+                  }
+                ]
+              },
+              "uart": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                    "sha256": "9b3f9f6ffce6f4b87ee837aac9f8092f98f69d3c0067261c1a77a2182bf3b8bf",
+                    "lines": [
+                      76,
+                      76
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionDriverUart.inc",
+                    "sha256": "b22433925c83984d83c57884ad77f99a2be3f53a481e916c9e3eb4a5cca2a3d4",
+                    "lines": [
+                      754,
+                      762
+                    ]
+                  }
+                ]
+              },
+              "remotedisplay": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                    "sha256": "9d91ad43b38ef5720af24a6995edbf7be0216d6075d91c7d18d05f90c91d6fee",
+                    "lines": [
+                      154,
+                      154
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionDriverUart.inc",
+                    "sha256": "b22433925c83984d83c57884ad77f99a2be3f53a481e916c9e3eb4a5cca2a3d4",
+                    "lines": [
+                      754,
+                      762
+                    ]
+                  },
+                  {
+                    "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                    "sha256": "3e6f419c1f821946ca1c39b17ef4c9ef035489f15b4f4ca7f55600b047e157b7",
+                    "lines": [
+                      1030,
+                      1210
+                    ]
+                  },
+                  {
+                    "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                    "sha256": "3e6f419c1f821946ca1c39b17ef4c9ef035489f15b4f4ca7f55600b047e157b7",
+                    "lines": [
+                      1588,
+                      1606
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "b30m": {
+      "signature": "4faa89ef6df0973f0f13be06896f66ad103bb13c9411b998c34f508c1f168d8e",
+      "contract": {
+        "access": "WRITE",
+        "purpose": "30 min",
+        "directions": {
+          "write": {
+            "type": "rôle*8 + action uint8_t",
+            "unit": "secondes 30/120/300/1800 ou libération",
+            "conversion": "décodage HmiForceProtocol puis CommandService pooldevice.override_on/release",
+            "validity": "rôle configuré et PoolDevice disponible",
+            "permissions": "aucune écriture pour lecture; commande système via autorité PoolDevice",
+            "safety": "aucun actionnement direct; interlocks, câblage, état, consigne et politiques contrôlés par PoolDevice",
+            "confirmation": "affichage état réel / refus sans présumer marche; commande exécutée seulement depuis page09",
+            "targets": {
+              "flowio": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "src/Modules/HMIModule/HMIModule.cpp",
+                    "sha256": "acc081521233ae47dc5cc6059948e5dc9a0e43a3551eeb49d1f27fec9788f331",
+                    "lines": [
+                      2808,
+                      2912
+                    ]
+                  },
+                  {
+                    "path": "src/Modules/PoolDeviceModule/PoolDeviceOverrides.cpp",
+                    "sha256": "80f9ce31e027287679f9eb789aad5fa7b0cadabdcc4c7d6203fb800325d166b3",
+                    "lines": [
+                      276,
+                      412
+                    ]
+                  }
+                ]
+              },
+              "uart": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                    "sha256": "9b3f9f6ffce6f4b87ee837aac9f8092f98f69d3c0067261c1a77a2182bf3b8bf",
+                    "lines": [
+                      76,
+                      76
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionDriverUart.inc",
+                    "sha256": "b22433925c83984d83c57884ad77f99a2be3f53a481e916c9e3eb4a5cca2a3d4",
+                    "lines": [
+                      754,
+                      762
+                    ]
+                  }
+                ]
+              },
+              "remotedisplay": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                    "sha256": "9d91ad43b38ef5720af24a6995edbf7be0216d6075d91c7d18d05f90c91d6fee",
+                    "lines": [
+                      154,
+                      154
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionDriverUart.inc",
+                    "sha256": "b22433925c83984d83c57884ad77f99a2be3f53a481e916c9e3eb4a5cca2a3d4",
+                    "lines": [
+                      754,
+                      762
+                    ]
+                  },
+                  {
+                    "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                    "sha256": "3e6f419c1f821946ca1c39b17ef4c9ef035489f15b4f4ca7f55600b047e157b7",
+                    "lines": [
+                      1030,
+                      1210
+                    ]
+                  },
+                  {
+                    "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                    "sha256": "3e6f419c1f821946ca1c39b17ef4c9ef035489f15b4f4ca7f55600b047e157b7",
+                    "lines": [
+                      1588,
+                      1606
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "bRelease": {
+      "signature": "ecef8de3d79862e828016a49bab22fa3d06f0ace8289950e95bded277ed1b577",
+      "contract": {
+        "access": "WRITE",
+        "purpose": "Fin du forçage",
+        "directions": {
+          "write": {
+            "type": "rôle*8 + action uint8_t",
+            "unit": "secondes 30/120/300/1800 ou libération",
+            "conversion": "décodage HmiForceProtocol puis CommandService pooldevice.override_on/release",
+            "validity": "rôle configuré et PoolDevice disponible",
+            "permissions": "aucune écriture pour lecture; commande système via autorité PoolDevice",
+            "safety": "aucun actionnement direct; interlocks, câblage, état, consigne et politiques contrôlés par PoolDevice",
+            "confirmation": "affichage état réel / refus sans présumer marche; commande exécutée seulement depuis page09",
+            "targets": {
+              "flowio": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "src/Modules/HMIModule/HMIModule.cpp",
+                    "sha256": "acc081521233ae47dc5cc6059948e5dc9a0e43a3551eeb49d1f27fec9788f331",
+                    "lines": [
+                      2808,
+                      2912
+                    ]
+                  },
+                  {
+                    "path": "src/Modules/PoolDeviceModule/PoolDeviceOverrides.cpp",
+                    "sha256": "80f9ce31e027287679f9eb789aad5fa7b0cadabdcc4c7d6203fb800325d166b3",
+                    "lines": [
+                      276,
+                      412
+                    ]
+                  }
+                ]
+              },
+              "uart": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                    "sha256": "9b3f9f6ffce6f4b87ee837aac9f8092f98f69d3c0067261c1a77a2182bf3b8bf",
+                    "lines": [
+                      76,
+                      76
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionDriverUart.inc",
+                    "sha256": "b22433925c83984d83c57884ad77f99a2be3f53a481e916c9e3eb4a5cca2a3d4",
+                    "lines": [
+                      754,
+                      762
+                    ]
+                  }
+                ]
+              },
+              "remotedisplay": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                    "sha256": "9d91ad43b38ef5720af24a6995edbf7be0216d6075d91c7d18d05f90c91d6fee",
+                    "lines": [
+                      154,
+                      154
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionDriverUart.inc",
+                    "sha256": "b22433925c83984d83c57884ad77f99a2be3f53a481e916c9e3eb4a5cca2a3d4",
+                    "lines": [
+                      754,
+                      762
+                    ]
+                  },
+                  {
+                    "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                    "sha256": "3e6f419c1f821946ca1c39b17ef4c9ef035489f15b4f4ca7f55600b047e157b7",
+                    "lines": [
+                      1030,
+                      1210
+                    ]
+                  },
+                  {
+                    "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                    "sha256": "3e6f419c1f821946ca1c39b17ef4c9ef035489f15b4f4ca7f55600b047e157b7",
+                    "lines": [
+                      1588,
+                      1606
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "bBack": {
+      "signature": "acdfbd1aa86bc2167e6e8946b8f1040d9568e95976bb7ccdae60043adc0f3955",
+      "contract": {
+        "access": "LOCAL",
+        "purpose": "Retour",
+        "directions": {}
+      }
+    },
+    "tmForce": {
+      "signature": "2fb10e9f4565447e77cdb60cb36b88f3b1990b49aeb4557bdfb37f6962e6a78b",
+      "contract": {
+        "access": "READ",
+        "purpose": "Actualisation du statut chaque seconde",
+        "directions": {
+          "read": {
+            "type": "texte de statut (32 octets), rôle uint8_t",
+            "unit": "secondes (décompte)",
+            "conversion": "résolution rôle/slot par PoolConfiguration, affichage de la durée restante réelle",
+            "validity": "rôle configuré et PoolDevice disponible",
+            "permissions": "aucune écriture pour lecture; commande système via autorité PoolDevice",
+            "safety": "aucun actionnement direct; interlocks, câblage, état, consigne et politiques contrôlés par PoolDevice",
+            "confirmation": "affichage état réel / refus sans présumer marche; commande exécutée seulement depuis page09",
+            "targets": {
+              "flowio": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "src/Modules/HMIModule/HMIModule.cpp",
+                    "sha256": "acc081521233ae47dc5cc6059948e5dc9a0e43a3551eeb49d1f27fec9788f331",
+                    "lines": [
+                      2808,
+                      2912
+                    ]
+                  }
+                ]
+              },
+              "uart": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                    "sha256": "9b3f9f6ffce6f4b87ee837aac9f8092f98f69d3c0067261c1a77a2182bf3b8bf",
+                    "lines": [
+                      76,
+                      76
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionDriverUart.inc",
+                    "sha256": "b22433925c83984d83c57884ad77f99a2be3f53a481e916c9e3eb4a5cca2a3d4",
+                    "lines": [
+                      754,
+                      762
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionDriverUart.inc",
+                    "sha256": "b22433925c83984d83c57884ad77f99a2be3f53a481e916c9e3eb4a5cca2a3d4",
+                    "lines": [
+                      893,
+                      893
+                    ]
+                  }
+                ]
+              },
+              "remotedisplay": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                    "sha256": "3e6f419c1f821946ca1c39b17ef4c9ef035489f15b4f4ca7f55600b047e157b7",
+                    "lines": [
+                      759,
+                      771
+                    ]
+                  },
+                  {
+                    "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                    "sha256": "9d91ad43b38ef5720af24a6995edbf7be0216d6075d91c7d18d05f90c91d6fee",
+                    "lines": [
+                      154,
+                      154
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionDriverUart.inc",
+                    "sha256": "b22433925c83984d83c57884ad77f99a2be3f53a481e916c9e3eb4a5cca2a3d4",
+                    "lines": [
+                      754,
+                      762
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionDriverUart.inc",
+                    "sha256": "b22433925c83984d83c57884ad77f99a2be3f53a481e916c9e3eb4a5cca2a3d4",
+                    "lines": [
+                      893,
+                      893
+                    ]
+                  },
+                  {
+                    "path": "src/Modules/HMIModule/Drivers/RemoteHmiUdpDriver.cpp",
+                    "sha256": "fb45e5e7165dc83caa7451176f402b724cc222549b7cc990767b46bb301b4de5",
+                    "lines": [
+                      14,
+                      22
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "bSelect": {
+      "signature": "c6193b57978074fcb0857bc5f89de4123d04b1f4377308d7045e688e0a72d7e4",
+      "contract": {
+        "access": "READ",
+        "purpose": "Sélection et requête de statut",
+        "directions": {
+          "read": {
+            "type": "texte de statut (32 octets), rôle uint8_t",
+            "unit": "secondes (décompte)",
+            "conversion": "résolution rôle/slot par PoolConfiguration, affichage de la durée restante réelle",
+            "validity": "rôle configuré et PoolDevice disponible",
+            "permissions": "aucune écriture pour lecture; commande système via autorité PoolDevice",
+            "safety": "aucun actionnement direct; interlocks, câblage, état, consigne et politiques contrôlés par PoolDevice",
+            "confirmation": "affichage état réel / refus sans présumer marche; commande exécutée seulement depuis page09",
+            "targets": {
+              "flowio": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "src/Modules/HMIModule/HMIModule.cpp",
+                    "sha256": "acc081521233ae47dc5cc6059948e5dc9a0e43a3551eeb49d1f27fec9788f331",
+                    "lines": [
+                      2808,
+                      2912
+                    ]
+                  }
+                ]
+              },
+              "uart": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                    "sha256": "9b3f9f6ffce6f4b87ee837aac9f8092f98f69d3c0067261c1a77a2182bf3b8bf",
+                    "lines": [
+                      76,
+                      76
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionDriverUart.inc",
+                    "sha256": "b22433925c83984d83c57884ad77f99a2be3f53a481e916c9e3eb4a5cca2a3d4",
+                    "lines": [
+                      754,
+                      762
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionDriverUart.inc",
+                    "sha256": "b22433925c83984d83c57884ad77f99a2be3f53a481e916c9e3eb4a5cca2a3d4",
+                    "lines": [
+                      893,
+                      893
+                    ]
+                  }
+                ]
+              },
+              "remotedisplay": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                    "sha256": "3e6f419c1f821946ca1c39b17ef4c9ef035489f15b4f4ca7f55600b047e157b7",
+                    "lines": [
+                      759,
+                      771
+                    ]
+                  },
+                  {
+                    "path": "NextionRemoteDisplay/src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                    "sha256": "9d91ad43b38ef5720af24a6995edbf7be0216d6075d91c7d18d05f90c91d6fee",
+                    "lines": [
+                      154,
+                      154
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionDriverUart.inc",
+                    "sha256": "b22433925c83984d83c57884ad77f99a2be3f53a481e916c9e3eb4a5cca2a3d4",
+                    "lines": [
+                      754,
+                      762
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionDriverUart.inc",
+                    "sha256": "b22433925c83984d83c57884ad77f99a2be3f53a481e916c9e3eb4a5cca2a3d4",
+                    "lines": [
+                      893,
+                      893
+                    ]
+                  },
+                  {
+                    "path": "src/Modules/HMIModule/Drivers/RemoteHmiUdpDriver.cpp",
+                    "sha256": "fb45e5e7165dc83caa7451176f402b724cc222549b7cc990767b46bb301b4de5",
+                    "lines": [
+                      14,
+                      22
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "geometry": {
+    "tTitle": {
+      "signature": "0b24a0e0462b0f97cef49b995cae3eb2e3a4fa21883597c7d12aeaad1349faef",
+      "spec": {
+        "kind": "visual"
+      }
+    },
+    "tStatus": {
+      "signature": "bcac4c22bce34981e1ff86b6363f9f898ce6f76f6596e34ef01a1c5135fc9181",
+      "spec": {
+        "kind": "visual"
+      }
+    },
+    "bFiltr": {
+      "signature": "a41b368d93958486d4bdf243a020be7dc115f2c43ad9e70539d790c518711696",
+      "spec": {
+        "kind": "touch",
+        "zone": "bFiltr"
+      }
+    },
+    "bPh": {
+      "signature": "18408d5c26fed43b2e542ba1a4e36d900728d7a06bc1c0130918e019923d841d",
+      "spec": {
+        "kind": "touch",
+        "zone": "bPh"
+      }
+    },
+    "bTreat": {
+      "signature": "142cce460999accdbca4d7fe74747588ac49032628070e2899f96b1115c3fad2",
+      "spec": {
+        "kind": "touch",
+        "zone": "bTreat"
+      }
+    },
+    "bRobot": {
+      "signature": "d02967b5d7d7df132206a68694382062831055912ae1258e2dcb8976a0505639",
+      "spec": {
+        "kind": "touch",
+        "zone": "bRobot"
+      }
+    },
+    "bFill": {
+      "signature": "1770d11062515ed1dfbedc2d8b890cd869f4dd241a4a896bf01c0ed404e29a8a",
+      "spec": {
+        "kind": "touch",
+        "zone": "bFill"
+      }
+    },
+    "bHeat": {
+      "signature": "2857973b466eecad614920fe05d010154a89587375358fcf5384228f336ad196",
+      "spec": {
+        "kind": "touch",
+        "zone": "bHeat"
+      }
+    },
+    "b30s": {
+      "signature": "9631c43f279c6ed689ec80f19c86fce89a3743b8540ff9aade96431b8dd3d575",
+      "spec": {
+        "kind": "touch",
+        "zone": "b30s"
+      }
+    },
+    "b2m": {
+      "signature": "7f7c978ffb67783e16fbcaf5a83f65054f58b993d216a9770a575c50fa5f1f00",
+      "spec": {
+        "kind": "touch",
+        "zone": "b2m"
+      }
+    },
+    "b5m": {
+      "signature": "178bc70347395e312c1c1e58f148d56d9d99b27ce0dd40074912a002ba608843",
+      "spec": {
+        "kind": "touch",
+        "zone": "b5m"
+      }
+    },
+    "b30m": {
+      "signature": "ef22d08861c3e1e25db4ececb58fdaf1e8966df12ea3802615eea6045c2a346f",
+      "spec": {
+        "kind": "touch",
+        "zone": "b30m"
+      }
+    },
+    "bRelease": {
+      "signature": "f85567eaf17defe24d73a8888177b858c66d644b8ccf4f03dd9c0b6af800a31a",
+      "spec": {
+        "kind": "touch",
+        "zone": "bRelease"
+      }
+    },
+    "bBack": {
+      "signature": "b9e44f794d7bbc8b61fe68eec4ada81830ac823b569406bf74621cdc4c7a8a9c",
+      "spec": {
+        "kind": "touch",
+        "zone": "bBack"
+      }
+    },
+    "tmForce": {
+      "signature": "9bd17b271f28b0d59c929aaed1c73fae52e3fd87a6687a80944db8e8a38e82c2",
+      "spec": {
+        "kind": "nonvisual",
+        "reason": "Temporisateur sans zone graphique"
+      }
+    },
+    "bSelect": {
+      "signature": "e81a6b389193dcfc2902e9659aa8e94fadcb563fbea8dc9559b619b173aa77df",
+      "spec": {
+        "kind": "visual"
+      }
+    }
+  }
+}

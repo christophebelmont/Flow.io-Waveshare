@@ -31,6 +31,33 @@ WEB_EN = "src/Modules/Network/WebInterfaceModule/text/i18n.en.json"
 
 
 class HmiTreeConfigRegression(unittest.TestCase):
+    def test_nextion_transport_visibility_preserves_values(self):
+        import subprocess
+        hmi = docs("src/Modules/HMIModule/text/cfgdocs.fr.json")["docs"]
+        hmi.update(docs(UDP_DOCS)["docs"])
+        conditions = {name: hmi["hmi/nextion/" + name]["visible_when"]
+                      for name in ("motion_io_id", "token", "sleep_timeout", "home_skin")}
+        app = content("data/webinterface/app.js")
+        fn = app[app.index("    function configConditionMatches("):
+                 app.index("    function configIsBindingPortField(")]
+        code = fn + """
+const assert = require('node:assert/strict');
+const conditions = """ + json.dumps(conditions) + """;
+const expected = {
+  local: ['motion_io_id', 'sleep_timeout', 'home_skin'],
+  remote: ['token', 'sleep_timeout', 'home_skin'],
+  none: []
+};
+for (const [mode, keys] of Object.entries(expected)) {
+  assert.deepEqual(Object.keys(conditions).filter(k => configConditionMatches(conditions[k], mode)), keys);
+}
+assert.equal(configConditionMatches({equals: 1}, '1'), true);
+assert.equal(configConditionMatches({not_equals: 0}, '0'), false);
+"""
+        subprocess.run(["node", "-e", code], check=True)
+        self.assertIn("entry.inputEl.dataset.runtimeHidden = hidden ? '1' : '0'", app)
+        self.assertIn("entry.inputEl.disabled = hidden", app)
+
     def test_virtual_hmi_tree_has_web_and_no_empty_nextion_udp(self):
         meta = docs(TREE)["meta"]
         branches = {entry["display"]: entry["children"]

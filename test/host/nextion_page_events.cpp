@@ -1,3 +1,4 @@
+#include "../../shared/hmi/HmiForceProtocol.h"
 #include "Modules/HMIModule/Drivers/NextionDriver.h"
 
 #include <cassert>
@@ -228,6 +229,14 @@ void test_heater_action()
     assert(event.type == HmiEventType::Command);
     assert(event.command == HmiCommandId::HomeHeaterToggle);
     assert(f.receive({'#', 3, 0x60, 0x13, 1}).command == HmiCommandId::HomeFillingToggle);
+    const auto status = f.receive({'#', 3, 0x60, 0x14, 0xFF});
+    assert(status.command == HmiCommandId::HomeForceStatus && status.value == 0xFF);
+    const auto force = f.receive({'#', 3, 0x60, 0x15, 11});
+    assert(force.command == HmiCommandId::HomeForceRequest && force.value == 11);
+    uint8_t role = 0; uint32_t duration = 0;
+    assert(HmiForceProtocol::decode(force.value, role, duration) && role == HmiForceProtocol::Ph && duration == 300);
+    assert(!HmiForceProtocol::decode(7, role, duration));
+    assert(!HmiForceProtocol::decode(255, role, duration));
     const auto capability = f.receive({'#', 3, 0x60, 0x12, 1});
     assert(capability.command == HmiCommandId::HomeAnimCapabilities && capability.value == 1);
 }

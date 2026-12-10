@@ -153,6 +153,9 @@ void PoolDeviceModule::syncConfigurationSetpoint_(uint8_t slot)
 void PoolDeviceModule::adoptSerialFeedback_(uint8_t slot, uint32_t nowMs)
 {
     auto& s = slots_[slot];
+    // A temporary run command must never be adopted as the persistent guided
+    // baseline. Once the lease ends, the new guided revision is authoritative.
+    if (s.overrideTimer.active() || s.overrideTimer.pendingSave()) return;
     if (s.driverConfig.capabilities.kind != PoolControlKind::Rs485 ||
         !s.driverConfig.serial.hasFeedback || !s.feedback.observedValid ||
         !s.feedback.hasObservation || !s.revision ||

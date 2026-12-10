@@ -145,6 +145,9 @@ private:
     bool displayDisabledByVersion_ = false;
     bool homePageVisible_ = false;
     uint8_t observedDisplayPage_ = 0xFFU;
+    uint8_t forceSelectedRole_ = 0xFFU, forceSelectedSlot_ = 0xFFU;
+    uint32_t forceReplyAtMs_ = 0;
+    char forceReply_[32]{};
     // Opt-in via Home action 0x12: Origin never receives unknown Anim fields.
     bool animTelemetryEnabled_ = false;
     bool menuSessionActive_ = false;
@@ -278,6 +281,9 @@ private:
     bool restoreConfigContext_(uint32_t token);
     void refreshHomeBindings_();
     bool resolveIoRuntimeIndex_(IoId ioId, uint8_t& outIndex) const;
+    uint8_t resolveForceDevice_(uint8_t role) const;
+    void publishForceStatus_(uint8_t role);
+    bool executeForceRequest_(uint8_t packed);
     bool resolveTreatmentDevice_(uint8_t& slot, bool& electrolysis) const;
     bool readPoolOperatingConfiguration_(PoolOperatingConfiguration& config) const;
     bool readPidSetpoints_(float& phSetpoint, float& orpSetpoint) const;

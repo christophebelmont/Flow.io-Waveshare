@@ -1,10 +1,16 @@
 on pageHome.load:
+  globals.vaForcePressed.val=0
+  globals.vaForceHold.val=0
+  globals.vaForcePoll.val=0
+  globals.vaForceStatus.txt=""
+  globals.vaForceShown.txt=""
   // Configuration indicators: their appearance is driven by Flow.io state.
   tsw btWaterTemp,0
   btWaterTemp.val=1
   tsw btFiltAuto,0
   printh 23 02 50 00
   printh 23 03 60 03 00
+  printh 23 03 60 14 FF
   tsw btAlarms,0
   vis tFConnectState,0
   // Reuse the native Home Wi-Fi slot, with live 0..4 RSSI sprites.
@@ -26,6 +32,14 @@ on tmDateTime.timer:
   click bDateTime,1
 
 on tmUpdateGauge.timer:
+  globals.vaForcePoll.val++
+  if(globals.vaForcePoll.val>=4)
+  {
+    globals.vaForcePoll.val=0
+    globals.vaForceShown.txt=globals.vaForceStatus.txt
+    globals.vaForceStatus.txt=""
+    printh 23 03 60 14 FF
+  }
   click bUpdateGauge,1
 
 on btWaterTemp.down:
@@ -38,11 +52,24 @@ on btWaterTemp.up:
   click bUpdateBt,1
 
 on btRobot.down:
-  printh 23 03 60 0F 01
+  globals.vaForceRole.val=3
+  globals.vaForcePressed.val=1
+  globals.vaForceHold.val=0
 
 on btRobot.up:
-  vaPrevStates.val=-1
-  click bUpdateBt,1
+  if(globals.vaForcePressed.val==1&&globals.vaForceRole.val==3)
+  {
+    globals.vaForcePressed.val=0
+    if(globals.vaForceHold.val>=5)
+    {
+      page page09
+    }else
+    {
+      printh 23 03 60 0F 01
+      vaPrevStates.val=-1
+      click bUpdateBt,1
+    }
+  }
 
 on btLight.down:
   printh 23 03 60 0E 01
@@ -57,37 +84,91 @@ on btAlarms.up:
   page pageAlarms
 
 on tmUpdateBt.timer:
+  if(globals.vaForcePressed.val>0&&globals.vaForceHold.val<6)
+  {
+    globals.vaForceHold.val++
+  }
   click bUpdateBt,1
 
 on btPump.down:
-  printh 23 03 60 09 01
+  globals.vaForceRole.val=0
+  globals.vaForcePressed.val=1
+  globals.vaForceHold.val=0
 
 on btPump.up:
-  // A dual-state touch is not confirmation from Flow.io. Restore actual state
-  // even when a rejected command republishes exactly the same state bits.
-  vaPrevStates.val=-1
-  click bUpdateBt,1
+  if(globals.vaForcePressed.val==1&&globals.vaForceRole.val==0)
+  {
+    globals.vaForcePressed.val=0
+    if(globals.vaForceHold.val>=5)
+    {
+      page page09
+    }else
+    {
+      printh 23 03 60 09 01
+      vaPrevStates.val=-1
+      click bUpdateBt,1
+    }
+  }
 
 on btPHPump.down:
-  printh 23 03 60 07 01
+  globals.vaForceRole.val=1
+  globals.vaForcePressed.val=1
+  globals.vaForceHold.val=0
 
 on btPHPump.up:
-  vaPrevStates.val=-1
-  click bUpdateBt,1
+  if(globals.vaForcePressed.val==1&&globals.vaForceRole.val==1)
+  {
+    globals.vaForcePressed.val=0
+    if(globals.vaForceHold.val>=5)
+    {
+      page page09
+    }else
+    {
+      printh 23 03 60 07 01
+      vaPrevStates.val=-1
+      click bUpdateBt,1
+    }
+  }
 
 on btCHLPump.down:
-  printh 23 03 60 08 01
+  globals.vaForceRole.val=2
+  globals.vaForcePressed.val=1
+  globals.vaForceHold.val=0
 
 on btCHLPump.up:
-  vaPrevStates.val=-1
-  click bUpdateBt,1
+  if(globals.vaForcePressed.val==1&&globals.vaForceRole.val==2)
+  {
+    globals.vaForcePressed.val=0
+    if(globals.vaForceHold.val>=5)
+    {
+      page page09
+    }else
+    {
+      printh 23 03 60 08 01
+      vaPrevStates.val=-1
+      click bUpdateBt,1
+    }
+  }
 
 on btHeater.down:
-  printh 23 03 60 11 01
+  globals.vaForceRole.val=5
+  globals.vaForcePressed.val=1
+  globals.vaForceHold.val=0
 
 on btHeater.up:
-  vaPrevStates.val=-1
-  click bUpdateBt,1
+  if(globals.vaForcePressed.val==1&&globals.vaForceRole.val==5)
+  {
+    globals.vaForcePressed.val=0
+    if(globals.vaForceHold.val>=5)
+    {
+      page page09
+    }else
+    {
+      printh 23 03 60 11 01
+      vaPrevStates.val=-1
+      click bUpdateBt,1
+    }
+  }
 
 on bUpdateBt.down:
   //Update Alarm puce
@@ -214,7 +295,15 @@ on bUpdateBt.down:
 
 on bUpdateGauge.down:
   //Update error message
-  tErrorMessage.txt=globals.vaErrMsg.txt
+  if(globals.vaErrMsg.txt!="")
+  {
+    tErrorMessage.pco=62055
+    tErrorMessage.txt=globals.vaErrMsg.txt
+  }else
+  {
+    tErrorMessage.pco=64840
+    tErrorMessage.txt=globals.vaForceShown.txt
+  }
   //Temperature
   tWaterTemp.txt=globals.vaWaterTemp.txt
   tAirTemp.txt=globals.vaAirTemp.txt

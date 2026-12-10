@@ -200,3 +200,39 @@ name = "vaHmiFeatures"
 type = "variable"
 vscope = 1
 val = 3
+
+[[component]]
+name = "vaForceStatus"
+type = "variable"
+vscope = 1
+sta = 1
+txt = ""
+txt_maxl = 31
+
+[[component]]
+name = "vaForceRole"
+type = "variable"
+vscope = 1
+
+[[component]]
+name = "vaForceHold"
+type = "variable"
+vscope = 1
+
+[[component]]
+name = "vaForcePressed"
+type = "variable"
+vscope = 1
+
+[[component]]
+name = "vaForcePoll"
+type = "variable"
+vscope = 1
+
+[[component]]
+name = "vaForceShown"
+type = "variable"
+vscope = 1
+sta = 1
+txt = ""
+txt_maxl = 31

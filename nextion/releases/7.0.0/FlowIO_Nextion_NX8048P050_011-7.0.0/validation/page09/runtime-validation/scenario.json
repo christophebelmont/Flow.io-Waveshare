@@ -1,0 +1,467 @@
+{
+  "model": "NX8048P050_011",
+  "page": "page09",
+  "cases": [
+    {
+      "name": "popup_filtration",
+      "start_page": "page09",
+      "steps": [
+        {
+          "touch": "bFiltr"
+        }
+      ],
+      "expected_page": "page09",
+      "serial": [
+        "SIM SEND: 23 03 60 14",
+        "SIM SEND: 00"
+      ]
+    },
+    {
+      "name": "force_30s",
+      "start_page": "page09",
+      "steps": [
+        {
+          "touch": "bFiltr"
+        },
+        {
+          "touch": "b30s"
+        }
+      ],
+      "expected_page": "page09",
+      "serial": [
+        "SIM SEND: 23 03 60 15",
+        "SIM SEND: 01"
+      ]
+    },
+    {
+      "name": "force_2min",
+      "start_page": "page09",
+      "steps": [
+        {
+          "touch": "bFiltr"
+        },
+        {
+          "touch": "b2m"
+        }
+      ],
+      "expected_page": "page09",
+      "serial": [
+        "SIM SEND: 23 03 60 15",
+        "SIM SEND: 02"
+      ]
+    },
+    {
+      "name": "force_5min",
+      "start_page": "page09",
+      "steps": [
+        {
+          "touch": "bFiltr"
+        },
+        {
+          "touch": "b5m"
+        }
+      ],
+      "expected_page": "page09",
+      "serial": [
+        "SIM SEND: 23 03 60 15",
+        "SIM SEND: 03"
+      ]
+    },
+    {
+      "name": "force_30min",
+      "start_page": "page09",
+      "steps": [
+        {
+          "touch": "bFiltr"
+        },
+        {
+          "touch": "b30m"
+        }
+      ],
+      "expected_page": "page09",
+      "serial": [
+        "SIM SEND: 23 03 60 15",
+        "SIM SEND: 04"
+      ]
+    },
+    {
+      "name": "release",
+      "start_page": "page09",
+      "steps": [
+        {
+          "touch": "bFiltr"
+        },
+        {
+          "touch": "bRelease"
+        }
+      ],
+      "expected_page": "page09",
+      "serial": [
+        "SIM SEND: 23 03 60 15",
+        "SIM SEND: 00"
+      ]
+    },
+    {
+      "name": "filling_5min",
+      "start_page": "page09",
+      "steps": [
+        {
+          "touch": "bFill"
+        },
+        {
+          "touch": "b5m"
+        }
+      ],
+      "expected_page": "page09",
+      "values": {
+        "globals.vaForceRole.val": 4
+      },
+      "serial": [
+        "SIM SEND: 23 03 60 15",
+        "SIM SEND: 23"
+      ]
+    },
+    {
+      "name": "popup_actual_status",
+      "start_page": "page09",
+      "steps": [
+        {
+          "touch": "bFiltr"
+        },
+        {
+          "send": "globals.vaForceStatus.txt=\"Filtr: Force ON 00:28 (ON)\""
+        },
+        {
+          "wait_ms": 1000
+        }
+      ],
+      "expected_page": "page09",
+      "values": {
+        "tStatus.txt": "Filtr: Force ON 00:28 (ON)"
+      }
+    },
+    {
+      "name": "popup_interlock",
+      "start_page": "page09",
+      "steps": [
+        {
+          "touch": "bPh"
+        },
+        {
+          "send": "globals.vaForceStatus.txt=\"pH: Interlock / securite\""
+        },
+        {
+          "wait_ms": 1000
+        }
+      ],
+      "expected_page": "page09",
+      "values": {
+        "tStatus.txt": "pH: Interlock / securite"
+      }
+    },
+    {
+      "name": "back_origin",
+      "start_page": "page09",
+      "steps": [
+        {
+          "send": "globals.vaHomeSkin.val=2"
+        },
+        {
+          "touch": "bBack"
+        }
+      ],
+      "expected_page": "pageHome"
+    },
+    {
+      "name": "back_anim",
+      "start_page": "page09",
+      "steps": [
+        {
+          "send": "globals.vaHomeSkin.val=1"
+        },
+        {
+          "touch": "bBack"
+        }
+      ],
+      "expected_page": "pageHomeAnim"
+    },
+    {
+      "name": "origin_short",
+      "start_page": "pageHome",
+      "steps": [
+        {
+          "send": "click btPump,1"
+        },
+        {
+          "send": "click btPump,0"
+        }
+      ],
+      "expected_page": "pageHome",
+      "serial": [
+        "SIM SEND: 23 03 60 09 01"
+      ]
+    },
+    {
+      "name": "origin_long",
+      "start_page": "pageHome",
+      "steps": [
+        {
+          "send": "click btPump,1"
+        },
+        {
+          "wait_ms": 1200
+        },
+        {
+          "send": "click btPump,0"
+        }
+      ],
+      "expected_page": "page09",
+      "values": {
+        "globals.vaForceRole.val": 0
+      },
+      "serial": [
+        "SIM SEND: 23 02 50 09"
+      ]
+    },
+    {
+      "name": "anim_short",
+      "start_page": "pageHomeAnim",
+      "steps": [
+        {
+          "send": "click animPH,1"
+        },
+        {
+          "send": "click animPH,0"
+        }
+      ],
+      "expected_page": "pageHomeAnim",
+      "serial": [
+        "SIM SEND: 23 03 60 07 01"
+      ]
+    },
+    {
+      "name": "anim_long",
+      "start_page": "pageHomeAnim",
+      "steps": [
+        {
+          "send": "click animValve,1"
+        },
+        {
+          "wait_ms": 1200
+        },
+        {
+          "send": "click animValve,0"
+        }
+      ],
+      "expected_page": "page09",
+      "values": {
+        "globals.vaForceRole.val": 4
+      },
+      "serial": [
+        "SIM SEND: 23 02 50 09"
+      ]
+    },
+    {
+      "name": "origin_water_temperature",
+      "start_page": "pageHome",
+      "steps": [
+        {
+          "send": "globals.vaWaterTemp.txt=\"27.5°C\""
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ],
+      "expected_page": "pageHome",
+      "values": {
+        "tWaterTemp.txt": "27.5°C"
+      }
+    },
+    {
+      "name": "anim_water_temperature",
+      "start_page": "pageHomeAnim",
+      "steps": [
+        {
+          "send": "globals.vaWaterTemp.txt=\"27.5°C\""
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ],
+      "expected_page": "pageHomeAnim",
+      "values": {
+        "tWaterTemp.txt": "27.5°C"
+      }
+    },
+    {
+      "name": "origin_force_countdown",
+      "start_page": "pageHome",
+      "steps": [
+        {
+          "send": "globals.vaErrMsg.txt=\"\""
+        },
+        {
+          "send": "globals.vaForceStatus.txt=\"Forcage 1 - 0:28\""
+        },
+        {
+          "wait_ms": 2000
+        }
+      ],
+      "expected_page": "pageHome",
+      "values": {
+        "tErrorMessage.txt": "Forcage 1 - 0:28"
+      }
+    },
+    {
+      "name": "anim_force_countdown",
+      "start_page": "pageHomeAnim",
+      "steps": [
+        {
+          "send": "globals.vaErrMsg.txt=\"\""
+        },
+        {
+          "send": "globals.vaForceStatus.txt=\"Forcage 2 - 0:28\""
+        },
+        {
+          "wait_ms": 2000
+        }
+      ],
+      "expected_page": "pageHomeAnim",
+      "values": {
+        "tErrorMessage.txt": "Forcage 2 - 0:28"
+      }
+    },
+    {
+      "name": "priority_real_error",
+      "start_page": "pageHomeAnim",
+      "steps": [
+        {
+          "send": "globals.vaErrMsg.txt=\"Erreur PSI\""
+        },
+        {
+          "send": "globals.vaForceStatus.txt=\"Forcage 1 - 0:28\""
+        },
+        {
+          "wait_ms": 2000
+        }
+      ],
+      "expected_page": "pageHomeAnim",
+      "values": {
+        "tErrorMessage.txt": "Erreur PSI"
+      }
+    },
+    {
+      "name": "config_scroll",
+      "start_page": "pageCfgMenu",
+      "steps": [
+        {
+          "send": "nPages.val=3"
+        },
+        {
+          "send": "nPage.val=2"
+        },
+        {
+          "send": "click mDrawScroll,0"
+        }
+      ],
+      "expected_page": "pageCfgMenu",
+      "values": {
+        "nPage.val": 2,
+        "nPages.val": 3
+      }
+    },
+    {
+      "name": "global_vars",
+      "start_page": "globals",
+      "steps": [
+        {
+          "send": "globals.vaForceRole.val=0"
+        },
+        {
+          "send": "globals.vaForceStatus.txt=\"\""
+        }
+      ],
+      "expected_page": "globals",
+      "values": {
+        "vaForceRole.val": 0,
+        "vaForceStatus.txt": ""
+      }
+    },
+    {
+      "name": "anim_missing_initial",
+      "start_page": "pageHomeAnim",
+      "steps": [
+        {
+          "send": "globals.vaWaterTemp.txt=\"__._°C\""
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ],
+      "expected_page": "pageHomeAnim",
+      "values": {
+        "tWaterTemp.txt": ""
+      }
+    },
+    {
+      "name": "anim_missing_after_valid",
+      "start_page": "pageHomeAnim",
+      "steps": [
+        {
+          "send": "globals.vaWaterTemp.txt=\"27.5°C\""
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        },
+        {
+          "send": "globals.vaWaterTemp.txt=\"--.-°C\""
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ],
+      "expected_page": "pageHomeAnim",
+      "values": {
+        "tWaterTemp.txt": ""
+      }
+    },
+    {
+      "name": "anim_recover_valid",
+      "start_page": "pageHomeAnim",
+      "steps": [
+        {
+          "send": "globals.vaWaterTemp.txt=\"__._°C\""
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        },
+        {
+          "send": "globals.vaWaterTemp.txt=\"27.5°C\""
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ],
+      "expected_page": "pageHomeAnim",
+      "values": {
+        "tWaterTemp.txt": "27.5°C"
+      }
+    },
+    {
+      "name": "origin_placeholder_unchanged",
+      "start_page": "pageHome",
+      "steps": [
+        {
+          "send": "globals.vaWaterTemp.txt=\"__._°C\""
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ],
+      "expected_page": "pageHome",
+      "values": {
+        "tWaterTemp.txt": "__._°C"
+      }
+    }
+  ]
+}

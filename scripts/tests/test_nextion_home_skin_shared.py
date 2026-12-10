@@ -3,6 +3,7 @@
 from pathlib import Path
 import subprocess
 import tempfile
+import tomllib
 
 ROOT = Path(__file__).resolve().parents[2]
 local = (ROOT / "src/Modules/HMIModule/Drivers/NextionDriver.cpp").read_text() + (ROOT / "shared/hmi/NextionDriverUart.inc").read_text()
@@ -23,6 +24,16 @@ for driver, header in ((local, local_h), (remote, remote_h)):
     for duplicate in ("dualHomeAvailable_", "nativeHomeNavigation_",
                       "preferredHomeAnim_", "activeHomeAnim_"):
         assert duplicate not in header and duplicate not in driver
+# Lock the actual native page IDs and load-frame ordering used by both drivers.
+source = ROOT / "nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source"
+with (source / "app.toml").open("rb") as stream:
+    pages = tomllib.load(stream)["pages"]
+assert pages[1] == "pageHome" and pages[10] == "pageHomeAnim"
+origin = (source / "pages/pageHome.nx").read_text().split("on pageHome.loadend:", 1)[0]
+anim = (source / "pages/pageHomeAnim.nx").read_text().split("on pageHomeAnim.loadend:", 1)[0]
+assert origin.index("printh 23 02 50 00") < origin.index("printh 23 03 60 03 00")
+assert "printh 23 03 60 12 01" not in origin
+assert anim.index("printh 23 02 50 00") < anim.index("printh 23 03 60 12 01") < anim.index("printh 23 03 60 03 00")
 controller = (ROOT / "src/Modules/HMIModule/HMIModule.cpp").read_text()
 client = (ROOT / "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp").read_text()
 assert "if (stateOnly) pending &= kHomePublishStateBits;" in controller
@@ -120,6 +131,36 @@ int main() {
     nav.reportActive(true);
     assert(nav.needsSwitch());
     assert(nav.logicalPage(10, 0) == 0);
+    assert(nav.logicalPage(1, 0) == 0);
+
+    // Flow.io keeps the configured Anim selection while only the panel
+    // sleeps/reboots into its default Origin. A shared logical PAGE by
+    // itself cannot identify the skin until the HMI has announced HomeSync.
+    nav.setPreferred(true);
+    assert(nav.requestHome(write, send));
+    nav.beginHomeLoad();
+    assert(!nav.needsSwitch()); // no premature redirect during load
+    nav.confirmHomeLoad(); // Origin has no Anim capability frame
+    assert(nav.needsSwitch());
+    assert(nav.requestHome(write, send) && written == 1 &&
+           strcmp(sent, AnimPageCommand) == 0);
+    nav.beginHomeLoad();
+    nav.reportActive(true); // actual Anim capability before HomeSync
+    nav.confirmHomeLoad();
+    assert(!nav.needsSwitch()); // no loop
+    // If custom frames are lost, physical sendme is authoritative.
+    assert(nav.reportNativePage(NativeOriginPage));
+    assert(nav.needsSwitch());
+    assert(nav.reportNativePage(NativeAnimPage));
+    assert(!nav.needsSwitch());
+    assert(!nav.reportNativePage(2U)); // menu must not change skin
+    assert(!nav.needsSwitch());
+    nav.setPreferred(false);
+    assert(nav.needsSwitch());
+    assert(nav.requestHome(write, send) && written == 0);
+    nav.beginHomeLoad();
+    nav.confirmHomeLoad();
+    assert(!nav.needsSwitch()); // preference Origin also works
 
     nav.reset();
     native = false;

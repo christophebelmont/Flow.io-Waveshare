@@ -183,6 +183,63 @@ int main() {
  module.slots_[3].driverConfig.outputs[0]=module.slots_[4].driverConfig.outputs[0];
  assert(!module.overrideSupported_(3)&&!module.overrideSupported_(4));
  assert(!call(R"({"slot":3,"duration_s":300})",Cmd::Off));
+ // Independent multi-speed outputs and Modbus endpoints use their guided speed.
+ PoolDeviceModule variable; variable.restoreOverrides_();
+ auto vcall = [&](const char* json, Cmd action) { return variable.svcOverrideCommandImpl_({nullptr,nullptr,json,42},reply,sizeof(reply),action); };
+ auto& discrete=variable.slots_[3];
+ discrete.driverConfig.capabilities.kind=PoolControlKind::Discrete;
+ discrete.driverConfig.capabilities.stepCount=2;
+ discrete.driverConfig.capabilities.steps[0]=50; discrete.driverConfig.capabilities.steps[1]=100;
+ discrete.driverConfig.outputs[1]=50;
+ discrete.desired.setpoint=50;
+ assert(variable.overrideSupported_(3));
+ assert(vcall(R"({"slot":3,"duration_s":30})",Cmd::On));
+ assert(discrete.actualOn && discrete.desired.setpoint==50 && !discrete.desiredOn);
+ discrete.driverConfig.outputs[1]=51; // physical mapping changed: revoke, not rearm.
+ variable.tickDevices_(nowMs,false);
+ assert(!discrete.actualOn&&!discrete.overrideTimer.active());
+ auto& analog=variable.slots_[5];
+ analog.driverConfig.capabilities.kind=PoolControlKind::Analog; analog.desired.setpoint=70;
+ assert(vcall(R"({"slot":5,"duration_s":30})",Cmd::On));
+ assert(analog.actualOn && analog.desired.setpoint==70);
+ assert(vcall(R"({"slot":5})",Cmd::Release)); assert(!analog.actualOn);
+ auto& serial=variable.slots_[6];
+ serial.driverConfig.capabilities.kind=PoolControlKind::Rs485;
+ serial.driverConfig.serial.hasFeedback=true;
+ serial.driverConfig.serial.address=8;
+ serial.desired.setpoint=65;
+ serial.feedback.observedValid=false;
+ assert(!vcall(R"({"slot":6,"duration_s":30})",Cmd::On));
+ serial.feedback.observedValid=true;
+ assert(vcall(R"({"slot":6,"duration_s":30})",Cmd::On));
+ assert(serial.actualOn && serial.desired.setpoint==65 && !serial.desiredOn);
+ // A reboot cannot turn on a serial device before its first valid observation.
+ PoolDeviceModule reloaded; reloaded.storage.records=variable.storage.records;
+ reloaded.slots_[6].driverConfig=serial.driverConfig;
+ reloaded.slots_[6].feedback.observedValid=false;
+ reloaded.restoreOverrides_(); reloaded.tickDevices_(nowMs,false);
+ assert(reloaded.slots_[6].overrideTimer.active() && !reloaded.slots_[6].actualOn);
+ reloaded.slots_[6].feedback.observedValid=true;
+ reloaded.tickDevices_(nowMs,false); assert(reloaded.slots_[6].actualOn);
+ serial.revision=1; serial.feedback.phase=PoolCommandPhase::Applied; serial.feedback.appliedRevision=1;
+ serial.feedback.hasObservation=true; serial.feedback.observedAtMs=1; serial.feedback.observed.running=true;
+ serial.effective.running=true;
+ variable.adoptSerialFeedback_(6,nowMs);
+ assert(!serial.desired.running && !serial.desiredOn); // Never adopt forced ON into guided state.
+ nowMs+=31000; utc+=31; variable.tickDevices_(nowMs,false);
+ assert(!serial.actualOn && !serial.overrideTimer.active() && serial.desired.setpoint==65);
+ serial.feedback.communicationLost=true;
+ assert(!vcall(R"({"slot":6,"duration_s":30})",Cmd::On));
+ serial.feedback.communicationLost=false;
+ assert(vcall(R"({"slot":6,"duration_s":30})",Cmd::On));
+ serial.feedback.communicationLost=true;
+ variable.tickDevices_(nowMs,false);
+ assert(!serial.actualOn && !serial.overrideTimer.active());
+ serial.feedback.communicationLost=false;
+ variable.slots_[7].driverConfig.capabilities.kind=PoolControlKind::Rs485;
+ variable.slots_[7].driverConfig.serial.address=8;
+ assert(!variable.overrideSupported_(6) && !variable.overrideSupported_(7));
+ nowMs=6000; utc=1006;
  // Upgrade migration is durable and idempotent; a tombstone prevents resurrection.
  ConfigStore legacyStore;
  TimedActuatorOverride legacy;
