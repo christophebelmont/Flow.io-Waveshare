@@ -5,6 +5,8 @@
 
 #include "Modules/HMIModule/HMIModule.h"
 #include "../../../shared/hmi/NextionPagePolicy.h"
+#include "../../../shared/hmi/HmiForceProtocol.h"
+#include "Core/Services/IPoolDevice.h"
 
 #include "App/BuildFlags.h"
 #include "Board/BoardSpec.h"
@@ -620,6 +622,8 @@ void HMIModule::selectBootTransport_()
     nextionVersion_[0] = '\0';
     homePageVisible_ = false;
     observedDisplayPage_ = 0xFFU;
+    forceSelectedRole_ = forceSelectedSlot_ = 0xFFU;
+    forceReply_[0] = 0;
     menuPageVisible_ = false;
     menuSessionActive_ = false;
     configMenuActive_ = false;
@@ -968,6 +972,8 @@ void HMIModule::init(ConfigStore& cfg, ServiceRegistry& services)
     displayDisabledByVersion_ = false;
     homePageVisible_ = false;
     observedDisplayPage_ = 0xFFU;
+    forceSelectedRole_ = forceSelectedSlot_ = 0xFFU;
+    forceReply_[0] = 0;
     menuSessionActive_ = false;
     menuPageVisible_ = false;
     alarmPageActive_ = false;
@@ -2371,6 +2377,10 @@ void HMIModule::handleDriverEvent_(const HmiEvent& e)
 {
     if (e.type == HmiEventType::Home || e.type == HmiEventType::Page ||
         e.type == HmiEventType::ConfigEnter || e.type == HmiEventType::ConfigExit) {
+        if (observedDisplayPage_ != e.pageId) {
+            forceSelectedRole_ = forceSelectedSlot_ = 0xFFU;
+            forceReply_[0] = 0;
+        }
         observedDisplayPage_ = e.pageId;
     }
     if (e.type == HmiEventType::DisplaySleep ||
@@ -2403,6 +2413,16 @@ void HMIModule::handleDriverEvent_(const HmiEvent& e)
                                   e.type == HmiEventType::RowEdit;
 
     if (e.type == HmiEventType::Command) {
+        // Status requests are opt-in and read-only; older TFTs never receive
+        // the new text field. The popup must be active before executing a lease.
+        if (e.command == HmiCommandId::HomeForceStatus) {
+            publishForceStatus_(e.value);
+            return;
+        }
+        if (e.command == HmiCommandId::HomeForceRequest) {
+            (void)executeForceRequest_(e.value);
+            return;
+        }
         if (e.command == HmiCommandId::HomeAnimCapabilities) {
             // Anim Home announces opt-in after PAGE=HOME. Origin does not.
             animTelemetryEnabled_ = (e.value == 1U);
@@ -2785,6 +2805,110 @@ bool HMIModule::resolveTreatmentDevice_(uint8_t& slot, bool& electrolysis) const
     return slot != UINT8_MAX;
 }
 
+uint8_t HMIModule::resolveForceDevice_(uint8_t role) const
+{
+    const auto* svc = services_ ? services_->get<PoolConfigurationService>(ServiceId::PoolConfiguration) : nullptr;
+    PoolDeviceAssignments a{};
+    if (!svc || !svc->getDeviceAssignments || !svc->getDeviceAssignments(svc->ctx, &a)) return UINT8_MAX;
+    switch (role) {
+        case HmiForceProtocol::Filtration: return a.filtration;
+        case HmiForceProtocol::Ph: return a.phPump;
+        case HmiForceProtocol::Treatment: {
+            uint8_t slot = UINT8_MAX; bool electrolysis = false;
+            return resolveTreatmentDevice_(slot, electrolysis) ? slot : UINT8_MAX;
+        }
+        case HmiForceProtocol::Robot: return a.robot;
+        case HmiForceProtocol::Filling: return a.filling;
+        case HmiForceProtocol::Heater: return a.heater;
+        default: return UINT8_MAX;
+    }
+}
+
+void HMIModule::publishForceStatus_(uint8_t role)
+{
+    if (!driver_ || !driverReady_) return;
+    const auto* pool = services_ ? services_->get<PoolDeviceService>(ServiceId::PoolDevice) : nullptr;
+    char text[32]{}; // Existing UDP HomeText payload capacity.
+    if (role == HmiForceProtocol::Summary) {
+        if (!homePageVisible_) return;
+        uint32_t remaining = UINT32_MAX;
+        unsigned count = 0;
+        uint16_t seen = 0;
+        for (uint8_t r = 0; pool && pool->meta && r < HmiForceProtocol::Count; ++r) {
+            const uint8_t slot = resolveForceDevice_(r);
+            if (slot >= POOL_DEVICE_MAX || (seen & (uint16_t(1) << slot))) continue;
+            seen |= uint16_t(1) << slot;
+            PoolDeviceSvcMeta meta{};
+            if (pool->meta(pool->ctx, slot, &meta) != POOLDEV_SVC_OK) continue;
+            if (meta.control.mode == ActuatorControlMode::Forced) {
+                ++count;
+                if (meta.control.remainingSec < remaining) remaining = meta.control.remainingSec;
+            }
+        }
+        if (count) snprintf(text, sizeof(text), "Forcage %u - %lu:%02lu", count,
+            (unsigned long)(remaining / 60U), (unsigned long)(remaining % 60U));
+    } else {
+        if (observedDisplayPage_ != HmiForceProtocol::Page || role >= HmiForceProtocol::Count) return;
+        const uint8_t slot = resolveForceDevice_(role);
+        if (forceSelectedRole_ != role) {
+            forceSelectedRole_ = role;
+            forceSelectedSlot_ = slot;
+            forceReply_[0] = 0;
+        }
+        PoolDeviceSvcMeta meta{};
+        if (slot != forceSelectedSlot_) snprintf(text, sizeof(text), "Config modifiee : reouvrir");
+        else if (forceReply_[0] && uint32_t(millis() - forceReplyAtMs_) < 4000U)
+            snprintf(text, sizeof(text), "%s", forceReply_);
+        else if (slot >= POOL_DEVICE_MAX || !pool || !pool->meta || pool->meta(pool->ctx, slot, &meta) != POOLDEV_SVC_OK)
+            snprintf(text, sizeof(text), "Equipement non configure");
+        else if (meta.control.mode == ActuatorControlMode::Forced) {
+            const uint32_t seconds = meta.control.remainingSec;
+            uint8_t actual = 0;
+            const bool observed = pool->readActualOn && pool->readActualOn(pool->ctx, slot, &actual, nullptr) == POOLDEV_SVC_OK;
+            snprintf(text, sizeof(text), "Force %s %lu:%02lu (%s)", meta.control.value ? "ON" : "OFF",
+                (unsigned long)(seconds / 60U), (unsigned long)(seconds % 60U), observed ? (actual ? "ON" : "OFF") : "?");
+        } else if (meta.control.mode != ActuatorControlMode::Guided) snprintf(text, sizeof(text), "Forcage en attente / erreur");
+        else if (!meta.control.supported) snprintf(text, sizeof(text), "Forcage non compatible");
+        else if (!meta.control.available) snprintf(text, sizeof(text), "Forcage indisponible");
+        else if (meta.blockReason) snprintf(text, sizeof(text), "Interlock / securite actif");
+        else snprintf(text, sizeof(text), "Pilotage normal");
+    }
+    if (role < HmiForceProtocol::Count) {
+        // Identify the response even if UDP delivers a previous selection late.
+        static constexpr const char* labels[] = {"Filtr", "pH", "Trait", "Robot", "Rempl", "PAC"};
+        char labelled[32]{};
+        snprintf(labelled, sizeof(labelled), "%s: %.23s", labels[role], text);
+        (void)driver_->publishHomeText(HmiHomeTextField::ForceStatus, labelled);
+    } else (void)driver_->publishHomeText(HmiHomeTextField::ForceStatus, text);
+}
+
+bool HMIModule::executeForceRequest_(uint8_t packed)
+{
+    uint8_t role = UINT8_MAX;
+    uint32_t duration = 0;
+    if (observedDisplayPage_ != HmiForceProtocol::Page || !HmiForceProtocol::decode(packed, role, duration) ||
+        role != forceSelectedRole_) return false;
+    const uint8_t slot = resolveForceDevice_(role);
+    if (slot >= POOL_DEVICE_MAX || slot != forceSelectedSlot_ || !cmdSvc_ || !cmdSvc_->execute) return false;
+    char args[64]{};
+    char reply[192]{};
+    const char* command = duration ? "pooldevice.override_on" : "pooldevice.release";
+    if (duration) snprintf(args, sizeof(args), "{\"slot\":%u,\"duration_s\":%lu}", unsigned(slot), (unsigned long)duration);
+    else snprintf(args, sizeof(args), "{\"slot\":%u}", unsigned(slot));
+    const bool ok = cmdSvc_->execute(cmdSvc_->ctx, command, args, nullptr, systemActor(), reply, sizeof(reply));
+    if (!ok) {
+        char code[40]{};
+        if (extractJsonStringField_(reply, "code", code, sizeof(code)))
+            snprintf(forceReply_, sizeof(forceReply_), "Refus : %.22s", code);
+        else snprintf(forceReply_, sizeof(forceReply_), "Forcage refuse");
+        forceReplyAtMs_ = millis();
+    } else forceReply_[0] = 0;
+    LOGI("HMI override slot=%u duration=%lu ok=%u", unsigned(slot), (unsigned long)duration, unsigned(ok));
+    publishForceStatus_(role);
+    queueHomePublish_(kHomePublishAll);
+    return ok;
+}
+
 bool HMIModule::executeHmiCommand_(HmiCommandId command, uint8_t value)
 {
     bool current = false;
@@ -2876,6 +3000,8 @@ bool HMIModule::executeHmiCommand_(HmiCommandId command, uint8_t value)
             return executeCommandBool_("poollogic.fill_pump.write", !current);
 
         case HmiCommandId::HomeAnimCapabilities:
+        case HmiCommandId::HomeForceStatus:
+        case HmiCommandId::HomeForceRequest:
             return true;
 
         case HmiCommandId::HomeHeaterToggle:

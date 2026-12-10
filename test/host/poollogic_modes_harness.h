@@ -13,7 +13,7 @@
 #include "Core/Services/IPoolDevice.h"
 #include "Modules/PoolDeviceModule/PoolDeviceModuleDataModel.h"
 #include "Core/Services/IActivityLog.h"
-#include "Core/AlarmIds.h"
+#include "Core/Services/IAlarm.h"
 #include "Domain/Pool/PoolDefaults.h"
 #include "Domain/Pool/PoolIds.h"
 #include "Core/Control/TimedActuatorOverride.h"
@@ -90,10 +90,11 @@ public:
     bool failRelease = false, failTarget = false;
     unsigned releases = 0, targetWrites = 0;
     bool window = false, pressureAlarm = false, tankAlarm = false;
-    bool analogValid = true, digitalValid = true, clockSynced = true;
+    bool analogValid = true, digitalValid = true, clockSynced = true, actualValid = true;
     float ph = 8, orp = 400, water = 25, air = 10, psi = 1;
     bool levelLow = false;
     ActuatorOverridePolicy policies[POOL_DEVICE_MAX]{};
+    PoolDeviceFeedback filtrationFeedback{};
     PoolDeviceService service{};
     const PoolDeviceService* poolSvc_ = &service;
     struct Alarms { void* ctx; bool (*isActive)(void*, AlarmId); } alarms;
@@ -110,6 +111,10 @@ public:
         scheduler{this, [](void* ctx, uint8_t) { return static_cast<PoolLogicModule*>(ctx)->window; }} {
         for (auto& value : present) value = true;
         service.ctx = this;
+        service.readState = [](void* ctx, uint8_t, PoolDeviceFeedback* out) {
+            *out = static_cast<PoolLogicModule*>(ctx)->filtrationFeedback;
+            return POOLDEV_SVC_OK;
+        };
         service.meta = [](void* ctx, uint8_t slot, PoolDeviceSvcMeta* meta) {
             auto& s = *static_cast<PoolLogicModule*>(ctx);
             if (!s.present[slot]) return POOLDEV_SVC_ERR_UNKNOWN_SLOT;
@@ -145,7 +150,7 @@ public:
         return true;
     }
     void resetOverridePolicies_() { for (auto& p : policies) p.ready = false; }
-    bool readDeviceActualOn_(uint8_t slot, bool& on) const { on = actual[slot]; return present[slot]; }
+    bool readDeviceActualOn_(uint8_t slot, bool& on) const { on = actual[slot]; return present[slot] && actualValid; }
     bool guidedDeviceOn_(uint8_t slot, bool) const { return guided[slot]; }
     bool currentFiltrationWindowActive_(uint8_t, uint8_t, bool& active) const { active = window; return clockSynced; }
     bool loadAnalogSensor_(IoId id, float& value, uint32_t* ts = nullptr) const {
@@ -175,6 +180,8 @@ public:
     float computeO2WeeklyDoseMl_(bool, float) const { return 1000; }
     bool stepO2Protocol_(bool, uint32_t, bool, float, bool, bool, uint32_t, bool&, bool&);
     void syncModeStateTraces_(uint32_t) {}
+    bool psiLowMonitoringActive_(uint32_t) const;
+    static AlarmCondState condPsiLowStatic_(void*, uint32_t);
     void syncDeviceState_(uint8_t, DeviceFsm&, uint32_t, bool&, bool&);
     void resetTemporalPidState_(TemporalPidState&, uint32_t);
     bool stepTemporalPid_(TemporalPidState&,float,float,float,float,float,int32_t,bool,uint32_t,bool&,uint32_t&);

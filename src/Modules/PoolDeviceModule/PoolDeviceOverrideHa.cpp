@@ -12,7 +12,9 @@ void PoolDeviceModule::registerOverrideHa_()
     for (uint8_t i = 0; i < POOL_DEVICE_MAX; ++i) {
         if (!slots_[i].def.enabled || !overrideSupported_(i)) continue;
         auto& slot = slots_[i];
-        snprintf(slot.overrideOption, sizeof(slot.overrideOption), "%s — %s", slot.id, slot.def.label);
+        char option[sizeof(slot.overrideOption)]{};
+        snprintf(option, sizeof(option), "%s — %s", slot.id, slot.def.label);
+        memcpy(slot.overrideOption, option, sizeof(option));
         array.add(slot.overrideOption);
         if (overrideSelection_ == 0xFF) overrideSelection_ = i;
     }

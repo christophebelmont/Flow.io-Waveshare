@@ -8,7 +8,11 @@
     "hmi/nextion/token": {
       "type": "CharArray",
       "label_t": "cfgdocs.hmi.nextion.token.label",
-      "help_t": "cfgdocs.hmi.nextion.token.help"
+      "help_t": "cfgdocs.hmi.nextion.token.help",
+      "visible_when": {
+        "field": "transport",
+        "equals": "remote"
+      }
     }
   }
 }

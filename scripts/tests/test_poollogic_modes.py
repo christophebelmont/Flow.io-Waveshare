@@ -36,7 +36,8 @@ class PoolLogicModesTests(unittest.TestCase):
         source = source.replace('// CONTROL_CONSTANTS', constants + '\nconstexpr uint16_t o2WeekKeyFromDayKey_(uint16_t day) { return day / 7U; }')
         signatures = ['void PoolLogicModule::runControlLoop_', 'void PoolLogicModule::syncDeviceState_',
                       'void PoolLogicModule::resetTemporalPidState_', 'bool PoolLogicModule::stepTemporalPid_',
-                      'bool PoolLogicModule::stepO2Protocol_']
+                      'bool PoolLogicModule::stepO2Protocol_', 'bool PoolLogicModule::psiLowMonitoringActive_',
+                      'AlarmCondState PoolLogicModule::condPsiLowStatic_']
         production = '\n'.join(function(control, signature) for signature in signatures)
         production += '\n' + '\n'.join(function(modes, signature) for signature in [
             'bool PoolLogicModule::validateModes_', 'bool PoolLogicModule::migrateModes_',

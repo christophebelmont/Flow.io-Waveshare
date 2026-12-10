@@ -343,7 +343,81 @@ void checkNativeMotionWake(bool earlyWakeReport, bool fromHome) {
     assert(f.driver.pollEvent(event) && event.type == HmiEventType::DisplayWake);
     assert(f.sent("page pageHome"));
 }
+// The combined 800x480 TFT starts in Origin after power loss; PAGE=0 is
+// the same logical frame for both Home skins. Replay actual HMI load order.
+void checkDualHomeRecovery(const char* model) {
+    Fixture f(model, "7.0.0", true, true);
+    constexpr uint32_t anim = 1UL << HMI_HOME_STATE_ANIM_SKIN;
+    HmiEvent event{};
+    auto loadHome = [&](bool animated) {
+        f.serial.received.insert(f.serial.received.end(), {'#',2,0x50,0});
+        if (animated) f.serial.received.insert(f.serial.received.end(), {'#',3,0x60,18,1});
+        f.serial.received.insert(f.serial.received.end(), {'#',3,0x60,3,0});
+        bool sync = false;
+        while (f.driver.pollEvent(event)) {
+            if (event.type == HmiEventType::Command && event.command == HmiCommandId::HomeSyncRequest)
+                sync = true;
+        }
+        assert(sync && f.driver.isHomePage());
+    };
+    auto nativePage = [&](uint8_t physical) {
+        f.serial.received.insert(f.serial.received.end(), {0x66,physical,0xFF,0xFF,0xFF});
+        bool homeRefresh = false;
+        while (f.driver.pollEvent(event))
+            homeRefresh |= event.type == HmiEventType::Home;
+        return homeRefresh;
+    };
+    auto publish = [&](uint32_t bits, const char* expectedPage) {
+        f.serial.transmitted.clear();
+        assert(f.driver.publishHomeStateBits(bits));
+        assert(f.sent("page pageHomeAnim") == (expectedPage && std::string(expectedPage) == "anim"));
+        if (!expectedPage) assert(!f.sent("page pageHome"));
+        else if (std::string(expectedPage) == "origin")
+            assert(f.sent("page pageHome") && !f.sent("page pageHomeAnim"));
+    };
+
+    loadHome(false);
+    publish(anim, "anim");
+    loadHome(true);
+    publish(anim, nullptr); // no duplicate load
+
+    // Screen-only restart, while the ESP32 remains online (even after
+    // a previous sleep notification, with no matching wake notification).
+    f.serial.received.insert(f.serial.received.end(), {0x86,0xFF,0xFF,0xFF});
+    assert(f.driver.pollEvent(event) && f.driver.isSleeping());
+    loadHome(false);
+    assert(!f.driver.isSleeping());
+    publish(anim, "anim");
+    loadHome(true);
+    publish(anim, nullptr);
+
+    // Touch wake with missing Home load frames: sendme observes Origin.
+    f.serial.received.insert(f.serial.received.end(), {0x86,0xFF,0xFF,0xFF});
+    assert(f.driver.pollEvent(event) && f.driver.isSleeping());
+    f.serial.transmitted.clear();
+    f.serial.received.insert(f.serial.received.end(), {0x87,0xFF,0xFF,0xFF});
+    assert(f.driver.pollEvent(event) && !f.driver.isSleeping());
+    assert(f.sent("sendme") && !f.sent("page pageHome"));
+    assert(nativePage(1U)); // logical Home unchanged; request state anyway
+    publish(anim, "anim");
+    loadHome(true);
+    assert(!nativePage(10U)); // no extra Home event when the skin matches
+    publish(anim, nullptr);
+
+    // The chosen Origin skin stays Origin; menu wake never opens Home.
+    publish(0U, "origin");
+    loadHome(false);
+    publish(0U, nullptr);
+    f.page(10U);
+    f.serial.received.insert(f.serial.received.end(), {0x86,0xFF,0xFF,0xFF,0x87,0xFF,0xFF,0xFF});
+    while (f.driver.pollEvent(event)) {}
+    nativePage(2U);
+    publish(anim, nullptr);
+    assert(f.driver.isConfigPage());
+}
 int main() {
+    checkDualHomeRecovery("NX8048P050_011");
+    checkDualHomeRecovery("NX8048P070_011");
     checkSmallDisplayNativePageReports();
     checkNativeMotionWake(true, true);
     checkNativeMotionWake(false, true);

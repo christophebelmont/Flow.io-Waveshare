@@ -16528,10 +16528,13 @@
       if (!condition || typeof condition !== 'object') return true;
       // Backward compatible equality and "not equal" for modes such as
       // Modbus TCP -> Aucun where additional RS485 fields must disappear.
+      const matches = (expected) => typeof expected === 'string'
+        ? String(value) === expected
+        : Number(value) === Number(expected);
       if (Object.prototype.hasOwnProperty.call(condition, 'not_equals')) {
-        return Number(value) !== Number(condition.not_equals);
+        return !matches(condition.not_equals);
       }
-      return Number(value) === Number(condition.equals);
+      return matches(condition.equals);
     }
 
     function configIsBindingPortField(doc) {

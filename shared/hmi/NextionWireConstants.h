@@ -41,3 +41,5 @@ static constexpr uint8_t HOME_ACTION_DISPLAY_WIFI_FACTORY_RESET = 16;
 static constexpr uint8_t HOME_ACTION_HEATER_TOGGLE = 17;
 static constexpr uint8_t HOME_ACTION_ANIM_CAPABILITIES = 18;
 static constexpr uint8_t HOME_ACTION_FILLING_TOGGLE = 19;
+static constexpr uint8_t HOME_ACTION_FORCE_STATUS = 20;
+static constexpr uint8_t HOME_ACTION_FORCE_REQUEST = 21;

@@ -19,13 +19,21 @@
       "type": "UInt16",
       "label_t": "cfgdocs.hmi.nextion.sleep_timeout.label",
       "help_t": "cfgdocs.hmi.nextion.sleep_timeout.help",
-      "unit": "s"
+      "unit": "s",
+      "visible_when": {
+        "field": "transport",
+        "not_equals": "none"
+      }
     },
     "hmi/nextion/motion_io_id": {
       "type": "UInt16",
       "label_t": "cfgdocs.hmi.nextion.motion_io_id.label",
       "help_t": "cfgdocs.hmi.nextion.motion_io_id.help",
-      "enum_set": "flowio_logical_input_digital"
+      "enum_set": "flowio_logical_input_digital",
+      "visible_when": {
+        "field": "transport",
+        "equals": "local"
+      }
     },
     "hmi/venice/enabled": {
       "type": "Bool",
@@ -47,7 +55,11 @@
       "type": "CharArray",
       "label_t": "cfgdocs.hmi.nextion.home_skin.label",
       "help_t": "cfgdocs.hmi.nextion.home_skin.help",
-      "enum_set": "nextion_home_skin"
+      "enum_set": "nextion_home_skin",
+      "visible_when": {
+        "field": "transport",
+        "not_equals": "none"
+      }
     }
   },
   "meta": {

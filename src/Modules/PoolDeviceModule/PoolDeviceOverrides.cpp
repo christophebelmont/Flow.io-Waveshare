@@ -14,13 +14,27 @@ bool PoolDeviceModule::overrideSupported_(uint8_t slot) const
 {
     if (slot >= POOL_DEVICE_MAX || !slots_[slot].used) return false;
     const auto& config = slots_[slot].driverConfig;
-    if (config.capabilities.kind != PoolControlKind::Relay || config.outputs[0] == IO_ID_INVALID) return false;
-    // One owner per output, including outputs used by a multi-speed driver.
+    const auto kind = config.capabilities.kind;
+    const bool serial = kind == PoolControlKind::Rs485;
+    const uint8_t count = kind == PoolControlKind::Discrete ? config.capabilities.stepCount : 1;
+    if (!serial && (!count || count > POOL_MAX_SPEED_STEPS)) return false;
+    for (uint8_t output = 0; !serial && output < count; ++output)
+        if (config.outputs[output] == IO_ID_INVALID) return false;
+    // A lease must have exclusive ownership of every addressed output, or of
+    // the Modbus endpoint. It never writes directly to the hardware.
     for (uint8_t other = 0; other < POOL_DEVICE_MAX; ++other) {
         if (other == slot || !slots_[other].used) continue;
         const auto& binding = slots_[other].driverConfig;
-        for (uint8_t output = 0; output < POOL_MAX_SPEED_STEPS; ++output)
-            if (binding.outputs[output] == config.outputs[0]) return false;
+        if (serial) {
+            if (binding.capabilities.kind == PoolControlKind::Rs485 &&
+                binding.serial.line.busId == config.serial.line.busId &&
+                binding.serial.address == config.serial.address) return false;
+            continue;
+        }
+        if (binding.capabilities.kind == PoolControlKind::Rs485) continue;
+        for (uint8_t output = 0; output < count; ++output)
+            for (uint8_t j = 0; j < POOL_MAX_SPEED_STEPS; ++j)
+                if (binding.outputs[j] == config.outputs[output]) return false;
     }
     return true;
 }
@@ -40,10 +54,55 @@ bool PoolDeviceModule::overrideDependenciesSatisfied_(uint8_t slot) const
 
 uint32_t PoolDeviceModule::overrideBinding_(uint8_t slot) const
 {
-    const auto endpoint = slots_[slot].driverConfig.outputs[0];
-    IoEndpointMeta output{};
-    if (ioSvc_ && ioSvc_->meta) ioSvc_->meta(ioSvc_->ctx, endpoint, &output);
-    return uint32_t(endpoint) | (uint32_t(output.bindingPort) << 16);
+    const auto& config = slots_[slot].driverConfig;
+    const auto& caps = config.capabilities;
+    // Preserve the deployed relay lease format. Non-relay bindings include
+    // every output/port or the serial command mapping and use a distinct tag.
+    if (caps.kind == PoolControlKind::Relay) {
+        IoEndpointMeta output{};
+        if (ioSvc_ && ioSvc_->meta) ioSvc_->meta(ioSvc_->ctx, config.outputs[0], &output);
+        return uint32_t(config.outputs[0]) | (uint32_t(output.bindingPort) << 16);
+    }
+    uint32_t hash = 2166136261U;
+    auto mix = [&](uint32_t word) {
+        for (unsigned byte = 0; byte < 4; ++byte) {
+            hash = (hash ^ (word & 0xFFU)) * 16777619U;
+            word >>= 8;
+        }
+    };
+    auto mixFloat = [&](float value) { uint32_t bits = 0; memcpy(&bits, &value, sizeof(bits)); mix(bits); };
+    mix(uint8_t(caps.kind)); mix(uint8_t(caps.unit));
+    mixFloat(caps.minimum); mixFloat(caps.maximum); mixFloat(caps.startup);
+    if (caps.kind == PoolControlKind::Rs485) {
+        const auto& serial = config.serial;
+        mix(serial.line.busId); mix(serial.line.baud); mix(serial.line.parity); mix(serial.line.stopBits);
+        mix(uint8_t(serial.model)); mix(uint8_t(serial.protocol)); mix(serial.address);
+        auto reg = [&](const PoolRegisterOperation& r) {
+            mix(r.address); mix(r.function); mix(uint8_t(r.operation)); mix(uint8_t(r.responseLayout));
+        };
+        reg(serial.run); reg(serial.setpoint); reg(serial.status); reg(serial.feedback);
+        mix(uint8_t(serial.control)); mix(serial.hasFeedback); mix(uint8_t(serial.runningSource));
+        mix(uint8_t(serial.feedbackType)); mix(serial.runValue); mix(serial.stopValue); mix(serial.runningMask);
+        mixFloat(serial.runningThreshold); mixFloat(serial.rawPerUnit); mixFloat(serial.rawOffset);
+        mix(serial.rawStep); mix(uint8_t(serial.rawRounding));
+        mixFloat(serial.feedbackUnitsPerRaw); mixFloat(serial.feedbackOffset);
+        mix(serial.modes.count);
+        for (uint8_t i = 0; i < serial.modes.count && i < POOL_MAX_RUN_MODES; ++i) mix(serial.modes.options[i].value);
+    } else {
+        const uint8_t count = caps.kind == PoolControlKind::Discrete ? caps.stepCount : 1;
+        if (!count || count > POOL_MAX_SPEED_STEPS) return 0;
+        mix(count);
+        for (uint8_t i = 0; i < count; ++i) {
+            IoEndpointMeta output{};
+            if (!ioSvc_ || !ioSvc_->meta || ioSvc_->meta(ioSvc_->ctx, config.outputs[i], &output) != IO_OK) return 0;
+            mix(config.outputs[i]); mix(output.bindingPort);
+            if (caps.kind == PoolControlKind::Discrete) mixFloat(caps.steps[i]);
+        }
+        if (caps.kind == PoolControlKind::Analog) {
+            mixFloat(config.analogOff); mixFloat(config.analogGain); mixFloat(config.analogOffset);
+        }
+    }
+    return hash | 0x80000000U;
 }
 
 uint64_t PoolDeviceModule::overrideUtc_() const
@@ -150,8 +209,11 @@ bool PoolDeviceModule::resolveOverride_(uint8_t slot, bool safe, uint64_t now, b
     auto& timer = s.overrideTimer;
     const auto previous = s.control;
     const bool supported = overrideSupported_(slot);
-    if (timer.active() && (!supported || timer.slot() != slot || timer.binding() != overrideBinding_(slot)))
-        timer.cancel(ActuatorOverrideReason::Configuration);
+    if (timer.active()) {
+        const uint32_t binding = supported ? overrideBinding_(slot) : 0U;
+        if (!binding || timer.slot() != slot || timer.binding() != binding)
+            timer.cancel(ActuatorOverrideReason::Configuration);
+    }
     timer.tick(overrideUtc_(), now);
     const auto state = timer.state(now);
     const bool dependenciesReady = overrideDependenciesSatisfied_(slot);
@@ -178,12 +240,20 @@ bool PoolDeviceModule::resolveOverride_(uint8_t slot, bool safe, uint64_t now, b
         s.overridePublishMs = now;
         if (dataStore_) dataStore_->notifyChanged(DataKeys::PoolDeviceOverrideBase + slot);
     }
-    if (ioSvc_ && ioSvc_->setOutputControlState && supported)
+    // IO-level presentation belongs to a single relay output only. A multi-
+    // speed or serial lease is represented exclusively by its pool-device slot.
+    if (ioSvc_ && ioSvc_->setOutputControlState && supported &&
+        s.driverConfig.capabilities.kind == PoolControlKind::Relay)
         ioSvc_->setOutputControlState(ioSvc_->ctx, s.driverConfig.outputs[0], slot + 1, &s.control, refreshCountdown);
     if (s.control.mode == ActuatorControlMode::WaitingTime || s.control.mode == ActuatorControlMode::PersistenceError)
         return false;
     if (s.control.mode == ActuatorControlMode::Forced) {
-        const bool apply = s.overridePolicy.ready && (!s.control.value || dependenciesReady);
+        // A restored serial ON lease waits for the first valid observation.
+        // A stop is never delayed for missing readback. The deadline continues
+        // to elapse during initialization and no new lease is manufactured.
+        const bool waitingSerialObservation = s.overrideRestored && s.control.value &&
+            s.driverConfig.capabilities.kind == PoolControlKind::Rs485 && !s.feedback.observedValid;
+        const bool apply = s.overridePolicy.ready && (!s.control.value || dependenciesReady) && !waitingSerialObservation;
         if (apply && writesEnabled_) s.overrideRestored = false;
         return apply && s.control.value;
     }
@@ -243,6 +313,8 @@ bool PoolDeviceModule::svcOverrideCommandImpl_(const CommandRequest& req, char* 
             }
         } else {
             if (!overrideSupported_(slot)) return fail(ErrorCode::NotReady);
+            const uint32_t binding = overrideBinding_(slot);
+            if (!binding) return fail(ErrorCode::NotReady);
             if (!s.def.enabled) return fail(ErrorCode::Disabled);
             if (!runtimeReady_ || !writesEnabled_ || !s.driverReady || !s.overridePolicy.ready || s.overrideTimer.pendingSave() || !overrideUtc_()) return fail(ErrorCode::NotReady);
             bool value = action == ActuatorOverrideCommand::On;
@@ -256,13 +328,22 @@ bool PoolDeviceModule::svcOverrideCommandImpl_(const CommandRequest& req, char* 
                 duration = args["duration_s"].as<uint32_t>();
             } else if (explicitSlot) return fail(ErrorCode::BadCmdJson);
             if (!duration || duration > TimedActuatorOverride::MaxDurationSec) return fail(ErrorCode::BadCmdJson);
+            // The configured speed/mode remains the guided setpoint; forcing
+            // changes running only. Serial starts need a valid observation,
+            // including acknowledged estimated state for write-only drivers.
+            auto target = s.desired;
+            target.running = value;
+            if (!validatePoolTarget(s.driverConfig, target)) return fail(ErrorCode::BadCmdJson);
+            const bool serial = s.driverConfig.capabilities.kind == PoolControlKind::Rs485;
             if ((value && (!s.overridePolicy.allowOn || !overrideDependenciesSatisfied_(slot) || maxUptimeReached_(s) ||
-                s.feedback.error || s.feedback.quality == PoolFeedbackQuality::Stale)) ||
+                s.feedback.error || s.feedback.quality == PoolFeedbackQuality::Stale ||
+                (serial && (!s.feedback.observedValid || s.feedback.communicationLost ||
+                    (s.driverConfig.serial.model == PoolSerialModel::Polytropic && poolFlowProtectionActive(s.feedback.telemetry)))))) ||
                 (!value && !s.overridePolicy.allowOff)) return fail(ErrorCode::InterlockBlocked);
             s.interlockState = PoolInterlockState::Ready;
             const bool previousBaseline = s.overrideBaseline;
             s.overrideBaseline = s.desiredOn;
-            if (!s.overrideTimer.start(slot, overrideBinding_(slot), value, duration, overrideUtc_(), monotonicMs())) {
+            if (!s.overrideTimer.start(slot, binding, value, duration, overrideUtc_(), monotonicMs())) {
                 s.overrideBaseline = previousBaseline;
                 return fail(ErrorCode::Failed);
             }

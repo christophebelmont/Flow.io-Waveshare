@@ -204,7 +204,47 @@ static void modeCommandContract()
     assert(p.operatingMode_ == saved);
 }
 
+static void lowPressureDuringFiltrationStop()
+{
+    PoolLogicModule p;
+    const auto slot = p.filtrationDeviceSlot_;
+    auto& fsm = p.filtrationFsm_;
+    fsm.known = fsm.on = true;
+    fsm.stateSinceMs = 1000;
+    const uint32_t now = fsm.stateSinceMs + (p.psiStartupDelaySec_ + 1U) * 1000U;
+    auto condition = [&](uint32_t time) { return PoolLogicModule::condPsiLowStatic_(&p, time); };
+    p.actual[slot] = true;
+    p.psi = 0;
+    assert(condition(fsm.stateSinceMs + 1000) == AlarmCondState::False); // Startup grace.
+    assert(condition(now) == AlarmCondState::True); // Real low pressure.
+    p.filtrationFeedback.appliedValid = true;
+    p.filtrationFeedback.applied.running = false;
+    p.filtrationFeedback.phase = PoolCommandPhase::Confirming;
+    p.filtrationFeedback.changedAtMs = now;
+    assert(condition(now + 3000) == AlarmCondState::False); // Acknowledged stop, readback lag.
+    assert(condition(now + 6000) == AlarmCondState::True); // Never mask a stuck running pump indefinitely.
+    p.filtrationFeedback.phase = PoolCommandPhase::Expired;
+    assert(condition(now + 1000) == AlarmCondState::True); // Failed stop retains protection.
+    p.filtrationFeedback.appliedValid = false;
+    p.actualValid = false;
+    assert(condition(now) == AlarmCondState::True); // Missing feedback cannot hide the fault.
+    p.actualValid = true;
+    p.actual[slot] = false; // Hardware stopped before the PoolLogic FSM updates.
+    assert(fsm.on && condition(now) == AlarmCondState::False);
+    assert(condition(now + 3000) == AlarmCondState::False); // Longer than alarm activation delay.
+    bool started = false, stopped = false;
+    p.syncDeviceState_(slot, fsm, now + 3000, started, stopped);
+    assert(stopped && !fsm.on && condition(now + 3000) == AlarmCondState::False);
+    p.actual[slot] = true;
+    p.syncDeviceState_(slot, fsm, now + 4000, started, stopped);
+    assert(started && condition(now + 4000) == AlarmCondState::False);
+    p.psi = 1;
+    assert(condition(now + 4000 + 3600000) == AlarmCondState::False); // Normal pressure after restart.
+    p.psi = 0;
+    assert(condition(now + 4000 + 3600000) == AlarmCondState::True); // Protection still works.
+}
+
 int main()
 {
-    modeMatrix(); runningTransitions(); phDirectionAndDisabledTreatment(); persistedMigration(); leasesAndValidation(); modeCommandContract(); corruptStoredModes();
+    lowPressureDuringFiltrationStop(); modeMatrix(); runningTransitions(); phDirectionAndDisabledTreatment(); persistedMigration(); leasesAndValidation(); modeCommandContract(); corruptStoredModes();
 }

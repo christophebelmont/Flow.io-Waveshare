@@ -512,6 +512,7 @@ private:
                                          uint8_t* durationOut = nullptr);
 
     // Control
+    bool psiLowMonitoringActive_(uint32_t nowMs) const;
     static AlarmCondState condPsiLowStatic_(void* ctx, uint32_t nowMs);
     static AlarmCondState condPsiHighStatic_(void* ctx, uint32_t nowMs);
     static AlarmCondState condPhTankLowStatic_(void* ctx, uint32_t nowMs);

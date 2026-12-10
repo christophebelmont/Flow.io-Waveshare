@@ -528,22 +528,46 @@ bool PoolLogicModule::stepO2Protocol_(bool filtrationOn,
     return pumpDesiredOut;
 }
 
+bool PoolLogicModule::psiLowMonitoringActive_(uint32_t nowMs) const
+{
+    if (!filtrationFsm_.on || stateUptimeSec_(filtrationFsm_, nowMs) <= psiStartupDelaySec_) return false;
+
+    // Alarm evaluation and the PoolLogic FSM run independently. A completed
+    // stop can reach PoolDevice before the FSM consumes the falling edge.
+    // Only positive evidence of OFF inhibits low pressure; an unavailable
+    // readback must not suppress a genuine fault while last known running.
+    bool actualOn = true;
+    if (readDeviceActualOn_(filtrationDeviceSlot_, actualOn) && !actualOn) return false;
+
+    // A variable-speed pump may have acknowledged OFF while its rotation
+    // feedback is still confirming. Cover only that bounded deceleration
+    // window, never a merely requested, failed or expired stop.
+    constexpr uint32_t kStopReadbackGraceMs = 5000;
+    PoolDeviceFeedback feedback{};
+    if (poolSvc_ && poolSvc_->readState &&
+        poolSvc_->readState(poolSvc_->ctx, filtrationDeviceSlot_, &feedback) == POOLDEV_SVC_OK &&
+        feedback.appliedValid && !feedback.applied.running && feedback.phase == PoolCommandPhase::Confirming &&
+        !feedback.error && !feedback.communicationLost &&
+        uint32_t(nowMs - feedback.changedAtMs) <= kStopReadbackGraceMs) return false;
+    return true;
+}
+
 // Alarm conditions intentionally stay close to the control helpers because they
 // read the same live IO/runtime state and should evolve together.
 AlarmCondState PoolLogicModule::condPsiLowStatic_(void* ctx, uint32_t nowMs)
 {
     PoolLogicModule* self = static_cast<PoolLogicModule*>(ctx);
     if (!self || !self->modesReady_) return AlarmCondState::False;
-    if (!self->filtrationFsm_.on) return AlarmCondState::False;
-    const uint32_t runSec = self->stateUptimeSec_(self->filtrationFsm_, nowMs);
-    if (runSec <= self->psiStartupDelaySec_) return AlarmCondState::False;
+    if (!self->psiLowMonitoringActive_(nowMs)) return AlarmCondState::False;
 
     float psi = 0.0f;
     if (!self->loadAnalogSensor_(self->psiIoId_, psi)) {
         return AlarmCondState::Unknown;
     }
 
-    return (psi < self->psiLowThreshold_) ? AlarmCondState::True : AlarmCondState::False;
+    // Recheck after reading pressure in case the stop happened during the IO read.
+    return (psi < self->psiLowThreshold_ && self->psiLowMonitoringActive_(nowMs))
+        ? AlarmCondState::True : AlarmCondState::False;
 }
 
 AlarmCondState PoolLogicModule::condPsiHighStatic_(void* ctx, uint32_t)
@@ -1029,8 +1053,7 @@ void PoolLogicModule::runControlLoop_(uint32_t nowMs)
         phTankLowError_ = havePhTankLow && phTankLow;
         chlorineTankLowError_ = haveChlorineTankLow && chlorineTankLow;
         if (filtrationFsm_.on && havePsi) {
-            const uint32_t runSec = stateUptimeSec_(filtrationFsm_, nowMs);
-            const bool underPressure = (runSec > psiStartupDelaySec_) && (psi < psiLowThreshold_);
+            const bool underPressure = psi < psiLowThreshold_ && psiLowMonitoringActive_(nowMs);
             const bool overPressure = (psi > psiHighThreshold_);
             if ((underPressure || overPressure) && !psiError_) {
                 psiError_ = true;

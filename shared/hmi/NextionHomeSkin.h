@@ -13,6 +13,9 @@ inline constexpr const char* NativeHomeSkin = "globals.vaHomeSkin";
 inline constexpr const char* NativeHomeSkinProbe = "globals.vaHomeSkin.val";
 inline constexpr const char* OriginPageCommand = "page pageHome";
 inline constexpr const char* AnimPageCommand = "page pageHomeAnim";
+// Physical page IDs in the combined 800x480 HMI app.toml.
+inline constexpr uint8_t NativeOriginPage = 1U;
+inline constexpr uint8_t NativeAnimPage = 10U;
 
 inline bool supportsDualHome(const char* version, bool markerRead, uint32_t marker) {
     return version != nullptr && version[0] != '\0' &&
@@ -38,7 +41,8 @@ inline bool needsSwitch(bool dualHomeAvailable, bool preferredAnim, bool activeA
 // menu PAGE=10 must continue to mean Config.
 inline uint8_t logicalPageFromNativeReport(
     uint8_t nativePageId, bool dualHomeAvailable, uint8_t logicalHomePageId) {
-    return (dualHomeAvailable && nativePageId == 10U) ?
+    return (dualHomeAvailable &&
+            (nativePageId == NativeOriginPage || nativePageId == NativeAnimPage)) ?
            logicalHomePageId : nativePageId;
 }
 // Shared state machine for both UART drivers. Only I/O callbacks and the
@@ -49,6 +53,7 @@ public:
         dualHomeAvailable_ = false;
         nativeHomeNavigation_ = false;
         activeAnim_ = false;
+        homeLoadPending_ = false;
         if (!preservePreference) preferredAnim_ = false;
     }
 
@@ -72,10 +77,33 @@ public:
     bool selectedAnim() const { return selectAnim(dualHomeAvailable_, preferredAnim_); }
     void setPreferred(bool anim) { preferredAnim_ = anim; }
     void cacheStateBits(uint32_t bits) { setPreferred(wantsAnim(bits)); }
-    void reportActive(bool anim) { activeAnim_ = anim; }
+    void reportActive(bool anim) {
+        activeAnim_ = anim;
+        homeLoadPending_ = false;
+    }
+
+    // Both skins send the same logical PAGE=Home. Anim alone announces
+    // its capability before HomeSync. Do not treat the shared PAGE frame
+    // itself as Origin, and wait until the load sequence has completed.
+    void beginHomeLoad() { homeLoadPending_ = dualHomeAvailable_; }
+    void confirmHomeLoad() {
+        if (homeLoadPending_) reportActive(false);
+    }
+
+    // An unsolicited reset or a missed custom load frame must not leave
+    // the cached skin stale. Native sendme distinguishes the physical pages.
+    bool reportNativePage(uint8_t nativePage) {
+        if (!dualHomeAvailable_) return false;
+        if (nativePage == NativeOriginPage || nativePage == NativeAnimPage) {
+            reportActive(nativePage == NativeAnimPage);
+            return true;
+        }
+        return false;
+    }
     const char* homeCommand() const { return pageCommand(dualHomeAvailable_, preferredAnim_); }
     bool needsSwitch() const {
-        return NextionHomeSkin::needsSwitch(dualHomeAvailable_, preferredAnim_, activeAnim_);
+        return !homeLoadPending_ &&
+            NextionHomeSkin::needsSwitch(dualHomeAvailable_, preferredAnim_, activeAnim_);
     }
 
     template <typename WriteNumber>
@@ -86,7 +114,7 @@ public:
     template <typename WriteNumber, typename SendCommand>
     bool requestHome(WriteNumber write, SendCommand send) {
         if (!sync(write) || !send(homeCommand())) return false;
-        activeAnim_ = selectAnim(dualHomeAvailable_, preferredAnim_);
+        reportActive(selectedAnim());
         return true;
     }
 
@@ -94,7 +122,7 @@ public:
     // select the correct page themselves, so do not issue a second command.
     bool legacyReturnNeedsRedirect(bool enteredHome, bool emitEvents) {
         if (nativeHomeNavigation_ || !enteredHome) return false;
-        activeAnim_ = false;
+        reportActive(false);
         return emitEvents && needsSwitch();
     }
 
@@ -107,6 +135,7 @@ private:
     bool nativeHomeNavigation_ = false;
     bool preferredAnim_ = false;
     bool activeAnim_ = false;
+    bool homeLoadPending_ = false;
 };
 
 }  // namespace NextionHomeSkin

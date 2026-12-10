@@ -354,6 +354,11 @@ void NextionDriver::onWake_()
             isHomePage(), firmwareUpdateScreenActive_, displayIdentity_,
             versionDetected_ ? displayVersion_ : nullptr),
         [this]() { (void)requestHomePage(); });
+    // The dual-home HMI may wake on a different physical Home page.
+    // Ask asynchronously; do not blindly reload Home from a menu.
+    if (homeNavigation_.dualHomeAvailable() && !firmwareUpdateScreenActive_) {
+        (void)requestPageReport();
+    }
 }
 
 bool NextionDriver::wakeFromSleep()
@@ -453,8 +458,17 @@ bool NextionDriver::pollEvent(HmiEvent& out)
 #ifdef FLOWIO_NEXTION_REMOTE_DRIVER
                 if (valid) emitDebug_("page-rx", pageResponseBuf_, PageResponseBufSize);
 #endif
-                if (valid && handlePageId_(pageId, true, out)) {
-                    return true;
+                if (valid) {
+                    const bool reportedHome = homeNavigation_.reportNativePage(pageResponseBuf_[0]);
+                    if (reportedHome) sleeping_ = false;
+                    if (handlePageId_(pageId, true, out)) return true;
+                    // Logical Home is unchanged even if the physical skin
+                    // changed. Trigger the normal authoritative state refresh.
+                    if (reportedHome && !firmwareUpdateScreenActive_ && homeNavigation_.needsSwitch()) {
+                        out.type = HmiEventType::Home;
+                        out.pageId = pageId;
+                        return true;
+                    }
                 }
                 if (!valid) emitDebug_("page-drop", pageResponseBuf_, PageResponseBufSize);
             }
@@ -563,6 +577,11 @@ bool NextionDriver::parseCustomFrame_(const uint8_t* frame, uint8_t len, HmiEven
                              ((uint32_t)payload[4] << 24);
             }
             const bool restoreContext = contextRef != 0U && isMenuPageId_(payload[0]);
+            if (isHomePageId_(payload[0]) && homeNavigation_.dualHomeAvailable()) {
+                // A real page load also proves the panel is awake after a reset.
+                sleeping_ = false;
+                homeNavigation_.beginHomeLoad();
+            }
             const bool emitted = handlePageId_(payload[0], true, out);
             // Context can resume the current menu without a page change.
             // Otherwise preserve the Home, Page or ConfigExit navigation event.
@@ -676,6 +695,13 @@ bool NextionDriver::parseCustomFrame_(const uint8_t* frame, uint8_t len, HmiEven
                     out.value = (homeStateBits_ & (1UL << HMI_HOME_STATE_AUTO_MODE)) ? 0U : 1U;
                     return true;
                 case HOME_ACTION_SYNC:
+                    homeNavigation_.confirmHomeLoad();
+                    if (homeNavigation_.dualHomeAvailable()) {
+                        sleeping_ = false;
+                        // Recover even when the preceding PAGE or capability
+                        // frame was lost, without blocking or discarding UART RX.
+                        (void)requestPageReport();
+                    }
                     out.command = HmiCommandId::HomeSyncRequest;
                     return true;
                 case HOME_ACTION_CONFIG_OPEN:
@@ -724,6 +750,14 @@ bool NextionDriver::parseCustomFrame_(const uint8_t* frame, uint8_t len, HmiEven
                     return true;
                 case HOME_ACTION_HEATER_TOGGLE:
                     out.command = HmiCommandId::HomeHeaterToggle;
+                    return true;
+                case HOME_ACTION_FORCE_STATUS:
+                    if (payloadLen != 2U) return false;
+                    out.command = HmiCommandId::HomeForceStatus;
+                    return true;
+                case HOME_ACTION_FORCE_REQUEST:
+                    if (payloadLen != 2U) return false;
+                    out.command = HmiCommandId::HomeForceRequest;
                     return true;
                 case HOME_ACTION_FILLING_TOGGLE:
                     out.command = HmiCommandId::HomeFillingToggle;
@@ -856,6 +890,7 @@ const char* NextionDriver::homeTextObjectName_(HmiHomeTextField field) const
             return NextionObject::MonthText;
         case HmiHomeTextField::PressureBar: return NextionObject::AnimPressure;
         case HmiHomeTextField::WaterTotalM3: return NextionObject::AnimTotal;
+        case HmiHomeTextField::ForceStatus: return "globals.vaForceStatus";
         case HmiHomeTextField::WaterCounterIndex: return NextionObject::AnimIndex;
         case HmiHomeTextField::TankPhPercent: return NextionObject::AnimPhLevel;
         case HmiHomeTextField::TankTreatmentPercent: return NextionObject::AnimTreatmentLevel;
