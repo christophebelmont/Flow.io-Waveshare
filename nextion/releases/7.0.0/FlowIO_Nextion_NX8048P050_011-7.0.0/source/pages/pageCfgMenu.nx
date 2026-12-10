@@ -399,8 +399,8 @@ on mDrawScroll.up:
     // Show navigation buttons
     vis bPrev,1
     vis bNext,1
-    vis nPage,1
-    vis nPages,1
+    vis nPage,0
+    vis nPages,0
     // Calculate thumb height
     vaH.val=240/nPages.val
     if(vaH.val<29)

@@ -5,4 +5,227 @@ x = 0
 y = 0
 w = 800
 h = 480
-sta = 0
+sta = 2
+pic = "picture-0029"
+
+[[component]]
+name = "tTitle"
+type = "text"
+x = 124
+y = 50
+w = 552
+h = 48
+sta = 3
+font = "Inter_38_bold"
+pco = "#ffffff"
+txt = "Forçage temporaire"
+txt_maxl = 32
+
+[[component]]
+name = "tStatus"
+type = "text"
+x = 124
+y = 233
+w = 552
+h = 44
+sta = 3
+font = "InterMedium_24"
+pco = "#ffae42"
+txt = "Lecture état..."
+txt_maxl = 31
+
+[[component]]
+name = "bFiltr"
+type = "button"
+x = 124
+y = 126
+w = 174
+h = 44
+style = 0
+font = "InterMedium_24"
+bco = "#314d63"
+bco2 = "#5a7994"
+pco = "#ffffff"
+txt = "Filtration"
+txt_maxl = 32
+
+[[component]]
+name = "bPh"
+type = "button"
+x = 310
+y = 126
+w = 174
+h = 44
+style = 0
+font = "InterMedium_24"
+bco = "#314d63"
+bco2 = "#5a7994"
+pco = "#ffffff"
+txt = "Pompe pH"
+txt_maxl = 32
+
+[[component]]
+name = "bTreat"
+type = "button"
+x = 496
+y = 126
+w = 174
+h = 44
+style = 0
+font = "InterMedium_24"
+bco = "#314d63"
+bco2 = "#5a7994"
+pco = "#ffffff"
+txt = "Traitement"
+txt_maxl = 32
+
+[[component]]
+name = "bRobot"
+type = "button"
+x = 124
+y = 178
+w = 174
+h = 44
+style = 0
+font = "InterMedium_24"
+bco = "#314d63"
+bco2 = "#5a7994"
+pco = "#ffffff"
+txt = "Robot"
+txt_maxl = 32
+
+[[component]]
+name = "bFill"
+type = "button"
+x = 310
+y = 178
+w = 174
+h = 44
+style = 0
+font = "InterMedium_24"
+bco = "#314d63"
+bco2 = "#5a7994"
+pco = "#ffffff"
+txt = "Remplissage"
+txt_maxl = 32
+
+[[component]]
+name = "bHeat"
+type = "button"
+x = 496
+y = 178
+w = 174
+h = 44
+style = 0
+font = "InterMedium_24"
+bco = "#314d63"
+bco2 = "#5a7994"
+pco = "#ffffff"
+txt = "Chauffage"
+txt_maxl = 32
+
+[[component]]
+name = "b30s"
+type = "button"
+x = 124
+y = 289
+w = 132
+h = 62
+style = 0
+font = "InterMedium_24"
+bco = "#106952"
+bco2 = "#5a7994"
+pco = "#ffffff"
+txt = "30 s"
+txt_maxl = 32
+
+[[component]]
+name = "b2m"
+type = "button"
+x = 264
+y = 289
+w = 132
+h = 62
+style = 0
+font = "InterMedium_24"
+bco = "#106952"
+bco2 = "#5a7994"
+pco = "#ffffff"
+txt = "2 min"
+txt_maxl = 32
+
+[[component]]
+name = "b5m"
+type = "button"
+x = 404
+y = 289
+w = 132
+h = 62
+style = 0
+font = "InterMedium_24"
+bco = "#106952"
+bco2 = "#5a7994"
+pco = "#ffffff"
+txt = "5 min"
+txt_maxl = 32
+
+[[component]]
+name = "b30m"
+type = "button"
+x = 544
+y = 289
+w = 132
+h = 62
+style = 0
+font = "InterMedium_24"
+bco = "#106952"
+bco2 = "#5a7994"
+pco = "#ffffff"
+txt = "30 min"
+txt_maxl = 32
+
+[[component]]
+name = "bRelease"
+type = "button"
+x = 124
+y = 366
+w = 270
+h = 53
+style = 0
+font = "InterMedium_24"
+bco = "#9c5521"
+bco2 = "#5a7994"
+pco = "#ffffff"
+txt = "Fin du forçage"
+txt_maxl = 32
+
+[[component]]
+name = "bBack"
+type = "button"
+x = 406
+y = 366
+w = 270
+h = 53
+style = 0
+font = "InterMedium_24"
+bco = "#314d63"
+bco2 = "#5a7994"
+pco = "#ffffff"
+txt = "Retour"
+txt_maxl = 32
+
+[[component]]
+name = "tmForce"
+type = "timer"
+tim = 1000
+
+[[component]]
+name = "bSelect"
+type = "button"
+x = 0
+y = 0
+w = 2
+h = 2
+font = "InterMedium_24"
+txt = ""
+txt_maxl = 32

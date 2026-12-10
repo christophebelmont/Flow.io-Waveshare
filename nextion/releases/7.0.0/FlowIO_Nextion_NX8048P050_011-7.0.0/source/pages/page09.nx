@@ -1,0 +1,131 @@
+on page09.load:
+  vis bSelect,0
+  printh 23 02 50 09
+  click bSelect,1
+
+on bFiltr.up:
+  globals.vaForceRole.val=0
+  click bSelect,1
+
+on bPh.up:
+  globals.vaForceRole.val=1
+  click bSelect,1
+
+on bTreat.up:
+  globals.vaForceRole.val=2
+  click bSelect,1
+
+on bRobot.up:
+  globals.vaForceRole.val=3
+  click bSelect,1
+
+on bFill.up:
+  globals.vaForceRole.val=4
+  click bSelect,1
+
+on bHeat.up:
+  globals.vaForceRole.val=5
+  click bSelect,1
+
+on b30s.up:
+  sys0=globals.vaForceRole.val
+  sys0*=8
+  sys0+=1
+  printh 23 03 60 15
+  prints sys0,1
+  tStatus.txt="Demande envoyée..."
+
+on b2m.up:
+  sys0=globals.vaForceRole.val
+  sys0*=8
+  sys0+=2
+  printh 23 03 60 15
+  prints sys0,1
+  tStatus.txt="Demande envoyée..."
+
+on b5m.up:
+  sys0=globals.vaForceRole.val
+  sys0*=8
+  sys0+=3
+  printh 23 03 60 15
+  prints sys0,1
+  tStatus.txt="Demande envoyée..."
+
+on b30m.up:
+  sys0=globals.vaForceRole.val
+  sys0*=8
+  sys0+=4
+  printh 23 03 60 15
+  prints sys0,1
+  tStatus.txt="Demande envoyée..."
+
+on bRelease.up:
+  sys0=globals.vaForceRole.val
+  sys0*=8
+  sys0+=0
+  printh 23 03 60 15
+  prints sys0,1
+  tStatus.txt="Demande envoyée..."
+
+on bBack.up:
+  if(globals.vaHomeSkin.val==1)
+  {
+    page pageHomeAnim
+  }else
+  {
+    page pageHome
+  }
+
+on tmForce.timer:
+  if(globals.vaForceStatus.txt=="")
+  {
+    tStatus.txt="Attente de Flow.io"
+  }else
+  {
+    tStatus.txt=globals.vaForceStatus.txt
+  }
+  globals.vaForceStatus.txt=""
+  printh 23 03 60 14
+  prints globals.vaForceRole.val,1
+
+on bSelect.down:
+  globals.vaForceStatus.txt=""
+  tStatus.txt="Lecture état..."
+  bFiltr.bco=12907
+  if(globals.vaForceRole.val==0)
+  {
+    bFiltr.bco=5036
+  }
+  ref bFiltr
+  bPh.bco=12907
+  if(globals.vaForceRole.val==1)
+  {
+    bPh.bco=5036
+  }
+  ref bPh
+  bTreat.bco=12907
+  if(globals.vaForceRole.val==2)
+  {
+    bTreat.bco=5036
+  }
+  ref bTreat
+  bRobot.bco=12907
+  if(globals.vaForceRole.val==3)
+  {
+    bRobot.bco=5036
+  }
+  ref bRobot
+  bFill.bco=12907
+  if(globals.vaForceRole.val==4)
+  {
+    bFill.bco=5036
+  }
+  ref bFill
+  bHeat.bco=12907
+  if(globals.vaForceRole.val==5)
+  {
+    bHeat.bco=5036
+  }
+  ref bHeat
+  printh 23 03 60 14
+  prints globals.vaForceRole.val,1
