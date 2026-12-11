@@ -396,7 +396,7 @@ def build_sync_800x480(nx: Path, source: Path, session: Path,
             "--source", str(source), "--preview", str(previews / "wifi-rssi-5-levels.png"))
     execute(str(python), str(scripts / "render_nextion_800x480_ui_assets.py"),
             "--source", str(source), "--preview", str(previews / "ui-assets"))
-    execute(str(python), str(scripts / "test_nextion_800x480_no_dummy_overlap.py"))
+    execute(str(python), str(scripts / "test_nextion_800x480_native_contract.py"))
     execute(str(python), str(ROOT / "scripts/tests/test_nextion_wifi_rssi.py"))
     execute(str(python), str(scripts / "test_nextion_800x480_wifi.py"),
             "--source", str(source))

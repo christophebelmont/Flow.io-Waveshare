@@ -8,6 +8,16 @@ Un seul processus de fabrication : le HMI désigné par son nom en phase 1 est l
 
 L'assistant ne doit introduire aucune nouvelle règle fonctionnelle, catégorie, phase, variante de processus ou décision de conception non explicitement validée par le propriétaire. Présenter toute proposition de changement avant de l'appliquer et attendre son accord explicite. Les corrections techniques qui rétablissent une règle déjà validée ne constituent pas une nouvelle règle. Cette consigne s'applique également aux scripts, aux tests et aux futures interventions de l'assistant.
 
+## Référence des positions des objets
+
+Les positions et dimensions des objets ont pour seules références le HMI natif
+et ses sources NXWright vérifiées. Les tests de régression ne doivent pas imposer
+une seconde maquette par des coordonnées attendues, des règles de placement ou
+des masques de position figés. Les interactions simulées utilisent les rectangles
+lus dans les sources natives. Cette règle conserve les contrôles fonctionnels,
+les contrats UART/UDP, la compatibilité des modèles, la calibration des cadrans
+et la revue visuelle native avant publication.
+
 ## Mutualisation obligatoire du firmware
 
 Avant toute modification C++ liée au Nextion, comparer les implémentations Flow.io et RemoteDisplay. Placer dans shared/hmi une seule implémentation des règles, états, constantes, conversions, commandes et traitements communs ; ne garder dans chaque cible que ses adaptations UART, UDP, matériel et cycle de vie réellement spécifiques. Réutiliser les modules communs avant d'en créer un nouveau. Justifier les différences restantes et vérifier qu'aucune logique commune n'a été dupliquée. Tester le module partagé sur hôte et compiler les deux cibles ESP32. Une refactorisation C++ sans modification du HMI ne nécessite pas de reconstruire les TFT.

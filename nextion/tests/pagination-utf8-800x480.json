@@ -120,24 +120,7 @@
       "values": {
         "nPage.val": 1,
         "nPages.val": 3
-      },
-      "pixels": [
-        {
-          "against": "single-page",
-          "outside": [
-            [
-              782,
-              50,
-              16,
-              334
-            ],
-            "nPage",
-            "nPages",
-            "bPrev",
-            "bNext"
-          ]
-        }
-      ]
+      }
     },
     {
       "name": "next-request",
@@ -176,34 +159,7 @@
       "values": {
         "nPage.val": 2,
         "nPages.val": 3
-      },
-      "pixels": [
-        {
-          "against": "first-page",
-          "outside": [
-            [
-              782,
-              50,
-              16,
-              334
-            ],
-            "nPage",
-            "nPages",
-            "bPrev",
-            "bNext"
-          ]
-        },
-        {
-          "against": "first-page",
-          "region": [
-            782,
-            50,
-            16,
-            334
-          ],
-          "changed": true
-        }
-      ]
+      }
     },
     {
       "name": "last-page",
@@ -227,34 +183,7 @@
       "values": {
         "nPage.val": 3,
         "nPages.val": 3
-      },
-      "pixels": [
-        {
-          "against": "middle-page",
-          "outside": [
-            [
-              782,
-              50,
-              16,
-              334
-            ],
-            "nPage",
-            "nPages",
-            "bPrev",
-            "bNext"
-          ]
-        },
-        {
-          "against": "middle-page",
-          "region": [
-            782,
-            50,
-            16,
-            334
-          ],
-          "changed": true
-        }
-      ]
+      }
     },
     {
       "name": "prev-request",
@@ -293,34 +222,7 @@
       "values": {
         "nPage.val": 1,
         "nPages.val": 1
-      },
-      "pixels": [
-        {
-          "against": "single-page",
-          "outside": [
-            [
-              782,
-              50,
-              16,
-              334
-            ],
-            "nPage",
-            "nPages",
-            "bPrev",
-            "bNext"
-          ]
-        },
-        {
-          "against": "single-page",
-          "region": [
-            782,
-            50,
-            16,
-            334
-          ],
-          "changed": false
-        }
-      ]
+      }
     },
     {
       "name": "clamped-page",

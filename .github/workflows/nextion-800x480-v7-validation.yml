@@ -17,7 +17,7 @@ on:
       - 'nextion/scripts/render_nextion_800x480_previews.py'
       - 'nextion/scripts/render_nextion_800x480_wifi.py'
       - 'nextion/scripts/render_nextion_800x480_ui_assets.py'
-      - 'nextion/scripts/test_nextion_800x480_no_dummy_overlap.py'
+      - 'nextion/scripts/test_nextion_800x480_native_contract.py'
       - 'nextion/scripts/nxwright_p_gauge_compat.py'
       - 'nextion/scripts/stage_nextion_800x480_release.py'
       - 'nextion/releases/7.0.0/FlowIO_Nextion_NX8048*'
@@ -57,10 +57,10 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p .pio/nextion-output/800x480/7.0.0
-          python -m py_compile nextion/scripts/test_nextion_800x480_no_dummy_overlap.py nextion/scripts/build_nextion_800x480.py nextion/scripts/test_nextion_800x480_dual.py nextion/scripts/render_nextion_800x480_previews.py nextion/scripts/nxwright_p_gauge_compat.py nextion/scripts/stage_nextion_800x480_release.py nextion/scripts/render_nextion_800x480_wifi.py nextion/scripts/render_nextion_800x480_ui_assets.py
+          python -m py_compile nextion/scripts/test_nextion_800x480_native_contract.py nextion/scripts/build_nextion_800x480.py nextion/scripts/test_nextion_800x480_dual.py nextion/scripts/render_nextion_800x480_previews.py nextion/scripts/nxwright_p_gauge_compat.py nextion/scripts/stage_nextion_800x480_release.py nextion/scripts/render_nextion_800x480_wifi.py nextion/scripts/render_nextion_800x480_ui_assets.py
           python -m py_compile scripts/export_binaries.py nextion/scripts/refresh_nextion_manifest.py
           python nextion/scripts/test_nextion_800x480_dual.py 2>&1 | tee .pio/nextion-output/800x480/7.0.0/preflight.log
-          python nextion/scripts/test_nextion_800x480_no_dummy_overlap.py
+          python nextion/scripts/test_nextion_800x480_native_contract.py
           python - <<'PY'
           from pathlib import Path
           code = Path("shared/hmi/NextionDriverUart.inc").read_text(encoding="utf-8")
