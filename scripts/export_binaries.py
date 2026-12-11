@@ -14,6 +14,7 @@ if scripts_dir not in sys.path:
     sys.path.insert(0, scripts_dir)
 
 from version_utils import normalize_config_string
+from restore_published_ota import restore_published_ota
 
 Import("env")
 
@@ -352,6 +353,7 @@ def _update_manifest(*, destination=None, nextion_only=False, publish_full=False
     can publish fresh SHA-256 metadata without blocking git pull. An optional
     destination remains available for isolated tests and release snapshots.
     """
+    restore_published_ota(_project_dir())
     out_dir = _binary_dir()
     live_manifest = out_dir / "manifest.json"
     manifest_path = Path(destination) if destination is not None else live_manifest
