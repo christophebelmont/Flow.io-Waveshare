@@ -87,7 +87,6 @@ htmlcov/
 *.bak
 *.orig
 # Build-generated headers; generators are the source of truth.
-/src/Core/Generated/ConfigDefaults_Generated.h
 /src/Core/Generated/DataValueCatalog_Generated.h
 /src/Core/Generated/EquipmentMetric_Generated.h
 /src/Core/Generated/ModuleDataModel_Generated.h
