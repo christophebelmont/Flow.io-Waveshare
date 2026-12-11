@@ -243,3 +243,11 @@ Le serveur OTA est défini exclusivement dans le Config Store (`flow.io/system/f
 ### Manifeste OTA local
 
 Les copies TFT et le manifeste `binary/manifest.json` sont générés localement depuis les véritables artefacts et leurs SHA-256. Aucun fichier de `binary/` n'est suivi par Git. L'instantané versionné des entrées OTA Nextion est `nextion/ota-published-manifest.json`. Après un clone ou pull, `pio run -e nextion -t manifest` restaure les copies locales à partir des sources publiées. Les TFT et leur manifeste sont servis ensemble via HTTP.
+
+### Séparation des artefacts de compilation et de publication
+
+`binary/`, `NextionRemoteDisplay/binary/`, les en-têtes générés et `data/wc/` sont des sorties locales ignorées. Ne jamais les ajouter de force à Git. Les firmwares historiques conservés dans `ota/published/` sont recopiés lors de la régénération du catalogue, sans écraser un build local. Les TFT canoniques restent dans `nextion/releases/`.
+
+Pour préparer une publication HTTP, exécuter `pio run -e all`, puis `python scripts/verify_release_manifests.py --scope all` et publier ensemble les fichiers de `binary/` et le manifeste correspondant ; publier séparément le couple firmware/manifeste RemoteDisplay si nécessaire. Les chemins HTTP ConfigStore restent inchangés. Pour un serveur servant directement les fichiers d'une branche Git, utiliser une publication HTTP explicite des artefacts générés plutôt que le répertoire source de la branche.
+
+`python scripts/check_generated_outputs.py` refuse tout fichier généré suivi par Git. Après une migration initiale ou une compilation, `git status --porcelain` doit rester vide si aucune source n'a été modifiée.

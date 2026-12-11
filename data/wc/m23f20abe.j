@@ -1,1 +1,0 @@
-{"ok":true,"module":"network/modbus-tcp","docs":{"network/modbus-tcp":{"label_t":"cfgmods.network.modbusTcp.label","label":"Modbus TCP","label_i18n":"cfgmods.network.modbusTcp.label"}},"meta":{}}

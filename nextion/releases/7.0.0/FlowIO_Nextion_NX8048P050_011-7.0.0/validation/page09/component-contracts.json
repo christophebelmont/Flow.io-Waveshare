@@ -4,15 +4,90 @@
   "page": "page09",
   "components": {
     "tTitle": {
-      "signature": "98b38c7c94d17fe1765cdfd712c73b18184639b75d27c42e7da345964eb4e26b",
+      "signature": "30229c2d36284ec37a3fd2376b6e871724112333fcbe4d163e2e863c52ff102a",
       "contract": {
-        "access": "LOCAL",
-        "purpose": "Forçage temporaire",
-        "directions": {}
+        "access": "READ",
+        "purpose": "Titre du popup selon mode au moment de son ouverture",
+        "directions": {
+          "read": {
+            "type": "uint32_t",
+            "unit": "bits",
+            "conversion": "bit 3 : auto ou hiver, bit 6 : hiver",
+            "validity": "dernier état publié par Flow.io",
+            "permissions": "lecture seule",
+            "safety": "aucun actionnement directement ; contrôle serveur conservé",
+            "confirmation": "affiche le mode reçu",
+            "targets": {
+              "flowio": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "src/Modules/HMIModule/HMIModule.cpp",
+                    "sha256": "acc081521233ae47dc5cc6059948e5dc9a0e43a3551eeb49d1f27fec9788f331",
+                    "lines": [
+                      1399,
+                      1407
+                    ]
+                  },
+                  {
+                    "path": "src/Core/Services/PoolOperatingMode.h",
+                    "sha256": "802f2f556e065e7b44ed1e83d2ce153cca0120cead1876585f8f2c7050c2dec8",
+                    "lines": [
+                      10,
+                      10
+                    ]
+                  }
+                ]
+              },
+              "uart": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "shared/hmi/NextionDriverUart.inc",
+                    "sha256": "b22433925c83984d83c57884ad77f99a2be3f53a481e916c9e3eb4a5cca2a3d4",
+                    "lines": [
+                      26,
+                      26
+                    ]
+                  },
+                  {
+                    "path": "shared/hmi/NextionDriverUart.inc",
+                    "sha256": "b22433925c83984d83c57884ad77f99a2be3f53a481e916c9e3eb4a5cca2a3d4",
+                    "lines": [
+                      1394,
+                      1412
+                    ]
+                  },
+                  {
+                    "path": "src/Modules/HMIModule/Drivers/NextionDriver.cpp",
+                    "sha256": "9b3f9f6ffce6f4b87ee837aac9f8092f98f69d3c0067261c1a77a2182bf3b8bf",
+                    "lines": [
+                      76,
+                      76
+                    ]
+                  }
+                ]
+              },
+              "remotedisplay": {
+                "status": "verified",
+                "evidence": [
+                  {
+                    "path": "NextionRemoteDisplay/src/Modules/FlowConnectDisplay/FlowConnectDisplayUdpClientModule/FlowConnectDisplayUdpClientModule.cpp",
+                    "sha256": "3e6f419c1f821946ca1c39b17ef4c9ef035489f15b4f4ca7f55600b047e157b7",
+                    "lines": [
+                      812,
+                      835
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
       }
     },
     "tStatus": {
-      "signature": "c30016ea98f7347c3d81260dc267a1367823137ae7aa98d4b7a082f831f70e8c",
+      "signature": "9e64d7cdc06eba2460c355d2993a399de58fab6a144a4a7c8f5bd11f23f2a24e",
       "contract": {
         "access": "READ",
         "purpose": "Lecture état...",
@@ -119,7 +194,7 @@
       }
     },
     "bFiltr": {
-      "signature": "76eb36596f32a00bfbad89b9842b5975c44a4a6363db7e4357eee93d89d11a63",
+      "signature": "fcf26d9a3415d379cade03101295697bce384cf55f14babd616a171e9753eddd",
       "contract": {
         "access": "READ",
         "purpose": "Filtration",
@@ -226,7 +301,7 @@
       }
     },
     "bPh": {
-      "signature": "cb172dfc94cbd7ee50df7b83374b9cf7e38cc51734ebd30271400672c7908333",
+      "signature": "a4b5b92bc21b704353ffedaf4188e7d8b8870abb32a550fae9ccd5ee934c40e9",
       "contract": {
         "access": "READ",
         "purpose": "Pompe pH",
@@ -333,7 +408,7 @@
       }
     },
     "bTreat": {
-      "signature": "7acba6e36d01f9c7e161bdbc5b6ec5159fa073267c740d05d1ffc57ce9e71b08",
+      "signature": "80923dec724b132598896c8663efd9ebac9cbc506615634480683aac75b79ccf",
       "contract": {
         "access": "READ",
         "purpose": "Traitement",
@@ -440,7 +515,7 @@
       }
     },
     "bRobot": {
-      "signature": "3e5e47aa0bb0c431e31a970e88329a8ac0504f718c8630fd1ec3316f0dd61469",
+      "signature": "8fbabc743334ceb1637cce8ce3b12cd4a547a46e864160070463ce063942754f",
       "contract": {
         "access": "READ",
         "purpose": "Robot",
@@ -547,7 +622,7 @@
       }
     },
     "bFill": {
-      "signature": "980f9001ff116525daceace8eba14a33a298daa9eb6b6e7094ed980334aa569d",
+      "signature": "e9dc5a8fc62d6edbdbe38474e144ccd29e485f3ef076af4a8d103766691cfc39",
       "contract": {
         "access": "READ",
         "purpose": "Remplissage",
@@ -654,7 +729,7 @@
       }
     },
     "bHeat": {
-      "signature": "85201b9cb238e9c3ed16e3a3d4433597a175cbc9fe3b5972c1b6896725a054c2",
+      "signature": "4f17428cb63a00499791ec14534030d917f049fc2ba03415d7d7605a8779cbf5",
       "contract": {
         "access": "READ",
         "purpose": "Chauffage",
@@ -761,7 +836,7 @@
       }
     },
     "b30s": {
-      "signature": "e6c106b13fb8f0ac44f9e226b5510e8642c3b46bf788db457de5905eb9c9c7a3",
+      "signature": "762a692ea10fe21259406028d919e9dd50d09919c290ca1eb4daafc5cab856a6",
       "contract": {
         "access": "WRITE",
         "purpose": "30 s",
@@ -860,7 +935,7 @@
       }
     },
     "b2m": {
-      "signature": "9085f668f82c2bd4f7f4932a7b037ed77441efe6db0982d5d4994bd3ad0460ed",
+      "signature": "3b4e3d3cfaa787db40923098a16604ef61d2d525e7e5c003092af35cde7d2c90",
       "contract": {
         "access": "WRITE",
         "purpose": "2 min",
@@ -959,7 +1034,7 @@
       }
     },
     "b5m": {
-      "signature": "63f0ab9a4a33ba44acb75ad00db51fe531074fb14cf67612dac05123f7f2f115",
+      "signature": "74a9eda0c2085d13dedb2774bbf1fa5ce2b38de563afae8f4d8c593fabfc6bc4",
       "contract": {
         "access": "WRITE",
         "purpose": "5 min",
@@ -1058,7 +1133,7 @@
       }
     },
     "b30m": {
-      "signature": "4faa89ef6df0973f0f13be06896f66ad103bb13c9411b998c34f508c1f168d8e",
+      "signature": "cae0495db231b245d5c387fcad95a938028298f8a0c602c264fa25147742ec14",
       "contract": {
         "access": "WRITE",
         "purpose": "30 min",
@@ -1157,7 +1232,7 @@
       }
     },
     "bRelease": {
-      "signature": "ecef8de3d79862e828016a49bab22fa3d06f0ace8289950e95bded277ed1b577",
+      "signature": "383990b259103d5acb2a9fff1a098df535dae154f4510a18db2e958d719fda29",
       "contract": {
         "access": "WRITE",
         "purpose": "Fin du forçage",
@@ -1256,7 +1331,7 @@
       }
     },
     "bBack": {
-      "signature": "acdfbd1aa86bc2167e6e8946b8f1040d9568e95976bb7ccdae60043adc0f3955",
+      "signature": "0bcd16ac5797965534e232e96b25dc3680c90fc82c412637190df4739b4f6f7f",
       "contract": {
         "access": "LOCAL",
         "purpose": "Retour",
@@ -1264,7 +1339,7 @@
       }
     },
     "tmForce": {
-      "signature": "2fb10e9f4565447e77cdb60cb36b88f3b1990b49aeb4557bdfb37f6962e6a78b",
+      "signature": "c4081106258efd4cd3fb597979c1b91162eb66891de48b1ecb358c8718faab01",
       "contract": {
         "access": "READ",
         "purpose": "Actualisation du statut chaque seconde",
@@ -1371,7 +1446,7 @@
       }
     },
     "bSelect": {
-      "signature": "c6193b57978074fcb0857bc5f89de4123d04b1f4377308d7045e688e0a72d7e4",
+      "signature": "264c01c8ce4108e0e030f1bc51a05b39b5e13ef95c6507b4369ac767161420cb",
       "contract": {
         "access": "READ",
         "purpose": "Sélection et requête de statut",
@@ -1480,110 +1555,110 @@
   },
   "geometry": {
     "tTitle": {
-      "signature": "0b24a0e0462b0f97cef49b995cae3eb2e3a4fa21883597c7d12aeaad1349faef",
+      "signature": "95642c757d93ca6a416eb766b4cad3997e5454897fbd51f098a08fc251d0bfb2",
       "spec": {
         "kind": "visual"
       }
     },
     "tStatus": {
-      "signature": "bcac4c22bce34981e1ff86b6363f9f898ce6f76f6596e34ef01a1c5135fc9181",
+      "signature": "f8addf409d0b528770947f0ca642e9afa85cea2d40057b303974c2f238e8ba30",
       "spec": {
         "kind": "visual"
       }
     },
     "bFiltr": {
-      "signature": "a41b368d93958486d4bdf243a020be7dc115f2c43ad9e70539d790c518711696",
+      "signature": "5bc19df838dbc578b1d232a5be911591b1cef183020417e3309bbf1b05aced30",
       "spec": {
         "kind": "touch",
         "zone": "bFiltr"
       }
     },
     "bPh": {
-      "signature": "18408d5c26fed43b2e542ba1a4e36d900728d7a06bc1c0130918e019923d841d",
+      "signature": "7722491249f27c285cdba392e5029530be64747f4bbe9bf2dabb00e2a7db48c5",
       "spec": {
         "kind": "touch",
         "zone": "bPh"
       }
     },
     "bTreat": {
-      "signature": "142cce460999accdbca4d7fe74747588ac49032628070e2899f96b1115c3fad2",
+      "signature": "eff85477b933b14c7b404fcd51a7db12ccb3e7ac609b405a80d408db5ea4835e",
       "spec": {
         "kind": "touch",
         "zone": "bTreat"
       }
     },
     "bRobot": {
-      "signature": "d02967b5d7d7df132206a68694382062831055912ae1258e2dcb8976a0505639",
+      "signature": "6fa447a6bca0e5932295dd0c142aca85414127b73d64d49eb0f54a0961f93fd8",
       "spec": {
         "kind": "touch",
         "zone": "bRobot"
       }
     },
     "bFill": {
-      "signature": "1770d11062515ed1dfbedc2d8b890cd869f4dd241a4a896bf01c0ed404e29a8a",
+      "signature": "00c5b2c533d1362d3c6b764859d2ee697127180beadced073027e18e1c8b744d",
       "spec": {
         "kind": "touch",
         "zone": "bFill"
       }
     },
     "bHeat": {
-      "signature": "2857973b466eecad614920fe05d010154a89587375358fcf5384228f336ad196",
+      "signature": "37a3cefba71dbd8fa50ee5579a078b9e5c8e516ada7bedd919594f7e0bd94366",
       "spec": {
         "kind": "touch",
         "zone": "bHeat"
       }
     },
     "b30s": {
-      "signature": "9631c43f279c6ed689ec80f19c86fce89a3743b8540ff9aade96431b8dd3d575",
+      "signature": "293f9ef521a2708c985f4893de002fd9df1778ce7c8a207a9b77da20799eb8bb",
       "spec": {
         "kind": "touch",
         "zone": "b30s"
       }
     },
     "b2m": {
-      "signature": "7f7c978ffb67783e16fbcaf5a83f65054f58b993d216a9770a575c50fa5f1f00",
+      "signature": "3e9f8511006edfc98102384505cce33de72b65598b84722664dc78a043eba085",
       "spec": {
         "kind": "touch",
         "zone": "b2m"
       }
     },
     "b5m": {
-      "signature": "178bc70347395e312c1c1e58f148d56d9d99b27ce0dd40074912a002ba608843",
+      "signature": "019a044b1f39494fd269aa55dd4d2081c2625e8c144b0ffba75f52b0eee9326e",
       "spec": {
         "kind": "touch",
         "zone": "b5m"
       }
     },
     "b30m": {
-      "signature": "ef22d08861c3e1e25db4ececb58fdaf1e8966df12ea3802615eea6045c2a346f",
+      "signature": "953606e21cb12f4362e5f3c7a672d3f4f12bc9028bb2b4b6a63003fe36a40a60",
       "spec": {
         "kind": "touch",
         "zone": "b30m"
       }
     },
     "bRelease": {
-      "signature": "f85567eaf17defe24d73a8888177b858c66d644b8ccf4f03dd9c0b6af800a31a",
+      "signature": "110d3ff7be3309f59405e638d15c133f2138681d73be134935c52cfbdb4f1555",
       "spec": {
         "kind": "touch",
         "zone": "bRelease"
       }
     },
     "bBack": {
-      "signature": "b9e44f794d7bbc8b61fe68eec4ada81830ac823b569406bf74621cdc4c7a8a9c",
+      "signature": "de7f7b0556d9cdd6023196c65430dbc4cebfb3e8b94d7704abc327545e1e94bb",
       "spec": {
         "kind": "touch",
         "zone": "bBack"
       }
     },
     "tmForce": {
-      "signature": "9bd17b271f28b0d59c929aaed1c73fae52e3fd87a6687a80944db8e8a38e82c2",
+      "signature": "2c8b8a2325a4fd6c6839fbd6feb05f16689501aef2fba004ab3a7b3e63329cff",
       "spec": {
         "kind": "nonvisual",
         "reason": "Temporisateur sans zone graphique"
       }
     },
     "bSelect": {
-      "signature": "e81a6b389193dcfc2902e9659aa8e94fadcb563fbea8dc9559b619b173aa77df",
+      "signature": "ddf507341579f6d7cde329fa198d5cc69b074cf396c4b26aac351df65c3a0d3c",
       "spec": {
         "kind": "visual"
       }
