@@ -40,7 +40,8 @@
 
 # Generated firmware and build indexes; never force-add binary/ outputs.
 # Canonical Nextion TFTs reside in nextion/releases/ or nextion/candidates/.
-binary/
+/binary/
+/NextionRemoteDisplay/binary/
 compile_commands.json
 .clang_complete
 .gcc-flags.json
@@ -85,3 +86,27 @@ htmlcov/
 *.temp
 *.bak
 *.orig
+# Build-generated headers; generators are the source of truth.
+/src/Core/Generated/ConfigDefaults_Generated.h
+/src/Core/Generated/DataValueCatalog_Generated.h
+/src/Core/Generated/EquipmentMetric_Generated.h
+/src/Core/Generated/ModuleDataModel_Generated.h
+/src/Core/Generated/ModuleRuntime_Generated.h
+/src/Core/Generated/RuntimeUiAlarmText_Generated.h
+/src/Core/Generated/RuntimeUiManifestJson_Generated.h
+/src/Core/Generated/RuntimeUiManifest_Generated.h
+/NextionRemoteDisplay/src/Core/Generated/ModuleDataModel_Generated.h
+/NextionRemoteDisplay/src/Core/Generated/ModuleRuntime_Generated.h
+/NextionRemoteDisplay/src/Core/Generated/ProvisioningPortalAssets_Generated.h
+/NextionRemoteDisplay/src/Core/Generated/RuntimeUiAlarmText_Generated.h
+/NextionRemoteDisplay/src/Core/Generated/RuntimeUiManifestJson_Generated.h
+/NextionRemoteDisplay/src/Core/Generated/RuntimeUiManifest_Generated.h
+/src/Modules/HMIModule/ConfigMenuPaths_Generated.h
+
+# Optional generator output and transient configuration metadata.
+/data/webinterface/runtimeui.json
+/NextionRemoteDisplay/data/webinterface/runtimeui.json
+/data/webinterface/cfgdocs.json
+/data/webinterface/cfgmods.json
+/data/webinterface/cfgdocs.jz
+/data/webinterface/cfgmods.jz

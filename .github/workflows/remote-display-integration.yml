@@ -52,11 +52,13 @@ jobs:
           python scripts/tests/test_platformio_build_matrix.py
           python scripts/tests/test_platformio_all_target.py
           python scripts/tests/test_manifest_stability.py
+          python scripts/tests/test_published_ota_restore.py
+          python scripts/check_generated_outputs.py
       - name: Install PlatformIO
         run: python -m pip install 'pioarduino==6.2.0'
       - name: Compile independent ESP32 firmware
         run: pio run -e NextionRemoteDisplay
-      - name: Validate RemoteDisplay 2026.12.1 in the live HTTP catalogue and Git protection
+      - name: Validate RemoteDisplay in the live HTTP catalogue and Git protection
         run: |
           python - <<'PY'
           import hashlib, json
@@ -64,13 +66,13 @@ jobs:
           live = Path("binary/manifest.json")
           assert live.read_bytes() == Path(".pio/local-release/manifest.json").read_bytes()
           items = json.loads(live.read_text(encoding="utf-8"))["artifacts"]["remote-display"]
-          assert len(items) == 1 and items[0]["version"] == "2026.12.1", items
+          assert len(items) == 1 and items[0]["version"] == "2026.12.3", items
           firmware = Path("binary") / items[0]["path"]
           assert items[0]["size"] == firmware.stat().st_size
           assert items[0]["sha256"] == hashlib.sha256(firmware.read_bytes()).hexdigest()
           PY
-          test "$(git ls-files -v binary/manifest.json | cut -c1)" = "S"
-          git diff --exit-code -- binary/manifest.json
+          python scripts/check_generated_outputs.py
+          test -z "$(git status --porcelain)"
       - name: Check that the RemoteDisplay build did not downgrade Core
         run: |
           pio --version
@@ -82,7 +84,7 @@ jobs:
           pio run -e nextion -t manifest
           python -c "import json,pathlib; p=pathlib.Path('.pio/local-release/manifest.json'); m=json.loads(p.read_text()); assert len([e for e in m['artifacts']['nextion'] if e['version']=='7.0.0'])==3"
           python -c "from pathlib import Path; assert Path('binary/manifest.json').read_bytes() == Path('.pio/local-release/manifest.json').read_bytes()"
-          git diff --exit-code -- binary/manifest.json
+          test -z "$(git status --porcelain)"
       - name: Validate opt-in complete PlatformIO build using all meta-environment
         run: pio run -e all
       - name: Validate ALL OTA manifests and artifacts together
@@ -90,14 +92,14 @@ jobs:
       - name: Confirm aggregate HTTP manifest is current without dirtying Git
         run: |
           python -c "from pathlib import Path; assert Path('binary/manifest.json').read_bytes() == Path('.pio/local-release/manifest.json').read_bytes()"
-          test "$(git ls-files -v binary/manifest.json | cut -c1)" = "S"
-          git diff --exit-code -- binary/manifest.json
+          python scripts/check_generated_outputs.py
+          test -z "$(git status --porcelain)"
       - name: Check durable RemoteDisplay export (not temporary .pio image)
         run: |
           # Building the other environments may clean .pio/build for a
           # previously processed environment; OTA uses the exported firmware.
-          test -s NextionRemoteDisplay/binary/FlowIO_RemoteDisplay_ESP32-2026.12.1.bin
-          python -c "import hashlib,json,pathlib; r=pathlib.Path('NextionRemoteDisplay/binary'); m=json.loads((r/'manifest.json').read_text()); p=r/m['firmware']['file']; assert m['version']=='2026.12.1'; assert p.name=='FlowIO_RemoteDisplay_ESP32-2026.12.1.bin'; assert p.stat().st_size==m['firmware']['size']; assert hashlib.sha256(p.read_bytes()).hexdigest()==m['firmware']['sha256']"
+          test -s NextionRemoteDisplay/binary/FlowIO_RemoteDisplay_ESP32-2026.12.3.bin
+          python -c "import hashlib,json,pathlib; r=pathlib.Path('NextionRemoteDisplay/binary'); m=json.loads((r/'manifest.json').read_text()); p=r/m['firmware']['file']; assert m['version']=='2026.12.3'; assert p.name=='FlowIO_RemoteDisplay_ESP32-2026.12.3.bin'; assert p.stat().st_size==m['firmware']['size']; assert hashlib.sha256(p.read_bytes()).hexdigest()==m['firmware']['sha256']"
 
   ota-nextion-recovery:
     # Independent from manifest and MQTT/HA guards: OTA screen regressions
@@ -160,5 +162,5 @@ jobs:
       - name: Confirm Waveshare build updates HTTP manifest without dirtying Git
         run: |
           python -c "from pathlib import Path; assert Path('binary/manifest.json').read_bytes() == Path('.pio/local-release/manifest.json').read_bytes()"
-          test "$(git ls-files -v binary/manifest.json | cut -c1)" = "S"
-          git diff --exit-code -- binary/manifest.json
+          python scripts/check_generated_outputs.py
+          test -z "$(git status --porcelain)"

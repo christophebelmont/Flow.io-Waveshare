@@ -1,0 +1,16 @@
+name: Generated build output guard
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  generated-output-guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: python scripts/check_generated_outputs.py
+      - run: python scripts/tests/test_published_ota_restore.py
+      - run: python scripts/tests/test_manifest_stability.py
+      - run: python scripts/tests/test_runtimeui_git_pull_stability.py
