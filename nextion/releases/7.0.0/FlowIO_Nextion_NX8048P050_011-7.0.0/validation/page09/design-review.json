@@ -39,7 +39,7 @@
   },
   "resources": {
     "registered_pictures": 30,
-    "added_pictures": 1,
+    "added_pictures": 0,
     "replaced_pictures": [],
     "migrated_fonts": [],
     "new_duplicate_pngs": 0,
@@ -48,9 +48,7 @@
   "pages": [
     "page09",
     "pageHome",
-    "pageHomeAnim",
-    "pageCfgMenu",
-    "globals"
+    "pageHomeAnim"
   ],
   "source_files": {
     "app.toml": "e6993a9df718eff9e2e214e4577701ae6dd76b21621688541db6eeea46e98c7d",
@@ -77,7 +75,7 @@
     "pages/Splash.page.toml": "1f8616674916c99b0e2676d0c2e46aade575f7a4c033376b37b0528c593880f4",
     "pages/globals.nx": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "pages/globals.page.toml": "d25c5be1e9f79ff31ede31077a10ea9cfc39e01125024967da1c495636ffa954",
-    "pages/page09.nx": "3ad2bd4af9278fdfed10b14e2eaab99b0166c64ec0bf6ff548aa3dc1f35ad3be",
+    "pages/page09.nx": "defdc16cd669215a1f177b0c77105921fb1fbcded916722116685ac6c7d85c54",
     "pages/page09.page.toml": "860efa25548b6cae9cdd63c4d9b2b9845e626fadff832ce715230436ce486184",
     "pages/pageAlarms.nx": "6ed85fc613eb1084efc71991a0c00fb4349b37997af38e4c96f8746054d409ef",
     "pages/pageAlarms.page.toml": "cfcf260c61d34edcf7404e75e53b39f3219f23e238e36ff287d9e736009a540f",
@@ -85,9 +83,9 @@
     "pages/pageCfgMenu.page.toml": "2ca48aacba426d403600aeebe931c660f50e5fbee8536be1d4e8f17a3857adb1",
     "pages/pageHelp.nx": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "pages/pageHelp.page.toml": "f5265f7b13cffe393a3df578fb863c40bc77b19d084a1df6cd03c3bf0169a52a",
-    "pages/pageHome.nx": "7833c8fc20162dbe8440c1eb7eb61ce2f3f430ef489a75447652699828bd2d97",
+    "pages/pageHome.nx": "cc9ed3a92739bf8b166c0a839efc37a74c36337c2de10e4c22be464d49f83edb",
     "pages/pageHome.page.toml": "e6a89bd041d83506b434990f5652ddf927de0214634c231d4e4cff55a91d51ef",
-    "pages/pageHomeAnim.nx": "41d7681b025a3261090cbef7d81371a7b6bf8bf0b1abe3b02181cbe801e52318",
+    "pages/pageHomeAnim.nx": "0bfb797de7ec7eed4b2d625b46cea8085725d9906d90462b67ad5bac2aacd2fb",
     "pages/pageHomeAnim.page.toml": "4ffb94e983be10df0f1b7e50b68f23e1a99a24910fbf8d9839843feeb49adf19",
     "pages/pageKeyBoard.nx": "33622b7263a6734fcf8647fe2b0d37713011c5bbc5625591a98f2aba14b72be7",
     "pages/pageKeyBoard.page.toml": "ef7018d3fabd4c6261f52e1a565c8c255561a16928851c209fffc43ceca0d264",
@@ -127,15 +125,15 @@
     "pictures/picture-0029.png": "8a03a8d976d988dfd1e678aeaa22e8cda875ed97f44b18a5317cc86ecb27aa44",
     "program.nx": "81e97cbac2ba7b43b611da23944d486ed3f256c3eb6ff4622db8265fd4fdfc75"
   },
-  "contract_registry_sha256": "0eac56af5dfe2b9ea376702b62d541abfd30869375b540538e740f5d8107b39b",
-  "contract_registry_base_sha256": null,
-  "request_contract_sha256": "23f986c30c7e2fe31b798200ce4c422da6f34917c5030d4435f3991faee90fd6",
+  "contract_registry_sha256": "1fe20db2265944384640f8e3e3d0e24ae6ed35b4fbb5be97fe17323fde03e7da",
+  "contract_registry_base_sha256": "0eac56af5dfe2b9ea376702b62d541abfd30869375b540538e740f5d8107b39b",
+  "request_contract_sha256": "573f09d4d6968d2256e2bcb70a2ccd28fb07ab0c0dfede5f6d58a54e96eebebd",
   "request_conformity": {
-    "evidence_sha256": "24187332bd66bde4ad4ce92b8db1980bfe1a6a43d0058a91e49c6fdfa6d55456",
+    "evidence_sha256": "0f4d6cb7ed3ae9a874e7dce251482f09ce9b055155b1ccf71e40978bbc5a6a97",
     "owner_decision": {
       "approved": true,
-      "evidence_sha256": "24187332bd66bde4ad4ce92b8db1980bfe1a6a43d0058a91e49c6fdfa6d55456",
-      "decision": "Validation explicite précédente conservée : seule normalisation native lossless (RGB565, défauts et ordre des blocs d’événements), fonctions/positions inchangées."
+      "evidence_sha256": "0f4d6cb7ed3ae9a874e7dce251482f09ce9b055155b1ccf71e40978bbc5a6a97",
+      "decision": "Validation explicite des trois pages par le propriétaire."
     }
   }
 }

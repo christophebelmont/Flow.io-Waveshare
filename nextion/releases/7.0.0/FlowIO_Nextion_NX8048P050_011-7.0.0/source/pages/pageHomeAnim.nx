@@ -2023,7 +2023,9 @@ on animFiltration.up:
   if(globals.vaForcePressed.val==1&&globals.vaForceRole.val==0)
   {
     globals.vaForcePressed.val=0
-    if(globals.vaForceHold.val>=5)
+    sys0=globals.vaStates.val/8
+    sys0=sys0%2
+    if(globals.vaForceHold.val>=5||sys0==1)
     {
       page page09
     }else
@@ -2043,7 +2045,9 @@ on animValve.up:
   if(globals.vaForcePressed.val==1&&globals.vaForceRole.val==4)
   {
     globals.vaForcePressed.val=0
-    if(globals.vaForceHold.val>=5)
+    sys0=globals.vaStates.val/8
+    sys0=sys0%2
+    if(globals.vaForceHold.val>=5||sys0==1)
     {
       page page09
     }else
@@ -2063,7 +2067,9 @@ on animPACpower.up:
   if(globals.vaForcePressed.val==1&&globals.vaForceRole.val==5)
   {
     globals.vaForcePressed.val=0
-    if(globals.vaForceHold.val>=5)
+    sys0=globals.vaStates.val/8
+    sys0=sys0%2
+    if(globals.vaForceHold.val>=5||sys0==1)
     {
       page page09
     }else
@@ -2083,7 +2089,9 @@ on animPH.up:
   if(globals.vaForcePressed.val==1&&globals.vaForceRole.val==1)
   {
     globals.vaForcePressed.val=0
-    if(globals.vaForceHold.val>=5)
+    sys0=globals.vaStates.val/8
+    sys0=sys0%2
+    if(globals.vaForceHold.val>=5||sys0==1)
     {
       page page09
     }else
@@ -2103,7 +2111,9 @@ on animTraitement.up:
   if(globals.vaForcePressed.val==1&&globals.vaForceRole.val==2)
   {
     globals.vaForcePressed.val=0
-    if(globals.vaForceHold.val>=5)
+    sys0=globals.vaStates.val/8
+    sys0=sys0%2
+    if(globals.vaForceHold.val>=5||sys0==1)
     {
       page page09
     }else
@@ -2132,7 +2142,9 @@ on animRobot.up:
   if(globals.vaForcePressed.val==1&&globals.vaForceRole.val==3)
   {
     globals.vaForcePressed.val=0
-    if(globals.vaForceHold.val>=5)
+    sys0=globals.vaStates.val/8
+    sys0=sys0%2
+    if(globals.vaForceHold.val>=5||sys0==1)
     {
       page page09
     }else

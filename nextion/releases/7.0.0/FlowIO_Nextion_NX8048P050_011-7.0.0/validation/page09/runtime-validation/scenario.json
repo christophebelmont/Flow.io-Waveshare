@@ -462,6 +462,294 @@
       "values": {
         "tWaterTemp.txt": "__._°C"
       }
+    },
+    {
+      "name": "pageHome_manual_short",
+      "start_page": "pageHome",
+      "steps": [
+        {
+          "send": "globals.vaStates.val=0"
+        },
+        {
+          "send": "click btPump,1"
+        },
+        {
+          "send": "click btPump,0"
+        }
+      ],
+      "expected_page": "pageHome",
+      "values": {},
+      "serial": [
+        "SIM SEND: 23 03 60 09 01"
+      ]
+    },
+    {
+      "name": "pageHome_manual_long",
+      "start_page": "pageHome",
+      "steps": [
+        {
+          "send": "globals.vaStates.val=0"
+        },
+        {
+          "send": "click btPump,1"
+        },
+        {
+          "wait_ms": 1200
+        },
+        {
+          "send": "click btPump,0"
+        }
+      ],
+      "expected_page": "page09",
+      "values": {
+        "globals.vaForceRole.val": 0,
+        "tTitle.txt": "Commande temporisée"
+      },
+      "serial": [
+        "SIM SEND: 23 02 50 09"
+      ]
+    },
+    {
+      "name": "pageHome_auto_short",
+      "start_page": "pageHome",
+      "steps": [
+        {
+          "send": "globals.vaStates.val=8"
+        },
+        {
+          "send": "click btPump,1"
+        },
+        {
+          "send": "click btPump,0"
+        }
+      ],
+      "expected_page": "page09",
+      "values": {
+        "globals.vaForceRole.val": 0,
+        "tTitle.txt": "Mode auto : forçage"
+      },
+      "serial": [
+        "SIM SEND: 23 02 50 09"
+      ]
+    },
+    {
+      "name": "pageHome_auto_long",
+      "start_page": "pageHome",
+      "steps": [
+        {
+          "send": "globals.vaStates.val=8"
+        },
+        {
+          "send": "click btPump,1"
+        },
+        {
+          "wait_ms": 1200
+        },
+        {
+          "send": "click btPump,0"
+        }
+      ],
+      "expected_page": "page09",
+      "values": {
+        "globals.vaForceRole.val": 0,
+        "tTitle.txt": "Mode auto : forçage"
+      },
+      "serial": [
+        "SIM SEND: 23 02 50 09"
+      ]
+    },
+    {
+      "name": "pageHome_winter_short",
+      "start_page": "pageHome",
+      "steps": [
+        {
+          "send": "globals.vaStates.val=72"
+        },
+        {
+          "send": "click btPump,1"
+        },
+        {
+          "send": "click btPump,0"
+        }
+      ],
+      "expected_page": "page09",
+      "values": {
+        "globals.vaForceRole.val": 0,
+        "tTitle.txt": "Mode hiver : forçage"
+      },
+      "serial": [
+        "SIM SEND: 23 02 50 09"
+      ]
+    },
+    {
+      "name": "pageHome_winter_long",
+      "start_page": "pageHome",
+      "steps": [
+        {
+          "send": "globals.vaStates.val=72"
+        },
+        {
+          "send": "click btPump,1"
+        },
+        {
+          "wait_ms": 1200
+        },
+        {
+          "send": "click btPump,0"
+        }
+      ],
+      "expected_page": "page09",
+      "values": {
+        "globals.vaForceRole.val": 0,
+        "tTitle.txt": "Mode hiver : forçage"
+      },
+      "serial": [
+        "SIM SEND: 23 02 50 09"
+      ]
+    },
+    {
+      "name": "pageHomeAnim_manual_short",
+      "start_page": "pageHomeAnim",
+      "steps": [
+        {
+          "send": "globals.vaStates.val=0"
+        },
+        {
+          "send": "click animFiltration,1"
+        },
+        {
+          "send": "click animFiltration,0"
+        }
+      ],
+      "expected_page": "pageHomeAnim",
+      "values": {},
+      "serial": [
+        "SIM SEND: 23 03 60 09 01"
+      ]
+    },
+    {
+      "name": "pageHomeAnim_manual_long",
+      "start_page": "pageHomeAnim",
+      "steps": [
+        {
+          "send": "globals.vaStates.val=0"
+        },
+        {
+          "send": "click animFiltration,1"
+        },
+        {
+          "wait_ms": 1200
+        },
+        {
+          "send": "click animFiltration,0"
+        }
+      ],
+      "expected_page": "page09",
+      "values": {
+        "globals.vaForceRole.val": 0,
+        "tTitle.txt": "Commande temporisée"
+      },
+      "serial": [
+        "SIM SEND: 23 02 50 09"
+      ]
+    },
+    {
+      "name": "pageHomeAnim_auto_short",
+      "start_page": "pageHomeAnim",
+      "steps": [
+        {
+          "send": "globals.vaStates.val=8"
+        },
+        {
+          "send": "click animFiltration,1"
+        },
+        {
+          "send": "click animFiltration,0"
+        }
+      ],
+      "expected_page": "page09",
+      "values": {
+        "globals.vaForceRole.val": 0,
+        "tTitle.txt": "Mode auto : forçage"
+      },
+      "serial": [
+        "SIM SEND: 23 02 50 09"
+      ]
+    },
+    {
+      "name": "pageHomeAnim_auto_long",
+      "start_page": "pageHomeAnim",
+      "steps": [
+        {
+          "send": "globals.vaStates.val=8"
+        },
+        {
+          "send": "click animFiltration,1"
+        },
+        {
+          "wait_ms": 1200
+        },
+        {
+          "send": "click animFiltration,0"
+        }
+      ],
+      "expected_page": "page09",
+      "values": {
+        "globals.vaForceRole.val": 0,
+        "tTitle.txt": "Mode auto : forçage"
+      },
+      "serial": [
+        "SIM SEND: 23 02 50 09"
+      ]
+    },
+    {
+      "name": "pageHomeAnim_winter_short",
+      "start_page": "pageHomeAnim",
+      "steps": [
+        {
+          "send": "globals.vaStates.val=72"
+        },
+        {
+          "send": "click animFiltration,1"
+        },
+        {
+          "send": "click animFiltration,0"
+        }
+      ],
+      "expected_page": "page09",
+      "values": {
+        "globals.vaForceRole.val": 0,
+        "tTitle.txt": "Mode hiver : forçage"
+      },
+      "serial": [
+        "SIM SEND: 23 02 50 09"
+      ]
+    },
+    {
+      "name": "pageHomeAnim_winter_long",
+      "start_page": "pageHomeAnim",
+      "steps": [
+        {
+          "send": "globals.vaStates.val=72"
+        },
+        {
+          "send": "click animFiltration,1"
+        },
+        {
+          "wait_ms": 1200
+        },
+        {
+          "send": "click animFiltration,0"
+        }
+      ],
+      "expected_page": "page09",
+      "values": {
+        "globals.vaForceRole.val": 0,
+        "tTitle.txt": "Mode hiver : forçage"
+      },
+      "serial": [
+        "SIM SEND: 23 02 50 09"
+      ]
     }
   ]
 }

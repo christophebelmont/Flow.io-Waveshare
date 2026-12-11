@@ -1,5 +1,19 @@
 on page09.load:
   vis bSelect,0
+  sys0=globals.vaStates.val/8
+  sys0=sys0%2
+  sys1=globals.vaStates.val/64
+  sys1=sys1%2
+  if(sys1==1)
+  {
+    tTitle.txt="Mode hiver : forçage"
+  }else if(sys0==1)
+  {
+    tTitle.txt="Mode auto : forçage"
+  }else
+  {
+    tTitle.txt="Commande temporisée"
+  }
   printh 23 02 50 09
   click bSelect,1
 

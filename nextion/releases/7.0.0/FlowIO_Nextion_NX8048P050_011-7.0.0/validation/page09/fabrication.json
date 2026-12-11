@@ -5,15 +5,13 @@
   "pages": [
     "page09",
     "pageHome",
-    "pageHomeAnim",
-    "pageCfgMenu",
-    "globals"
+    "pageHomeAnim"
   ],
   "hmi": "FlowIO_Nextion_NX8048P050_011-7.0.0.HMI",
   "version": "7.0.0",
-  "base_master_sha256": "b504b852123ed6d25e43da15aa3cef1c0fb7efdbbc9f153da1fb138ea1f5edc5",
+  "base_master_sha256": "731f9e63e2cbc3b5f8e5c2e24a4e48a71d0f67dbfbb4e133d2e604fc8ac19e1d",
   "wallpaper_sha256": "8a03a8d976d988dfd1e678aeaa22e8cda875ed97f44b18a5317cc86ecb27aa44",
-  "design_review_sha256": "8741f7a5358e6324f23d4219aac3b993c5d49e212cc662b6ff57d13c949c77bb",
+  "design_review_sha256": "6c4a16359b0ad536be0e390e393869e2b69a9d1a7812af7c2d010a38b41f9760",
   "extracted_files": {
     "app.toml": "e6993a9df718eff9e2e214e4577701ae6dd76b21621688541db6eeea46e98c7d",
     "defaults.toml": "97775fbff7e5bae424ff45b3b753cf6c902552d215a260bc44e9b93ba0ae822e",
@@ -39,7 +37,7 @@
     "pages/Splash.page.toml": "1f8616674916c99b0e2676d0c2e46aade575f7a4c033376b37b0528c593880f4",
     "pages/globals.nx": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "pages/globals.page.toml": "d25c5be1e9f79ff31ede31077a10ea9cfc39e01125024967da1c495636ffa954",
-    "pages/page09.nx": "3ad2bd4af9278fdfed10b14e2eaab99b0166c64ec0bf6ff548aa3dc1f35ad3be",
+    "pages/page09.nx": "defdc16cd669215a1f177b0c77105921fb1fbcded916722116685ac6c7d85c54",
     "pages/page09.page.toml": "860efa25548b6cae9cdd63c4d9b2b9845e626fadff832ce715230436ce486184",
     "pages/pageAlarms.nx": "6ed85fc613eb1084efc71991a0c00fb4349b37997af38e4c96f8746054d409ef",
     "pages/pageAlarms.page.toml": "cfcf260c61d34edcf7404e75e53b39f3219f23e238e36ff287d9e736009a540f",
@@ -47,9 +45,9 @@
     "pages/pageCfgMenu.page.toml": "2ca48aacba426d403600aeebe931c660f50e5fbee8536be1d4e8f17a3857adb1",
     "pages/pageHelp.nx": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "pages/pageHelp.page.toml": "f5265f7b13cffe393a3df578fb863c40bc77b19d084a1df6cd03c3bf0169a52a",
-    "pages/pageHome.nx": "7833c8fc20162dbe8440c1eb7eb61ce2f3f430ef489a75447652699828bd2d97",
+    "pages/pageHome.nx": "cc9ed3a92739bf8b166c0a839efc37a74c36337c2de10e4c22be464d49f83edb",
     "pages/pageHome.page.toml": "e6a89bd041d83506b434990f5652ddf927de0214634c231d4e4cff55a91d51ef",
-    "pages/pageHomeAnim.nx": "41d7681b025a3261090cbef7d81371a7b6bf8bf0b1abe3b02181cbe801e52318",
+    "pages/pageHomeAnim.nx": "0bfb797de7ec7eed4b2d625b46cea8085725d9906d90462b67ad5bac2aacd2fb",
     "pages/pageHomeAnim.page.toml": "4ffb94e983be10df0f1b7e50b68f23e1a99a24910fbf8d9839843feeb49adf19",
     "pages/pageKeyBoard.nx": "33622b7263a6734fcf8647fe2b0d37713011c5bbc5625591a98f2aba14b72be7",
     "pages/pageKeyBoard.page.toml": "ef7018d3fabd4c6261f52e1a565c8c255561a16928851c209fffc43ceca0d264",
@@ -91,38 +89,30 @@
   },
   "artifacts": {
     "FlowIO_Nextion_NX8048P050_011-7.0.0.HMI": {
-      "sha256": "731f9e63e2cbc3b5f8e5c2e24a4e48a71d0f67dbfbb4e133d2e604fc8ac19e1d",
-      "size": 12178052
+      "sha256": "42b3609154c0427f1139d91e6d47ee74a8d00c83c97ac9076a6250ece85b18ca",
+      "size": 12178978
     },
     "FlowIO_Nextion_NX8048P050_011-7.0.0.tft": {
-      "sha256": "e47d2af5744f85be42038acb0a57800f41d44b3e43b15bafb701c984a92a8bb3",
-      "size": 3624144
+      "sha256": "7acdbefc7a09f4d0ec65503d278e2327d1b14af28c51bb9929ce66038eba6094",
+      "size": 3624992
     },
     "FlowIO_Nextion_NX8048P070_011-7.0.0.tft": {
-      "sha256": "a53a3002ddc47c5ad3e3e26f6f00744bafd91fd3c5e110b2f84491b1cda9c981",
-      "size": 3624144
-    },
-    "previews/NX8048P050_011-globals.png": {
-      "sha256": "9f67a19f84e1cea9ee986be547e40d1dcb4e67392f59f68b1353443b7f496d32",
-      "size": 2351
+      "sha256": "ffaf185ac1b2ad7817a733556d9e8e3a540fd9bc587646a389aec9444a13b2db",
+      "size": 3624992
     },
     "previews/NX8048P050_011-page09.png": {
-      "sha256": "2189be216a8a4919f02508bea3c85d0a77d18c6736c7ae0a017ae8e8b4142611",
-      "size": 13380
-    },
-    "previews/NX8048P050_011-pageCfgMenu.png": {
-      "sha256": "fe2619302001e6d09f70f2d7fc90ae7f74ab29a0a10bb7dbbf820e083c097821",
-      "size": 247273
+      "sha256": "3a3d8ceb12ab0275ac1c93496b52c1db3610ebee5b3c168140f740c0201af413",
+      "size": 13617
     },
     "previews/NX8048P050_011-pageHome.png": {
-      "sha256": "526c70982632c6ec64eaba05f35aca9947b188a03430e6964e9b2d968b7ea879",
-      "size": 312384
+      "sha256": "d3ff1c0870d53222b85f7ec59615f999a554acf9de4a0b260fa3c6250fada250",
+      "size": 312446
     },
     "previews/NX8048P050_011-pageHomeAnim.png": {
-      "sha256": "d2d9809c488a9aa31e712bee181c22d5e48115868859c927a09a3efe7286d5af",
-      "size": 324929
+      "sha256": "dae2efbf1d20526e448fae5e02dc92f74b977de634f6f9e5d803d93e826229d0",
+      "size": 325024
     }
   },
-  "contract_registry_sha256": "0eac56af5dfe2b9ea376702b62d541abfd30869375b540538e740f5d8107b39b",
-  "contract_registry_base_sha256": null
+  "contract_registry_sha256": "1fe20db2265944384640f8e3e3d0e24ae6ed35b4fbb5be97fe17323fde03e7da",
+  "contract_registry_base_sha256": "0eac56af5dfe2b9ea376702b62d541abfd30869375b540538e740f5d8107b39b"
 }
