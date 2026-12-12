@@ -112,6 +112,8 @@ struct RelayIo {
 class PoolDeviceModule {
 public:
     // DEVICE_SLOT
+    // SERIAL_SNAPSHOT
+    SerialProfileSnapshot* serialProfileSnapshots_ = nullptr;
     PoolDeviceSlot slots_[POOL_DEVICE_MAX]{};
     RelayIo io;
     Pump pump;
@@ -210,6 +212,10 @@ void allDriverPolicies()
             assert(device.io.writes.empty() && device.pump.writes.empty() && device.io.analog == 0);
             assert(device.storage.writes == writes && slot.desiredOn == expected);
             assert(device.svcSetWritesEnabledImpl_(1) == POOLDEV_SVC_OK);
+            if (kind == PoolControlKind::Rs485) {
+                device.advance(60000);
+                assert(device.pump.writes.empty()); // Power-on hold after the first valid read.
+            }
             device.advance(3000);
             assert(slot.feedback.observedValid && slot.actualOn == expected);
             assert(device.storage.blobs.at("act0_run") == (std::vector<uint8_t>{1, uint8_t(expected)}));
@@ -243,10 +249,17 @@ void persistenceAndDriverChange()
     reboot.storage.blobs = original.storage.blobs;
     reboot.io.policies[0].retainPrevious = true;
     assert(applyPoolSerialProfile(PoolSerialModel::AquaGem, reboot.slots_[0].driverConfig));
+    reboot.slots_[0].driverConfig.mirror = true;
     assert(reboot.configureRuntime_());
     assert(reboot.slots_[0].desiredOn);
     assert(reboot.svcSetWritesEnabledImpl_(1) == POOLDEV_SVC_OK);
-    reboot.advance(3000);
+    reboot.advance(60000);
+    assert(!reboot.io.digital[0]);
+    reboot.advance(63000);
+    assert(reboot.io.digital[0] && reboot.slots_[0].feedback.observed.running);
+    reboot.pump.offline = true;
+    reboot.advance(6000);
+    assert(reboot.slots_[0].feedback.communicationLost && !reboot.io.digital[0]);
     assert(reboot.pump.running && reboot.pump.writes.front().value == 2900);
 
     // Stop is applied despite failed persistence, then retried at a bounded cadence.
@@ -330,7 +343,7 @@ void dependencyStartup()
     device.advance(6000);
     assert(child.desiredOn && child.bootResumePending);
     assert(device.svcSetWritesEnabledImpl_(1) == POOLDEV_SVC_OK);
-    device.advance(3000);
+    device.advance(63000);
     assert(child.actualOn && parent.actualOn && !child.bootResumePending);
     PoolDeviceTarget parentTarget{false, 100};
     assert(device.setTarget_(1, &parentTarget, true) == POOLDEV_SVC_OK);

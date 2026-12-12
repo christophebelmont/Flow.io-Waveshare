@@ -857,6 +857,20 @@ void PoolDeviceModule::tickDevices_(uint32_t nowMs, bool allowPersist)
             adoptSerialFeedback_(i, nowMs);
             if (s.feedback.error && !s.feedback.communicationDegraded && s.blockReason == POOL_DEVICE_BLOCK_NONE) s.blockReason = POOL_DEVICE_BLOCK_IO_ERROR;
         }
+        if (serial && s.driverReady && s.driverConfig.mirror) {
+            const bool on = poolMirrorOn(s.feedback, s.rs485BootCommandConfirmed,
+                safe && writesEnabled_ && s.blockReason == POOL_DEVICE_BLOCK_NONE &&
+                !poolFlowProtectionActive(s.feedback.telemetry));
+            const IoId output = IO_ID_DO_BASE + i;
+            uint8_t level = 0;
+            const bool known = ioSvc_->readDigital &&
+                ioSvc_->readDigital(ioSvc_->ctx, output, &level, nullptr, nullptr) == IO_OK;
+            if ((!known || bool(level) != on) &&
+                ioSvc_->writeDigital(ioSvc_->ctx, output, on, nowMs, i + 1) != IO_OK) {
+                s.blockReason = POOL_DEVICE_BLOCK_IO_ERROR;
+                ioSvc_->writeDigital(ioSvc_->ctx, output, false, nowMs, i + 1);
+            }
+        }
         if (dataStore_) SerialEquipmentValues::publish(dataStore_->values, i, s.driverConfig,
             s.desired, s.feedback, s.def.enabled && s.driverReady,
             nowMs, uint64_t(esp_timer_get_time()) / 1000ULL);
@@ -981,7 +995,7 @@ bool PoolDeviceModule::dependenciesSatisfied_(uint8_t slotIdx, bool continuing) 
         const PoolDeviceSlot& dep = slots_[i];
         if (!dep.used || !dep.def.enabled || !dep.driverReady ||
             dep.blockReason != POOL_DEVICE_BLOCK_NONE) return false;
-        if (!poolDependencyPermitsRun(s.driverConfig, dep.feedback, dep.effective.running, continuingHeat, now))
+        if (!poolDependencyPermitsRun(s.driverConfig, dep.feedback, dep.effective.running, continuingHeat, now, i))
             return false;
     }
     return true;

@@ -1,18 +1,21 @@
-# Forçage temporaire des équipements ON/OFF
+# Forçage temporaire des équipements
 
-Tous les PoolDevices équipés d'un pilote relais sont éligibles, indépendamment de
-leur rôle, nom, langue ou présence sur le tableau de bord. Un relais utilisé
-par plusieurs équipements est exclu pour éviter plusieurs propriétaires.
-Les sorties digitales associées projettent le même état. Les sorties libres,
-les consignes variables, les pilotes multi-vitesses et RS485 ne sont pas concernés.
+Les équipements à relais, à paliers, analogiques ou RS485 sont éligibles si
+leur commande est exclusive et leur politique de sécurité disponible. Le forçage
+porte sur la marche et conserve la consigne de vitesse ou de température.
 
-## Commande et interface web
+## Commande Web et Nextion
 
-« Gérer les équipements » propose **Forcer…** sur chaque équipement compatible,
-même sans mode automatique. Le panneau compact permet Marche/Arrêt et une durée
-de 1 à 1 440 minutes. **Modifier…** remplace la demande ; **Terminer le forçage**
-revient à la consigne guidée. Un badge apparaît seulement lors d'un forçage,
-d'une attente d'heure ou d'une erreur. L'état réel reste présenté séparément.
+Le dernier état valide détermine le sens de la commande. Un équipement arrêté
+propose un démarrage temporaire, un équipement en marche propose un arrêt
+temporaire. Sans état valide, le départ est indisponible. En cours de forçage,
+**Retour en automatique** annule le temporisateur sans imposer ON ou OFF.
+La logique du mode courant reprend la main, y compris en Manu.
+
+Sur le Web, choisir 15, 30 ou 60 minutes ou saisir une durée de 1 à 1 440 minutes.
+La page Nextion 09 garde les rôles existants et les durées 30 s, 2 min, 5 min et
+30 min. Les boutons verts indiquent un démarrage et les rouges un arrêt. La
+confirmation de commande ne constitue jamais une preuve de fonctionnement.
 
 Les [modes PoolLogic](../integration/poollogic-operating-modes.md) déterminent
 le contrôle : en Auto et Hiver, les rôles PoolLogic utilisent les forçages

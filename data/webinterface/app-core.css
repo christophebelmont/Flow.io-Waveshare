@@ -2127,3 +2127,25 @@ select.runtime-setpoint-input { width: auto; max-width: 120px; text-align: left;
 .dash-domain .status-sonde-slot.is-value .status-sonde-slot-value{font-size:18px;}
 .dash-domain .status-sonde-slot.is-value .status-sonde-slot-unit{font-size:10px;}
 .dash-domain .status-sonde-slot.is-bar .status-sonde-slot-value{font-size:18px;}
+
+.output-group, .output-rules fieldset {
+  min-width: 0;
+  margin: .75rem 0;
+  padding: .8rem;
+  border: 1px solid currentColor;
+  border-radius: .65rem;
+}
+.output-group legend, .output-rules legend { padding: 0 .4rem; font-weight: 600; }
+.output-rules label { display: flex; align-items: center; gap: .55rem; flex-wrap: wrap; margin: .4rem 0; }
+.output-rules input[type=number] { width: 8rem; }
+.output-rules label:has(:disabled), .control-row:has([data-key]:disabled) .control-label,
+.pool-driver-editor label:has(:disabled[data-mirror]) { opacity: .55; }
+.runtime-override-panel [hidden] { display: none !important; }
+.runtime-override-panel[data-action=start] { --override-color: #107155; }
+.runtime-override-panel[data-action=stop] { --override-color: #ab3038; }
+.runtime-override-panel .runtime-override-choices button[aria-pressed=true],
+.runtime-override-panel .runtime-override-footer button.primary {
+  background: var(--override-color);
+  border-color: var(--override-color);
+  color: #fff;
+}

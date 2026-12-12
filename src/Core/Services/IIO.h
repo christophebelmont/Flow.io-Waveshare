@@ -311,4 +311,6 @@ struct IOServiceV2 {
      *  External clients must use readAnalog, which honors the exposure gate. */
     IoStatus (*readAnalogRaw)(void* ctx, IoId id, float* outValue,
                               uint32_t* outTsMs, IoSeq* outSeq) = nullptr;
+    /** Reserve a feedback-only output before IO initializes the physical ports. */
+    IoStatus (*reserveBootOff)(void* ctx, uint8_t slot, uint8_t owner) = nullptr;
 };

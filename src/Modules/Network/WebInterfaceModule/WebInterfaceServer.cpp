@@ -8321,6 +8321,7 @@ void WebInterfaceModule::startServer_()
                 poolSvc->writesEnabled && poolSvc->writesEnabled(poolSvc->ctx);
             auto outputs = deviceDoc.createNestedArray("outputs");
             for (uint8_t n = 0; n < devices[idx].outputCount; ++n) outputs.add(devices[idx].outputs[n]);
+            deviceDoc["readback"] = devices[idx].serialHasReadback;
             deviceDoc["kind"] = uint8_t(devices[idx].capabilities.kind);
             deviceDoc["unit"] = uint8_t(devices[idx].capabilities.unit);
             deviceDoc["minimum"] = devices[idx].capabilities.minimum;
@@ -8374,6 +8375,27 @@ void WebInterfaceModule::startServer_()
                 deviceDoc["injected"] = nullptr;
             }
             serializeJson(deviceDoc, *response);
+        }
+        response->print("],\"outputs\":[");
+        if (ioSvc_ && ioSvc_->count && ioSvc_->idAt && ioSvc_->meta) {
+            const auto total = ioSvc_->count(ioSvc_->ctx);
+            bool first = true;
+            for (uint8_t index = 0; index < total; ++index) {
+                IoId id{};
+                IoEndpointMeta output{};
+                if (ioSvc_->idAt(ioSvc_->ctx, index, &id) != IO_OK ||
+                    ioSvc_->meta(ioSvc_->ctx, id, &output) != IO_OK || !(output.capabilities & IO_CAP_W) ||
+                    (output.kind != IO_KIND_DIGITAL_OUT && output.kind != IO_KIND_ANALOG_OUT)) continue;
+                if (!first) response->print(',');
+                first = false;
+                deviceDoc.clear();
+                deviceDoc["id"] = id;
+                deviceDoc["name"] = output.name;
+                deviceDoc["analog"] = output.kind == IO_KIND_ANALOG_OUT;
+                deviceDoc["min"] = output.minValid;
+                deviceDoc["max"] = output.maxValid;
+                serializeJson(deviceDoc, *response);
+            }
         }
         response->print("]}");
         request->send(response);

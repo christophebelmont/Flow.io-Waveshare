@@ -74,6 +74,9 @@ public:
 };
 
 uint32_t exercise(uint32_t commandAt, bool responsiveTransport = true, uint32_t disconnectPacAt = 0) {
+    // Measure delivery latency after AquaGem's mandatory power-on hold.
+    commandAt += 60000;
+    if (disconnectPacAt) disconnectPacAt += 60000;
     testNowMs = 0;
     SharedBus bus;
     bus.disconnectPacAt = disconnectPacAt;
@@ -87,7 +90,7 @@ uint32_t exercise(uint32_t commandAt, bool responsiveTransport = true, uint32_t 
     assert(pac.begin(pacConfig, nullptr, &scheduler.service(), 8));
     bool started = false, confirmed = false;
     uint32_t requestedAt = 0, confirmedAt = 0;
-    for (testNowMs = 10; testNowMs < 70000; testNowMs += 10) {
+    for (testNowMs = 10; testNowMs < 130000; testNowMs += 10) {
         // UART service now preempts web handlers, while application tasks may
         // still suffer the ~800 ms gaps observed in the incident.
         if (responsiveTransport) scheduler.tick(testNowMs, testNowMs * 1000);

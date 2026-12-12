@@ -11,15 +11,26 @@ inline bool poolFeedbackInhibitsRun(PoolControlKind kind, const PoolDeviceFeedba
     return kind != PoolControlKind::Rs485 && feedback.quality == PoolFeedbackQuality::Stale;
 }
 
-inline bool poolDependencyPermitsRun(const PoolDriverConfig& config, const PoolDeviceFeedback& parent,
-                                     bool parentRequestedOn, bool continuingHeat, uint32_t now)
+inline bool poolMirrorOn(const PoolDeviceFeedback& feedback, bool bootConfirmed, bool safe)
 {
+    return bootConfirmed && safe && !feedback.communicationLost && feedback.observedValid &&
+        feedback.quality == PoolFeedbackQuality::Confirmed && feedback.observed.running;
+}
+
+inline bool poolDependencyPermitsRun(const PoolDriverConfig& config, const PoolDeviceFeedback& parent,
+                                     bool parentRequestedOn, bool continuingHeat, uint32_t now,
+                                     uint8_t slot = 16)
+{
+    const uint16_t bit = slot < 16 ? uint16_t(1U << slot) : 0;
+    const bool specific = config.dependencyOverrides & bit;
+    const float minimum = specific ? config.dependencyLevels[slot] : config.dependencyMinimum;
+    const bool confirmed = specific ? bool(config.dependencyConfirmed & bit) : config.requireConfirmedDependency;
     if (!parentRequestedOn || !parent.observed.running ||
-        parent.observed.setpoint < config.dependencyMinimum) return false;
+        !(parent.observed.setpoint >= minimum)) return false;
     if (parent.error && !parent.communicationDegraded) return false;
     if (parent.observedValid)
-        return !config.requireConfirmedDependency || parent.quality == PoolFeedbackQuality::Confirmed;
-    return continuingHeat && config.verifiedFlowGraceMs && parent.hasObservation &&
+        return !confirmed || parent.quality == PoolFeedbackQuality::Confirmed;
+    return !confirmed && continuingHeat && config.verifiedFlowGraceMs && parent.hasObservation &&
         now - parent.observedAtMs <= config.verifiedFlowGraceMs;
 }
 

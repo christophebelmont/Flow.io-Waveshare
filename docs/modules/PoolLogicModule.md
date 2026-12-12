@@ -53,6 +53,24 @@ Le contrôle d'autorisation est commun dans PoolDevice, via le service typé
 PoolConfiguration. Les commandes de consigne restent disponibles dans les trois
 modes. L'éclairage et les slots sans rôle PoolLogic conservent leur contrôle direct.
 
+## Filtration en Manu et calendrier du robot
+
+En Manu, les changements de plage et le recalcul quotidien n’imposent aucune
+commande à la filtration. Les alarmes de pression, les dépendances, les limites
+journalières et les arrêts de sécurité restent prioritaires.
+
+Dans **ConfigStore → PoolLogic → Robot**, cocher les jours de nettoyage
+(`robot_day_1` pour lundi à `robot_day_7` pour dimanche). À la première installation
+et lors de la mise à jour, les sept cases sont décochées. Le délai
+`robot_delay_min` et la durée `robot_dur_min` conservent leurs valeurs.
+
+En Auto, un jour coché autorise un cycle après le délai de filtration effective.
+L’heure locale doit être synchronisée. Un délai de zéro et une durée de 240 minutes
+autorisent un départ immédiat pour quatre heures au maximum. La perte de filtration,
+un jour non sélectionné ou une horloge indisponible coupe la demande automatique.
+Le marqueur de fin de cycle est réinitialisé chaque jour. Les jours ne limitent
+ni la commande manuelle ni le forçage temporaire, qui conservent leurs sécurités.
+
 ## Forçage temporaire persistant
 
 Tous les PoolDevices ON/OFF compatibles disposent de commandes `pooldevice.override`

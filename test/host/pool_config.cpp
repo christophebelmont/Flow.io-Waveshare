@@ -61,7 +61,7 @@ int main() {
     assert(decoded.serial.telemetryProfile == PoolTelemetryProfile::HeatPumpPoly);
     char options[512], command[1024];
     assert(buildPoolModeHaTemplates(c.serial.modes, 7, options, sizeof(options), command, sizeof(command)));
-    SpiRamJsonDocument doc(4096);
+    SpiRamJsonDocument doc(16384);
     assert(!deserializeJson(doc, options) && doc.size() == 8);
     assert(strcmp(doc[0].as<const char*>(), c.serial.modes.options[0].label) == 0);
     char wrapped[1100]; snprintf(wrapped, sizeof(wrapped), "{\"cmd_tpl\":\"%s\"}", command);
@@ -69,10 +69,13 @@ int main() {
     assert(strstr(doc["cmd_tpl"].as<const char*>(), "pooldevice.mode"));
     assert(!buildPoolModeHaTemplates(c.serial.modes, 7, options, 2, command, sizeof(command)));
     doc.clear(); auto root = doc.to<JsonObject>();
-    PoolTelemetryState telemetry; telemetry.validBlocks = 5; telemetry.raw[0] = 1; telemetry.raw[2] = 0xFFCE;
+    PoolTelemetryState telemetry; telemetry.validBlocks = 1; telemetry.raw[0] = 1; telemetry.raw[10] = 0xFFCE;
     writePoolTelemetryJson(root, PoolTelemetryProfile::HeatPumpPoly, telemetry, true);
     assert(root["telemetry"]["high_pressure"].as<bool>() && !root["telemetry"]["low_pressure"].as<bool>());
     assert(root["telemetry"]["compressor_out"].as<float>() == -5);
+    assert(root["telemetry"]["voltage"].as<float>() == 0);
+    telemetry.validBlocks = 0;
+    writePoolTelemetryJson(root, PoolTelemetryProfile::HeatPumpPoly, telemetry);
     assert(root["telemetry"]["voltage"].isNull());
     assert(!doc.overflowed());
     for (const char* path : {"docs/examples/rs485/aquagem-candidate.json", "docs/examples/rs485/heatpump-poly-candidate.json"}) {
@@ -84,6 +87,13 @@ int main() {
         assert(parsePoolDriverConfig(encoded, decoded, error, sizeof(error)));
     }
 
+    assert(parsePoolDriverConfig(R"({"kind":3,"serial":{"model":1},"mirror":true,"dependency_minimum":900,"dependency_confirmed":true,"dependencies":[[15,1500,false],[2,0,true]]})", c, error, sizeof(error)));
+    assert(serializePoolDriverConfig(c, encoded, sizeof(encoded)));
+    assert(parsePoolDriverConfig(encoded, decoded, error, sizeof(error)));
+    assert(decoded.mirror && decoded.dependencyMinimum == 900 && decoded.requireConfirmedDependency);
+    assert(decoded.dependencyOverrides == 0x8004 && decoded.dependencyConfirmed == 4 && decoded.dependencyLevels[15] == 1500);
+    assert(!parsePoolDriverConfig(R"({"kind":0,"outputs":[0],"dependencies":[[16,0,true]]})", c, error, sizeof(error)));
+    assert(!parsePoolDriverConfig(R"({"kind":0,"outputs":[0],"dependencies":[[0,0,true],[0,2,false]]})", c, error, sizeof(error)));
     for (uint8_t model : {1,2}) {
         const std::string json = "{\"kind\":3,\"serial\":{\"model\":" + std::to_string(model) + "}}";
         assert(parsePoolDriverConfig(json.c_str(),c,error,sizeof(error)));

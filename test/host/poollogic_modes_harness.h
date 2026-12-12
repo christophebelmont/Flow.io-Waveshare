@@ -1,3 +1,4 @@
+#include "Modules/PoolLogicModule/RobotSchedule.h"
 #include <cassert>
 #include <cmath>
 #include <cstdio>
@@ -170,7 +171,7 @@ public:
     template<class... T> void emitActivity_(T...) {}
     template<class... T> void emitDeviceActivity_(T...) {}
     bool isDisinfectionType_(DisinfectionType type) const { return disinfectionType_ == type; }
-    bool currentO2LocalTime_(uint16_t& day, uint16_t& week, uint8_t& weekday, uint8_t& hour) const {
+    bool currentPoolLocalTime_(uint16_t& day, uint16_t& week, uint8_t& weekday, uint8_t& hour) const {
         day = 100; week = 14; weekday = 0; hour = 23; return clockSynced;
     }
     bool readPoolDeviceFlowLh_(uint8_t, float& flow) const { flow = 2; return true; }

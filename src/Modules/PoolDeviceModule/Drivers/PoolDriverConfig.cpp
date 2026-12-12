@@ -3,6 +3,7 @@
 #include "PoolSerialProfiles.h"
 #include "Core/SpiRamJsonDocument.h"
 #include <cstdio>
+#include <cmath>
 #include <cstring>
 
 namespace {
@@ -127,6 +128,22 @@ bool parsePoolDriverConfig(const char* json, PoolDriverConfig& out, char* error,
             c.flowPoints[c.flowPointCount++] = {point[0].as<float>(), point[1].as<float>()};
         }
     }
+    if (!field(obj, "mirror", c.mirror)) return fail("invalid mirror flag");
+    if (obj.containsKey("dependencies")) {
+        if (!obj["dependencies"].is<JsonArrayConst>()) return fail("invalid dependencies");
+        for (auto item : obj["dependencies"].as<JsonArrayConst>()) {
+            auto rule = item.as<JsonArrayConst>();
+            if (rule.size() != 3 || !rule[0].is<uint8_t>() || rule[0].as<unsigned>() >= 16 ||
+                !rule[1].is<float>() || !std::isfinite(rule[1].as<float>()) || !rule[2].is<bool>())
+                return fail("invalid dependency rule");
+            const uint8_t slot = rule[0].as<uint8_t>();
+            const uint16_t bit = uint16_t(1U << slot);
+            if (c.dependencyOverrides & bit) return fail("duplicate dependency");
+            c.dependencyOverrides |= bit;
+            c.dependencyLevels[slot] = rule[1].as<float>();
+            if (rule[2].as<bool>()) c.dependencyConfirmed |= bit;
+        }
+    }
     if (!validatePoolDriverConfig(c)) return fail("driver limits, steps or protocol are inconsistent");
     out = c;
     if (error && errorSize) error[0] = '\0';
@@ -141,6 +158,15 @@ bool serializePoolDriverConfig(const PoolDriverConfig& c, char* out, size_t size
     doc["minimum"] = c.capabilities.minimum; doc["maximum"] = c.capabilities.maximum;
     doc["startup"] = c.capabilities.startup;
     doc["dependency_minimum"] = c.dependencyMinimum; doc["dependency_confirmed"] = c.requireConfirmedDependency;
+    if (c.mirror) doc["mirror"] = true;
+    if (c.dependencyOverrides) {
+        auto rules = doc.createNestedArray("dependencies");
+        for (uint8_t i = 0; i < 16; ++i) {
+            if (!(c.dependencyOverrides & (1U << i))) continue;
+            auto rule = rules.createNestedArray();
+            rule.add(i); rule.add(c.dependencyLevels[i]); rule.add(bool(c.dependencyConfirmed & (1U << i)));
+        }
+    }
     if (c.verifiedFlowGraceMs) doc["verified_flow_grace_ms"] = c.verifiedFlowGraceMs;
     if (c.flowPointCount) {
         auto curve = doc.createNestedArray("flow_curve");

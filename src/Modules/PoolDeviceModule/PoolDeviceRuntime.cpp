@@ -672,6 +672,15 @@ bool PoolDeviceModule::configureDriver_(uint8_t slot)
             snprintf(s.driverError, sizeof(s.driverError), "Output reservation conflict or pulse output"); return false;
         }
     } else {
+        if (s.driverConfig.mirror) {
+            const IoId id = IO_ID_DO_BASE + slot;
+            if (!ioSvc_->claimOutputs || !ioSvc_->writeDigital ||
+                ioSvc_->claimOutputs(ioSvc_->ctx, &id, 1, owner) != IO_OK ||
+                ioSvc_->writeDigital(ioSvc_->ctx, id, false, millis(), owner) != IO_OK) {
+                snprintf(s.driverError, sizeof(s.driverError), "Mirror output unavailable");
+                return false;
+            }
+        }
         for (uint8_t i = 0; i < slot; ++i) {
             const auto& other = slots_[i];
             if (other.used && other.driverReady && other.def.enabled && s.def.enabled &&

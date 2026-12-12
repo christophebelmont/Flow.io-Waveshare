@@ -2829,6 +2829,7 @@ void HMIModule::publishForceStatus_(uint8_t role)
     if (!driver_ || !driverReady_) return;
     const auto* pool = services_ ? services_->get<PoolDeviceService>(ServiceId::PoolDevice) : nullptr;
     char text[32]{}; // Existing UDP HomeText payload capacity.
+    char action = '?';
     if (role == HmiForceProtocol::Summary) {
         if (!homePageVisible_) return;
         uint32_t remaining = UINT32_MAX;
@@ -2862,6 +2863,7 @@ void HMIModule::publishForceStatus_(uint8_t role)
         else if (slot >= POOL_DEVICE_MAX || !pool || !pool->meta || pool->meta(pool->ctx, slot, &meta) != POOLDEV_SVC_OK)
             snprintf(text, sizeof(text), "Equipement non configure");
         else if (meta.control.mode == ActuatorControlMode::Forced) {
+            action = '=';
             const uint32_t seconds = meta.control.remainingSec;
             uint8_t actual = 0;
             const bool observed = pool->readActualOn && pool->readActualOn(pool->ctx, slot, &actual, nullptr) == POOLDEV_SVC_OK;
@@ -2871,13 +2873,19 @@ void HMIModule::publishForceStatus_(uint8_t role)
         else if (!meta.control.supported) snprintf(text, sizeof(text), "Forcage non compatible");
         else if (!meta.control.available) snprintf(text, sizeof(text), "Forcage indisponible");
         else if (meta.blockReason) snprintf(text, sizeof(text), "Interlock / securite actif");
-        else snprintf(text, sizeof(text), "Pilotage normal");
+        else {
+            uint8_t actual = 0;
+            if (pool->readActualOn && pool->readActualOn(pool->ctx, slot, &actual, nullptr) == POOLDEV_SVC_OK) {
+                action = actual ? '-' : '+';
+                snprintf(text, sizeof(text), "%s", actual ? "Arreter pendant" : "Demarrer pendant");
+            } else snprintf(text, sizeof(text), "Etat indisponible");
+        }
     }
     if (role < HmiForceProtocol::Count) {
         // Identify the response even if UDP delivers a previous selection late.
         static constexpr const char* labels[] = {"Filtr", "pH", "Trait", "Robot", "Rempl", "PAC"};
         char labelled[32]{};
-        snprintf(labelled, sizeof(labelled), "%s: %.23s", labels[role], text);
+        snprintf(labelled, sizeof(labelled), "%c%u %s: %.20s", action, unsigned(role), labels[role], text);
         (void)driver_->publishHomeText(HmiHomeTextField::ForceStatus, labelled);
     } else (void)driver_->publishHomeText(HmiHomeTextField::ForceStatus, text);
 }
@@ -2892,7 +2900,21 @@ bool HMIModule::executeForceRequest_(uint8_t packed)
     if (slot >= POOL_DEVICE_MAX || slot != forceSelectedSlot_ || !cmdSvc_ || !cmdSvc_->execute) return false;
     char args[64]{};
     char reply[192]{};
-    const char* command = duration ? "pooldevice.override_on" : "pooldevice.release";
+    const auto* pool = services_ ? services_->get<PoolDeviceService>(ServiceId::PoolDevice) : nullptr;
+    PoolDeviceSvcMeta meta{};
+    if (!pool || !pool->meta || pool->meta(pool->ctx, slot, &meta) != POOLDEV_SVC_OK) return false;
+    const bool stop = (packed & HmiForceProtocol::Stop) != 0;
+    if (duration) {
+        uint8_t actual = 0;
+        if (meta.control.mode != ActuatorControlMode::Guided || !pool->readActualOn ||
+            pool->readActualOn(pool->ctx, slot, &actual, nullptr) != POOLDEV_SVC_OK ||
+            bool(actual) != stop) {
+            publishForceStatus_(role);
+            return false;
+        }
+    }
+    const char* command = !duration ? "pooldevice.release" :
+        stop ? "pooldevice.override_off" : "pooldevice.override_on";
     if (duration) snprintf(args, sizeof(args), "{\"slot\":%u,\"duration_s\":%lu}", unsigned(slot), (unsigned long)duration);
     else snprintf(args, sizeof(args), "{\"slot\":%u}", unsigned(slot));
     const bool ok = cmdSvc_->execute(cmdSvc_->ctx, command, args, nullptr, systemActor(), reply, sizeof(reply));
