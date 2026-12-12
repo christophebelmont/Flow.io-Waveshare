@@ -373,7 +373,7 @@ on bUpdateBt.down:
       }
     }
     sys0=globals.vaStates.val/512
-    sys0%=4
+    sys0%=2
     if(sys0>0)
     {
       tmAnimAct.en=1
@@ -418,20 +418,32 @@ on bUpdateBt.down:
   cirs 621,239,2,tMode.pco
 
 on bUpdateGauge.down:
-  //Update error message
+  // Preserve the scrolling area for other errors and force updates.
+  tErrorMessage.txt=""
   if(globals.vaErrMsg.txt!="")
   {
-    tErrorMessage.pco=64594
-    tErrorMessage.txt=globals.vaErrMsg.txt
+    substr globals.vaErrMsg.txt,tErrorMessage.txt,0,9
+    if(tErrorMessage.txt=="Interlock"||tErrorMessage.txt=="interlock"||tErrorMessage.txt=="INTERLOCK")
+    {
+      tErrorMessage.txt=""
+      fill 261,190,278,25,65535
+      xstr 262,191,276,23,@font(Montserrat_20),65535,0,1,1,1,"INTERLOCK"
+    }else
+    {
+      xpic 261,190,278,25,261,190,@pic(picture-0025)
+      tErrorMessage.pco=64594
+      tErrorMessage.txt=globals.vaErrMsg.txt
+    }
   }else
   {
+    xpic 261,190,278,25,261,190,@pic(picture-0025)
     tErrorMessage.pco=64840
     tErrorMessage.txt=globals.vaForceShown.txt
   }
   if(tErrorMessage.txt=="")
   {
     vis tErrorMessage,0
-    xpic 265,54,280,26,265,54,@pic(picture-0025)
+    xpic 261,54,285,26,261,54,@pic(picture-0025)
   }else
   {
     vis tErrorMessage,1
@@ -1991,27 +2003,24 @@ on tmAnimFan.timer:
   xpic 585,323,40,40,sys0,432,@pic(picture-0022)
 
 on tmAnimAct.timer:
-  vaActFrameAn.val+=1
-  vaActFrameAn.val%=8
   sys1=globals.vaStates.val/512
   sys1%=2
   if(sys1==1)
   {
     vaRobotFrmAn.val+=1
     vaRobotFrmAn.val%=8
+    // Eight beats, five distinct frames. Mirror the return strokes.
     sys0=vaRobotFrmAn.val
+    if(sys0==3||sys0==7)
+    {
+      sys0-=2
+    }
+    if(sys0==4)
+    {
+      sys0=0
+    }
     sys0*=84
     xpic 416,386,84,60,sys0,264,@pic(picture-0022)
-  }
-  sys1=globals.vaStates.val/1024
-  sys1%=2
-  if(sys1==1)
-  {
-    sys0=vaActFrameAn.val
-    sys0%=4
-    sys0*=78
-    sys0+=78
-    xpic 29,387,78,55,sys0,472,@pic(picture-0022)
   }
 
 on animFiltration.down:
