@@ -77,9 +77,7 @@
   "resources": {
     "registered_pictures": 30,
     "added_pictures": 0,
-    "replaced_pictures": [
-      "picture-0022"
-    ],
+    "replaced_pictures": [],
     "migrated_fonts": [],
     "new_duplicate_pngs": 0,
     "existing_ids_preserved": true
@@ -122,7 +120,7 @@
     "pages/pageHelp.page.toml": "f5265f7b13cffe393a3df578fb863c40bc77b19d084a1df6cd03c3bf0169a52a",
     "pages/pageHome.nx": "cc9ed3a92739bf8b166c0a839efc37a74c36337c2de10e4c22be464d49f83edb",
     "pages/pageHome.page.toml": "e6a89bd041d83506b434990f5652ddf927de0214634c231d4e4cff55a91d51ef",
-    "pages/pageHomeAnim.nx": "0bfc1040b9b45cf7b6e96f02ce4b521bbb5fa1caa06a6789748169c7f23e601d",
+    "pages/pageHomeAnim.nx": "b3267bf4d1df31edb51226f477571626a44c22a75c55faed793bf2b7179257f5",
     "pages/pageHomeAnim.page.toml": "4ffb94e983be10df0f1b7e50b68f23e1a99a24910fbf8d9839843feeb49adf19",
     "pages/pageKeyBoard.nx": "33622b7263a6734fcf8647fe2b0d37713011c5bbc5625591a98f2aba14b72be7",
     "pages/pageKeyBoard.page.toml": "ef7018d3fabd4c6261f52e1a565c8c255561a16928851c209fffc43ceca0d264",
@@ -162,15 +160,15 @@
     "pictures/picture-0029.png": "8a03a8d976d988dfd1e678aeaa22e8cda875ed97f44b18a5317cc86ecb27aa44",
     "program.nx": "81e97cbac2ba7b43b611da23944d486ed3f256c3eb6ff4622db8265fd4fdfc75"
   },
-  "contract_registry_sha256": "b235d0fcaba74b00e2ff4663908200cc5b8b3a4d17a5b353ad500a15821c068e",
-  "contract_registry_base_sha256": "d1aca60d1989df614f86fae706b38ee2f0301838308bf9ffa6a1769a5213ac29",
-  "request_contract_sha256": "17174e98688e3bc1e22d260d346b64eebabf265c3c97ef9fd505ec5516078471",
+  "contract_registry_sha256": "b871c335bec18f9fe8bbf008527a06b9143daaabc7fd65b7b4134450c6b73394",
+  "contract_registry_base_sha256": "b235d0fcaba74b00e2ff4663908200cc5b8b3a4d17a5b353ad500a15821c068e",
+  "request_contract_sha256": "0073f63041d77d70b26b395eccd976d23c3bdc2751acc624c6ad5786c4b3f568",
   "request_conformity": {
-    "evidence_sha256": "9af46a9b890a39a3a2c1ebb7949d79b85aa3c5764dc871c9454b84e00205f09e",
+    "evidence_sha256": "2e18047746450c07bca784832577c6ff636ded976ea22fb43ffbc427a92f2143",
     "owner_decision": {
       "approved": true,
-      "evidence_sha256": "9af46a9b890a39a3a2c1ebb7949d79b85aa3c5764dc871c9454b84e00205f09e",
-      "decision": "Autorisation exceptionnelle préalable du propriétaire pour le lot, sans nouvelle demande : « go, fait tout 1 shot et commit sur dev sans me demander exceptionnelement ». Vérification du rendu par Codex, pas de revue manuelle du propriétaire."
+      "evidence_sha256": "2e18047746450c07bca784832577c6ff636ded976ea22fb43ffbc427a92f2143",
+      "decision": "Oui, conception validée"
     }
   }
 }

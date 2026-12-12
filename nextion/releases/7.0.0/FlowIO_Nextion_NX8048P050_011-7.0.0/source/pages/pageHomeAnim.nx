@@ -89,6 +89,9 @@ on pageHomeAnim.load:
   vaValvePrev.val=-1
 
 on pageHomeAnim.loadend:
+  // Reuse the native sky and icon. Leave the air field (x=704) intact.
+  xpic 652,4,40,28,610,4,@pic(picture-0025)
+  xpic 666,4,38,28,652,4,@pic(picture-0025)
   xpic 369,292,60,60,0,0,@pic(picture-0022)
   xpic 166,216,46,62,0,60,@pic(picture-0022)
   xpic 238,216,46,62,276,60,@pic(picture-0022)
@@ -418,35 +421,72 @@ on bUpdateBt.down:
   cirs 621,239,2,tMode.pco
 
 on bUpdateGauge.down:
-  // Preserve the scrolling area for other errors and force updates.
-  tErrorMessage.txt=""
+  // Check both the error channel and a delayed role reply before showing text.
+  // Never put a raw command reply into the visible scrolling component.
   if(globals.vaErrMsg.txt!="")
   {
-    substr globals.vaErrMsg.txt,tErrorMessage.txt,0,9
-    if(tErrorMessage.txt=="Interlock"||tErrorMessage.txt=="interlock"||tErrorMessage.txt=="INTERLOCK")
+    strlen globals.vaErrMsg.txt,sys0
+  }else
+  {
+    strlen globals.vaForceShown.txt,sys0
+  }
+  sys1=0
+  sys2=0
+  if(sys0<9)
+  {
+    sys0=8
+  }
+  sys0-=8
+  while(sys1<sys0)
+  {
+    if(globals.vaErrMsg.txt!="")
     {
-      tErrorMessage.txt=""
-      fill 261,190,278,25,65535
-      xstr 262,191,276,23,@font(Montserrat_20),65535,0,1,1,1,"INTERLOCK"
+      substr globals.vaErrMsg.txt,vaTmpDateTime.txt,sys1,9
     }else
     {
-      xpic 261,190,278,25,261,190,@pic(picture-0025)
-      tErrorMessage.pco=64594
-      tErrorMessage.txt=globals.vaErrMsg.txt
+      substr globals.vaForceShown.txt,vaTmpDateTime.txt,sys1,9
     }
+    if(vaTmpDateTime.txt=="Interlock"||vaTmpDateTime.txt=="interlock"||vaTmpDateTime.txt=="INTERLOCK")
+    {
+      sys2=1
+      sys0=0
+    }
+    sys1++
+  }
+  if(sys2==1)
+  {
+    vis tErrorMessage,0
+    tErrorMessage.txt=""
+    xpic 261,54,285,26,261,54,@pic(picture-0025)
+    fill 261,190,278,25,65535
+    xstr 262,191,276,23,@font(Montserrat_20),65535,0,1,1,1,"INTERLOCK"
   }else
   {
     xpic 261,190,278,25,261,190,@pic(picture-0025)
-    tErrorMessage.pco=64840
-    tErrorMessage.txt=globals.vaForceShown.txt
-  }
-  if(tErrorMessage.txt=="")
-  {
-    vis tErrorMessage,0
-    xpic 261,54,285,26,261,54,@pic(picture-0025)
-  }else
-  {
-    vis tErrorMessage,1
+    if(globals.vaErrMsg.txt!="")
+    {
+      tErrorMessage.pco=64594
+      tErrorMessage.txt=globals.vaErrMsg.txt
+    }else
+    {
+      tErrorMessage.pco=64840
+      substr globals.vaForceShown.txt,vaTmpDateTime.txt,0,8
+      if(vaTmpDateTime.txt=="Forcage ")
+      {
+        tErrorMessage.txt=globals.vaForceShown.txt
+      }else
+      {
+        tErrorMessage.txt=""
+      }
+    }
+    if(tErrorMessage.txt=="")
+    {
+      vis tErrorMessage,0
+      xpic 261,54,285,26,261,54,@pic(picture-0025)
+    }else
+    {
+      vis tErrorMessage,1
+    }
   }
   //Temperature
   // Source and native font both use UTF-8.
