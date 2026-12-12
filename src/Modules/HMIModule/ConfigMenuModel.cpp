@@ -11,6 +11,7 @@
 #include "Core/SystemLimits.h"
 
 #include <ArduinoJson.h>
+#include "ConfigIoRows.h"
 #include <memory>
 #include <new>
 #include <algorithm>
@@ -521,43 +522,7 @@ uint8_t ConfigMenuModel::branchRowCount_(const char* branch) const
 
 uint8_t ConfigMenuModel::moduleRowCount_(const char* module) const
 {
-    if (!cfgSvc_ || !cfgSvc_->toJsonModule || !module || module[0] == '\0') return 0;
-
-    char* jsonBuf = (char*)malloc(Limits::Mqtt::Buffers::StateCfg);
-    if (!jsonBuf) return 0;
-    jsonBuf[0] = '\0';
-
-    bool truncated = false;
-    char store[PathCapacity]{};
-    if (!HmiConfigPaths::toStore(module, store, sizeof(store))) {
-        free(jsonBuf);
-        return 0;
-    }
-    const bool ok = cfgSvc_->toJsonModule(cfgSvc_->ctx,
-                                          store,
-                                          jsonBuf,
-                                          Limits::Mqtt::Buffers::StateCfg,
-                                          &truncated);
-    if (!ok || truncated) {
-        free(jsonBuf);
-        return 0;
-    }
-
-    DynamicJsonDocument doc(kMenuJsonDocCapacity);
-    const DeserializationError err = deserializeJson(doc, jsonBuf);
-    free(jsonBuf);
-    if (err || !doc.is<JsonObjectConst>()) return 0;
-
-    uint8_t count = 0;
-    JsonObjectConst obj = doc.as<JsonObjectConst>();
-    for (JsonPairConst kv : obj) {
-        if (count >= MaxRows) break;
-        Row row{};
-        if (fillRowFromJson_(store, kv.key().c_str(), kv.value(), row)) {
-            ++count;
-        }
-    }
-    return count;
+    return collectModuleRows_(module, nullptr, 0, nullptr);
 }
 
 bool ConfigMenuModel::branchRowAt_(const char* branch,
@@ -737,46 +702,8 @@ bool ConfigMenuModel::moduleHasChildren_(const char* module) const
 bool ConfigMenuModel::configRowAt_(const char* module, uint8_t index, Row& out) const
 {
     out = Row{};
-    if (!cfgSvc_ || !cfgSvc_->toJsonModule || !module || module[0] == '\0') return false;
-
-    char* jsonBuf = (char*)malloc(Limits::Mqtt::Buffers::StateCfg);
-    if (!jsonBuf) return false;
-    jsonBuf[0] = '\0';
-
-    bool truncated = false;
-    char store[PathCapacity]{};
-    if (!HmiConfigPaths::toStore(module, store, sizeof(store))) {
-        free(jsonBuf);
-        return false;
-    }
-    const bool ok = cfgSvc_->toJsonModule(cfgSvc_->ctx,
-                                          store,
-                                          jsonBuf,
-                                          Limits::Mqtt::Buffers::StateCfg,
-                                          &truncated);
-    if (!ok || truncated) {
-        free(jsonBuf);
-        return false;
-    }
-
-    DynamicJsonDocument doc(kMenuJsonDocCapacity);
-    const DeserializationError err = deserializeJson(doc, jsonBuf);
-    free(jsonBuf);
-    if (err || !doc.is<JsonObjectConst>()) return false;
-
-    uint8_t current = 0;
-    JsonObjectConst obj = doc.as<JsonObjectConst>();
-    for (JsonPairConst kv : obj) {
-        if (current >= MaxRows) break;
-        Row row{};
-        if (!fillRowFromJson_(store, kv.key().c_str(), kv.value(), row)) continue;
-        if (current == index) {
-            out = row;
-            return true;
-        }
-        ++current;
-    }
-    return false;
+    collectModuleRows_(module, nullptr, index, &out);
+    return out.key[0] != 0;
 }
 
 bool ConfigMenuModel::fillRowFromJson_(const char* module, const char* key, JsonVariantConst value, Row& row) const
@@ -1016,63 +943,55 @@ void ConfigMenuModel::buildHomeView_(ConfigMenuView& out) const
 
 void ConfigMenuModel::buildModuleView_(ConfigMenuView& out) const
 {
-    if (!cfgSvc_ || !cfgSvc_->toJsonModule || currentModule_[0] == '\0') return;
-
-    char* jsonBuf = (char*)malloc(Limits::Mqtt::Buffers::StateCfg);
-    if (!jsonBuf) return;
-    jsonBuf[0] = '\0';
-
-    bool truncated = false;
-    char store[PathCapacity]{};
-    if (!HmiConfigPaths::toStore(currentModule_, store, sizeof(store))) {
-        free(jsonBuf);
-        return ;
-    }
-    const bool ok = cfgSvc_->toJsonModule(cfgSvc_->ctx,
-                                          store,
-                                          jsonBuf,
-                                          Limits::Mqtt::Buffers::StateCfg,
-                                          &truncated);
-    if (!ok || truncated) {
-        free(jsonBuf);
-        return;
-    }
-
-    DynamicJsonDocument doc(kMenuJsonDocCapacity);
-    const DeserializationError err = deserializeJson(doc, jsonBuf);
-    free(jsonBuf);
-    if (err || !doc.is<JsonObjectConst>()) return;
-
-    const uint8_t first = (uint8_t)((uint16_t)pageIndex_ * RowsPerPage);
-    uint8_t total = 0;
-    uint8_t visible = 0;
-    JsonObjectConst obj = doc.as<JsonObjectConst>();
-    for (JsonPairConst kv : obj) {
-        if (total >= MaxRows) break;
-
-        Row row{};
-        if (!fillRowFromJson_(store, kv.key().c_str(), kv.value(), row)) continue;
-
-        if (total >= first && visible < RowsPerPage) {
-            ConfigMenuRowView& vr = out.rows[visible];
-            vr.visible = true;
-            vr.valueVisible = true;
-            vr.editable = row.editable;
-            vr.dirty = false;
-            vr.canEnter = false;
-            vr.canEdit = false;
-            vr.widget = row.widget;
-            vr.editType = editTypeFromValueType_(row.type);
-            copyStr_(vr.key, sizeof(vr.key), row.key);
-            copyStr_(vr.label, sizeof(vr.label), row.label);
-            copyStr_(vr.value, sizeof(vr.value), row.value);
-            ++visible;
-        }
-        ++total;
-    }
-
+    memset(shownFields_, 0, sizeof(shownFields_));
+    const uint8_t total = collectModuleRows_(currentModule_, &out, 0, nullptr);
     out.pageCount = total == 0 ? 1 : (uint8_t)((total + RowsPerPage - 1U) / RowsPerPage);
-    out.rowCountOnPage = visible;
+}
+
+uint8_t ConfigMenuModel::collectModuleRows_(const char* module, ConfigMenuView* view,
+                                            uint8_t index, Row* selected) const
+{
+    if (!cfgSvc_ || !cfgSvc_->toJsonModule || !module || !*module) return 0;
+    char store[PathCapacity]{};
+    if (!HmiConfigPaths::toStore(module, store, sizeof(store))) return 0;
+    constexpr size_t capacity = Limits::Mqtt::Buffers::StateCfg;
+    std::unique_ptr<char[]> buffer(new (std::nothrow) char[capacity]);
+    if (!buffer) return 0;
+    DynamicJsonDocument doc(kMenuJsonDocCapacity);
+    auto load = [&](const char* path) -> JsonObjectConst {
+        bool truncated = false;
+        doc.clear();
+        buffer[0] = 0;
+        if (!cfgSvc_->toJsonModule(cfgSvc_->ctx, path, buffer.get(), capacity, &truncated)
+            || truncated || deserializeJson(doc, buffer.get())) return {};
+        return doc.as<JsonObjectConst>();
+    };
+    const unsigned first = pageIndex_ * RowsPerPage;
+    uint8_t total = 0;
+    ConfigIoRows::visit(store, load, [&](const char* path, const char* key, JsonVariantConst value, bool editable) {
+        if (total >= MaxRows) return;
+        Row row{};
+        if (!fillRowFromJson_(path, key, value, row)) return;
+        const unsigned pos = total++;
+        if (pos < first || pos >= first + RowsPerPage) return;
+        row.editable = row.editable && editable;
+        char identity[sizeof(shownFields_[0])]{};
+        snprintf(identity, sizeof(identity), "%s/%s", row.module, row.key);
+        auto& shown = shownFields_[pos - first];
+        if (selected && pos == index && strcmp(shown, identity) == 0) *selected = row;
+        if (!view) return;
+        copyStr_(shown, sizeof(shown), identity);
+        auto& vr = view->rows[view->rowCountOnPage++];
+        vr.visible = true;
+        vr.valueVisible = true;
+        vr.editable = row.editable;
+        vr.widget = row.widget;
+        vr.editType = editTypeFromValueType_(row.type);
+        copyStr_(vr.key, sizeof(vr.key), row.key);
+        copyStr_(vr.label, sizeof(vr.label), row.label);
+        copyStr_(vr.value, sizeof(vr.value), row.value);
+    });
+    return total;
 }
 
 bool ConfigMenuModel::applySingleRow_(const Row& row) const
