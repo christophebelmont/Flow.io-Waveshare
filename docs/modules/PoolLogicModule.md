@@ -835,3 +835,7 @@ Leur suppression et l'adaptation des automatisations existantes sont manuelles.
 - pas d'écriture directe `DataStore` par `PoolLogicModule`
 - interactions runtime via services (`IOServiceV2`, `PoolDeviceService`, `AlarmService`)
 - pas d'`EventStore` persistant côté `PoolLogic` (événements runtime via `EventBus`, config persistante via `ConfigStore`)
+
+### Calendrier du robot dans le Web
+
+Dans PoolLogic → Robot, les sept interrupteurs sont regroupés du lundi au dimanche avec une aide commune. Les clés `robot_day_1` à `robot_day_7` restent indépendantes. Sans jour sélectionné, le nettoyage automatique est désactivé.

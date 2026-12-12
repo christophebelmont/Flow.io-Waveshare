@@ -156,3 +156,7 @@ calculé automatiquement quand aucune condition prioritaire n'est active.
 
 Les transitions entre états se font par fondu non bloquant. Les animations sont
 basées sur `millis()` et ne doivent pas utiliser `delay()`.
+
+### Accueil Anim 800 × 480
+
+Le bit 10 commande deux images fixes de l’éclairage. Le bit 9 anime le robot avec huit étapes qui réutilisent cinq poses. Le code InterlockBlocked affiche INTERLOCK en blanc sur noir sous la température. Au retrait du message, la page recopie cette zone du fond natif. Les autres messages et les zones tactiles sont conservés.

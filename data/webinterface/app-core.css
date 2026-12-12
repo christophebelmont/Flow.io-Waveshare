@@ -2149,3 +2149,7 @@ select.runtime-setpoint-input { width: auto; max-width: 120px; text-align: left;
   border-color: var(--override-color);
   color: #fff;
 }
+.robot-week{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(88px,100%),1fr));gap:4px;}
+.robot-week .control-row{flex-direction:column;align-items:center;gap:6px;border:0;padding:4px 0;}
+.robot-week .control-label-wrap,.robot-week .control-value-wrap{min-width:0;margin:0;width:auto;flex:none;justify-content:center;}
+.robot-schedule>.control-help{display:block;margin-top:6px;}

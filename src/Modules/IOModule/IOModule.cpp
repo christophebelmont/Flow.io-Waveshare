@@ -1448,7 +1448,16 @@ bool IOModule::tickSlowDs_(void* ctx, uint32_t)
         const Step step = probe.driver->poll(nowMs);
         if (step == Step::Idle) continue;
 
-        if (step == Step::Read) {
+        const char* sensor = probe.source == IO_SRC_DS18_WATER ? "WATER" : "AIR";
+        if (step == Step::Retry) {
+            LOGD("DS18B20 %s raw_c=NA valid=0 retry=1 at_ms=%lu", sensor, (unsigned long)nowMs);
+        } else if (step == Step::Read) {
+            float rawC = 0.0f;
+            if (probe.driver->readCelsius(rawC)) {
+                LOGD("DS18B20 %s raw_c=%.4f valid=1 at_ms=%lu", sensor, (double)rawC, (unsigned long)nowMs);
+            } else {
+                LOGD("DS18B20 %s raw_c=NA valid=0 at_ms=%lu", sensor, (unsigned long)nowMs);
+            }
             for (uint8_t i = 0; i < MAX_ANALOG_ENDPOINTS; ++i) {
                 const auto& slot = self->analogSlots_[i];
                 if (slot.used && slot.source == probe.source) {
@@ -1480,7 +1489,7 @@ void IOModule::reportDsPollTiming_(uint32_t nowMs)
         DsProbe& probe = dsProbes_[i];
         if (probe.pendingReport == Step::Idle) continue;
         LOGI("DsPoll source=%u step=%s start_us=%llu last_us=%llu max_us=%llu steps=%lu over_io_budget=%lu",
-             (unsigned)probe.source, probe.pendingReport == Step::Read ? "read" : "convert",
+             (unsigned)probe.source, probe.pendingReport == Step::Read ? "read" : (probe.pendingReport == Step::Retry ? "retry" : "convert"),
              (unsigned long long)probe.startedUs,
              (unsigned long long)probe.durations.lastUs,
              (unsigned long long)probe.durations.maxUs,
@@ -1718,6 +1727,11 @@ bool IOModule::processAnalogDefinition_(uint8_t idx, uint32_t nowMs)
     // live HTTP runtime snapshots, HMI/Nextion and other external consumers.
     // Keep the endpoint's raw sample for local closed-loop PoolLogic control.
     const bool publish = waterTempPublicationAllowed_(slot.ioId);
+    if (slot.source == IO_SRC_DS18_WATER || slot.source == IO_SRC_DS18_AIR) {
+        LOGD("DS18B20 %s io=%u filtered_c=%.4f value_c=%.4f publish=%u",
+             slot.source == IO_SRC_DS18_WATER ? "WATER" : "AIR", (unsigned)slot.ioId,
+             (double)filtered, (double)rounded, (unsigned)publish);
+    }
     slot.endpoint->update(rounded, true, uint32_t(timestampMs));
     if (dataStore_) {
         ValueNumber sample; sample.f = rounded;

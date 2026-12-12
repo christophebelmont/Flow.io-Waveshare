@@ -19,7 +19,7 @@ struct Ds18b20DriverConfig {
 
 class Ds18b20Driver : public IAnalogSourceDriver {
 public:
-    enum class PollStep : uint8_t { Idle, Convert, Read };
+    enum class PollStep : uint8_t { Idle, Convert, Read, Retry };
 
     Ds18b20Driver(const char* driverId, OneWireBus* bus, const uint8_t address[8],
                   const Ds18b20DriverConfig& cfg);
@@ -43,6 +43,7 @@ private:
     uint32_t requestDelayMs_ = 0;
     uint32_t conversionStartedMs_ = 0;
     bool conversionPending_ = false;
+    bool retryPending_ = false;
     bool valid_ = false;
     float celsius_ = 0.0f;
 };

@@ -52,3 +52,7 @@ comme binding I/O configurable.
 ## EventBus / DataStore / MQTT
 
 - abonnement `ConfigChanged` pour normaliser la langue à chaud
+
+### Retour Web après redémarrage local
+
+Dans Informations, le décompte précède la demande de redémarrage. Le navigateur interroge ensuite `/api/web/meta` sans cache et revient sur Home dès que le temps de fonctionnement confirme un nouveau démarrage. Après deux minutes sans confirmation, il signale un échec. La commande Nextion reste indépendante.

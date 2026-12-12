@@ -75,12 +75,27 @@ int main()
     assert(pollAt(water, 20999U) == Step::Idle);
     assert(pollAt(water, 21000U) == Step::Convert);
     probeBuses[0].temperature = DEVICE_DISCONNECTED_C;
-    assert(pollAt(water, 21753U) == Step::Read);
+    assert(pollAt(water, 21753U) == Step::Retry);
+    assert(pollAt(water, 21760U) == Step::Read);
     assert(!water.readSample(0, sample));
     assert(pollAt(water, 31000U) == Step::Convert);
     probeBuses[0].temperature = 24.5f;
     assert(pollAt(water, 31753U) == Step::Read);
     assert(water.readSample(0, sample) && sample.value == 24.5f);
+
+    // A transient bus failure does not invalidate either published channel.
+    assert(pollAt(water, 41000U) == Step::Convert);
+    probeBuses[0].temperature = DEVICE_DISCONNECTED_C;
+    const auto requests = probeBuses[0].requests;
+    assert(pollAt(water, 41753U) == Step::Retry);
+    assert(water.readSample(0, sample) && sample.value == 24.5f);
+    assert(air.readSample(0, sample) && sample.value == 25.0f);
+    probeBuses[0].temperature = 24.75f;
+    assert(pollAt(water, 41760U) == Step::Read);
+    assert(water.readSample(0, sample) && sample.value == 24.75f);
+    assert(probeBuses[0].requests == requests);
+    assert(pollAt(water, 50999U) == Step::Idle);
+    assert(pollAt(water, 51000U) == Step::Convert);
 
     // Conversion wait and the next periodic deadline survive millis() rollover.
     const uint32_t start = UINT32_MAX - 500U;

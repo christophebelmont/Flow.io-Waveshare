@@ -17681,7 +17681,34 @@
       }
       const slot = flowCfgIoOutputSlotIndex(flowCfgCurrentModule, dataObj);
       if (slot >= 0) arrangeOutputFields(flowCfgFields, slot);
+      if (flowCfgCurrentModule === 'poollogic/robot') arrangeRobotDays(flowCfgFields);
       updatePrimaryCfgApplyState();
+    }
+
+    function arrangeRobotDays(container) {
+      const days = Array.from({length: 7}, (_, i) =>
+        container.querySelector('[data-key="robot_day_' + (i + 1) + '"]')?.closest('.control-row'));
+      if (days.some(day => !day)) return;
+      const group = document.createElement('fieldset');
+      group.className = 'output-group robot-schedule';
+      const legend = document.createElement('legend');
+      legend.textContent = tr('robot.days', 'Jours de nettoyage du robot');
+      const grid = document.createElement('div');
+      grid.className = 'robot-week';
+      const help = days[0].querySelector('.control-help');
+      days[0].before(group);
+      group.append(legend, grid);
+      for (const day of days) {
+        const label = day.querySelector('.control-label');
+        const input = day.querySelector('input');
+        if (label && input) {
+          input.setAttribute('aria-label', label.textContent);
+          label.textContent = label.textContent.slice(0, 3);
+        }
+        day.querySelector('.control-help')?.remove();
+        grid.append(day);
+      }
+      if (help) group.append(help);
     }
 
     function arrangeOutputFields(container, slot) {
@@ -17699,7 +17726,7 @@
         if (group.children.length > 1) container.appendChild(group);
       };
       container.querySelectorAll('.control-section-title,.control-divider').forEach(el => el.remove());
-      for (const key of [id + '_name', 'enabled']) if (row(key)) container.appendChild(row(key));
+      section(tr('output.variables','Variables'), [id + '_name','enabled','depends_on_mask','max_uptime_day_s']);
       const retain = field('retain_on_warm_reboot');
       const initial = id + '_initial_on';
       section(tr('output.boot', 'Comportement au démarrage'), ['retain_on_warm_reboot', initial]);
@@ -17712,8 +17739,8 @@
       relabel('secondary_binding_port', tr('output.secondary', 'Port secondaire'));
       relabel('depends_on_mask', tr('output.mask', 'Masque de dépendance'));
       relabel('retain_on_warm_reboot', tr('output.retain','Restaurer le dernier état mémorisé'));
-      for (const key of ['depends_on_mask','binding_port','secondary_binding_port',id + '_active_high',
-        id + '_momentary', id + '_pulse_ms','max_uptime_day_s']) if (row(key)) container.appendChild(row(key));
+      section(tr('output.physical','Configuration des sorties physiques'),
+        ['binding_port','secondary_binding_port',id + '_active_high',id + '_momentary',id + '_pulse_ms']);
       section(tr('output.command','Commande équipement'), ['driver']);
       section(tr('output.specific','Paramètres spécifiques'), ['flow_l_h','requested_rpm','tank_cap_ml','tank_init_ml']);
       const mask = field('depends_on_mask');
@@ -18587,11 +18614,38 @@
       await importFlowCfgBackupFromText(text, file.name || 'backup.json');
     }
 
+    async function returnHomeAfterReboot(started) {
+      // The old instance can still answer while its restart is queued.
+      while (performance.now() - started < 120000) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 3000);
+        try {
+          const response = await fetch('/api/web/meta', {cache:'no-store', signal:controller.signal});
+          if (response.ok) {
+            const meta = await response.json();
+            if (meta.ok === true && Number.isFinite(meta.upms) && meta.upms >= 0 && meta.upms <= performance.now() - started) {
+              const home = new URL(window.location.href);
+              home.searchParams.set('page', 'page-dashboard');
+              window.location.replace(home.href);
+              return;
+            }
+          }
+        } catch (_) {
+          // A connection failure is expected during reboot.
+        } finally {
+          clearTimeout(timer);
+        }
+        await new Promise(resolve => setTimeout(resolve, 750));
+      }
+      throw new Error('Reboot timeout');
+    }
+
     async function callSystemAction(target, action) {
       let endpoint = '/api/system/reboot';
       if (target === 'flow' && action === 'factory_reset') endpoint = '/api/system/factory-reset';
       else if (target === 'nextion' && action === 'reboot') endpoint = '/api/system/nextion/reboot';
       else if (target === 'local' && action === 'factory_reset') endpoint = '/api/system/factory-reset';
+      const started = performance.now();
       await fetchOkJson(endpoint, { method: 'POST' }, 'échec action', fetch);
       if (target === 'flow' && action === 'factory_reset') {
         if (systemStatusText) systemStatusText.textContent = 'Reset flow.io en cours';
@@ -18600,6 +18654,7 @@
       } else {
         if (systemStatusText) systemStatusText.textContent = 'Redémarrage flow.io';
       }
+      if (target === 'local' && action === 'reboot') await returnHomeAfterReboot(started);
     }
 
     function clearPendingSystemAction(button) {

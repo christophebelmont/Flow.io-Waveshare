@@ -128,8 +128,8 @@ def main() -> None:
         report["robot-200ms-change"] = pixels_changed(frame1, frame_mid, ROBOT)
         assert report["robot-200ms-change"] > 75, (
             "robot does not move during its first active dance phase",report)
-        assert report["light-200ms-change"] > 50, (
-            "light ON has no independent visible pulse at 200ms", report)
+        assert report["light-200ms-change"] == 0 and pixels_changed(active, frame2, LIGHT) == 0, (
+            "light ON must stay fixed during robot animation", report)
         for label, box in LABELS.items():
             a = pixels_changed(active, frame1, box)
             b = pixels_changed(frame1, frame2, box)
@@ -285,6 +285,21 @@ def main() -> None:
         assert "vis tMode,1" in native_code
         assert "tAnWaterShadow.txt=tWaterTemp.txt" in native_code
         assert "tAnWaterWeight.txt=tWaterTemp.txt" in native_code
+        # Error banner is cleared even when the last measured value is unchanged.
+        sim.send('globals.vaErrMsg.txt=""')
+        sim.send("click bUpdateGauge,1")
+        clear = screenshot("10-interlock-before")
+        box = (261, 190, 539, 215)
+        sim.send('globals.vaErrMsg.txt="InterlockBlocked (pump)"')
+        sim.send("click bUpdateGauge,1")
+        blocked = screenshot("10-interlock")
+        assert pixels_changed(clear, blocked, box) > 5000
+        assert pixels_changed(clear, blocked, (341,124,533,190)) == 0
+        sim.send("click bUpdateGauge,1")
+        assert pixels_changed(blocked, screenshot("10-interlock-refresh"), box) == 0
+        sim.send('globals.vaErrMsg.txt=""')
+        sim.send("click bUpdateGauge,1")
+        assert pixels_changed(clear, screenshot("10-interlock-after"), box) == 0
         # Pressure needle is a native drawing, NOT part of the HMI backdrop.
         # Move it using true reported bar text, and erase it on unknown input.
         pressure_views = []

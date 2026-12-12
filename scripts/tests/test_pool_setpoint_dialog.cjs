@@ -68,7 +68,7 @@ const server = http.createServer((req,res)=>{
     const editor='const nettoyerNomFlowCfg = value => String(value); const flowCfgPoolDeviceOptions = [];'+
       app.slice(app.indexOf('    function dependencyMaskSlotFromModule('),app.indexOf('    function dependencyMaskOutputRef('))+
       app.slice(app.indexOf('    let flowCfgOutputOptions ='),app.indexOf('    function renderConfigFields('))+
-      app.slice(app.indexOf('    function arrangeOutputFields('),app.indexOf('    function flowCfgIoOutputSlotIndex('));
+      app.slice(app.indexOf('    function arrangeRobotDays('),app.indexOf('    function flowCfgIoOutputSlotIndex('));
     const result=await page.evaluate(code=>{
       const script=document.createElement('script');script.textContent=code;document.body.appendChild(script);
       const view=buildPoolDriverEditor('{"kind":0,"outputs":[0]}','pdm/pd0');document.body.appendChild(view.element);
@@ -101,9 +101,9 @@ const server = http.createServer((req,res)=>{
       for (let slot = 0; slot < 16; ++slot) {
         const container = document.createElement('div');
         const id = 'd'+String(slot).padStart(2,'0');
-        const keys = [id+'_name','enabled','retain_on_warm_reboot',id+'_initial_on','depends_on_mask',
+        const keys = [id+'_name','enabled','depends_on_mask','max_uptime_day_s','retain_on_warm_reboot',id+'_initial_on',
           'binding_port','secondary_binding_port',id+'_active_high',id+'_momentary',id+'_pulse_ms',
-          'max_uptime_day_s','driver','flow_l_h','requested_rpm','tank_cap_ml','tank_init_ml'];
+          'driver','flow_l_h','requested_rpm','tank_cap_ml','tank_init_ml'];
         const field = key => container.querySelector('[data-key="'+key+'"]');
         const view = buildPoolDriverEditor('{"kind":3,"serial":{"model":1}}', 'pdm/pd'+slot);
         for (const key of [...keys].reverse()) {
@@ -116,6 +116,7 @@ const server = http.createServer((req,res)=>{
           container.append(row);
         }
         arrangeOutputFields(container,slot);
+        results.push(container.querySelectorAll('fieldset.output-group').length===5);
         const mirror = container.querySelector('[data-mirror]');
         const pulse = field(id+'_momentary');
         const duration = field(id+'_pulse_ms');
@@ -137,6 +138,21 @@ const server = http.createServer((req,res)=>{
       return results;
     });
     assert(controls.every(Boolean), 'All digital outputs follow ordering, port, pulse and mirror rules');
+    const calendar = await page.evaluate(()=>{
+      const panel=document.createElement('div');
+      for(let d=7; d>=1; d--){
+        const row=document.createElement('div');
+        row.className='control-row';
+        row.innerHTML='<span class="control-label">Day '+d+'</span><span class="control-help">Help</span><input type="checkbox" data-key="robot_day_'+d+'">';
+        panel.append(row);
+      }
+      const monday=panel.querySelector('[data-key="robot_day_1"]');
+      monday.checked=true;
+      arrangeRobotDays(panel);
+      return [panel.querySelectorAll('.control-help').length,panel.querySelectorAll('.robot-week input').length,
+        panel.querySelector('input')===monday,monday.checked,monday.getAttribute('aria-label')];
+    });
+    assert.deepEqual(calendar,[1,7,true,true,'Day 1']);
     assert.deepEqual(errors,[]);
     console.log('Pool setpoint dialog: discrete, RPM, operating modes, telemetry and configuration editor passed');
   } finally { await browser.close(); await new Promise(resolve=>server.close(resolve)); }

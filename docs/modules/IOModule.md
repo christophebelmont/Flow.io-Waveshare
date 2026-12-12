@@ -76,8 +76,18 @@ par défaut). Lorsque les deux sondes sont actives, la sonde d’air
 démarre une demi-période après celle d’eau. Le pilote attend 750 ms
 entre le lancement de la conversion et sa lecture, sans bloquer I/O.
 
+Au niveau DEBUG du module IO, chaque lecture physique produit une trace
+`DS18B20 WATER` ou `DS18B20 AIR`, même si la valeur reste identique.
+`raw_c` indique la température en °C avant filtrage et calibration
+(`NA` si `valid=0`). `at_ms` indique le temps depuis le démarrage en ms.
+Après un premier échec (`retry=1`), le pilote relit la même conversion au
+tour IO suivant sans rafraîchir la date de la mesure. Un deuxième échec
+invalide la sonde. Sur succès, `filtered_c`, `value_c` et `publish` donnent
+la valeur filtrée, la valeur calibrée arrondie et l’autorisation de diffusion.
+Ces traces sont indépendantes de la publication et de `FLOW_PERFORMANCE_DIAGNOSTICS`.
+
 `DsPoll`, disponible avec `FLOW_PERFORMANCE_DIAGNOSTICS=1` uniquement, identifie la sonde par `source` (2 pour l’eau, 3 pour l’air)
-et la dernière étape par `step` (`convert` ou `read`). Les temps sont
+et la dernière étape par `step` (`convert`, `retry` ou `read`). Les temps sont
 mesurés en microsecondes monotones. `steps` compte les conversions
 lancées et les lectures traitées depuis le démarrage.
 `over_io_budget` compte celles qui dépassent à elles seules le budget
@@ -554,3 +564,15 @@ du protocole. TX correspond à une trame acceptée par le transport ; RX corresp
 La conversion hexadécimale est évitée lorsque Debug est désactivé.
 Comme les autres traces, ces lignes utilisent la file asynchrone du logger :
 elles peuvent être perdues si celle-ci est saturée.
+
+### Présentation Web des sorties Dxx
+
+Les cinq encarts suivent cet ordre sur D00 à D15.
+
+1. Variables (nom, activation, masque de dépendance et uptime maximal journalier)
+2. Comportement au démarrage
+3. Configuration des sorties physiques (ports, polarité et impulsion)
+4. Commande équipement
+5. Paramètres spécifiques
+
+Le regroupement conserve les identifiants des réglages et leurs règles d’activation.
