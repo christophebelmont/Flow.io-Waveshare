@@ -4,7 +4,7 @@
   "page": "page09",
   "components": {
     "tTitle": {
-      "signature": "30229c2d36284ec37a3fd2376b6e871724112333fcbe4d163e2e863c52ff102a",
+      "signature": "2180eba2484cfe1976786685b16f18a27c28c97180ceef0edcd90e4a19133aa8",
       "contract": {
         "access": "READ",
         "purpose": "Titre du popup selon mode au moment de son ouverture",
@@ -23,7 +23,7 @@
                 "evidence": [
                   {
                     "path": "src/Modules/HMIModule/HMIModule.cpp",
-                    "sha256": "acc081521233ae47dc5cc6059948e5dc9a0e43a3551eeb49d1f27fec9788f331",
+                    "sha256": "15510150d72cd16aa3d6a53cae288370c8132e9e0297765071cae7c7e067c162",
                     "lines": [
                       1399,
                       1407
@@ -87,7 +87,7 @@
       }
     },
     "tStatus": {
-      "signature": "9e64d7cdc06eba2460c355d2993a399de58fab6a144a4a7c8f5bd11f23f2a24e",
+      "signature": "5c663827af05f793aee73ab5fd6c6c5af85ab80d8122659cc475b3aee1bae0b5",
       "contract": {
         "access": "READ",
         "purpose": "Lecture état...",
@@ -106,10 +106,10 @@
                 "evidence": [
                   {
                     "path": "src/Modules/HMIModule/HMIModule.cpp",
-                    "sha256": "acc081521233ae47dc5cc6059948e5dc9a0e43a3551eeb49d1f27fec9788f331",
+                    "sha256": "15510150d72cd16aa3d6a53cae288370c8132e9e0297765071cae7c7e067c162",
                     "lines": [
                       2808,
-                      2912
+                      2932
                     ]
                   }
                 ]
@@ -194,7 +194,7 @@
       }
     },
     "bFiltr": {
-      "signature": "fcf26d9a3415d379cade03101295697bce384cf55f14babd616a171e9753eddd",
+      "signature": "8401e9de0fd8e9ad7a62d7d84872b6bfbefc1a2decb8d5431033521f928f9b7e",
       "contract": {
         "access": "READ",
         "purpose": "Filtration",
@@ -213,10 +213,10 @@
                 "evidence": [
                   {
                     "path": "src/Modules/HMIModule/HMIModule.cpp",
-                    "sha256": "acc081521233ae47dc5cc6059948e5dc9a0e43a3551eeb49d1f27fec9788f331",
+                    "sha256": "15510150d72cd16aa3d6a53cae288370c8132e9e0297765071cae7c7e067c162",
                     "lines": [
                       2808,
-                      2912
+                      2932
                     ]
                   }
                 ]
@@ -301,7 +301,7 @@
       }
     },
     "bPh": {
-      "signature": "a4b5b92bc21b704353ffedaf4188e7d8b8870abb32a550fae9ccd5ee934c40e9",
+      "signature": "92088e84f13e8ba3f8d21bd1560f13d9ce0d737f2b7d3f65d480d08577337438",
       "contract": {
         "access": "READ",
         "purpose": "Pompe pH",
@@ -320,10 +320,10 @@
                 "evidence": [
                   {
                     "path": "src/Modules/HMIModule/HMIModule.cpp",
-                    "sha256": "acc081521233ae47dc5cc6059948e5dc9a0e43a3551eeb49d1f27fec9788f331",
+                    "sha256": "15510150d72cd16aa3d6a53cae288370c8132e9e0297765071cae7c7e067c162",
                     "lines": [
                       2808,
-                      2912
+                      2932
                     ]
                   }
                 ]
@@ -408,7 +408,7 @@
       }
     },
     "bTreat": {
-      "signature": "80923dec724b132598896c8663efd9ebac9cbc506615634480683aac75b79ccf",
+      "signature": "c56d05d3b4d72cc29350be92a184d4aead4cd3a658e54a83986bfe14e5f2b64f",
       "contract": {
         "access": "READ",
         "purpose": "Traitement",
@@ -427,10 +427,10 @@
                 "evidence": [
                   {
                     "path": "src/Modules/HMIModule/HMIModule.cpp",
-                    "sha256": "acc081521233ae47dc5cc6059948e5dc9a0e43a3551eeb49d1f27fec9788f331",
+                    "sha256": "15510150d72cd16aa3d6a53cae288370c8132e9e0297765071cae7c7e067c162",
                     "lines": [
                       2808,
-                      2912
+                      2932
                     ]
                   }
                 ]
@@ -515,7 +515,7 @@
       }
     },
     "bRobot": {
-      "signature": "8fbabc743334ceb1637cce8ce3b12cd4a547a46e864160070463ce063942754f",
+      "signature": "6f55d89cd35dd6b32832f061c7bdc91ab67d037992f946509f5f6dade3211436",
       "contract": {
         "access": "READ",
         "purpose": "Robot",
@@ -534,10 +534,10 @@
                 "evidence": [
                   {
                     "path": "src/Modules/HMIModule/HMIModule.cpp",
-                    "sha256": "acc081521233ae47dc5cc6059948e5dc9a0e43a3551eeb49d1f27fec9788f331",
+                    "sha256": "15510150d72cd16aa3d6a53cae288370c8132e9e0297765071cae7c7e067c162",
                     "lines": [
                       2808,
-                      2912
+                      2932
                     ]
                   }
                 ]
@@ -622,7 +622,7 @@
       }
     },
     "bFill": {
-      "signature": "e9dc5a8fc62d6edbdbe38474e144ccd29e485f3ef076af4a8d103766691cfc39",
+      "signature": "4b45f859b14b753a953b71007a7d46f1ed6b0c0bf29f341dfb567d762e306546",
       "contract": {
         "access": "READ",
         "purpose": "Remplissage",
@@ -641,10 +641,10 @@
                 "evidence": [
                   {
                     "path": "src/Modules/HMIModule/HMIModule.cpp",
-                    "sha256": "acc081521233ae47dc5cc6059948e5dc9a0e43a3551eeb49d1f27fec9788f331",
+                    "sha256": "15510150d72cd16aa3d6a53cae288370c8132e9e0297765071cae7c7e067c162",
                     "lines": [
                       2808,
-                      2912
+                      2932
                     ]
                   }
                 ]
@@ -729,7 +729,7 @@
       }
     },
     "bHeat": {
-      "signature": "4f17428cb63a00499791ec14534030d917f049fc2ba03415d7d7605a8779cbf5",
+      "signature": "2c8459a5b338e879388b8cdf2c7e8aa53c375bbd9f6d4efc054c38c4ed53cc88",
       "contract": {
         "access": "READ",
         "purpose": "Chauffage",
@@ -748,10 +748,10 @@
                 "evidence": [
                   {
                     "path": "src/Modules/HMIModule/HMIModule.cpp",
-                    "sha256": "acc081521233ae47dc5cc6059948e5dc9a0e43a3551eeb49d1f27fec9788f331",
+                    "sha256": "15510150d72cd16aa3d6a53cae288370c8132e9e0297765071cae7c7e067c162",
                     "lines": [
                       2808,
-                      2912
+                      2932
                     ]
                   }
                 ]
@@ -836,7 +836,7 @@
       }
     },
     "b30s": {
-      "signature": "762a692ea10fe21259406028d919e9dd50d09919c290ca1eb4daafc5cab856a6",
+      "signature": "72a247d40f4cb60e17ee314ada6b96b1491f003e0f72a9579b1b20f1ca0a9d43",
       "contract": {
         "access": "WRITE",
         "purpose": "30 s",
@@ -844,7 +844,7 @@
           "write": {
             "type": "rôle*8 + action uint8_t",
             "unit": "secondes 30/120/300/1800 ou libération",
-            "conversion": "décodage HmiForceProtocol puis CommandService pooldevice.override_on/release",
+            "conversion": "décodage HmiForceProtocol puis CommandService pooldevice.override_on/override_off/release (bit 6 pour arrêt)",
             "validity": "rôle configuré et PoolDevice disponible",
             "permissions": "aucune écriture pour lecture; commande système via autorité PoolDevice",
             "safety": "aucun actionnement direct; interlocks, câblage, état, consigne et politiques contrôlés par PoolDevice",
@@ -855,10 +855,10 @@
                 "evidence": [
                   {
                     "path": "src/Modules/HMIModule/HMIModule.cpp",
-                    "sha256": "acc081521233ae47dc5cc6059948e5dc9a0e43a3551eeb49d1f27fec9788f331",
+                    "sha256": "15510150d72cd16aa3d6a53cae288370c8132e9e0297765071cae7c7e067c162",
                     "lines": [
                       2808,
-                      2912
+                      2932
                     ]
                   },
                   {
@@ -935,7 +935,7 @@
       }
     },
     "b2m": {
-      "signature": "3b4e3d3cfaa787db40923098a16604ef61d2d525e7e5c003092af35cde7d2c90",
+      "signature": "936ca25c49e4ccb888c122916cbe5bb0d38f9aa88fb240806cc78decd6b1b7b4",
       "contract": {
         "access": "WRITE",
         "purpose": "2 min",
@@ -943,7 +943,7 @@
           "write": {
             "type": "rôle*8 + action uint8_t",
             "unit": "secondes 30/120/300/1800 ou libération",
-            "conversion": "décodage HmiForceProtocol puis CommandService pooldevice.override_on/release",
+            "conversion": "décodage HmiForceProtocol puis CommandService pooldevice.override_on/override_off/release (bit 6 pour arrêt)",
             "validity": "rôle configuré et PoolDevice disponible",
             "permissions": "aucune écriture pour lecture; commande système via autorité PoolDevice",
             "safety": "aucun actionnement direct; interlocks, câblage, état, consigne et politiques contrôlés par PoolDevice",
@@ -954,10 +954,10 @@
                 "evidence": [
                   {
                     "path": "src/Modules/HMIModule/HMIModule.cpp",
-                    "sha256": "acc081521233ae47dc5cc6059948e5dc9a0e43a3551eeb49d1f27fec9788f331",
+                    "sha256": "15510150d72cd16aa3d6a53cae288370c8132e9e0297765071cae7c7e067c162",
                     "lines": [
                       2808,
-                      2912
+                      2932
                     ]
                   },
                   {
@@ -1034,7 +1034,7 @@
       }
     },
     "b5m": {
-      "signature": "74a9eda0c2085d13dedb2774bbf1fa5ce2b38de563afae8f4d8c593fabfc6bc4",
+      "signature": "67b9d1a5a076a0d990e6eeaa2cb05c34fb91946068703605e64f1ea58a361da9",
       "contract": {
         "access": "WRITE",
         "purpose": "5 min",
@@ -1042,7 +1042,7 @@
           "write": {
             "type": "rôle*8 + action uint8_t",
             "unit": "secondes 30/120/300/1800 ou libération",
-            "conversion": "décodage HmiForceProtocol puis CommandService pooldevice.override_on/release",
+            "conversion": "décodage HmiForceProtocol puis CommandService pooldevice.override_on/override_off/release (bit 6 pour arrêt)",
             "validity": "rôle configuré et PoolDevice disponible",
             "permissions": "aucune écriture pour lecture; commande système via autorité PoolDevice",
             "safety": "aucun actionnement direct; interlocks, câblage, état, consigne et politiques contrôlés par PoolDevice",
@@ -1053,10 +1053,10 @@
                 "evidence": [
                   {
                     "path": "src/Modules/HMIModule/HMIModule.cpp",
-                    "sha256": "acc081521233ae47dc5cc6059948e5dc9a0e43a3551eeb49d1f27fec9788f331",
+                    "sha256": "15510150d72cd16aa3d6a53cae288370c8132e9e0297765071cae7c7e067c162",
                     "lines": [
                       2808,
-                      2912
+                      2932
                     ]
                   },
                   {
@@ -1133,7 +1133,7 @@
       }
     },
     "b30m": {
-      "signature": "cae0495db231b245d5c387fcad95a938028298f8a0c602c264fa25147742ec14",
+      "signature": "19894fa4c5ed22c8d2c0fe34947ae81aa5e14b919d273f73e31243f69c2704e4",
       "contract": {
         "access": "WRITE",
         "purpose": "30 min",
@@ -1141,7 +1141,7 @@
           "write": {
             "type": "rôle*8 + action uint8_t",
             "unit": "secondes 30/120/300/1800 ou libération",
-            "conversion": "décodage HmiForceProtocol puis CommandService pooldevice.override_on/release",
+            "conversion": "décodage HmiForceProtocol puis CommandService pooldevice.override_on/override_off/release (bit 6 pour arrêt)",
             "validity": "rôle configuré et PoolDevice disponible",
             "permissions": "aucune écriture pour lecture; commande système via autorité PoolDevice",
             "safety": "aucun actionnement direct; interlocks, câblage, état, consigne et politiques contrôlés par PoolDevice",
@@ -1152,10 +1152,10 @@
                 "evidence": [
                   {
                     "path": "src/Modules/HMIModule/HMIModule.cpp",
-                    "sha256": "acc081521233ae47dc5cc6059948e5dc9a0e43a3551eeb49d1f27fec9788f331",
+                    "sha256": "15510150d72cd16aa3d6a53cae288370c8132e9e0297765071cae7c7e067c162",
                     "lines": [
                       2808,
-                      2912
+                      2932
                     ]
                   },
                   {
@@ -1232,7 +1232,7 @@
       }
     },
     "bRelease": {
-      "signature": "383990b259103d5acb2a9fff1a098df535dae154f4510a18db2e958d719fda29",
+      "signature": "b42be6402b4a4da4e16c816844b29caa0e91064ee006b2ad603b08ce757fc1b2",
       "contract": {
         "access": "WRITE",
         "purpose": "Fin du forçage",
@@ -1240,7 +1240,7 @@
           "write": {
             "type": "rôle*8 + action uint8_t",
             "unit": "secondes 30/120/300/1800 ou libération",
-            "conversion": "décodage HmiForceProtocol puis CommandService pooldevice.override_on/release",
+            "conversion": "décodage HmiForceProtocol puis CommandService pooldevice.override_on/override_off/release (bit 6 pour arrêt)",
             "validity": "rôle configuré et PoolDevice disponible",
             "permissions": "aucune écriture pour lecture; commande système via autorité PoolDevice",
             "safety": "aucun actionnement direct; interlocks, câblage, état, consigne et politiques contrôlés par PoolDevice",
@@ -1251,10 +1251,10 @@
                 "evidence": [
                   {
                     "path": "src/Modules/HMIModule/HMIModule.cpp",
-                    "sha256": "acc081521233ae47dc5cc6059948e5dc9a0e43a3551eeb49d1f27fec9788f331",
+                    "sha256": "15510150d72cd16aa3d6a53cae288370c8132e9e0297765071cae7c7e067c162",
                     "lines": [
                       2808,
-                      2912
+                      2932
                     ]
                   },
                   {
@@ -1331,7 +1331,7 @@
       }
     },
     "bBack": {
-      "signature": "0bcd16ac5797965534e232e96b25dc3680c90fc82c412637190df4739b4f6f7f",
+      "signature": "94024794f55008334ac586a03cc53f97793442e15f7c13fd2a86e38c904cfab1",
       "contract": {
         "access": "LOCAL",
         "purpose": "Retour",
@@ -1339,7 +1339,7 @@
       }
     },
     "tmForce": {
-      "signature": "c4081106258efd4cd3fb597979c1b91162eb66891de48b1ecb358c8718faab01",
+      "signature": "c49d1d59669161cd2722a83abaa17681dcb6e125fd14d0596e78bf5c4cf2c615",
       "contract": {
         "access": "READ",
         "purpose": "Actualisation du statut chaque seconde",
@@ -1358,10 +1358,10 @@
                 "evidence": [
                   {
                     "path": "src/Modules/HMIModule/HMIModule.cpp",
-                    "sha256": "acc081521233ae47dc5cc6059948e5dc9a0e43a3551eeb49d1f27fec9788f331",
+                    "sha256": "15510150d72cd16aa3d6a53cae288370c8132e9e0297765071cae7c7e067c162",
                     "lines": [
                       2808,
-                      2912
+                      2932
                     ]
                   }
                 ]
@@ -1446,7 +1446,7 @@
       }
     },
     "bSelect": {
-      "signature": "264c01c8ce4108e0e030f1bc51a05b39b5e13ef95c6507b4369ac767161420cb",
+      "signature": "1b30de9afa9fefa2da7d95f5d8cd56d293612df6323be73fb2e60a4b0ceb077e",
       "contract": {
         "access": "READ",
         "purpose": "Sélection et requête de statut",
@@ -1465,10 +1465,10 @@
                 "evidence": [
                   {
                     "path": "src/Modules/HMIModule/HMIModule.cpp",
-                    "sha256": "acc081521233ae47dc5cc6059948e5dc9a0e43a3551eeb49d1f27fec9788f331",
+                    "sha256": "15510150d72cd16aa3d6a53cae288370c8132e9e0297765071cae7c7e067c162",
                     "lines": [
                       2808,
-                      2912
+                      2932
                     ]
                   }
                 ]
@@ -1555,110 +1555,110 @@
   },
   "geometry": {
     "tTitle": {
-      "signature": "95642c757d93ca6a416eb766b4cad3997e5454897fbd51f098a08fc251d0bfb2",
+      "signature": "351a9a57cf1ba48d122d6c2b835b6588c44812155c8bfc650c98bb408dbf216a",
       "spec": {
         "kind": "visual"
       }
     },
     "tStatus": {
-      "signature": "f8addf409d0b528770947f0ca642e9afa85cea2d40057b303974c2f238e8ba30",
+      "signature": "55713f9e03b15008685fa622d026210ecde527d14da0dc4a5e0018b4272be255",
       "spec": {
         "kind": "visual"
       }
     },
     "bFiltr": {
-      "signature": "5bc19df838dbc578b1d232a5be911591b1cef183020417e3309bbf1b05aced30",
+      "signature": "7721aa8536c5ff5b4a101421e43257374846992df6037b61ee6111f5d84667ae",
       "spec": {
         "kind": "touch",
         "zone": "bFiltr"
       }
     },
     "bPh": {
-      "signature": "7722491249f27c285cdba392e5029530be64747f4bbe9bf2dabb00e2a7db48c5",
+      "signature": "62fb6e4b04592d721f1a14c81ae18ebce6f975a37886a5c0bde4ca00f609fb44",
       "spec": {
         "kind": "touch",
         "zone": "bPh"
       }
     },
     "bTreat": {
-      "signature": "eff85477b933b14c7b404fcd51a7db12ccb3e7ac609b405a80d408db5ea4835e",
+      "signature": "904769d9dc995010071bcab9ca6423b3e15cf0ef75926347f390d5aac77c5d4a",
       "spec": {
         "kind": "touch",
         "zone": "bTreat"
       }
     },
     "bRobot": {
-      "signature": "6fa447a6bca0e5932295dd0c142aca85414127b73d64d49eb0f54a0961f93fd8",
+      "signature": "7d8c4653b895a8838b26d1d08abbc4f164be0e2c6d0c2b32a739f110486cc808",
       "spec": {
         "kind": "touch",
         "zone": "bRobot"
       }
     },
     "bFill": {
-      "signature": "00c5b2c533d1362d3c6b764859d2ee697127180beadced073027e18e1c8b744d",
+      "signature": "01f322a392a69ef1d72e3ccca430a9bc11b67dec9b4cbf27277c2d63728c456e",
       "spec": {
         "kind": "touch",
         "zone": "bFill"
       }
     },
     "bHeat": {
-      "signature": "37a3cefba71dbd8fa50ee5579a078b9e5c8e516ada7bedd919594f7e0bd94366",
+      "signature": "ae24dc9db269f3d0462c22877d0e6c1b7935c8654fd7146202313d492092335d",
       "spec": {
         "kind": "touch",
         "zone": "bHeat"
       }
     },
     "b30s": {
-      "signature": "293f9ef521a2708c985f4893de002fd9df1778ce7c8a207a9b77da20799eb8bb",
+      "signature": "2c69f1d763022f11470c6d85ff87b8372b86b91d611987ea95000561ee08423d",
       "spec": {
         "kind": "touch",
         "zone": "b30s"
       }
     },
     "b2m": {
-      "signature": "3e9f8511006edfc98102384505cce33de72b65598b84722664dc78a043eba085",
+      "signature": "fcbfd2dd66219e3f3289f62c442e16231ef827ccf54b4ee6f74c46df44164128",
       "spec": {
         "kind": "touch",
         "zone": "b2m"
       }
     },
     "b5m": {
-      "signature": "019a044b1f39494fd269aa55dd4d2081c2625e8c144b0ffba75f52b0eee9326e",
+      "signature": "efb75878b28b94fdb4a590c14e424386626738e97f39b1f3c05f0cdebde01051",
       "spec": {
         "kind": "touch",
         "zone": "b5m"
       }
     },
     "b30m": {
-      "signature": "953606e21cb12f4362e5f3c7a672d3f4f12bc9028bb2b4b6a63003fe36a40a60",
+      "signature": "cce45d92864fd6fe32df882190f1819277429fb1f1e7f1844e4803ed8609f6dd",
       "spec": {
         "kind": "touch",
         "zone": "b30m"
       }
     },
     "bRelease": {
-      "signature": "110d3ff7be3309f59405e638d15c133f2138681d73be134935c52cfbdb4f1555",
+      "signature": "5897a177a2f9dc1017d4825e0edc5ba22b28a7f886a17e1a778e3388d32c18a0",
       "spec": {
         "kind": "touch",
         "zone": "bRelease"
       }
     },
     "bBack": {
-      "signature": "de7f7b0556d9cdd6023196c65430dbc4cebfb3e8b94d7704abc327545e1e94bb",
+      "signature": "de0c8a80b85e6a91cd749b88ade5f2ce7f3862d1b137865ad0418fc9a0cfd773",
       "spec": {
         "kind": "touch",
         "zone": "bBack"
       }
     },
     "tmForce": {
-      "signature": "2c8b8a2325a4fd6c6839fbd6feb05f16689501aef2fba004ab3a7b3e63329cff",
+      "signature": "6b63d1cb0b28f36aefd0d71257fde503acd4b3f3f38e45707fb6294cbc6dbd11",
       "spec": {
         "kind": "nonvisual",
         "reason": "Temporisateur sans zone graphique"
       }
     },
     "bSelect": {
-      "signature": "ddf507341579f6d7cde329fa198d5cc69b074cf396c4b26aac351df65c3a0d3c",
+      "signature": "d4f15bf15d696c4fc61cff663af10e16dea70f6154cd2458f871e0a9195c0501",
       "spec": {
         "kind": "visual"
       }

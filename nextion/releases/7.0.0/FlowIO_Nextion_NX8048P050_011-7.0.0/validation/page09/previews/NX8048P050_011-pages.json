@@ -2,9 +2,9 @@
   "model": "NX8048P050_011",
   "pages": [
     {
-      "page": "pageHomeAnim",
-      "name": "NX8048P050_011-pageHomeAnim.png",
-      "sha256": "dae2efbf1d20526e448fae5e02dc92f74b977de634f6f9e5d803d93e826229d0"
+      "page": "page09",
+      "name": "NX8048P050_011-page09.png",
+      "sha256": "e500e74c0494eda4ab3b3f15951ebfe7ad8fe2910aa5ae7e76d44c859fe815d3"
     }
   ]
 }
