@@ -84,7 +84,7 @@ void PoolDeviceModule::fillMetaLocked_(uint8_t slot, PoolDeviceSvcMeta* outMeta)
         (s.driverConfig.capabilities.kind == PoolControlKind::Discrete ? s.driverConfig.capabilities.stepCount : 1);
     for (uint8_t i = 0; i < outMeta->outputCount; ++i) outMeta->outputs[i] = s.driverConfig.outputs[i];
     outMeta->commandSlot = s.def.commandSlot;
-    outMeta->control = s.control;
+    outMeta->control = s.overrideTimer.presentation(uint64_t(esp_timer_get_time()) / 1000, s.control);
     outMeta->flowLPerHour = s.def.flowLPerHour;
     strncpy(outMeta->runtimeId, s.id, sizeof(outMeta->runtimeId) - 1);
     outMeta->runtimeId[sizeof(outMeta->runtimeId) - 1] = '\0';

@@ -231,6 +231,8 @@ private:
     char nextionVersion_[HMI_DISPLAY_VERSION_TEXT_MAX]{};
     bool homeBindingsRefreshPending_ = false;
     char homeErrorMessage_[96]{};
+    uint32_t interlockNoticeAtMs_ = 0;
+    bool interlockNoticeActive_ = false;
     uint32_t activeConfigContextToken_ = 0U;
     uint32_t nextConfigContextToken_ = 1U;
     uint8_t alarmPageIndex_ = 0U;

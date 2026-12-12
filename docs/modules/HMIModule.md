@@ -159,4 +159,4 @@ basées sur `millis()` et ne doivent pas utiliser `delay()`.
 
 ### Accueil Anim 800 × 480
 
-Le bit 10 commande deux images fixes de l’éclairage. Le bit 9 anime le robot avec huit étapes qui réutilisent cinq poses. Le code InterlockBlocked affiche INTERLOCK en blanc sur noir sous la température. Au retrait du message, la page recopie cette zone du fond natif. Les autres messages et les zones tactiles sont conservés.
+Le bit 10 commande deux images fixes de l’éclairage. Le bit 9 anime le robot avec huit étapes qui réutilisent cinq poses. La page Anim 5″ recherche Interlock dans les erreurs et les réponses de forçage, y compris après un préfixe. Elle affiche INTERLOCK en blanc sur noir sous la température de l’eau et masque le bandeau supérieur. La notification de commande InterlockBlocked expire après cinq secondes sans lever la sécurité. L’icône météo est rapprochée de la température extérieure de 14 pixels. Au retrait du message, la page recopie cette zone du fond natif. Les autres messages et les zones tactiles sont conservés.

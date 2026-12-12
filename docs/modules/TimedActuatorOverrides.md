@@ -111,3 +111,7 @@ attributs du switch Home Assistant. Il vaut `true` pendant un forçage en marche
 ou à l'arrêt, puis `false` dès la fin du forçage.
 
 Voir [la carte Home Assistant commune](../examples/home-assistant/README.md).
+
+### Réouverture pendant un forçage
+
+Le Web relit les données à l’ouverture. Le Web et Nextion consultent le minuteur de l’équipement avant de choisir une action selon son état physique. Un arrêt forcé reste actif lorsque le retour de marche passe à OFF. Pendant un forçage ON ou OFF, le popup indique le sens et le temps restant et propose uniquement le retour en automatique. Cette commande libère la consigne temporaire. La logique normale et les sécurités déterminent ensuite la marche de l’équipement.

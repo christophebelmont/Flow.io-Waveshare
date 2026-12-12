@@ -101,11 +101,14 @@ async function main() {
     assert.equal(commands.at(-1).input, '1200');
     assert.equal(commands.at(-1).action_id, 'override_off');
     device.actualOn = false;
-    await modify.click(); await release.click();
+    await modify.click(); await release.waitFor();
+    assert.equal(await panel.locator("button").count(), 1);
+    assert.match(await panel.textContent(), /Arrêt forcé/);
+    await release.click();
     await open.waitFor();
     assert(await page.locator('.runtime-override-status').isHidden());
     assert.deepEqual(commands.at(-1), { runtime_id: '2305', action_id: 'release_override', target: String(slot) });
-    await open.click(); await page.keyboard.press('Escape');
+    await open.click(); await panel.waitFor(); await page.keyboard.press('Escape');
     assert.equal(await panel.count(), 0);
     assert(await open.evaluate(node => node === document.activeElement));
     failCommand = true; await open.click(); await apply.click();
@@ -120,7 +123,7 @@ async function main() {
     device.control_mode = 'forced'; device.override_available = true; device.override_remaining_s = 1200;
     device.override_value = false;
     await page.evaluate(() => runtimeActionDialogRefresh.refresh());
-    await page.getByRole('button', { name: 'Annuler', exact: true }).click();
+    await page.keyboard.press('Escape');
     await modify.click();
     await page.waitForTimeout(250);
     await page.screenshot({ path: '/tmp/flow-timed-override-dialog.png', fullPage: true });

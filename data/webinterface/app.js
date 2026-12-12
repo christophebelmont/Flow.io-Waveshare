@@ -10341,11 +10341,16 @@
         button.append(buildRuntimeActionIcon('bolt'), buttonLabel);
         const control = { input: button, available: true, target, column: config.overrideActions };
         switchControls.push(control);
-        button.addEventListener('click', () => {
+        button.addEventListener('click', async () => {
           if (pending || (loading && !backgroundLoading) || runtimeActionBusyKey) return;
           const alreadyOpen = selection && selection.kind === 'override' && selection.target.value === target.value;
           clearConfirmation(false);
           if (alreadyOpen) { button.focus(); return; }
+          // A physical OFF notification may precede the override notification.
+          // Re-read the lease on every opening, including after another UI acted.
+          if (tableRefreshPromise) await tableRefreshPromise;
+          if (!button.isConnected || pending || selection || !await refreshTable([], true)) return;
+          if (!button.isConnected || pending || selection || button.disabled) return;
           selection = { kind: 'override', target, button, row: button.closest('tr') };
           renderOverridePanel();
           updateControls();
@@ -10432,7 +10437,7 @@
         cancel.addEventListener('click', () => clearConfirmation());
         const apply = makeButton('');
         apply.className = 'primary btn-compact';
-        panel.dataset.action = requested ? 'start' : 'stop';
+        panel.dataset.action = active ? 'release' : requested ? 'start' : 'stop';
         const run = (role, value) => {
           if (pending || runtimeActionBusyKey || (loading && !backgroundLoading)) return;
           const action = actions.find(item => item.id === config.overrideActions[role]);
@@ -10448,12 +10453,20 @@
         fields.hidden = hint.hidden = apply.hidden = active;
         footer.append(cancel, apply);
         controls.append(fields, footer);
-        panel.append(controls, hint, release);
+        const lease = document.createElement('strong');
+        lease.className = 'runtime-override-lease';
+        if (active) panel.append(lease, release);
+        else panel.append(controls, hint);
         cell.appendChild(panel); confirmationRow.appendChild(cell); row.after(confirmationRow);
         overridePanel = { primary: active ? release : apply,
           changed: () => active !== (target.control_mode !== 'guided') ||
             (!active && target.actualOn !== observed),
           update: (blocked) => {
+            if (active) {
+              setRuntimeActionText(lease, actuatorControlLabel(target, false));
+              setRuntimeActionDisabled(release, blocked);
+              return;
+            }
             const available = target.override_available === true && target.controllable === true;
             durationButtons.forEach(({ node, value }) => node.setAttribute('aria-pressed', String(custom ? value === null : value === minutes)));
             customLabel.hidden = !custom;

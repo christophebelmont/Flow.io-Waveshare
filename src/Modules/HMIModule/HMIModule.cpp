@@ -14,6 +14,7 @@
 #include "Core/ConfigStore.h"
 #include "Core/EventBus/EventPayloads.h"
 #include "Core/AlarmIds.h"
+#include "Core/ErrorCodes.h"
 #include "Core/Generated/RuntimeUiAlarmText_Generated.h"
 #include "Core/Hmi/HmiHomeModeDetails.h"
 #include "Core/Hmi/HmiWifiRssi.h"
@@ -2748,6 +2749,7 @@ void HMIModule::handleDriverEvent_(const HmiEvent& e)
 
 void HMIModule::setHomeErrorMessage_(const char* message, bool forceStateRefresh)
 {
+    interlockNoticeActive_ = false;
     const char* src = (message && message[0] != '\0') ? message : "";
     char next[sizeof(homeErrorMessage_)]{};
     snprintf(next, sizeof(next), "%s", src);
@@ -2780,6 +2782,10 @@ void HMIModule::reportCommandError_(const char* operation, const char* reply)
     }
 
     setHomeErrorMessage_(message, true);
+    if (haveCode && strcmp(code, errorCodeStr(ErrorCode::InterlockBlocked)) == 0) {
+        interlockNoticeAtMs_ = millis();
+        interlockNoticeActive_ = true;
+    }
 }
 
 bool HMIModule::resolveTreatmentDevice_(uint8_t& slot, bool& electrolysis) const
@@ -2858,8 +2864,6 @@ void HMIModule::publishForceStatus_(uint8_t role)
         }
         PoolDeviceSvcMeta meta{};
         if (slot != forceSelectedSlot_) snprintf(text, sizeof(text), "Config modifiee : reouvrir");
-        else if (forceReply_[0] && uint32_t(millis() - forceReplyAtMs_) < 4000U)
-            snprintf(text, sizeof(text), "%s", forceReply_);
         else if (slot >= POOL_DEVICE_MAX || !pool || !pool->meta || pool->meta(pool->ctx, slot, &meta) != POOLDEV_SVC_OK)
             snprintf(text, sizeof(text), "Equipement non configure");
         else if (meta.control.mode == ActuatorControlMode::Forced) {
@@ -2869,10 +2873,15 @@ void HMIModule::publishForceStatus_(uint8_t role)
             const bool observed = pool->readActualOn && pool->readActualOn(pool->ctx, slot, &actual, nullptr) == POOLDEV_SVC_OK;
             snprintf(text, sizeof(text), "Force %s %lu:%02lu (%s)", meta.control.value ? "ON" : "OFF",
                 (unsigned long)(seconds / 60U), (unsigned long)(seconds % 60U), observed ? (actual ? "ON" : "OFF") : "?");
-        } else if (meta.control.mode != ActuatorControlMode::Guided) snprintf(text, sizeof(text), "Forcage en attente / erreur");
+        } else if (meta.control.mode != ActuatorControlMode::Guided) {
+            action = '=';
+            snprintf(text, sizeof(text), "En attente / erreur");
+        } else if (forceReply_[0] && uint32_t(millis() - forceReplyAtMs_) < 4000U)
+            snprintf(text, sizeof(text), "%s", forceReply_);
         else if (!meta.control.supported) snprintf(text, sizeof(text), "Forcage non compatible");
         else if (!meta.control.available) snprintf(text, sizeof(text), "Forcage indisponible");
-        else if (meta.blockReason) snprintf(text, sizeof(text), "Interlock / securite actif");
+        else if (poolInterlockBlocked(meta.interlockState)) snprintf(text, sizeof(text), "Interlock actif");
+        else if (meta.blockReason) snprintf(text, sizeof(text), "Securite active");
         else {
             uint8_t actual = 0;
             if (pool->readActualOn && pool->readActualOn(pool->ctx, slot, &actual, nullptr) == POOLDEV_SVC_OK) {
@@ -3682,6 +3691,9 @@ void HMIModule::loop()
     });
 
     const uint32_t wsLedNow = millis();
+    // Expire only the command notification, never the underlying safety lock.
+    if (interlockNoticeActive_ && uint32_t(wsLedNow - interlockNoticeAtMs_) >= 5000U)
+        setHomeErrorMessage_("", false);
     applyWs2812AutoWifiProfile_();
     ws2812StatusLed_.tick(wsLedNow);
     logHmiLedDebug_(wsLedNow);

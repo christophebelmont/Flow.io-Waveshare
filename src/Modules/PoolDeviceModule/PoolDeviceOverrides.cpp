@@ -374,11 +374,7 @@ bool PoolDeviceModule::buildOverrideSnapshot_(bool all, char* out, size_t len, u
     const auto now = monotonicMs();
     auto writeDevice = [&](JsonObject object, uint8_t slot) {
         const auto& s = slots_[slot];
-        auto state = s.overrideTimer.state(now);
-        state.supported = s.control.supported;
-        state.available = s.control.available;
-        state.automatic = s.control.automatic;
-        writeActuatorControlJson(object, state);
+        writeActuatorControlJson(object, s.overrideTimer.presentation(now, s.control));
         object["slot"] = slot;
         object["name"] = s.def.label;
         object["actual_on"] = s.actualOn;

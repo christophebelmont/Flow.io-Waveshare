@@ -110,6 +110,12 @@ int main() {
  module.slots_[7].desiredOn=true;
  assert(call(R"({"slot":7,"duration_s":900})",Cmd::Off));
  assert(!module.slots_[7].actualOn && module.slots_[7].desiredOn);
+ // Reopening an automatic pump with confirmed OFF must still expose release.
+ ActuatorControlState cached{};
+ cached.automatic=cached.supported=true;
+ auto live=module.slots_[7].overrideTimer.presentation(nowMs+3000,cached);
+ assert(live.mode==ActuatorControlMode::Forced && !live.value && live.remainingSec==897);
+ assert(live.automatic && live.supported);
  assert(module.slots_[0].actualOn);
  assert(!call(R"({"slot":3})",Cmd::On)); // Explicit target requires explicit duration.
  assert(!call(R"({"slot":3,"duration_s":0})",Cmd::On));

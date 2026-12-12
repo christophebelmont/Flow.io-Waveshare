@@ -2152,6 +2152,8 @@ select.runtime-setpoint-input { width: auto; max-width: 120px; text-align: left;
 .runtime-override-panel [hidden] { display: none !important; }
 .runtime-override-panel[data-action=start] { --override-color: #107155; }
 .runtime-override-panel[data-action=stop] { --override-color: #ab3038; }
+.runtime-override-panel[data-action=release] { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; }
+.runtime-override-panel[data-action=release] .runtime-override-release { margin:0; }
 .runtime-override-panel .runtime-override-choices button[aria-pressed=true],
 .runtime-override-panel .runtime-override-footer button.primary {
   background: var(--override-color);
