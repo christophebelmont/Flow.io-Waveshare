@@ -66,7 +66,8 @@ const server = http.createServer((req,res)=>{
     // The configuration form must commit a complete serial object on mode change.
     const app=fs.readFileSync(path.join(project,'data/webinterface/app.js'),'utf8');
     const editor='const nettoyerNomFlowCfg = value => String(value); const flowCfgPoolDeviceOptions = [];'+
-      app.slice(app.indexOf('    function dependencyMaskSlotFromModule('),app.indexOf('    function dependencyMaskOutputRef('))+
+      app.slice(app.indexOf('    function setRuntimeActionAttribute('),app.indexOf('    function buildRuntimeActionCell('))+
+      app.slice(app.indexOf('    function dependencyMaskSlotFromModule('),app.indexOf('    function dependencyMaskTriggerSummary('))+
       app.slice(app.indexOf('    let flowCfgOutputOptions ='),app.indexOf('    function renderConfigFields('))+
       app.slice(app.indexOf('    function arrangeRobotDays('),app.indexOf('    function flowCfgIoOutputSlotIndex('));
     const result=await page.evaluate(code=>{
@@ -138,6 +139,28 @@ const server = http.createServer((req,res)=>{
       return results;
     });
     assert(controls.every(Boolean), 'All digital outputs follow ordering, port, pulse and mirror rules');
+    await page.addStyleTag({path:path.join(project,'data/webinterface/app-core.css')});
+    await page.evaluate(()=>{
+      document.querySelector('dialog[open]')?.close();
+      flowCfgPoolDeviceOptions.push({value:0,name:'Filtration Pump',kind:3,unit:3,readback:true},
+        {value:7,name:'Water Heater',kind:3,unit:2,readback:false});
+      const driver=buildPoolDriverEditor('{"kind":3,"serial":{"model":1}}','pdm/pd3');
+      const rules=document.createElement('div');
+      rules.className='output-rules';
+      rules.style.cssText='width:780px;max-width:100%;background:white';
+      document.body.prepend(rules);
+      driver.element.dependencyControls(rules,129);
+      window.readRules=()=>JSON.parse(driver.input.value).dependencies;
+    });
+    const rules=page.locator('.output-rules');
+    const switches=rules.getByRole('switch');
+    assert.equal(await switches.count(),2);
+    assert(await switches.nth(1).isDisabled());
+    await switches.first().check();
+    assert.equal((await page.evaluate(()=>window.readRules()))[0][2],true);
+    assert((await rules.boundingBox()).height<120);
+    await page.setViewportSize({width:375,height:720});
+    assert(await rules.evaluate(el=>el.scrollWidth<=el.clientWidth));
     const calendar = await page.evaluate(()=>{
       const panel=document.createElement('div');
       for(let d=7; d>=1; d--){

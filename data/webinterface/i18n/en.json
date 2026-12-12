@@ -26,7 +26,7 @@
     "output.custom": "Existing custom assignment retained",
     "output.speed": "Speed output",
     "output.count": "Number of speeds",
-    "output.mirror": "Enable ON/OFF mirror output",
+    "output.mirror": "Enable ON/OFF mirror output on the primary or secondary port",
     "output.no": "No",
     "output.yes": "Yes",
     "output.profile": "Custom profile",

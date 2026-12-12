@@ -16962,7 +16962,7 @@
           add(config, 'offset', 'Offset', 0); add(config, 'off', tr('pool.driver.off','Valeur à l’arrêt'), 0);
         }
         if (config.kind === 3) {
-          const mirror = add(config, 'mirror', tr('output.mirror', 'Activer la sortie miroir ON/OFF'), false,
+          const mirror = add(config, 'mirror', tr('output.mirror', 'Activer la sortie miroir ON/OFF sur le port primaire ou secondaire'), false,
             [[0, tr('output.no','Non')], [1, tr('output.yes','Oui')]]);
           mirror.dataset.mirror = 'true';
           mirror.disabled = root.dataset.connected !== 'true';
@@ -17011,10 +17011,13 @@
             config.dependencies = [...(config.dependencies || []).filter(r => r[0] !== id), rule];
             commit();
           };
-          const group = document.createElement('fieldset');
-          const legend = document.createElement('legend');
-          legend.textContent = dependencyMaskOptionLabel(option);
-          group.appendChild(legend);
+          const group = document.createElement('div');
+          group.className = 'output-rule';
+          group.setAttribute('role', 'group');
+          const name = document.createElement('strong');
+          name.textContent = dependencyMaskOptionLabel(option);
+          group.setAttribute('aria-label', name.textContent);
+          group.appendChild(name);
           if (option.kind !== 0) {
             const label = document.createElement('label');
             label.textContent = tr('output.minimum', 'Consigne minimale') + ' (' + ['%', '%', '°C', 'RPM'][option.unit] + ') ';
@@ -17026,11 +17029,12 @@
             };
             label.appendChild(level); group.appendChild(label);
           }
-          const check = document.createElement('input');
-          check.type = 'checkbox'; check.checked = rule[2]; check.disabled = !option.readback;
-          check.onchange = () => { rule[2] = check.checked; update(); };
           const label = document.createElement('label');
-          label.append(check, tr('output.confirmed', 'Retour de fonctionnement confirmé requis'));
+          label.textContent = tr('output.confirmed', 'Retour de fonctionnement confirmé requis');
+          buildFlowSwitch({
+            host: label, label: label.textContent, checked: Boolean(rule[2]), disabled: !option.readback,
+            onChange: checked => { rule[2] = checked; update(); }
+          });
           group.appendChild(label); container.appendChild(group);
         }
       };

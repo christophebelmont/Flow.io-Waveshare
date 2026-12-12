@@ -2128,16 +2128,25 @@ select.runtime-setpoint-input { width: auto; max-width: 120px; text-align: left;
 .dash-domain .status-sonde-slot.is-value .status-sonde-slot-unit{font-size:10px;}
 .dash-domain .status-sonde-slot.is-bar .status-sonde-slot-value{font-size:18px;}
 
-.output-group, .output-rules fieldset {
+.output-group {
   min-width: 0;
   margin: .75rem 0;
   padding: .8rem;
   border: 1px solid currentColor;
   border-radius: .65rem;
 }
-.output-group legend, .output-rules legend { padding: 0 .4rem; font-weight: 600; }
-.output-rules label { display: flex; align-items: center; gap: .55rem; flex-wrap: wrap; margin: .4rem 0; }
-.output-rules input[type=number] { width: 8rem; }
+.output-group legend { padding: 0 .4rem; font-weight: 600; }
+.output-rule{display:flex;align-items:center;flex-wrap:wrap;gap:0 12px;padding:3px 10px;border-bottom:1px solid var(--panel-frame-border);font-size:13px;}
+.output-rule strong{flex:1 1 155px;overflow-wrap:anywhere;min-width:0;}
+.output-rule label{display:flex;align-items:center;gap:8px;margin:0;}
+.output-rule input[type=number]{box-sizing:border-box;width:76px;height:32px;min-height:0;padding:4px 6px;font-size:13px;}
+.output-rule .flow-switch-control{margin-left:auto;}
+.output-rule .flow-switch-visual{flex:none;}
+.output-rule .flow-switch-input{inset:0 0 auto auto;width:46px;height:44px;}
+@media(max-width:680px){
+  .output-rule strong{flex-basis:100%;margin:5px 0;}
+  .output-rule label{width:100%;justify-content:space-between;}
+}
 .output-rules label:has(:disabled), .control-row:has([data-key]:disabled) .control-label,
 .pool-driver-editor label:has(:disabled[data-mirror]) { opacity: .55; }
 .runtime-override-panel [hidden] { display: none !important; }

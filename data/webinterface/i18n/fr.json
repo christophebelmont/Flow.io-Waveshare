@@ -26,7 +26,7 @@
     "output.custom": "Affectation personnalisée conservée",
     "output.speed": "Sortie vitesse",
     "output.count": "Nombre de vitesses",
-    "output.mirror": "Activer la sortie miroir ON/OFF",
+    "output.mirror": "Activer la sortie miroir ON/OFF sur le port primaire ou secondaire",
     "output.no": "Non",
     "output.yes": "Oui",
     "output.profile": "Profil personnalisé",
