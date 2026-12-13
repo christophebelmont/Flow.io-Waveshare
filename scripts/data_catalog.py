@@ -13,13 +13,16 @@ def load_catalog():
     for slot in range(equipment['slots']):
         for metric in equipment['metrics']:
             metric_offset = metric['id']
-            if metric_offset < equipment['legacy_stride']:
+            # Persisted identities use immutable banks of 32, 8 and 6 per slot.
+            if metric_offset >= 40:
+                identity = equipment['base'] + equipment['slots'] * 40 + slot * 6 + metric_offset - 40
+            elif metric_offset < equipment['legacy_stride']:
                 identity = equipment['base'] + slot * equipment['legacy_stride'] + metric_offset
             else:
                 identity = (equipment['base'] + equipment['slots'] * equipment['legacy_stride'] +
-                            slot * (equipment['stride'] - equipment['legacy_stride']) +
+                            slot * 8 +
                             metric_offset - equipment['legacy_stride'])
-            entries.append(dict(id=identity, reference=f"pd{slot:02}.{metric['key']}",
+            entries.append(dict(id=identity, reference=f"d{slot:02}" if metric["key"] == "output_state" else f"pd{slot:02}.{metric['key']}",
                 label=metric['label'], group=f"Équipement {slot + 1}", unit=metric['unit'],
                 kind='equipmentbinary' if metric['type']=='bool' else 'equipment', slot=slot,
                 ha_default=False, ha_suffix=f"data_{identity}", topic=f"rt/value/{identity}"))

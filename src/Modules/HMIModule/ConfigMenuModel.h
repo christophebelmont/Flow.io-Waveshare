@@ -97,6 +97,9 @@ private:
     uint8_t currentRowCount_() const;
     uint8_t branchRowCount_(const char* branch) const;
     uint8_t collectBranchPaths_(const char* branch, BranchPath* paths) const;
+    // Refuse a stale tap if changing a mode or assignment moved the field.
+    mutable char shownFields_[RowsPerPage][56]{};
+    uint8_t collectModuleRows_(const char* module, ConfigMenuView* view, uint8_t index, Row* selected) const;
     uint8_t moduleRowCount_(const char* module) const;
     bool branchRowAt_(const char* branch,
                       uint8_t index,

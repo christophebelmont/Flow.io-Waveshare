@@ -355,9 +355,17 @@ void PoolLogicModule::init(ConfigStore& cfg, ServiceRegistry& services)
     psiDelayVar_.moduleName = kCfgModuleSafety;
     delayPidsVar_.moduleName = kCfgModuleRegulation;
     delayElectroVar_.moduleName = kCfgModuleSwg;
+    robotMondayVar_.moduleName = kCfgModuleRobot;
+    robotTuesdayVar_.moduleName = kCfgModuleRobot;
+    robotWednesdayVar_.moduleName = kCfgModuleRobot;
+    robotThursdayVar_.moduleName = kCfgModuleRobot;
+    robotFridayVar_.moduleName = kCfgModuleRobot;
+    robotSaturdayVar_.moduleName = kCfgModuleRobot;
+    robotSundayVar_.moduleName = kCfgModuleRobot;
     robotDelayVar_.moduleName = kCfgModuleRobot;
     robotDurationVar_.moduleName = kCfgModuleRobot;
     fillingMinOnVar_.moduleName = kCfgModuleRefill;
+    fillingMaxVar_.moduleName = kCfgModuleRefill;
 
     o2PoolVolumeVar_.moduleName = kCfgModuleO2;
     o2DoseVar_.moduleName = kCfgModuleO2;
@@ -431,9 +439,17 @@ void PoolLogicModule::init(ConfigStore& cfg, ServiceRegistry& services)
     cfg.registerVar(psiDelayVar_, kCfgModuleId, kCfgBranchSafety);
     cfg.registerVar(delayPidsVar_, kCfgModuleId, kCfgBranchRegulation);
     cfg.registerVar(delayElectroVar_, kCfgModuleId, kCfgBranchSwg);
+    cfg.registerVar(robotMondayVar_, kCfgModuleId, kCfgBranchRobot);
+    cfg.registerVar(robotTuesdayVar_, kCfgModuleId, kCfgBranchRobot);
+    cfg.registerVar(robotWednesdayVar_, kCfgModuleId, kCfgBranchRobot);
+    cfg.registerVar(robotThursdayVar_, kCfgModuleId, kCfgBranchRobot);
+    cfg.registerVar(robotFridayVar_, kCfgModuleId, kCfgBranchRobot);
+    cfg.registerVar(robotSaturdayVar_, kCfgModuleId, kCfgBranchRobot);
+    cfg.registerVar(robotSundayVar_, kCfgModuleId, kCfgBranchRobot);
     cfg.registerVar(robotDelayVar_, kCfgModuleId, kCfgBranchRobot);
     cfg.registerVar(robotDurationVar_, kCfgModuleId, kCfgBranchRobot);
     cfg.registerVar(fillingMinOnVar_, kCfgModuleId, kCfgBranchRefill);
+    cfg.registerVar(fillingMaxVar_, kCfgModuleId, kCfgBranchRefill);
 
     cfg.registerVar(o2PoolVolumeVar_, kCfgModuleId, kCfgBranchO2);
     cfg.registerVar(o2DoseVar_, kCfgModuleId, kCfgBranchO2);

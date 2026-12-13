@@ -72,9 +72,17 @@ static void poolLogicCfgDocsAnchor_(PoolLogicModule& self)
     self.psiDelayVar_.moduleName = kCfgModuleSafety;
     self.delayPidsVar_.moduleName = kCfgModuleRegulation;
     self.delayElectroVar_.moduleName = kCfgModuleSwg;
+    self.robotMondayVar_.moduleName = kCfgModuleRobot;
+    self.robotTuesdayVar_.moduleName = kCfgModuleRobot;
+    self.robotWednesdayVar_.moduleName = kCfgModuleRobot;
+    self.robotThursdayVar_.moduleName = kCfgModuleRobot;
+    self.robotFridayVar_.moduleName = kCfgModuleRobot;
+    self.robotSaturdayVar_.moduleName = kCfgModuleRobot;
+    self.robotSundayVar_.moduleName = kCfgModuleRobot;
     self.robotDelayVar_.moduleName = kCfgModuleRobot;
     self.robotDurationVar_.moduleName = kCfgModuleRobot;
     self.fillingMinOnVar_.moduleName = kCfgModuleRefill;
+    self.fillingMaxVar_.moduleName = kCfgModuleRefill;
 
     self.filtrationDeviceVar_.moduleName = kCfgModuleDevices;
     self.swgDeviceVar_.moduleName = kCfgModuleDevices;

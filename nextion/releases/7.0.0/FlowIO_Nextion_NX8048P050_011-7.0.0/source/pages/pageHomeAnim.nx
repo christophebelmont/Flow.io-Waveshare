@@ -89,6 +89,9 @@ on pageHomeAnim.load:
   vaValvePrev.val=-1
 
 on pageHomeAnim.loadend:
+  // Reuse the native sky and icon. Leave the air field (x=704) intact.
+  xpic 652,4,40,28,610,4,@pic(picture-0025)
+  xpic 666,4,38,28,652,4,@pic(picture-0025)
   xpic 369,292,60,60,0,0,@pic(picture-0022)
   xpic 166,216,46,62,0,60,@pic(picture-0022)
   xpic 238,216,46,62,276,60,@pic(picture-0022)
@@ -373,7 +376,7 @@ on bUpdateBt.down:
       }
     }
     sys0=globals.vaStates.val/512
-    sys0%=4
+    sys0%=2
     if(sys0>0)
     {
       tmAnimAct.en=1
@@ -418,23 +421,62 @@ on bUpdateBt.down:
   cirs 621,239,2,tMode.pco
 
 on bUpdateGauge.down:
-  //Update error message
+  // Check both the error channel and a delayed role reply before showing text.
+  // Never put a raw command reply into the visible scrolling component.
   if(globals.vaErrMsg.txt!="")
   {
-    tErrorMessage.pco=64594
-    tErrorMessage.txt=globals.vaErrMsg.txt
+    strlen globals.vaErrMsg.txt,sys0
   }else
   {
-    tErrorMessage.pco=64840
-    tErrorMessage.txt=globals.vaForceShown.txt
+    strlen globals.vaForceShown.txt,sys0
   }
-  if(tErrorMessage.txt=="")
+  sys1=0
+  sys2=0
+  if(sys0<9)
   {
-    vis tErrorMessage,0
-    xpic 265,54,280,26,265,54,@pic(picture-0025)
+    sys0=8
+  }
+  sys0-=8
+  while(sys1<sys0)
+  {
+    if(globals.vaErrMsg.txt!="")
+    {
+      substr globals.vaErrMsg.txt,vaTmpDateTime.txt,sys1,9
+    }else
+    {
+      substr globals.vaForceShown.txt,vaTmpDateTime.txt,sys1,9
+    }
+    if(vaTmpDateTime.txt=="Interlock"||vaTmpDateTime.txt=="interlock"||vaTmpDateTime.txt=="INTERLOCK")
+    {
+      sys2=1
+      sys0=0
+    }
+    sys1++
+  }
+  // One display area for every notification. Keep protocol replies off Home.
+  if(sys2==1)
+  {
+    fill 261,190,278,25,65535
+    xstr 262,191,276,23,@font(Montserrat_20),65535,0,1,1,1,"INTERLOCK"
   }else
   {
-    vis tErrorMessage,1
+    if(globals.vaErrMsg.txt!="")
+    {
+      fill 261,190,278,25,65535
+      xstr 262,191,276,23,@font(SegoeUI_16),65535,0,1,1,1,globals.vaErrMsg.txt
+    }else
+    {
+      vaTmpDateTime.txt=""
+      substr globals.vaForceShown.txt,vaTmpDateTime.txt,0,8
+      if(vaTmpDateTime.txt=="Forcage ")
+      {
+        fill 261,190,278,25,65535
+        xstr 262,191,276,23,@font(SegoeUI_16),65535,0,1,1,1,globals.vaForceShown.txt
+      }else
+      {
+        xpic 261,190,278,25,261,190,@pic(picture-0025)
+      }
+    }
   }
   //Temperature
   // Source and native font both use UTF-8.
@@ -1991,27 +2033,24 @@ on tmAnimFan.timer:
   xpic 585,323,40,40,sys0,432,@pic(picture-0022)
 
 on tmAnimAct.timer:
-  vaActFrameAn.val+=1
-  vaActFrameAn.val%=8
   sys1=globals.vaStates.val/512
   sys1%=2
   if(sys1==1)
   {
     vaRobotFrmAn.val+=1
     vaRobotFrmAn.val%=8
+    // Eight beats, five distinct frames. Mirror the return strokes.
     sys0=vaRobotFrmAn.val
+    if(sys0==3||sys0==7)
+    {
+      sys0-=2
+    }
+    if(sys0==4)
+    {
+      sys0=0
+    }
     sys0*=84
     xpic 416,386,84,60,sys0,264,@pic(picture-0022)
-  }
-  sys1=globals.vaStates.val/1024
-  sys1%=2
-  if(sys1==1)
-  {
-    sys0=vaActFrameAn.val
-    sys0%=4
-    sys0*=78
-    sys0+=78
-    xpic 29,387,78,55,sys0,472,@pic(picture-0022)
   }
 
 on animFiltration.down:

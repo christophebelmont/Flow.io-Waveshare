@@ -121,6 +121,15 @@ public:
             out.remainingSec = uint32_t((deadlineMs_ - monotonicMs + 999) / 1000);
         return out;
     }
+    // A forced stop is still a lease, even with no running feedback.
+    // Read its live deadline under the device lock; only policy flags are cached.
+    ActuatorControlState presentation(uint64_t now, const ActuatorControlState& policy) const {
+        auto out = state(now);
+        out.supported = policy.supported;
+        out.available = policy.available;
+        out.automatic = policy.automatic;
+        return out;
+    }
     bool active() const { return active_; }
     bool pendingSave() const { return dirty_; }
     uint8_t slot() const { return slot_; }

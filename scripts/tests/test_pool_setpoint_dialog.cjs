@@ -65,10 +65,14 @@ const server = http.createServer((req,res)=>{
     assert.match(await telemetry.textContent(), /—/);
     // The configuration form must commit a complete serial object on mode change.
     const app=fs.readFileSync(path.join(project,'data/webinterface/app.js'),'utf8');
-    const editor=app.slice(app.indexOf('    function buildPoolDriverEditor('),app.indexOf('    function renderConfigFields('));
+    const editor='const nettoyerNomFlowCfg = value => String(value); const flowCfgPoolDeviceOptions = [];'+
+      app.slice(app.indexOf('    function setRuntimeActionAttribute('),app.indexOf('    function buildRuntimeActionCell('))+
+      app.slice(app.indexOf('    function dependencyMaskSlotFromModule('),app.indexOf('    function dependencyMaskTriggerSummary('))+
+      app.slice(app.indexOf('    let flowCfgOutputOptions ='),app.indexOf('    function renderConfigFields('))+
+      app.slice(app.indexOf('    function arrangeRobotDays('),app.indexOf('    function flowCfgIoOutputSlotIndex('));
     const result=await page.evaluate(code=>{
       const script=document.createElement('script');script.textContent=code;document.body.appendChild(script);
-      const view=buildPoolDriverEditor('{"kind":0,"outputs":[0]}');document.body.appendChild(view.element);
+      const view=buildPoolDriverEditor('{"kind":0,"outputs":[0]}','pdm/pd0');document.body.appendChild(view.element);
       const kind=view.element.querySelector('select');kind.value='3';kind.dispatchEvent(new Event('change'));
       const pending=JSON.parse(view.input.value);
       const missingModel=!!view.input.dataset.validationError;
@@ -90,8 +94,88 @@ const server = http.createServer((req,res)=>{
     assert.equal(result.missingModel,true);
     assert.deepEqual(result.pump,{kind:3,serial:{model:1}});
     assert.deepEqual(result.pac,{kind:3,serial:{model:2}});
-    assert.equal(result.restored,'2');assert.equal(result.legacyRequiresSelection,true);
-    assert.equal(result.labels.length,4); // command, dependencies, model; no protocol/register controls
+    assert.equal(result.restored,'2');assert.equal(result.legacyRequiresSelection,false);
+    assert.equal(result.labels.length,4); // command, mirror, grace period, model; no protocol/register controls
+    const controls = await page.evaluate(() => {
+      const results = [];
+      flowCfgOutputOptions = [{id:1,name:'Cascade',analog:false},{id:256,name:'DAC',analog:true,min:0,max:10}];
+      for (let slot = 0; slot < 16; ++slot) {
+        const container = document.createElement('div');
+        const id = 'd'+String(slot).padStart(2,'0');
+        const keys = [id+'_name','enabled','depends_on_mask','max_uptime_day_s','retain_on_warm_reboot',id+'_initial_on',
+          'binding_port','secondary_binding_port',id+'_active_high',id+'_momentary',id+'_pulse_ms',
+          'driver','flow_l_h','requested_rpm','tank_cap_ml','tank_init_ml'];
+        const field = key => container.querySelector('[data-key="'+key+'"]');
+        const view = buildPoolDriverEditor('{"kind":3,"serial":{"model":1}}', 'pdm/pd'+slot);
+        for (const key of [...keys].reverse()) {
+          const row = document.createElement('div');
+          row.className='control-row';
+          row.innerHTML='<span class="control-label"></span>';
+          const input = key==='driver' ? view.input : document.createElement('input');
+          input.dataset.key=key;
+          row.append(key==='driver' ? view.element : input);
+          container.append(row);
+        }
+        arrangeOutputFields(container,slot);
+        results.push(container.querySelectorAll('fieldset.output-group').length===5);
+        const mirror = container.querySelector('[data-mirror]');
+        const pulse = field(id+'_momentary');
+        const duration = field(id+'_pulse_ms');
+        results.push(mirror.disabled && pulse.disabled && duration.disabled);
+        field('secondary_binding_port').value='5';
+        field('secondary_binding_port').dispatchEvent(new Event('change'));
+        results.push(!mirror.disabled && !pulse.disabled && duration.disabled);
+        pulse.checked=true; pulse.dispatchEvent(new Event('input'));
+        results.push(!duration.disabled);
+        results.push([...container.querySelectorAll('[data-key]')].every((node,i)=>node.dataset.key===keys[i]));
+        mirror.value='1'; mirror.dispatchEvent(new Event('change'));
+        results.push(JSON.parse(view.input.value).mirror===true);
+        const kind=view.element.querySelector('select');
+        kind.value='0'; kind.dispatchEvent(new Event('change'));
+        results.push(JSON.parse(view.input.value).outputs[0]===slot && !view.element.querySelector('[data-mirror]'));
+        kind.value='2'; kind.dispatchEvent(new Event('change'));
+        results.push(view.element.textContent.includes('DAC') && !view.element.textContent.includes('Cascade'));
+      }
+      return results;
+    });
+    assert(controls.every(Boolean), 'All digital outputs follow ordering, port, pulse and mirror rules');
+    await page.addStyleTag({path:path.join(project,'data/webinterface/app-core.css')});
+    await page.evaluate(()=>{
+      document.querySelector('dialog[open]')?.close();
+      flowCfgPoolDeviceOptions.push({value:0,name:'Filtration Pump',kind:3,unit:3,readback:true},
+        {value:7,name:'Water Heater',kind:3,unit:2,readback:false});
+      const driver=buildPoolDriverEditor('{"kind":3,"serial":{"model":1}}','pdm/pd3');
+      const rules=document.createElement('div');
+      rules.className='output-rules';
+      rules.style.cssText='width:780px;max-width:100%;background:white';
+      document.body.prepend(rules);
+      driver.element.dependencyControls(rules,129);
+      window.readRules=()=>JSON.parse(driver.input.value).dependencies;
+    });
+    const rules=page.locator('.output-rules');
+    const switches=rules.getByRole('switch');
+    assert.equal(await switches.count(),2);
+    assert(await switches.nth(1).isDisabled());
+    await switches.first().check();
+    assert.equal((await page.evaluate(()=>window.readRules()))[0][2],true);
+    assert((await rules.boundingBox()).height<120);
+    await page.setViewportSize({width:375,height:720});
+    assert(await rules.evaluate(el=>el.scrollWidth<=el.clientWidth));
+    const calendar = await page.evaluate(()=>{
+      const panel=document.createElement('div');
+      for(let d=7; d>=1; d--){
+        const row=document.createElement('div');
+        row.className='control-row';
+        row.innerHTML='<span class="control-label">Day '+d+'</span><span class="control-help">Help</span><input type="checkbox" data-key="robot_day_'+d+'">';
+        panel.append(row);
+      }
+      const monday=panel.querySelector('[data-key="robot_day_1"]');
+      monday.checked=true;
+      arrangeRobotDays(panel);
+      return [panel.querySelectorAll('.control-help').length,panel.querySelectorAll('.robot-week input').length,
+        panel.querySelector('input')===monday,monday.checked,monday.getAttribute('aria-label')];
+    });
+    assert.deepEqual(calendar,[1,7,true,true,'Day 1']);
     assert.deepEqual(errors,[]);
     console.log('Pool setpoint dialog: discrete, RPM, operating modes, telemetry and configuration editor passed');
   } finally { await browser.close(); await new Promise(resolve=>server.close(resolve)); }

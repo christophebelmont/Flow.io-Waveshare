@@ -58,3 +58,23 @@ Exemple d'application d'un patch:
 const ConfigStoreService* cfg = services.get<ConfigStoreService>(ServiceId::ConfigStore);
 if (cfg) cfg->applyJson(cfg->ctx, "{\"poollogic/modes\":{\"auto_mode\":true}}");
 ```
+
+### Présentation des branches IO
+
+Sur le Web, les entrées Axx regroupent le nom, la précision et l’unité, puis les deux ports avec leurs coefficients C0 et C1. Un port déconnecté (0 ou 65535) rend ses coefficients indisponibles sans les effacer. Les entrées Ixx regroupent le nom, les ports et la polarité, puis le mode et les champs applicables. Le mode État masque le comptage. Le débit instantané affiche son unité et masque la remise à zéro.
+
+Chaque Dxx utilise le numéro de slot logique de PoolLogic / Devices. Le Web place PoolLogic avant Paramètres spécifiques. Toutes les fonctions affectées sont présentées. Une sortie sans affectation conserve ses autres sections.
+
+| Clé dans poollogic/devices | Branche partagée |
+| --- | --- |
+| dis_pump_slot | poollogic/chlorine |
+| fill_slot | poollogic/refill |
+| filtr_slot | poollogic/filtration |
+| heater_slot | poollogic/heater |
+| ph_pump_slot | poollogic/ph |
+| robot_slot | poollogic/robot |
+| swg_slot | poollogic/swg |
+
+Les champs conservent leur branche et leur clé de sauvegarde. Les onglets Web de même origine communiquent les changements de branche via BroadcastChannel lorsque disponible. Un brouillon en cours est préservé. La réouverture relit les affectations et les valeurs.
+
+Nextion conserve sa liste paginée sans encart. Le firmware Flow.io construit les lignes à partir des mêmes branches et refuse une modification si le champ a changé de position depuis le dernier affichage. Les coefficients d’un port déconnecté et la description structurée du pilote restent en lecture seule. La configuration détaillée du pilote et les actions Web sur le cumul restent disponibles dans le navigateur.

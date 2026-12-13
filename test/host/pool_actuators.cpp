@@ -122,7 +122,9 @@ void serialCommands() {
     bus.reply(); d.tick(31,true); assert(!d.readState().applied.running);
     d.applyTarget({true,50},4); d.tick(40,false); const auto n=bus.requests.size(); d.tick(41,false);
     assert(bus.requests.size()==n); d.tick(42,true); assert(bus.requests.back().values[0]==50);
-    bus.reply(0,MODBUS_RESULT_TIMEOUT); d.tick(43,true); assert(!d.readState().observedValid);
+    bus.reply(0,MODBUS_RESULT_TIMEOUT); d.tick(43,true);
+    assert(d.readState().communicationDegraded && d.readState().quality != PoolFeedbackQuality::Confirmed);
+    d.tick(43 + c.serial.staleMs,true); assert(!d.readState().observedValid);
 }
 void outputAvailability() {
     FakeIo io; PoolDriverConfig c; c.outputs[0] = 0;

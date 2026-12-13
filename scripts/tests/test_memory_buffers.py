@@ -108,9 +108,9 @@ int main() {
         assert(small.write(uint8_t('x'))==1 && small.finish());
     }
     {
-        WebJsonBuffer oversized(1024U * 1024U + 1U);
+        WebJsonBuffer oversized(kWebResponseBudgetBytes + 1U);
         assert(!oversized.valid());
-        auto first = std::make_shared<WebJsonBuffer>(800U * 1024U);
+        auto first = std::make_shared<WebJsonBuffer>(kWebResponseBudgetBytes - 224U * 1024U);
         assert(first->valid());
         auto rejected = std::make_shared<WebJsonBuffer>(256U * 1024U);
         assert(!rejected->valid()); // In-flight response buffers share a hard global budget.

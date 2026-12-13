@@ -45,33 +45,69 @@ on b30s.up:
   sys0=globals.vaForceRole.val
   sys0*=8
   sys0+=1
+  if(bSelect.txt=="-")
+  {
+    sys0+=64
+  }
   printh 23 03 60 15
   prints sys0,1
   tStatus.txt="Demande envoyée..."
+  vis b30s,0
+  vis b2m,0
+  vis b5m,0
+  vis b30m,0
+  vis bRelease,0
 
 on b2m.up:
   sys0=globals.vaForceRole.val
   sys0*=8
   sys0+=2
+  if(bSelect.txt=="-")
+  {
+    sys0+=64
+  }
   printh 23 03 60 15
   prints sys0,1
   tStatus.txt="Demande envoyée..."
+  vis b30s,0
+  vis b2m,0
+  vis b5m,0
+  vis b30m,0
+  vis bRelease,0
 
 on b5m.up:
   sys0=globals.vaForceRole.val
   sys0*=8
   sys0+=3
+  if(bSelect.txt=="-")
+  {
+    sys0+=64
+  }
   printh 23 03 60 15
   prints sys0,1
   tStatus.txt="Demande envoyée..."
+  vis b30s,0
+  vis b2m,0
+  vis b5m,0
+  vis b30m,0
+  vis bRelease,0
 
 on b30m.up:
   sys0=globals.vaForceRole.val
   sys0*=8
   sys0+=4
+  if(bSelect.txt=="-")
+  {
+    sys0+=64
+  }
   printh 23 03 60 15
   prints sys0,1
   tStatus.txt="Demande envoyée..."
+  vis b30s,0
+  vis b2m,0
+  vis b5m,0
+  vis b30m,0
+  vis bRelease,0
 
 on bRelease.up:
   sys0=globals.vaForceRole.val
@@ -80,6 +116,11 @@ on bRelease.up:
   printh 23 03 60 15
   prints sys0,1
   tStatus.txt="Demande envoyée..."
+  vis b30s,0
+  vis b2m,0
+  vis b5m,0
+  vis b30m,0
+  vis bRelease,0
 
 on bBack.up:
   if(globals.vaHomeSkin.val==1)
@@ -91,51 +132,99 @@ on bBack.up:
   }
 
 on tmForce.timer:
+  vis b30s,0
+  vis b2m,0
+  vis b5m,0
+  vis b30m,0
+  vis bRelease,0
   if(globals.vaForceStatus.txt=="")
   {
     tStatus.txt="Attente de Flow.io"
   }else
   {
-    tStatus.txt=globals.vaForceStatus.txt
+    substr globals.vaForceStatus.txt,bSelect.txt,1,1
+    covx bSelect.txt,sys2,0,0
+    if(sys2==globals.vaForceRole.val)
+    {
+      substr globals.vaForceStatus.txt,bSelect.txt,0,1
+      substr globals.vaForceStatus.txt,tStatus.txt,3,28
+      if(bSelect.txt=="+")
+      {
+      b30s.bco=4938
+      b30s.txt="ON 30 s"
+      vis b30s,1
+      b2m.bco=4938
+      b2m.txt="ON 2 min"
+      vis b2m,1
+      b5m.bco=4938
+      b5m.txt="ON 5 min"
+      vis b5m,1
+      b30m.bco=4938
+      b30m.txt="ON 30 min"
+      vis b30m,1
+      }else if(bSelect.txt=="-")
+      {
+      b30s.bco=45414
+      b30s.txt="OFF 30 s"
+      vis b30s,1
+      b2m.bco=45414
+      b2m.txt="OFF 2 min"
+      vis b2m,1
+      b5m.bco=45414
+      b5m.txt="OFF 5 min"
+      vis b5m,1
+      b30m.bco=45414
+      b30m.txt="OFF 30 min"
+      vis b30m,1
+      }else if(bSelect.txt=="=")
+      {
+        vis bRelease,1
+      }
+    }
   }
   globals.vaForceStatus.txt=""
   printh 23 03 60 14
   prints globals.vaForceRole.val,1
 
 on bSelect.down:
+  vis b30s,0
+  vis b2m,0
+  vis b5m,0
+  vis b30m,0
+  vis bRelease,0
   globals.vaForceStatus.txt=""
   tStatus.txt="Lecture état..."
-  bFiltr.bco=12907
+  bFiltr.bco=12710
   if(globals.vaForceRole.val==0)
   {
     bFiltr.bco=5036
   }
   ref bFiltr
-  bPh.bco=12907
+  bPh.bco=12710
   if(globals.vaForceRole.val==1)
   {
     bPh.bco=5036
   }
   ref bPh
-  bTreat.bco=12907
+  bTreat.bco=12710
   if(globals.vaForceRole.val==2)
   {
     bTreat.bco=5036
   }
   ref bTreat
-  bRobot.bco=12907
+  bRobot.bco=12710
   if(globals.vaForceRole.val==3)
   {
     bRobot.bco=5036
   }
   ref bRobot
-  bFill.bco=12907
+  bFill.bco=12710
   if(globals.vaForceRole.val==4)
   {
     bFill.bco=5036
   }
   ref bFill
-  bHeat.bco=12907
+  bHeat.bco=12710
   if(globals.vaForceRole.val==5)
   {
     bHeat.bco=5036

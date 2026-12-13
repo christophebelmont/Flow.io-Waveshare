@@ -3,29 +3,28 @@
   "model": "NX8048P050_011",
   "page": "pageHomeAnim",
   "pages": [
-    "pageHomeAnim",
-    "globals",
-    "Splash",
-    "pageHome",
-    "pageCfgMenu",
-    "pageAlarms",
-    "pageReboot"
+    "pageHomeAnim"
   ],
   "hmi": "FlowIO_Nextion_NX8048P050_011-7.0.0.HMI",
   "version": "7.0.0",
-  "base_master_sha256": "22ad50592e02c6fe326e136a23c093a891da52917db035ebb889c9df555cdfcb",
+  "base_master_sha256": "10e233de0caf8d4b00dc9561b60f4e9012a0c3164e797bf4156598e99bc8862d",
   "wallpaper_sha256": "7357abe025572563efe36746b835ca51408cca0cd23830fad462d7e9c104e567",
-  "design_review_sha256": "689adecb72ec3e6c1c5f7aad8593fd5bfbd0e0beb3942e6ad2b37ab3471f3f32",
+  "design_review_sha256": "9af07a551c9421776789661a1a49db7dadb04dacdd0c51545c4cc806fbae9ca0",
   "extracted_files": {
-    "app.toml": "36c6577662361caf63787ce66623b2432a9155568ba9c991099003d417a723fd",
+    "app.toml": "e6993a9df718eff9e2e214e4577701ae6dd76b21621688541db6eeea46e98c7d",
     "defaults.toml": "97775fbff7e5bae424ff45b3b753cf6c902552d215a260bc44e9b93ba0ae822e",
-    "fonts/AnimCounter19.zi": "467861052da36330c98858cf8c7caa1b31607c4344ced5216e6046c593e09fc9",
-    "fonts/AnimFrench20.zi": "d36378444ceb92205dbbdf366a8c483de80ada1381804bbfe7bf857c5fef2a07",
-    "fonts/AnimWater52.zi": "cbe550ff868cd33f0da2426be42b6a1c98f873cb97e3d9443f213b110bbb206c",
+    "fonts/AnimCounter19.zi": "801ff156d3aeb07e06604fdb35aa48d47c0f478f99f7fd13b1f0b6b7dbbbda7d",
+    "fonts/AnimFrench20.zi": "2b168ca4f04f58fa103cd672236e72f5a23e65fe8d415044505b6285c422ab14",
+    "fonts/AnimWater52.zi": "af9f47187f49b05da1072190fcee4a161b970c0d3db499afe931ce44161b980e",
     "fonts/Home_Icons_40.zi": "c182683b33e2bf9f4904853bbc03153e237b9d9b0f4d2d5c0b917de959b0e3b3",
+    "fonts/Home_Icons_40_C.zi": "1948de61cf174706ff46cdc701d7eb70f021d2ee49ab7478e639ba4f8153b403",
+    "fonts/InterMedium_24.zi": "6e72ecdc32129f99a5d12373b8f23762172ad9544632ab9ecf584c60f6a97ce7",
+    "fonts/Inter_38_bold.zi": "59143cae940a298f4b37c6f8b980794c061dd43ef4a583fa5818f759cb4ca189",
+    "fonts/Intert_20_medium.zi": "1e2144423b34e2ed1d8eb4bd05cc0ef83198127e9ef63738e008e4789c604ca7",
     "fonts/Keyboard_Text_50.zi": "57c4374552987b0601ff3ab234f766825fb76668ab77c2835b5d25ee9789b866",
     "fonts/Montserra_24_medium.zi": "20f28b23f92245308c96788d319ccd55aa58ba6bbd4ebc78902b9c3191b06f1b",
     "fonts/Montserrat_20.zi": "e322a46b3ed55671e35e206bee19bb9bad6375ab27403d64a4dfdb8c32d47740",
+    "fonts/Montserrat_32_Light.zi": "34f148cb88742d457d336f07c9eef2b9cef6bd12da6f3f23e5e5bcca65a82b34",
     "fonts/Montserrat_40_bold.zi": "3b0b7104d020fbb5b746ffcc3c4710f110f7b42006e882a489932e423271b96e",
     "fonts/SegoeB_28.zi": "b6f1b1f19cdbab8097ef2536dbc0a5277104ba054345829eb35eddafa5edf0a6",
     "fonts/SegoeUI_16.zi": "e90053063b2b272f77c499040462fa5999275547bf9ace241f70ed67fac2f1df",
@@ -35,25 +34,25 @@
     "pages/Splash.nx": "68e0aa42b90f396cad2895ca29736a25c7c87cfa7d6518a2119b9135e49c40ff",
     "pages/Splash.page.toml": "1f8616674916c99b0e2676d0c2e46aade575f7a4c033376b37b0528c593880f4",
     "pages/globals.nx": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "pages/globals.page.toml": "1529163df05fc7e7d3fdafb8a1e4ae09e0911e567f1fbeaecdf93bac61bc38d3",
-    "pages/page09.nx": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "pages/page09.page.toml": "5283e37fea6cb36beb5df680ce567fdd48d852ea72df34fb5f53b7993e45c682",
+    "pages/globals.page.toml": "d25c5be1e9f79ff31ede31077a10ea9cfc39e01125024967da1c495636ffa954",
+    "pages/page09.nx": "268e9e7708d19b1e24079174fda9f86965f14bbdb0bf46d43c0f8003d6c60a74",
+    "pages/page09.page.toml": "5e5684513f906e07fb7da1f297b2a49b1aae7e57eb5ad989a9fe47ecea4a692e",
     "pages/pageAlarms.nx": "6ed85fc613eb1084efc71991a0c00fb4349b37997af38e4c96f8746054d409ef",
-    "pages/pageAlarms.page.toml": "053a3c7f79fd94d2b405e3f81e0884046e29142d9eaf34b0a23d5ec06278a884",
-    "pages/pageCfgMenu.nx": "d6e32c887a395a27f8ee2ef5458d78ce133ca7ab492bff55b1f20b3e62eed85c",
-    "pages/pageCfgMenu.page.toml": "91745dcaddcbd51690631dbe1da096629e0d1ca96e1035474cf01d7310b86dac",
+    "pages/pageAlarms.page.toml": "cfcf260c61d34edcf7404e75e53b39f3219f23e238e36ff287d9e736009a540f",
+    "pages/pageCfgMenu.nx": "89caf318f9c0f94ca7d453b25388415bd806c1c63a000dade4313d33dd6677e0",
+    "pages/pageCfgMenu.page.toml": "2ca48aacba426d403600aeebe931c660f50e5fbee8536be1d4e8f17a3857adb1",
     "pages/pageHelp.nx": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "pages/pageHelp.page.toml": "f5265f7b13cffe393a3df578fb863c40bc77b19d084a1df6cd03c3bf0169a52a",
-    "pages/pageHome.nx": "16d49587c2201614d9ccdf2f04ae98da116f19379e644abbeaacc57e3486feed",
-    "pages/pageHome.page.toml": "a1ac9db5dc9583d7fe2f3bdc7a11aacdbe0fa880bb5ac3aded4bef09d6a8e891",
-    "pages/pageHomeAnim.nx": "5bffd154a249262b20ec6403358abd2dfd9c70d608a9da740bedb1d3b7313c11",
-    "pages/pageHomeAnim.page.toml": "81f465b5e8cce8f3bdb339235d6c0ee6c0ebc657cba72825533e6553f3db43c8",
+    "pages/pageHome.nx": "cc9ed3a92739bf8b166c0a839efc37a74c36337c2de10e4c22be464d49f83edb",
+    "pages/pageHome.page.toml": "e6a89bd041d83506b434990f5652ddf927de0214634c231d4e4cff55a91d51ef",
+    "pages/pageHomeAnim.nx": "36d3f413eaa1fb501730394153747042146b51b0da755913c803fc1981c46ca7",
+    "pages/pageHomeAnim.page.toml": "75be2ebca5aeea2c047f9a2dddb406a305a0a2ad1126de8fd46085e3436d214e",
     "pages/pageKeyBoard.nx": "33622b7263a6734fcf8647fe2b0d37713011c5bbc5625591a98f2aba14b72be7",
-    "pages/pageKeyBoard.page.toml": "b008b70c62c6ea284eeeb970dbd914e0182b22bd791fc9268843b9b931f9a8e9",
-    "pages/pageKeyPad.nx": "5bdd9c5cac5a5b3999f3c7755e999dede66a44e84c227df5f62243a228f2ce79",
-    "pages/pageKeyPad.page.toml": "81eb82a4111fc2f66cc23f83b5075fa77a3ca2dce1fe8927b67259f5d3e6d886",
+    "pages/pageKeyBoard.page.toml": "ef7018d3fabd4c6261f52e1a565c8c255561a16928851c209fffc43ceca0d264",
+    "pages/pageKeyPad.nx": "0e952f2305a09ff3d92d03cd4fd40fdcd899a1c82a57f683062004c9e23d7052",
+    "pages/pageKeyPad.page.toml": "803dfe1c9fc54b931e9bb9510cd97276f17683c7f7cabb3cb3973b5d05fdae49",
     "pages/pageReboot.nx": "9d567a15a25bfcd62b1ddf76b10faffac5af1173eb66f6a4e45bddebfbd9ddaa",
-    "pages/pageReboot.page.toml": "e59e9e25a2f4cf3be16091a63f506e3b8fc2cfb6d993df3b78a12342ff3efadb",
+    "pages/pageReboot.page.toml": "6487cfe7feda320ae72dc515cbf4ec6cf0668dd23059aef9890b7f170e1dda98",
     "pictures/picture-0000.png": "9586529d9ebaffc85af71e2de847cc38004c4f85acc51373096ef081c999de8d",
     "pictures/picture-0001.png": "df3cd6eb17e501c84b21b2e13e3a8964e35f2c4e35a93e07fd1928b1e5c3f09a",
     "pictures/picture-0002.png": "af335036de430725e586ffd8ab689f7cde29765a362db6af28625b5d4a5aaaad",
@@ -76,55 +75,34 @@
     "pictures/picture-0019.png": "e649efe8c40eef18fd5d40bab375204b1ff9574c9fd1b060a4dc7463e40088df",
     "pictures/picture-0020.png": "e649efe8c40eef18fd5d40bab375204b1ff9574c9fd1b060a4dc7463e40088df",
     "pictures/picture-0021.png": "e649efe8c40eef18fd5d40bab375204b1ff9574c9fd1b060a4dc7463e40088df",
-    "pictures/picture-0022.png": "0387ce0055f9740bc2cf11cd9a86b819c10fa5b69e565c9db4c24919956d76a1",
+    "pictures/picture-0022.png": "759af43875b0674a5c7700f42dd8384f8941a9dcafbcae960cb809bcfdafd8a6",
     "pictures/picture-0023.png": "e649efe8c40eef18fd5d40bab375204b1ff9574c9fd1b060a4dc7463e40088df",
     "pictures/picture-0024.png": "e649efe8c40eef18fd5d40bab375204b1ff9574c9fd1b060a4dc7463e40088df",
     "pictures/picture-0025.png": "7357abe025572563efe36746b835ca51408cca0cd23830fad462d7e9c104e567",
     "pictures/picture-0026.png": "e649efe8c40eef18fd5d40bab375204b1ff9574c9fd1b060a4dc7463e40088df",
+    "pictures/picture-0027.png": "83ddcbbb362e28d473da03a6f796c7a4950d9cffa017e231899aa3d69fadab52",
+    "pictures/picture-0028.png": "ff9fa795991a30258f12d50a05f7b6853116110b69dff04ed141ef6648ba8167",
+    "pictures/picture-0029.png": "8a03a8d976d988dfd1e678aeaa22e8cda875ed97f44b18a5317cc86ecb27aa44",
     "program.nx": "81e97cbac2ba7b43b611da23944d486ed3f256c3eb6ff4622db8265fd4fdfc75"
   },
   "artifacts": {
     "FlowIO_Nextion_NX8048P050_011-7.0.0.HMI": {
-      "sha256": "8905e896e30602174b10f7af02d2544cae8a25a3bcac9435367166662652b1a0",
-      "size": 10997397
+      "sha256": "7b139b3aa2413e0caf01dd60e697f0d1c832acde6884312d507ffd406f0ec9ad",
+      "size": 12168096
     },
     "FlowIO_Nextion_NX8048P050_011-7.0.0.tft": {
-      "sha256": "84d3e2010301f1caf331317471f18f278493e06e7db8b0cf6c925cfd676ec44c",
-      "size": 2939376
+      "sha256": "6e14179cab762769f938b0646a5da170d6582bd61363aa0ed3c0d92e17cf3ae9",
+      "size": 3626760
     },
     "FlowIO_Nextion_NX8048P070_011-7.0.0.tft": {
-      "sha256": "1f400282c5d57185a24f8cd17db95e481b85093188e4090b53e50d05ac66e688",
-      "size": 2939376
-    },
-    "previews/NX8048P050_011-Splash.png": {
-      "sha256": "9f227e7a6afa90cc3605d4d83e8ffc297d713b54723a4e5dfa032d049b94856b",
-      "size": 63602
-    },
-    "previews/NX8048P050_011-globals.png": {
-      "sha256": "61ff42b76b5a3fb9c82c0475520550501ade84c9f919dd58af66a6eae88acd06",
-      "size": 2247
-    },
-    "previews/NX8048P050_011-pageAlarms.png": {
-      "sha256": "3f7beb2b67cc9ad0bb1991995acb8bed2f398996c83db873d5d9589585eb05ad",
-      "size": 261860
-    },
-    "previews/NX8048P050_011-pageCfgMenu.png": {
-      "sha256": "5667dcc692bee6edab5c0d86069f18b9450dbf41607dbf73bdc01d05abe1a32a",
-      "size": 264985
-    },
-    "previews/NX8048P050_011-pageHome.png": {
-      "sha256": "1aad803569fa5938f20851b0d9a43b5c1fe3d6d93e51eb3191ee726d9180bb6f",
-      "size": 322865
+      "sha256": "6b65e9e17eacad99eab5a5fddf6fce31a3d89001018725ea08c7f9b4276d384e",
+      "size": 3626760
     },
     "previews/NX8048P050_011-pageHomeAnim.png": {
-      "sha256": "61e9bf3ecb2628d91048f8df96c806648937a8da4e07c82fca4c996f7b325a78",
-      "size": 325739
-    },
-    "previews/NX8048P050_011-pageReboot.png": {
-      "sha256": "f70e99ab8a10000f4bd2be4035920d6ce7e8197766c38be442e066797ad9eca8",
-      "size": 3723
+      "sha256": "8b3550fc8916761b5ff6115adb573cae87ed52f114269b1720f9f56e65dbf6dc",
+      "size": 325187
     }
   },
-  "contract_registry_sha256": "d1aca60d1989df614f86fae706b38ee2f0301838308bf9ffa6a1769a5213ac29",
-  "contract_registry_base_sha256": "94ca64179870af5d9fa6dc904adad070809204cd48dda7202e65671ed9df853f"
+  "contract_registry_sha256": "1a98ba2abd19a12f9263bdcfb98525f5c16256694fe8b4fd33ab6c6924c917fd",
+  "contract_registry_base_sha256": "b871c335bec18f9fe8bbf008527a06b9143daaabc7fd65b7b4134450c6b73394"
 }

@@ -235,6 +235,10 @@ void test_heater_action()
     assert(force.command == HmiCommandId::HomeForceRequest && force.value == 11);
     uint8_t role = 0; uint32_t duration = 0;
     assert(HmiForceProtocol::decode(force.value, role, duration) && role == HmiForceProtocol::Ph && duration == 300);
+    const auto stop = f.receive({'#', 3, 0x60, 0x15, HmiForceProtocol::Stop | 11});
+    assert(stop.command == HmiCommandId::HomeForceRequest && (stop.value & HmiForceProtocol::Stop));
+    assert(HmiForceProtocol::decode(stop.value, role, duration) && role == HmiForceProtocol::Ph && duration == 300);
+    assert(!HmiForceProtocol::decode(HmiForceProtocol::Stop, role, duration));
     assert(!HmiForceProtocol::decode(7, role, duration));
     assert(!HmiForceProtocol::decode(255, role, duration));
     const auto capability = f.receive({'#', 3, 0x60, 0x12, 1});

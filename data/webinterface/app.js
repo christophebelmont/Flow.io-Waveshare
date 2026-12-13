@@ -2497,6 +2497,8 @@
     let flowCfgCurrentModule = '';
     let flowCfgCurrentData = {};
     let flowCfgCurrentPdmExtension = null;
+    let flowCfgPoolSections = [];
+    let flowCfgLoadId = 0;
     let flowCfgPoolDeviceOptions = null;
     let flowCfgPoolDeviceOptionsTs = 0;
     const flowCfgPoolDeviceOptionsTtlMs = 20000;
@@ -9878,6 +9880,7 @@
             return view.target;
           });
           if (!interaction) clearConfirmation(false);
+          else if (selection?.kind === 'override' && overridePanel?.changed()) clearConfirmation();
           else if (selection && selection.row && !eligible(selection.target)) clearConfirmation();
           else if (selection && !selection.row && config.eligibleKey) {
             selection.target[config.eligibleKey] = targets.some(eligible);
@@ -10340,11 +10343,16 @@
         button.append(buildRuntimeActionIcon('bolt'), buttonLabel);
         const control = { input: button, available: true, target, column: config.overrideActions };
         switchControls.push(control);
-        button.addEventListener('click', () => {
+        button.addEventListener('click', async () => {
           if (pending || (loading && !backgroundLoading) || runtimeActionBusyKey) return;
           const alreadyOpen = selection && selection.kind === 'override' && selection.target.value === target.value;
           clearConfirmation(false);
           if (alreadyOpen) { button.focus(); return; }
+          // A physical OFF notification may precede the override notification.
+          // Re-read the lease on every opening, including after another UI acted.
+          if (tableRefreshPromise) await tableRefreshPromise;
+          if (!button.isConnected || pending || selection || !await refreshTable([], true)) return;
+          if (!button.isConnected || pending || selection || button.disabled) return;
           selection = { kind: 'override', target, button, row: button.closest('tr') };
           renderOverridePanel();
           updateControls();
@@ -10357,7 +10365,9 @@
           status.hidden = !label;
           status.classList.toggle('is-forced', active);
           wrapper.hidden = !current.override_supported && !active;
-          const text = active ? tr('override.modify', 'Modifier…') : tr('override.open', 'Forcer…');
+          const text = active ? tr('override.auto', 'Retour en automatique') :
+            current.actualOn === true ? tr('override.stopTemp', 'Arrêt temporaire') :
+            current.actualOn === false ? tr('override.startTemp', 'Démarrage temporaire') : tr('override.unknown', 'État inconnu');
           setRuntimeActionText(buttonLabel, text);
           setRuntimeActionAttribute(button, 'aria-label', text + ' — ' + current.label);
         } };
@@ -10389,23 +10399,20 @@
           fields.appendChild(field);
           return { field, choices };
         };
-        const modeField = makeField(tr('override.target', 'Consigne'));
-        const durationField = makeField(tr('override.durationLabel', 'Durée'));
-        let requested = target.override_value !== false;
+        const active = target.control_mode !== 'guided';
+        const observed = target.actualOn;
+        const requested = observed === false;
+        const verb = requested ? tr('override.startFor', 'Démarrer pendant') : tr('override.stopFor', 'Arrêter pendant');
+        const durationField = makeField(verb);
         let minutes = 30;
         let custom = false;
-        const modeButtons = [], durationButtons = [];
+        const durationButtons = [];
         const makeButton = (text) => {
           const node = document.createElement('button');
           node.type = 'button'; node.className = 'secondary btn-compact'; node.textContent = text;
           confirmationButtons.push(node);
           return node;
         };
-        for (const value of [true, false]) {
-          const node = makeButton(value ? tr('override.run', 'Marche') : tr('override.stop', 'Arrêt'));
-          node.addEventListener('click', () => { requested = value; updateControls(); });
-          modeButtons.push({ node, value }); modeField.choices.appendChild(node);
-        }
         const customLabel = document.createElement('label');
         customLabel.className = 'runtime-override-custom';
         customLabel.textContent = tr('override.duration', 'Durée (minutes)');
@@ -10415,7 +10422,8 @@
         duration.setAttribute('aria-label', customLabel.textContent + ' — ' + target.label);
         customLabel.appendChild(duration);
         for (const value of [15, 30, 60, null]) {
-          const node = makeButton(value === null ? tr('override.other', 'Autre') : value === 60 ? '1 h' : value + ' min');
+          const time = value === null ? tr('override.other', 'Autre') : value === 60 ? '1 h' : value + ' min';
+          const node = makeButton((requested ? 'ON · ' : 'OFF · ') + time);
           node.addEventListener('click', () => { custom = value === null; if (!custom) minutes = value; updateControls(); if (custom) duration.focus(); });
           durationButtons.push({ node, value }); durationField.choices.appendChild(node);
         }
@@ -10425,12 +10433,13 @@
         hint.textContent = tr('override.hint', 'Retour automatique au pilotage habituel à la fin du délai.');
         const footer = document.createElement('div');
         footer.className = 'runtime-override-footer';
-        const release = makeButton(tr('override.finish', 'Terminer le forçage'));
+        const release = makeButton(tr('override.auto', 'Retour en automatique'));
         release.classList.add('runtime-override-release');
         const cancel = makeButton(tr('dashboard.action.cancel', 'Annuler'));
         cancel.addEventListener('click', () => clearConfirmation());
         const apply = makeButton('');
         apply.className = 'primary btn-compact';
+        panel.dataset.action = active ? 'release' : requested ? 'start' : 'stop';
         const run = (role, value) => {
           if (pending || runtimeActionBusyKey || (loading && !backgroundLoading)) return;
           const action = actions.find(item => item.id === config.overrideActions[role]);
@@ -10438,28 +10447,40 @@
         };
         release.addEventListener('click', () => { if (!release.disabled) run('release', undefined); });
         apply.addEventListener('click', () => {
-          if (apply.disabled || (custom && !duration.reportValidity())) return;
+          if (apply.disabled || active || target.actualOn !== observed ||
+              target.control_mode !== 'guided' || (custom && !duration.reportValidity())) return;
           run(requested ? 'on' : 'off', (custom ? Number(duration.value) : minutes) * 60);
         });
         duration.addEventListener('input', () => updateControls());
+        fields.hidden = hint.hidden = apply.hidden = active;
         footer.append(cancel, apply);
         controls.append(fields, footer);
-        panel.append(controls, hint, release);
+        const lease = document.createElement('strong');
+        lease.className = 'runtime-override-lease';
+        if (active) panel.append(lease, release);
+        else panel.append(controls, hint);
         cell.appendChild(panel); confirmationRow.appendChild(cell); row.after(confirmationRow);
-        overridePanel = { primary: apply, update: (blocked) => {
-          const available = target.override_available === true && target.controllable === true;
-          modeButtons.forEach(({ node, value }) => node.setAttribute('aria-pressed', String(value === requested)));
-          durationButtons.forEach(({ node, value }) => node.setAttribute('aria-pressed', String(custom ? value === null : value === minutes)));
-          customLabel.hidden = !custom;
-          duration.disabled = blocked || !available;
-          [...modeButtons, ...durationButtons].forEach(({ node }) => setRuntimeActionDisabled(node, blocked || !available));
-          release.hidden = target.control_mode === 'guided';
-          setRuntimeActionDisabled(release, blocked || release.hidden);
-          setRuntimeActionDisabled(apply, blocked || !available);
-          const amount = custom ? duration.value : minutes;
-          setRuntimeActionText(apply, (requested ? tr('override.forceOn', 'Forcer marche') : tr('override.forceOff', 'Forcer arrêt')) + ' · ' + amount + ' min');
+        overridePanel = { primary: active ? release : apply,
+          changed: () => active !== (target.control_mode !== 'guided') ||
+            (!active && target.actualOn !== observed),
+          update: (blocked) => {
+            if (active) {
+              setRuntimeActionText(lease, actuatorControlLabel(target, false));
+              setRuntimeActionDisabled(release, blocked);
+              return;
+            }
+            const available = target.override_available === true && target.controllable === true;
+            durationButtons.forEach(({ node, value }) => node.setAttribute('aria-pressed', String(custom ? value === null : value === minutes)));
+            customLabel.hidden = !custom;
+            duration.disabled = blocked || !available;
+            durationButtons.forEach(({ node }) => setRuntimeActionDisabled(node, blocked || !available));
+            release.hidden = !active;
+            setRuntimeActionDisabled(release, blocked || release.hidden);
+            setRuntimeActionDisabled(apply, active || typeof target.actualOn !== 'boolean' || blocked || !available);
+            const amount = custom ? duration.value : minutes;
+            setRuntimeActionText(apply, (requested ? tr('override.forceOn', 'Forcer marche') : tr('override.forceOff', 'Forcer arrêt')) + ' · ' + amount + ' min');
         } };
-        modeButtons[0].node.focus();
+        (active ? release : durationButtons[0].node).focus();
       }
 
       function buildSwitch(target, column) {
@@ -14222,6 +14243,9 @@
         if (flowCfgCurrentPdmExtension && flowCfgCurrentPdmExtension.module) {
           await ensureCfgDocsForModule(flowCfgCurrentPdmExtension.module);
         }
+        for (const section of flowCfgPoolSections) {
+          await ensureCfgDocsForModule(section.module);
+        }
       } catch (err) {
       }
       renderFlowCfgTree();
@@ -14515,7 +14539,7 @@
     const dataValueIds = Object.freeze({ orp: 0, ph: 1, waterTemperature: 4, airTemperature: 5 });
     let dataExposureEdits = [];
     let dataIntroExpanded = false;
-    let dataUnavailableExpanded = false;
+    const expandedDataGroups = new Set();
     const dataExposureFields = ['ha', 'history', 'usable'];
     function dataExposurePatch(entries) {
       const patch = {};
@@ -14528,6 +14552,46 @@
       });
       return patch;
     }
+    function dataEquipmentTitle(slot, catalog) {
+      const code = 'D' + String(slot).padStart(2, '0');
+      const output = catalog.find(item => item.reference === code.toLowerCase());
+      let name = String(output?.name || '').trim();
+      if (!name || name.toUpperCase() === code) {
+        const uptime = catalog.find(item => item.reference === 'pd' + slot + '.uptime_day_s');
+        const label = String(uptime?.name || '');
+        name = label.includes(' · ') ? label.split(' · ')[0].trim() : '';
+      }
+      return name && name.toUpperCase() !== code ? code + ' — ' + name : code;
+    }
+
+    const dataEquipmentCategories = [
+      { key: 'controls', title: 'États et commandes', fields: ['running', 'desired', 'forced', 'requested', 'observed'] },
+      { key: 'durations', title: 'Temps de fonctionnement', fields: ['uptime_day_s', 'uptime_week_s', 'uptime_month_s', 'uptime_total_s'] },
+      { key: 'tank', title: 'Cuve et consommation', fields: ['tank.remaining_l', 'tank.fill_percent'] },
+      { key: 'safety', title: 'Sécurités et diagnostics', fields: ['interlock_state', 'block', 'driver_ready', 'driver_error', 'communication_degraded', 'quality'] },
+      { key: 'telemetry', title: 'Télémétrie', fields: [] },
+    ];
+    function dataEquipmentSections(slot, items) {
+      if (!Number.isInteger(slot)) return [{ items }];
+      const remaining = new Map(items.map(item => [item.reference, item]));
+      const output = 'd' + String(slot).padStart(2, '0');
+      const references = new Map(items.map(item => [item.reference.slice(item.reference.indexOf('.') + 1), item.reference]));
+      return dataEquipmentCategories.map(category => {
+        const rows = [];
+        if (category.key === 'controls' && remaining.has(output)) {
+          rows.push(remaining.get(output));
+          remaining.delete(output);
+        }
+        for (const field of category.fields) {
+          const ref = references.get(field);
+          if (remaining.has(ref)) rows.push(remaining.get(ref));
+          remaining.delete(ref);
+        }
+        if (category.key === 'telemetry') rows.push(...remaining.values());
+        return { title: tr('data.category.' + category.key, category.title), items: rows };
+      }).filter(section => section.items.length);
+    }
+
     async function loadDataValuesPage() {
       const status = document.getElementById('dataValuesStatus');
       const container = document.getElementById('dataValuesList');
@@ -14561,15 +14625,19 @@
           if (!groups.has(key)) groups.set(key, []);
           groups.get(key).push(item);
         });
-        groups.forEach((items, slot) => {
+        const sortedSlots = [...groups.keys()].sort((a, b) => (a ?? -1) - (b ?? -1));
+        sortedSlots.forEach(slot => {
+          const items = groups.get(slot);
           container.appendChild(buildDataValuesCard(items, entriesById, {
-            title: slot === null ? tr('data.sectionAvailable', 'Données disponibles') : items[0].group,
+            groupKey: slot,
+            title: slot === null ? tr('data.sectionAvailable', 'Données disponibles') : dataEquipmentTitle(slot, dataValueCatalog),
             hint: tr('data.availableHint', 'Valeurs mesurées en direct'),
             unavailable: false
           }));
         });
         if (unavailable.length) {
           container.appendChild(buildDataValuesCard(unavailable, entriesById, {
+            groupKey: 'unavailable',
             title: tr('data.sectionUnavailable', 'Données indisponibles'),
             hint: tr('data.unavailableHint', 'Entrées configurées sans mesure'),
             note: tr('data.unavailableNote', 'Ces entrées sont configurées mais ne renvoient aucune mesure. Leur exposition reste modifiable et prendra effet au redémarrage.'),
@@ -14849,23 +14917,24 @@
 
     function buildDataValuesCard(items, entriesById, options) {
       const card = document.createElement('section');
+      if (Number.isInteger(options.groupKey)) card.dataset.equipmentTitle = options.title.toLowerCase();
       card.className = 'data-values-card' + (options.unavailable ? ' is-unavailable' : '');
 
       const head = document.createElement('div');
       head.className = 'data-values-card-head';
       let collapseButton = null;
       let collapseGlyph = null;
-      if (options.unavailable) {
+      if (options.groupKey != null) {
         collapseButton = document.createElement('button');
         collapseButton.type = 'button';
         collapseButton.className = 'data-values-collapse-btn';
-        collapseButton.setAttribute('aria-label', tr('data.toggleUnavailable', 'Afficher ou masquer les données indisponibles'));
-        collapseButton.setAttribute('aria-expanded', dataUnavailableExpanded ? 'true' : 'false');
+        collapseButton.setAttribute('aria-label', options.title);
         collapseGlyph = document.createElement('span');
         collapseGlyph.className = 'data-values-collapse-glyph';
-        collapseGlyph.textContent = dataUnavailableExpanded ? '-' : '+';
         collapseButton.appendChild(collapseGlyph);
         head.appendChild(collapseButton);
+      }
+      if (options.unavailable) {
         const icon = document.createElement('span');
         icon.className = 'data-values-card-icon';
         icon.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v-5"/><path d="M12 8h.01"/></svg>';
@@ -14927,9 +14996,17 @@
       headRow.appendChild(stateTh);
       thead.appendChild(headRow);
       table.appendChild(thead);
-      const tbody = document.createElement('tbody');
-      items.forEach((item) => tbody.appendChild(buildDataValueRow(item, entriesById.get(item.id))));
-      table.appendChild(tbody);
+      for (const section of dataEquipmentSections(options.groupKey, items)) {
+        const tbody = table.createTBody();
+        if (section.title) {
+          const label = document.createElement('th');
+          label.scope = 'rowgroup';
+          label.colSpan = 4;
+          label.textContent = section.title;
+          tbody.insertRow().appendChild(label);
+        }
+        section.items.forEach(item => tbody.appendChild(buildDataValueRow(item, entriesById.get(item.id))));
+      }
       wrap.appendChild(table);
       card.appendChild(wrap);
 
@@ -14954,10 +15031,13 @@
           collapseGlyph.textContent = collapsed ? '+' : '-';
           collapseButton.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
         };
-        applyCollapsed(!dataUnavailableExpanded);
-        collapseButton.addEventListener('click', () => {
-          dataUnavailableExpanded = !dataUnavailableExpanded;
-          applyCollapsed(!dataUnavailableExpanded);
+        const key = options.groupKey;
+        card.showMatches = searching => applyCollapsed(!searching && !expandedDataGroups.has(key));
+        card.showMatches(false);
+        head.addEventListener('click', () => {
+          if (wrap.hidden) expandedDataGroups.add(key);
+          else expandedDataGroups.delete(key);
+          applyCollapsed(!wrap.hidden);
         });
       }
       return card;
@@ -15045,13 +15125,19 @@
       const search = document.getElementById('dataValuesSearch');
       const query = search ? String(search.value || '').trim().toLowerCase() : '';
       document.querySelectorAll('#dataValuesList .data-values-card').forEach((card) => {
+        const groupMatch = card.dataset.equipmentTitle?.includes(query);
         let visible = 0;
-        card.querySelectorAll('tbody tr').forEach((row) => {
-          const match = query.length === 0 || String(row.dataset.search || '').indexOf(query) !== -1;
+        card.querySelectorAll('tbody tr[data-search]').forEach((row) => {
+          const match = groupMatch || query.length === 0 || String(row.dataset.search || '').indexOf(query) !== -1;
           row.hidden = !match;
           if (match) visible += 1;
         });
+        card.querySelectorAll('tbody').forEach(body => {
+          body.hidden = !body.querySelector('tr[data-search]:not([hidden])');
+        });
         card.hidden = visible === 0;
+        card.querySelector('.data-values-card-count').textContent = String(visible);
+        if (card.showMatches) card.showMatches(query.length > 0 && visible > 0);
       });
     }
 
@@ -16651,7 +16737,7 @@
       if (doc && doc.counter_only === true) return true;
       const cleanKey = normalizeDigitalInputConfigKey(moduleName, key);
       if (!cleanKey || cleanKey === 'mode') return false;
-      if (cleanKey === 'counter_total' || cleanKey === 'edge_mode') return true;
+      if (['counter_total','edge_mode','counter_debounce_us','counter_reset'].includes(cleanKey)) return true;
       if (/^i\d{2}_(?:c0|prec)$/.test(cleanKey)) return true;
       const helpTxt = String((doc && doc.help) || '').toLowerCase();
       if (!helpTxt) return false;
@@ -16670,6 +16756,8 @@
     function resetFlowCfgEditor(message) {
       flowCfgCurrentModule = '';
       flowCfgCurrentData = {};
+      ++flowCfgLoadId;
+      flowCfgPoolSections = [];
       flowCfgCurrentPdmExtension = null;
       resetPrimaryCfgEditor(message);
     }
@@ -16788,7 +16876,7 @@
       const valid = validateConfigFieldValue(inputEl, { silent: true });
       const dirty = configFieldIsDirty(inputEl);
       const busy = flowCfgLocalApplyBusyDepth > 0;
-      applyBtn.disabled = busy || !dirty || !valid;
+      applyBtn.disabled = busy || inputEl.disabled || !dirty || !valid;
       applyBtn.classList.toggle('is-dirty', dirty && valid);
       if (!busy) applyBtn.classList.remove('is-pending');
       applyBtn.title = !valid
@@ -16812,7 +16900,12 @@
       return JSON.stringify(patch);
     }
 
-    function buildPoolDriverEditor(value) {
+    let flowCfgOutputOptions = [];
+    function buildPoolDriverEditor(value, moduleName) {
+      const slot = dependencyMaskSlotFromModule(moduleName);
+      const outputChoices = (analog) => flowCfgOutputOptions.filter(item => item.analog === analog)
+        .map(item => [item.id, item.name || poolLogicDeviceSlotRef(item.id)]);
+
       const root = document.createElement('div');
       root.className = 'pool-driver-editor';
       const stored = document.createElement('input');
@@ -16829,6 +16922,7 @@
         root.appendChild(recovery);
         return { element: root, input: stored };
       }
+      const previousRelayOutput = config.kind === 0 ? config.outputs?.[0] : null;
       const controls = document.createElement('div'); root.appendChild(controls);
       const hint = document.createElement('small');
       hint.textContent = tr('pool.driver.restart', 'Les changements de raccordement prennent effet au redémarrage.');
@@ -16858,13 +16952,27 @@
           object[key] = typeof fallback === 'boolean' ? next === 1 : next;
           if (key === 'kind') {
             delete config.verified_flow_grace_ms;
+            // Keep per-device safety rules independent of the control type.
+            for (const field of ['outputs','steps','unit','minimum','maximum','startup','dead_ms','gain','offset','off','flow_curve'])
+              delete config[field];
             if (next === 3 && ![1, 2].includes(config.serial?.model)) config.serial = { model: 0 };
-            if (next !== 3 && !config.outputs) config.outputs = [0];
+            if (next === 0) config.outputs = [previousRelayOutput ?? slot];
+            if (next === 1) {
+              config.steps = [1000, 2000, 3000];
+              config.unit = 3;
+              config.minimum = 1000; config.maximum = config.startup = 3000;
+              config.outputs = config.steps.map(() => null);
+            }
+            if (next === 2) config.outputs = [null];
+            if (next !== 3) { delete config.mirror; delete config.serial; }
             render();
           }
+          if (config.kind === 2 && ['minimum','maximum','gain','offset','off'].includes(key)) render();
+          if (key === 'unit') render();
           commit();
         });
         row.appendChild(input); controls.appendChild(row);
+        return input;
       };
       const render = () => {
         controls.replaceChildren();
@@ -16872,9 +16980,57 @@
         delete stored.dataset.validationError;
         add(config, 'kind', tr('pool.driver.kind', 'Commande'), 0,
           [[0,'On/Off'],[1,tr('pool.driver.discrete','Vitesses par sorties')],[2,tr('pool.driver.analog','Sortie analogique')],[3,'RS485']]);
-        if (config.kind !== 3) add(config, 'outputs', tr('pool.driver.outputs','Identifiants des sorties'), [0], null, true);
+        const choose = (index, label, analog) => {
+          const options = outputChoices(analog).filter(([id]) => {
+            if (!analog) return true;
+            const port = flowCfgOutputOptions.find(item => item.id === id);
+            const convert = value => value * (config.gain ?? 0.1) + (config.offset ?? 0);
+            return [config.off ?? 0, convert(config.minimum ?? 0), convert(config.maximum ?? 100)]
+              .every(value => value >= port.min && value <= port.max);
+          });
+          const selected = config.outputs[index];
+          const unavailable = selected != null && !options.some(([id]) => id === selected);
+          if (unavailable)
+            options.push([selected, tr('output.unavailable', 'Sortie indisponible')]);
+          const input = add(config.outputs, index, label, '', [['', tr('output.choose', 'Choisir une sortie')], ...options]);
+          input.options[0].disabled = true;
+          if (unavailable) input.options[input.options.length - 1].disabled = true;
+          input.required = true;
+          const validate = () => {
+            const invalid = (unavailable && config.outputs[index] === selected) ||
+              config.outputs.includes(null) || new Set(config.outputs).size !== config.outputs.length;
+            stored.dataset.validationError = invalid ? tr('output.unique', 'Choisir des sorties distinctes') : '';
+          };
+          input.addEventListener('change', validate);
+          validate();
+        };
+        if (config.kind === 0 && config.outputs?.[0] !== slot) {
+          const legacy = document.createElement('small');
+          const name = outputChoices(false).find(([id]) => id === config.outputs?.[0])?.[1];
+          legacy.textContent = tr('output.custom', 'Affectation personnalisée conservée') + ' · ' +
+            (name || tr('output.unavailable', 'Sortie indisponible'));
+          controls.appendChild(legacy);
+        }
+        if (config.kind === 2) choose(0, tr('pool.driver.analog','Sortie analogique'), true);
         if (config.kind === 1) {
-          add(config, 'steps', tr('pool.driver.steps','Consignes des vitesses'), [30,60,100], null, true);
+          config.steps.forEach((speed, index) => {
+            add(config.steps, index, (config.unit === 3 ? 'RPM' : '%') + ' · ' + (index + 1), speed);
+            choose(index, tr('output.speed', 'Sortie vitesse') + ' ' + (index + 1), false);
+          });
+          const count = document.createElement('select');
+          count.setAttribute('aria-label', tr('output.count', 'Nombre de vitesses'));
+          for (let i = 1; i <= 6; i++) count.add(new Option(String(i), String(i)));
+          count.value = String(config.steps.length);
+          count.onchange = () => {
+            const size = Number(count.value);
+            while (config.steps.length < size) {
+              config.steps.push(config.steps.at(-1) + 1);
+              config.outputs.push(null);
+            }
+            config.steps.length = config.outputs.length = size;
+            render(); commit();
+          };
+          controls.appendChild(count);
           add(config, 'dead_ms', tr('pool.driver.dead','Temps mort (ms)'), 250);
         }
         if (config.kind !== 0 && config.kind !== 3) {
@@ -16883,13 +17039,15 @@
           add(config, 'startup', tr('pool.driver.startup','Consigne au démarrage'), 100);
           add(config, 'flow_curve', tr('pool.driver.flow','Courbe débit : [[consigne, L/h], …]'), [], null, true);
         }
-        add(config, 'dependency_minimum', tr('pool.driver.dependency','Consigne minimale des dépendances'), 0);
-        add(config, 'dependency_confirmed', tr('pool.driver.confirmed','Retour confirmé des dépendances requis'), false, [[0,'Non / No'],[1,'Oui / Yes']]);
         if (config.kind === 2) {
           add(config, 'gain', tr('pool.driver.gain','Gain de conversion'), 0.1);
           add(config, 'offset', 'Offset', 0); add(config, 'off', tr('pool.driver.off','Valeur à l’arrêt'), 0);
         }
         if (config.kind === 3) {
+          const mirror = add(config, 'mirror', tr('output.mirror', 'Activer la sortie miroir ON/OFF sur le port primaire ou secondaire'), false,
+            [[0, tr('output.no','Non')], [1, tr('output.yes','Oui')]]);
+          mirror.dataset.mirror = 'true';
+          mirror.disabled = root.dataset.connected !== 'true';
           const row = document.createElement('label');
           row.textContent = tr('pool.driver.model', 'Modèle d’équipement');
           const model = document.createElement('select');
@@ -16903,7 +17061,9 @@
           });
           if (config.serial?.model === 2)
             add(config, 'verified_flow_grace_ms', tr('pool.driver.flowGrace', 'Maintien avec protection débit vérifiée (ms, 0 = désactivé)'), 0);
-          model.value = config.serial?.model ? String(config.serial.model) : '';
+          const custom = config.serial && !('model' in config.serial);
+          if (custom) model.add(new Option(tr('output.profile', 'Profil personnalisé'), 'custom'));
+          model.value = custom ? 'custom' : config.serial?.model ? String(config.serial.model) : '';
           const validateModel = () => {
             const error = model.value ? '' : tr('pool.driver.chooseModel', 'Choisir un modèle');
             stored.dataset.validationError = error;
@@ -16912,6 +17072,7 @@
           validateModel();
           model.addEventListener('change', () => {
             if (!model.value) { validateModel(); stored.dispatchEvent(new Event('input', { bubbles: true })); return; }
+            if (model.value === 'custom') return;
             config.serial = { model: Number(model.value) };
             delete config.verified_flow_grace_ms;
             ['unit', 'minimum', 'maximum', 'startup', 'outputs', 'steps', 'dead_ms',
@@ -16919,6 +17080,44 @@
             validateModel(); commit(); render();
           });
           row.appendChild(model); controls.appendChild(row);
+        }
+      };
+      root.dependencyControls = (container, mask) => {
+        container.replaceChildren();
+        for (const option of flowCfgPoolDeviceOptions || []) {
+          const id = Number(option.value);
+          if (!(mask & (1 << id))) continue;
+          const rule = config.dependencies?.find(r => r[0] === id) ||
+            [id, config.dependency_minimum ?? 0, config.dependency_confirmed ?? false];
+          const update = () => {
+            config.dependencies = [...(config.dependencies || []).filter(r => r[0] !== id), rule];
+            commit();
+          };
+          const group = document.createElement('div');
+          group.className = 'output-rule';
+          group.setAttribute('role', 'group');
+          const name = document.createElement('strong');
+          name.textContent = dependencyMaskOptionLabel(option);
+          group.setAttribute('aria-label', name.textContent);
+          group.appendChild(name);
+          if (option.kind !== 0) {
+            const label = document.createElement('label');
+            label.textContent = tr('output.minimum', 'Consigne minimale') + ' (' + ['%', '%', '°C', 'RPM'][option.unit] + ') ';
+            const level = document.createElement('input');
+            level.type = 'number'; level.step = 'any'; level.value = rule[1]; level.required = true;
+            level.onchange = () => {
+              if (!level.reportValidity()) { level.value = rule[1]; return; }
+              rule[1] = level.valueAsNumber; update();
+            };
+            label.appendChild(level); group.appendChild(label);
+          }
+          const label = document.createElement('label');
+          label.textContent = tr('output.confirmed', 'Retour de fonctionnement confirmé requis');
+          buildFlowSwitch({
+            host: label, label: label.textContent, checked: Boolean(rule[2]), disabled: !option.readback,
+            onChange: checked => { rule[2] = checked; update(); }
+          });
+          group.appendChild(label); container.appendChild(group);
         }
       };
       render();
@@ -17101,6 +17300,9 @@
         flowCfgApplyBtn.hidden = perFieldApply;
       }
       const keys = Object.keys(data).sort();
+      if (moduleName === 'poollogic/refill' && keys.includes('fill_min_on_s')) {
+        keys.unshift(...keys.splice(keys.indexOf('fill_min_on_s'), 1));
+      }
       if (String(moduleName || '').toLowerCase() === 'hmi/nextion') {
         const transport = keys.indexOf('transport');
         if (transport >= 0) {
@@ -17122,30 +17324,6 @@
           const a = order.indexOf(left);
           const b = order.indexOf(right);
           return (a < 0 ? 99 : a) - (b < 0 ? 99 : b);
-        });
-      }
-      // Harmonize digital-input Config Store fields across all i00..i15
-      // without changing their saved values or mode-dependent visibility.
-      // All remaining fields retain their previous alphabetical order.
-      const digitalInputMatch = String(moduleName || '').trim().toLowerCase()
-        .match(/^io\/input\/(?:digital\/)?(i\d{2})$/);
-      if (digitalInputMatch) {
-        const id = digitalInputMatch[1];
-        const order = [
-          id + '_name',
-          id + '_active_high',
-          'binding_port',
-          'secondary_binding_port',
-          id + '_pull_mode',
-          'mode',
-          'flow_unit'
-        ];
-        keys.sort((left, right) => {
-          const leftIndex = order.indexOf(left);
-          const rightIndex = order.indexOf(right);
-          const leftRank = leftIndex < 0 ? order.length : leftIndex;
-          const rightRank = rightIndex < 0 ? order.length : rightIndex;
-          return leftRank - rightRank || left.localeCompare(right);
         });
       }
       if (sectionTitle && keys.length > 0) {
@@ -17203,7 +17381,7 @@
         if (doc && doc.widget === 'action' && doc.action) {
           valueWrap.appendChild(buildConfigAction(doc));
         } else if (doc && doc.widget === 'pool-driver') {
-          const editor = buildPoolDriverEditor(value);
+          const editor = buildPoolDriverEditor(value, moduleName);
           inputEl = editor.input;
           inputEl.dataset.key = key; inputEl.dataset.kind = 'string'; inputEl.dataset.module = moduleName;
           storeConfigFieldInitialValue(inputEl, value);
@@ -17366,6 +17544,7 @@
 
         row.appendChild(valueWrap);
         containerEl.appendChild(row);
+        row.dataset.configKey = key;
         visibilityEntries.push({ row, inputEl, key, doc });
         // Keep the manual counter value immediately below the reset action.
         // The same counter-only visibility rule hides both in "0 | État".
@@ -17374,6 +17553,7 @@
           const counterValueField = parseDigitalInputModeValue(data.mode) === 1
             ? buildCounterValueField(moduleName) : null;
           if (counterValueField) {
+            counterValueField.row.dataset.configKey = 'counter_value';
             containerEl.appendChild(counterValueField.row);
             visibilityEntries.push({
               row: counterValueField.row,
@@ -17566,7 +17746,192 @@
           onApplyField: appliquerFlowCfgField
         });
       }
+      const slot = flowCfgIoOutputSlotIndex(flowCfgCurrentModule, dataObj);
+      if (slot >= 0) arrangeOutputFields(flowCfgFields, slot, flowCfgPoolSections);
+      else arrangeInputFields(flowCfgFields, flowCfgCurrentModule);
+      if (flowCfgCurrentModule === 'poollogic/robot') arrangeRobotDays(flowCfgFields);
       updatePrimaryCfgApplyState();
+    }
+
+    function arrangeRobotDays(container) {
+      const days = Array.from({length: 7}, (_, i) =>
+        container.querySelector('[data-key="robot_day_' + (i + 1) + '"]')?.closest('.control-row'));
+      if (days.some(day => !day)) return;
+      const group = document.createElement('fieldset');
+      group.className = 'output-group robot-schedule';
+      const legend = document.createElement('legend');
+      legend.textContent = tr('robot.days', 'Jours de nettoyage du robot');
+      const grid = document.createElement('div');
+      grid.className = 'robot-week';
+      const help = days[0].querySelector('.control-help');
+      days[0].before(group);
+      group.append(legend, grid);
+      for (const day of days) {
+        const label = day.querySelector('.control-label');
+        const input = day.querySelector('input');
+        if (label && input) {
+          input.setAttribute('aria-label', label.textContent);
+          label.textContent = label.textContent.slice(0, 3);
+        }
+        day.querySelector('.control-help')?.remove();
+        grid.append(day);
+      }
+      if (help) group.append(help);
+    }
+
+    function configGroup(title) {
+      const group = document.createElement('fieldset');
+      group.className = 'output-group';
+      const legend = document.createElement('legend');
+      legend.textContent = title;
+      group.appendChild(legend);
+      return group;
+    }
+
+    function portConnected(input) {
+      const port = Number(input?.value);
+      return port > 0 && port < 65535;
+    }
+
+    function arrangeInputFields(container, moduleName) {
+      const match = moduleName.match(/^io\/input\/(?:analog\/|digital\/)?([ai]\d{2})$/);
+      if (!match) return;
+      const id = match[1];
+      const rows = new Map(Array.from(container.querySelectorAll('[data-config-key]'),
+        row => [row.dataset.configKey, row]));
+      const section = (title, keys) => {
+        const group = configGroup(title);
+        for (const key of keys) {
+          if (rows.has(key)) group.append(rows.get(key));
+          rows.delete(key);
+        }
+        if (group.children.length > 1) container.append(group);
+        return group;
+      };
+      const variables = tr('output.variables', 'Variables');
+      if (id.startsWith('i')) {
+        section(variables, [id + '_name']);
+        section(tr('input.ports', 'Configuration des ports'),
+          ['binding_port','secondary_binding_port',id + '_active_high',id + '_pull_mode']);
+        section(tr('input.mode', 'Mode d’entrée'), ['mode','flow_unit', ...rows.keys()]);
+        return;
+      }
+      section(variables, [id + '_name',id + '_prec',id + '_unit']);
+      const calibration = (title, binding, prefix) => {
+        const group = section(title, [binding, prefix + 'c0', prefix + 'c1']);
+        const port = group.querySelector('[data-key="' + binding + '"]');
+        if (!port) return;
+        const sync = () => {
+          for (const key of [prefix + 'c0', prefix + 'c1']) {
+            const field = group.querySelector('[data-key="' + key + '"]');
+            if (!field) continue;
+            field.disabled = !portConnected(port);
+            field.dataset.runtimeHidden = field.disabled ? '1' : '0';
+            updateControlFieldApplyState(field, field.closest('.control-row')?.querySelector('.control-field-apply'));
+          }
+          updatePrimaryCfgApplyState();
+        };
+        port.addEventListener('change', sync);
+        port.addEventListener('input', sync);
+        sync();
+      };
+      calibration(tr('output.primary','Port primaire'), 'binding_port', id + '_');
+      calibration(tr('output.secondary','Port secondaire'), 'secondary_binding_port', 'secondary_');
+    }
+
+    async function loadPoolSections(slot) {
+      const read = async module => {
+        const res = await fetchWithBusyRetry('/api/flowcfg/module?name=' + encodeURIComponent(module), {cache:'no-store'});
+        const body = await res.json();
+        if (!res.ok || !body?.ok || !body.data || body.truncated) throw new Error(module);
+        return body.data;
+      };
+      const devices = await read('poollogic/devices');
+      const sections = [];
+      for (const [key, branch] of Object.entries({
+        dis_pump_slot:'chlorine', fill_slot:'refill', filtr_slot:'filtration',
+        heater_slot:'heater', ph_pump_slot:'ph', robot_slot:'robot', swg_slot:'swg'
+      })) {
+        if (poolLogicDeviceSlotRef(devices[key]) !== poolLogicDeviceSlotRef(slot)) continue;
+        const module = 'poollogic/' + branch;
+        await ensureCfgDocsForModule(module);
+        sections.push({module, data:await read(module), key});
+      }
+      return sections;
+    }
+
+    function arrangeOutputFields(container, slot, poolSections = []) {
+      const id = 'd' + String(slot).padStart(2, '0');
+      const field = key => container.querySelector('[data-key="' + key + '"]');
+      const row = key => field(key)?.closest('.control-row');
+      const driver = container.querySelector('.pool-driver-editor');
+      const section = (title, keys) => {
+        const group = configGroup(title);
+        for (const key of keys) if (row(key)) group.appendChild(row(key));
+        if (group.children.length > 1) container.appendChild(group);
+      };
+      container.querySelectorAll('.control-section-title,.control-divider').forEach(el => el.remove());
+      section(tr('output.variables','Variables'), [id + '_name','enabled','depends_on_mask','max_uptime_day_s']);
+      const retain = field('retain_on_warm_reboot');
+      const initial = id + '_initial_on';
+      section(tr('output.boot', 'Comportement au démarrage'), ['retain_on_warm_reboot', initial]);
+      const relabel = (key, text) => {
+        const label = row(key)?.querySelector('.control-label');
+        if (label) label.textContent = text;
+      };
+      relabel('enabled', tr('output.enabled', 'Équipement activé'));
+      relabel('binding_port', tr('output.primary', 'Port primaire'));
+      relabel('secondary_binding_port', tr('output.secondary', 'Port secondaire'));
+      relabel('depends_on_mask', tr('output.mask', 'Masque de dépendance'));
+      relabel('retain_on_warm_reboot', tr('output.retain','Restaurer le dernier état mémorisé'));
+      section(tr('output.physical','Configuration des sorties physiques'),
+        ['binding_port','secondary_binding_port',id + '_active_high',id + '_momentary',id + '_pulse_ms']);
+      section(tr('output.command','Commande équipement'), ['driver']);
+      if (poolSections.length) {
+        const group = configGroup('PoolLogic');
+        group.dataset.poolSections = '1';
+        for (const { module, data, key } of poolSections) {
+          renderConfigFields(group, module, data, {
+            append:true, controlsPrimaryPane:true,
+            sectionTitle:configDocFor('poollogic/devices', key, [])?.label || cfgPathLabel(module),
+            perFieldApply:flowCfgApplyPerFieldEnabled(flowCfgCurrentModule),
+            onApplyField:appliquerFlowCfgField
+          });
+          if (module === 'poollogic/robot') arrangeRobotDays(group);
+        }
+        container.append(group);
+      }
+      section(tr('output.specific','Paramètres spécifiques'), ['flow_l_h','requested_rpm','tank_cap_ml','tank_init_ml']);
+      const mask = field('depends_on_mask');
+      if (mask && driver?.dependencyControls) {
+        const rules = document.createElement('div');
+        rules.className = 'output-rules';
+        row('depends_on_mask').after(rules);
+        const refresh = () => driver.dependencyControls(rules, Number(mask.value));
+        mask.addEventListener('change', refresh);
+        refresh();
+      }
+      const sync = () => {
+        const connected = ['binding_port','secondary_binding_port'].some(key => {
+          return portConnected(field(key));
+        });
+        const pulse = field(id + '_momentary');
+        if (pulse) pulse.disabled = !connected;
+        const duration = field(id + '_pulse_ms');
+        if (duration) duration.disabled = !connected || !pulse?.checked;
+        if (driver) {
+          driver.dataset.connected = String(connected);
+          const mirror = driver.querySelector('[data-mirror]');
+          if (mirror) mirror.disabled = !connected;
+        }
+        relabel(initial, retain?.checked ? tr('output.fallback','État de secours ON/OFF') :
+          tr('output.preset','État prédéfini ON/OFF'));
+      };
+      for (const key of ['binding_port','secondary_binding_port',id + '_momentary','retain_on_warm_reboot']) {
+        field(key)?.addEventListener('change', sync);
+        field(key)?.addEventListener('input', sync);
+      }
+      sync();
     }
 
     function flowCfgIoOutputSlotIndex(moduleName, dataObj) {
@@ -17615,6 +17980,7 @@
           if (!flowCfgPoolDeviceOptions) flowCfgPoolDeviceOptions = [];
           return flowCfgPoolDeviceOptions;
         }
+        flowCfgOutputOptions = Array.isArray(payload.outputs) ? payload.outputs : [];
         flowCfgPoolDeviceOptions = payload.options;
         flowCfgPoolDeviceOptionsTs = now;
         return flowCfgPoolDeviceOptions;
@@ -17653,6 +18019,9 @@
       const fields = fieldsContainer.querySelectorAll('[data-key]');
       fields.forEach((el) => {
         if (el.dataset.runtimeHidden === '1') return;
+        // Never overwrite an untouched setting from an embedded branch.
+        if (el.dataset.module?.startsWith('poollogic/') && moduleName.startsWith('io/output/') &&
+            !configFieldIsDirty(el)) return;
         const targetModule = nettoyerNomFlowCfg(el.dataset.module || moduleName);
         if (!targetModule) return;
         const key = el.dataset.key;
@@ -17685,6 +18054,7 @@
     }
 
     async function chargerFlowCfgModule(moduleName) {
+      const loadId = ++flowCfgLoadId;
       beginFlowCfgLoading('Chargement de la branche...', { tree: false, detail: true });
       const m = nettoyerNomFlowCfg(moduleName);
       try {
@@ -17720,14 +18090,26 @@
         if (m === 'hmi/nextion' || m === 'tft/s3') {
           await loadNextionMotionInputNames();
         }
+        const extension = await loadFlowCfgPdmExtensionData(m, data.data);
+        let sections = [];
+        let poolFailed = false;
+        if (pdmModule && isWaveshareProfile()) {
+          try {
+            await ensureCfgDocsForModule('poollogic/devices');
+            sections = await loadPoolSections(flowCfgIoOutputSlotIndex(m, data.data));
+          } catch (err) { poolFailed = true; }
+        }
+        if (loadId !== flowCfgLoadId) return;
         flowCfgCurrentModule = m;
         flowCfgCurrentData = data.data;
-        flowCfgCurrentPdmExtension = await loadFlowCfgPdmExtensionData(m, flowCfgCurrentData);
+        flowCfgCurrentPdmExtension = extension;
+        flowCfgPoolSections = sections;
         renderFlowCfgFieldsWithExtensions(flowCfgCurrentData);
-        flowCfgStatus.textContent = data.truncated
+        flowCfgStatus.textContent = poolFailed ? tr('output.poolFailed','Paramètres PoolLogic indisponibles.') : data.truncated
           ? tr('config.branchLoadedTruncated', 'Branche chargée (tronquée, capacité du buffer atteinte).')
           : tr('config.branchLoaded', 'Branche chargée.');
       } catch (err) {
+        if (loadId !== flowCfgLoadId) return;
         flowCfgCurrentPdmExtension = null;
         resetFlowCfgEditor('Chargement branche échoué: ' + err);
       } finally {
@@ -17850,6 +18232,28 @@
       return 'apply refusé';
     }
 
+    // Same-origin Web tabs share invalidations only. Reload from ConfigStore,
+    // never copy values between controls or replace unsaved drafts.
+    const poolCfgChannel = typeof BroadcastChannel === 'function'
+      ? new BroadcastChannel('flowio-pool-config') : null;
+    if (poolCfgChannel) poolCfgChannel.onmessage = ({ data }) => {
+      if (!Array.isArray(data) || !flowCfgCurrentModule || !isPageActive('page-control')) return;
+      const interested = data.includes(flowCfgCurrentModule) ||
+        (flowCfgCurrentModule.startsWith('io/output/') &&
+          (data.includes('poollogic/devices') || flowCfgPoolSections.some(s => data.includes(s.module))));
+      if (!interested || flowCfgLocalApplyBusyDepth > 0) return;
+      if (Array.from(flowCfgFields.querySelectorAll('[data-key]')).some(configFieldIsDirty)) {
+        flowCfgStatus.textContent = tr('output.poolChanged','PoolLogic a changé. Vérifiez vos modifications avant de sauvegarder.');
+        return;
+      }
+      chargerFlowCfgModule(flowCfgCurrentModule);
+    };
+
+    function notifyPoolConfig(patch) {
+      const paths = Object.keys(JSON.parse(patch)).filter(path => path.startsWith('poollogic/'));
+      if (paths.length) poolCfgChannel?.postMessage(paths);
+    }
+
     async function appliquerFlowCfgField(inputEl, applyBtn) {
       if (!inputEl || !applyBtn || !flowCfgCurrentModule) return;
       const key = String(inputEl.dataset.key || '').trim();
@@ -17877,6 +18281,7 @@
           throw new Error(formatFlowCfgApplyError(data));
         }
 
+        notifyPoolConfig(patch);
         clearCfgTreeNodeTextNameCache();
         await chargerFlowCfgModule(flowCfgCurrentModule);
         renderFlowCfgTree();
@@ -17904,6 +18309,7 @@
           throw new Error(formatFlowCfgApplyError(data));
         }
         flowCfgStatus.textContent = 'Configuration appliquée.';
+        notifyPoolConfig(patch);
         clearCfgTreeNodeTextNameCache();
         await chargerFlowCfgModule(flowCfgCurrentModule);
         renderFlowCfgTree();
@@ -18406,11 +18812,38 @@
       await importFlowCfgBackupFromText(text, file.name || 'backup.json');
     }
 
+    async function returnHomeAfterReboot(started) {
+      // The old instance can still answer while its restart is queued.
+      while (performance.now() - started < 120000) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 3000);
+        try {
+          const response = await fetch('/api/web/meta', {cache:'no-store', signal:controller.signal});
+          if (response.ok) {
+            const meta = await response.json();
+            if (meta.ok === true && Number.isFinite(meta.upms) && meta.upms >= 0 && meta.upms <= performance.now() - started) {
+              const home = new URL(window.location.href);
+              home.searchParams.set('page', 'page-dashboard');
+              window.location.replace(home.href);
+              return;
+            }
+          }
+        } catch (_) {
+          // A connection failure is expected during reboot.
+        } finally {
+          clearTimeout(timer);
+        }
+        await new Promise(resolve => setTimeout(resolve, 750));
+      }
+      throw new Error('Reboot timeout');
+    }
+
     async function callSystemAction(target, action) {
       let endpoint = '/api/system/reboot';
       if (target === 'flow' && action === 'factory_reset') endpoint = '/api/system/factory-reset';
       else if (target === 'nextion' && action === 'reboot') endpoint = '/api/system/nextion/reboot';
       else if (target === 'local' && action === 'factory_reset') endpoint = '/api/system/factory-reset';
+      const started = performance.now();
       await fetchOkJson(endpoint, { method: 'POST' }, 'échec action', fetch);
       if (target === 'flow' && action === 'factory_reset') {
         if (systemStatusText) systemStatusText.textContent = 'Reset flow.io en cours';
@@ -18419,6 +18852,7 @@
       } else {
         if (systemStatusText) systemStatusText.textContent = 'Redémarrage flow.io';
       }
+      if (target === 'local' && action === 'reboot') await returnHomeAfterReboot(started);
     }
 
     function clearPendingSystemAction(button) {

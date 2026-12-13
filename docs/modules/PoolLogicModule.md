@@ -53,6 +53,24 @@ Le contrôle d'autorisation est commun dans PoolDevice, via le service typé
 PoolConfiguration. Les commandes de consigne restent disponibles dans les trois
 modes. L'éclairage et les slots sans rôle PoolLogic conservent leur contrôle direct.
 
+## Filtration en Manu et calendrier du robot
+
+En Manu, les changements de plage et le recalcul quotidien n’imposent aucune
+commande à la filtration. Les alarmes de pression, les dépendances, les limites
+journalières et les arrêts de sécurité restent prioritaires.
+
+Dans **ConfigStore → PoolLogic → Robot**, cocher les jours de nettoyage
+(`robot_day_1` pour lundi à `robot_day_7` pour dimanche). À la première installation
+et lors de la mise à jour, les sept cases sont décochées. Le délai
+`robot_delay_min` et la durée `robot_dur_min` conservent leurs valeurs.
+
+En Auto, un jour coché autorise un cycle après le délai de filtration effective.
+L’heure locale doit être synchronisée. Un délai de zéro et une durée de 240 minutes
+autorisent un départ immédiat pour quatre heures au maximum. La perte de filtration,
+un jour non sélectionné ou une horloge indisponible coupe la demande automatique.
+Le marqueur de fin de cycle est réinitialisé chaque jour. Les jours ne limitent
+ni la commande manuelle ni le forçage temporaire, qui conservent leurs sécurités.
+
 ## Forçage temporaire persistant
 
 Tous les PoolDevices ON/OFF compatibles disposent de commandes `pooldevice.override`
@@ -475,6 +493,7 @@ Les curseurs `protocol_state`, `last_dose_day`, `weekly_done_ml` et `pending_ml`
 ### Remplissage (`poollogic/refill`)
 
 - `fill_min_on_s`
+- `fill_max_min` (60 minutes par défaut, 0 sans limite par cycle)
 
 ### Chauffage (`poollogic/heater`)
 
@@ -590,6 +609,7 @@ Logique principale:
 - remplissage (Auto uniquement):
   - démarre si `Pool Level` est actif (`pool_lvl_io_id == true`)
   - respecte un minimum de marche `fill_min_on_s`
+  - coupe la marche confirmée à `fill_max_min`, y compris en manuel et en forçage, avec priorité sur le minimum. Le blocage reste actif en mémoire jusqu’à l’arrêt confirmé et au retour du niveau normal, ou à la désactivation de cette limite. Le redémarrage du contrôleur réinitialise le suivi du cycle.
 
 ### Alarmes pression d'eau (bar)
 
@@ -817,3 +837,7 @@ Leur suppression et l'adaptation des automatisations existantes sont manuelles.
 - pas d'écriture directe `DataStore` par `PoolLogicModule`
 - interactions runtime via services (`IOServiceV2`, `PoolDeviceService`, `AlarmService`)
 - pas d'`EventStore` persistant côté `PoolLogic` (événements runtime via `EventBus`, config persistante via `ConfigStore`)
+
+### Calendrier du robot dans le Web
+
+Dans PoolLogic → Robot, les sept interrupteurs sont regroupés du lundi au dimanche avec une aide commune. Les clés `robot_day_1` à `robot_day_7` restent indépendantes. Sans jour sélectionné, le nettoyage automatique est désactivé.

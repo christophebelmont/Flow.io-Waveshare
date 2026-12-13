@@ -173,7 +173,8 @@ assert "HmiConfigPaths::toStore" in model_cpp
 assert "HmiConfigPaths::isVirtualBranch(branch)" in model_cpp
 assert "HmiConfigPaths::virtualChildAt(branch," in model_cpp
 assert "HmiConfigPaths::virtualChildCount(module)" in model_cpp
-assert "fillRowFromJson_(store," in model_cpp
+assert "ConfigIoRows::visit(store, load," in model_cpp
+assert "fillRowFromJson_(path, key, value, row)" in model_cpp
 assert '"Port %s"' in model_cpp and '"network/modbus-tcp/"' in model_cpp
 for old_text in ("char fullPath[28]", "fillRowFromJson_(currentModule_"):
     assert old_text not in model_cpp, old_text

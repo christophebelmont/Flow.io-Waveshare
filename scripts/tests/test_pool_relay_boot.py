@@ -17,6 +17,7 @@ class PoolRelayBootTests(unittest.TestCase):
         for marker, signature in (
             ('// DEVICE_TYPE', 'enum PoolDeviceType'),
             ('// DEVICE_DEFINITION', 'struct PoolDeviceDefinition'),
+            ('// SERIAL_SNAPSHOT', 'struct SerialProfileSnapshot'),
             ('// DEVICE_SLOT', 'struct PoolDeviceSlot'),
         ):
             source = source.replace(marker, function(header, signature) + ';')

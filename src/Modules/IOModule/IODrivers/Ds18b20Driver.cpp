@@ -27,6 +27,7 @@ bool Ds18b20Driver::begin()
 
 void Ds18b20Driver::scheduleFirstConversion(uint32_t nowMs, uint32_t delayMs)
 {
+    retryPending_ = false;
     requestAnchorMs_ = nowMs;
     requestDelayMs_ = delayMs;
     conversionPending_ = false;
@@ -38,6 +39,13 @@ Ds18b20Driver::PollStep Ds18b20Driver::poll(uint32_t nowMs)
     if (conversionPending_) {
         if (nowMs - conversionStartedMs_ < Ds18b20DriverConfig::kConversionWaitMs) return PollStep::Idle;
         const float c = bus_->readC(address_);
+        // Confirm a failed scratchpad read on the next IO turn. Never extend
+        // the sample timestamp or start another conversion for this retry.
+        if (c == DEVICE_DISCONNECTED_C && !retryPending_) {
+            retryPending_ = true;
+            return PollStep::Retry;
+        }
+        retryPending_ = false;
         valid_ = c != DEVICE_DISCONNECTED_C;
         if (valid_) celsius_ = c;
         conversionPending_ = false;

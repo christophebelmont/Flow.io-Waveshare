@@ -4,6 +4,7 @@
  */
 
 #include "Core/Values/ValueFormat.h"
+#include "Core/Values/SerialEquipmentValues.h"
 #include "IOModule.h"
 #include "Core/Values/InternalAnalogSources.h"
 #include "IOConfigDescriptorStorage.h"
@@ -1448,7 +1449,16 @@ bool IOModule::tickSlowDs_(void* ctx, uint32_t)
         const Step step = probe.driver->poll(nowMs);
         if (step == Step::Idle) continue;
 
-        if (step == Step::Read) {
+        const char* sensor = probe.source == IO_SRC_DS18_WATER ? "WATER" : "AIR";
+        if (step == Step::Retry) {
+            LOGD("DS18B20 %s raw_c=NA valid=0 retry=1 at_ms=%lu", sensor, (unsigned long)nowMs);
+        } else if (step == Step::Read) {
+            float rawC = 0.0f;
+            if (probe.driver->readCelsius(rawC)) {
+                LOGD("DS18B20 %s raw_c=%.4f valid=1 at_ms=%lu", sensor, (double)rawC, (unsigned long)nowMs);
+            } else {
+                LOGD("DS18B20 %s raw_c=NA valid=0 at_ms=%lu", sensor, (unsigned long)nowMs);
+            }
             for (uint8_t i = 0; i < MAX_ANALOG_ENDPOINTS; ++i) {
                 const auto& slot = self->analogSlots_[i];
                 if (slot.used && slot.source == probe.source) {
@@ -1480,7 +1490,7 @@ void IOModule::reportDsPollTiming_(uint32_t nowMs)
         DsProbe& probe = dsProbes_[i];
         if (probe.pendingReport == Step::Idle) continue;
         LOGI("DsPoll source=%u step=%s start_us=%llu last_us=%llu max_us=%llu steps=%lu over_io_budget=%lu",
-             (unsigned)probe.source, probe.pendingReport == Step::Read ? "read" : "convert",
+             (unsigned)probe.source, probe.pendingReport == Step::Read ? "read" : (probe.pendingReport == Step::Retry ? "retry" : "convert"),
              (unsigned long long)probe.startedUs,
              (unsigned long long)probe.durations.lastUs,
              (unsigned long long)probe.durations.maxUs,
@@ -1718,6 +1728,11 @@ bool IOModule::processAnalogDefinition_(uint8_t idx, uint32_t nowMs)
     // live HTTP runtime snapshots, HMI/Nextion and other external consumers.
     // Keep the endpoint's raw sample for local closed-loop PoolLogic control.
     const bool publish = waterTempPublicationAllowed_(slot.ioId);
+    if (slot.source == IO_SRC_DS18_WATER || slot.source == IO_SRC_DS18_AIR) {
+        LOGD("DS18B20 %s io=%u filtered_c=%.4f value_c=%.4f publish=%u",
+             slot.source == IO_SRC_DS18_WATER ? "WATER" : "AIR", (unsigned)slot.ioId,
+             (double)filtered, (double)rounded, (unsigned)publish);
+    }
     slot.endpoint->update(rounded, true, uint32_t(timestampMs));
     if (dataStore_) {
         ValueNumber sample; sample.f = rounded;
@@ -2476,6 +2491,8 @@ IoStatus IOModule::ioWriteDigital_(IoId id, uint8_t on, uint32_t tsMs, uint8_t o
     if (dataStore_) {
         uint8_t rtIdx = 0;
         if ((rtIdx = s.endpoint->runtimeIndex) < IO_MAX_ENDPOINTS) {
+            ValueNumber state{}; state.b = in.v.b;
+            dataStore_->values.write(SerialEquipmentValues::id(s.logicalIdx, EquipmentMetric::OutputState), state, esp_timer_get_time() / 1000ULL);
             (void)setIoEndpointBool(*dataStore_, rtIdx, in.v.b, in.timestampMs);
         }
     }
@@ -3210,7 +3227,7 @@ bool IOModule::configureRuntime_()
         if (!slot.used || slot.kind != DIGITAL_SLOT_OUTPUT) continue;
         const auto* port = bindingPortSpec_(slot.binding.port);
         if (port && port->kind == IO_PORT_KIND_TCA9554_OUTPUT &&
-            digitalCfg_[slot.logicalIdx].retainOnWarmReboot) {
+            !outputOwners_[slot.logicalIdx] && digitalCfg_[slot.logicalIdx].retainOnWarmReboot) {
             tcaPreserveStartup[port->expanderId] = true;
         }
     }
@@ -3378,6 +3395,12 @@ bool IOModule::configureRuntime_()
             s.outDef.initialOn = digitalCfg_[cfgIdx].initialOn;
             s.outDef.retainOnWarmReboot = digitalCfg_[cfgIdx].retainOnWarmReboot;
             s.outDef.momentary = digitalCfg_[cfgIdx].momentary;
+            // Early reservations precede port initialization. The separate
+            // equipment startup policy still comes from digitalCfg_.
+            if (outputOwners_[cfgIdx]) {
+                s.outDef.initialOn = false;
+                s.outDef.retainOnWarmReboot = false;
+            }
             int32_t p = digitalCfg_[cfgIdx].pulseMs;
             if (p <= 0) p = 500;
             if (p > 60000) p = 60000;
@@ -3485,6 +3508,9 @@ bool IOModule::configureRuntime_()
         if (dataStore_) {
             uint8_t rtIdx = 0;
             if ((rtIdx = s.endpoint->runtimeIndex) < IO_MAX_ENDPOINTS) {
+                dataStore_->values.setName(SerialEquipmentValues::id(s.logicalIdx, EquipmentMetric::OutputState), digitalCfg_[s.logicalIdx].name);
+                ValueNumber state{}; state.b = actualOn;
+                dataStore_->values.write(SerialEquipmentValues::id(s.logicalIdx, EquipmentMetric::OutputState), state, esp_timer_get_time() / 1000ULL);
                 (void)setIoEndpointBool(*dataStore_, rtIdx, actualOn, nowMs);
             }
         }
@@ -4370,6 +4396,14 @@ bool IOModule::defineAnalogOutput(const IoEndpointMeta& meta, bool (*write)(void
     snprintf(output.id, sizeof(output.id), "o%02u", unsigned(meta.id - IO_ID_AO_BASE));
     output.endpoint.configure(output.id, meta.minValid, meta.maxValid, write, context);
     return true;
+}
+
+IoStatus IOModule::reserveBootOff_(uint8_t slot, uint8_t owner)
+{
+    if (slot >= MAX_DIGITAL_OUTPUTS || !owner) return IO_ERR_INVALID_ARG;
+    if (outputOwners_[slot] && outputOwners_[slot] != owner) return IO_ERR_OWNED;
+    outputOwners_[slot] = owner;
+    return IO_OK;
 }
 
 IoStatus IOModule::outputBootPolicy_(uint8_t slot, IoOutputBootPolicy* out)

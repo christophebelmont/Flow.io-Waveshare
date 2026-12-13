@@ -231,9 +231,12 @@ private:
     uint8_t psiStartupDelaySec_ = 60;
     uint8_t delayPidsMin_ = 5;
     uint8_t delayElectroMin_ = 10;
+    bool robotWeekdays_[7]{}; // Monday first. Missing NVS entries never enable a cycle.
     uint8_t robotDelayMin_ = 30;
     uint8_t robotDurationMin_ = 120;
     uint8_t fillingMinOnSec_ = 30;
+    uint16_t fillingMaxMinutes_ = 60;
+    bool fillingTimedOut_ = false;
 
     // Active oxygen phase-2 configuration and persisted protocol cursor.
     float o2PoolVolumeM3_ = 50.0f;
@@ -392,12 +395,28 @@ private:
                                             &delayPidsMin_, ConfigPersistence::Persistent, 0};
     ConfigVariable<uint8_t,0> delayElectroVar_{NVS_KEY(NvsKeys::PoolLogic::DelayElectro), "dly_electro_min", "poollogic/swg", ConfigType::UInt8,
                                                &delayElectroMin_, ConfigPersistence::Persistent, 0};
+    ConfigVariable<bool,0> robotMondayVar_{NVS_KEY(NvsKeys::PoolLogic::RobotMonday), "robot_day_1", "poollogic/robot", ConfigType::Bool,
+        &robotWeekdays_[0], ConfigPersistence::Persistent, 0};
+    ConfigVariable<bool,0> robotTuesdayVar_{NVS_KEY(NvsKeys::PoolLogic::RobotTuesday), "robot_day_2", "poollogic/robot", ConfigType::Bool,
+        &robotWeekdays_[1], ConfigPersistence::Persistent, 0};
+    ConfigVariable<bool,0> robotWednesdayVar_{NVS_KEY(NvsKeys::PoolLogic::RobotWednesday), "robot_day_3", "poollogic/robot", ConfigType::Bool,
+        &robotWeekdays_[2], ConfigPersistence::Persistent, 0};
+    ConfigVariable<bool,0> robotThursdayVar_{NVS_KEY(NvsKeys::PoolLogic::RobotThursday), "robot_day_4", "poollogic/robot", ConfigType::Bool,
+        &robotWeekdays_[3], ConfigPersistence::Persistent, 0};
+    ConfigVariable<bool,0> robotFridayVar_{NVS_KEY(NvsKeys::PoolLogic::RobotFriday), "robot_day_5", "poollogic/robot", ConfigType::Bool,
+        &robotWeekdays_[4], ConfigPersistence::Persistent, 0};
+    ConfigVariable<bool,0> robotSaturdayVar_{NVS_KEY(NvsKeys::PoolLogic::RobotSaturday), "robot_day_6", "poollogic/robot", ConfigType::Bool,
+        &robotWeekdays_[5], ConfigPersistence::Persistent, 0};
+    ConfigVariable<bool,0> robotSundayVar_{NVS_KEY(NvsKeys::PoolLogic::RobotSunday), "robot_day_7", "poollogic/robot", ConfigType::Bool,
+        &robotWeekdays_[6], ConfigPersistence::Persistent, 0};
     ConfigVariable<uint8_t,0> robotDelayVar_{NVS_KEY(NvsKeys::PoolLogic::RobotDelay), "robot_delay_min", "poollogic/robot", ConfigType::UInt8,
                                              &robotDelayMin_, ConfigPersistence::Persistent, 0};
     ConfigVariable<uint8_t,0> robotDurationVar_{NVS_KEY(NvsKeys::PoolLogic::RobotDuration), "robot_dur_min", "poollogic/robot", ConfigType::UInt8,
                                                 &robotDurationMin_, ConfigPersistence::Persistent, 0};
     ConfigVariable<uint8_t,0> fillingMinOnVar_{NVS_KEY(NvsKeys::PoolLogic::FillingMinOn), "fill_min_on_s", "poollogic/refill", ConfigType::UInt8,
                                                &fillingMinOnSec_, ConfigPersistence::Persistent, 0};
+    ConfigVariable<uint16_t,0> fillingMaxVar_{NVS_KEY(NvsKeys::PoolLogic::FillingMaxMinutes), "fill_max_min", "poollogic/refill", ConfigType::UInt16,
+                                             &fillingMaxMinutes_, ConfigPersistence::Persistent, 0};
 
     ConfigVariable<float,0> o2PoolVolumeVar_{NVS_KEY(NvsKeys::PoolLogic::O2PoolVolumeM3), "pool_volume_m3", "poollogic/o2", ConfigType::Float,
                                              &o2PoolVolumeM3_, ConfigPersistence::Persistent, 0};
@@ -579,7 +598,7 @@ private:
 
     bool isDisinfectionType_(DisinfectionType type) const;
     bool readPoolDeviceFlowLh_(uint8_t deviceSlot, float& flowLhOut) const;
-    bool currentO2LocalTime_(uint16_t& dayKeyOut,
+    bool currentPoolLocalTime_(uint16_t& dayKeyOut,
                              uint16_t& weekKeyOut,
                              uint8_t& weekDayMon0Out,
                              uint8_t& hourOut) const;

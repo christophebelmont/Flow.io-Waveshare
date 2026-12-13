@@ -126,6 +126,10 @@ struct PoolDriverConfig {
     float analogOffset = 0;
     // Minimum applied/observed level required of each dependency. Zero disables level check.
     uint32_t verifiedFlowGraceMs = 0; // Opt-in for a heater with verified local protection.
+    bool mirror = false;
+    uint16_t dependencyOverrides = 0;
+    uint16_t dependencyConfirmed = 0;
+    float dependencyLevels[16]{}; // indexed by bit of dependsOnMask
     float dependencyMinimum = 0;
     bool requireConfirmedDependency = false;
     uint8_t flowPointCount = 0;

@@ -4,6 +4,7 @@
  */
 
 #include "PoolLogicModule.h"
+#include "RobotSchedule.h"
 #include "Modules/IOModule/IORuntime.h"
 #include "Modules/PoolDeviceModule/PoolDeviceRuntime.h"
 
@@ -261,7 +262,7 @@ bool PoolLogicModule::readPoolDeviceFlowLh_(uint8_t deviceSlot, float& flowLhOut
     return true;
 }
 
-bool PoolLogicModule::currentO2LocalTime_(uint16_t& dayKeyOut,
+bool PoolLogicModule::currentPoolLocalTime_(uint16_t& dayKeyOut,
                                           uint16_t& weekKeyOut,
                                           uint8_t& weekDayMon0Out,
                                           uint8_t& hourOut) const
@@ -402,7 +403,7 @@ bool PoolLogicModule::stepO2Protocol_(bool filtrationOn,
     uint16_t weekKey = 0;
     uint8_t weekDayMon0 = 0;
     uint8_t hour = 0;
-    if (!currentO2LocalTime_(dayKey, weekKey, weekDayMon0, hour)) {
+    if (!currentPoolLocalTime_(dayKey, weekKey, weekDayMon0, hour)) {
         o2LastProgressMs_ = 0;
         if (o2PendingMl_ > kO2DoseEpsilonMl) requestFiltrationOut = true;
         setO2ProtocolState_(o2PendingMl_ > kO2DoseEpsilonMl ? O2ProtocolBlocked : O2ProtocolIdle,
@@ -1140,14 +1141,14 @@ void PoolLogicModule::runControlLoop_(uint32_t nowMs)
     portEXIT_CRITICAL(&pendingMux_);
 
     bool clockWindowActive = false;
-    if (currentFiltrationWindowActive_(filtrationCalcStart_, filtrationCalcStop_, clockWindowActive)) {
+    if (filtrationAutomatic_() && currentFiltrationWindowActive_(filtrationCalcStart_, filtrationCalcStop_, clockWindowActive)) {
         if (clockWindowActive != windowActive || forceFiltrationReconcile) {
             windowActive = clockWindowActive;
             portENTER_CRITICAL(&pendingMux_);
             filtrationWindowActive_ = windowActive;
             portEXIT_CRITICAL(&pendingMux_);
         }
-    } else if (forceFiltrationReconcile && schedSvc_ && schedSvc_->isActive) {
+    } else if (filtrationAutomatic_() && forceFiltrationReconcile && schedSvc_ && schedSvc_->isActive) {
         windowActive = schedSvc_->isActive(schedSvc_->ctx, SLOT_FILTR_WINDOW);
         portENTER_CRITICAL(&pendingMux_);
         filtrationWindowActive_ = windowActive;
@@ -1284,13 +1285,12 @@ void PoolLogicModule::runControlLoop_(uint32_t nowMs)
 
     bool robotDesired = transitionReady && operatingMode() == PoolOperatingMode::Manual && guidedDeviceOn_(robotDeviceSlot_, robotFsm_.on);
     if (regulationAutomatic_() && transitionReady) {
-        robotDesired = false;
-        if (filtrationFsm_.on && !cleaningDone_) {
-            const uint32_t filtrationRunMin = stateUptimeSec_(filtrationFsm_, nowMs) / 60U;
-            if (filtrationRunMin >= robotDelayMin_) robotDesired = true;
-        }
-        if (robotFsm_.on && stateUptimeSec_(robotFsm_, nowMs) / 60U >= robotDurationMin_) robotDesired = false;
-        if (!filtrationFsm_.on) robotDesired = false;
+        uint16_t dayKey = 0, weekKey = 0;
+        uint8_t weekday = 0, hour = 0;
+        const bool synced = currentPoolLocalTime_(dayKey, weekKey, weekday, hour);
+        robotDesired = robotAutomaticDemand(robotWeekdays_, synced, weekday, cleaningDone_,
+            filtrationFsm_.on, stateUptimeSec_(filtrationFsm_, nowMs), robotDelayMin_,
+            robotFsm_.on, stateUptimeSec_(robotFsm_, nowMs), robotDurationMin_);
     }
 
     bool swgDesired = transitionReady && operatingMode() == PoolOperatingMode::Manual && guidedDeviceOn_(swgDeviceSlot_, swgFsm_.on);
@@ -1574,6 +1574,20 @@ void PoolLogicModule::runControlLoop_(uint32_t nowMs)
         }
     }
 
+    // A continuous low-level request must not start another cycle after timeout.
+    const bool wasTimedOut = fillingTimedOut_;
+    if (!fillingMaxMinutes_ || (fillingFsm_.known && !fillingFsm_.on && haveLevel && !poolLevelOn)) {
+        fillingTimedOut_ = false;
+    } else if (stateUptimeSec_(fillingFsm_, nowMs) >= uint32_t(fillingMaxMinutes_) * 60U) {
+        fillingTimedOut_ = true;
+    }
+    if (fillingTimedOut_) {
+        fillingDesired = false;
+        // Submit OFF even when the pump was started by an override or a local panel.
+        if (!wasTimedOut || (fillingFsm_.on && uint32_t(nowMs - fillingFsm_.lastCmdMs) >= 5000U))
+            fillingFsm_.lastDesired = true;
+    }
+
     // Temporary requests are resolved in PoolDevice, after the normal targets.
     // Combine role constraints by slot: assigning two roles never weakens safety.
     ActuatorOverridePolicy policies[POOL_DEVICE_MAX]{};
@@ -1594,7 +1608,7 @@ void PoolLogicModule::runControlLoop_(uint32_t nowMs)
     protect(phPumpDeviceSlot_, filtrationAutomatic_(), flowSafe && havePh && !phTankLowError_);
     protect(orpPumpDeviceSlot_, filtrationAutomatic_(), flowSafe && !chlorineTankLowError_ &&
         (isDisinfectionType_(DisinfectionActiveOxygen) ? haveWaterTemp : haveOrp));
-    protect(fillingDeviceSlot_, filtrationAutomatic_(), haveLevel && poolLevelOn);
+    protect(fillingDeviceSlot_, filtrationAutomatic_(), haveLevel && poolLevelOn && !fillingTimedOut_);
     if (filtrationDeviceSlot_ < POOL_DEVICE_MAX) {
         for (auto slot : {robotDeviceSlot_, swgDeviceSlot_, heaterDeviceSlot_, phPumpDeviceSlot_, orpPumpDeviceSlot_})
             if (slot < POOL_DEVICE_MAX && slot != filtrationDeviceSlot_)

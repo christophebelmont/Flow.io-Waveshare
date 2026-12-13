@@ -117,9 +117,12 @@ bool PoolLogicModule::applyFiltrationWindowSlot_(uint8_t startHour, uint8_t stop
         windowActive = schedSvc_->isActive(schedSvc_->ctx, SLOT_FILTR_WINDOW);
     }
 
+    // A schedule edit must never replay a manual command. A change of
+    // operating mode queues its own reconciliation independently.
+    const bool scheduleControlsPump = filtrationAutomatic_();
     portENTER_CRITICAL(&pendingMux_);
     filtrationWindowActive_ = windowActive;
-    pendingFiltrationReconcile_ = true;
+    if (scheduleControlsPump) pendingFiltrationReconcile_ = true;
     portEXIT_CRITICAL(&pendingMux_);
     return true;
 }

@@ -9,6 +9,7 @@ ARDUINO_JSON = ROOT / ".pio/libdeps/Flowio-waveshare-esp32-s3/ArduinoJson/src"
 
 PREAMBLE = r'''
 #include <ArduinoJson.h>
+#include "shared/core/JsonStringWriter.h"
 #include "Core/ConfigTypes.h"
 #include <cassert>
 #include <cstdio>
@@ -211,6 +212,7 @@ class ConfigStoreJsonTest(unittest.TestCase):
             subprocess.run([
                 "c++", "-std=c++17", "-Wall", "-Wextra", "-Werror",
                 "-I", str(ROOT / "src"), "-I", str(ARDUINO_JSON),
+                "-I", str(ROOT),
                 "-I", str(ROOT / "include"),
                 str(cpp), "-o", str(binary),
             ], check=True)

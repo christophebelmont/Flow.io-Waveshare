@@ -154,10 +154,11 @@
         }
       ],
       "values": {
-        "tAnIdx.txt": "012345678",
+        "tAnIdx.txt": "012345",
         "tAnPHLevel.txt": "85%",
         "tAnORLevel.txt": "75%",
-        "tAnRPM.txt": "2460 RPM"
+        "tAnRPM.txt": "2460 RPM",
+        "tAnIdxRed.txt": "678"
       }
     },
     {
@@ -204,6 +205,12 @@
       "name": "touch-valve",
       "steps": [
         {
+          "send": "globals.vaStates.val=0"
+        },
+        {
+          "send": "click bUpdateBt,1"
+        },
+        {
           "touch": "animValve"
         }
       ],
@@ -221,7 +228,7 @@
           "send": "globals.vaAlarms.val=0"
         },
         {
-          "send": "globals.vaWaterTemp.txt=\"28.4\u00c2\u00b0C\""
+          "send": "globals.vaWaterTemp.txt=\"28.4\u00b0C\""
         },
         {
           "send": "globals.vaPhValue.txt=\"7.50\""
@@ -254,7 +261,7 @@
           "send": "globals.vaMonthText.txt=\"d\u00e9cembre\""
         },
         {
-          "send": "globals.vaAirTemp.txt=\"19.5\u00c2\u00b0C\""
+          "send": "globals.vaAirTemp.txt=\"19.5\u00b0C\""
         },
         {
           "send": "vapHPercent.val=168"
@@ -549,7 +556,7 @@
       "name": "water-change",
       "steps": [
         {
-          "send": "globals.vaWaterTemp.txt=\"18.2\u00c2\u00b0C\""
+          "send": "globals.vaWaterTemp.txt=\"18.2\u00b0C\""
         },
         {
           "send": "click bUpdateGauge,1"
@@ -1133,6 +1140,72 @@
       "values": {
         "tMode.txt": "HIVER"
       }
+    },
+    {
+      "name": "border",
+      "steps": [
+        {
+          "send": "globals.vaErrMsg.txt=\"\""
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ],
+      "values": {
+        "globals.vaErrMsg.txt": ""
+      }
+    },
+    {
+      "name": "interlock",
+      "steps": [
+        {
+          "send": "globals.vaErrMsg.txt=\"InterlockBlocked (pump)\""
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ],
+      "values": {
+        "globals.vaErrMsg.txt": "InterlockBlocked (pump)"
+      },
+      "pixels": [
+        {
+          "against": "border",
+          "region": [
+            261,
+            190,
+            278,
+            25
+          ],
+          "changed": true
+        }
+      ]
+    },
+    {
+      "name": "restored",
+      "steps": [
+        {
+          "send": "globals.vaErrMsg.txt=\"\""
+        },
+        {
+          "send": "click bUpdateGauge,1"
+        }
+      ],
+      "values": {
+        "globals.vaErrMsg.txt": ""
+      },
+      "pixels": [
+        {
+          "against": "border",
+          "region": [
+            261,
+            190,
+            278,
+            25
+          ],
+          "changed": false
+        }
+      ]
     }
   ]
 }

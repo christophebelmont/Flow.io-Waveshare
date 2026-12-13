@@ -73,7 +73,10 @@ void combinedControl() {
     bus.reply(); driver.tick(21, true); bus.reply(1); driver.tick(22, true);
     assert(driver.readState().observedValid && !driver.readState().observed.running);
     driver.tick(1022, true); bus.reply(0, MODBUS_RESULT_TIMEOUT); driver.tick(1023, true);
-    assert(!driver.readState().observedValid && driver.readState().error == MODBUS_RESULT_TIMEOUT);
+    assert(driver.readState().observedValid && !driver.readState().observed.running);
+    assert(driver.readState().communicationDegraded && driver.readState().error == MODBUS_RESULT_TIMEOUT);
+    driver.tick(23 + c.serial.staleMs, true);
+    assert(!driver.readState().observedValid && driver.readState().communicationLost);
 
     c.serial.hasFeedback = false; Bus refreshBus; SerialDeviceDriver refresh;
     assert(refresh.begin(c, nullptr, &refreshBus.service, 1));
@@ -171,20 +174,20 @@ void modesAndTelemetry() {
             const auto& r = bus.requests[handled++];
             bus.reply(r.registerAddress == 0 ? 1 : 250);
             bus.response.registerCount = r.registerCount;
-            if (r.registerAddress == 510) {
+            if (r.registerAddress == 500) {
                 sawTemperatureBlock = true;
-                assert(r.registerCount == 7 && r.priority == MODBUS_PRIORITY_BACKGROUND);
+                assert(r.registerCount == 24 && r.priority == MODBUS_PRIORITY_BACKGROUND);
                 for (uint8_t i = 0; i < r.registerCount; ++i) bus.response.values[i] = 0xFFCE;
-            } else if (r.registerAddress == 521) {
+            } else if (r.registerAddress == 1000) {
                 sawFaultBlock = true; bus.response.result = MODBUS_RESULT_EXCEPTION;
-            } else if (r.registerAddress == 503) bus.response.values[0] = 0x8000;
+            }
         }
         driver.tick(now, true);
     }
     const auto& state = driver.readState();
     assert(sawTemperatureBlock && sawFaultBlock);
     assert(state.observedValid && state.error == 0 && state.appliedValid);
-    assert((state.telemetry.validBlocks & (1U << 2)) && !(state.telemetry.validBlocks & (1U << 3)));
+    assert((state.telemetry.validBlocks & (1U << 0)) && !(state.telemetry.validBlocks & (1U << 1)));
     assert(poolTelemetryValue(state.telemetry, kHeatPumpPolyFields[9]) == -5);
     assert(poolTelemetryValue(state.telemetry, kHeatPumpPolyFields[8]) == 1);
     driver.tick(2000, false);
@@ -193,11 +196,25 @@ void modesAndTelemetry() {
     driver.applyTarget({false, 25, 0}, 2); driver.tick(2001, true);
     assert(bus.requests.size() == previousRequests + 1 && bus.requests.back().priority == MODBUS_PRIORITY_SAFETY);
     assert(bus.requests.back().values[0] == s.stopValue);
-    s.telemetryStaleMs = 799; assert(!validatePoolDriverConfig(c));
+    s.telemetryStaleMs = 499; assert(!validatePoolDriverConfig(c));
     s.telemetryStaleMs = 1000; s.modes.options[1].value = s.stopValue;
     assert(!validatePoolDriverConfig(c));
 }
 
+
+static size_t maintainPumpLink(SerialDeviceDriver& driver, Bus& bus, uint32_t firstRead) {
+    // Keep the link alive during the hold. A 60 s gap is a confirmed
+    // disconnect and would correctly re-arm the startup delay.
+    for (uint32_t t = firstRead + 500; t < firstRead + 60000; t += 500) {
+        const auto count = bus.requests.size();
+        driver.tick(t, true);
+        if (bus.requests.size() == count) continue;
+        assert(bus.requests.back().operation == RegisterOperation::Read);
+        bus.reply(0); bus.response.aquaGem = {true, 0, 0, 0};
+        driver.tick(t + 1, true);
+    }
+    return bus.requests.size();
+}
 
 void manufacturerProfiles() {
     PoolDriverConfig config;
@@ -212,8 +229,9 @@ void manufacturerProfiles() {
     assert(bus.requests.back().operation == RegisterOperation::Read);
     bus.reply(0); bus.response.aquaGem = {true, 0, 0, 0};
     driver.tick(11, true);
+    const auto beforeWrite = maintainPumpLink(driver, bus, 11);
     driver.tick(60011, true);
-    assert(bus.requests.size() == 2);
+    assert(bus.requests.size() == beforeWrite + 1);
     assert(bus.requests.back().operation == RegisterOperation::WriteSingle);
     assert(bus.requests.back().values[0] == 1700);
     uint8_t frame[16]{}; size_t length = 0;
@@ -645,10 +663,10 @@ void heatPumpEcoRestartAndElectricalTelemetry() {
             assert(request.operation == RegisterOperation::Read);
             bus.reply(request.registerAddress == 1000 ? 23 : 280);
             bus.response.registerCount = request.registerCount;
-            if (request.registerAddress == 521) {
-                bus.response.values[0] = 230;
-                bus.response.values[1] = 45;
-                bus.response.values[2] = 0;
+            if (request.registerAddress == 500 && request.registerCount == 24) {
+                bus.response.values[21] = 230;
+                bus.response.values[22] = 45;
+                bus.response.values[23] = 0;
                 electricalRead = true;
             }
         }
@@ -656,7 +674,7 @@ void heatPumpEcoRestartAndElectricalTelemetry() {
     }
     assert(electricalRead);
     const auto telemetry = driver.readState().telemetry;
-    assert(telemetry.raw[10] == 45); // Preserve wire data for diagnostics.
+    assert(telemetry.raw[22] == 45); // Preserve wire data for diagnostics.
     assert(poolTelemetryValue(telemetry, kHeatPumpPolyFields[16]) == 230);
     assert(std::fabs(poolTelemetryValue(telemetry, kHeatPumpPolyFields[17]) - 4.5) < 1e-12);
     PoolTelemetryState preciseSample{};
@@ -676,6 +694,7 @@ void lostAckAndStopWhileDisconnected() {
     assert(bus.requests.back().operation == RegisterOperation::Read);
     bus.reply(0); bus.response.aquaGem = {true, 0, 0, 0};
     driver.tick(2, true);
+    const auto firstWrite = maintainPumpLink(driver, bus, 2);
     driver.tick(60002, true);
     assert(bus.requests.back().operation == RegisterOperation::WriteSingle);
     assert(bus.requests.back().retries == 0);
@@ -695,16 +714,16 @@ void lostAckAndStopWhileDisconnected() {
     driver.tick(62004, true);
     assert(driver.readState().phase == PoolCommandPhase::Applied);
     // An external change never produces a repair write.
-    for (size_t i = 2; i < bus.requests.size(); ++i)
+    for (size_t i = firstWrite + 1; i < bus.requests.size(); ++i)
         assert(bus.requests[i].operation == RegisterOperation::Read);
     driver.applyTarget({false, 2000}, 2);
-    driver.tick(62503, true);
+    driver.tick(62505, true);
     assert(bus.requests.back().values[0] == 1);
     assert(bus.requests.back().priority == MODBUS_PRIORITY_SAFETY);
-    bus.reply(); driver.tick(62504, true);
-    driver.tick(63003, true);
+    bus.reply(); driver.tick(62506, true);
+    driver.tick(63005, true);
     bus.reply(0); bus.response.aquaGem = {true, 0, 0, 0};
-    driver.tick(63004, true);
+    driver.tick(63006, true);
     assert(driver.readState().phase == PoolCommandPhase::Applied);
 }
 

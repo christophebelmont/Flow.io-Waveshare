@@ -244,7 +244,78 @@ static void lowPressureDuringFiltrationStop()
     assert(condition(now + 4000 + 3600000) == AlarmCondState::True); // Protection still works.
 }
 
+static void robotWeekdays()
+{
+    bool days[7]{};
+    for (uint8_t selected = 0; selected < 7; ++selected) {
+        assert(!robotAutomaticDemand(days, true, selected, false, true, 0, 0, false, 0, 240));
+        days[selected] = true;
+        for (uint8_t day = 0; day < 7; ++day)
+            assert(robotAutomaticDemand(days, true, day, false, true, 0, 0, false, 0, 240) == (day == selected));
+        assert(!robotAutomaticDemand(days, false, selected, false, true, 0, 0, false, 0, 240));
+        assert(!robotAutomaticDemand(days, true, selected, true, true, 3600, 30, false, 0, 120));
+        assert(!robotAutomaticDemand(days, true, selected, false, false, 3600, 30, true, 60, 120));
+        assert(!robotAutomaticDemand(days, true, selected, false, true, 1799, 30, false, 0, 120));
+        assert(robotAutomaticDemand(days, true, selected, false, true, 1800, 30, false, 0, 120));
+        assert(robotAutomaticDemand(days, true, selected, false, true, 14399, 0, true, 14399, 240));
+        assert(!robotAutomaticDemand(days, true, selected, false, true, 14400, 0, true, 14400, 240));
+        days[selected] = false;
+    }
+    PoolLogicModule manual;
+    manual.prepare(PoolOperatingMode::Manual, 0);
+    manual.guided[manual.filtrationDeviceSlot_] = true;
+    for (bool window : {false, true, false}) {
+        manual.window = window;
+        manual.tick(60000);
+        assert(manual.guided[manual.filtrationDeviceSlot_]);
+    }
+}
+
+static void refillTimeout()
+{
+    PoolLogicModule pool;
+    pool.prepare(PoolOperatingMode::Automatic);
+    const auto slot = pool.fillingDeviceSlot_;
+    assert(pool.fillingMaxMinutes_ == 60);
+    pool.levelLow = true;
+    pool.tick();
+    pool.tick();
+    pool.tick(3599000);
+    assert(pool.guided[slot]);
+    pool.tick(1000);
+    assert(!pool.guided[slot] && !pool.policies[slot].allowOn);
+    pool.tick();
+    assert(!pool.guided[slot]);
+    pool.digitalValid = false;
+    pool.levelLow = false;
+    pool.tick();
+    assert(pool.fillingTimedOut_);
+    pool.digitalValid = true;
+    pool.tick();
+    assert(!pool.fillingTimedOut_);
+    pool.levelLow = true;
+    pool.fillingMaxMinutes_ = 0;
+    pool.tick();
+    pool.tick();
+    pool.tick(7200000);
+    assert(pool.guided[slot]);
+    pool.fillingMaxMinutes_ = 1;
+    pool.tick();
+    assert(!pool.guided[slot]);
+
+    PoolLogicModule manual;
+    manual.prepare(PoolOperatingMode::Manual);
+    manual.fillingMaxMinutes_ = 1;
+    manual.fillingMinOnSec_ = 120;
+    manual.actual[slot] = manual.guided[slot] = true;
+    manual.tick();
+    manual.tick(60000);
+    assert(!manual.guided[slot]);
+}
+
 int main()
 {
+    refillTimeout();
+    robotWeekdays();
     lowPressureDuringFiltrationStop(); modeMatrix(); runningTransitions(); phDirectionAndDisabledTreatment(); persistedMigration(); leasesAndValidation(); modeCommandContract(); corruptStoredModes();
 }

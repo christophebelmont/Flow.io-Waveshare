@@ -215,6 +215,14 @@
       "help_t": "cfgdocs.poollogic.refill.fill_min_on_s.help",
       "unit": "s"
     },
+    "poollogic/refill/fill_max_min": {
+      "type": "UInt16",
+      "label_t": "cfgdocs.poollogic.refill.fill_max_min.label",
+      "help_t": "cfgdocs.poollogic.refill.fill_max_min.help",
+      "unit": "min",
+      "minimum": 0,
+      "maximum": 65535
+    },
     "poollogic/regulation/dly_pid_min": {
       "type": "UInt8",
       "label_t": "cfgdocs.poollogic.regulation.dly_pid_min.label",
@@ -232,6 +240,41 @@
       "label_t": "cfgdocs.poollogic.regulation.pid_sample_ms.label",
       "help_t": "cfgdocs.poollogic.regulation.pid_sample_ms.help",
       "unit": "ms"
+    },
+    "poollogic/robot/robot_day_1": {
+      "type": "Bool",
+      "label_t": "cfgdocs.poollogic.robot.robot_day_1.label",
+      "help_t": "cfgdocs.poollogic.robot.weekday.help"
+    },
+    "poollogic/robot/robot_day_2": {
+      "type": "Bool",
+      "label_t": "cfgdocs.poollogic.robot.robot_day_2.label",
+      "help_t": "cfgdocs.poollogic.robot.weekday.help"
+    },
+    "poollogic/robot/robot_day_3": {
+      "type": "Bool",
+      "label_t": "cfgdocs.poollogic.robot.robot_day_3.label",
+      "help_t": "cfgdocs.poollogic.robot.weekday.help"
+    },
+    "poollogic/robot/robot_day_4": {
+      "type": "Bool",
+      "label_t": "cfgdocs.poollogic.robot.robot_day_4.label",
+      "help_t": "cfgdocs.poollogic.robot.weekday.help"
+    },
+    "poollogic/robot/robot_day_5": {
+      "type": "Bool",
+      "label_t": "cfgdocs.poollogic.robot.robot_day_5.label",
+      "help_t": "cfgdocs.poollogic.robot.weekday.help"
+    },
+    "poollogic/robot/robot_day_6": {
+      "type": "Bool",
+      "label_t": "cfgdocs.poollogic.robot.robot_day_6.label",
+      "help_t": "cfgdocs.poollogic.robot.weekday.help"
+    },
+    "poollogic/robot/robot_day_7": {
+      "type": "Bool",
+      "label_t": "cfgdocs.poollogic.robot.robot_day_7.label",
+      "help_t": "cfgdocs.poollogic.robot.weekday.help"
     },
     "poollogic/robot/robot_delay_min": {
       "type": "UInt8",

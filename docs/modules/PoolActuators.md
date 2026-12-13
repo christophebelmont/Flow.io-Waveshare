@@ -27,7 +27,36 @@ Clés NVS : `actN_driver`, `actN_en`, `actN_dp`, `actN_flh`, `actN_tc`, `actN_ti
 
 Le validateur refuse les paramètres de pilote incohérents avant application du patch. Les ressources physiques et adresses en conflit sont vérifiées au démarrage ; un équipement invalide est bloqué et publie `driver_error`. Le raccordement et le protocole prennent effet après redémarrage. Une activation d'un équipement qui était désactivé au démarrage nécessite également un redémarrage pour réserver ses ressources.
 
-Les champs métier `enabled`, `depends_on_mask`, `flow_l_h`, `tank_cap_ml`, `tank_init_ml`, `max_uptime_day_s` restent disponibles. Le masque de dépendances est sur 16 bits ; le profil expose huit équipements. Les cycles et indices hors capacité ne satisfont jamais les interlocks.
+Les champs métier `enabled`, `depends_on_mask`, `flow_l_h`, `tank_cap_ml`, `tank_init_ml`, `max_uptime_day_s` restent disponibles. Le masque de dépendances est sur 16 bits ; les indices vont de 0 à 15. Les cycles et indices hors capacité ne satisfont jamais les interlocks.
+
+### ConfigStore → IO → Output → Dxx
+
+La sortie logique porte le nom, les ports, la polarité et les deux clés de
+démarrage existantes. L’état prédéfini sert aussi de secours lorsque la
+restauration est choisie sans état mémorisé. Le mode impulsion nécessite un port
+et reste incompatible avec la réservation d’une sortie par un équipement.
+
+**Commande équipement** associe un nouveau relais à Dxx. Une ancienne
+affectation différente reste affichée et conservée. Pour un pilote à paliers,
+choisir une sortie distincte par vitesse. Pour une commande analogique, sélectionner
+une sortie dont la plage couvre la conversion et la valeur d’arrêt.
+**Paramètres spécifiques** regroupe débit, vitesse demandée, capacité et niveau
+initial. La vitesse demandée en RPM reste mémorisée à l’arrêt et au redémarrage.
+
+Pour un pilote RS485, `mirror` est désactivé par défaut. La sortie Dxx est
+réservée avant l’initialisation physique, puis commandée via le port résolu
+(primaire, secondaire en secours) avec sa polarité. Elle reste OFF tant que la
+commande de démarrage n’est pas confirmée. Seule une marche observée et confirmée
+peut l’activer. Une perte de communication confirmée, une sécurité ou le gel
+des écritures la désactive. Un appareil sans lecture réelle ne peut pas l’allumer.
+
+Le masque sélectionne les prérequis. Le tableau facultatif `dependencies` du
+pilote contient des entrées `[slot, minimum, confirmation_requise]`. Une entrée
+absente hérite des anciens champs `dependency_minimum` et `dependency_confirmed`,
+y compris après modification d’une autre dépendance. Chaque seuil utilise
+l’unité du parent. Pour un relais, aucune saisie numérique n’est proposée.
+Une exigence de confirmation existante reste conservée même si le retour réel
+devient indisponible. Les contrôles s’appliquent au départ et à chaque cycle.
 
 ### Relais
 

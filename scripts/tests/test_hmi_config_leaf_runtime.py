@@ -53,6 +53,7 @@ struct ConfigStoreService {
     void* ctx = nullptr;
 };
 namespace HmiConfigPaths {
+inline bool isHidden(const char*) { return false; }
 inline bool copyPath(const char* from,char* to,size_t n) {
     return from && to && snprintf(to,n,"%s",from)>=0 && strlen(from)<n;
 }
