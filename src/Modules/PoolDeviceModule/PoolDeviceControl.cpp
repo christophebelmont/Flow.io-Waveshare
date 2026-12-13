@@ -266,7 +266,6 @@ PoolDeviceSvcStatus PoolDeviceModule::setTarget_(uint8_t slot, const PoolDeviceT
     if (manual && poolConfigurationSvc_ && poolConfigurationSvc_->manualControlAllowed &&
         !poolConfigurationSvc_->manualControlAllowed(poolConfigurationSvc_->ctx, slot))
     {
-        LOGW("MQTT_EXT_AUDIT manual control denied by PoolLogic slot=%u run=%u", slot, target->running);
         return POOLDEV_SVC_ERR_INTERLOCK;
     }
     if (!lockState_()) {
@@ -280,9 +279,6 @@ PoolDeviceSvcStatus PoolDeviceModule::setTarget_(uint8_t slot, const PoolDeviceT
     if (slot >= POOL_DEVICE_MAX || !slots_[slot].used) return finish(POOLDEV_SVC_ERR_UNKNOWN_SLOT);
     auto& s = slots_[slot];
     if (s.driverConfig.capabilities.kind == PoolControlKind::Mqtt && (manual || target->running != s.desiredOn)) {
-        LOGI("MQTT_EXT_AUDIT request slot=%u manual=%u run=%u ready=%u enabled=%u lost=%u deps=%lx max=%u",
-             slot, manual, target->running, s.driverReady, s.def.enabled, s.feedback.communicationLost,
-             (unsigned long)s.def.dependsOnMask, maxUptimeReached_(s));
         if (target->running && s.feedback.communicationLost) return finish(POOLDEV_SVC_ERR_NOT_READY);
     }
     if (manual && !target->running && s.driverConfig.capabilities.kind == PoolControlKind::Mqtt)
@@ -814,11 +810,6 @@ void PoolDeviceModule::tickDevices_(uint32_t nowMs, bool allowPersist)
         const bool serial = s.driverConfig.capabilities.kind == PoolControlKind::Rs485;
         if (s.driverConfig.serial.model == PoolSerialModel::Polytropic &&
             poolFlowProtectionActive(s.feedback.telemetry)) s.blockReason = POOL_DEVICE_BLOCK_NO_FLOW;
-        if (s.driverConfig.capabilities.kind == PoolControlKind::Mqtt &&
-            (s.desiredOn != s.effective.running || previous.communicationLost != s.driver.get().readState().communicationLost))
-            LOGI("MQTT_EXT_AUDIT policy slot=%u requested=%u effective=%u actual=%u deps=%u unsafe=%u block=%s writes=%u forced=%u",
-                 i, s.desiredOn, s.effective.running, s.actualOn, dependenciesReady, unsafeFeedback,
-                 blockReasonStr_(s.blockReason), writesEnabled_, s.overrideTimer.active());
         if (s.blockReason != POOL_DEVICE_BLOCK_NONE || unsafeFeedback)
             s.desiredOn = s.desired.running = false;
         // Synchronize independently of running/automatic/override state. This
@@ -882,8 +873,6 @@ void PoolDeviceModule::tickDevices_(uint32_t nowMs, bool allowPersist)
             uint8_t level = 0;
             const bool known = ioSvc_->readDigital &&
                 ioSvc_->readDigital(ioSvc_->ctx, output, &level, nullptr, nullptr) == IO_OK;
-            if (s.driverConfig.capabilities.kind == PoolControlKind::Mqtt && (!known || bool(level) != on))
-                LOGI("MQTT_EXT_AUDIT mirror slot=%u known=%u level=%u allowed=%u on=%u", i, known, level, allowed, on);
             if ((!known || bool(level) != on) &&
                 ioSvc_->writeDigital(ioSvc_->ctx, output, on, nowMs, i + 1) != IO_OK) {
                 s.blockReason = POOL_DEVICE_BLOCK_IO_ERROR;

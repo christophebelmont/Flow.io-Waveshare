@@ -251,7 +251,6 @@ void MQTTModule::onConnect_(bool)
     if (dataStore_) {
         setMqttRuntimeFullSnapshotPublished(*dataStore_, false);
     }
-    LOGI("MQTT_EXT_AUDIT connected");
     refreshExternal_.store(true);
     setState_(MQTTState::Connected);
     // ESP-MQTT dispatches its event loop from the client task.
@@ -317,7 +316,7 @@ void MQTTModule::onMessage_(const char* topic,
                             size_t total, bool retained)
 {
     if (!rxQ_) {
-        LOGW("MQTT_EXT_AUDIT RX queue unavailable");
+        LOGW("RX queue unavailable");
         return;
     }
     if (!topic || !payload) {
@@ -325,19 +324,19 @@ void MQTTModule::onMessage_(const char* topic,
         return;
     }
     if (index != 0 || len != total) {
-        LOGW("MQTT_EXT_AUDIT fragmented index=%u len=%u total=%u", unsigned(index), unsigned(len), unsigned(total));
+        LOGW("fragmented index=%u len=%u total=%u", unsigned(index), unsigned(len), unsigned(total));
         countRxDrop_();
         return;
     }
 
     if (topicLen >= sizeof(RxMsg{}.topic) || len >= sizeof(RxMsg{}.payload)) {
-        LOGW("MQTT_EXT_AUDIT oversize topic_bytes=%u payload_bytes=%u", unsigned(topicLen), unsigned(len));
+        LOGW("oversize topic_bytes=%u payload_bytes=%u", unsigned(topicLen), unsigned(len));
         countOversizeDrop_();
         return;
     }
 
     if (memchr(payload, 0, len)) {
-        LOGW("MQTT_EXT_AUDIT RX embedded NUL bytes=%u", unsigned(len));
+        LOGW("RX embedded NUL bytes=%u", unsigned(len));
         countRxDrop_();
         return;
     }
@@ -350,7 +349,7 @@ void MQTTModule::onMessage_(const char* topic,
     msg.payload[len] = '\0';
 
     if (xQueueSend(rxQ_, &msg, 0) != pdTRUE) {
-        LOGW("MQTT_EXT_AUDIT RX queue full len=%u", unsigned(len));
+        LOGW("RX queue full len=%u", unsigned(len));
         countRxDrop_();
         return;
     }
@@ -393,12 +392,7 @@ void MQTTModule::mqttEventHandlerStatic_(void* handler_args,
                 LOGW("mqtt event error: no details");
             }
             break;
-        case MQTT_EVENT_SUBSCRIBED:
-        case MQTT_EVENT_UNSUBSCRIBED:
-            LOGI("MQTT_EXT_AUDIT broker event=%d id=%d", int(ev->event_id), ev->msg_id);
-            break;
         case MQTT_EVENT_DISCONNECTED:
-            LOGW("MQTT_EXT_AUDIT disconnected");
             self->onDisconnect_(ev ? ev->error_handle : nullptr);
             break;
         case MQTT_EVENT_DATA:
@@ -425,7 +419,6 @@ bool MQTTModule::removeInbound_(const MqttInboundHandler* handler)
     if (!handler || !handler->absolute) return false;
     if (isConnected() && client_) {
         const int id = esp_mqtt_client_unsubscribe(client_, handler->topicSuffix);
-        LOGI("MQTT_EXT_AUDIT unsubscribe topic=%s id=%d", handler->topicSuffix, id);
         if (id < 0) return false;
     }
     portENTER_CRITICAL(&inboundMux_);
@@ -455,7 +448,6 @@ void MQTTModule::subscribeExternal_()
         const auto* h = snapshot[i];
         if (!h || !h->absolute) continue;
         const int id = esp_mqtt_client_subscribe(client_, h->topicSuffix, 0);
-        LOGI("MQTT_EXT_AUDIT subscribe topic=%s id=%d", h->topicSuffix, id);
         if (id < 0) {
             retryExternalAt_ = millis() + 2000U;
             refreshExternal_.store(true);

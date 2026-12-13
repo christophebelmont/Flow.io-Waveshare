@@ -122,7 +122,17 @@ vm.runInContext(extract('buildPoolDriverEditor'), context);
   const fields = Object.fromEntries(element.settings.children.filter(row => row.tag === 'label')
     .map(row => [row.children[0].dataset.mqtt, row.children[0]]));
   const set = (key, value) => { fields[key].value = value; fields[key].handlers.input(); };
-  set('command_topic','external/set');
+  set('command_topic','external/set/');
+  assert.equal(JSON.parse(input.value).mqtt.command_topic,'external/set');
+  fields.command_topic.handlers.blur();
+  assert.equal(fields.command_topic.value,'external/set');
+  set('state_topic','///');
+  assert(input.dataset.validationError);
+  set('state_topic','/external/status//');
+  fields.state_topic.handlers.blur();
+  assert.equal(fields.state_topic.value,'/external/status');
+  set('state_topic','external/set/');
+  assert(input.dataset.validationError);
   set('state_topic','external/set');
   assert(input.dataset.validationError);
   set('state_topic','external/+');

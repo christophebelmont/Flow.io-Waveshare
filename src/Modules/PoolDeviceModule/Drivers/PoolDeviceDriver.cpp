@@ -886,8 +886,8 @@ void MqttDeviceDriver::tick(uint32_t now, bool enabled)
     const bool expired = revision_ &&
         now - (state_.observedValid ? state_.observedAtMs : pendingAt_) >= timeout;
     if (!connected || expired || !enabled) {
-        if (!state_.communicationLost || expired)
-            LOGW("MQTT_EXT_AUDIT lost slot=%u rev=%lu connected=%u expired=%u enabled=%u",
+        if (!state_.communicationLost)
+            LOGW("MQTT communication lost slot=%u rev=%lu connected=%u expired=%u enabled=%u",
                  owner_-1, (unsigned long)revision_, connected, expired, enabled);
         state_.online = state_.observedValid = state_.appliedValid = state_.communicationFresh = false;
         state_.communicationLost = true;
@@ -905,10 +905,6 @@ void MqttDeviceDriver::tick(uint32_t now, bool enabled)
     if (queued_ && now - lastQueue_ < 1000U) return;
     lastQueue_ = now;
     queued_ = mqtt_->enqueue(mqtt_->ctx, ProducerId, owner_, uint8_t(MqttPublishPriority::High), 0);
-    LOGI("MQTT_EXT_AUDIT enqueue slot=%u rev=%lu run=%u ok=%u reason=%s observed=%u valid=%u",
-         owner_-1, (unsigned long)revision_, target_.running, queued_,
-         sentRevision_ != revision_ ? "new_or_recovery" : "off_not_confirmed",
-         state_.observed.running, state_.observedValid);
 }
 
 MqttBuildResult MqttDeviceDriver::build(MqttBuildContext& out, uint32_t now)
@@ -924,8 +920,6 @@ MqttBuildResult MqttDeviceDriver::build(MqttBuildContext& out, uint32_t now)
     out.topicLen = topicLen; out.payloadLen = payloadLen;
     out.retain = false;
     out.qos = 0; // No durable replay. The device's own feedback confirms execution.
-    LOGI("MQTT_EXT_AUDIT build slot=%u rev=%lu run=%u topic=%s bytes=%u", owner_-1,
-         (unsigned long)revision_, target_.running, m.commandTopic, unsigned(payloadLen));
     builtRevision_ = revision_;
     builtAt_ = now;
     return MqttBuildResult::Ready;
@@ -936,14 +930,11 @@ void MqttDeviceDriver::published()
     // Building the payload is not proof of transmission. On failure the
     // broker task can retry, always rebuilding from the current target.
     if (!builtRevision_ || builtRevision_ != revision_) {
-        LOGW("MQTT_EXT_AUDIT obsolete publish slot=%u built=%lu current=%lu", owner_-1,
-             (unsigned long)builtRevision_, (unsigned long)revision_);
         return;
     }
     queued_ = false;
     sentRevision_ = builtRevision_;
     sentAt_ = builtAt_;
-    LOGI("MQTT_EXT_AUDIT published slot=%u rev=%lu run=%u", owner_-1, (unsigned long)revision_, target_.running);
     state_.phase = PoolCommandPhase::Confirming;
     state_.appliedValid = state_.observedValid = state_.communicationFresh = false;
     state_.quality = PoolFeedbackQuality::Unknown;
@@ -966,13 +957,8 @@ void MqttDeviceDriver::observe(bool running, uint32_t receivedMs, uint32_t now)
     if (!enabled_ || !sentRevision_ || sentRevision_ != revision_ ||
         int32_t(receivedMs - sentAt_) < 0 || now - receivedMs >= config_.mqtt.timeoutSec * 1000U ||
         !mqtt_->isConnected(mqtt_->ctx)) {
-        LOGW("MQTT_EXT_AUDIT ignored slot=%u enabled=%u sent=%lu rev=%lu delay=%ld age=%lu connected=%u",
-             owner_-1, enabled_, (unsigned long)sentRevision_, (unsigned long)revision_,
-             (long)int32_t(receivedMs - sentAt_), (unsigned long)(now - receivedMs), mqtt_->isConnected(mqtt_->ctx));
         return;
     }
-    LOGI("MQTT_EXT_AUDIT feedback slot=%u rev=%lu wanted=%u received=%u match=%u",
-         owner_-1, (unsigned long)revision_, target_.running, running, running == target_.running);
     state_.observed = {running, config_.capabilities.startup};
     state_.online = state_.observedValid = state_.hasObservation = state_.communicationFresh = true;
     if (running == target_.running) state_.communicationLost = false;

@@ -184,7 +184,6 @@ bool PoolDeviceModule::handlePoolWrite_(const CommandRequest& req, char* reply, 
         unlockState_();
     } else st = svcSetManualRunningImpl_(slot, requested ? 1U : 0U);
     if (st != POOLDEV_SVC_OK) {
-        LOGW("MQTT_EXT_AUDIT manual rejected slot=%u status=%u", unsigned(slot), unsigned(st));
         ErrorCode code = ErrorCode::Failed;
         if (st == POOLDEV_SVC_ERR_UNKNOWN_SLOT) code = ErrorCode::UnknownSlot;
         else if (st == POOLDEV_SVC_ERR_NOT_READY) code = ErrorCode::NotReady;

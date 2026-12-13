@@ -28,9 +28,6 @@ void PoolDeviceModule::registerMqttEquipment_()
         auto* driver = slot.driverReady && slot.def.enabled ? slot.driver.mqtt() : nullptr;
         const auto result = driver && self.writesEnabled_ ? driver->build(out, millis())
                                                         : MqttBuildResult::NoLongerNeeded;
-        if (result != MqttBuildResult::Ready)
-            LOGW("MQTT_EXT_AUDIT skipped slot=%u result=%u ready=%u enabled=%u writes=%u",
-                 id-1, unsigned(result), slot.driverReady, slot.def.enabled, self.writesEnabled_);
         self.unlockState_();
         return result;
     };
@@ -55,20 +52,17 @@ void PoolDeviceModule::registerMqttEquipment_()
                 if (!slot.mqttRegistered || !slot.driverReady || !slot.def.enabled ||
                     !slot.feedback.communicationLost || !slot.driver.mqtt()) continue;
                 const bool ok = self.mqttSvc_->registerInboundHandler(self.mqttSvc_->ctx, &slot.mqttStateHandler);
-                LOGW("MQTT_EXT_AUDIT refresh slot=%u topic=%s ok=%u", i, slot.mqttStateTopic, ok);
+                if (!ok) LOGW("MQTT subscription refresh failed slot=%u", i);
                 break;
             }
         }
         self.unlockState_();
     };
-    equipmentProducer_.onMessageDeferred = [](void*, uint16_t id) {
-        LOGW("MQTT_EXT_AUDIT deferred owner=%u", unsigned(id));
-    };
     equipmentProducer_.onMessageDropped = [](void*, uint16_t id) {
-        LOGW("MQTT_EXT_AUDIT dropped owner=%u", unsigned(id));
+        LOGW("MQTT dropped owner=%u", unsigned(id));
     };
     if (!mqttSvc_->registerProducer(mqttSvc_->ctx, &equipmentProducer_)) {
-        LOGE("MQTT_EXT_AUDIT producer registration failed");
+        LOGE("MQTT producer registration failed");
         return;
     }
     for (uint8_t i = 0; i < POOL_DEVICE_MAX; ++i) {
@@ -106,12 +100,10 @@ bool PoolDeviceModule::bindMqtt_(uint8_t i, const PoolMqttConfig& m)
     handler.ctx = this;
     handler.onMessage = [](void* ctx, const MqttInboundMessage& msg) {
         if (!msg.payload || !msg.topic) return;
-        LOGI("MQTT_EXT_AUDIT rx topic=%s retained=%u bytes=%u age=%lu", msg.topic, msg.retained,
-             unsigned(strlen(msg.payload)), (unsigned long)(millis() - msg.receivedMs));
         if (msg.retained) return;
         auto& self = *static_cast<PoolDeviceModule*>(ctx);
         if (!self.lockState_(pdMS_TO_TICKS(20))) {
-            LOGW("MQTT_EXT_AUDIT rx ignored: state lock timeout");
+            LOGW("MQTT rx ignored: state lock timeout");
             return;
         }
         for (uint8_t index = 0; index < POOL_DEVICE_MAX; ++index) {
@@ -121,8 +113,6 @@ bool PoolDeviceModule::bindMqtt_(uint8_t i, const PoolMqttConfig& m)
             if (strcmp(msg.topic, config.stateTopic)) continue;
             bool running = false;
             const bool parsed = parsePoolMqttState(config, msg.payload, running);
-            LOGI("MQTT_EXT_AUDIT slot=%u key=%s parsed=%u run=%u rev=%lu", index,
-                 config.stateKey, parsed, running, (unsigned long)s.revision);
             if (parsed)
                 if (auto* driver = s.driver.mqtt()) driver->observe(running, msg.receivedMs, millis());
             break;
@@ -130,8 +120,6 @@ bool PoolDeviceModule::bindMqtt_(uint8_t i, const PoolMqttConfig& m)
         self.unlockState_();
     };
     const bool ok = mqttSvc_->registerInboundHandler(mqttSvc_->ctx, &handler);
-    LOGI("MQTT_EXT_AUDIT bind slot=%u ok=%u cmd=%s state=%s timeout=%lu", i, ok,
-         m.commandTopic, m.stateTopic, (unsigned long)m.timeoutSec);
     return ok;
 }
 
@@ -156,37 +144,33 @@ void PoolDeviceModule::reloadMqtt_()
         const auto& prior = s.driverConfig.mqtt;
         const bool sameRoute = old == kind && s.driverReady && !strcmp(prior.commandTopic, m.commandTopic)
             && !strcmp(prior.stateTopic, m.stateTopic);
-        LOGI("MQTT_EXT_AUDIT config slot=%u kind=%u->%u mirror=%u->%u timeout=%lu->%lu", i,
-             unsigned(old), unsigned(kind), s.driverConfig.mirror, next->mirror,
-             (unsigned long)prior.timeoutSec, (unsigned long)m.timeoutSec);
         if (!sameRoute && (s.desiredOn || s.effective.running || s.actualOn ||
             s.overrideTimer.active() || s.overrideTimer.pendingSave() ||
             (s.driverReady && s.feedback.hasObservation && !s.feedback.observedValid))) {
-            LOGW("MQTT_EXT_AUDIT slot=%u pending until stopped", i);
             pendingMqtt_ |= 1U << i;
             continue;
         }
         const IoId output = IO_ID_DO_BASE + i;
         if ((kind == PoolControlKind::Relay && next->outputs[0] != output) ||
             (old == PoolControlKind::Relay && s.driverReady && s.ioId != output)) {
-            LOGW("MQTT_EXT_AUDIT slot=%u remapped hardware requires restart", i);
+            LOGW("MQTT slot=%u remapped hardware requires restart", i);
             continue;
         }
         if (((next->mirror && !s.driverConfig.mirror) || kind == PoolControlKind::Relay) &&
             (!ioSvc_->claimOutputs || !ioSvc_->writeDigital ||
              ioSvc_->claimOutputs(ioSvc_->ctx, &output, 1, i + 1) != IO_OK)) {
-            LOGW("MQTT_EXT_AUDIT slot=%u port unavailable", i);
+            LOGW("MQTT slot=%u port unavailable", i);
             continue;
         }
         if ((s.driverConfig.mirror && !next->mirror) || (old == PoolControlKind::Relay && s.driverReady)) {
             if (!ioSvc_->writeDigital || ioSvc_->writeDigital(ioSvc_->ctx, output, false, millis(), i + 1) != IO_OK) {
-                LOGW("MQTT_EXT_AUDIT slot=%u failed to release relay", i);
+                LOGW("MQTT slot=%u failed to release relay", i);
                 continue;
             }
         }
         if (kind == PoolControlKind::Mqtt) {
             if (!bindMqtt_(i, m)) {
-                LOGW("MQTT_EXT_AUDIT slot=%u binding rejected", i);
+                LOGW("MQTT slot=%u binding rejected", i);
                 continue;
             }
             s.mqttRegistered = true;
@@ -210,7 +194,6 @@ void PoolDeviceModule::reloadMqtt_()
             if (auto* mqtt = s.driver.mqtt()) mqtt->waitForFirstRequest();
         }
         if (s.driverReady) s.driverError[0] = 0;
-        LOGI("MQTT_EXT_AUDIT applied slot=%u ready=%u same_route=%u", i, s.driverReady, sameRoute);
     }
     unlockState_();
 }

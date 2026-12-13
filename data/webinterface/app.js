@@ -17167,16 +17167,27 @@
             if (key === 'timeout_s') { input.type = 'number'; input.min = 1; input.max = 86400; input.step = 1; }
             else input.maxLength = max;
             fields[key] = input;
+            const isTopic = key.endsWith('_topic');
+            const normalize = value => isTopic ? value.replace(/\/+$/, '') : value;
             const check = () => {
-              const value = input.value;
-              const invalid = key.endsWith('_topic') && (/^[\s$]|[+#]|\s$/.test(value));
+              const value = normalize(input.value);
+              const invalid = isTopic && (!value || /^[\s$]|[+#]|\s$/.test(value));
               input.setCustomValidity(invalid || (max && new TextEncoder().encode(value).length > max)
                 ? tr('pool.driver.invalid', 'Valeur invalide') : '');
             };
-            check();
-            input.addEventListener('input', () => {
-              m[key] = key === 'timeout_s' ? Number(input.value) : input.value;
+            const update = () => {
+              // Keep separators editable while typing, even when saving with Enter.
+              const value = normalize(input.value);
+              m[key] = key === 'timeout_s' ? Number(value) : value;
               check(); validate(); commit();
+            };
+            check();
+            input.addEventListener('input', update);
+            if (isTopic) input.addEventListener('blur', () => {
+              if (input.value.endsWith('/')) {
+                input.value = normalize(input.value);
+                update();
+              }
             });
             row.appendChild(input); controls.appendChild(row);
           };
