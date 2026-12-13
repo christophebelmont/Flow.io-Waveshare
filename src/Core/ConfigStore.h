@@ -118,6 +118,19 @@ public:
                       bool maskSecrets = true) const;
     /** @brief List unique module names present in config metadata. */
     size_t listModules(const char** out, size_t max) const;
+    /** Scan registered paths without materializing the full unique module list.
+     *  Non-contiguous registrations can visit the same path more than once. */
+    template<typename Visitor>
+    void visitModulePaths(Visitor visit) const {
+        const char* previous = nullptr;
+        for (size_t i = 0; i < _metaCount; ++i) {
+            const char* path = _meta[i].module;
+            if (!path || !path[0] || path == previous) continue;
+            previous = path;
+            visit(path);
+        }
+    }
+
     /** @brief Apply JSON patch to registered config variables. */
     bool applyJson(const char* json);
 

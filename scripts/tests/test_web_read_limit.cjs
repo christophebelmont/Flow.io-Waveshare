@@ -10,7 +10,10 @@ let automatic = false, active = 0, maximum = 0;
 const context = vm.createContext({
   poolLogicDeviceIoOutputNames: cache,
   poolLogicDeviceIoOutputModule: slot => 'output' + slot,
-  poolLogicDeviceIoOutputNameKey: slot => 'name' + slot,
+  AbortController, setTimeout, clearTimeout,
+  flowCfgPoolDeviceOptionsPromise:null, flowCfgPoolDeviceOptions:null,
+  flowCfgPoolDeviceOptionsTs:0, flowCfgPoolDeviceOptionsTtlMs:20000,
+  cfgTreeNameGeneration:0, cfgTreeNodeTextNames:{}, updateCfgTreeVisibleNodeLabel:()=>{},
   fetchWithBusyRetry: async (url, options) => {
     started.push(url);
     if (url === 'network-error') throw new Error('offline');
@@ -21,14 +24,15 @@ const context = vm.createContext({
       else await new Promise(resolve => releases.push(resolve));
       active--;
       if (url === 'invalid-json') throw new Error('invalid JSON');
-      const slot = Number(url.split('output')[1]);
-      return { ok: true, data: { ['name' + slot]: ' Output ' + slot + ' ' } };
+      if (url === '/api/runtime/pooldevice_options?config=1')
+        return {ok:true,outputs:[],options:Array.from({length:24},(_,value)=>({value,outputName:' Output '+value+' '}))};
+      return {ok:true};
     } };
   }
 });
 const { loadFunctions } = require('./app_function_test_support.cjs');
 loadFunctions(source, context, ['createRequestLimiter']);
-loadFunctions(source, context, ['fetchJsonResponse', 'loadPoolLogicDeviceSlotLabels']);
+loadFunctions(source, context, ['fetchJsonResponse','fetchOkJson','ensureOkJsonResponse','fetchConfigJson','ensureFlowCfgPoolDeviceOptions','loadPoolLogicDeviceSlotLabels']);
 (async () => {
   const reads = [0, 1, 2].map(i => context.fetchJsonResponse('read' + i));
   await turn();
@@ -54,16 +58,16 @@ loadFunctions(source, context, ['fetchJsonResponse', 'loadPoolLogicDeviceSlotLab
   maximum = 0;
   const before = started.length;
   await Promise.all([
-    context.loadPoolLogicDeviceSlotLabels(false),
+    ...Array.from({length:24},()=>context.loadPoolLogicDeviceSlotLabels(false)),
     context.fetchJsonResponse('documentation')
   ]);
   assert.equal(maximum, 2); // All 24 labels share admission with other JSON reads.
-  assert.equal(started.length - before, 25);
+  assert.equal(started.length - before, 2);
   for (let slot = 0; slot < 24; slot++) assert.equal(cache[slot], 'Output ' + slot);
   const cached = started.length;
   await context.loadPoolLogicDeviceSlotLabels(false);
   assert.equal(started.length, cached);
   await context.loadPoolLogicDeviceSlotLabels(true);
-  assert.equal(started.length, cached + 24);
+  assert.equal(started.length, cached + 1);
   console.log('JSON reads: shared limit=2 through body reception, writes bypass, error recovery, 24 labels, cache and forced reload OK');
 })().catch(error => { console.error(error); process.exitCode = 1; });

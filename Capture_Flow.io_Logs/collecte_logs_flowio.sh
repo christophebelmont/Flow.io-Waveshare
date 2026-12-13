@@ -51,7 +51,7 @@ set -Eeuo pipefail
 # =====================================================================
 # CONFIGURATION A MODIFIER
 # =====================================================================
-FLOWIO_IP="192.168.1.50"       # IP ou IP:port du Flow.io (sans http://)
+FLOWIO_IP="192.168.1.112"       # IP ou IP:port du Flow.io (sans http://)
 FLOWIO_LOGIN="admin"          # Nom d'utilisateur Flow.io
 FLOWIO_PASSWORD="flowio1234"  # Mot de passe par défaut (à changer si modifié sur Flow.io)
 POLL_SECONDS=5                # Fréquence d'interrogation en secondes

@@ -6,7 +6,7 @@ const { loadFunctions } = require('./app_function_test_support.cjs');
 const source = fs.readFileSync('data/webinterface/app.js','utf8');
 const context = vm.createContext({});
 loadFunctions(source, context, [
-  'poolLogicDeviceSlotRef','loadPoolSections','arrangeOutputFields','configGroup','portConnected',
+  'poolLogicDeviceSlotRef','loadPoolSections','insertPoolSections','arrangeOutputFields','configGroup','portConnected',
   'arrangeInputFields','renderConfigFields','arrangeRobotDays','storeConfigFieldInitialValue',
   'readConfigFieldValue','configFieldIsDirty','normalizeDigitalInputConfigKey','isDigitalInputConfigModule',
   'parseDigitalInputModeValue','isCounterModeOnlyConfigField','buildPatchJsonFromFields','buildFlowCfgSingleFieldPatchJson'
@@ -31,7 +31,7 @@ loadFunctions(source, context, [
         validateConfigFieldValue:()=>true,parseConfigNumericValue:Number,nettoyerNomFlowCfg:String,
         readConfigFieldValueStrict:readConfigFieldValue,appliquerFlowCfgField:noop,
         buildCounterValueField:()=>null,ensureCfgDocsForModule:noop,tr:(_,s)=>s,
-        fetchWithBusyRetry:async url=>({ok:true,json:async()=>({ok:true,data:db[decodeURIComponent(url.split('=')[1])]})})
+        fetchConfigJson:async url=>({ok:true,data:db[decodeURIComponent(url.split('=')[1])]})
       });
       const field = key => area.querySelector('[data-key="'+key+'"]');
       const set = (key,v) => {const node=field(key);node.value=v;node.dispatchEvent(new Event('change'));};

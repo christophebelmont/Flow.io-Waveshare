@@ -77,7 +77,7 @@
     for (var attempt = 0; attempt <= retries; attempt += 1) {
       try {
         var response = await fetch(url, options || {});
-        if (response.status !== 503) return response;
+        if (response.status !== 503 || options?.signal?.aborted) return response;
         if (attempt >= retries) return response;
         var retryAfterHeader = response.headers ? response.headers.get('Retry-After') : '';
         var fallback = backoff[Math.min(attempt, backoff.length - 1)] || 1200;
@@ -86,7 +86,7 @@
         await sleep(waitMs);
       } catch (err) {
         lastError = err;
-        if (attempt >= retries) throw err;
+        if (options?.signal?.aborted || attempt >= retries) throw err;
         var networkWait = backoff[Math.min(attempt, backoff.length - 1)] || 1200;
         await sleep(networkWait);
       }

@@ -73,11 +73,9 @@ async function verifyDriverConfigurationAccess() {
   context.ensureFlowCfgPoolDeviceOptions = async () => {
     throw new Error('Configuration access must not depend on physical outputs');
   };
-  context.fetchWithBusyRetry = async (url) => {
+  context.fetchConfigJson = async (url) => {
     calls.push(url);
-    return { ok: true, json: async () => ({
-      ok: true, data: { driver: JSON.stringify({ kind: 3, serial: { address: 7 } }) }
-    }) };
+    return { ok: true, data: { driver: JSON.stringify({ kind: 3, serial: { address: 7 } }) } };
   };
   for (let slot = 0; slot < 24; ++slot) {
     const extension = await context.loadFlowCfgPdmExtensionData(
@@ -89,8 +87,8 @@ async function verifyDriverConfigurationAccess() {
   const count = calls.length;
   assert.equal(await context.loadFlowCfgPdmExtensionData('io/input/a00', {}), null);
   assert.equal(calls.length, count);
-  context.fetchWithBusyRetry = async () => ({ ok: false, json: async () => ({ ok: false }) });
-  assert.equal(await context.loadFlowCfgPdmExtensionData('io/output/d00', {}), null);
+  context.fetchConfigJson = async () => { throw new Error('offline'); };
+  await assert.rejects(context.loadFlowCfgPdmExtensionData('io/output/d00', {}), /offline/);
   console.log('PoolDevice configuration: RS485 access survives restart for all 24 slots.');
 }
 verifyDriverConfigurationAccess().catch(error => { console.error(error); process.exitCode = 1; });
@@ -110,10 +108,16 @@ Object.defineProperty(Element.prototype, 'validity', {get() {
 Object.assign(context, {Option:class {}, TextEncoder, flowCfgOutputOptions:[]});
 vm.runInContext(extract('buildPoolDriverEditor'), context);
 {
-  const {element, input} = context.buildPoolDriverEditor('{"kind":0,"outputs":[23]}', 'pdm/pd23');
+  const help = new Element('span');
+  const {element, input} = context.buildPoolDriverEditor('{"kind":0,"outputs":[23]}', 'pdm/pd23', help);
+  const caption = element.children[1].children[0].children[1];
+  assert.equal(caption.textContent, 'Commander l’équipement par relais');
+  assert.match(help.textContent, /directement/);
   const [toggle, mode] = element.children[1].children.map(label => label.children[0]);
   assert(toggle.checked);
   mode.value = '4'; mode.handlers.change();
+  assert.equal(caption.textContent, 'Utiliser le relais comme témoin de marche');
+  assert.match(help.textContent, /MQTT.*confirmation/);
   assert(input.dataset.validationError);
   const fields = Object.fromEntries(element.settings.children.filter(row => row.tag === 'label')
     .map(row => [row.children[0].dataset.mqtt, row.children[0]]));
@@ -132,6 +136,7 @@ vm.runInContext(extract('buildPoolDriverEditor'), context);
   assert(saved.mirror && saved.kind === 4 && saved.mqtt.timeout_s === 120);
   toggle.checked = false; toggle.handlers.change();
   assert(!JSON.parse(input.value).mirror);
+  assert.match(help.textContent, /Cochez la case/);
   assert.deepEqual(JSON.parse(input.value).mqtt, saved.mqtt);
   assert.equal(element.dataset.physical, 'false');
   mode.value = '0'; mode.handlers.change();

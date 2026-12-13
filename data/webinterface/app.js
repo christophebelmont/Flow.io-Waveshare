@@ -2501,6 +2501,7 @@
     let flowCfgLoadId = 0;
     let flowCfgPoolDeviceOptions = null;
     let flowCfgPoolDeviceOptionsTs = 0;
+    let flowCfgPoolDeviceOptionsPromise = null;
     const flowCfgPoolDeviceOptionsTtlMs = 20000;
     let flowCfgChildrenCache = {};
     let flowCfgPath = [];
@@ -13646,12 +13647,17 @@
       if (typeof cached !== 'undefined') {
         return (typeof cached === 'string' && cached.length > 0) ? (ref + ' [' + cached + ']') : ref;
       }
-      fetchCfgTreeNodeTextName(cleanPath).catch(() => {});
+      // A single compact snapshot supplies every output name, including
+      // unbound slots. Never enqueue 24 complete module reads on expansion.
+      if (info.ref.startsWith('d')) ensureFlowCfgPoolDeviceOptions().catch(() => {});
+      else fetchCfgTreeNodeTextName(cleanPath).catch(() => {});
       return ref;
     }
 
     function clearCfgTreeNodeTextNameCache() {
       cfgTreeNameGeneration += 1;
+      flowCfgPoolDeviceOptionsTs = 0;
+      flowCfgPoolDeviceOptionsPromise = null;
       cfgTreeNodeTextNames = {};
       cfgTreeNodeTextNamePending = new Set();
     }
@@ -13700,6 +13706,26 @@
       return flowCfgChildrenCache[cfgCacheKey(cleanPath)] || null;
     }
 
+    // Bound the entire read, including the body, even if the ESP stops
+    // responding after the HTTP headers. All editor reads share two slots.
+    async function fetchConfigJson(url, message, timeoutMs = 6000) {
+      const controller = new AbortController();
+      let timer;
+      const deadline = new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          reject(new Error(message + ' (timeout)'));
+          controller.abort();
+        }, timeoutMs);
+      });
+      try {
+        return await Promise.race([
+          fetchOkJson(url, {cache:'no-store', signal:controller.signal}, message), deadline
+        ]);
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
     async function chargerCfgChildren(prefix, forceReload) {
       const p = nettoyerNomFlowCfg(prefix);
       const cache = flowCfgChildrenCache;
@@ -13727,9 +13753,8 @@
       const url = storePrefix && storePrefix.length > 0
         ? (baseUrl + '?prefix=' + encodeURIComponent(storePrefix))
         : baseUrl;
-      const res = await fetchWithBusyRetry(url, { cache: 'no-store' });
-      const data = await res.json().catch(() => null);
-      if (!res.ok || !data || data.ok !== true || !Array.isArray(data.children)) {
+      const data = await fetchConfigJson(url, 'liste enfants indisponible');
+      if (!Array.isArray(data.children)) {
         throw new Error(extractApiErrorMessage(data, 'liste enfants indisponible'));
       }
 
@@ -14002,12 +14027,14 @@
     }
 
     async function selectFlowCfgPath(pathValue, forceReload) {
+      const selection = ++flowCfgLoadId;
       const preservedTreeScrollTop = flowCfgTree ? flowCfgTree.scrollTop : 0;
       beginFlowCfgLoading('Chargement de la configuration...', { tree: false, detail: true });
       const cleanPath = nettoyerNomFlowCfg(pathValue);
       try {
         const storePath = cfgStorePathFromDisplayPath(cleanPath);
         const node = await ensureCfgPathLoaded(cleanPath, !!forceReload);
+        if (selection !== flowCfgLoadId) return;
         flowCfgPath = cleanPath ? cleanPath.split('/') : [];
         flowCfgRootExpanded = true;
         cfgExpandAncestors(cleanPath);
@@ -14038,6 +14065,7 @@
           resetPrimaryCfgEditor('Aucune variable configurable dans cette branche.');
         }
       } catch (err) {
+        if (selection !== flowCfgLoadId) return;
         renderFlowCfgCurrentPath(cleanPath, null);
         renderFlowCfgTree();
         restoreFlowCfgTreeScroll(preservedTreeScrollTop);
@@ -14163,11 +14191,8 @@
 
       flowCfgDocI18nPromise = (async () => {
         try {
-          const payload = await fetchOkJson(
-            cfgDocLocaleAssetUrl(cleanLocale),
-            { cache: 'no-store' },
-            'traductions cfgdoc indisponibles'
-          );
+          const payload = await fetchConfigJson(cfgDocLocaleAssetUrl(cleanLocale),
+            'traductions cfgdoc indisponibles', 10000);
           const source = payload && payload.translations && typeof payload.translations === 'object'
             ? payload.translations
             : payload;
@@ -14266,11 +14291,8 @@
 
       flowCfgDocIndexPromise = (async () => {
         try {
-          const data = await fetchOkJson(
-            '/api/cfgdoc/index',
-            { cache: 'no-store' },
-            'index de documentation indisponible'
-          );
+          const data = await fetchConfigJson('/api/cfgdoc/index',
+            'index de documentation indisponible', 10000);
           const docs = (data && data.docs && typeof data.docs === 'object') ? data.docs : {};
           const meta = (data && data.meta && typeof data.meta === 'object')
             ? data.meta
@@ -14307,9 +14329,8 @@
             ? String(index.modules[cacheKey]).trim()
             : '';
           if (!relativePath) return null;
-          const payload = await fetchOkJson(
+          const payload = await fetchConfigJson(
             '/api/cfgdoc/module?name=' + encodeURIComponent(cacheKey),
-            { cache: 'no-store' },
             'documentation indisponible pour ' + cacheKey
           );
           const docs = (payload && payload.docs && typeof payload.docs === 'object') ? payload.docs : {};
@@ -14331,9 +14352,8 @@
     }
 
     async function ensureCfgDocsForModule(moduleName) {
-      await loadCfgDocI18nBundle(webUiLocale, false);
-      await getCfgDocForModule(moduleName);
-      await getCfgDocForModule(cfgDocWildcardModuleKey);
+      await Promise.all([loadCfgDocI18nBundle(webUiLocale, false),
+        getCfgDocForModule(moduleName), getCfgDocForModule(cfgDocWildcardModuleKey)]);
       const baseSources = [];
       if (flowCfgDocIndex) {
         const idxSource = normalizeDocSource({ docs: flowCfgDocIndex.docs || {}, meta: flowCfgDocIndex.meta || {} });
@@ -14454,11 +14474,6 @@
     function poolLogicDeviceIoOutputModule(slot) {
       const ref = poolLogicDeviceSlotRef(slot);
       return ref ? ('io/output/' + ref) : '';
-    }
-
-    function poolLogicDeviceIoOutputNameKey(slot) {
-      const ref = poolLogicDeviceSlotRef(slot);
-      return ref ? (ref + '_name') : '';
     }
 
     function isPoolLogicDeviceSlotField(moduleName, key, doc) {
@@ -16084,30 +16099,7 @@
     }
 
     async function loadPoolLogicDeviceSlotLabels(forceReload) {
-      const cache = poolLogicDeviceIoOutputNames;
-      const fetchOne = async (slot) => {
-        if (!forceReload && Object.prototype.hasOwnProperty.call(cache, slot)) return;
-        const moduleName = poolLogicDeviceIoOutputModule(slot);
-        const nameKey = poolLogicDeviceIoOutputNameKey(slot);
-        if (!moduleName || !nameKey) return;
-        try {
-          const url = '/api/flowcfg/module?name=' + encodeURIComponent(moduleName);
-          const { res, data: payload } = await fetchJsonResponse(url, { cache: 'no-store' });
-          if (!res.ok || !payload || payload.ok !== true || !payload.data || typeof payload.data !== 'object') {
-            cache[slot] = '';
-            return;
-          }
-          const raw = payload.data[nameKey];
-          cache[slot] = (typeof raw === 'string') ? raw.trim() : '';
-        } catch (err) {
-          cache[slot] = '';
-        }
-      };
-      const jobs = [];
-      for (let slot = 0; slot < 24; slot += 1) {
-        jobs.push(fetchOne(slot));
-      }
-      await Promise.all(jobs);
+      await ensureFlowCfgPoolDeviceOptions(forceReload);
     }
 
     function closeAnchoredPopover() {
@@ -16411,6 +16403,10 @@
       }
 
       updateDependencyMaskTrigger(trigger, entries, mask);
+      if (!allOptions.length) {
+        trigger.disabled = true;
+        trigger.textContent = tr('output.optionsMissing', 'Options équipement indisponibles. Actualisez pour réessayer.');
+      }
       trigger.addEventListener('click', (event) => {
         event.preventDefault();
         event.stopPropagation();
@@ -16901,7 +16897,7 @@
     }
 
     let flowCfgOutputOptions = [];
-    function buildPoolDriverEditor(value, moduleName) {
+    function buildPoolDriverEditor(value, moduleName, help) {
       const slot = dependencyMaskSlotFromModule(moduleName);
       const outputChoices = (analog) => flowCfgOutputOptions.filter(item => item.analog === analog)
         .map(item => [item.id, item.name || poolLogicDeviceSlotRef(item.id)]);
@@ -16923,7 +16919,7 @@
         return { element: root, input: stored };
       }
       const previousRelayOutput = config.kind === 0 ? config.outputs?.[0] : null;
-      const modeNames = [tr('output.none', 'Aucune'), tr('pool.driver.discrete','Vitesses par sorties'),
+      const modeNames = [tr('output.none', 'Aucun'), tr('pool.driver.discrete','Vitesses par sorties'),
         tr('pool.driver.analog','Sortie analogique'), 'RS485', tr('output.mqtt', 'MQTT extérieur')];
       const selectors = document.createElement('div');
       const relayLabel = document.createElement('label');
@@ -16931,9 +16927,11 @@
       const relay = document.createElement('input');
       relay.type = 'checkbox'; relay.checked = config.kind === 0 || config.mirror === true;
       relay.dataset.relay = 'true';
-      relayLabel.append(relay, 'ON/OFF');
+      const relayText = document.createElement('span');
+      relayLabel.append(relay, relayText);
+      if (help) help.setAttribute('aria-live', 'polite');
       const modeLabel = document.createElement('label');
-      modeLabel.textContent = tr('output.additional', 'Autre commande');
+      modeLabel.textContent = tr('output.additional', 'Autre mode de pilotage');
       const mode = document.createElement('select');
       mode.className = 'control-input'; mode.dataset.driverKind = 'true';
       modeNames.forEach((name, index) => mode.add(new Option(name, String(index))));
@@ -16947,17 +16945,31 @@
       root.settings = controls;
       const validateSelection = () => {
         let error = '';
-        if (!relay.checked && config.kind === 0) error = tr('output.required', 'Sélectionner au moins une commande.');
+        if (!relay.checked && config.kind === 0) error = tr('output.required', 'Cochez la commande par relais ou choisissez un autre mode de pilotage.');
         if (config.mirror && root.dataset.connected === 'false')
-          error = tr('output.needPort', 'Choisir un port physique pour le miroir ON/OFF.');
+          error = tr('output.needPort', 'Choisissez un port physique pour le relais témoin de marche.');
         if (config.mirror && root.dataset.pulse === 'true')
-          error = tr('output.noPulse', 'Désactiver les impulsions pour le miroir ON/OFF.');
+          error = tr('output.noPulse', 'Désactivez les impulsions pour utiliser le relais comme témoin de marche.');
         stored.dataset.validationError = error || root.modeError || '';
         mode.setCustomValidity(error);
         return !error;
       };
       root.validateSelection = validateSelection;
+      const describeControl = () => {
+        if (!relay.checked) return config.kind === 0 ? tr('output.required', 'Cochez la commande par relais ou choisissez un autre mode de pilotage.') : tr('output.otherOnly', 'Le mode sélectionné pilote l’équipement. Cochez la case pour que le relais indique aussi l’état de marche.');
+        switch (config.kind) {
+          case 1: return tr('output.discreteHelp', 'Chaque sortie correspond à une vitesse. Le relais s’active quand Flow.io active l’une de ces sorties.');
+          case 2: return tr('output.analogHelp', 'La sortie analogique règle la consigne. Le relais s’active lorsque Flow.io applique la commande de marche.');
+          case 3: return tr('output.serialHelp', 'Flow.io pilote l’équipement par RS485. Le relais s’active uniquement quand l’équipement confirme qu’il est en marche.');
+          case 4: return tr('output.mqttHelp', 'Flow.io pilote l’équipement par MQTT. Le relais s’active uniquement après confirmation de la marche et se désactive si le retour expire.');
+          default: return tr('output.directHelp', 'Le relais commande directement la marche et l’arrêt de l’équipement.');
+        }
+      };
       const syncLayout = () => {
+        relayText.textContent = config.kind === 0
+          ? tr('output.directRelay', 'Commander l’équipement par relais')
+          : tr('output.indicatorRelay', 'Utiliser le relais comme témoin de marche');
+        if (help) help.textContent = describeControl();
         root.dataset.physical = String(relay.checked);
         root.dataset.mode = String(config.kind);
         root.dataset.modeTitle = modeNames[config.kind];
@@ -16965,7 +16977,7 @@
         validateSelection();
       };
       const hint = document.createElement('small');
-      hint.textContent = tr('pool.driver.restart', 'Les changements de raccordement prennent effet au redémarrage.');
+      hint.textContent = tr('pool.driver.restart', 'Les modifications prennent effet au redémarrage de Flow.io.');
       root.appendChild(hint);
       const commit = () => {
         validateSelection();
@@ -17178,7 +17190,7 @@
           text('state_off', tr('output.mqttStateOff','Valeur de retour OFF'), 'OFF', 31);
           const help = document.createElement('small');
           help.style.gridColumn = '1 / -1';
-          help.textContent = tr('output.mqttFeedback', 'Un retour périodique est requis. À expiration, le miroir passe sur OFF et Flow.io demande l’arrêt.');
+          help.textContent = tr('output.mqttFeedback', 'L’équipement doit envoyer régulièrement son état. Si le délai expire, Flow.io demande son arrêt.');
           controls.appendChild(help);
           validate();
         }
@@ -17483,7 +17495,7 @@
         if (doc && doc.widget === 'action' && doc.action) {
           valueWrap.appendChild(buildConfigAction(doc));
         } else if (doc && doc.widget === 'pool-driver') {
-          const editor = buildPoolDriverEditor(value, moduleName);
+          const editor = buildPoolDriverEditor(value, moduleName, labelWrap.querySelector('.control-help'));
           inputEl = editor.input;
           inputEl.dataset.key = key; inputEl.dataset.kind = 'string'; inputEl.dataset.module = moduleName;
           storeConfigFieldInitialValue(inputEl, value);
@@ -17943,9 +17955,8 @@
 
     async function loadPoolSections(slot) {
       const read = async module => {
-        const res = await fetchWithBusyRetry('/api/flowcfg/module?name=' + encodeURIComponent(module), {cache:'no-store'});
-        const body = await res.json();
-        if (!res.ok || !body?.ok || !body.data || body.truncated) throw new Error(module);
+        const body = await fetchConfigJson('/api/flowcfg/module?name=' + encodeURIComponent(module), module);
+        if (!body.data || body.truncated) throw new Error(module);
         return body.data;
       };
       const devices = await read('poollogic/devices');
@@ -17956,10 +17967,39 @@
       })) {
         if (poolLogicDeviceSlotRef(devices[key]) !== poolLogicDeviceSlotRef(slot)) continue;
         const module = 'poollogic/' + branch;
-        await ensureCfgDocsForModule(module);
-        sections.push({module, data:await read(module), key});
+        const [data] = await Promise.all([read(module), ensureCfgDocsForModule(module)]);
+        sections.push({module, data, key});
       }
       return sections;
+    }
+
+    function insertPoolSections(container, poolSections) {
+      const group = configGroup('PoolLogic');
+      group.dataset.poolSections = '1';
+      for (const { module, data, key } of poolSections) {
+        renderConfigFields(group, module, data, {
+          append:true, controlsPrimaryPane:true,
+          sectionTitle:configDocFor('poollogic/devices', key, [])?.label || cfgPathLabel(module),
+          perFieldApply:flowCfgApplyPerFieldEnabled(flowCfgCurrentModule),
+          onApplyField:appliquerFlowCfgField
+        });
+        if (module === 'poollogic/robot') arrangeRobotDays(group);
+      }
+      container.insertBefore(group, container.querySelector('[data-output-specific]'));
+    }
+
+    async function loadOutputPoolSections(slot, loadId) {
+      try {
+        const [sections] = await Promise.all([loadPoolSections(slot), ensureCfgDocsForModule('poollogic/devices')]);
+        if (loadId !== flowCfgLoadId || !sections.length) return;
+        // Never rebuild the editor: its inputs may have changed during the read.
+        insertPoolSections(flowCfgFields, sections);
+        flowCfgPoolSections = sections;
+        updatePrimaryCfgApplyState();
+      } catch (error) {
+        if (loadId === flowCfgLoadId)
+          flowCfgStatus.textContent = tr('output.poolFailed','Paramètres PoolLogic indisponibles.');
+      }
     }
 
     function arrangeOutputFields(container, slot, poolSections = []) {
@@ -18003,21 +18043,9 @@
         driver.addEventListener('driver-layout', layout);
         layout();
       }
-      if (poolSections.length) {
-        const group = configGroup('PoolLogic');
-        group.dataset.poolSections = '1';
-        for (const { module, data, key } of poolSections) {
-          renderConfigFields(group, module, data, {
-            append:true, controlsPrimaryPane:true,
-            sectionTitle:configDocFor('poollogic/devices', key, [])?.label || cfgPathLabel(module),
-            perFieldApply:flowCfgApplyPerFieldEnabled(flowCfgCurrentModule),
-            onApplyField:appliquerFlowCfgField
-          });
-          if (module === 'poollogic/robot') arrangeRobotDays(group);
-        }
-        container.append(group);
-      }
-      section(tr('output.specific','Paramètres spécifiques'), ['flow_l_h','requested_rpm','tank_cap_ml','tank_init_ml']);
+      section(tr('output.specific','Paramètres spécifiques'),
+        ['flow_l_h','requested_rpm','tank_cap_ml','tank_init_ml']).dataset.outputSpecific = '1';
+      if (poolSections.length) insertPoolSections(container, poolSections);
       const mask = field('depends_on_mask');
       if (mask && driver?.dependencyControls) {
         const rules = document.createElement('div');
@@ -18084,26 +18112,33 @@
     }
 
     async function ensureFlowCfgPoolDeviceOptions(forceReload) {
-      const now = Date.now();
+      if (flowCfgPoolDeviceOptionsPromise) return flowCfgPoolDeviceOptionsPromise;
       if (!forceReload && flowCfgPoolDeviceOptions &&
-          (now - flowCfgPoolDeviceOptionsTs) < flowCfgPoolDeviceOptionsTtlMs) {
+          Date.now() - flowCfgPoolDeviceOptionsTs < flowCfgPoolDeviceOptionsTtlMs) {
         return flowCfgPoolDeviceOptions;
       }
-      try {
-        const res = await fetchWithBusyRetry('/api/runtime/pooldevice_options', { cache: 'no-store' });
-        const payload = await res.json().catch(() => null);
-        if (!res.ok || !payload || payload.ok !== true || !Array.isArray(payload.options)) {
-          if (!flowCfgPoolDeviceOptions) flowCfgPoolDeviceOptions = [];
-          return flowCfgPoolDeviceOptions;
-        }
-        flowCfgOutputOptions = Array.isArray(payload.outputs) ? payload.outputs : [];
+      const generation = cfgTreeNameGeneration;
+      flowCfgPoolDeviceOptionsPromise = fetchConfigJson(
+        '/api/runtime/pooldevice_options?config=1', 'options équipements indisponibles'
+      ).then(payload => {
+        if (generation !== cfgTreeNameGeneration) return flowCfgPoolDeviceOptions;
+        if (!Array.isArray(payload.options) || !Array.isArray(payload.outputs)) throw new Error('options');
+        flowCfgOutputOptions = payload.outputs;
         flowCfgPoolDeviceOptions = payload.options;
-        flowCfgPoolDeviceOptionsTs = now;
+        flowCfgPoolDeviceOptionsTs = Date.now();
+        for (const option of payload.options) {
+          const path = poolLogicDeviceIoOutputModule(option.value);
+          if (!path) continue;
+          const name = String(option.outputName ?? option.name ?? '').trim();
+          poolLogicDeviceIoOutputNames[option.value] = name;
+          cfgTreeNodeTextNames[path] = name;
+          updateCfgTreeVisibleNodeLabel(path);
+        }
         return flowCfgPoolDeviceOptions;
-      } catch (err) {
-        if (!flowCfgPoolDeviceOptions) flowCfgPoolDeviceOptions = [];
-        return flowCfgPoolDeviceOptions;
-      }
+      }).catch(() => null).finally(() => {
+        if (generation === cfgTreeNameGeneration) flowCfgPoolDeviceOptionsPromise = null;
+      });
+      return flowCfgPoolDeviceOptionsPromise;
     }
 
     async function loadFlowCfgPdmExtensionData(moduleName, dataObj) {
@@ -18111,22 +18146,9 @@
       // driver's physical outputs (RS485 has none; discrete drivers have several).
       const pdmModule = flowCfgPdmModuleForIoOutput(moduleName, dataObj);
       if (!pdmModule) return null;
-      try {
-        const res = await fetchWithBusyRetry(
-          '/api/flowcfg/module?name=' + encodeURIComponent(pdmModule),
-          { cache: 'no-store' }
-        );
-        const data = await res.json().catch(() => null);
-        if (!res.ok || !data || data.ok !== true || typeof data.data !== 'object') {
-          return null;
-        }
-        return {
-          module: pdmModule,
-          data: data.data
-        };
-      } catch (err) {
-        return null;
-      }
+      const data = await fetchConfigJson('/api/flowcfg/module?name=' + encodeURIComponent(pdmModule), pdmModule);
+      if (!data.data || typeof data.data !== 'object' || data.truncated) throw new Error(pdmModule);
+      return {module: pdmModule, data: data.data};
     }
 
     function buildPatchJsonFromFields(fieldsContainer, moduleName) {
@@ -18178,15 +18200,12 @@
           resetFlowCfgEditor('Aucune branche sélectionnée.');
           return;
         }
-        const res = await fetchWithBusyRetry(
-          '/api/flowcfg/module?name=' + encodeURIComponent(m),
-          { cache: 'no-store' }
-        );
-        const data = await res.json();
-        if (!res.ok || !data || data.ok !== true || typeof data.data !== 'object') {
-          throw new Error('lecture module impossible');
-        }
-        await ensureCfgDocsForModule(m);
+        const [data] = await Promise.all([
+          fetchConfigJson('/api/flowcfg/module?name=' + encodeURIComponent(m), 'lecture ' + m),
+          ensureCfgDocsForModule(m)
+        ]);
+        if (loadId !== flowCfgLoadId) return;
+        if (!data.data || typeof data.data !== 'object') throw new Error('lecture ' + m);
         if (/^network\/modbus-tcp\/(?:502|503|504)$/.test(m.toLowerCase())) {
           await ensureModbusDeviceOptions();
         }
@@ -18194,11 +18213,15 @@
           await loadTftSensorDataValueInfo(m);
         }
         const pdmModule = flowCfgPdmModuleForIoOutput(m, data.data);
-        if (pdmModule) {
-          await ensureCfgDocsForModule(pdmModule);
-        }
+        let extension = null;
+        let optionsMissing = false;
         if (pdmModule || dependencyMaskSlotFromModule(m) >= 0) {
-          await ensureFlowCfgPoolDeviceOptions();
+          const [device, options] = await Promise.all([
+            loadFlowCfgPdmExtensionData(m, data.data), ensureFlowCfgPoolDeviceOptions(),
+            pdmModule ? ensureCfgDocsForModule(pdmModule) : null
+          ]);
+          optionsMissing = !options;
+          extension = device;
         }
         if (isWaveshareProfile() && m === 'poollogic/devices') {
           await loadPoolLogicDeviceSlotLabels(true);
@@ -18206,22 +18229,17 @@
         if (m === 'hmi/nextion' || m === 'tft/s3') {
           await loadNextionMotionInputNames();
         }
-        const extension = await loadFlowCfgPdmExtensionData(m, data.data);
-        let sections = [];
-        let poolFailed = false;
-        if (pdmModule && isWaveshareProfile()) {
-          try {
-            await ensureCfgDocsForModule('poollogic/devices');
-            sections = await loadPoolSections(flowCfgIoOutputSlotIndex(m, data.data));
-          } catch (err) { poolFailed = true; }
-        }
         if (loadId !== flowCfgLoadId) return;
         flowCfgCurrentModule = m;
         flowCfgCurrentData = data.data;
         flowCfgCurrentPdmExtension = extension;
-        flowCfgPoolSections = sections;
+        flowCfgPoolSections = [];
         renderFlowCfgFieldsWithExtensions(flowCfgCurrentData);
-        flowCfgStatus.textContent = poolFailed ? tr('output.poolFailed','Paramètres PoolLogic indisponibles.') : data.truncated
+        if (pdmModule && isWaveshareProfile())
+          void loadOutputPoolSections(flowCfgIoOutputSlotIndex(m, data.data), loadId);
+        flowCfgStatus.textContent = optionsMissing
+          ? tr('output.optionsMissing', 'Options équipement indisponibles. Actualisez pour réessayer.')
+          : data.truncated
           ? tr('config.branchLoadedTruncated', 'Branche chargée (tronquée, capacité du buffer atteinte).')
           : tr('config.branchLoaded', 'Branche chargée.');
       } catch (err) {
