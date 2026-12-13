@@ -316,7 +316,10 @@ void MQTTModule::onMessage_(const char* topic,
                             size_t index,
                             size_t total, bool retained)
 {
-    if (!rxQ_) return;
+    if (!rxQ_) {
+        LOGW("MQTT_EXT_AUDIT RX queue unavailable");
+        return;
+    }
     if (!topic || !payload) {
         countRxDrop_();
         return;
@@ -333,7 +336,11 @@ void MQTTModule::onMessage_(const char* topic,
         return;
     }
 
-    if (memchr(payload, 0, len)) { countRxDrop_(); return; }
+    if (memchr(payload, 0, len)) {
+        LOGW("MQTT_EXT_AUDIT RX embedded NUL bytes=%u", unsigned(len));
+        countRxDrop_();
+        return;
+    }
     RxMsg msg{};
     msg.retained = retained;
     msg.receivedMs = millis();

@@ -17022,7 +17022,7 @@
         const next = Number(mode.value);
         config.kind = next;
         for (const field of ['outputs','steps','unit','minimum','maximum','startup','dead_ms','gain',
-                             'offset','off','flow_curve','verified_flow_grace_ms','serial','mqtt'])
+                             'offset','off','flow_curve','verified_flow_grace_ms','serial'])
           delete config[field];
         if (next === 0) {
           config.outputs = [previousRelayOutput ?? slot];
@@ -17036,7 +17036,7 @@
         }
         if (next === 2) config.outputs = [null];
         if (next === 3) config.serial = { model: 0 };
-        if (next === 4) config.mqtt = {command_topic:'', state_topic:'', on:'ON', off:'OFF',
+        if (next === 4 && !config.mqtt) config.mqtt = {command_topic:'', state_topic:'', on:'ON', off:'OFF',
           state_key:'', state_on:'ON', state_off:'OFF', timeout_s:60};
         applyRelay();
         render(); commit();

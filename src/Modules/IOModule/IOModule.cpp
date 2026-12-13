@@ -1480,7 +1480,7 @@ bool IOModule::tickSlowDs_(void* ctx, uint32_t)
         } else if (step == Step::Read) {
             float rawC = 0.0f;
             const auto failures = probe.driver->failures();
-            if (failures != previousFailures) {
+            if (probe.source == IO_SRC_DS18_WATER && failures != previousFailures) {
                 if (!failures) LOGI("DS18B20 %s recovered", sensor);
                 else if (failures == 1 || failures == 5)
                     LOGW("DS18B20 %s consecutive failures=%u", sensor, unsigned(failures));

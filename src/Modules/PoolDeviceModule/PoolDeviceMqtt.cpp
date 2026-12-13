@@ -41,9 +41,25 @@ void PoolDeviceModule::registerMqttEquipment_()
         if (auto* driver = slot.driver.mqtt()) driver->published();
         self.unlockState_();
     };
-    equipmentProducer_.onTransportTick = [](void* ctx, uint32_t) {
+    equipmentProducer_.onTransportTick = [](void* ctx, uint32_t now) {
         auto& self = *static_cast<PoolDeviceModule*>(ctx);
         if (self.mqttChanges_.load()) self.reloadMqtt_();
+        // Registration is idempotent and schedules a refresh of all absolute
+        // subscriptions. One refresh suffices even when several slots are lost.
+        if (now - self.lastMqttRecoveryCheckMs_ < 60000U ||
+            !self.mqttSvc_->isConnected(self.mqttSvc_->ctx) || !self.lockState_(0)) return;
+        self.lastMqttRecoveryCheckMs_ = now;
+        if (self.runtimeReady_) {
+            for (uint8_t i = 0; i < POOL_DEVICE_MAX; ++i) {
+                auto& slot = self.slots_[i];
+                if (!slot.mqttRegistered || !slot.driverReady || !slot.def.enabled ||
+                    !slot.feedback.communicationLost || !slot.driver.mqtt()) continue;
+                const bool ok = self.mqttSvc_->registerInboundHandler(self.mqttSvc_->ctx, &slot.mqttStateHandler);
+                LOGW("MQTT_EXT_AUDIT refresh slot=%u topic=%s ok=%u", i, slot.mqttStateTopic, ok);
+                break;
+            }
+        }
+        self.unlockState_();
     };
     equipmentProducer_.onMessageDeferred = [](void*, uint16_t id) {
         LOGW("MQTT_EXT_AUDIT deferred owner=%u", unsigned(id));

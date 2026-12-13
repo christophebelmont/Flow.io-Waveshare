@@ -11,6 +11,8 @@
 
 #include "Core/SpiRamJsonDocument.h"
 #include <string.h>
+#define LOG_MODULE_ID ((LogModuleId)LogModuleIdValue::MQTTModule)
+#include "Core/ModuleLog.h"
 
 void MQTTModule::processRx_(const RxMsg& msg)
 {
@@ -46,6 +48,8 @@ void MQTTModule::processRx_(const RxMsg& msg)
         return;
     }
 
+    LOGW("MQTT_EXT_AUDIT unmatched topic=%s bytes=%u handlers=%u", msg.topic,
+         unsigned(strlen(msg.payload)), handlerCount);
     publishRxError_(MqttTopics::SuffixAck, ErrorCode::UnknownTopic, "rx", false);
 }
 

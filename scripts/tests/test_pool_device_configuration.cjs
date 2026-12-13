@@ -140,6 +140,10 @@ vm.runInContext(extract('buildPoolDriverEditor'), context);
   assert.deepEqual(JSON.parse(input.value).mqtt, saved.mqtt);
   assert.equal(element.dataset.physical, 'false');
   mode.value = '0'; mode.handlers.change();
-  assert.deepEqual(JSON.parse(input.value), {kind:0, outputs:[23]});
+  assert.deepEqual(JSON.parse(input.value), {kind:0, outputs:[23], mqtt:saved.mqtt});
+  const reopened = context.buildPoolDriverEditor(input.value, 'pdm/pd23', help);
+  const selector = reopened.element.children[1].children[1].children[0];
+  selector.value = '4'; selector.handlers.change();
+  assert.deepEqual(JSON.parse(reopened.input.value).mqtt, saved.mqtt);
   console.log('MQTT: topics, JSON, timeout, implicit mirror and relay restoration OK.');
 }

@@ -353,6 +353,7 @@ private:
     void registerMqttEquipment_();
     bool bindMqtt_(uint8_t slot, const PoolMqttConfig& cfg);
     void reloadMqtt_();
+    uint32_t lastMqttRecoveryCheckMs_ = 0; // MQTT task only
     uint32_t pendingMqtt_ = 0;
     std::atomic<uint32_t> mqttChanges_{0};
     const MqttService* mqttSvc_ = nullptr;
