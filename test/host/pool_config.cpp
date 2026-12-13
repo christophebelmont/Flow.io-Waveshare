@@ -9,7 +9,122 @@ uint32_t testNowMs = 0;
 #include "Modules/PoolDeviceModule/Drivers/PoolDriverConfig.h"
 #include "Modules/PoolDeviceModule/Drivers/PoolSerialHa.h"
 #include "Modules/PoolDeviceModule/Drivers/PoolTelemetryJson.h"
+#include "Modules/PoolDeviceModule/Drivers/PoolDeviceDriver.h"
+#include "Core/Services/PoolDeviceSafety.h"
+static void testMqttControl() {
+    PoolDriverConfig c; char error[100];
+    assert(parsePoolDriverConfig(R"({"kind":0,"outputs":[0],"dependencies":[[23,0,true]]})", c, error, sizeof(error)));
+    assert(c.dependencyConfirmed == (1U << 23));
+    assert(!parsePoolDriverConfig(R"({"kind":4,"mqtt":{"command_topic":"cmd/#","state_topic":"state"}})",c,error,sizeof(error)));
+    assert(!parsePoolDriverConfig(R"({"kind":4,"mqtt":{"command_topic":"cmd","state_topic":"cmd"}})",c,error,sizeof(error)));
+    assert(!parsePoolDriverConfig(R"({"kind":4,"mqtt":{"command_topic":"cmd","state_topic":"state","timeout_s":0}})",c,error,sizeof(error)));
+    assert(parsePoolDriverConfig(R"({"kind":4,"mirror":true,"mqtt":{"command_topic":"pump/set","state_topic":"pump/status","on":"{\"run\":true}","off":"{\"run\":false}","state_key":"run","state_on":"true","state_off":"false","timeout_s":10}})",c,error,sizeof(error)));
+    char encoded[POOL_DRIVER_CONFIG_BYTES];
+    assert(serializePoolDriverConfig(c,encoded,sizeof(encoded)));
+    assert(parsePoolDriverConfig(encoded,c,error,sizeof(error)) && c.mirror && c.mqtt.timeoutSec==10);
+    bool running=false;
+    assert(parsePoolMqttState(c.mqtt,R"({"run":true})",running) && running);
+    assert(parsePoolMqttState(c.mqtt,R"({"run":false})",running) && !running);
+    assert(!parsePoolMqttState(c.mqtt,R"({"other":true})",running));
+    assert(!parsePoolMqttState(c.mqtt,"not JSON",running));
+    PoolMqttConfig raw;
+    assert(parsePoolMqttState(raw,"ON",running) && running);
+    assert(parsePoolMqttState(raw,"OFF",running) && !running);
+    assert(!parsePoolMqttState(raw,"ONx",running));
+    bool connected=true;
+    MqttService broker{};
+    broker.ctx=&connected;
+    broker.isConnected=[](void* ctx) { return *static_cast<bool*>(ctx); };
+    broker.enqueue=[](void*,uint8_t producer,uint16_t id,uint8_t,uint8_t) {
+        assert(producer==MqttDeviceDriver::ProducerId && id==24);
+        return true;
+    };
+    MqttDeviceDriver device;
+    device.attach(&broker);
+    assert(device.begin(c,nullptr,nullptr,24));
+    auto mirrored=[&] { return poolEquipmentMirrorOn(PoolControlKind::Mqtt,device.readState(),false,true); };
+    char topic[80],payload[128];
+    MqttBuildContext out{topic,sizeof(topic),payload,sizeof(payload)};
+    device.applyTarget({true,100},1);
+    device.tick(100,true);
+    assert(device.build(out,101)==MqttBuildResult::Ready && !out.retain && !out.qos);
+    assert(!strcmp(topic,"pump/set") && !strcmp(payload,R"({"run":true})"));
+    device.observe(true,103,104);
+    assert(!mirrored()); // Built but not published.
+    assert(device.build(out,105)==MqttBuildResult::Ready);
+    device.published();
+    device.observe(true,99,110);
+    assert(!mirrored());
+    device.observe(true,111,112);
+    assert(mirrored());
+    device.tick(10111,true);
+    assert(!mirrored() && device.readState().communicationLost);
+    assert(device.build(out,10112)==MqttBuildResult::NoLongerNeeded);
+    device.observe(true,10113,10114);
+    assert(!mirrored());
+    device.applyTarget({false,100},2);
+    device.tick(10115,true);
+    assert(device.build(out,10116)==MqttBuildResult::Ready && !strcmp(payload,R"({"run":false})"));
+    device.published();
+    device.observe(false,10117,10118);
+    assert(!mirrored() && !device.readState().communicationLost);
+    device.applyTarget({true,100},3);
+    device.tick(10119,true);
+    assert(device.build(out,10120)==MqttBuildResult::Ready);
+    device.published();
+    device.observe(true,10121,10122);
+    assert(mirrored());
+    // A Zigbee2MQTT relay can send hundreds of bytes of unrelated data.
+    PoolDriverConfig light;
+    assert(parsePoolDriverConfig(R"({"kind":4,"mqtt":{"command_topic":"lights/set","state_topic":"lights","state_key":"state","on":"{\"state\":\"ON\"}","off":"{\"state\":\"OFF\"}"}})", light, error, sizeof(error)));
+    assert(!light.mirror);
+    const auto report = std::string(R"({"device":{"name":")") + std::string(510, 'x') +
+                        R"("},"state":"OFF","voltage":221})";
+    assert(report.size() > 384 && report.size() < 1024);
+    assert(parsePoolMqttState(light.mqtt, report.c_str(), running) && !running);
+    MqttDeviceDriver lamp;
+    lamp.attach(&broker);
+    assert(lamp.begin(light, nullptr, nullptr, 24));
+    lamp.applyTarget({false,100},1);
+    lamp.tick(1,false);
+    lamp.tick(100,true);
+    assert(lamp.build(out,101)==MqttBuildResult::Ready && !strcmp(payload,R"({"state":"OFF"})"));
+    lamp.published();
+    lamp.observe(running,102,103);
+    lamp.tick(5200,true);
+    assert(!lamp.readState().communicationLost && lamp.build(out,5201)==MqttBuildResult::NoLongerNeeded);
+    lamp.applyTarget({true,100},2);
+    lamp.tick(5300,true);
+    assert(lamp.build(out,5301)==MqttBuildResult::Ready && !strcmp(payload,R"({"state":"ON"})"));
+    lamp.published();
+    lamp.observe(true,5302,5303);
+    assert(lamp.readState().appliedValid);
+    strcpy(light.mqtt.off,"stop");
+    lamp.updateSettings(light.mqtt);
+    lamp.tick(5400,true);
+    assert(lamp.build(out,5401)==MqttBuildResult::NoLongerNeeded);
+    lamp.applyTarget({false,100},3);
+    lamp.tick(5500,true);
+    assert(lamp.build(out,5501)==MqttBuildResult::Ready && !strcmp(payload,"stop"));
+    MqttDeviceDriver rebound;
+    rebound.attach(&broker);
+    assert(rebound.begin(light, nullptr, nullptr, 24));
+    rebound.waitForFirstRequest();
+    rebound.applyTarget({false,100},1);
+    rebound.tick(6000,true);
+    assert(rebound.build(out,6001)==MqttBuildResult::NoLongerNeeded);
+    rebound.observe(false,6002,6003);
+    assert(rebound.readState().observedValid && !rebound.readState().appliedValid);
+    rebound.applyTarget({true,100},2);
+    rebound.tick(6004,true);
+    assert(rebound.build(out,6005)==MqttBuildResult::Ready);
+    connected=false;
+    device.tick(10123,true);
+    assert(!mirrored() && device.readState().communicationLost);
+}
+
 int main() {
+    testMqttControl();
     PoolDriverConfig c; char error[100];
     assert(parsePoolDriverConfig("{\"kind\":0,\"outputs\":[0]}",c,error,sizeof(error)));
     assert(parsePoolDriverConfig("{\"kind\":1,\"outputs\":[8,9,10],\"steps\":[30,60,100],\"startup\":60}",c,error,sizeof(error)));
@@ -92,7 +207,7 @@ int main() {
     assert(parsePoolDriverConfig(encoded, decoded, error, sizeof(error)));
     assert(decoded.mirror && decoded.dependencyMinimum == 900 && decoded.requireConfirmedDependency);
     assert(decoded.dependencyOverrides == 0x8004 && decoded.dependencyConfirmed == 4 && decoded.dependencyLevels[15] == 1500);
-    assert(!parsePoolDriverConfig(R"({"kind":0,"outputs":[0],"dependencies":[[16,0,true]]})", c, error, sizeof(error)));
+    assert(!parsePoolDriverConfig(R"({"kind":0,"outputs":[0],"dependencies":[[24,0,true]]})", c, error, sizeof(error)));
     assert(!parsePoolDriverConfig(R"({"kind":0,"outputs":[0],"dependencies":[[0,0,true],[0,2,false]]})", c, error, sizeof(error)));
     for (uint8_t model : {1,2}) {
         const std::string json = "{\"kind\":3,\"serial\":{\"model\":" + std::to_string(model) + "}}";

@@ -83,7 +83,7 @@ public:
   const char* id=nullptr;
   struct { bool enabled=true; char label[24]="Equipment"; } def;
   PoolDriverConfig driverConfig{};
-  bool driverReady=true, desiredOn=false, actualOn=false, dependencies=true, maxUptime=false;
+  bool mqttRegistered=false, driverReady=true, desiredOn=false, actualOn=false, dependencies=true, maxUptime=false;
   PoolDeviceFeedback feedback{};
   PoolDeviceTarget desired, effective;
   float requestedRpm=0;

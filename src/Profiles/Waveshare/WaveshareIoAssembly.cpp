@@ -496,6 +496,18 @@ void configureIoModule(const AppContext& ctx, ModuleInstances& modules)
         def.pulseMs = 0;
         requireSetup(modules.ioModule.defineDigitalOutput(def), "define comp digital output");
     }
+
+    // Additional logical outputs have no default hardware assignment.
+    for (uint8_t slot = 8U + kMcpOutputCount; slot < Limits::Io::MaxDigitalOutputs; ++slot) {
+        IODigitalOutputDefinition def{};
+        snprintf(def.id, sizeof(def.id), "D%02u", unsigned(slot));
+        def.ioId = IO_ID_DO_BASE + slot;
+        def.binding = {IO_PORT_INVALID, IO_PORT_INVALID};
+        def.activeHigh = true;
+        def.initialOn = false;
+        def.pulseMs = 0;
+        requireSetup(modules.ioModule.defineDigitalOutput(def), "define unbound digital output");
+    }
 }
 
 void registerIoHomeAssistant(AppContext& ctx, ModuleInstances& modules)

@@ -10,26 +10,41 @@ RUNTIME_BASE = 32768
 def load_catalog():
     entries = json.loads((ROOT / 'src/Core/Values/catalog.json').read_text(encoding='utf-8'))['values']
     equipment = json.loads((ROOT / 'src/Core/Values/equipment_metrics.json').read_text(encoding='utf-8'))
+    legacy = equipment['legacy_slots']
+    # Preserve all original banks; append the extra equipment before its tank/uptime values.
+    equipment_end = equipment['base'] + equipment['slots'] * equipment['stride']
     for slot in range(equipment['slots']):
         for metric in equipment['metrics']:
             metric_offset = metric['id']
             # Persisted identities use immutable banks of 32, 8 and 6 per slot.
-            if metric_offset >= 40:
-                identity = equipment['base'] + equipment['slots'] * 40 + slot * 6 + metric_offset - 40
+            if slot >= legacy:
+                identity = equipment['base'] + slot * equipment['stride'] + metric_offset
+            elif metric_offset >= 40:
+                identity = equipment['base'] + legacy * 40 + slot * 6 + metric_offset - 40
             elif metric_offset < equipment['legacy_stride']:
                 identity = equipment['base'] + slot * equipment['legacy_stride'] + metric_offset
             else:
-                identity = (equipment['base'] + equipment['slots'] * equipment['legacy_stride'] +
+                identity = (equipment['base'] + legacy * equipment['legacy_stride'] +
                             slot * 8 +
                             metric_offset - equipment['legacy_stride'])
             entries.append(dict(id=identity, reference=f"d{slot:02}" if metric["key"] == "output_state" else f"pd{slot:02}.{metric['key']}",
                 label=metric['label'], group=f"Équipement {slot + 1}", unit=metric['unit'],
                 kind='equipmentbinary' if metric['type']=='bool' else 'equipment', slot=slot,
                 ha_default=False, ha_suffix=f"data_{identity}", topic=f"rt/value/{identity}"))
+    extra = equipment['slots'] - legacy
+    for offset in range(extra):
+        slot = legacy + offset
+        for identity, key, label, unit, kind, group in (
+                (equipment_end + 2 * offset, 'tank.remaining_l', 'Volume restant', 'L', 'tank', 'Bidons'),
+                (equipment_end + 2 * offset + 1, 'tank.fill_percent', 'Remplissage estimé', '%', 'tank', 'Bidons'),
+                (equipment_end + 2 * extra + offset, 'uptime_day_s', 'Temps de marche du jour', 's', 'uptime', 'Équipements')):
+            entries.append(dict(id=identity, reference=f'pd{slot}.{key}', label=f'PD{slot} · {label}',
+                group=group, unit=unit, kind=kind, slot=slot, ha_default=False,
+                ha_suffix=f'data_{identity}', topic=f'rt/value/{identity}'))
     for key in ('id', 'reference', 'ha_suffix'):
         if len({v[key] for v in entries}) != len(entries):
             raise ValueError('Duplicate data descriptor ' + key)
-    limit = equipment['base'] + equipment['slots'] * equipment['stride']
+    limit = equipment_end + 3 * extra
     if len({m['id'] for m in equipment['metrics']}) != len(equipment['metrics']) or any(not 0 <= m['id'] < equipment['stride'] for m in equipment['metrics']):
         raise ValueError('Invalid equipment metric identities')
     if any(not 0 <= v['id'] < limit for v in entries):
@@ -44,7 +59,7 @@ def write_header():
         symbols.append(f"    {symbol} = {metric['id']},")
     symbols.append('};')
     for name, value in [('Base', equipment['base']), ('Stride', equipment['stride']),
-                        ('LegacyStride', equipment['legacy_stride']), ('Slots', equipment['slots'])]:
+                        ('LegacySlots', equipment['legacy_slots']), ('LegacyStride', equipment['legacy_stride']), ('Slots', equipment['slots'])]:
         symbols.append(f'inline constexpr uint16_t EquipmentValue{name} = {value};')
     write_text_if_changed(ROOT/'src/Core/Generated/EquipmentMetric_Generated.h', '\n'.join(symbols)+'\n')
     out = ['#pragma once', '// Generated from Core/Values/catalog.json; no runtime value storage.',

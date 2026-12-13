@@ -1394,7 +1394,7 @@ void PoolLogicModule::onEvent_(const Event& e)
             p->nvsKey) {
             if (strcmp(p->nvsKey, NvsKeys::PoolLogic::HeaterAutoMode) == 0 && heaterAutoMode_) {
                 // Entering heater auto starts from a safe stopped heater relay.
-                if (!writeDeviceDesired_(heaterDeviceSlot_, false)) {
+                if (readDeviceControlInfo_(heaterDeviceSlot_).enabled && !writeDeviceDesired_(heaterDeviceSlot_, false)) {
                     LOGW("PoolLogic failed to stop heater on heater_auto_mode enable (slot=%u)",
                          (unsigned)heaterDeviceSlot_);
                 }

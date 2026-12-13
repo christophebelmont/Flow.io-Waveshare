@@ -39,7 +39,7 @@ bool validatePoolTarget(const PoolDriverConfig& c, const PoolDeviceTarget& t)
     if (caps.kind == PoolControlKind::Rs485 && c.serial.modes.count) {
         if (c.serial.modes.count > POOL_MAX_RUN_MODES || t.mode >= c.serial.modes.count) return false;
     } else if (t.mode != 0) return false;
-    if (caps.kind == PoolControlKind::Relay) return t.setpoint == caps.startup;
+    if (poolBinaryControl(caps.kind)) return t.setpoint == caps.startup;
     if (t.setpoint < caps.minimum || t.setpoint > caps.maximum) return false;
     if (caps.kind == PoolControlKind::Discrete) {
         for (uint8_t i = 0; i < caps.stepCount; ++i) if (t.setpoint == caps.steps[i]) return true;
@@ -57,7 +57,7 @@ bool validatePoolDriverConfig(const PoolDriverConfig& c)
             (i && point.setpoint <= c.flowPoints[i-1].setpoint)) return false;
     }
     const auto& p = c.capabilities;
-    if (uint8_t(p.kind) > 3 || uint8_t(p.unit) > uint8_t(PoolSetpointUnit::Rpm) || !std::isfinite(p.minimum) ||
+    if (uint8_t(p.kind) > uint8_t(PoolControlKind::Mqtt) || uint8_t(p.unit) > uint8_t(PoolSetpointUnit::Rpm) || !std::isfinite(p.minimum) ||
         !std::isfinite(p.maximum) || p.minimum > p.maximum ||
         !std::isfinite(c.dependencyMinimum) || c.breakBeforeMakeMs > 60000 ||
         !validatePoolTarget(c, {true, p.startup})) return false;
@@ -65,6 +65,17 @@ bool validatePoolDriverConfig(const PoolDriverConfig& c)
         (p.minimum < 0 || p.maximum > 100)) return false;
     if (p.unit == PoolSetpointUnit::Rpm && (p.minimum < 0 || p.maximum > 65535)) return false;
     const uint8_t count = p.kind == PoolControlKind::Discrete ? p.stepCount : 1;
+    if (c.mirror && p.kind == PoolControlKind::Relay) return false;
+    if (p.kind == PoolControlKind::Mqtt) {
+        const auto& m = c.mqtt;
+        const auto topicValid = [](const char* topic) {
+            return topic[0] && topic[0] != '$' && !std::strpbrk(topic, "#+\r\n");
+        };
+        return !c.verifiedFlowGraceMs && topicValid(m.commandTopic) && topicValid(m.stateTopic) &&
+            std::strcmp(m.commandTopic, m.stateTopic) && m.on[0] && m.off[0] && std::strcmp(m.on, m.off) &&
+            m.stateOn[0] && m.stateOff[0] && std::strcmp(m.stateOn, m.stateOff) &&
+            m.timeoutSec >= 1 && m.timeoutSec <= 86400;
+    }
     if (p.kind != PoolControlKind::Rs485) {
         if (!count || count > POOL_MAX_SPEED_STEPS) return false;
         for (uint8_t i = 0; i < count; ++i) {
@@ -843,9 +854,128 @@ void SerialDeviceDriver::tick(uint32_t now, bool enabled)
         }
     }
 }
+bool MqttDeviceDriver::begin(const PoolDriverConfig& config, const IOServiceV2*, const ModbusMasterService*, uint8_t owner)
+{
+    if (!mqtt_ || !mqtt_->enqueue || !mqtt_->isConnected || !owner ||
+        config.capabilities.kind != PoolControlKind::Mqtt || !validatePoolDriverConfig(config)) return false;
+    config_ = config;
+    owner_ = owner;
+    return true;
+}
+
+void MqttDeviceDriver::tick(uint32_t now, bool enabled)
+{
+    enabled_ = enabled;
+    const bool connected = mqtt_->isConnected(mqtt_->ctx);
+    // A live binding change alone must not issue an unsolicited command.
+    if (passive_ && !target_.running && revision_ == 1 && connected && enabled) {
+        if (!pendingRevision_) {
+            pendingRevision_ = revision_;
+            pendingAt_ = now;
+        }
+        if (now - pendingAt_ < config_.mqtt.timeoutSec * 1000U) return;
+    }
+    passive_ = false;
+    const uint32_t timeout = config_.mqtt.timeoutSec * 1000U;
+    if (pendingRevision_ != revision_) {
+        pendingRevision_ = revision_;
+        pendingAt_ = now;
+        queued_ = false;
+        state_.appliedValid = state_.observedValid = state_.communicationFresh = false;
+    }
+    const bool expired = revision_ &&
+        now - (state_.observedValid ? state_.observedAtMs : pendingAt_) >= timeout;
+    if (!connected || expired || !enabled) {
+        if (!state_.communicationLost)
+            LOGW("MQTT communication lost slot=%u rev=%lu connected=%u expired=%u enabled=%u",
+                 owner_-1, (unsigned long)revision_, connected, expired, enabled);
+        state_.online = state_.observedValid = state_.appliedValid = state_.communicationFresh = false;
+        state_.communicationLost = true;
+        state_.quality = PoolFeedbackQuality::Stale;
+        state_.phase = enabled ? PoolCommandPhase::Expired : PoolCommandPhase::Frozen;
+        builtRevision_ = sentRevision_ = 0;
+        pendingAt_ = now;
+        queued_ = false;
+    }
+    // Never replay an ON after feedback loss. The normal safety loop must
+    // request OFF first, and a fresh observation is required for recovery.
+    if (!connected || !enabled || !revision_ || (target_.running && state_.communicationLost)) return;
+    if (sentRevision_ == revision_ && (state_.observedValid && state_.observed.running == target_.running)) return;
+    if (sentRevision_ == revision_ && (target_.running || now - lastQueue_ < 5000U)) return;
+    if (queued_ && now - lastQueue_ < 1000U) return;
+    lastQueue_ = now;
+    queued_ = mqtt_->enqueue(mqtt_->ctx, ProducerId, owner_, uint8_t(MqttPublishPriority::High), 0);
+}
+
+MqttBuildResult MqttDeviceDriver::build(MqttBuildContext& out, uint32_t now)
+{
+    if (!queued_ || !enabled_ || !revision_ || !mqtt_->isConnected(mqtt_->ctx) ||
+        (target_.running && state_.communicationLost)) return MqttBuildResult::NoLongerNeeded;
+    const auto& m = config_.mqtt;
+    const auto* payload = target_.running ? m.on : m.off;
+    const size_t topicLen = strlen(m.commandTopic), payloadLen = strlen(payload);
+    if (topicLen >= out.topicCapacity || payloadLen >= out.payloadCapacity) return MqttBuildResult::PermanentError;
+    memcpy(out.topic, m.commandTopic, topicLen + 1);
+    memcpy(out.payload, payload, payloadLen + 1);
+    out.topicLen = topicLen; out.payloadLen = payloadLen;
+    out.retain = false;
+    out.qos = 0; // No durable replay. The device's own feedback confirms execution.
+    builtRevision_ = revision_;
+    builtAt_ = now;
+    return MqttBuildResult::Ready;
+}
+
+void MqttDeviceDriver::published()
+{
+    // Building the payload is not proof of transmission. On failure the
+    // broker task can retry, always rebuilding from the current target.
+    if (!builtRevision_ || builtRevision_ != revision_) {
+        return;
+    }
+    queued_ = false;
+    sentRevision_ = builtRevision_;
+    sentAt_ = builtAt_;
+    state_.phase = PoolCommandPhase::Confirming;
+    state_.appliedValid = state_.observedValid = state_.communicationFresh = false;
+    state_.quality = PoolFeedbackQuality::Unknown;
+}
+
+void MqttDeviceDriver::observe(bool running, uint32_t receivedMs, uint32_t now)
+{
+    // A new route can report its initial state before any local publish.
+    // This is observation only. A running device still requires a safe stop.
+    if (passive_ && enabled_ && pendingRevision_ == revision_ &&
+        int32_t(receivedMs - pendingAt_) >= 0 && now - receivedMs < config_.mqtt.timeoutSec * 1000U &&
+        mqtt_->isConnected(mqtt_->ctx)) {
+        state_.observed = {running, config_.capabilities.startup};
+        state_.online = state_.observedValid = state_.hasObservation = state_.communicationFresh = true;
+        state_.observedAtMs = state_.changedAtMs = pendingAt_ = receivedMs;
+        state_.quality = PoolFeedbackQuality::Confirmed;
+        if (running) passive_ = false;
+        return;
+    }
+    if (!enabled_ || !sentRevision_ || sentRevision_ != revision_ ||
+        int32_t(receivedMs - sentAt_) < 0 || now - receivedMs >= config_.mqtt.timeoutSec * 1000U ||
+        !mqtt_->isConnected(mqtt_->ctx)) {
+        return;
+    }
+    state_.observed = {running, config_.capabilities.startup};
+    state_.online = state_.observedValid = state_.hasObservation = state_.communicationFresh = true;
+    if (running == target_.running) state_.communicationLost = false;
+    state_.observedAtMs = state_.changedAtMs = receivedMs;
+    state_.quality = PoolFeedbackQuality::Confirmed;
+    state_.appliedValid = running == target_.running;
+    state_.phase = state_.appliedValid ? PoolCommandPhase::Applied : PoolCommandPhase::Confirming;
+    if (state_.appliedValid) {
+        state_.applied = target_;
+        state_.appliedRevision = revision_;
+    }
+}
+
 IPoolDeviceDriver& PoolDeviceDriver::configure(PoolControlKind kind)
 {
     switch (kind) {
+        case PoolControlKind::Mqtt: driver_.emplace<MqttDeviceDriver>(); break;
         case PoolControlKind::Relay: driver_.emplace<DigitalRelayDriver>(); break;
         case PoolControlKind::Discrete: driver_.emplace<DiscreteSpeedDriver>(); break;
         case PoolControlKind::Analog: driver_.emplace<AnalogSetpointDriver>(); break;

@@ -80,7 +80,7 @@ void PoolDeviceModule::fillMetaLocked_(uint8_t slot, PoolDeviceSvcMeta* outMeta)
     outMeta->guidedTarget = s.desired;
     outMeta->runModes = s.driverConfig.serial.modes;
     outMeta->telemetryProfile = s.driverConfig.serial.telemetryProfile;
-    outMeta->outputCount = s.driverConfig.capabilities.kind == PoolControlKind::Rs485 ? 0 :
+    outMeta->outputCount = poolRemoteControl(s.driverConfig.capabilities.kind) ? 0 :
         (s.driverConfig.capabilities.kind == PoolControlKind::Discrete ? s.driverConfig.capabilities.stepCount : 1);
     for (uint8_t i = 0; i < outMeta->outputCount; ++i) outMeta->outputs[i] = s.driverConfig.outputs[i];
     outMeta->commandSlot = s.def.commandSlot;
@@ -265,7 +265,9 @@ PoolDeviceSvcStatus PoolDeviceModule::setTarget_(uint8_t slot, const PoolDeviceT
     if (!target) return POOLDEV_SVC_ERR_INVALID_ARG;
     if (manual && poolConfigurationSvc_ && poolConfigurationSvc_->manualControlAllowed &&
         !poolConfigurationSvc_->manualControlAllowed(poolConfigurationSvc_->ctx, slot))
+    {
         return POOLDEV_SVC_ERR_INTERLOCK;
+    }
     if (!lockState_()) {
         // A manual PAC command reaching this point already passed the HMI
         // parser. Diagnose a lock failure separately from an offline driver.
@@ -276,6 +278,11 @@ PoolDeviceSvcStatus PoolDeviceModule::setTarget_(uint8_t slot, const PoolDeviceT
     auto finish = [this](PoolDeviceSvcStatus status) { unlockState_(); return status; };
     if (slot >= POOL_DEVICE_MAX || !slots_[slot].used) return finish(POOLDEV_SVC_ERR_UNKNOWN_SLOT);
     auto& s = slots_[slot];
+    if (s.driverConfig.capabilities.kind == PoolControlKind::Mqtt && (manual || target->running != s.desiredOn)) {
+        if (target->running && s.feedback.communicationLost) return finish(POOLDEV_SVC_ERR_NOT_READY);
+    }
+    if (manual && !target->running && s.driverConfig.capabilities.kind == PoolControlKind::Mqtt)
+        if (auto* mqtt = s.driver.mqtt()) mqtt->requestStop();
     if (!runtimeReady_ || !s.driverReady) {
         if (manual) {
             LOGW("PoolDevice manual NotReady: slot=%u runtimeReady=%u driverReady=%u model=%u requestedOn=%u",
@@ -784,7 +791,7 @@ void PoolDeviceModule::tickDevices_(uint32_t nowMs, bool allowPersist)
         }
 
         const auto previous = s.feedback;
-        if (s.driverConfig.capabilities.kind == PoolControlKind::Rs485 && s.def.maxUptimeDaySec > 0 &&
+        if (poolRemoteControl(s.driverConfig.capabilities.kind) && s.def.maxUptimeDaySec > 0 &&
             !previous.observedValid && !maxUptimeReached_(s)) {
             s.unconfirmedMsDay += deltaMs;
             if (maxUptimeReached_(s) || nowMs - s.lastPersistMs >= RUNTIME_PERSIST_INTERVAL_MS)
@@ -857,10 +864,11 @@ void PoolDeviceModule::tickDevices_(uint32_t nowMs, bool allowPersist)
             adoptSerialFeedback_(i, nowMs);
             if (s.feedback.error && !s.feedback.communicationDegraded && s.blockReason == POOL_DEVICE_BLOCK_NONE) s.blockReason = POOL_DEVICE_BLOCK_IO_ERROR;
         }
-        if (serial && s.driverReady && s.driverConfig.mirror) {
-            const bool on = poolMirrorOn(s.feedback, s.rs485BootCommandConfirmed,
-                safe && writesEnabled_ && s.blockReason == POOL_DEVICE_BLOCK_NONE &&
-                !poolFlowProtectionActive(s.feedback.telemetry));
+        if (s.driverReady && s.driverConfig.mirror) {
+            const bool allowed = safe && writesEnabled_ && s.blockReason == POOL_DEVICE_BLOCK_NONE &&
+                !poolFlowProtectionActive(s.feedback.telemetry);
+            const bool on = poolEquipmentMirrorOn(s.driverConfig.capabilities.kind, s.feedback,
+                s.rs485BootCommandConfirmed, allowed);
             const IoId output = IO_ID_DO_BASE + i;
             uint8_t level = 0;
             const bool known = ioSvc_->readDigital &&
@@ -888,7 +896,7 @@ void PoolDeviceModule::tickDevices_(uint32_t nowMs, bool allowPersist)
             s.runningMsTotal += deltaMs;
 
             // Convert L/h to ml/ms for injected volume accumulation.
-            const float flowLph = s.driverConfig.capabilities.kind == PoolControlKind::Relay
+            const float flowLph = poolBinaryControl(s.driverConfig.capabilities.kind)
                 ? s.def.flowLPerHour : poolCalibratedFlow(s.driverConfig, previous.observed.setpoint);
             const float flowPerMs = isfinite(flowLph) ? flowLph / 3600.0f : 0.0f;
             const float injectedDelta = flowPerMs * (float)deltaMs;
@@ -1004,18 +1012,18 @@ bool PoolDeviceModule::dependenciesSatisfied_(uint8_t slotIdx, bool continuing) 
         return !heater || poolLocalFlowPermitsHeat(s.driverConfig, s.feedback, continuingHeat, now);
     const uint32_t validMask = (1UL << POOL_DEVICE_MAX) - 1UL;
     if (s.def.dependsOnMask & ~validMask) return false;
-    uint16_t reachable = s.def.dependsOnMask;
+    uint32_t reachable = s.def.dependsOnMask;
     for (uint8_t pass = 0; pass < POOL_DEVICE_MAX; ++pass) {
-        if (reachable & (uint16_t(1U) << slotIdx)) return false;
-        uint16_t expanded = reachable;
+        if (reachable & (uint32_t(1U) << slotIdx)) return false;
+        uint32_t expanded = reachable;
         for (uint8_t i = 0; i < POOL_DEVICE_MAX; ++i)
-            if (reachable & (uint16_t(1U) << i)) expanded |= slots_[i].def.dependsOnMask;
+            if (reachable & (uint32_t(1U) << i)) expanded |= slots_[i].def.dependsOnMask;
         if (expanded == reachable) break;
         reachable = expanded;
     }
 
     for (uint8_t i = 0; i < POOL_DEVICE_MAX; ++i) {
-        if ((s.def.dependsOnMask & (uint16_t)(1u << i)) == 0) continue;
+        if ((s.def.dependsOnMask & (1u << i)) == 0) continue;
         if (i == slotIdx) continue;
         const PoolDeviceSlot& dep = slots_[i];
         if (!dep.used || !dep.def.enabled || !dep.driverReady ||
@@ -1047,7 +1055,7 @@ void PoolDeviceModule::logStartInterlock_(uint8_t slotIdx, uint8_t reason) const
     if (reason != POOL_DEVICE_BLOCK_INTERLOCK) return;
 
     for (uint8_t i = 0; i < POOL_DEVICE_MAX; ++i) {
-        if ((s.def.dependsOnMask & (uint16_t)(1u << i)) == 0) continue;
+        if ((s.def.dependsOnMask & (1u << i)) == 0) continue;
         if (i == slotIdx) continue;
         const PoolDeviceSlot& dep = slots_[i];
         LOGW("PoolDev dep sl=%u used=%u id=%s en=%u a=%u d=%u blk=%u(%s)",

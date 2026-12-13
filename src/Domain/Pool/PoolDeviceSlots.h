@@ -21,6 +21,14 @@ inline constexpr PoolDeviceSlotDescriptor kSlots[] = {
     {"pd13", "pdm/pd13", "act13_en", "act13_dp", "act13_flh", "act13_tc", "act13_ti", "act13_mu", "act13_rt"},
     {"pd14", "pdm/pd14", "act14_en", "act14_dp", "act14_flh", "act14_tc", "act14_ti", "act14_mu", "act14_rt"},
     {"pd15", "pdm/pd15", "act15_en", "act15_dp", "act15_flh", "act15_tc", "act15_ti", "act15_mu", "act15_rt"},
+    {"pd16", "pdm/pd16", "act16_en", "act16_dp", "act16_flh", "act16_tc", "act16_ti", "act16_mu", "act16_rt"},
+    {"pd17", "pdm/pd17", "act17_en", "act17_dp", "act17_flh", "act17_tc", "act17_ti", "act17_mu", "act17_rt"},
+    {"pd18", "pdm/pd18", "act18_en", "act18_dp", "act18_flh", "act18_tc", "act18_ti", "act18_mu", "act18_rt"},
+    {"pd19", "pdm/pd19", "act19_en", "act19_dp", "act19_flh", "act19_tc", "act19_ti", "act19_mu", "act19_rt"},
+    {"pd20", "pdm/pd20", "act20_en", "act20_dp", "act20_flh", "act20_tc", "act20_ti", "act20_mu", "act20_rt"},
+    {"pd21", "pdm/pd21", "act21_en", "act21_dp", "act21_flh", "act21_tc", "act21_ti", "act21_mu", "act21_rt"},
+    {"pd22", "pdm/pd22", "act22_en", "act22_dp", "act22_flh", "act22_tc", "act22_ti", "act22_mu", "act22_rt"},
+    {"pd23", "pdm/pd23", "act23_en", "act23_dp", "act23_flh", "act23_tc", "act23_ti", "act23_mu", "act23_rt"},
 };
 
 static_assert((sizeof(kSlots) / sizeof(kSlots[0])) >= POOL_DEVICE_MAX,

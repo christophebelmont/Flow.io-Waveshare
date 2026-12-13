@@ -17,7 +17,7 @@ Import = type("Import", (), {})
 # Keep these aligned with kWaveshareESP32S3IoCapacity in WaveshareBoard.h.
 WAVESHARE_ANALOG_LAST_SLOT = 23
 WAVESHARE_DIGITAL_INPUT_LAST_SLOT = 15
-WAVESHARE_DIGITAL_OUTPUT_LAST_SLOT = 15
+WAVESHARE_DIGITAL_OUTPUT_LAST_SLOT = 23
 
 # End-inclusive derived-value slot index. Keep aligned with ValueIds::DerivedCapacity.
 VALUE_DERIVED_LAST_SLOT = 4
@@ -140,6 +140,20 @@ def _load_text_translations(src_root: Path, locale: str = "fr") -> Tuple[Dict[st
             if key:
                 out[key] = raw_val
     return out, loaded_files
+
+
+def _expand_output_slots(docs, modules, translations, last_slot):
+    """Reuse the last physical output's field schema, not its board-specific name."""
+    for mapping, prefixes in ((docs, ('io/output/d15/', 'pdm/pd15/')),
+                              (modules, ('io/output/d15', 'pdm/pd15')),
+                              (translations, ('cfgdocs.io.output.d15.', 'cfgdocs.pdm.pd15.', 'cfgdocs.io.source.pd15.'))):
+        templates = [(key, json.dumps(value, ensure_ascii=False))
+                     for key, value in mapping.items() if key.startswith(prefixes)]
+        for slot in range(16, last_slot + 1):
+            def expand(text):
+                return text.replace('d15', f'd{slot}').replace('D15', f'D{slot}').replace('COMP08', f'D{slot}')
+            for key, value in templates:
+                mapping.setdefault(expand(key), json.loads(expand(value)))
 
 
 def _expand_digital_input_slot_docs(docs: Dict[str, dict], last_slot: int) -> None:
@@ -310,7 +324,7 @@ def _prune_io_slot_meta(meta: dict, analog_last: int, digital_last: int, output_
                 elif display == "io/input/digital":
                     branch["children"] = [f"i{slot:02d}" for slot in range(digital_last + 1)]
                 elif display == "io/output":
-                    branch["children"] = [v for v in children if str(v)[1:].isdigit() and int(str(v)[1:]) <= output_last]
+                    branch["children"] = [f"d{slot:02d}" for slot in range(output_last + 1)]
             filtered_branches.append(branch)
         out["cfg_tree_virtual_branches"] = filtered_branches
 
@@ -629,7 +643,8 @@ def _apply_profile_specific_io_enum_sets(meta: dict, profile: str, tft_enabled: 
             if value is not None:
                 current_by_value[value] = entry
         relabeled: List[dict] = []
-        for value, entry in sorted(current_by_value.items()):
+        for value in range(WAVESHARE_DIGITAL_OUTPUT_LAST_SLOT + 1):
+            entry = current_by_value.get(value, {"value": value})
             relabeled.append(sanitize_enum_entry(entry, f"pd{value} -> d{value:02d} [{value}]"))
         enum_sets[slot_key] = relabeled
 
@@ -672,6 +687,7 @@ def main() -> None:
     if profile == "waveshare":
         # The Waveshare runtime reserves GPIO4 for factory reset and exposes
         # GPIO5..GPIO11 plus five logical Pool inputs.
+        _expand_output_slots(cfgdocs_docs, cfgmods_docs, i18n, WAVESHARE_DIGITAL_OUTPUT_LAST_SLOT)
         _expand_digital_input_slot_docs(cfgdocs_docs, WAVESHARE_DIGITAL_INPUT_LAST_SLOT)
         _expand_digital_input_slot_docs(cfgmods_docs, WAVESHARE_DIGITAL_INPUT_LAST_SLOT)
         _expand_digital_input_slot_translations(i18n, WAVESHARE_DIGITAL_INPUT_LAST_SLOT)

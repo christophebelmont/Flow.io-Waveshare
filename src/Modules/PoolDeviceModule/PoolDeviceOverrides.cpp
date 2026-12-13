@@ -15,6 +15,7 @@ bool PoolDeviceModule::overrideSupported_(uint8_t slot) const
     if (slot >= POOL_DEVICE_MAX || !slots_[slot].used) return false;
     const auto& config = slots_[slot].driverConfig;
     const auto kind = config.capabilities.kind;
+    if (kind == PoolControlKind::Mqtt) return slots_[slot].mqttRegistered;
     const bool serial = kind == PoolControlKind::Rs485;
     const uint8_t count = kind == PoolControlKind::Discrete ? config.capabilities.stepCount : 1;
     if (!serial && (!count || count > POOL_MAX_SPEED_STEPS)) return false;
@@ -31,7 +32,7 @@ bool PoolDeviceModule::overrideSupported_(uint8_t slot) const
                 binding.serial.address == config.serial.address) return false;
             continue;
         }
-        if (binding.capabilities.kind == PoolControlKind::Rs485) continue;
+        if (poolRemoteControl(binding.capabilities.kind)) continue;
         for (uint8_t output = 0; output < count; ++output)
             for (uint8_t j = 0; j < POOL_MAX_SPEED_STEPS; ++j)
                 if (binding.outputs[j] == config.outputs[output]) return false;
@@ -44,7 +45,7 @@ bool PoolDeviceModule::overrideDependenciesSatisfied_(uint8_t slot) const
     if (!dependenciesSatisfied_(slot)) return false;
     const auto required = slots_[slot].overridePolicy.requiredOnMask;
     for (uint8_t i = 0; i < POOL_DEVICE_MAX; ++i) {
-        if (!(required & (uint16_t(1) << i))) continue;
+        if (!(required & (uint32_t(1) << i))) continue;
         const auto& parent = slots_[i];
         if (!parent.used || !parent.def.enabled || !parent.driverReady || !parent.actualOn ||
             parent.feedback.error || parent.feedback.quality == PoolFeedbackQuality::Stale || maxUptimeReached_(parent)) return false;
@@ -73,7 +74,13 @@ uint32_t PoolDeviceModule::overrideBinding_(uint8_t slot) const
     auto mixFloat = [&](float value) { uint32_t bits = 0; memcpy(&bits, &value, sizeof(bits)); mix(bits); };
     mix(uint8_t(caps.kind)); mix(uint8_t(caps.unit));
     mixFloat(caps.minimum); mixFloat(caps.maximum); mixFloat(caps.startup);
-    if (caps.kind == PoolControlKind::Rs485) {
+    if (caps.kind == PoolControlKind::Mqtt) {
+        for (const auto* text : {config.mqtt.commandTopic, config.mqtt.stateTopic, config.mqtt.on,
+                                 config.mqtt.off, config.mqtt.stateKey, config.mqtt.stateOn, config.mqtt.stateOff}) {
+            for (; *text; ++text) mix(uint8_t(*text));
+            mix(0);
+        }
+    } else if (caps.kind == PoolControlKind::Rs485) {
         const auto& serial = config.serial;
         mix(serial.line.busId); mix(serial.line.baud); mix(serial.line.parity); mix(serial.line.stopBits);
         mix(uint8_t(serial.model)); mix(uint8_t(serial.protocol)); mix(serial.address);
@@ -370,7 +377,7 @@ bool PoolDeviceModule::svcOverrideCommandImpl_(const CommandRequest& req, char* 
 bool PoolDeviceModule::buildOverrideSnapshot_(bool all, char* out, size_t len, uint32_t& maxTsOut) const
 {
     if (!lockState_()) return false;
-    SpiRamJsonDocument doc(all ? 12288 : 1536);
+    SpiRamJsonDocument doc(all ? POOL_DEVICE_MAX * 768U : 1536);
     const auto now = monotonicMs();
     auto writeDevice = [&](JsonObject object, uint8_t slot) {
         const auto& s = slots_[slot];

@@ -112,7 +112,7 @@ void PoolLogicModule::reconcileModes_(uint32_t nowMs)
             ready = (poolSvc_->releaseOverride(poolSvc_->ctx, slot, ActuatorOverrideReason::Configuration) == POOLDEV_SVC_OK) && ready;
         // Manual filtration inherits its current guided demand. All other
         // automatic requests are explicitly stopped before the new mode takes over.
-        if (slot != filtrationDeviceSlot_ && info.guidedOn) ready = writeDeviceDesired_(slot, false) && ready;
+        if (info.enabled && slot != filtrationDeviceSlot_ && info.guidedOn) ready = writeDeviceDesired_(slot, false) && ready;
     }
     resetTemporalPidState_(phPidState_, nowMs);
     resetTemporalPidState_(orpPidState_, nowMs);

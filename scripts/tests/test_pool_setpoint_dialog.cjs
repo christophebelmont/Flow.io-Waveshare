@@ -92,19 +92,19 @@ const server = http.createServer((req,res)=>{
     },editor);
     assert.equal(result.pending.kind,3);assert.equal(result.pending.serial.model,0);
     assert.equal(result.missingModel,true);
-    assert.deepEqual(result.pump,{kind:3,serial:{model:1}});
-    assert.deepEqual(result.pac,{kind:3,serial:{model:2}});
+    assert.deepEqual(result.pump,{kind:3,mirror:true,serial:{model:1}});
+    assert.deepEqual(result.pac,{kind:3,mirror:true,serial:{model:2}});
     assert.equal(result.restored,'2');assert.equal(result.legacyRequiresSelection,false);
-    assert.equal(result.labels.length,4); // command, mirror, grace period, model; no protocol/register controls
+    assert.equal(result.labels.length,4); // ON/OFF, command, grace period, model; no protocol/register controls
     const controls = await page.evaluate(() => {
       const results = [];
       flowCfgOutputOptions = [{id:1,name:'Cascade',analog:false},{id:256,name:'DAC',analog:true,min:0,max:10}];
-      for (let slot = 0; slot < 16; ++slot) {
+      for (let slot = 0; slot < 24; ++slot) {
         const container = document.createElement('div');
         const id = 'd'+String(slot).padStart(2,'0');
         const keys = [id+'_name','enabled','depends_on_mask','max_uptime_day_s','retain_on_warm_reboot',id+'_initial_on',
-          'binding_port','secondary_binding_port',id+'_active_high',id+'_momentary',id+'_pulse_ms',
-          'driver','flow_l_h','requested_rpm','tank_cap_ml','tank_init_ml'];
+          'driver','binding_port','secondary_binding_port',id+'_active_high',id+'_momentary',id+'_pulse_ms',
+          'flow_l_h','requested_rpm','tank_cap_ml','tank_init_ml'];
         const field = key => container.querySelector('[data-key="'+key+'"]');
         const view = buildPoolDriverEditor('{"kind":3,"serial":{"model":1}}', 'pdm/pd'+slot);
         for (const key of [...keys].reverse()) {
@@ -117,24 +117,40 @@ const server = http.createServer((req,res)=>{
           container.append(row);
         }
         arrangeOutputFields(container,slot);
-        results.push(container.querySelectorAll('fieldset.output-group').length===5);
-        const mirror = container.querySelector('[data-mirror]');
+        results.push(container.querySelectorAll('fieldset.output-group').length===6);
+        const relay = container.querySelector('[data-relay]');
+        const physical = field('binding_port').closest('fieldset');
         const pulse = field(id+'_momentary');
         const duration = field(id+'_pulse_ms');
-        results.push(mirror.disabled && pulse.disabled && duration.disabled);
+        results.push(!relay.checked && physical.hidden && pulse.disabled && duration.disabled);
+        relay.checked=true; relay.dispatchEvent(new Event('change'));
+        results.push(!physical.hidden && !!view.input.dataset.validationError);
+        field('binding_port').value='4';
+        field('binding_port').dispatchEvent(new Event('change'));
+        results.push(pulse.disabled && !view.input.dataset.validationError);
         field('secondary_binding_port').value='5';
         field('secondary_binding_port').dispatchEvent(new Event('change'));
-        results.push(!mirror.disabled && !pulse.disabled && duration.disabled);
+        results.push(!pulse.disabled && duration.disabled);
         pulse.checked=true; pulse.dispatchEvent(new Event('input'));
         results.push(!duration.disabled);
         results.push([...container.querySelectorAll('[data-key]')].every((node,i)=>node.dataset.key===keys[i]));
-        mirror.value='1'; mirror.dispatchEvent(new Event('change'));
+        results.push(!!view.input.dataset.validationError);
+        pulse.checked=false; pulse.dispatchEvent(new Event('input'));
         results.push(JSON.parse(view.input.value).mirror===true);
         const kind=view.element.querySelector('select');
         kind.value='0'; kind.dispatchEvent(new Event('change'));
         results.push(JSON.parse(view.input.value).outputs[0]===slot && !view.element.querySelector('[data-mirror]'));
         kind.value='2'; kind.dispatchEvent(new Event('change'));
-        results.push(view.element.textContent.includes('DAC') && !view.element.textContent.includes('Cascade'));
+        results.push(view.element.settings.textContent.includes('DAC') && !view.element.settings.textContent.includes('Cascade'));
+        kind.value='4'; kind.dispatchEvent(new Event('change'));
+        results.push(!!view.input.dataset.validationError && !physical.hidden);
+        for (const [key,value] of Object.entries({command_topic:'pump/set',state_topic:'pump/state',on:'{"state":"ON"}',state_key:'state'})) {
+          const input=container.querySelector('[data-mqtt="'+key+'"]');
+          input.value=value; input.dispatchEvent(new Event('input'));
+        }
+        results.push(!view.input.dataset.validationError && JSON.parse(view.input.value).mirror===true);
+        relay.checked=false; relay.dispatchEvent(new Event('change'));
+        results.push(physical.hidden && !JSON.parse(view.input.value).mirror && JSON.parse(view.input.value).mqtt.on==='{"state":"ON"}');
       }
       return results;
     });

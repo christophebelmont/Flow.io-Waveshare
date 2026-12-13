@@ -11,10 +11,12 @@ constexpr ValueId id(uint8_t slot, EquipmentMetric metric) {
     const uint8_t metricId = uint8_t(metric);
     // Append banks without moving persisted exposure or history IDs.
     static_assert(EquipmentValueStride == 46, "Allocate a new bank for additional metrics");
-    if (metricId >= 40) return ValueIds::Equipment + EquipmentValueSlots * 40 + slot * 6 + metricId - 40;
+    if (slot >= EquipmentValueLegacySlots)
+        return ValueIds::Equipment + slot * EquipmentValueStride + metricId;
+    if (metricId >= 40) return ValueIds::Equipment + EquipmentValueLegacySlots * 40 + slot * 6 + metricId - 40;
     if (metricId < EquipmentValueLegacyStride)
         return ValueIds::Equipment + slot * EquipmentValueLegacyStride + metricId;
-    return ValueIds::Equipment + EquipmentValueSlots * EquipmentValueLegacyStride +
+    return ValueIds::Equipment + EquipmentValueLegacySlots * EquipmentValueLegacyStride +
         slot * 8 + metricId - EquipmentValueLegacyStride;
 }
 template<typename Store>

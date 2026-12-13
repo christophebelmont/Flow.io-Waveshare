@@ -7,6 +7,7 @@ uint32_t testNowMs = 0;
 
 namespace {
 struct ProbeBus {
+    unsigned scans = 0;
     unsigned requests = 0;
     unsigned reads = 0;
     float temperature = 25.0f;
@@ -21,6 +22,11 @@ Step pollAt(Ds18b20Driver& driver, uint32_t nowMs)
     testNowMs = nowMs;
     return driver.poll(nowMs);
 }
+}
+
+void DallasTemperature::begin()
+{
+    ++probeBuses[bus_->pin()].scans;
 }
 
 void DallasTemperature::requestTemperatures()
@@ -48,8 +54,13 @@ int main()
     OneWireBus airBus(1);
     Ds18b20Driver water("water", &waterBus, address, config);
     Ds18b20Driver air("air", &airBus, address, config);
+    waterBus.begin();
+    airBus.begin();
+    airBus.rescan();
+    airBus.rescan();
     assert(water.begin());
     assert(air.begin());
+    assert(probeBuses[0].scans == 1 && probeBuses[1].scans == 3);
     water.scheduleFirstConversion(1000U, 0U);
     air.scheduleFirstConversion(1000U, config.periodMs() / 2U);
 
@@ -77,7 +88,7 @@ int main()
     probeBuses[0].temperature = DEVICE_DISCONNECTED_C;
     assert(pollAt(water, 21753U) == Step::Retry);
     assert(pollAt(water, 21760U) == Step::Read);
-    assert(!water.readSample(0, sample));
+    assert(water.readSample(0, sample) && sample.value == 25.0f);
     assert(pollAt(water, 31000U) == Step::Convert);
     probeBuses[0].temperature = 24.5f;
     assert(pollAt(water, 31753U) == Step::Read);
@@ -96,6 +107,22 @@ int main()
     assert(probeBuses[0].requests == requests);
     assert(pollAt(water, 50999U) == Step::Idle);
     assert(pollAt(water, 51000U) == Step::Convert);
+
+    probeBuses[0].temperature = DEVICE_DISCONNECTED_C;
+    const auto lastGood = sample.seq;
+    for (unsigned n = 0; n < 5; ++n) {
+        const auto startMs = 51000U + n * 10000U;
+        if (n) assert(pollAt(water, startMs) == Step::Convert);
+        assert(pollAt(water, startMs + 753) == Step::Retry);
+        assert(pollAt(water, startMs + 760) == Step::Read);
+        assert(water.readSample(0, sample) == (n < 4));
+        if (n < 4) assert(sample.hasSeq && sample.seq == lastGood);
+        assert(air.readSample(0, sample));
+    }
+    probeBuses[0].temperature = 23.0f;
+    assert(pollAt(water, 101000U) == Step::Convert);
+    assert(pollAt(water, 101753U) == Step::Read);
+    assert(water.readSample(0, sample) && sample.value == 23.0f);
 
     // Conversion wait and the next periodic deadline survive millis() rollover.
     const uint32_t start = UINT32_MAX - 500U;

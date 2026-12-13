@@ -238,7 +238,7 @@ void MQTTModule::onConnect_(bool)
 
     for (uint8_t i = 0; i < handlerCount; ++i) {
         const MqttInboundHandler* h = handlers[i];
-        if (!h || !h->topicSuffix || h->topicSuffix[0] == '\0') continue;
+        if (!h || h->absolute || !h->topicSuffix || h->topicSuffix[0] == '\0') continue;
         char topic[Limits::Mqtt::Buffers::Topic] = {0};
         formatTopic(topic, sizeof(topic), h->topicSuffix);
         if (topic[0] != '\0') {
@@ -251,6 +251,7 @@ void MQTTModule::onConnect_(bool)
     if (dataStore_) {
         setMqttRuntimeFullSnapshotPublished(*dataStore_, false);
     }
+    refreshExternal_.store(true);
     setState_(MQTTState::Connected);
     // ESP-MQTT dispatches its event loop from the client task.
     clientStackTask_.store(xTaskGetCurrentTaskHandle());
@@ -312,30 +313,43 @@ void MQTTModule::onMessage_(const char* topic,
                             const char* payload,
                             size_t len,
                             size_t index,
-                            size_t total)
+                            size_t total, bool retained)
 {
-    if (!rxQ_) return;
+    if (!rxQ_) {
+        LOGW("RX queue unavailable");
+        return;
+    }
     if (!topic || !payload) {
         countRxDrop_();
         return;
     }
     if (index != 0 || len != total) {
+        LOGW("fragmented index=%u len=%u total=%u", unsigned(index), unsigned(len), unsigned(total));
         countRxDrop_();
         return;
     }
 
     if (topicLen >= sizeof(RxMsg{}.topic) || len >= sizeof(RxMsg{}.payload)) {
+        LOGW("oversize topic_bytes=%u payload_bytes=%u", unsigned(topicLen), unsigned(len));
         countOversizeDrop_();
         return;
     }
 
+    if (memchr(payload, 0, len)) {
+        LOGW("RX embedded NUL bytes=%u", unsigned(len));
+        countRxDrop_();
+        return;
+    }
     RxMsg msg{};
+    msg.retained = retained;
+    msg.receivedMs = millis();
     memcpy(msg.topic, topic, topicLen);
     msg.topic[topicLen] = '\0';
     memcpy(msg.payload, payload, len);
     msg.payload[len] = '\0';
 
     if (xQueueSend(rxQ_, &msg, 0) != pdTRUE) {
+        LOGW("RX queue full len=%u", unsigned(len));
         countRxDrop_();
         return;
     }
@@ -387,7 +401,7 @@ void MQTTModule::mqttEventHandlerStatic_(void* handler_args,
                              ev->data,
                              (size_t)ev->data_len,
                              (size_t)ev->current_data_offset,
-                             (size_t)ev->total_data_len);
+                             (size_t)ev->total_data_len, ev->retain);
             break;
         default:
             break;
@@ -398,4 +412,45 @@ void MQTTModule::formatTopic(char* out, size_t outLen, const char* suffix) const
 {
     if (!out || outLen == 0 || !suffix) return;
     snprintf(out, outLen, "%s/%s/%s", cfgData_.baseTopic, deviceId_, suffix);
+}
+
+bool MQTTModule::removeInbound_(const MqttInboundHandler* handler)
+{
+    if (!handler || !handler->absolute) return false;
+    if (isConnected() && client_) {
+        const int id = esp_mqtt_client_unsubscribe(client_, handler->topicSuffix);
+        if (id < 0) return false;
+    }
+    portENTER_CRITICAL(&inboundMux_);
+    for (uint8_t i = 0; i < inboundHandlerCount_; ++i) {
+        if (inboundHandlers_[i] != handler) continue;
+        inboundHandlers_[i] = inboundHandlers_[--inboundHandlerCount_];
+        break;
+    }
+    portEXIT_CRITICAL(&inboundMux_);
+    return true;
+}
+
+void MQTTModule::subscribeExternal_()
+{
+    if (!client_ || !refreshExternal_.exchange(false)) return;
+    if (retryExternalAt_ && int32_t(millis() - retryExternalAt_) < 0) {
+        refreshExternal_.store(true);
+        return;
+    }
+    retryExternalAt_ = 0;
+    const MqttInboundHandler* snapshot[MaxInboundHandlers]{};
+    portENTER_CRITICAL(&inboundMux_);
+    const auto count = inboundHandlerCount_;
+    memcpy(snapshot, inboundHandlers_, count * sizeof(snapshot[0]));
+    portEXIT_CRITICAL(&inboundMux_);
+    for (unsigned i = 0; i < count; ++i) {
+        const auto* h = snapshot[i];
+        if (!h || !h->absolute) continue;
+        const int id = esp_mqtt_client_subscribe(client_, h->topicSuffix, 0);
+        if (id < 0) {
+            retryExternalAt_ = millis() + 2000U;
+            refreshExternal_.store(true);
+        }
+    }
 }

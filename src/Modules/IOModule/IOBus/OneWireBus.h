@@ -14,6 +14,7 @@ public:
     explicit OneWireBus(int pin);
 
     void begin();
+    void rescan() { started_ = false; begin(); }
     void request();
     bool getAddress(uint8_t index, uint8_t out[8]) const;
     bool hasAddress(const uint8_t addr[8]) const;

@@ -49,7 +49,7 @@ bool MQTTModule::registerInboundHandler(const MqttInboundHandler* handler)
     portENTER_CRITICAL(&inboundMux_);
     for (uint8_t i = 0; i < inboundHandlerCount_; ++i) {
         const MqttInboundHandler* h = inboundHandlers_[i];
-        if (h && h->topicSuffix && strcmp(h->topicSuffix, handler->topicSuffix) == 0) {
+        if (h && h->absolute == handler->absolute && h->topicSuffix && strcmp(h->topicSuffix, handler->topicSuffix) == 0) {
             inboundHandlers_[i] = handler;
             ok = true;
             break;
@@ -60,6 +60,7 @@ bool MQTTModule::registerInboundHandler(const MqttInboundHandler* handler)
         ok = true;
     }
     portEXIT_CRITICAL(&inboundMux_);
+    if (ok && handler->absolute) refreshExternal_.store(true);
     return ok;
 }
 

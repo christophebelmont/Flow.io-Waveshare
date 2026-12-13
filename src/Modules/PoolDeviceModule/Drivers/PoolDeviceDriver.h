@@ -1,5 +1,6 @@
 #pragma once
 #include <variant>
+#include "Core/Services/IMqtt.h"
 #include "Core/Services/PoolActuatorTypes.h"
 
 /** All implementations are non-blocking and owned by the pool-device task. */
@@ -115,12 +116,34 @@ private:
     uint8_t telemetryBlock_ = 0;
 };
 
+// Every callback and tick is serialized by PoolDeviceModule's state mutex.
+// Queue entries identify a slot, never a cached ON command.
+class MqttDeviceDriver final : public PoolDriverBase {
+public:
+    static constexpr uint8_t ProducerId = 55;
+    void attach(const MqttService* service) { mqtt_ = service; }
+    bool begin(const PoolDriverConfig&, const IOServiceV2*, const ModbusMasterService*, uint8_t) override;
+    void tick(uint32_t now, bool enabled) override;
+    MqttBuildResult build(MqttBuildContext& out, uint32_t now);
+    void published();
+    void updateSettings(const PoolMqttConfig& settings) { config_.mqtt = settings; }
+    void requestStop() { passive_ = false; }
+    void waitForFirstRequest() { passive_ = true; }
+    void observe(bool running, uint32_t receivedMs, uint32_t now);
+private:
+    const MqttService* mqtt_ = nullptr;
+    uint32_t pendingRevision_ = 0, pendingAt_ = 0, lastQueue_ = 0;
+    uint32_t builtRevision_ = 0, builtAt_ = 0, sentRevision_ = 0, sentAt_ = 0;
+    bool passive_ = false;
+    bool enabled_ = false, queued_ = false;
+};
 class PoolDeviceDriver {
 public:
     IPoolDeviceDriver& configure(PoolControlKind kind);
     IPoolDeviceDriver& get();
+    MqttDeviceDriver* mqtt() { return std::get_if<MqttDeviceDriver>(&driver_); }
 private:
-    std::variant<DigitalRelayDriver, DiscreteSpeedDriver, AnalogSetpointDriver, SerialDeviceDriver> driver_{};
+    std::variant<DigitalRelayDriver, DiscreteSpeedDriver, AnalogSetpointDriver, SerialDeviceDriver, MqttDeviceDriver> driver_{};
 };
 
 bool validatePoolDriverConfig(const PoolDriverConfig& config);

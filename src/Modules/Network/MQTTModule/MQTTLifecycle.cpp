@@ -647,6 +647,7 @@ void MQTTModule::loop()
             break;
 
         case MQTTState::Connected: {
+            subscribeExternal_();
             if (rxQ_) {
                 RxMsg msg{};
                 while (xQueueReceive(rxQ_, &msg, 0) == pdTRUE) {

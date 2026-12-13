@@ -399,6 +399,19 @@ bool PoolLogicModule::stepO2Protocol_(bool filtrationOn,
         return false;
     }
 
+    PoolDeviceSvcMeta meta{};
+    if (!poolSvc_ || !poolSvc_->meta || poolSvc_->meta(poolSvc_->ctx, orpPumpDeviceSlot_, &meta) != POOLDEV_SVC_OK) {
+        o2LastProgressMs_ = 0;
+        setO2ProtocolState_(O2ProtocolBlocked, O2BlockPumpService, nowMs);
+        return false;
+    }
+    if (!meta.enabled || meta.blockReason == POOL_DEVICE_BLOCK_DISABLED ||
+        meta.blockReason == POOL_DEVICE_BLOCK_IO_DISABLED) {
+        o2LastProgressMs_ = 0;
+        setO2ProtocolState_(O2ProtocolBlocked, O2BlockPumpBlocked, nowMs);
+        return false;
+    }
+
     uint16_t dayKey = 0;
     uint16_t weekKey = 0;
     uint8_t weekDayMon0 = 0;
@@ -477,15 +490,7 @@ bool PoolLogicModule::stepO2Protocol_(bool filtrationOn,
         return false;
     }
 
-    PoolDeviceSvcMeta meta{};
-    if (!poolSvc_ || !poolSvc_->meta || poolSvc_->meta(poolSvc_->ctx, orpPumpDeviceSlot_, &meta) != POOLDEV_SVC_OK) {
-        o2LastProgressMs_ = 0;
-        setO2ProtocolState_(O2ProtocolBlocked, O2BlockPumpService, nowMs);
-        return false;
-    }
     if (meta.blockReason == POOL_DEVICE_BLOCK_MAX_UPTIME ||
-        meta.blockReason == POOL_DEVICE_BLOCK_DISABLED ||
-        meta.blockReason == POOL_DEVICE_BLOCK_IO_DISABLED ||
         meta.blockReason == POOL_DEVICE_BLOCK_INTERLOCK ||
         meta.blockReason == POOL_DEVICE_BLOCK_NO_FLOW ||
         meta.blockReason == POOL_DEVICE_BLOCK_IO_ERROR) {
@@ -939,6 +944,11 @@ void PoolLogicModule::applyDeviceControl_(uint8_t deviceSlot,
     // When the actual state does not follow the requested state, retry at a
     // bounded cadence instead of spamming the downstream pool-device service.
     const auto info = readDeviceControlInfo_(deviceSlot);
+    if (info.available && !info.enabled) {
+        fsm.lastDesired = false;
+        fsm.rejectedSubmissionPending = false;
+        return;
+    }
     // After its boot command is confirmed, a shared RS485 device owns its
     // readback: do not repair the difference after a physical-panel command.
     // During boot only, a still-unconfirmed initial request is retried when
@@ -1242,8 +1252,9 @@ void PoolLogicModule::runControlLoop_(uint32_t nowMs)
 
     // A regular filtration run also provides a trustworthy basin temperature.
     // Do not retain the line temperature before water has circulated for 5 minutes.
+    const bool heaterEnabled = readDeviceControlInfo_(heaterDeviceSlot_).enabled;
     const bool recordedUnderFlow =
-        heaterAutoMode_ &&
+        heaterEnabled && heaterAutoMode_ &&
         filtrationFsm_.on &&
         stateUptimeSec_(filtrationFsm_, nowMs) >= kHeatAssistProbeRunSec &&
         recordValidatedWaterTemperature();
@@ -1321,8 +1332,8 @@ void PoolLogicModule::runControlLoop_(uint32_t nowMs)
         }
     }
 
-    bool heaterDesired = transitionReady && operatingMode() == PoolOperatingMode::Manual && guidedDeviceOn_(heaterDeviceSlot_, heaterFsm_.on);
-    if (!heaterAutoMode_) {
+    bool heaterDesired = heaterEnabled && transitionReady && operatingMode() == PoolOperatingMode::Manual && guidedDeviceOn_(heaterDeviceSlot_, heaterFsm_.on);
+    if (!heaterEnabled || !heaterAutoMode_) {
         resetHeatAssistSession();
         setHeatAssistFlag(kHeatAssistFlagFastCycle, false);
         setLastProbeEndSec(0U);
@@ -1612,7 +1623,7 @@ void PoolLogicModule::runControlLoop_(uint32_t nowMs)
     if (filtrationDeviceSlot_ < POOL_DEVICE_MAX) {
         for (auto slot : {robotDeviceSlot_, swgDeviceSlot_, heaterDeviceSlot_, phPumpDeviceSlot_, orpPumpDeviceSlot_})
             if (slot < POOL_DEVICE_MAX && slot != filtrationDeviceSlot_)
-                policies[slot].requiredOnMask |= uint16_t(1) << filtrationDeviceSlot_;
+                policies[slot].requiredOnMask |= uint32_t(1) << filtrationDeviceSlot_;
     }
     if (poolSvc_ && poolSvc_->setOverridePolicies)
         poolSvc_->setOverridePolicies(poolSvc_->ctx, policies, POOL_DEVICE_MAX);

@@ -160,6 +160,14 @@ static constexpr uint8_t kCfgBranchIoD12 = 53;
 static constexpr uint8_t kCfgBranchIoD13 = 54;
 static constexpr uint8_t kCfgBranchIoD14 = 55;
 static constexpr uint8_t kCfgBranchIoD15 = 56;
+static constexpr uint8_t kCfgBranchIoD16 = 85;
+static constexpr uint8_t kCfgBranchIoD17 = 86;
+static constexpr uint8_t kCfgBranchIoD18 = 87;
+static constexpr uint8_t kCfgBranchIoD19 = 88;
+static constexpr uint8_t kCfgBranchIoD20 = 89;
+static constexpr uint8_t kCfgBranchIoD21 = 90;
+static constexpr uint8_t kCfgBranchIoD22 = 91;
+static constexpr uint8_t kCfgBranchIoD23 = 92;
 
 static constexpr uint8_t kCfgBranchIoI0 = 17;
 static constexpr uint8_t kCfgBranchIoI1 = 18;
@@ -269,6 +277,14 @@ static constexpr uint8_t digitalOutputCfgBranch_(uint8_t idx)
            (idx == 13U) ? kCfgBranchIoD13 :
            (idx == 14U) ? kCfgBranchIoD14 :
            (idx == 15U) ? kCfgBranchIoD15 :
+           (idx == 16U) ? kCfgBranchIoD16 :
+           (idx == 17U) ? kCfgBranchIoD17 :
+           (idx == 18U) ? kCfgBranchIoD18 :
+           (idx == 19U) ? kCfgBranchIoD19 :
+           (idx == 20U) ? kCfgBranchIoD20 :
+           (idx == 21U) ? kCfgBranchIoD21 :
+           (idx == 22U) ? kCfgBranchIoD22 :
+           (idx == 23U) ? kCfgBranchIoD23 :
                             ConfigBranchRef::UnknownLocalBranch;
 }
 
@@ -357,6 +373,14 @@ static constexpr MqttConfigRouteProducer::Route kIoCfgRoutes[] = {
     FLOW_IO_DIGITAL_OUTPUT_ROUTE_ENTRY(54, kCfgBranchIoD13, "13"),
     FLOW_IO_DIGITAL_OUTPUT_ROUTE_ENTRY(55, kCfgBranchIoD14, "14"),
     FLOW_IO_DIGITAL_OUTPUT_ROUTE_ENTRY(56, kCfgBranchIoD15, "15"),
+    FLOW_IO_DIGITAL_OUTPUT_ROUTE_ENTRY(85, kCfgBranchIoD16, "16"),
+    FLOW_IO_DIGITAL_OUTPUT_ROUTE_ENTRY(86, kCfgBranchIoD17, "17"),
+    FLOW_IO_DIGITAL_OUTPUT_ROUTE_ENTRY(87, kCfgBranchIoD18, "18"),
+    FLOW_IO_DIGITAL_OUTPUT_ROUTE_ENTRY(88, kCfgBranchIoD19, "19"),
+    FLOW_IO_DIGITAL_OUTPUT_ROUTE_ENTRY(89, kCfgBranchIoD20, "20"),
+    FLOW_IO_DIGITAL_OUTPUT_ROUTE_ENTRY(90, kCfgBranchIoD21, "21"),
+    FLOW_IO_DIGITAL_OUTPUT_ROUTE_ENTRY(91, kCfgBranchIoD22, "22"),
+    FLOW_IO_DIGITAL_OUTPUT_ROUTE_ENTRY(92, kCfgBranchIoD23, "23"),
     FLOW_IO_ANALOG_ROUTE_ENTRY(57, kCfgBranchIoA16, "16"),
     FLOW_IO_ANALOG_ROUTE_ENTRY(58, kCfgBranchIoA17, "17"),
     FLOW_IO_ANALOG_ROUTE_ENTRY(59, kCfgBranchIoA18, "18"),
@@ -1454,7 +1478,10 @@ bool IOModule::tickSlowDs_(void* ctx, uint32_t)
             LOGD("DS18B20 %s raw_c=NA valid=0 retry=1 at_ms=%lu", sensor, (unsigned long)nowMs);
         } else if (step == Step::Read) {
             float rawC = 0.0f;
-            if (probe.driver->readCelsius(rawC)) {
+            const auto failures = probe.driver->failures();
+            if (failures && probe.driver->readCelsius(rawC)) {
+                LOGD("DS18B20 %s raw_c=NA held_c=%.4f failures=%u", sensor, (double)rawC, unsigned(failures));
+            } else if (probe.driver->readCelsius(rawC)) {
                 LOGD("DS18B20 %s raw_c=%.4f valid=1 at_ms=%lu", sensor, (double)rawC, (unsigned long)nowMs);
             } else {
                 LOGD("DS18B20 %s raw_c=NA valid=0 at_ms=%lu", sensor, (unsigned long)nowMs);
@@ -3124,15 +3151,24 @@ bool IOModule::configureRuntime_()
         if (i2cBus_) i2cBus_->begin(cfgData_.i2cSda, cfgData_.i2cScl);
         resolveI2cAddresses_(needAnalogSource);
     }
-    if (needAnalogSource[IO_SRC_DS18_WATER]) {
-        oneWireWaterAddrValid_ = resolveDsBusAddress_(oneWireWater_, NvsKeys::Io::DsRomWater, oneWireWaterAddr_);
-        analogPresence_[IO_SRC_DS18_WATER] = oneWireWaterAddrValid_ ? IOPortPresence::Present :
-            (oneWireWater_ && oneWireWater_->deviceCount() == 0 ? IOPortPresence::Absent : IOPortPresence::DetectionFailed);
-    }
-    if (needAnalogSource[IO_SRC_DS18_AIR]) {
-        oneWireAirAddrValid_ = resolveDsBusAddress_(oneWireAir_, NvsKeys::Io::DsRomAir, oneWireAirAddr_);
-        analogPresence_[IO_SRC_DS18_AIR] = oneWireAirAddrValid_ ? IOPortPresence::Present :
-            (oneWireAir_ && oneWireAir_->deviceCount() == 0 ? IOPortPresence::Absent : IOPortPresence::DetectionFailed);
+    auto detectProbe = [&](uint8_t source, OneWireBus* bus, const char* key, uint8_t* rom, bool& found) {
+        if (!needAnalogSource[source] || found || !bus) return;
+        found = resolveDsBusAddress_(bus, key, rom);
+        analogPresence_[source] = found ? IOPortPresence::Present :
+            (bus->deviceCount() == 0 ? IOPortPresence::Absent : IOPortPresence::DetectionFailed);
+    };
+    oneWireWaterAddrValid_ = oneWireAirAddrValid_ = false;
+    for (unsigned attempt = 1; attempt <= 3; ++attempt) {
+        if (attempt > 1) {
+            delay(500);
+            if (needAnalogSource[IO_SRC_DS18_WATER] && oneWireWater_ && !oneWireWaterAddrValid_) oneWireWater_->rescan();
+            if (needAnalogSource[IO_SRC_DS18_AIR] && oneWireAir_ && !oneWireAirAddrValid_) oneWireAir_->rescan();
+        }
+        detectProbe(IO_SRC_DS18_WATER, oneWireWater_, NvsKeys::Io::DsRomWater, oneWireWaterAddr_, oneWireWaterAddrValid_);
+        detectProbe(IO_SRC_DS18_AIR, oneWireAir_, NvsKeys::Io::DsRomAir, oneWireAirAddr_, oneWireAirAddrValid_);
+        LOGI("DS18B20 boot attempt=%u water=%u air=%u", attempt, unsigned(oneWireWaterAddrValid_), unsigned(oneWireAirAddrValid_));
+        if ((!needAnalogSource[IO_SRC_DS18_WATER] || oneWireWaterAddrValid_) &&
+            (!needAnalogSource[IO_SRC_DS18_AIR] || oneWireAirAddrValid_)) break;
     }
     if (needI2c) awaitI2cStartupReadiness_();
     resolveBootBindings_();

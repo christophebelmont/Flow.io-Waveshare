@@ -30,7 +30,7 @@ constexpr size_t JsonConfigApplyBuf = JsonCfgBuf;
  *  Sized for the Waveshare profile with additional headroom for local TFT
  *  sensor/alarm slots, dashboard/LCD and PoolLogic extensions while staying bounded. */
 // Dual boot bindings add 92 descriptors in the Waveshare profile. Metadata lives in PSRAM.
-constexpr size_t MaxConfigVars = 3072;
+constexpr size_t MaxConfigVars = 5120;
 /** @brief Maximum NVS key length (without null terminator) enforced by `ConfigTypes::NVS_KEY`. */
 constexpr size_t MaxNvsKeyLen = 15;
 /** @brief FreeRTOS log queue length used by `LogHub` (`LogHubModule::init`).
@@ -273,7 +273,7 @@ static_assert(DigitalOutputConfigSlots >= MaxDigitalOutputs, "digital output con
 static_assert(MaxDomainSlots > 0, "domain slot capacity must be non-zero");
 static_assert(MaxDomainIoSlotBindings >= MaxDomainSlots, "domain IO binding capacity must cover domain slots");
 static_assert(MaxPoolDevices > 0, "pool device capacity must be non-zero");
-static_assert(MaxPoolDevices <= 16, "pool device dependency masks support at most 16 slots");
+static_assert(MaxPoolDevices <= 31, "pool device dependency masks must fit a positive Int32");
 }  // namespace Io
 
 /** @brief Alarm engine compile-time capacities and defaults. */

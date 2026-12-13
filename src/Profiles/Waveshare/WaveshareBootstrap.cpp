@@ -27,6 +27,7 @@
 #include "Core/ConfigDefaults.h"
 #include "Domain/Pool/PoolBehaviors.h"
 #include "Domain/Pool/PoolIds.h"
+#include "Domain/Pool/PoolDeviceSlots.h"
 
 #undef snprintf
 #define snprintf(OUT, LEN, FMT, ...) \
@@ -198,15 +199,15 @@ void registerModules(AppContext& ctx, ModuleInstances& modules)
     ctx.moduleManager.add(&modules.systemMonitorModule);
 }
 
-uint16_t dependsOnMaskForPreset(const DomainSpec& domain, const PoolDevicePreset& preset)
+int32_t dependsOnMaskForPreset(const DomainSpec& domain, const PoolDevicePreset& preset)
 {
     if (preset.dependsOnDevice == POOL_DEVICE_INVALID) return 0;
     const PoolDevicePreset* dependency = findPoolPresetById(domain, preset.dependsOnDevice);
     if (!dependency) return 0;
-    return (uint16_t)(1u << dependency->id);
+    return int32_t(1) << dependency->id;
 }
 
-void configurePoolDevices(const AppContext& ctx, ModuleInstances& modules)
+void configurePoolDevices(AppContext& ctx, ModuleInstances& modules)
 {
     static constexpr uint8_t kConfiguredPoolDevices =
         (Limits::Io::MaxPoolDevices < Limits::Io::MaxDigitalOutputs)
@@ -214,7 +215,7 @@ void configurePoolDevices(const AppContext& ctx, ModuleInstances& modules)
             : Limits::Io::MaxDigitalOutputs;
     for (uint8_t i = 0; i < kConfiguredPoolDevices; ++i) {
         PoolDeviceDefinition def{};
-        snprintf(def.label, sizeof(def.label), "PD%02u", (unsigned)i);
+        snprintf(def.label, sizeof(def.label), i < 16U ? "PD%02u" : "D%02u", (unsigned)i);
         def.slot = i;
         def.control.outputs[0] = ioIdFromSlot(digitalOutputSlot(i));
         def.type = POOL_DEVICE_RELAY_STD;
@@ -235,6 +236,11 @@ void configurePoolDevices(const AppContext& ctx, ModuleInstances& modules)
             def.maxUptimeDaySec = preset->maxUptimeDaySec;
         }
 
+        // Preserve existing dependencies on upgrade; ConfigStore loads the wider
+        // mask afterwards, including an explicitly saved zero.
+        const char* legacyKey = PoolDeviceSlots::kSlots[i].dependsKey;
+        if (i < 16U && ctx.preferences.isKey(legacyKey))
+            def.dependsOnMask = ctx.preferences.getUShort(legacyKey, def.dependsOnMask);
         requireSetup(modules.poolDeviceModule.defineDevice(def), "define pool device");
     }
 }

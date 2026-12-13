@@ -5,10 +5,13 @@
 
 namespace PoolDeviceValues {
 constexpr ValueId uptimeId(uint8_t slot) {
-    return slot < ValueIds::PoolTankSlots ? ValueIds::PoolUptime + slot : VALUE_INVALID;
+    if (slot >= ValueIds::PoolTankSlots) return VALUE_INVALID;
+    return slot < EquipmentValueLegacySlots ? ValueIds::PoolUptime + slot
+        : ValueIds::ExtraUptime + slot - EquipmentValueLegacySlots;
 }
 constexpr bool isUptime(ValueId id) {
-    return id >= ValueIds::PoolUptime && id < ValueIds::DigitalState;
+    return (id >= ValueIds::PoolUptime && id < ValueIds::DigitalState) ||
+           (id >= ValueIds::ExtraUptime && id < ValueIds::Capacity);
 }
 inline bool define(ValueRegistry& values) {
     for (uint8_t slot = 0; slot < ValueIds::PoolTankSlots; ++slot) {

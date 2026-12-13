@@ -7,7 +7,7 @@
 inline bool poolFeedbackInhibitsRun(PoolControlKind kind, const PoolDeviceFeedback& feedback)
 {
     if (feedback.error && !feedback.communicationDegraded) return true;
-    if (kind == PoolControlKind::Rs485 && feedback.communicationLost) return true;
+    if ((kind == PoolControlKind::Rs485 || kind == PoolControlKind::Mqtt) && feedback.communicationLost) return true;
     return kind != PoolControlKind::Rs485 && feedback.quality == PoolFeedbackQuality::Stale;
 }
 
@@ -17,11 +17,22 @@ inline bool poolMirrorOn(const PoolDeviceFeedback& feedback, bool bootConfirmed,
         feedback.quality == PoolFeedbackQuality::Confirmed && feedback.observed.running;
 }
 
+inline bool poolEquipmentMirrorOn(PoolControlKind kind, const PoolDeviceFeedback& feedback,
+                                  bool serialBootConfirmed, bool safe)
+{
+    if (kind == PoolControlKind::Rs485) return poolMirrorOn(feedback, serialBootConfirmed, safe);
+    if (kind == PoolControlKind::Mqtt) return poolMirrorOn(feedback, feedback.appliedValid &&
+        feedback.phase == PoolCommandPhase::Applied && !feedback.error, safe);
+    // Local drivers report the actual output level, not a sensor-confirmed rotation.
+    return safe && !feedback.error && feedback.appliedValid && feedback.applied.running &&
+        feedback.observedValid && feedback.observed.running && feedback.phase == PoolCommandPhase::Applied;
+}
+
 inline bool poolDependencyPermitsRun(const PoolDriverConfig& config, const PoolDeviceFeedback& parent,
                                      bool parentRequestedOn, bool continuingHeat, uint32_t now,
-                                     uint8_t slot = 16)
+                                     uint8_t slot = UINT8_MAX)
 {
-    const uint16_t bit = slot < 16 ? uint16_t(1U << slot) : 0;
+    const uint32_t bit = slot < EquipmentValueSlots ? (1U << slot) : 0;
     const bool specific = config.dependencyOverrides & bit;
     const float minimum = specific ? config.dependencyLevels[slot] : config.dependencyMinimum;
     const bool confirmed = specific ? bool(config.dependencyConfirmed & bit) : config.requireConfirmedDependency;

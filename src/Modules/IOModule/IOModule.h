@@ -345,7 +345,7 @@ private:
     static constexpr uint8_t DIGITAL_CFG_STORAGE_SLOTS = (DIGITAL_CFG_SLOTS < 16U) ? 16U : DIGITAL_CFG_SLOTS;
     static_assert(ANALOG_CFG_SLOTS <= 32U, "I/O descriptors support analog slots a00..a31");
     static_assert(DIGITAL_INPUT_CFG_SLOTS <= 16U, "I/O descriptors support digital input slots i00..i15");
-    static_assert(DIGITAL_CFG_SLOTS <= 16U, "I/O descriptors support digital output slots d00..d15");
+    static_assert(DIGITAL_CFG_SLOTS <= 24U, "I/O descriptors support digital output slots d00..d23");
     /** End-exclusive upper bounds for each static id range. */
     static constexpr IoId IO_ID_DO_MAX = IO_ID_DO_BASE + MAX_DIGITAL_OUTPUTS;
     static constexpr IoId IO_ID_DI_MAX = IO_ID_DI_BASE + MAX_DIGITAL_INPUTS;

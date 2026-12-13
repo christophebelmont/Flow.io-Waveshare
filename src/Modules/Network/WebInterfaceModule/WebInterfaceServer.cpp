@@ -484,7 +484,7 @@ static int32_t requestIntParam_(AsyncWebServerRequest* request,
     return (int32_t)parsed;
 }
 
-static constexpr size_t kWebResponseBudgetBytes = 1408U * 1024U;
+static constexpr size_t kWebResponseBudgetBytes = 2048U * 1024U;
 static portMUX_TYPE gWebResponseBudgetMux = portMUX_INITIALIZER_UNLOCKED;
 static size_t gWebResponseBytesReserved = 0U;
 [[maybe_unused]] static uint32_t gWebResponseRejectCount = 0U;
@@ -6496,6 +6496,11 @@ void WebInterfaceModule::startServer_()
             normalized[sizeof(normalized) - 1] = '\0';
         }
 
+        // Must match the ten-value chunks in generate_cfgdoc_chunks.py.
+        constexpr size_t prefixLen = sizeof("data/value/d") - 1;
+        if (wi > prefixLen && !strncmp(normalized, "data/value/d", prefixLen) &&
+            strspn(normalized + prefixLen, "0123456789") == wi - prefixLen)
+            normalized[wi - 1] = 'x';
         const uint32_t digest = fnv1a32_(normalized);
         char assetPath[48] = {0};
         const int n = snprintf(assetPath, sizeof(assetPath), "/wc/m%08lx.j", (unsigned long)digest);
@@ -8298,6 +8303,9 @@ void WebInterfaceModule::startServer_()
             if (meta.used) devices[count++] = meta;
         }
 
+        // The configuration editor needs bindings and capabilities, not
+        // dashboard telemetry, overrides, timers or cumulative metrics.
+        const bool configOnly = request->hasParam("config");
         SpiRamJsonDocument deviceDoc(4096);
         if (deviceDoc.capacity() < 4096U) {
             request->send(503, "application/json",
@@ -8311,19 +8319,29 @@ void WebInterfaceModule::startServer_()
             if (idx) response->print(',');
             deviceDoc.clear();
             deviceDoc["value"] = devices[idx].slot;
-            writeActuatorControlJson(deviceDoc, devices[idx].control);
             deviceDoc["name"] = devices[idx].label[0] ? devices[idx].label : devices[idx].runtimeId;
+            auto outputs = deviceDoc.createNestedArray("outputs");
+            for (uint8_t n = 0; n < devices[idx].outputCount; ++n) outputs.add(devices[idx].outputs[n]);
+            deviceDoc["readback"] = devices[idx].serialHasReadback || devices[idx].capabilities.kind == PoolControlKind::Mqtt;
+            deviceDoc["kind"] = uint8_t(devices[idx].capabilities.kind);
+            deviceDoc["unit"] = uint8_t(devices[idx].capabilities.unit);
+            if (configOnly) {
+                // Include disconnected outputs for tree labels, but keep the
+                // list of assignable speed outputs restricted to writable ones.
+                IoEndpointMeta output{};
+                if (ioSvc_ && ioSvc_->meta &&
+                    ioSvc_->meta(ioSvc_->ctx, IO_ID_DO_BASE + devices[idx].slot, &output) == IO_OK)
+                    deviceDoc["outputName"] = output.name;
+                serializeJson(deviceDoc, *response);
+                continue;
+            }
+            writeActuatorControlJson(deviceDoc, devices[idx].control);
             deviceDoc["deviceId"] = devices[idx].runtimeId;
             deviceDoc["domainSlot"] = devices[idx].commandSlot;
             PoolDeviceRuntimeStateEntry state{};
             const bool stateAvailable = dataStore_ && poolDeviceRuntimeState(*dataStore_, devices[idx].slot, state);
             deviceDoc["controllable"] = stateAvailable && devices[idx].enabled && devices[idx].driverReady &&
                 poolSvc->writesEnabled && poolSvc->writesEnabled(poolSvc->ctx);
-            auto outputs = deviceDoc.createNestedArray("outputs");
-            for (uint8_t n = 0; n < devices[idx].outputCount; ++n) outputs.add(devices[idx].outputs[n]);
-            deviceDoc["readback"] = devices[idx].serialHasReadback;
-            deviceDoc["kind"] = uint8_t(devices[idx].capabilities.kind);
-            deviceDoc["unit"] = uint8_t(devices[idx].capabilities.unit);
             deviceDoc["minimum"] = devices[idx].capabilities.minimum;
             deviceDoc["maximum"] = devices[idx].capabilities.maximum;
             auto steps = deviceDoc.createNestedArray("steps");
@@ -8622,11 +8640,8 @@ void WebInterfaceModule::startServer_()
         }
 
         constexpr size_t kMaxModules = Limits::Config::Capacity::ModuleListMax;
-        WebHeapCharBuffer moduleStorage(kMaxModules * sizeof(const char*));
-        if (!moduleStorage.data) { sendTinyBusyJson_(request, "config_modules_memory"); return; }
-        auto** modules = reinterpret_cast<const char**>(moduleStorage.data);
-        const size_t moduleCount = cfgStore_->listModules(modules, kMaxModules);
-
+        // Deduplicate only direct children, not the entire DataStore catalogue
+        // on every click. The number of children cannot exceed registered keys.
         WebHeapCharBuffer childStorage(kMaxModules * (sizeof(const char*) + sizeof(size_t)));
         if (!childStorage.data) { sendTinyBusyJson_(request, "config_children_memory"); return; }
         auto** childStarts = reinterpret_cast<const char**>(childStorage.data);
@@ -8634,31 +8649,23 @@ void WebInterfaceModule::startServer_()
         size_t childCount = 0;
         bool hasExact = false;
 
-        for (size_t i = 0; i < moduleCount; ++i) {
+        size_t responseCapacity = 64;
+        cfgStore_->visitModulePaths([&](const char* path) {
             const char* childStart = nullptr;
             size_t childLen = 0;
             bool exact = false;
-            if (!childTokenForPrefix_(modules[i], prefix, prefixLen, childStart, childLen, exact)) {
+            if (!childTokenForPrefix_(path, prefix, prefixLen, childStart, childLen, exact)) {
                 if (exact) hasExact = true;
-                continue;
+                return;
             }
-
-            bool duplicate = false;
             for (size_t j = 0; j < childCount; ++j) {
-                if (tokensEqual_(childStart, childLen, childStarts[j], childLens[j])) {
-                    duplicate = true;
-                    break;
-                }
+                if (tokensEqual_(childStart, childLen, childStarts[j], childLens[j])) return;
             }
-            if (duplicate) continue;
-
             childStarts[childCount] = childStart;
-            childLens[childCount] = childLen;
-            ++childCount;
-        }
+            childLens[childCount++] = childLen;
+            responseCapacity += childLen + 3; // quoted path token and comma
+        });
 
-        size_t responseCapacity = 64;
-        for (size_t i = 0; i < moduleCount; ++i) responseCapacity += 6 * strlen(modules[i]) + 3;
         auto response = std::make_shared<WebJsonBuffer>(responseCapacity);
         if (!response->valid()) { sendTinyBusyJson_(request, "config_list_memory"); return; }
         response->print("{\"ok\":true,\"has_exact\":");

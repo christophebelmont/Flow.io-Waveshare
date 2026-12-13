@@ -110,6 +110,8 @@ private:
     };
 
     struct RxMsg {
+        bool retained = false;
+        uint32_t receivedMs = 0;
         char topic[Limits::Mqtt::Buffers::RxTopic];
         char payload[Limits::Mqtt::Buffers::RxPayload];
     };
@@ -410,7 +412,7 @@ private:
                     const char* payload,
                     size_t len,
                     size_t index,
-                    size_t total);
+                    size_t total, bool retained);
     static void mqttEventHandlerStatic_(void* handler_args,
                                         esp_event_base_t base,
                                         int32_t event_id,
@@ -476,6 +478,10 @@ private:
     MqttBuildResult buildStatus_(uint16_t messageId, MqttBuildContext& buildCtx);
     MqttBuildResult buildAlarm_(uint16_t messageId, MqttBuildContext& buildCtx);
 
+    bool removeInbound_(const MqttInboundHandler* handler);
+    std::atomic<bool> refreshExternal_{false};
+    uint32_t retryExternalAt_ = 0;
+    void subscribeExternal_();
     MqttService mqttSvc_{
         ServiceBinding::bind<&MQTTModule::enqueueSvc_>,
         ServiceBinding::bind<&MQTTModule::registerProducer>,
@@ -483,6 +489,7 @@ private:
         ServiceBinding::bind<&MQTTModule::isConnected>,
         ServiceBinding::bind<&MQTTModule::registerInboundHandler>,
         this,
-        ServiceBinding::bind<&MQTTModule::tryEnqueueBackground>
+        ServiceBinding::bind<&MQTTModule::tryEnqueueBackground>,
+        ServiceBinding::bind<&MQTTModule::removeInbound_>
     };
 };

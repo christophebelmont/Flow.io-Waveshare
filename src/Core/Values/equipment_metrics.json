@@ -2,7 +2,8 @@
   "base": 176,
   "stride": 46,
   "legacy_stride": 32,
-  "slots": 16,
+  "legacy_slots": 16,
+  "slots": 24,
   "metrics": [
     {
       "id": 0,
