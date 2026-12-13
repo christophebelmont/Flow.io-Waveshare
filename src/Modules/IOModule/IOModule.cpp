@@ -1470,7 +1470,6 @@ bool IOModule::tickSlowDs_(void* ctx, uint32_t)
 #if FLOW_PERFORMANCE_DIAGNOSTICS
         const uint64_t startedUs = esp_timer_get_time();
 #endif
-        const auto previousFailures = probe.driver->failures();
         const Step step = probe.driver->poll(nowMs);
         if (step == Step::Idle) continue;
 
@@ -1480,11 +1479,6 @@ bool IOModule::tickSlowDs_(void* ctx, uint32_t)
         } else if (step == Step::Read) {
             float rawC = 0.0f;
             const auto failures = probe.driver->failures();
-            if (probe.source == IO_SRC_DS18_WATER && failures != previousFailures) {
-                if (!failures) LOGI("DS18B20 %s recovered", sensor);
-                else if (failures == 1 || failures == 5)
-                    LOGW("DS18B20 %s consecutive failures=%u", sensor, unsigned(failures));
-            }
             if (failures && probe.driver->readCelsius(rawC)) {
                 LOGD("DS18B20 %s raw_c=NA held_c=%.4f failures=%u", sensor, (double)rawC, unsigned(failures));
             } else if (probe.driver->readCelsius(rawC)) {
