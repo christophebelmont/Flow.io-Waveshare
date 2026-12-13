@@ -160,6 +160,14 @@ static constexpr uint8_t kCfgBranchIoD12 = 53;
 static constexpr uint8_t kCfgBranchIoD13 = 54;
 static constexpr uint8_t kCfgBranchIoD14 = 55;
 static constexpr uint8_t kCfgBranchIoD15 = 56;
+static constexpr uint8_t kCfgBranchIoD16 = 85;
+static constexpr uint8_t kCfgBranchIoD17 = 86;
+static constexpr uint8_t kCfgBranchIoD18 = 87;
+static constexpr uint8_t kCfgBranchIoD19 = 88;
+static constexpr uint8_t kCfgBranchIoD20 = 89;
+static constexpr uint8_t kCfgBranchIoD21 = 90;
+static constexpr uint8_t kCfgBranchIoD22 = 91;
+static constexpr uint8_t kCfgBranchIoD23 = 92;
 
 static constexpr uint8_t kCfgBranchIoI0 = 17;
 static constexpr uint8_t kCfgBranchIoI1 = 18;
@@ -269,6 +277,14 @@ static constexpr uint8_t digitalOutputCfgBranch_(uint8_t idx)
            (idx == 13U) ? kCfgBranchIoD13 :
            (idx == 14U) ? kCfgBranchIoD14 :
            (idx == 15U) ? kCfgBranchIoD15 :
+           (idx == 16U) ? kCfgBranchIoD16 :
+           (idx == 17U) ? kCfgBranchIoD17 :
+           (idx == 18U) ? kCfgBranchIoD18 :
+           (idx == 19U) ? kCfgBranchIoD19 :
+           (idx == 20U) ? kCfgBranchIoD20 :
+           (idx == 21U) ? kCfgBranchIoD21 :
+           (idx == 22U) ? kCfgBranchIoD22 :
+           (idx == 23U) ? kCfgBranchIoD23 :
                             ConfigBranchRef::UnknownLocalBranch;
 }
 
@@ -357,6 +373,14 @@ static constexpr MqttConfigRouteProducer::Route kIoCfgRoutes[] = {
     FLOW_IO_DIGITAL_OUTPUT_ROUTE_ENTRY(54, kCfgBranchIoD13, "13"),
     FLOW_IO_DIGITAL_OUTPUT_ROUTE_ENTRY(55, kCfgBranchIoD14, "14"),
     FLOW_IO_DIGITAL_OUTPUT_ROUTE_ENTRY(56, kCfgBranchIoD15, "15"),
+    FLOW_IO_DIGITAL_OUTPUT_ROUTE_ENTRY(85, kCfgBranchIoD16, "16"),
+    FLOW_IO_DIGITAL_OUTPUT_ROUTE_ENTRY(86, kCfgBranchIoD17, "17"),
+    FLOW_IO_DIGITAL_OUTPUT_ROUTE_ENTRY(87, kCfgBranchIoD18, "18"),
+    FLOW_IO_DIGITAL_OUTPUT_ROUTE_ENTRY(88, kCfgBranchIoD19, "19"),
+    FLOW_IO_DIGITAL_OUTPUT_ROUTE_ENTRY(89, kCfgBranchIoD20, "20"),
+    FLOW_IO_DIGITAL_OUTPUT_ROUTE_ENTRY(90, kCfgBranchIoD21, "21"),
+    FLOW_IO_DIGITAL_OUTPUT_ROUTE_ENTRY(91, kCfgBranchIoD22, "22"),
+    FLOW_IO_DIGITAL_OUTPUT_ROUTE_ENTRY(92, kCfgBranchIoD23, "23"),
     FLOW_IO_ANALOG_ROUTE_ENTRY(57, kCfgBranchIoA16, "16"),
     FLOW_IO_ANALOG_ROUTE_ENTRY(58, kCfgBranchIoA17, "17"),
     FLOW_IO_ANALOG_ROUTE_ENTRY(59, kCfgBranchIoA18, "18"),

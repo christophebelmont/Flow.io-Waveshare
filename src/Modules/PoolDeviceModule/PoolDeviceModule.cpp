@@ -39,6 +39,14 @@ static void poolDeviceCfgDocsAnchor_(PoolDeviceModule& self)
     self.cfgEnabledVar_[13].moduleName = "pdm/pd13";
     self.cfgEnabledVar_[14].moduleName = "pdm/pd14";
     self.cfgEnabledVar_[15].moduleName = "pdm/pd15";
+    self.cfgEnabledVar_[16].moduleName = "pdm/pd16";
+    self.cfgEnabledVar_[17].moduleName = "pdm/pd17";
+    self.cfgEnabledVar_[18].moduleName = "pdm/pd18";
+    self.cfgEnabledVar_[19].moduleName = "pdm/pd19";
+    self.cfgEnabledVar_[20].moduleName = "pdm/pd20";
+    self.cfgEnabledVar_[21].moduleName = "pdm/pd21";
+    self.cfgEnabledVar_[22].moduleName = "pdm/pd22";
+    self.cfgEnabledVar_[23].moduleName = "pdm/pd23";
 
     self.cfgDependsVar_[0].moduleName = "pdm/pd0";
     self.cfgDependsVar_[1].moduleName = "pdm/pd1";
@@ -56,6 +64,14 @@ static void poolDeviceCfgDocsAnchor_(PoolDeviceModule& self)
     self.cfgDependsVar_[13].moduleName = "pdm/pd13";
     self.cfgDependsVar_[14].moduleName = "pdm/pd14";
     self.cfgDependsVar_[15].moduleName = "pdm/pd15";
+    self.cfgDependsVar_[16].moduleName = "pdm/pd16";
+    self.cfgDependsVar_[17].moduleName = "pdm/pd17";
+    self.cfgDependsVar_[18].moduleName = "pdm/pd18";
+    self.cfgDependsVar_[19].moduleName = "pdm/pd19";
+    self.cfgDependsVar_[20].moduleName = "pdm/pd20";
+    self.cfgDependsVar_[21].moduleName = "pdm/pd21";
+    self.cfgDependsVar_[22].moduleName = "pdm/pd22";
+    self.cfgDependsVar_[23].moduleName = "pdm/pd23";
 
     self.cfgFlowVar_[0].moduleName = "pdm/pd0";
     self.cfgFlowVar_[1].moduleName = "pdm/pd1";
@@ -73,6 +89,14 @@ static void poolDeviceCfgDocsAnchor_(PoolDeviceModule& self)
     self.cfgFlowVar_[13].moduleName = "pdm/pd13";
     self.cfgFlowVar_[14].moduleName = "pdm/pd14";
     self.cfgFlowVar_[15].moduleName = "pdm/pd15";
+    self.cfgFlowVar_[16].moduleName = "pdm/pd16";
+    self.cfgFlowVar_[17].moduleName = "pdm/pd17";
+    self.cfgFlowVar_[18].moduleName = "pdm/pd18";
+    self.cfgFlowVar_[19].moduleName = "pdm/pd19";
+    self.cfgFlowVar_[20].moduleName = "pdm/pd20";
+    self.cfgFlowVar_[21].moduleName = "pdm/pd21";
+    self.cfgFlowVar_[22].moduleName = "pdm/pd22";
+    self.cfgFlowVar_[23].moduleName = "pdm/pd23";
 
     self.cfgTankCapVar_[0].moduleName = "pdm/pd0";
     self.cfgTankCapVar_[1].moduleName = "pdm/pd1";
@@ -90,6 +114,14 @@ static void poolDeviceCfgDocsAnchor_(PoolDeviceModule& self)
     self.cfgTankCapVar_[13].moduleName = "pdm/pd13";
     self.cfgTankCapVar_[14].moduleName = "pdm/pd14";
     self.cfgTankCapVar_[15].moduleName = "pdm/pd15";
+    self.cfgTankCapVar_[16].moduleName = "pdm/pd16";
+    self.cfgTankCapVar_[17].moduleName = "pdm/pd17";
+    self.cfgTankCapVar_[18].moduleName = "pdm/pd18";
+    self.cfgTankCapVar_[19].moduleName = "pdm/pd19";
+    self.cfgTankCapVar_[20].moduleName = "pdm/pd20";
+    self.cfgTankCapVar_[21].moduleName = "pdm/pd21";
+    self.cfgTankCapVar_[22].moduleName = "pdm/pd22";
+    self.cfgTankCapVar_[23].moduleName = "pdm/pd23";
 
     self.cfgTankInitVar_[0].moduleName = "pdm/pd0";
     self.cfgTankInitVar_[1].moduleName = "pdm/pd1";
@@ -107,6 +139,14 @@ static void poolDeviceCfgDocsAnchor_(PoolDeviceModule& self)
     self.cfgTankInitVar_[13].moduleName = "pdm/pd13";
     self.cfgTankInitVar_[14].moduleName = "pdm/pd14";
     self.cfgTankInitVar_[15].moduleName = "pdm/pd15";
+    self.cfgTankInitVar_[16].moduleName = "pdm/pd16";
+    self.cfgTankInitVar_[17].moduleName = "pdm/pd17";
+    self.cfgTankInitVar_[18].moduleName = "pdm/pd18";
+    self.cfgTankInitVar_[19].moduleName = "pdm/pd19";
+    self.cfgTankInitVar_[20].moduleName = "pdm/pd20";
+    self.cfgTankInitVar_[21].moduleName = "pdm/pd21";
+    self.cfgTankInitVar_[22].moduleName = "pdm/pd22";
+    self.cfgTankInitVar_[23].moduleName = "pdm/pd23";
 
     self.cfgMaxUptimeVar_[0].moduleName = "pdm/pd0";
     self.cfgMaxUptimeVar_[1].moduleName = "pdm/pd1";
@@ -124,6 +164,14 @@ static void poolDeviceCfgDocsAnchor_(PoolDeviceModule& self)
     self.cfgMaxUptimeVar_[13].moduleName = "pdm/pd13";
     self.cfgMaxUptimeVar_[14].moduleName = "pdm/pd14";
     self.cfgMaxUptimeVar_[15].moduleName = "pdm/pd15";
+    self.cfgMaxUptimeVar_[16].moduleName = "pdm/pd16";
+    self.cfgMaxUptimeVar_[17].moduleName = "pdm/pd17";
+    self.cfgMaxUptimeVar_[18].moduleName = "pdm/pd18";
+    self.cfgMaxUptimeVar_[19].moduleName = "pdm/pd19";
+    self.cfgMaxUptimeVar_[20].moduleName = "pdm/pd20";
+    self.cfgMaxUptimeVar_[21].moduleName = "pdm/pd21";
+    self.cfgMaxUptimeVar_[22].moduleName = "pdm/pd22";
+    self.cfgMaxUptimeVar_[23].moduleName = "pdm/pd23";
 
 }
 #endif

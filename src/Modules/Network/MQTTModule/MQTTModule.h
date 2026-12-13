@@ -110,6 +110,8 @@ private:
     };
 
     struct RxMsg {
+        bool retained = false;
+        uint32_t receivedMs = 0;
         char topic[Limits::Mqtt::Buffers::RxTopic];
         char payload[Limits::Mqtt::Buffers::RxPayload];
     };
@@ -410,7 +412,7 @@ private:
                     const char* payload,
                     size_t len,
                     size_t index,
-                    size_t total);
+                    size_t total, bool retained);
     static void mqttEventHandlerStatic_(void* handler_args,
                                         esp_event_base_t base,
                                         int32_t event_id,

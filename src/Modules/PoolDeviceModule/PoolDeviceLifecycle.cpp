@@ -74,7 +74,7 @@ bool PoolDeviceModule::ensureStorage_()
     if (!cfgDriverVar_) cfgDriverVar_ = allocPsramArray_<ConfigVariable<char,0>>(POOL_DEVICE_MAX);
     if (!cfgRequestedRpmVar_) cfgRequestedRpmVar_ = allocPsramArray_<ConfigVariable<float,0>>(POOL_DEVICE_MAX);
     if (!cfgEnabledVar_) cfgEnabledVar_ = allocPsramArray_<ConfigVariable<bool,0>>(POOL_DEVICE_MAX);
-    if (!cfgDependsVar_) cfgDependsVar_ = allocPsramArray_<ConfigVariable<uint16_t,0>>(POOL_DEVICE_MAX);
+    if (!cfgDependsVar_) cfgDependsVar_ = allocPsramArray_<ConfigVariable<int32_t,0>>(POOL_DEVICE_MAX);
     if (!cfgFlowVar_) cfgFlowVar_ = allocPsramArray_<ConfigVariable<float,0>>(POOL_DEVICE_MAX);
     if (!cfgTankCapVar_) cfgTankCapVar_ = allocPsramArray_<ConfigVariable<float,0>>(POOL_DEVICE_MAX);
     if (!cfgTankInitVar_) cfgTankInitVar_ = allocPsramArray_<ConfigVariable<float,0>>(POOL_DEVICE_MAX);
@@ -241,10 +241,12 @@ void PoolDeviceModule::init(ConfigStore& cfg, ServiceRegistry& services)
         cfgEnabledVar_[i].size = 0;
         cfg.registerVar(cfgEnabledVar_[i], kCfgModuleId, localBranchId);
 
-        cfgDependsVar_[i].nvsKey = slot.dependsKey;
+        // NVS keys are typed. The old UInt16 key supplies the boot default only.
+        snprintf(s.dependsKey, sizeof(s.dependsKey), "%s32", slot.dependsKey);
+        cfgDependsVar_[i].nvsKey = s.dependsKey;
         cfgDependsVar_[i].jsonName = "depends_on_mask";
         cfgDependsVar_[i].moduleName = slot.configModuleName;
-        cfgDependsVar_[i].type = ConfigType::UInt16;
+        cfgDependsVar_[i].type = ConfigType::Int32;
         cfgDependsVar_[i].value = &s.def.dependsOnMask;
         cfgDependsVar_[i].persistence = ConfigPersistence::Persistent;
         cfgDependsVar_[i].size = 0;
@@ -330,10 +332,10 @@ void PoolDeviceModule::onConfigPrepared(ConfigStore&, ServiceRegistry&)
         auto& device = slots_[slot];
         if (!device.used) continue;
         if (!parsePoolDriverConfig(device.driverJson, device.driverConfig, device.driverError, sizeof(device.driverError))) continue;
-        if (device.driverConfig.capabilities.kind == PoolControlKind::Rs485 && device.driverConfig.mirror &&
+        if (device.driverConfig.mirror &&
             (!ioSvc_ || !ioSvc_->reserveBootOff ||
              ioSvc_->reserveBootOff(ioSvc_->ctx, slot, slot + 1) != IO_OK))
-            LOGE("Cannot reserve RS485 mirror slot=%u", unsigned(slot));
+            LOGE("Cannot reserve equipment mirror slot=%u", unsigned(slot));
         if (!device.def.enabled || !dataStore_) continue;
         if (!SerialEquipmentValues::define(*dataStore_, slot, device.def.label, device.driverConfig))
             LOGE("Serial equipment value declaration failed slot=%u", unsigned(slot));
@@ -381,6 +383,14 @@ void PoolDeviceModule::onConfigLoaded(ConfigStore&, ServiceRegistry& services)
         FLOW_POOLDEVICE_CFG_ROUTES(13),
         FLOW_POOLDEVICE_CFG_ROUTES(14),
         FLOW_POOLDEVICE_CFG_ROUTES(15),
+        FLOW_POOLDEVICE_CFG_ROUTES(16),
+        FLOW_POOLDEVICE_CFG_ROUTES(17),
+        FLOW_POOLDEVICE_CFG_ROUTES(18),
+        FLOW_POOLDEVICE_CFG_ROUTES(19),
+        FLOW_POOLDEVICE_CFG_ROUTES(20),
+        FLOW_POOLDEVICE_CFG_ROUTES(21),
+        FLOW_POOLDEVICE_CFG_ROUTES(22),
+        FLOW_POOLDEVICE_CFG_ROUTES(23),
 #undef FLOW_POOLDEVICE_CFG_ROUTES
     };
     static_assert((sizeof(kPoolDeviceCfgRoutes) / sizeof(kPoolDeviceCfgRoutes[0])) <= MqttConfigRouteProducer::MaxRoutes,
@@ -407,7 +417,7 @@ void PoolDeviceModule::onConfigLoaded(ConfigStore&, ServiceRegistry& services)
             // Follow the configured primary output, not the PoolDevice slot number.
             IoEndpointMeta output{};
             const bool hasOutputName = driverParsed &&
-                s.driverConfig.capabilities.kind != PoolControlKind::Rs485 &&
+                !poolRemoteControl(s.driverConfig.capabilities.kind) &&
                 ioSvc_ && ioSvc_->meta &&
                 ioSvc_->meta(ioSvc_->ctx, s.driverConfig.outputs[0], &output) == IO_OK &&
                 output.name[0];
@@ -423,6 +433,7 @@ void PoolDeviceModule::onConfigLoaded(ConfigStore&, ServiceRegistry& services)
                                      runtimePersistBuf_[i]);
         }
     }
+    registerMqttEquipment_();
     restoreOverrides_();
     registerOverrideHa_();
     requestPeriodReconcile_();
@@ -453,7 +464,7 @@ void PoolDeviceModule::registerDriverHa_(uint8_t slot)
 {
     auto& s = slots_[slot];
     const auto& c = s.driverConfig.capabilities;
-    if (!haSvc_ || !s.def.enabled || c.kind == PoolControlKind::Relay) return;
+    if (!haSvc_ || !s.def.enabled || poolBinaryControl(c.kind)) return;
     snprintf(s.haSuffix, sizeof(s.haSuffix), "pd%u_setpoint", unsigned(slot));
     snprintf(s.haTopic, sizeof(s.haTopic), "rt/pdm/state/pd%u", unsigned(slot));
     snprintf(s.haCommand, sizeof(s.haCommand),

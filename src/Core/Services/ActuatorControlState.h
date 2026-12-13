@@ -13,7 +13,7 @@ struct ActuatorOverridePolicy {
     bool ready = true;
     bool allowOn = true;
     bool allowOff = true;
-    uint16_t requiredOnMask = 0;
+    uint32_t requiredOnMask = 0;
 };
 
 struct ActuatorControlState {

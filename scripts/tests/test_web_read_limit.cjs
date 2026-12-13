@@ -57,13 +57,13 @@ loadFunctions(source, context, ['fetchJsonResponse', 'loadPoolLogicDeviceSlotLab
     context.loadPoolLogicDeviceSlotLabels(false),
     context.fetchJsonResponse('documentation')
   ]);
-  assert.equal(maximum, 2); // All 16 labels share admission with other JSON reads.
-  assert.equal(started.length - before, 17);
-  for (let slot = 0; slot < 16; slot++) assert.equal(cache[slot], 'Output ' + slot);
+  assert.equal(maximum, 2); // All 24 labels share admission with other JSON reads.
+  assert.equal(started.length - before, 25);
+  for (let slot = 0; slot < 24; slot++) assert.equal(cache[slot], 'Output ' + slot);
   const cached = started.length;
   await context.loadPoolLogicDeviceSlotLabels(false);
   assert.equal(started.length, cached);
   await context.loadPoolLogicDeviceSlotLabels(true);
-  assert.equal(started.length, cached + 16);
-  console.log('JSON reads: shared limit=2 through body reception, writes bypass, error recovery, 16 labels, cache and forced reload OK');
+  assert.equal(started.length, cached + 24);
+  console.log('JSON reads: shared limit=2 through body reception, writes bypass, error recovery, 24 labels, cache and forced reload OK');
 })().catch(error => { console.error(error); process.exitCode = 1; });

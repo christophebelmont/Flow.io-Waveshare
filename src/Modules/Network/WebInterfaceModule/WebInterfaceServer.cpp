@@ -484,7 +484,7 @@ static int32_t requestIntParam_(AsyncWebServerRequest* request,
     return (int32_t)parsed;
 }
 
-static constexpr size_t kWebResponseBudgetBytes = 1408U * 1024U;
+static constexpr size_t kWebResponseBudgetBytes = 2048U * 1024U;
 static portMUX_TYPE gWebResponseBudgetMux = portMUX_INITIALIZER_UNLOCKED;
 static size_t gWebResponseBytesReserved = 0U;
 [[maybe_unused]] static uint32_t gWebResponseRejectCount = 0U;
@@ -6496,6 +6496,11 @@ void WebInterfaceModule::startServer_()
             normalized[sizeof(normalized) - 1] = '\0';
         }
 
+        // Must match the ten-value chunks in generate_cfgdoc_chunks.py.
+        constexpr size_t prefixLen = sizeof("data/value/d") - 1;
+        if (wi > prefixLen && !strncmp(normalized, "data/value/d", prefixLen) &&
+            strspn(normalized + prefixLen, "0123456789") == wi - prefixLen)
+            normalized[wi - 1] = 'x';
         const uint32_t digest = fnv1a32_(normalized);
         char assetPath[48] = {0};
         const int n = snprintf(assetPath, sizeof(assetPath), "/wc/m%08lx.j", (unsigned long)digest);
@@ -8321,7 +8326,7 @@ void WebInterfaceModule::startServer_()
                 poolSvc->writesEnabled && poolSvc->writesEnabled(poolSvc->ctx);
             auto outputs = deviceDoc.createNestedArray("outputs");
             for (uint8_t n = 0; n < devices[idx].outputCount; ++n) outputs.add(devices[idx].outputs[n]);
-            deviceDoc["readback"] = devices[idx].serialHasReadback;
+            deviceDoc["readback"] = devices[idx].serialHasReadback || devices[idx].capabilities.kind == PoolControlKind::Mqtt;
             deviceDoc["kind"] = uint8_t(devices[idx].capabilities.kind);
             deviceDoc["unit"] = uint8_t(devices[idx].capabilities.unit);
             deviceDoc["minimum"] = devices[idx].capabilities.minimum;

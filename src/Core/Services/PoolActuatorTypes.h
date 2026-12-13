@@ -5,7 +5,7 @@
 
 constexpr uint8_t POOL_MAX_SPEED_STEPS = 6;
 constexpr uint8_t POOL_MAX_RUN_MODES = 8;
-enum class PoolControlKind : uint8_t { Relay, Discrete, Analog, Rs485 };
+enum class PoolControlKind : uint8_t { Relay, Discrete, Analog, Rs485, Mqtt };
 enum class PoolSetpointUnit : uint8_t { SpeedPercent, PowerPercent, Celsius, Rpm };
 inline const char* poolSetpointUnitSymbol(PoolSetpointUnit unit)
 {
@@ -117,7 +117,20 @@ struct PoolSerialConfig {
     uint8_t retries = 1;
 };
 struct PoolFlowPoint { float setpoint = 0; float litresPerHour = 0; };
+struct PoolMqttConfig {
+    char commandTopic[64]{}, stateTopic[64]{};
+    char on[96] = "ON", off[96] = "OFF";
+    char stateKey[32]{}, stateOn[32] = "ON", stateOff[32] = "OFF";
+    uint32_t timeoutSec = 60;
+};
+inline bool poolRemoteControl(PoolControlKind kind) {
+    return kind == PoolControlKind::Rs485 || kind == PoolControlKind::Mqtt;
+}
+inline bool poolBinaryControl(PoolControlKind kind) {
+    return kind == PoolControlKind::Relay || kind == PoolControlKind::Mqtt;
+}
 struct PoolDriverConfig {
+    PoolMqttConfig mqtt{};
     PoolDeviceCapabilities capabilities{};
     IoId outputs[POOL_MAX_SPEED_STEPS] = {IO_ID_INVALID, IO_ID_INVALID, IO_ID_INVALID, IO_ID_INVALID, IO_ID_INVALID, IO_ID_INVALID};
     uint32_t breakBeforeMakeMs = 250;
@@ -127,9 +140,9 @@ struct PoolDriverConfig {
     // Minimum applied/observed level required of each dependency. Zero disables level check.
     uint32_t verifiedFlowGraceMs = 0; // Opt-in for a heater with verified local protection.
     bool mirror = false;
-    uint16_t dependencyOverrides = 0;
-    uint16_t dependencyConfirmed = 0;
-    float dependencyLevels[16]{}; // indexed by bit of dependsOnMask
+    uint32_t dependencyOverrides = 0;
+    uint32_t dependencyConfirmed = 0;
+    float dependencyLevels[EquipmentValueSlots]{}; // indexed by bit of dependsOnMask
     float dependencyMinimum = 0;
     bool requireConfirmedDependency = false;
     uint8_t flowPointCount = 0;

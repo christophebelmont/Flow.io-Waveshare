@@ -59,7 +59,7 @@ loadFunctions(source, context, [
       set('mode',2);check(field('counter_reset').disabled && !field('flow_unit').disabled,'flow');
       renderConfigFields(area,flowCfgCurrentModule,{d02_name:'out',d02_initial_on:0,binding_port:4,driver:'{}',flow_l_h:10});
       arrangeOutputFields(area,2,await loadPoolSections(2));
-      check(titles().join('/')==='Variables/Comportement au démarrage/Configuration des sorties physiques/Commande équipement/PoolLogic/Paramètres spécifiques','order');
+      check(titles().join('/')==='Variables/Comportement au démarrage/Commande équipement/Configuration des sorties physiques/PoolLogic/Paramètres spécifiques','order');
       set('dis_setpoint',750);
       const patch=JSON.parse(buildPatchJsonFromFields(area,flowCfgCurrentModule));
       check(!patch['poollogic/heater'] && !('dis_kp' in patch['poollogic/chlorine']),'untouched');

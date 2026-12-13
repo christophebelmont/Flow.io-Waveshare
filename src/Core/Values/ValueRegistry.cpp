@@ -39,7 +39,7 @@ bool ValueRegistry::begin() {
 
     if (!memory) return false;
     storage_ = new (memory) Storage{};
-    for (ValueId id = ValueIds::Equipment; id < ValueIds::Capacity; ++id) storage_->historyDisabled[id] = true;
+    for (ValueId id = ValueIds::Equipment; id < ValueIds::ExtraTank; ++id) storage_->historyDisabled[id] = true;
     return true;
 }
 void ValueRegistry::applyDisplayRangeOverride_(ValueId id, ValueMetadata& metadata) const {

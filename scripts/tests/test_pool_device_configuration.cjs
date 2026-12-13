@@ -14,7 +14,7 @@ function extract(name) {
   return source.slice(start, end);
 }
 class Element {
-  constructor(tag) { this.tag = tag; this.children = []; this.dataset = {}; this.handlers = {}; }
+  constructor(tag) { this.tag = tag; this.style = {}; this.children = []; this.dataset = {}; this.handlers = {}; }
   appendChild(child) { this.children.push(child); }
   setAttribute() {}
   addEventListener(event, fn) { this.handlers[event] = fn; }
@@ -28,7 +28,7 @@ const context = vm.createContext({
   storeConfigFieldInitialValue: () => {},
   isAnchoredPopoverOpenFor: () => false,
   openDependencyMaskPopover: (_trigger, popover) => { context.popover = popover; },
-  flowCfgPoolDeviceOptions: Array.from({ length: 16 }, (_, slot) => ({
+  flowCfgPoolDeviceOptions: Array.from({ length: 24 }, (_, slot) => ({
     value: slot, name: 'Device ' + slot, outputs: [slot], controllable: slot < 8
   }))
 });
@@ -37,13 +37,13 @@ for (const name of ['poolLogicDeviceSlotRef', 'dependencyMaskSlotFromModule',
   'updateDependencyMaskTrigger', 'buildDependencyMaskEditor']) {
   vm.runInContext(extract(name), context);
 }
-for (const currentSlot of [0, 8, 15]) {
+for (const currentSlot of [0, 8, 15, 16, 23]) {
   const editor = context.buildDependencyMaskEditor(null, 'depends_on_mask', 0, 'pdm/pd' + currentSlot);
   editor.element.children[0].handlers.click({ preventDefault() {}, stopPropagation() {} });
   const boxes = context.popover.children.map(row => row.children[0]);
   assert.deepEqual(boxes.map(box => Number(box.value)),
-    Array.from({ length: 16 }, (_, i) => i).filter(i => i !== currentSlot));
-  const target = currentSlot === 15 ? 14 : 15;
+    Array.from({ length: 24 }, (_, i) => i).filter(i => i !== currentSlot));
+  const target = currentSlot === 23 ? 16 : 23;
   const box = boxes.find(item => Number(item.value) === target);
   box.checked = true;
   box.handlers.change();
@@ -61,7 +61,7 @@ for (const locale of ['fr', 'en']) {
     `src/Modules/PoolDeviceModule/text/i18n.${locale}.json`), 'utf8'));
   assert.equal(catalog.translations[manifest.docs.pdm.label_t], 'PoolDevice');
 }
-console.log('PoolDevice configuration: hidden branch, all 15 valid dependencies, upper mask bits OK.');
+console.log('PoolDevice configuration: hidden branch, all 23 valid dependencies, upper mask bits OK.');
 
 
 // Configuration access must survive a driver change and a fresh browser session.
@@ -79,7 +79,7 @@ async function verifyDriverConfigurationAccess() {
       ok: true, data: { driver: JSON.stringify({ kind: 3, serial: { address: 7 } }) }
     }) };
   };
-  for (let slot = 0; slot < 16; ++slot) {
+  for (let slot = 0; slot < 24; ++slot) {
     const extension = await context.loadFlowCfgPdmExtensionData(
       'io/output/d' + String(slot).padStart(2, '0'), {});
     assert.equal(extension.module, 'pdm/pd' + slot);
@@ -91,6 +91,50 @@ async function verifyDriverConfigurationAccess() {
   assert.equal(calls.length, count);
   context.fetchWithBusyRetry = async () => ({ ok: false, json: async () => ({ ok: false }) });
   assert.equal(await context.loadFlowCfgPdmExtensionData('io/output/d00', {}), null);
-  console.log('PoolDevice configuration: RS485 access survives restart for all 16 slots.');
+  console.log('PoolDevice configuration: RS485 access survives restart for all 24 slots.');
 }
 verifyDriverConfigurationAccess().catch(error => { console.error(error); process.exitCode = 1; });
+
+// Exercise the actual editor without a browser or an MQTT connection.
+Object.assign(Element.prototype, {
+  append(...children) { this.children.push(...children); },
+  add(option) { this.children.push(option); },
+  replaceChildren(...children) { this.children = children; },
+  setCustomValidity(error) { this.error = error; }
+});
+Object.defineProperty(Element.prototype, 'validity', {get() {
+  const valid = !this.error && (!this.required || !!this.value) &&
+    (this.type !== 'number' || (Number(this.value) >= this.min && Number(this.value) <= this.max));
+  return {valid};
+}});
+Object.assign(context, {Option:class {}, TextEncoder, flowCfgOutputOptions:[]});
+vm.runInContext(extract('buildPoolDriverEditor'), context);
+{
+  const {element, input} = context.buildPoolDriverEditor('{"kind":0,"outputs":[23]}', 'pdm/pd23');
+  const [toggle, mode] = element.children[1].children.map(label => label.children[0]);
+  assert(toggle.checked);
+  mode.value = '4'; mode.handlers.change();
+  assert(input.dataset.validationError);
+  const fields = Object.fromEntries(element.settings.children.filter(row => row.tag === 'label')
+    .map(row => [row.children[0].dataset.mqtt, row.children[0]]));
+  const set = (key, value) => { fields[key].value = value; fields[key].handlers.input(); };
+  set('command_topic','external/set');
+  set('state_topic','external/set');
+  assert(input.dataset.validationError);
+  set('state_topic','external/+');
+  assert(input.dataset.validationError);
+  set('state_topic','external/status');
+  set('on','{"run":true}'); set('off','{"run":false}');
+  set('state_key','run'); set('state_on','true'); set('state_off','false');
+  set('timeout_s','0'); assert(input.dataset.validationError);
+  set('timeout_s','120'); assert(!input.dataset.validationError);
+  const saved = JSON.parse(input.value);
+  assert(saved.mirror && saved.kind === 4 && saved.mqtt.timeout_s === 120);
+  toggle.checked = false; toggle.handlers.change();
+  assert(!JSON.parse(input.value).mirror);
+  assert.deepEqual(JSON.parse(input.value).mqtt, saved.mqtt);
+  assert.equal(element.dataset.physical, 'false');
+  mode.value = '0'; mode.handlers.change();
+  assert.deepEqual(JSON.parse(input.value), {kind:0, outputs:[23]});
+  console.log('MQTT: topics, JSON, timeout, implicit mirror and relay restoration OK.');
+}

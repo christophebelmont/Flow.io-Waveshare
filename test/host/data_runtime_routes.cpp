@@ -63,11 +63,11 @@ int main() {
     assert(runtime.registerProvider(&data)); // Same provider order as the board.
     assert(runtime.registerProvider(&io));
     data.onConfigLoaded(config, services);
-    // All 39 counter/rate/flow defaults are selected, but none has a producer.
+    // All 48 counter/rate/flow defaults are selected, but none has a producer.
     unsigned selected = 0;
     for (const auto& d : kDataValues)
         if (d.kind == DataValueKind::Counter && data._store.publishHa(d.id)) ++selected;
-    assert(selected == 39);
+    assert(selected == 48);
     data.onStart(config, services);
     runtime.rebuildRoutes(); // MQTT starts after all module config callbacks.
 

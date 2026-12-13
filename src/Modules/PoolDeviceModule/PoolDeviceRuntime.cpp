@@ -639,7 +639,7 @@ bool PoolDeviceModule::configureDriver_(uint8_t slot)
         snprintf(s.driverError, sizeof(s.driverError), "Requested speed persistence unavailable");
         return false;
     }
-    if (s.def.tankCapacityMl > 0 && s.driverConfig.capabilities.kind != PoolControlKind::Relay &&
+    if (s.def.tankCapacityMl > 0 && !poolBinaryControl(s.driverConfig.capabilities.kind) &&
         (!isfinite(poolCalibratedFlow(s.driverConfig, s.driverConfig.capabilities.minimum)) ||
          !isfinite(poolCalibratedFlow(s.driverConfig, s.driverConfig.capabilities.maximum)))) {
         snprintf(s.driverError, sizeof(s.driverError), "Dosing requires a flow curve covering the operating range");
@@ -649,9 +649,26 @@ bool PoolDeviceModule::configureDriver_(uint8_t slot)
     const auto kind = s.driverConfig.capabilities.kind;
     s.ioId = kind == PoolControlKind::Relay ? s.driverConfig.outputs[0] : IO_ID_INVALID;
     const uint8_t owner = slot + 1;
-    if (kind != PoolControlKind::Rs485) {
+    if (s.driverConfig.mirror) {
+        const IoId id = IO_ID_DO_BASE + slot;
+        if (!ioSvc_->claimOutputs || !ioSvc_->writeDigital ||
+            ioSvc_->claimOutputs(ioSvc_->ctx, &id, 1, owner) != IO_OK ||
+            ioSvc_->writeDigital(ioSvc_->ctx, id, false, millis(), owner) != IO_OK) {
+            snprintf(s.driverError, sizeof(s.driverError), "Mirror output unavailable");
+            return false;
+        }
+    }
+    if (kind == PoolControlKind::Mqtt && !s.mqttRegistered) {
+        snprintf(s.driverError, sizeof(s.driverError), "MQTT unavailable or conflicting topics");
+        return false;
+    }
+    if (!poolRemoteControl(kind)) {
         const uint8_t count = kind == PoolControlKind::Discrete ? s.driverConfig.capabilities.stepCount : 1;
         for (uint8_t i = 0; i < count; ++i) {
+            if (s.driverConfig.mirror && s.driverConfig.outputs[i] == IO_ID_DO_BASE + slot) {
+                snprintf(s.driverError, sizeof(s.driverError), "Mirror conflicts with speed output");
+                return false;
+            }
             IoEndpointMeta meta{};
             if (!ioSvc_->meta || ioSvc_->meta(ioSvc_->ctx, s.driverConfig.outputs[i], &meta) != IO_OK ||
                 meta.kind != (kind == PoolControlKind::Analog ? IO_KIND_ANALOG_OUT : IO_KIND_DIGITAL_OUT)) {
@@ -671,16 +688,7 @@ bool PoolDeviceModule::configureDriver_(uint8_t slot)
             ioSvc_->claimOutputs(ioSvc_->ctx, s.driverConfig.outputs, count, owner) != IO_OK)) {
             snprintf(s.driverError, sizeof(s.driverError), "Output reservation conflict or pulse output"); return false;
         }
-    } else {
-        if (s.driverConfig.mirror) {
-            const IoId id = IO_ID_DO_BASE + slot;
-            if (!ioSvc_->claimOutputs || !ioSvc_->writeDigital ||
-                ioSvc_->claimOutputs(ioSvc_->ctx, &id, 1, owner) != IO_OK ||
-                ioSvc_->writeDigital(ioSvc_->ctx, id, false, millis(), owner) != IO_OK) {
-                snprintf(s.driverError, sizeof(s.driverError), "Mirror output unavailable");
-                return false;
-            }
-        }
+    } else if (kind == PoolControlKind::Rs485) {
         for (uint8_t i = 0; i < slot; ++i) {
             const auto& other = slots_[i];
             if (other.used && other.driverReady && other.def.enabled && s.def.enabled &&
@@ -692,6 +700,7 @@ bool PoolDeviceModule::configureDriver_(uint8_t slot)
         }
     }
     auto& driver = s.driver.configure(kind);
+    if (auto* mqtt = s.driver.mqtt()) mqtt->attach(mqttSvc_);
     if (!driver.begin(s.driverConfig, ioSvc_, serialSvc_, owner)) {
         snprintf(s.driverError, sizeof(s.driverError), "Driver service unavailable"); return false;
     }

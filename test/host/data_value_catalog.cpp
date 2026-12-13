@@ -14,7 +14,7 @@ int main() {
     const ValueId fill = dataValueReference("pd2.tank.fill_percent", strlen("pd2.tank.fill_percent"));
     const ValueId remaining = dataValueReference("pd2.tank.remaining_l", strlen("pd2.tank.remaining_l"));
     assert(fill == 117 && remaining == 116);
-    assert(dataValueReference("pd16.tank.fill_percent", 22) == VALUE_INVALID);
+    assert(dataValueReference("pd24.tank.fill_percent", 22) == VALUE_INVALID);
     assert(!ValueIds::isDerived(fill));
     assert(isValidRuntimeUiId(kDataRuntimeUiBase + fill));
     assert(!isValidRuntimeUiId(kDataRuntimeUiBase + ValueIds::Capacity));

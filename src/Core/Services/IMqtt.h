@@ -55,12 +55,15 @@ struct MqttPublishProducer {
 struct MqttInboundMessage {
     const char* topic = nullptr;
     const char* payload = nullptr;
+    bool retained = false;
+    uint32_t receivedMs = 0;
 };
 
 struct MqttInboundHandler {
     const char* topicSuffix = nullptr;
     void* ctx = nullptr;
     void (*onMessage)(void* ctx, const MqttInboundMessage& message) = nullptr;
+    bool absolute = false; // Do not prepend the Flow.io device prefix.
 };
 
 /** @brief Service wrapper exposed by MQTTModule. */

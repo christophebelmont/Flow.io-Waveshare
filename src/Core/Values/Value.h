@@ -15,14 +15,18 @@ constexpr ValueId AnalogOrp = 0, AnalogPh = 1, AnalogPressure = 2,
 constexpr uint8_t DerivedCapacity = 5;
 // Keep existing persisted/history identities stable. Equipment metrics have their own range.
 constexpr ValueId PoolTank = 112;
-constexpr uint8_t PoolTankSlots = 16;
-constexpr ValueId PoolUptime = PoolTank + 2 * PoolTankSlots;
-constexpr ValueId DigitalState = PoolUptime + PoolTankSlots;
+constexpr uint8_t PoolTankSlots = EquipmentValueSlots;
+constexpr ValueId PoolUptime = PoolTank + 2 * EquipmentValueLegacySlots;
+constexpr ValueId DigitalState = PoolUptime + EquipmentValueLegacySlots;
 constexpr ValueId Equipment = EquipmentValueBase;
 static_assert(Equipment == DigitalState + 16, "Existing value identities must remain stable");
 constexpr uint8_t EquipmentStride = EquipmentValueStride;
-constexpr uint16_t Capacity = Equipment + EquipmentValueSlots * EquipmentStride;
-constexpr bool isEquipment(ValueId id) { return id >= Equipment && id < Capacity; }
+constexpr ValueId ExtraTank = Equipment + EquipmentValueSlots * EquipmentStride;
+constexpr ValueId ExtraUptime = ExtraTank + 2 * (PoolTankSlots - EquipmentValueLegacySlots);
+constexpr uint16_t Capacity = ExtraUptime + (PoolTankSlots - EquipmentValueLegacySlots);
+static_assert(EquipmentValueLegacySlots == 16 && EquipmentValueSlots >= EquipmentValueLegacySlots,
+              "Keep the original 16-slot data banks stable");
+constexpr bool isEquipment(ValueId id) { return id >= Equipment && id < ExtraTank; }
 constexpr bool isDigitalState(ValueId id) { return id >= DigitalState && id < Equipment; }
 constexpr bool isDerived(ValueId id) { return id >= Derived && id < Derived + DerivedCapacity; }
 }

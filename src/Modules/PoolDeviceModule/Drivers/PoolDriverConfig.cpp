@@ -7,6 +7,15 @@
 #include <cstring>
 
 namespace {
+template<size_t N> bool textField(JsonObjectConst object, const char* key, char (&out)[N])
+{
+    if (!object.containsKey(key)) return true;
+    if (!object[key].is<const char*>()) return false;
+    const auto text = object[key].as<JsonString>();
+    if (text.size() >= N || text.size() != strlen(text.c_str())) return false;
+    memcpy(out, text.c_str(), text.size() + 1);
+    return true;
+}
 template<class T> bool field(JsonObjectConst object, const char* key, T& value)
 {
     if (!object.containsKey(key)) return true;
@@ -39,7 +48,7 @@ bool parsePoolDriverConfig(const char* json, PoolDriverConfig& out, char* error,
     const auto obj = doc.as<JsonObjectConst>();
     PoolDriverConfig c{};
     uint8_t mode = 0, unit = 0;
-    if (!obj["kind"].is<uint8_t>() || !field(obj, "kind", mode) || mode > 3 ||
+    if (!obj["kind"].is<uint8_t>() || !field(obj, "kind", mode) || mode > uint8_t(PoolControlKind::Mqtt) ||
         !field(obj, "unit", unit) || unit > uint8_t(PoolSetpointUnit::Rpm)) return fail("invalid driver kind/unit");
     auto& caps = c.capabilities;
     caps.kind = PoolControlKind(mode); caps.unit = PoolSetpointUnit(unit);
@@ -49,7 +58,15 @@ bool parsePoolDriverConfig(const char* json, PoolDriverConfig& out, char* error,
         !field(obj, "verified_flow_grace_ms", c.verifiedFlowGraceMs) ||
         !field(obj, "dependency_minimum", c.dependencyMinimum) ||
         !field(obj, "dependency_confirmed", c.requireConfirmedDependency)) return fail("invalid control parameters");
-    if (caps.kind != PoolControlKind::Rs485) {
+    if (caps.kind == PoolControlKind::Mqtt) {
+        const auto mqtt = obj["mqtt"].as<JsonObjectConst>();
+        auto& m = c.mqtt;
+        if (mqtt.isNull() || !textField(mqtt, "command_topic", m.commandTopic) ||
+            !textField(mqtt, "state_topic", m.stateTopic) || !textField(mqtt, "on", m.on) ||
+            !textField(mqtt, "off", m.off) || !textField(mqtt, "state_key", m.stateKey) ||
+            !textField(mqtt, "state_on", m.stateOn) || !textField(mqtt, "state_off", m.stateOff) ||
+            !field(mqtt, "timeout_s", m.timeoutSec)) return fail("invalid MQTT settings");
+    } else if (caps.kind != PoolControlKind::Rs485) {
         if (!obj["outputs"].is<JsonArrayConst>()) return fail("outputs array required");
         auto outputs = obj["outputs"].as<JsonArrayConst>();
         if (outputs.size() == 0 || outputs.size() > POOL_MAX_SPEED_STEPS ||
@@ -133,11 +150,11 @@ bool parsePoolDriverConfig(const char* json, PoolDriverConfig& out, char* error,
         if (!obj["dependencies"].is<JsonArrayConst>()) return fail("invalid dependencies");
         for (auto item : obj["dependencies"].as<JsonArrayConst>()) {
             auto rule = item.as<JsonArrayConst>();
-            if (rule.size() != 3 || !rule[0].is<uint8_t>() || rule[0].as<unsigned>() >= 16 ||
+            if (rule.size() != 3 || !rule[0].is<uint8_t>() || rule[0].as<unsigned>() >= EquipmentValueSlots ||
                 !rule[1].is<float>() || !std::isfinite(rule[1].as<float>()) || !rule[2].is<bool>())
                 return fail("invalid dependency rule");
             const uint8_t slot = rule[0].as<uint8_t>();
-            const uint16_t bit = uint16_t(1U << slot);
+            const uint32_t bit = 1U << slot;
             if (c.dependencyOverrides & bit) return fail("duplicate dependency");
             c.dependencyOverrides |= bit;
             c.dependencyLevels[slot] = rule[1].as<float>();
@@ -161,7 +178,7 @@ bool serializePoolDriverConfig(const PoolDriverConfig& c, char* out, size_t size
     if (c.mirror) doc["mirror"] = true;
     if (c.dependencyOverrides) {
         auto rules = doc.createNestedArray("dependencies");
-        for (uint8_t i = 0; i < 16; ++i) {
+        for (uint8_t i = 0; i < EquipmentValueSlots; ++i) {
             if (!(c.dependencyOverrides & (1U << i))) continue;
             auto rule = rules.createNestedArray();
             rule.add(i); rule.add(c.dependencyLevels[i]); rule.add(bool(c.dependencyConfirmed & (1U << i)));
@@ -174,7 +191,14 @@ bool serializePoolDriverConfig(const PoolDriverConfig& c, char* out, size_t size
             auto point = curve.createNestedArray(); point.add(c.flowPoints[i].setpoint); point.add(c.flowPoints[i].litresPerHour);
         }
     }
-    if (c.capabilities.kind != PoolControlKind::Rs485) {
+    if (c.capabilities.kind == PoolControlKind::Mqtt) {
+        const auto& m = c.mqtt;
+        auto mqtt = doc.createNestedObject("mqtt");
+        mqtt["command_topic"] = m.commandTopic; mqtt["state_topic"] = m.stateTopic;
+        mqtt["on"] = m.on; mqtt["off"] = m.off; mqtt["state_key"] = m.stateKey;
+        mqtt["state_on"] = m.stateOn; mqtt["state_off"] = m.stateOff;
+        mqtt["timeout_s"] = m.timeoutSec;
+    } else if (c.capabilities.kind != PoolControlKind::Rs485) {
         auto outputs = doc.createNestedArray("outputs");
         const uint8_t count = c.capabilities.kind == PoolControlKind::Discrete ? c.capabilities.stepCount : 1;
         for (uint8_t i = 0; i < count; ++i) outputs.add(c.outputs[i]);
@@ -222,4 +246,25 @@ bool serializePoolDriverConfig(const PoolDriverConfig& c, char* out, size_t size
     }
     if (doc.overflowed() || measureJson(doc) >= size) return false;
     serializeJson(doc, out, size); return true;
+}
+
+bool parsePoolMqttState(const PoolMqttConfig& config, const char* payload, bool& running)
+{
+    if (!payload) return false;
+    auto match = [&](const char* value) {
+        if (!strcmp(value, config.stateOn)) { running = true; return true; }
+        if (!strcmp(value, config.stateOff)) { running = false; return true; }
+        return false;
+    };
+    if (!config.stateKey[0]) return match(payload);
+    SpiRamJsonDocument doc(1024);
+    if (deserializeJson(doc, payload) || !doc.is<JsonObject>()) return false;
+    const auto value = doc[config.stateKey].as<JsonVariantConst>();
+    if (value.is<const char*>()) {
+        const auto text = value.as<JsonString>();
+        return text.size() == strlen(text.c_str()) && match(text.c_str());
+    }
+    if (!value.is<bool>() && !value.is<double>()) return false;
+    char scalar[sizeof(config.stateOn)]{};
+    return serializeJson(value, scalar, sizeof(scalar)) < sizeof(scalar) && match(scalar);
 }

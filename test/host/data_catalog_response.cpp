@@ -81,7 +81,7 @@ int main() {
         received.append(reinterpret_cast<char*>(chunk), n); index += n;
     }
     assert(body->fillAt(chunk, sizeof(chunk), body->length()) == 0);
-    DynamicJsonDocument json(1024 * 1024);
+    DynamicJsonDocument json(2 * 1024 * 1024);
     assert(!deserializeJson(json, received));
     assert(json["values"].size() == kDataValueCount);
     assert(json["values"][0]["value"].as<std::string>() == "18446744073709551615");

@@ -18,7 +18,7 @@ int main() {
     const auto fill = tankId(1, TankMetric::FillPercent);
     assert(remaining != fill && !ValueIds::isDerived(remaining));
     assert(!contains(VALUE_INVALID) && !contains(ValueIds::Analog));
-    assert(tankId(16, TankMetric::FillPercent) == VALUE_INVALID);
+    assert(tankId(24, TankMetric::FillPercent) == VALUE_INVALID);
     ValueSnapshot snapshot;
     ValueMetadata meta;
     assert(registry.read(fill, snapshot, &meta));

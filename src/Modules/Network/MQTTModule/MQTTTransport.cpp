@@ -240,6 +240,10 @@ void MQTTModule::onConnect_(bool)
         const MqttInboundHandler* h = handlers[i];
         if (!h || !h->topicSuffix || h->topicSuffix[0] == '\0') continue;
         char topic[Limits::Mqtt::Buffers::Topic] = {0};
+        if (h->absolute) {
+            (void)esp_mqtt_client_subscribe(client_, h->topicSuffix, 0);
+            continue;
+        }
         formatTopic(topic, sizeof(topic), h->topicSuffix);
         if (topic[0] != '\0') {
             (void)esp_mqtt_client_subscribe(client_, topic, 0);
@@ -312,7 +316,7 @@ void MQTTModule::onMessage_(const char* topic,
                             const char* payload,
                             size_t len,
                             size_t index,
-                            size_t total)
+                            size_t total, bool retained)
 {
     if (!rxQ_) return;
     if (!topic || !payload) {
@@ -329,7 +333,10 @@ void MQTTModule::onMessage_(const char* topic,
         return;
     }
 
+    if (memchr(payload, 0, len)) { countRxDrop_(); return; }
     RxMsg msg{};
+    msg.retained = retained;
+    msg.receivedMs = millis();
     memcpy(msg.topic, topic, topicLen);
     msg.topic[topicLen] = '\0';
     memcpy(msg.payload, payload, len);
@@ -387,7 +394,7 @@ void MQTTModule::mqttEventHandlerStatic_(void* handler_args,
                              ev->data,
                              (size_t)ev->data_len,
                              (size_t)ev->current_data_offset,
-                             (size_t)ev->total_data_len);
+                             (size_t)ev->total_data_len, ev->retain);
             break;
         default:
             break;

@@ -38,10 +38,10 @@ void MQTTModule::processRx_(const RxMsg& msg)
         const MqttInboundHandler* h = handlers[i];
         if (!h || !h->topicSuffix || !h->onMessage) continue;
         char topic[Limits::Mqtt::Buffers::Topic] = {0};
-        formatTopic(topic, sizeof(topic), h->topicSuffix);
-        if (strcmp(msg.topic, topic) != 0) continue;
+        if (!h->absolute) formatTopic(topic, sizeof(topic), h->topicSuffix);
+        if (strcmp(msg.topic, h->absolute ? h->topicSuffix : topic) != 0) continue;
 
-        const MqttInboundMessage inbound{msg.topic, msg.payload};
+        const MqttInboundMessage inbound{msg.topic, msg.payload, msg.retained, msg.receivedMs};
         h->onMessage(h->ctx, inbound);
         return;
     }

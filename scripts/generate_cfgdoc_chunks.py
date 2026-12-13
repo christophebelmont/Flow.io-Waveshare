@@ -9,6 +9,7 @@ Outputs (SPIFFS-short names):
 from __future__ import annotations
 
 import json
+from generate_config_docs import WAVESHARE_DIGITAL_OUTPUT_LAST_SLOT, _expand_output_slots
 from pathlib import Path
 from typing import Dict, Iterable, List, Tuple
 
@@ -193,21 +194,29 @@ def main() -> int:
         path.unlink()
 
     modules_index: Dict[str, str] = {}
-    for module_key in sorted(modules.keys()):
+    # Ten adjacent value modules share one gzip file. A separate SPIFFS
+    # index page per small document no longer fits the paired OTA partitions.
+    chunks = {}
+    prefix = "data/value/d"
+    for key, docs in modules.items():
+        chunk = key[:-1] + "x" if key.startswith(prefix) and key[len(prefix):].isdigit() else key
+        chunks.setdefault(chunk, {}).update(docs)
+        modules_index[key] = _safe_module_file_name(chunk)
+    for module_key in sorted(chunks):
         file_name = _safe_module_file_name(module_key)
         payload = {
             "ok": True,
             "module": module_key,
-            "docs": modules[module_key],
+            "docs": chunks[module_key],
             "meta": {},
         }
         out_file = CFGDOC_DIR / file_name
         out_file.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-        modules_index[module_key] = file_name
 
     i18n_by_locale = _collect_consolidated_i18n()
     locales = sorted(i18n_by_locale.keys())
     for locale, translations in i18n_by_locale.items():
+        _expand_output_slots({}, {}, translations, WAVESHARE_DIGITAL_OUTPUT_LAST_SLOT)
         i18n_payload = {
             "ok": True,
             "locale": locale,

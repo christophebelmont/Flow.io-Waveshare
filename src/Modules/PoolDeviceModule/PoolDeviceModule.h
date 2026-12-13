@@ -43,7 +43,7 @@ struct PoolDeviceDefinition {
     float flowLPerHour = 0.0f;     // used for dosing volumes
     float tankCapacityMl = 0.0f;   // 0 means "not tracked"
     float tankInitialMl = 0.0f;    // <=0 means "use capacity"
-    uint16_t dependsOnMask = 0;     // bit per pool-device slot
+    int32_t dependsOnMask = 0;     // bit per pool-device slot
     int32_t maxUptimeDaySec = 0;   // 0 means "unlimited"
 };
 
@@ -127,7 +127,11 @@ private:
         PoolDriverConfig driverConfig{};
         PoolDeviceDriver driver{};
         char driverJson[POOL_DRIVER_CONFIG_BYTES]{};
+        MqttInboundHandler mqttStateHandler{};
+        char mqttStateTopic[sizeof(PoolMqttConfig::stateTopic)]{};
+        bool mqttRegistered = false;
         char driverKey[16]{};
+        char dependsKey[16]{};
         char requestedRpmKey[16]{};
         float requestedRpm = 0;
         char runStateKey[16]{};
@@ -243,7 +247,7 @@ private:
     bool buildOverrideSnapshot_(bool all, char*, size_t, uint32_t&) const;
     ActuatorOverrideDuration overrideDuration_;
     uint8_t overrideSelection_ = 0xFF;
-    char overrideOptions_[1024]{};
+    char overrideOptions_[1536]{};
     PoolDeviceSvcStatus svcSetRunningImpl_(uint8_t slot, uint8_t on);
     PoolDeviceSvcStatus svcSetManualRunningImpl_(uint8_t slot, uint8_t on);
     PoolDeviceSvcStatus setRunning_(uint8_t slot, uint8_t on, bool manual, const float* setpoint = nullptr);
@@ -344,6 +348,8 @@ private:
     const ModbusMasterService* serialSvc_ = nullptr;
     const TimeService* timeSvc_ = nullptr;
     const CommandService* cmdSvc_ = nullptr;
+    MqttPublishProducer equipmentProducer_{};
+    void registerMqttEquipment_();
     const MqttService* mqttSvc_ = nullptr;
     const HAService* haSvc_ = nullptr;
     const ActivityLogService* activityLogSvc_ = nullptr;
@@ -379,7 +385,7 @@ private:
     ConfigVariable<char,0>* cfgDriverVar_ = nullptr;
     ConfigVariable<float,0>* cfgRequestedRpmVar_ = nullptr;
     ConfigVariable<bool,0>* cfgEnabledVar_ = nullptr;
-    ConfigVariable<uint16_t,0>* cfgDependsVar_ = nullptr;
+    ConfigVariable<int32_t,0>* cfgDependsVar_ = nullptr;
     ConfigVariable<float,0>* cfgFlowVar_ = nullptr;
     ConfigVariable<float,0>* cfgTankCapVar_ = nullptr;
     ConfigVariable<float,0>* cfgTankInitVar_ = nullptr;

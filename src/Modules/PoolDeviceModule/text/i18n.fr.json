@@ -241,7 +241,7 @@
     "runtimeui.pooldev.reset.countText": "{count} équipements",
     "runtimeui.pooldev.setpoint": "Consigne",
     "cfgdocs.pooldev.driver.label": "Commande équipement",
-    "cfgdocs.pooldev.driver.help": "Raccordement et protocole de l’équipement. Appliqué au redémarrage.",
+    "cfgdocs.pooldev.driver.help": "Avec une autre commande, ON/OFF pilote automatiquement la sortie physique en miroir.",
     "cfgmods.pdm.label": "PoolDevice",
     "pool.driver.serialControl": "Commande série",
     "pool.driver.separateRun": "Consigne puis marche",

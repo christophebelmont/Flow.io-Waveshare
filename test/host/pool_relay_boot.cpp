@@ -31,7 +31,7 @@ template<class... T> void ignore(T&&...) {}
 #define portENTER_CRITICAL(...) ((void)0)
 #define portEXIT_CRITICAL(...) ((void)0)
 namespace VolumeUnits { float millilitresToLitres(float ml) { return ml / 1000; } }
-namespace SerialEquipmentValues { template<class... T> void publish(T&&...) {} }
+namespace SerialEquipmentValues { template<class... T> int id(T&&...) { return 0; } template<class... T> void publish(T&&...) {} }
 namespace InternalAnalogSources { template<class... T> void publishTank(T&&...) {} }
 namespace PoolDeviceValues { template<class... T> void publishUptime(T&&...) {} }
 constexpr DataKey DATAKEY_POOL_DEVICE_STATE_BASE = DataKeys::PoolDeviceStateBase;
@@ -40,7 +40,7 @@ struct RuntimeData {
     PoolDeviceRuntimeData pool;
 };
 struct DataStore {
-    int values = 0;
+    struct Values { template<class... T> bool write(T&&...) { return true; } } values;
     RuntimeData runtime{};
     std::vector<DataKey> notifications;
     RuntimeData& dataMutable() { return runtime; }

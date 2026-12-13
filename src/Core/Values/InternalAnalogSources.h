@@ -7,17 +7,21 @@ static_assert(ValueIds::Derived + ValueIds::DerivedCapacity <= ValueIds::PoolTan
 enum class TankMetric : uint8_t { RemainingL, FillPercent };
 constexpr uint64_t FreshnessMs = 5000;
 constexpr ValueId tankId(uint8_t slot, TankMetric metric) {
-    return slot < ValueIds::PoolTankSlots
-        ? ValueIds::PoolTank + 2 * slot + static_cast<uint8_t>(metric) : VALUE_INVALID;
+    if (slot >= ValueIds::PoolTankSlots) return VALUE_INVALID;
+    const ValueId base = slot < EquipmentValueLegacySlots ? ValueIds::PoolTank + 2 * slot
+        : ValueIds::ExtraTank + 2 * (slot - EquipmentValueLegacySlots);
+    return base + static_cast<uint8_t>(metric);
 }
 constexpr bool contains(ValueId id) {
-    return id >= ValueIds::PoolTank && id < ValueIds::PoolUptime;
+    return (id >= ValueIds::PoolTank && id < ValueIds::PoolUptime) ||
+           (id >= ValueIds::ExtraTank && id < ValueIds::ExtraUptime);
 }
 constexpr const char* unit(ValueId id) {
     return contains(id) ? ((id - ValueIds::PoolTank) % 2 == 0 ? "L" : "%") : "";
 }
 inline bool define(ValueRegistry& registry) {
-    for (ValueId id = ValueIds::PoolTank; id < ValueIds::PoolUptime; ++id) {
+    for (uint8_t index = 0; index < 2 * ValueIds::PoolTankSlots; ++index) {
+        const auto id = tankId(index / 2, TankMetric(index % 2));
         ValueMetadata meta{};
         setValueUnit(meta.displayUnit, unit(id));
         meta.precision = ((id - ValueIds::PoolTank) % 2 == 0) ? 3 : 1;

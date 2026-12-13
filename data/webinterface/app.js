@@ -7899,7 +7899,7 @@
     }
 
     // Keep IOSlots and DomainSlots aligned with the Config Store ranges:
-    // analog a00..a23, input i00..i15, then outputs d00..d15.
+    // analog a00..a23, input i00..i15, then outputs d00..d23.
     function ioCablageSlotCompare(a, b) {
       const rank = { analog_in: 0, digital_in: 1, digital_out: 2 };
       const ak = Object.prototype.hasOwnProperty.call(rank, a && a.io_slot) ? rank[a.io_slot] : 3;
@@ -10079,7 +10079,7 @@
 
       function buildSetpoint(target, column) {
         const wrapper = document.createElement('div');
-        if (!target.kind) {
+        if (!target.kind || target.kind === 4) {
           wrapper.textContent = '—';
           return { element: wrapper, update: () => {}, setPending: () => {} };
         }
@@ -10512,7 +10512,7 @@
         if (equipmentLayout) status.className = 'visually-hidden';
         wrapper.append(switchView.element, status);
         const setpointColumn = equipmentLayout && config.columns.find(column => column.type === 'setpoint');
-        const setpoint = setpointColumn && target.kind ? buildSetpoint(target, setpointColumn) : null;
+        const setpoint = setpointColumn && target.kind && target.kind !== 4 ? buildSetpoint(target, setpointColumn) : null;
         if (setpoint) wrapper.appendChild(setpoint.element);
         if (override) wrapper.appendChild(override.element);
         return { element: wrapper, update: (current) => {
@@ -14447,7 +14447,7 @@
 
     function poolLogicDeviceSlotRef(slot) {
       const n = Number.parseInt(slot, 10);
-      if (!Number.isFinite(n) || n < 0 || n > 15) return '';
+      if (!Number.isFinite(n) || n < 0 || n >= 24) return '';
       return 'd' + String(n).padStart(2, '0');
     }
 
@@ -14497,7 +14497,7 @@
         });
       }
       const out = [];
-      for (let slot = 0; slot <= 15; slot += 1) {
+      for (let slot = 0; slot < 24; slot += 1) {
         const base = byValue[slot] ? Object.assign({}, byValue[slot]) : { value: slot };
         base.value = slot;
         base.label = poolLogicDeviceSlotLabel(slot, base.label);
@@ -16104,7 +16104,7 @@
         }
       };
       const jobs = [];
-      for (let slot = 0; slot <= 15; slot += 1) {
+      for (let slot = 0; slot < 24; slot += 1) {
         jobs.push(fetchOne(slot));
       }
       await Promise.all(jobs);
@@ -16297,7 +16297,7 @@
       const match = clean.match(/^pdm\/pd(\d{1,2})$/);
       if (!match) return -1;
       const slot = Number.parseInt(match[1], 10);
-      return (Number.isFinite(slot) && slot >= 0 && slot <= 15) ? slot : -1;
+      return (Number.isFinite(slot) && slot >= 0 && slot < 24) ? slot : -1;
     }
 
     function dependencyMaskOutputRef(option) {
@@ -16357,7 +16357,7 @@
 
       let mask = 0;
       const parsedMask = Number.parseInt(value, 10);
-      if (Number.isFinite(parsedMask)) mask = Math.max(0, Math.trunc(parsedMask)) & 0xFFFF;
+      if (Number.isFinite(parsedMask)) mask = Math.max(0, Math.trunc(parsedMask)) & 0xFFFFFF;
 
       const input = document.createElement('input');
       input.type = 'hidden';
@@ -16390,7 +16390,7 @@
         box.addEventListener('change', () => {
           if (box.checked) mask |= (1 << slot);
           else mask &= ~(1 << slot);
-          mask &= 0xFFFF;
+          mask &= 0xFFFFFF;
           input.value = String(mask);
           updateDependencyMaskTrigger(trigger, entries, mask);
           input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -16923,11 +16923,52 @@
         return { element: root, input: stored };
       }
       const previousRelayOutput = config.kind === 0 ? config.outputs?.[0] : null;
-      const controls = document.createElement('div'); root.appendChild(controls);
+      const modeNames = [tr('output.none', 'Aucune'), tr('pool.driver.discrete','Vitesses par sorties'),
+        tr('pool.driver.analog','Sortie analogique'), 'RS485', tr('output.mqtt', 'MQTT extérieur')];
+      const selectors = document.createElement('div');
+      const relayLabel = document.createElement('label');
+      relayLabel.className = 'pool-relay-choice';
+      const relay = document.createElement('input');
+      relay.type = 'checkbox'; relay.checked = config.kind === 0 || config.mirror === true;
+      relay.dataset.relay = 'true';
+      relayLabel.append(relay, 'ON/OFF');
+      const modeLabel = document.createElement('label');
+      modeLabel.textContent = tr('output.additional', 'Autre commande');
+      const mode = document.createElement('select');
+      mode.className = 'control-input'; mode.dataset.driverKind = 'true';
+      modeNames.forEach((name, index) => mode.add(new Option(name, String(index))));
+      mode.value = String(config.kind);
+      modeLabel.appendChild(mode);
+      selectors.append(relayLabel, modeLabel);
+      root.appendChild(selectors);
+      const controls = document.createElement('div');
+      controls.className = 'pool-driver-settings';
+      root.appendChild(controls);
+      root.settings = controls;
+      const validateSelection = () => {
+        let error = '';
+        if (!relay.checked && config.kind === 0) error = tr('output.required', 'Sélectionner au moins une commande.');
+        if (config.mirror && root.dataset.connected === 'false')
+          error = tr('output.needPort', 'Choisir un port physique pour le miroir ON/OFF.');
+        if (config.mirror && root.dataset.pulse === 'true')
+          error = tr('output.noPulse', 'Désactiver les impulsions pour le miroir ON/OFF.');
+        stored.dataset.validationError = error || root.modeError || '';
+        mode.setCustomValidity(error);
+        return !error;
+      };
+      root.validateSelection = validateSelection;
+      const syncLayout = () => {
+        root.dataset.physical = String(relay.checked);
+        root.dataset.mode = String(config.kind);
+        root.dataset.modeTitle = modeNames[config.kind];
+        root.dispatchEvent(new Event('driver-layout'));
+        validateSelection();
+      };
       const hint = document.createElement('small');
       hint.textContent = tr('pool.driver.restart', 'Les changements de raccordement prennent effet au redémarrage.');
       root.appendChild(hint);
       const commit = () => {
+        validateSelection();
         stored.value = JSON.stringify(config);
         stored.dispatchEvent(new Event('input', { bubbles: true }));
       };
@@ -16950,23 +16991,6 @@
             input.setCustomValidity('');
           } catch (_) { input.setCustomValidity(tr('pool.driver.invalid', 'Valeur invalide')); input.reportValidity(); return; }
           object[key] = typeof fallback === 'boolean' ? next === 1 : next;
-          if (key === 'kind') {
-            delete config.verified_flow_grace_ms;
-            // Keep per-device safety rules independent of the control type.
-            for (const field of ['outputs','steps','unit','minimum','maximum','startup','dead_ms','gain','offset','off','flow_curve'])
-              delete config[field];
-            if (next === 3 && ![1, 2].includes(config.serial?.model)) config.serial = { model: 0 };
-            if (next === 0) config.outputs = [previousRelayOutput ?? slot];
-            if (next === 1) {
-              config.steps = [1000, 2000, 3000];
-              config.unit = 3;
-              config.minimum = 1000; config.maximum = config.startup = 3000;
-              config.outputs = config.steps.map(() => null);
-            }
-            if (next === 2) config.outputs = [null];
-            if (next !== 3) { delete config.mirror; delete config.serial; }
-            render();
-          }
           if (config.kind === 2 && ['minimum','maximum','gain','offset','off'].includes(key)) render();
           if (key === 'unit') render();
           commit();
@@ -16974,15 +16998,45 @@
         row.appendChild(input); controls.appendChild(row);
         return input;
       };
+      const applyRelay = () => {
+        if (config.kind !== 0 && relay.checked) config.mirror = true;
+        else delete config.mirror;
+      };
+      relay.addEventListener('change', () => {
+        applyRelay();
+        render(); commit();
+      });
+      mode.addEventListener('change', () => {
+        const next = Number(mode.value);
+        config.kind = next;
+        for (const field of ['outputs','steps','unit','minimum','maximum','startup','dead_ms','gain',
+                             'offset','off','flow_curve','verified_flow_grace_ms','serial','mqtt'])
+          delete config[field];
+        if (next === 0) {
+          config.outputs = [previousRelayOutput ?? slot];
+          relay.checked = true;
+        }
+        if (next === 1) {
+          config.steps = [1000, 2000, 3000];
+          config.unit = 3;
+          config.minimum = 1000; config.maximum = config.startup = 3000;
+          config.outputs = config.steps.map(() => null);
+        }
+        if (next === 2) config.outputs = [null];
+        if (next === 3) config.serial = { model: 0 };
+        if (next === 4) config.mqtt = {command_topic:'', state_topic:'', on:'ON', off:'OFF',
+          state_key:'', state_on:'ON', state_off:'OFF', timeout_s:60};
+        applyRelay();
+        render(); commit();
+      });
       const render = () => {
         controls.replaceChildren();
+        root.modeError = '';
         stored.setCustomValidity('');
         delete stored.dataset.validationError;
-        add(config, 'kind', tr('pool.driver.kind', 'Commande'), 0,
-          [[0,'On/Off'],[1,tr('pool.driver.discrete','Vitesses par sorties')],[2,tr('pool.driver.analog','Sortie analogique')],[3,'RS485']]);
         const choose = (index, label, analog) => {
           const options = outputChoices(analog).filter(([id]) => {
-            if (!analog) return true;
+            if (!analog) return !(config.mirror && id === slot);
             const port = flowCfgOutputOptions.find(item => item.id === id);
             const convert = value => value * (config.gain ?? 0.1) + (config.offset ?? 0);
             return [config.off ?? 0, convert(config.minimum ?? 0), convert(config.maximum ?? 100)]
@@ -16997,9 +17051,11 @@
           if (unavailable) input.options[input.options.length - 1].disabled = true;
           input.required = true;
           const validate = () => {
-            const invalid = (unavailable && config.outputs[index] === selected) ||
-              config.outputs.includes(null) || new Set(config.outputs).size !== config.outputs.length;
-            stored.dataset.validationError = invalid ? tr('output.unique', 'Choisir des sorties distinctes') : '';
+            const invalid = config.outputs.some(id => id == null || !outputChoices(analog).some(([v]) => v === id) ||
+              (!analog && config.mirror && id === slot)) || new Set(config.outputs).size !== config.outputs.length ||
+              (unavailable && config.outputs[index] === selected);
+            root.modeError = invalid ? tr('output.unique', 'Choisir des sorties distinctes') : '';
+            validateSelection();
           };
           input.addEventListener('change', validate);
           validate();
@@ -17033,7 +17089,7 @@
           controls.appendChild(count);
           add(config, 'dead_ms', tr('pool.driver.dead','Temps mort (ms)'), 250);
         }
-        if (config.kind !== 0 && config.kind !== 3) {
+        if (config.kind === 1 || config.kind === 2) {
           add(config, 'unit', tr('pool.driver.unit','Unité'), 0, [[0,tr('pool.driver.speed','Vitesse (%)')],[1,tr('pool.driver.power','Puissance (%)')],[2,'°C'],[3,'RPM']]);
           add(config, 'minimum', 'Minimum', 0); add(config, 'maximum', 'Maximum', 100);
           add(config, 'startup', tr('pool.driver.startup','Consigne au démarrage'), 100);
@@ -17044,10 +17100,6 @@
           add(config, 'offset', 'Offset', 0); add(config, 'off', tr('pool.driver.off','Valeur à l’arrêt'), 0);
         }
         if (config.kind === 3) {
-          const mirror = add(config, 'mirror', tr('output.mirror', 'Activer la sortie miroir ON/OFF sur le port primaire ou secondaire'), false,
-            [[0, tr('output.no','Non')], [1, tr('output.yes','Oui')]]);
-          mirror.dataset.mirror = 'true';
-          mirror.disabled = root.dataset.connected !== 'true';
           const row = document.createElement('label');
           row.textContent = tr('pool.driver.model', 'Modèle d’équipement');
           const model = document.createElement('select');
@@ -17066,7 +17118,8 @@
           model.value = custom ? 'custom' : config.serial?.model ? String(config.serial.model) : '';
           const validateModel = () => {
             const error = model.value ? '' : tr('pool.driver.chooseModel', 'Choisir un modèle');
-            stored.dataset.validationError = error;
+            root.modeError = error;
+            validateSelection();
             model.setCustomValidity(error);
           };
           validateModel();
@@ -17081,6 +17134,55 @@
           });
           row.appendChild(model); controls.appendChild(row);
         }
+        if (config.kind === 4) {
+          const m = config.mqtt || (config.mqtt = {});
+          const fields = {};
+          const validate = () => {
+            const same = m.command_topic === m.state_topic || m.on === m.off || m.state_on === m.state_off;
+            const invalid = Object.values(fields).some(field => !field.validity.valid);
+            root.modeError = invalid ? tr('output.mqttRequired', 'Vérifier les champs MQTT.') :
+              same ? tr('output.mqttDistinct', 'Utiliser deux topics distincts et des valeurs ON/OFF différentes.') : '';
+            validateSelection();
+          };
+          const text = (key, label, initial, max, placeholder) => {
+            const row = document.createElement('label');
+            row.textContent = label;
+            const input = document.createElement('input');
+            input.className = 'control-input'; input.dataset.mqtt = key;
+            input.required = key !== 'state_key';
+            input.value = m[key] ?? initial;
+            input.placeholder = placeholder || initial;
+            if (key === 'timeout_s') { input.type = 'number'; input.min = 1; input.max = 86400; input.step = 1; }
+            else input.maxLength = max;
+            fields[key] = input;
+            const check = () => {
+              const value = input.value;
+              const invalid = key.endsWith('_topic') && (/^[\s$]|[+#]|\s$/.test(value));
+              input.setCustomValidity(invalid || (max && new TextEncoder().encode(value).length > max)
+                ? tr('pool.driver.invalid', 'Valeur invalide') : '');
+            };
+            check();
+            input.addEventListener('input', () => {
+              m[key] = key === 'timeout_s' ? Number(input.value) : input.value;
+              check(); validate(); commit();
+            });
+            row.appendChild(input); controls.appendChild(row);
+          };
+          text('command_topic', tr('output.mqttCommand','Topic de commande'), '', 63, 'pool/pump/set');
+          text('state_topic', tr('output.mqttState','Topic de retour'), '', 63, 'pool/pump/state');
+          text('on', tr('output.mqttOn','Message ON (texte ou JSON)'), 'ON', 95);
+          text('off', tr('output.mqttOff','Message OFF (texte ou JSON)'), 'OFF', 95);
+          text('state_key', tr('output.mqttKey','Clé JSON du retour (vide : texte brut)'), '', 31, 'state');
+          text('timeout_s', tr('output.mqttTimeout','Expiration du retour (s)'), 60);
+          text('state_on', tr('output.mqttStateOn','Valeur de retour ON'), 'ON', 31);
+          text('state_off', tr('output.mqttStateOff','Valeur de retour OFF'), 'OFF', 31);
+          const help = document.createElement('small');
+          help.style.gridColumn = '1 / -1';
+          help.textContent = tr('output.mqttFeedback', 'Un retour périodique est requis. À expiration, le miroir passe sur OFF et Flow.io demande l’arrêt.');
+          controls.appendChild(help);
+          validate();
+        }
+        syncLayout();
       };
       root.dependencyControls = (container, mask) => {
         container.replaceChildren();
@@ -17100,7 +17202,7 @@
           name.textContent = dependencyMaskOptionLabel(option);
           group.setAttribute('aria-label', name.textContent);
           group.appendChild(name);
-          if (option.kind !== 0) {
+          if (option.kind !== 0 && option.kind !== 4) {
             const label = document.createElement('label');
             label.textContent = tr('output.minimum', 'Consigne minimale') + ' (' + ['%', '%', '°C', 'RPM'][option.unit] + ') ';
             const level = document.createElement('input');
@@ -17869,6 +17971,7 @@
         const group = configGroup(title);
         for (const key of keys) if (row(key)) group.appendChild(row(key));
         if (group.children.length > 1) container.appendChild(group);
+        return group;
       };
       container.querySelectorAll('.control-section-title,.control-divider').forEach(el => el.remove());
       section(tr('output.variables','Variables'), [id + '_name','enabled','depends_on_mask','max_uptime_day_s']);
@@ -17884,9 +17987,22 @@
       relabel('secondary_binding_port', tr('output.secondary', 'Port secondaire'));
       relabel('depends_on_mask', tr('output.mask', 'Masque de dépendance'));
       relabel('retain_on_warm_reboot', tr('output.retain','Restaurer le dernier état mémorisé'));
-      section(tr('output.physical','Configuration des sorties physiques'),
-        ['binding_port','secondary_binding_port',id + '_active_high',id + '_momentary',id + '_pulse_ms']);
       section(tr('output.command','Commande équipement'), ['driver']);
+      const physical = section(tr('output.physical','Configuration des sorties physiques'),
+        ['binding_port','secondary_binding_port',id + '_active_high',id + '_momentary',id + '_pulse_ms']);
+      if (driver?.settings) {
+        const details = configGroup('');
+        const legend = details.querySelector('legend');
+        details.append(driver.settings);
+        const layout = () => {
+          physical.hidden = driver.dataset.physical !== 'true';
+          legend.textContent = driver.dataset.modeTitle;
+          if (driver.dataset.mode === '0' && !driver.settings.children.length) details.remove();
+          else physical.after(details);
+        };
+        driver.addEventListener('driver-layout', layout);
+        layout();
+      }
       if (poolSections.length) {
         const group = configGroup('PoolLogic');
         group.dataset.poolSections = '1';
@@ -17912,17 +18028,17 @@
         refresh();
       }
       const sync = () => {
-        const connected = ['binding_port','secondary_binding_port'].some(key => {
-          return portConnected(field(key));
-        });
+        const primary = portConnected(field('binding_port'));
+        const secondary = portConnected(field('secondary_binding_port'));
+        const connected = primary && secondary;
         const pulse = field(id + '_momentary');
         if (pulse) pulse.disabled = !connected;
         const duration = field(id + '_pulse_ms');
         if (duration) duration.disabled = !connected || !pulse?.checked;
         if (driver) {
-          driver.dataset.connected = String(connected);
-          const mirror = driver.querySelector('[data-mirror]');
-          if (mirror) mirror.disabled = !connected;
+          driver.dataset.connected = String(primary || secondary);
+          driver.dataset.pulse = String(Boolean(pulse?.checked));
+          driver.validateSelection?.();
         }
         relabel(initial, retain?.checked ? tr('output.fallback','État de secours ON/OFF') :
           tr('output.preset','État prédéfini ON/OFF'));
@@ -17939,7 +18055,7 @@
       const match = cleanModule.match(/^(?:io\/output\/)?d(\d{1,2})$/);
       if (match) {
         const slot = Number.parseInt(match[1], 10);
-        if (Number.isFinite(slot) && slot >= 0 && slot <= 15) return slot;
+        if (Number.isFinite(slot) && slot >= 0 && slot < 24) return slot;
       }
       const data = (dataObj && typeof dataObj === 'object') ? dataObj : null;
       if (data) {
@@ -17947,7 +18063,7 @@
         if (key) {
           const keyMatch = String(key).match(/^d(\d{2})_name$/i);
           const slot = keyMatch ? Number.parseInt(keyMatch[1], 10) : -1;
-          if (Number.isFinite(slot) && slot >= 0 && slot <= 15) return slot;
+          if (Number.isFinite(slot) && slot >= 0 && slot < 24) return slot;
         }
       }
       return -1;

@@ -16,8 +16,8 @@ struct DataExposureConfig {
         Entry* next = nullptr;
     };
     static constexpr uint16_t RangePageSize = 64;
-    static constexpr uint8_t RangePageCount = (ValueIds::Capacity + RangePageSize - 1) / RangePageSize;
-    static_assert(RangePageCount <= 16, "Display range storage key capacity");
+    static constexpr size_t RangePageCount = (ValueIds::Capacity + RangePageSize - 1) / RangePageSize;
+    static_assert(RangePageCount <= 100, "Display range storage key capacity");
     struct RangeRecord {
         uint8_t state = 0; // 0: catalogue default, 1: custom range, 2: explicitly no range
         double min = 0.0;
@@ -82,7 +82,7 @@ struct DataExposureConfig {
         e.haVar = {e.haKey, "publish_ha", e.path, ConfigType::Bool, &e.ha, ConfigPersistence::Persistent, 0};
         e.historyVar = {e.historyKey, "history", e.path, ConfigType::Bool, &e.history, ConfigPersistence::Persistent, 0};
         // Equipment values share one notification branch per equipment; storage keys remain per value.
-        const uint8_t branch = dataValueIsEquipment(d) ? uint8_t(ValueIds::Equipment + 1 + d.slot) : uint8_t(d.id + 1);
+        const uint8_t branch = d.id >= ValueIds::Equipment ? uint8_t(ValueIds::Equipment + 1 + d.slot) : uint8_t(d.id + 1);
         cfg.registerVar(e.usableVar, uint8_t(ConfigModuleId::DataStore), branch);
         cfg.registerVar(e.haVar, uint8_t(ConfigModuleId::DataStore), branch);
         cfg.registerVar(e.historyVar, uint8_t(ConfigModuleId::DataStore), branch);

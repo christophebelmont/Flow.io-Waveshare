@@ -1612,7 +1612,7 @@ void PoolLogicModule::runControlLoop_(uint32_t nowMs)
     if (filtrationDeviceSlot_ < POOL_DEVICE_MAX) {
         for (auto slot : {robotDeviceSlot_, swgDeviceSlot_, heaterDeviceSlot_, phPumpDeviceSlot_, orpPumpDeviceSlot_})
             if (slot < POOL_DEVICE_MAX && slot != filtrationDeviceSlot_)
-                policies[slot].requiredOnMask |= uint16_t(1) << filtrationDeviceSlot_;
+                policies[slot].requiredOnMask |= uint32_t(1) << filtrationDeviceSlot_;
     }
     if (poolSvc_ && poolSvc_->setOverridePolicies)
         poolSvc_->setOverridePolicies(poolSvc_->ctx, policies, POOL_DEVICE_MAX);
