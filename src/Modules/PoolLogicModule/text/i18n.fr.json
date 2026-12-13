@@ -81,6 +81,8 @@
     "cfgdocs.poollogic.ph.ph_setpoint.label": "Consigne pH",
     "cfgdocs.poollogic.ph.ph_window_ms.help": "Fenêtre temporelle PWM appliquée a la pompe pH.",
     "cfgdocs.poollogic.ph.ph_window_ms.label": "Fenêtre pH (ms)",
+    "cfgdocs.poollogic.refill.fill_max_min.label": "Temps maxi remplissage (min)",
+    "cfgdocs.poollogic.refill.fill_max_min.help": "Durée maximale par cycle. 0 désactive la limite. Par défaut 60 min. Après dépassement, attendre l’arrêt et le retour du niveau normal.",
     "cfgdocs.poollogic.refill.fill_min_on_s.help": "Durée minimale de marche de la pompe de remplissage.",
     "cfgdocs.poollogic.refill.fill_min_on_s.label": "Temps mini remplissage (s)",
     "cfgdocs.poollogic.regulation.dly_pid_min.help": "Délai avant activation des PID après début filtration.",

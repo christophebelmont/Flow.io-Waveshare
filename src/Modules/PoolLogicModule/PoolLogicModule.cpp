@@ -82,6 +82,7 @@ static void poolLogicCfgDocsAnchor_(PoolLogicModule& self)
     self.robotDelayVar_.moduleName = kCfgModuleRobot;
     self.robotDurationVar_.moduleName = kCfgModuleRobot;
     self.fillingMinOnVar_.moduleName = kCfgModuleRefill;
+    self.fillingMaxVar_.moduleName = kCfgModuleRefill;
 
     self.filtrationDeviceVar_.moduleName = kCfgModuleDevices;
     self.swgDeviceVar_.moduleName = kCfgModuleDevices;

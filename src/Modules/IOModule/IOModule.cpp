@@ -4,6 +4,7 @@
  */
 
 #include "Core/Values/ValueFormat.h"
+#include "Core/Values/SerialEquipmentValues.h"
 #include "IOModule.h"
 #include "Core/Values/InternalAnalogSources.h"
 #include "IOConfigDescriptorStorage.h"
@@ -2490,6 +2491,8 @@ IoStatus IOModule::ioWriteDigital_(IoId id, uint8_t on, uint32_t tsMs, uint8_t o
     if (dataStore_) {
         uint8_t rtIdx = 0;
         if ((rtIdx = s.endpoint->runtimeIndex) < IO_MAX_ENDPOINTS) {
+            ValueNumber state{}; state.b = in.v.b;
+            dataStore_->values.write(SerialEquipmentValues::id(s.logicalIdx, EquipmentMetric::OutputState), state, esp_timer_get_time() / 1000ULL);
             (void)setIoEndpointBool(*dataStore_, rtIdx, in.v.b, in.timestampMs);
         }
     }
@@ -3505,6 +3508,9 @@ bool IOModule::configureRuntime_()
         if (dataStore_) {
             uint8_t rtIdx = 0;
             if ((rtIdx = s.endpoint->runtimeIndex) < IO_MAX_ENDPOINTS) {
+                dataStore_->values.setName(SerialEquipmentValues::id(s.logicalIdx, EquipmentMetric::OutputState), digitalCfg_[s.logicalIdx].name);
+                ValueNumber state{}; state.b = actualOn;
+                dataStore_->values.write(SerialEquipmentValues::id(s.logicalIdx, EquipmentMetric::OutputState), state, esp_timer_get_time() / 1000ULL);
                 (void)setIoEndpointBool(*dataStore_, rtIdx, actualOn, nowMs);
             }
         }

@@ -484,7 +484,7 @@ static int32_t requestIntParam_(AsyncWebServerRequest* request,
     return (int32_t)parsed;
 }
 
-static constexpr size_t kWebResponseBudgetBytes = 1024U * 1024U;
+static constexpr size_t kWebResponseBudgetBytes = 1408U * 1024U;
 static portMUX_TYPE gWebResponseBudgetMux = portMUX_INITIALIZER_UNLOCKED;
 static size_t gWebResponseBytesReserved = 0U;
 [[maybe_unused]] static uint32_t gWebResponseRejectCount = 0U;

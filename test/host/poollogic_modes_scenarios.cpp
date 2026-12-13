@@ -271,8 +271,51 @@ static void robotWeekdays()
     }
 }
 
+static void refillTimeout()
+{
+    PoolLogicModule pool;
+    pool.prepare(PoolOperatingMode::Automatic);
+    const auto slot = pool.fillingDeviceSlot_;
+    assert(pool.fillingMaxMinutes_ == 60);
+    pool.levelLow = true;
+    pool.tick();
+    pool.tick();
+    pool.tick(3599000);
+    assert(pool.guided[slot]);
+    pool.tick(1000);
+    assert(!pool.guided[slot] && !pool.policies[slot].allowOn);
+    pool.tick();
+    assert(!pool.guided[slot]);
+    pool.digitalValid = false;
+    pool.levelLow = false;
+    pool.tick();
+    assert(pool.fillingTimedOut_);
+    pool.digitalValid = true;
+    pool.tick();
+    assert(!pool.fillingTimedOut_);
+    pool.levelLow = true;
+    pool.fillingMaxMinutes_ = 0;
+    pool.tick();
+    pool.tick();
+    pool.tick(7200000);
+    assert(pool.guided[slot]);
+    pool.fillingMaxMinutes_ = 1;
+    pool.tick();
+    assert(!pool.guided[slot]);
+
+    PoolLogicModule manual;
+    manual.prepare(PoolOperatingMode::Manual);
+    manual.fillingMaxMinutes_ = 1;
+    manual.fillingMinOnSec_ = 120;
+    manual.actual[slot] = manual.guided[slot] = true;
+    manual.tick();
+    manual.tick(60000);
+    assert(!manual.guided[slot]);
+}
+
 int main()
 {
+    refillTimeout();
     robotWeekdays();
     lowPressureDuringFiltrationStop(); modeMatrix(); runningTransitions(); phDirectionAndDisabledTreatment(); persistedMigration(); leasesAndValidation(); modeCommandContract(); corruptStoredModes();
 }

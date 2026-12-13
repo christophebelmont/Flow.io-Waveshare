@@ -1,6 +1,6 @@
 {
   "base": 176,
-  "stride": 40,
+  "stride": 46,
   "legacy_stride": 32,
   "slots": 16,
   "metrics": [
@@ -239,6 +239,90 @@
       "id": 38,
       "key": "eev_2_opening",
       "label": "Ouverture détendeur électronique 2 (pas)",
+      "unit": "",
+      "type": "float"
+    },
+    {
+      "id": 3,
+      "key": "output_state",
+      "label": "Sortie digitale",
+      "unit": "",
+      "type": "bool"
+    },
+    {
+      "id": 4,
+      "key": "desired",
+      "label": "Marche demandée",
+      "unit": "",
+      "type": "bool"
+    },
+    {
+      "id": 5,
+      "key": "forced",
+      "label": "Forçage actif",
+      "unit": "",
+      "type": "bool"
+    },
+    {
+      "id": 6,
+      "key": "uptime_week_s",
+      "label": "Marche semaine",
+      "unit": "s",
+      "type": "float"
+    },
+    {
+      "id": 7,
+      "key": "uptime_month_s",
+      "label": "Marche mois",
+      "unit": "s",
+      "type": "float"
+    },
+    {
+      "id": 39,
+      "key": "uptime_total_s",
+      "label": "Marche totale",
+      "unit": "s",
+      "type": "float"
+    },
+    {
+      "id": 40,
+      "key": "interlock_state",
+      "label": "État interlock",
+      "unit": "",
+      "type": "float"
+    },
+    {
+      "id": 41,
+      "key": "block",
+      "label": "Motif de blocage",
+      "unit": "",
+      "type": "float"
+    },
+    {
+      "id": 42,
+      "key": "driver_ready",
+      "label": "Pilote prêt",
+      "unit": "",
+      "type": "bool"
+    },
+    {
+      "id": 43,
+      "key": "driver_error",
+      "label": "Erreur pilote",
+      "unit": "",
+      "type": "bool"
+    },
+    {
+      "id": 44,
+      "key": "communication_degraded",
+      "label": "Communication dégradée",
+      "unit": "",
+      "type": "bool"
+    },
+    {
+      "id": 45,
+      "key": "quality",
+      "label": "Qualité du retour",
       "unit": "",
       "type": "float"
     }

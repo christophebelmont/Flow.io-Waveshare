@@ -46,6 +46,10 @@ loadFunctions(source, context, [
         set('binding_port',4);set('secondary_binding_port',65535);
         check(!field(id+'_c1').disabled && field('secondary_c0').disabled && field(id+'_c0').value==='6',id);
       }
+      renderConfigFields(area,'poollogic/refill',{fill_max_min:60,fill_min_on_s:30});
+      check(area.querySelector('[data-key]').dataset.key==='fill_min_on_s','minimum first');
+      set('fill_max_min',0);
+      check(JSON.parse(buildPatchJsonFromFields(area,'poollogic/refill'))['poollogic/refill'].fill_max_min===0,'no timeout');
       const path='io/input/i00';
       renderConfigFields(area,path,{i00_name:'Flow',mode:0,flow_unit:1,counter_reset:0,edge_mode:1,
         counter_debounce_us:40,i00_c0:2,i00_prec:1,i00_active_high:1,i00_pull_mode:0,binding_port:4,secondary_binding_port:0});

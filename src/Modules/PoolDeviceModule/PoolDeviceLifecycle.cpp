@@ -325,6 +325,8 @@ void PoolDeviceModule::onConfigPrepared(ConfigStore&, ServiceRegistry&)
     const size_t bytesBefore = dataStore_ ? dataStore_->values.allocatedBytes() : 0;
     const auto valuesBefore = dataStore_ ? dataStore_->values.used() : 0;
     for (uint8_t slot = 0; slot < POOL_DEVICE_MAX; ++slot) {
+        if (!dataStore_ || !SerialEquipmentValues::defineOutput(*dataStore_, slot))
+            LOGE("Output value declaration failed slot=%u", unsigned(slot));
         auto& device = slots_[slot];
         if (!device.used) continue;
         if (!parsePoolDriverConfig(device.driverJson, device.driverConfig, device.driverError, sizeof(device.driverError))) continue;

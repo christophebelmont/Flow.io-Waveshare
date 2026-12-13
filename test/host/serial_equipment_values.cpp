@@ -17,7 +17,15 @@ int main() {
     pump.serial.hasFeedback = true;
     pump.serial.staleMs = 5000;
     assert(SerialEquipmentValues::define(store, 15, "Pompe", pump));
-    assert(store.values.used() == 3);
+    assert(store.values.used() == 14);
+    for (uint8_t slot = 0; slot < 16; ++slot) {
+        for (uint8_t m = 0; m < EquipmentValueStride; ++m) {
+            const auto id = SerialEquipmentValues::id(slot, EquipmentMetric(m));
+            assert(dataValueDescriptor(id) && dataValueDescriptor(id)->slot == slot);
+            if (m < 32) assert(id == 176 + slot * 32 + m);
+            else if (m < 40) assert(id == 688 + slot * 8 + m - 32);
+        }
+    }
     const auto speed = SerialEquipmentValues::id(15, EquipmentMetric::Observed);
     const auto running = SerialEquipmentValues::id(15, EquipmentMetric::Running);
     assert(speed > 255);
@@ -59,15 +67,15 @@ int main() {
     PoolDriverConfig heat=pump; heat.capabilities.unit=PoolSetpointUnit::Celsius;
     heat.serial.telemetryProfile=PoolTelemetryProfile::HeatPumpPoly;
     assert(SerialEquipmentValues::define(store,2,"PAC",heat));
-    feedback.telemetry.validBlocks=1U<<2;
-    feedback.telemetry.readAtMs[2]=6000;
-    feedback.telemetry.raw[4]=0xff9c; // -10 C, signed register
-    feedback.telemetry.raw[5]=280;
+    feedback.telemetry.validBlocks=1U;
+    feedback.telemetry.readAtMs[0]=6000;
+    feedback.telemetry.raw[12]=0xff9c; // -10 C, signed register
+    feedback.telemetry.raw[13]=280;
     SerialEquipmentValues::publish(store.values,2,heat,target,feedback,true,6000,6000);
     const auto inlet=SerialEquipmentValues::id(2,EquipmentMetric::WaterIn);
-    const auto voltage=SerialEquipmentValues::id(2,EquipmentMetric::Voltage);
+    const auto controlWord=SerialEquipmentValues::id(2,EquipmentMetric::ControlWord);
     assert(store.values.read(inlet,sample) && sample.quality==ValueQuality::Valid && sample.value.f==-10);
-    assert(store.values.read(voltage,sample) && sample.quality==ValueQuality::Invalid);
+    assert(store.values.read(controlWord,sample) && sample.quality==ValueQuality::Invalid);
     ValueId selected[]={speed,inlet};
     const auto bytes=ValueHistory::bytes(24,7,2);
     std::vector<uint64_t> memory((bytes+7)/8);
@@ -77,7 +85,7 @@ int main() {
     history.observe(inlet,metadata,sample,nullptr); history.tick(7000);
     ValueHistoryRecord record{};
     assert(history.read(inlet,false,0,record) && record.average()==-10);
-    assert(!history.read(voltage,false,0,record));
+    assert(!history.read(controlWord,false,0,record));
     assert(bytes < ValueHistory::bytes(24,7));
     printf("Sparse serial catalog: pump=%zu host bytes, selected history=%zu bytes; stable high IDs, formulas, expiry, independent policies and signed telemetry OK\n",pumpBytes,bytes);
 }

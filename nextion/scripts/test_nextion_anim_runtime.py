@@ -308,6 +308,18 @@ def main() -> None:
             sim.send(f'globals.{channel}.txt=""')
             sim.send("click bUpdateGauge,1")
             assert pixels_changed(clear, screenshot("10-clear-" + channel), box) == 0
+        for channel, message, label in (
+            ("vaForceShown", "Forcage 1 - 19:42", "force"),
+            ("vaErrMsg", "Securite pompe", "security"),
+        ):
+            sim.send(f'globals.{channel}.txt="{message}"')
+            sim.send("click bUpdateGauge,1")
+            frame = screenshot("10-" + label)
+            assert pixels_changed(clear, frame, box) > 5000
+            assert pixels_changed(clear, frame, (261,54,546,80)) == 0
+            sim.send(f'globals.{channel}.txt=""')
+            sim.send("click bUpdateGauge,1")
+            assert pixels_changed(clear, screenshot("10-end-" + label), box) == 0
         # Pressure needle is a native drawing, NOT part of the HMI backdrop.
         # Move it using true reported bar text, and erase it on unknown input.
         pressure_views = []

@@ -215,6 +215,14 @@
       "help_t": "cfgdocs.poollogic.refill.fill_min_on_s.help",
       "unit": "s"
     },
+    "poollogic/refill/fill_max_min": {
+      "type": "UInt16",
+      "label_t": "cfgdocs.poollogic.refill.fill_max_min.label",
+      "help_t": "cfgdocs.poollogic.refill.fill_max_min.help",
+      "unit": "min",
+      "minimum": 0,
+      "maximum": 65535
+    },
     "poollogic/regulation/dly_pid_min": {
       "type": "UInt8",
       "label_t": "cfgdocs.poollogic.regulation.dly_pid_min.label",

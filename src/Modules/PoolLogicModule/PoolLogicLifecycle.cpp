@@ -365,6 +365,7 @@ void PoolLogicModule::init(ConfigStore& cfg, ServiceRegistry& services)
     robotDelayVar_.moduleName = kCfgModuleRobot;
     robotDurationVar_.moduleName = kCfgModuleRobot;
     fillingMinOnVar_.moduleName = kCfgModuleRefill;
+    fillingMaxVar_.moduleName = kCfgModuleRefill;
 
     o2PoolVolumeVar_.moduleName = kCfgModuleO2;
     o2DoseVar_.moduleName = kCfgModuleO2;
@@ -448,6 +449,7 @@ void PoolLogicModule::init(ConfigStore& cfg, ServiceRegistry& services)
     cfg.registerVar(robotDelayVar_, kCfgModuleId, kCfgBranchRobot);
     cfg.registerVar(robotDurationVar_, kCfgModuleId, kCfgBranchRobot);
     cfg.registerVar(fillingMinOnVar_, kCfgModuleId, kCfgBranchRefill);
+    cfg.registerVar(fillingMaxVar_, kCfgModuleId, kCfgBranchRefill);
 
     cfg.registerVar(o2PoolVolumeVar_, kCfgModuleId, kCfgBranchO2);
     cfg.registerVar(o2DoseVar_, kCfgModuleId, kCfgBranchO2);

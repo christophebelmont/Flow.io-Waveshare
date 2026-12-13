@@ -235,6 +235,8 @@ private:
     uint8_t robotDelayMin_ = 30;
     uint8_t robotDurationMin_ = 120;
     uint8_t fillingMinOnSec_ = 30;
+    uint16_t fillingMaxMinutes_ = 60;
+    bool fillingTimedOut_ = false;
 
     // Active oxygen phase-2 configuration and persisted protocol cursor.
     float o2PoolVolumeM3_ = 50.0f;
@@ -413,6 +415,8 @@ private:
                                                 &robotDurationMin_, ConfigPersistence::Persistent, 0};
     ConfigVariable<uint8_t,0> fillingMinOnVar_{NVS_KEY(NvsKeys::PoolLogic::FillingMinOn), "fill_min_on_s", "poollogic/refill", ConfigType::UInt8,
                                                &fillingMinOnSec_, ConfigPersistence::Persistent, 0};
+    ConfigVariable<uint16_t,0> fillingMaxVar_{NVS_KEY(NvsKeys::PoolLogic::FillingMaxMinutes), "fill_max_min", "poollogic/refill", ConfigType::UInt16,
+                                             &fillingMaxMinutes_, ConfigPersistence::Persistent, 0};
 
     ConfigVariable<float,0> o2PoolVolumeVar_{NVS_KEY(NvsKeys::PoolLogic::O2PoolVolumeM3), "pool_volume_m3", "poollogic/o2", ConfigType::Float,
                                              &o2PoolVolumeM3_, ConfigPersistence::Persistent, 0};

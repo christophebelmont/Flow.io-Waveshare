@@ -1574,6 +1574,20 @@ void PoolLogicModule::runControlLoop_(uint32_t nowMs)
         }
     }
 
+    // A continuous low-level request must not start another cycle after timeout.
+    const bool wasTimedOut = fillingTimedOut_;
+    if (!fillingMaxMinutes_ || (fillingFsm_.known && !fillingFsm_.on && haveLevel && !poolLevelOn)) {
+        fillingTimedOut_ = false;
+    } else if (stateUptimeSec_(fillingFsm_, nowMs) >= uint32_t(fillingMaxMinutes_) * 60U) {
+        fillingTimedOut_ = true;
+    }
+    if (fillingTimedOut_) {
+        fillingDesired = false;
+        // Submit OFF even when the pump was started by an override or a local panel.
+        if (!wasTimedOut || (fillingFsm_.on && uint32_t(nowMs - fillingFsm_.lastCmdMs) >= 5000U))
+            fillingFsm_.lastDesired = true;
+    }
+
     // Temporary requests are resolved in PoolDevice, after the normal targets.
     // Combine role constraints by slot: assigning two roles never weakens safety.
     ActuatorOverridePolicy policies[POOL_DEVICE_MAX]{};
@@ -1594,7 +1608,7 @@ void PoolLogicModule::runControlLoop_(uint32_t nowMs)
     protect(phPumpDeviceSlot_, filtrationAutomatic_(), flowSafe && havePh && !phTankLowError_);
     protect(orpPumpDeviceSlot_, filtrationAutomatic_(), flowSafe && !chlorineTankLowError_ &&
         (isDisinfectionType_(DisinfectionActiveOxygen) ? haveWaterTemp : haveOrp));
-    protect(fillingDeviceSlot_, filtrationAutomatic_(), haveLevel && poolLevelOn);
+    protect(fillingDeviceSlot_, filtrationAutomatic_(), haveLevel && poolLevelOn && !fillingTimedOut_);
     if (filtrationDeviceSlot_ < POOL_DEVICE_MAX) {
         for (auto slot : {robotDeviceSlot_, swgDeviceSlot_, heaterDeviceSlot_, phPumpDeviceSlot_, orpPumpDeviceSlot_})
             if (slot < POOL_DEVICE_MAX && slot != filtrationDeviceSlot_)

@@ -82,6 +82,8 @@
     "cfgdocs.poollogic.ph.ph_setpoint.label": "Setpoint pH",
     "cfgdocs.poollogic.ph.ph_window_ms.help": "Fenêtre temporelle PWM appliquée a the pump pH.",
     "cfgdocs.poollogic.ph.ph_window_ms.label": "Fenêtre pH (ms)",
+    "cfgdocs.poollogic.refill.fill_max_min.label": "Maximum refill time (min)",
+    "cfgdocs.poollogic.refill.fill_max_min.help": "Maximum duration per cycle. Set to 0 for no limit. Default 60 min. After timeout, wait for the pump to stop and the level to return to normal.",
     "cfgdocs.poollogic.refill.fill_min_on_s.help": "Duration minimale de marche de the pump de remplissage.",
     "cfgdocs.poollogic.refill.fill_min_on_s.label": "Temps mini remplissage (s)",
     "cfgdocs.poollogic.regulation.dly_pid_min.help": "Délai avant activation of PID après début filtration.",

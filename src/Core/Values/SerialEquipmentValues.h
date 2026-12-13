@@ -9,14 +9,23 @@ namespace SerialEquipmentValues {
 constexpr ValueId id(uint8_t slot, EquipmentMetric metric) {
     if (slot >= EquipmentValueSlots) return VALUE_INVALID;
     const uint8_t metricId = uint8_t(metric);
+    // Append banks without moving persisted exposure or history IDs.
+    static_assert(EquipmentValueStride == 46, "Allocate a new bank for additional metrics");
+    if (metricId >= 40) return ValueIds::Equipment + EquipmentValueSlots * 40 + slot * 6 + metricId - 40;
     if (metricId < EquipmentValueLegacyStride)
         return ValueIds::Equipment + slot * EquipmentValueLegacyStride + metricId;
     return ValueIds::Equipment + EquipmentValueSlots * EquipmentValueLegacyStride +
-        slot * (EquipmentValueStride - EquipmentValueLegacyStride) + metricId - EquipmentValueLegacyStride;
+        slot * 8 + metricId - EquipmentValueLegacyStride;
+}
+template<typename Store>
+inline bool defineOutput(Store& store, uint8_t slot) {
+    ValueMetadata meta{};
+    meta.type = ValueType::Bool;
+    snprintf(meta.name, sizeof(meta.name), "D%02u", unsigned(slot));
+    return store.defineDataValue(id(slot, EquipmentMetric::OutputState), meta);
 }
 template<typename Store>
 inline bool define(Store& store, uint8_t slot, const char* name, const PoolDriverConfig& config) {
-    if (config.capabilities.kind != PoolControlKind::Rs485) return true;
     auto declare = [&](EquipmentMetric metric, const char* unit, bool binary, uint32_t maxAge, int8_t precision) {
         const auto identity = id(slot, metric);
         const auto* descriptor = dataValueDescriptor(identity);
@@ -29,6 +38,14 @@ inline bool define(Store& store, uint8_t slot, const char* name, const PoolDrive
         snprintf(metadata.name, sizeof(metadata.name), "%s · %s", name, descriptor->label);
         return store.defineDataValue(identity, metadata);
     };
+    for (uint8_t m = uint8_t(EquipmentMetric::Desired); m < EquipmentValueStride; ++m) {
+        if (m >= 8 && m < 39) continue; // Existing model-specific telemetry.
+        const auto metric = EquipmentMetric(m);
+        const auto* d = dataValueDescriptor(id(slot, metric));
+        if (!d || !declare(metric, d->unit, d->kind == DataValueKind::EquipmentBinary, 5000, 0)) return false;
+    }
+    if (config.capabilities.kind != PoolControlKind::Rs485)
+        return declare(EquipmentMetric::Running, "", true, 5000, 0);
     const char* unit = poolSetpointUnitSymbol(config.capabilities.unit);
     if (!declare(EquipmentMetric::Requested, unit, false, 5000,
                  config.capabilities.unit == PoolSetpointUnit::Rpm ? 0 : 1)) return false;

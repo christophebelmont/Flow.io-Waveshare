@@ -14539,7 +14539,7 @@
     const dataValueIds = Object.freeze({ orp: 0, ph: 1, waterTemperature: 4, airTemperature: 5 });
     let dataExposureEdits = [];
     let dataIntroExpanded = false;
-    let dataUnavailableExpanded = false;
+    const expandedDataGroups = new Set();
     const dataExposureFields = ['ha', 'history', 'usable'];
     function dataExposurePatch(entries) {
       const patch = {};
@@ -14587,6 +14587,7 @@
         });
         groups.forEach((items, slot) => {
           container.appendChild(buildDataValuesCard(items, entriesById, {
+            groupKey: slot,
             title: slot === null ? tr('data.sectionAvailable', 'Données disponibles') : items[0].group,
             hint: tr('data.availableHint', 'Valeurs mesurées en direct'),
             unavailable: false
@@ -14594,6 +14595,7 @@
         });
         if (unavailable.length) {
           container.appendChild(buildDataValuesCard(unavailable, entriesById, {
+            groupKey: 'unavailable',
             title: tr('data.sectionUnavailable', 'Données indisponibles'),
             hint: tr('data.unavailableHint', 'Entrées configurées sans mesure'),
             note: tr('data.unavailableNote', 'Ces entrées sont configurées mais ne renvoient aucune mesure. Leur exposition reste modifiable et prendra effet au redémarrage.'),
@@ -14879,17 +14881,17 @@
       head.className = 'data-values-card-head';
       let collapseButton = null;
       let collapseGlyph = null;
-      if (options.unavailable) {
+      if (options.groupKey != null) {
         collapseButton = document.createElement('button');
         collapseButton.type = 'button';
         collapseButton.className = 'data-values-collapse-btn';
-        collapseButton.setAttribute('aria-label', tr('data.toggleUnavailable', 'Afficher ou masquer les données indisponibles'));
-        collapseButton.setAttribute('aria-expanded', dataUnavailableExpanded ? 'true' : 'false');
+        collapseButton.setAttribute('aria-label', options.title);
         collapseGlyph = document.createElement('span');
         collapseGlyph.className = 'data-values-collapse-glyph';
-        collapseGlyph.textContent = dataUnavailableExpanded ? '-' : '+';
         collapseButton.appendChild(collapseGlyph);
         head.appendChild(collapseButton);
+      }
+      if (options.unavailable) {
         const icon = document.createElement('span');
         icon.className = 'data-values-card-icon';
         icon.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v-5"/><path d="M12 8h.01"/></svg>';
@@ -14978,10 +14980,13 @@
           collapseGlyph.textContent = collapsed ? '+' : '-';
           collapseButton.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
         };
-        applyCollapsed(!dataUnavailableExpanded);
-        collapseButton.addEventListener('click', () => {
-          dataUnavailableExpanded = !dataUnavailableExpanded;
-          applyCollapsed(!dataUnavailableExpanded);
+        const key = options.groupKey;
+        card.showMatches = searching => applyCollapsed(!searching && !expandedDataGroups.has(key));
+        card.showMatches(false);
+        head.addEventListener('click', () => {
+          if (wrap.hidden) expandedDataGroups.add(key);
+          else expandedDataGroups.delete(key);
+          applyCollapsed(!wrap.hidden);
         });
       }
       return card;
@@ -15076,6 +15081,8 @@
           if (match) visible += 1;
         });
         card.hidden = visible === 0;
+        card.querySelector('.data-values-card-count').textContent = String(visible);
+        if (card.showMatches) card.showMatches(query.length > 0 && visible > 0);
       });
     }
 
@@ -17238,6 +17245,9 @@
         flowCfgApplyBtn.hidden = perFieldApply;
       }
       const keys = Object.keys(data).sort();
+      if (moduleName === 'poollogic/refill' && keys.includes('fill_min_on_s')) {
+        keys.unshift(...keys.splice(keys.indexOf('fill_min_on_s'), 1));
+      }
       if (String(moduleName || '').toLowerCase() === 'hmi/nextion') {
         const transport = keys.indexOf('transport');
         if (transport >= 0) {
