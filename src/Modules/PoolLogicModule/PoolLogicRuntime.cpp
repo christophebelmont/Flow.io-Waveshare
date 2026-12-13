@@ -264,7 +264,7 @@ bool PoolLogicModule::buildRuntimeSnapshot(uint16_t idx, char* out, size_t len, 
                                    len,
                                    "{\"en\":%s,\"pr\":%s,\"ha\":%s,\"fc\":false,"
                                    "\"ri\":\"%s\",\"prm\":%lu,\"irm\":%lu,\"t\":%lu}",
-                                   (regulationAutomatic_() && heaterAutoMode_) ? "true" : "false",
+                                   (regulationAutomatic_() && heaterAutoMode_ && heatAssistReason_ != HeatAssistReason::Disabled) ? "true" : "false",
                                    probeRunning ? "true" : "false",
                                    heatingActive ? "true" : "false",
                                    reasonToStr(),

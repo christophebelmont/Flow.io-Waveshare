@@ -1,6 +1,47 @@
 
 static void modeMatrix()
 {
+    {
+        PoolLogicModule pool;
+        pool.prepare(PoolOperatingMode::Automatic);
+        pool.heaterAutoMode_ = true;
+        pool.heaterSetpoint_ = 30;
+        pool.tick();
+        assert(pool.guided[pool.filtrationDeviceSlot_]);
+        pool.tick(301000);
+        assert(pool.guided[pool.heaterDeviceSlot_]);
+        pool.disabled[pool.heaterDeviceSlot_] = true;
+        pool.tick();
+        assert(!pool.guided[pool.filtrationDeviceSlot_]);
+        assert(!pool.heatAssistFlags_ && pool.heaterAutoMode_);
+        assert(pool.heatAssistReason_ == PoolLogicModule::HeatAssistReason::Disabled);
+        pool.window = true;
+        pool.tick();
+        assert(pool.guided[pool.filtrationDeviceSlot_]);
+    }
+    {
+        PoolLogicModule pool;
+        pool.prepare(PoolOperatingMode::Automatic, PoolLogicModule::DisinfectionActiveOxygen);
+        pool.o2PendingMl_ = 500;
+        pool.disabled[pool.orpPumpDeviceSlot_] = true;
+        pool.tick();
+        assert(!pool.guided[pool.filtrationDeviceSlot_] && pool.o2PendingMl_ == 500);
+    }
+    {
+        PoolLogicModule pool;
+        pool.heaterAutoMode_ = true;
+        pool.disabled[pool.heaterDeviceSlot_] = true;
+        pool.prepare(PoolOperatingMode::Automatic);
+        pool.tick(3600000);
+        assert(!pool.guided[pool.filtrationDeviceSlot_]);
+        assert(pool.heatAssistReason_ == PoolLogicModule::HeatAssistReason::Disabled);
+        pool.disabled[pool.heaterDeviceSlot_] = false;
+        pool.tick();
+        assert(pool.heatAssistReason_ == PoolLogicModule::HeatAssistReason::ProbeRunning);
+        pool.disabled[pool.heaterDeviceSlot_] = true;
+        pool.tick();
+        assert(!pool.guided[pool.filtrationDeviceSlot_] && !pool.heatAssistFlags_);
+    }
     for (uint8_t treatment = 0; treatment <= 3; ++treatment) {
         PoolLogicModule automatic;
         automatic.window = true;

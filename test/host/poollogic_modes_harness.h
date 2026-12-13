@@ -88,6 +88,7 @@ public:
     ConfigStore* cfgStore_ = &storage;
     bool actual[POOL_DEVICE_MAX]{}, guided[POOL_DEVICE_MAX]{}, forced[POOL_DEVICE_MAX]{};
     bool present[POOL_DEVICE_MAX];
+    bool disabled[POOL_DEVICE_MAX]{};
     bool failRelease = false, failTarget = false;
     unsigned releases = 0, targetWrites = 0;
     bool window = false, pressureAlarm = false, tankAlarm = false;
@@ -120,6 +121,7 @@ public:
             auto& s = *static_cast<PoolLogicModule*>(ctx);
             if (!s.present[slot]) return POOLDEV_SVC_ERR_UNKNOWN_SLOT;
             *meta = PoolDeviceSvcMeta{};
+            meta->enabled = !s.disabled[slot];
             meta->guidedOn = s.guided[slot];
             meta->control.mode = s.forced[slot] ? ActuatorControlMode::Forced : ActuatorControlMode::Guided;
             return POOLDEV_SVC_OK;
@@ -142,8 +144,8 @@ public:
         modesReady_ = bootControlReady_ = true;
         pidSampleMs_ = 100;
     }
-    struct DeviceControlInfo { bool available; bool guidedOn; };
-    DeviceControlInfo readDeviceControlInfo_(uint8_t slot) const { return {present[slot], guided[slot]}; }
+    struct DeviceControlInfo { bool available; bool guidedOn; bool enabled; };
+    DeviceControlInfo readDeviceControlInfo_(uint8_t slot) const { return {present[slot], guided[slot], present[slot] && !disabled[slot]}; }
     bool writeDeviceDesired_(uint8_t slot, bool on) {
         ++targetWrites;
         if (failTarget) return false;

@@ -9,6 +9,7 @@ public:
     // DEVICE_FSM
     struct DeviceControlInfo {
         bool available = true;
+        bool enabled = true;
         bool sharedRs485 = true;
         bool serialStartupPending = true;
         bool guidedOn = true;
@@ -38,6 +39,12 @@ int main() {
     PoolLogicModule logic;
     PoolLogicModule::DeviceFsm fsm{};
 
+    logic.info.enabled = false;
+    fsm.rejectedSubmissionPending = true;
+    logic.applyDeviceControl_(7, "Polytropic", fsm, true, 6000);
+    logic.applyDeviceControl_(7, "Polytropic", fsm, false, 12000);
+    assert(!fsm.rejectedSubmissionPending && !logic.attempts);
+    logic.info.enabled = true;
     // Boot ON is blocked while the filtration dependency starts.
     logic.applyDeviceControl_(7, "Polytropic", fsm, true, 100);
     assert(logic.attempts == 1 && logic.lastSent);
