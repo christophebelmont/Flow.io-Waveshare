@@ -453,39 +453,29 @@ on bUpdateGauge.down:
     }
     sys1++
   }
+  // One display area for every notification. Keep protocol replies off Home.
   if(sys2==1)
   {
-    vis tErrorMessage,0
-    tErrorMessage.txt=""
-    xpic 261,54,285,26,261,54,@pic(picture-0025)
     fill 261,190,278,25,65535
     xstr 262,191,276,23,@font(Montserrat_20),65535,0,1,1,1,"INTERLOCK"
   }else
   {
-    xpic 261,190,278,25,261,190,@pic(picture-0025)
     if(globals.vaErrMsg.txt!="")
     {
-      tErrorMessage.pco=64594
-      tErrorMessage.txt=globals.vaErrMsg.txt
+      fill 261,190,278,25,65535
+      xstr 262,191,276,23,@font(SegoeUI_16),65535,0,1,1,1,globals.vaErrMsg.txt
     }else
     {
-      tErrorMessage.pco=64840
+      vaTmpDateTime.txt=""
       substr globals.vaForceShown.txt,vaTmpDateTime.txt,0,8
       if(vaTmpDateTime.txt=="Forcage ")
       {
-        tErrorMessage.txt=globals.vaForceShown.txt
+        fill 261,190,278,25,65535
+        xstr 262,191,276,23,@font(SegoeUI_16),65535,0,1,1,1,globals.vaForceShown.txt
       }else
       {
-        tErrorMessage.txt=""
+        xpic 261,190,278,25,261,190,@pic(picture-0025)
       }
-    }
-    if(tErrorMessage.txt=="")
-    {
-      vis tErrorMessage,0
-      xpic 261,54,285,26,261,54,@pic(picture-0025)
-    }else
-    {
-      vis tErrorMessage,1
     }
   }
   //Temperature

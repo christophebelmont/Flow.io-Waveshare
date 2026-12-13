@@ -1,18 +1,18 @@
 {
   "status": "OTA_ARTIFACTS_VERIFIED",
   "model": "NX8048P050_011",
-  "approved_hmi_sha256": "10e233de0caf8d4b00dc9561b60f4e9012a0c3164e797bf4156598e99bc8862d",
-  "fabrication_sha256": "74a9f0cdeacb07bb33f3fc549677b450945c368a5ed36fbd07f1a4b65926681c",
+  "approved_hmi_sha256": "7b139b3aa2413e0caf01dd60e697f0d1c832acde6884312d507ffd406f0ec9ad",
+  "fabrication_sha256": "95a7a9e9edab41ed4332c38b13d6a698c97d11eff19b7d35f51d6484eb9f84ba",
   "tfts": {
     "NX8048P050_011": {
       "file": "FlowIO_Nextion_NX8048P050_011-7.0.0.tft",
-      "sha256": "d9a1afb7a0108366537fd3202a8391c502c13a875589f7c0ad06b727b6abf40b",
-      "size": 3626852
+      "sha256": "6e14179cab762769f938b0646a5da170d6582bd61363aa0ed3c0d92e17cf3ae9",
+      "size": 3626760
     },
     "NX8048P070_011": {
       "file": "FlowIO_Nextion_NX8048P070_011-7.0.0.tft",
-      "sha256": "f1c9b5de8e0f4b7edff1574efc409eae1adaf0130e5b4d43192ce84fbc4bb602",
-      "size": 3626852
+      "sha256": "6b65e9e17eacad99eab5a5fddf6fce31a3d89001018725ea08c7f9b4276d384e",
+      "size": 3626760
     }
   },
   "runtime_ota_tested": false

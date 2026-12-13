@@ -7,9 +7,9 @@
   ],
   "hmi": "FlowIO_Nextion_NX8048P050_011-7.0.0.HMI",
   "version": "7.0.0",
-  "base_master_sha256": "23d7dd68cebe24c5cd1c023319d799f3ba21334646be257262eb80315931b7c6",
+  "base_master_sha256": "10e233de0caf8d4b00dc9561b60f4e9012a0c3164e797bf4156598e99bc8862d",
   "wallpaper_sha256": "7357abe025572563efe36746b835ca51408cca0cd23830fad462d7e9c104e567",
-  "design_review_sha256": "a99171830505baff285b156cbaef3d0b60b9d9182ce0307e2bda2ff2d03e5e8b",
+  "design_review_sha256": "9af07a551c9421776789661a1a49db7dadb04dacdd0c51545c4cc806fbae9ca0",
   "extracted_files": {
     "app.toml": "e6993a9df718eff9e2e214e4577701ae6dd76b21621688541db6eeea46e98c7d",
     "defaults.toml": "97775fbff7e5bae424ff45b3b753cf6c902552d215a260bc44e9b93ba0ae822e",
@@ -45,8 +45,8 @@
     "pages/pageHelp.page.toml": "f5265f7b13cffe393a3df578fb863c40bc77b19d084a1df6cd03c3bf0169a52a",
     "pages/pageHome.nx": "cc9ed3a92739bf8b166c0a839efc37a74c36337c2de10e4c22be464d49f83edb",
     "pages/pageHome.page.toml": "e6a89bd041d83506b434990f5652ddf927de0214634c231d4e4cff55a91d51ef",
-    "pages/pageHomeAnim.nx": "b3267bf4d1df31edb51226f477571626a44c22a75c55faed793bf2b7179257f5",
-    "pages/pageHomeAnim.page.toml": "4ffb94e983be10df0f1b7e50b68f23e1a99a24910fbf8d9839843feeb49adf19",
+    "pages/pageHomeAnim.nx": "36d3f413eaa1fb501730394153747042146b51b0da755913c803fc1981c46ca7",
+    "pages/pageHomeAnim.page.toml": "75be2ebca5aeea2c047f9a2dddb406a305a0a2ad1126de8fd46085e3436d214e",
     "pages/pageKeyBoard.nx": "33622b7263a6734fcf8647fe2b0d37713011c5bbc5625591a98f2aba14b72be7",
     "pages/pageKeyBoard.page.toml": "ef7018d3fabd4c6261f52e1a565c8c255561a16928851c209fffc43ceca0d264",
     "pages/pageKeyPad.nx": "0e952f2305a09ff3d92d03cd4fd40fdcd899a1c82a57f683062004c9e23d7052",
@@ -87,22 +87,22 @@
   },
   "artifacts": {
     "FlowIO_Nextion_NX8048P050_011-7.0.0.HMI": {
-      "sha256": "10e233de0caf8d4b00dc9561b60f4e9012a0c3164e797bf4156598e99bc8862d",
-      "size": 12168211
+      "sha256": "7b139b3aa2413e0caf01dd60e697f0d1c832acde6884312d507ffd406f0ec9ad",
+      "size": 12168096
     },
     "FlowIO_Nextion_NX8048P050_011-7.0.0.tft": {
-      "sha256": "d9a1afb7a0108366537fd3202a8391c502c13a875589f7c0ad06b727b6abf40b",
-      "size": 3626852
+      "sha256": "6e14179cab762769f938b0646a5da170d6582bd61363aa0ed3c0d92e17cf3ae9",
+      "size": 3626760
     },
     "FlowIO_Nextion_NX8048P070_011-7.0.0.tft": {
-      "sha256": "f1c9b5de8e0f4b7edff1574efc409eae1adaf0130e5b4d43192ce84fbc4bb602",
-      "size": 3626852
+      "sha256": "6b65e9e17eacad99eab5a5fddf6fce31a3d89001018725ea08c7f9b4276d384e",
+      "size": 3626760
     },
     "previews/NX8048P050_011-pageHomeAnim.png": {
-      "sha256": "308b12616619be90d9d3cf9f876f765656fdc53ef6be6e9cf23b1ac3153b1c43",
-      "size": 324683
+      "sha256": "8b3550fc8916761b5ff6115adb573cae87ed52f114269b1720f9f56e65dbf6dc",
+      "size": 325187
     }
   },
-  "contract_registry_sha256": "b871c335bec18f9fe8bbf008527a06b9143daaabc7fd65b7b4134450c6b73394",
-  "contract_registry_base_sha256": "b235d0fcaba74b00e2ff4663908200cc5b8b3a4d17a5b353ad500a15821c068e"
+  "contract_registry_sha256": "1a98ba2abd19a12f9263bdcfb98525f5c16256694fe8b4fd33ab6c6924c917fd",
+  "contract_registry_base_sha256": "b871c335bec18f9fe8bbf008527a06b9143daaabc7fd65b7b4134450c6b73394"
 }

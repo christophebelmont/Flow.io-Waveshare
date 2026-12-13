@@ -120,8 +120,8 @@
     "pages/pageHelp.page.toml": "f5265f7b13cffe393a3df578fb863c40bc77b19d084a1df6cd03c3bf0169a52a",
     "pages/pageHome.nx": "cc9ed3a92739bf8b166c0a839efc37a74c36337c2de10e4c22be464d49f83edb",
     "pages/pageHome.page.toml": "e6a89bd041d83506b434990f5652ddf927de0214634c231d4e4cff55a91d51ef",
-    "pages/pageHomeAnim.nx": "b3267bf4d1df31edb51226f477571626a44c22a75c55faed793bf2b7179257f5",
-    "pages/pageHomeAnim.page.toml": "4ffb94e983be10df0f1b7e50b68f23e1a99a24910fbf8d9839843feeb49adf19",
+    "pages/pageHomeAnim.nx": "36d3f413eaa1fb501730394153747042146b51b0da755913c803fc1981c46ca7",
+    "pages/pageHomeAnim.page.toml": "75be2ebca5aeea2c047f9a2dddb406a305a0a2ad1126de8fd46085e3436d214e",
     "pages/pageKeyBoard.nx": "33622b7263a6734fcf8647fe2b0d37713011c5bbc5625591a98f2aba14b72be7",
     "pages/pageKeyBoard.page.toml": "ef7018d3fabd4c6261f52e1a565c8c255561a16928851c209fffc43ceca0d264",
     "pages/pageKeyPad.nx": "0e952f2305a09ff3d92d03cd4fd40fdcd899a1c82a57f683062004c9e23d7052",
@@ -160,14 +160,14 @@
     "pictures/picture-0029.png": "8a03a8d976d988dfd1e678aeaa22e8cda875ed97f44b18a5317cc86ecb27aa44",
     "program.nx": "81e97cbac2ba7b43b611da23944d486ed3f256c3eb6ff4622db8265fd4fdfc75"
   },
-  "contract_registry_sha256": "b871c335bec18f9fe8bbf008527a06b9143daaabc7fd65b7b4134450c6b73394",
-  "contract_registry_base_sha256": "b235d0fcaba74b00e2ff4663908200cc5b8b3a4d17a5b353ad500a15821c068e",
-  "request_contract_sha256": "0073f63041d77d70b26b395eccd976d23c3bdc2751acc624c6ad5786c4b3f568",
+  "contract_registry_sha256": "1a98ba2abd19a12f9263bdcfb98525f5c16256694fe8b4fd33ab6c6924c917fd",
+  "contract_registry_base_sha256": "b871c335bec18f9fe8bbf008527a06b9143daaabc7fd65b7b4134450c6b73394",
+  "request_contract_sha256": "ca7e062dc87fb9553e58e683e24e5fd7c789b711aeeb5c671bf524a23fcf2e01",
   "request_conformity": {
-    "evidence_sha256": "2e18047746450c07bca784832577c6ff636ded976ea22fb43ffbc427a92f2143",
+    "evidence_sha256": "72b6a5ddf936bb0ad3c3ed5794e15178f48ce78bbb4b532c6172586775728409",
     "owner_decision": {
       "approved": true,
-      "evidence_sha256": "2e18047746450c07bca784832577c6ff636ded976ea22fb43ffbc427a92f2143",
+      "evidence_sha256": "72b6a5ddf936bb0ad3c3ed5794e15178f48ce78bbb4b532c6172586775728409",
       "decision": "Oui, conception validée"
     }
   }
