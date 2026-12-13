@@ -1,4 +1,5 @@
 #pragma once
+#include <atomic>
 /**
  * @file PoolDeviceModule.h
  * @brief Pool actuator domain layer above IOModule.
@@ -350,6 +351,10 @@ private:
     const CommandService* cmdSvc_ = nullptr;
     MqttPublishProducer equipmentProducer_{};
     void registerMqttEquipment_();
+    bool bindMqtt_(uint8_t slot, const PoolMqttConfig& cfg);
+    void reloadMqtt_();
+    uint32_t pendingMqtt_ = 0;
+    std::atomic<uint32_t> mqttChanges_{0};
     const MqttService* mqttSvc_ = nullptr;
     const HAService* haSvc_ = nullptr;
     const ActivityLogService* activityLogSvc_ = nullptr;

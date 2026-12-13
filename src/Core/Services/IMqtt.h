@@ -77,4 +77,6 @@ struct MqttService {
     // MQTT task only. Deferred requests remain owned by the producer.
     MqttAdmissionResult (*tryEnqueueBackground)(void* ctx, uint8_t producerId,
                                                uint16_t messageId, MqttPublishPriority priority) = nullptr;
+    // Only during onTransportTick, before RX/dispatch.
+    bool (*removeInbound)(void*, const MqttInboundHandler*) = nullptr;
 };

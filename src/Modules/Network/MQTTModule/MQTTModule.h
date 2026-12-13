@@ -478,6 +478,10 @@ private:
     MqttBuildResult buildStatus_(uint16_t messageId, MqttBuildContext& buildCtx);
     MqttBuildResult buildAlarm_(uint16_t messageId, MqttBuildContext& buildCtx);
 
+    bool removeInbound_(const MqttInboundHandler* handler);
+    std::atomic<bool> refreshExternal_{false};
+    uint32_t retryExternalAt_ = 0;
+    void subscribeExternal_();
     MqttService mqttSvc_{
         ServiceBinding::bind<&MQTTModule::enqueueSvc_>,
         ServiceBinding::bind<&MQTTModule::registerProducer>,
@@ -485,6 +489,7 @@ private:
         ServiceBinding::bind<&MQTTModule::isConnected>,
         ServiceBinding::bind<&MQTTModule::registerInboundHandler>,
         this,
-        ServiceBinding::bind<&MQTTModule::tryEnqueueBackground>
+        ServiceBinding::bind<&MQTTModule::tryEnqueueBackground>,
+        ServiceBinding::bind<&MQTTModule::removeInbound_>
     };
 };

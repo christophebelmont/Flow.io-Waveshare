@@ -2,7 +2,7 @@
   "locale": "en",
   "translations": {
     "pool.driver.kind": "Control",
-    "pool.driver.restart": "Changes take effect when Flow.io restarts.",
+    "pool.driver.restart": "MQTT settings apply live. Stop equipment before changing topics or switching between relay and MQTT. Restart after wiring or serial bus changes.",
     "pool.driver.analog": "Analog output",
     "pool.driver.startup": "Startup setpoint",
     "pool.driver.off": "Value when stopped",

@@ -1470,6 +1470,7 @@ bool IOModule::tickSlowDs_(void* ctx, uint32_t)
 #if FLOW_PERFORMANCE_DIAGNOSTICS
         const uint64_t startedUs = esp_timer_get_time();
 #endif
+        const auto previousFailures = probe.driver->failures();
         const Step step = probe.driver->poll(nowMs);
         if (step == Step::Idle) continue;
 
@@ -1478,7 +1479,15 @@ bool IOModule::tickSlowDs_(void* ctx, uint32_t)
             LOGD("DS18B20 %s raw_c=NA valid=0 retry=1 at_ms=%lu", sensor, (unsigned long)nowMs);
         } else if (step == Step::Read) {
             float rawC = 0.0f;
-            if (probe.driver->readCelsius(rawC)) {
+            const auto failures = probe.driver->failures();
+            if (failures != previousFailures) {
+                if (!failures) LOGI("DS18B20 %s recovered", sensor);
+                else if (failures == 1 || failures == 5)
+                    LOGW("DS18B20 %s consecutive failures=%u", sensor, unsigned(failures));
+            }
+            if (failures && probe.driver->readCelsius(rawC)) {
+                LOGD("DS18B20 %s raw_c=NA held_c=%.4f failures=%u", sensor, (double)rawC, unsigned(failures));
+            } else if (probe.driver->readCelsius(rawC)) {
                 LOGD("DS18B20 %s raw_c=%.4f valid=1 at_ms=%lu", sensor, (double)rawC, (unsigned long)nowMs);
             } else {
                 LOGD("DS18B20 %s raw_c=NA valid=0 at_ms=%lu", sensor, (unsigned long)nowMs);
@@ -3148,15 +3157,24 @@ bool IOModule::configureRuntime_()
         if (i2cBus_) i2cBus_->begin(cfgData_.i2cSda, cfgData_.i2cScl);
         resolveI2cAddresses_(needAnalogSource);
     }
-    if (needAnalogSource[IO_SRC_DS18_WATER]) {
-        oneWireWaterAddrValid_ = resolveDsBusAddress_(oneWireWater_, NvsKeys::Io::DsRomWater, oneWireWaterAddr_);
-        analogPresence_[IO_SRC_DS18_WATER] = oneWireWaterAddrValid_ ? IOPortPresence::Present :
-            (oneWireWater_ && oneWireWater_->deviceCount() == 0 ? IOPortPresence::Absent : IOPortPresence::DetectionFailed);
-    }
-    if (needAnalogSource[IO_SRC_DS18_AIR]) {
-        oneWireAirAddrValid_ = resolveDsBusAddress_(oneWireAir_, NvsKeys::Io::DsRomAir, oneWireAirAddr_);
-        analogPresence_[IO_SRC_DS18_AIR] = oneWireAirAddrValid_ ? IOPortPresence::Present :
-            (oneWireAir_ && oneWireAir_->deviceCount() == 0 ? IOPortPresence::Absent : IOPortPresence::DetectionFailed);
+    auto detectProbe = [&](uint8_t source, OneWireBus* bus, const char* key, uint8_t* rom, bool& found) {
+        if (!needAnalogSource[source] || found || !bus) return;
+        found = resolveDsBusAddress_(bus, key, rom);
+        analogPresence_[source] = found ? IOPortPresence::Present :
+            (bus->deviceCount() == 0 ? IOPortPresence::Absent : IOPortPresence::DetectionFailed);
+    };
+    oneWireWaterAddrValid_ = oneWireAirAddrValid_ = false;
+    for (unsigned attempt = 1; attempt <= 3; ++attempt) {
+        if (attempt > 1) {
+            delay(500);
+            if (needAnalogSource[IO_SRC_DS18_WATER] && oneWireWater_ && !oneWireWaterAddrValid_) oneWireWater_->rescan();
+            if (needAnalogSource[IO_SRC_DS18_AIR] && oneWireAir_ && !oneWireAirAddrValid_) oneWireAir_->rescan();
+        }
+        detectProbe(IO_SRC_DS18_WATER, oneWireWater_, NvsKeys::Io::DsRomWater, oneWireWaterAddr_, oneWireWaterAddrValid_);
+        detectProbe(IO_SRC_DS18_AIR, oneWireAir_, NvsKeys::Io::DsRomAir, oneWireAirAddr_, oneWireAirAddrValid_);
+        LOGI("DS18B20 boot attempt=%u water=%u air=%u", attempt, unsigned(oneWireWaterAddrValid_), unsigned(oneWireAirAddrValid_));
+        if ((!needAnalogSource[IO_SRC_DS18_WATER] || oneWireWaterAddrValid_) &&
+            (!needAnalogSource[IO_SRC_DS18_AIR] || oneWireAirAddrValid_)) break;
     }
     if (needI2c) awaitI2cStartupReadiness_();
     resolveBootBindings_();

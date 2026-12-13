@@ -257,8 +257,10 @@ bool parsePoolMqttState(const PoolMqttConfig& config, const char* payload, bool&
         return false;
     };
     if (!config.stateKey[0]) return match(payload);
+    StaticJsonDocument<128> filter;
+    filter[config.stateKey] = true;
     SpiRamJsonDocument doc(1024);
-    if (deserializeJson(doc, payload) || !doc.is<JsonObject>()) return false;
+    if (deserializeJson(doc, payload, DeserializationOption::Filter(filter)) || !doc.is<JsonObject>()) return false;
     const auto value = doc[config.stateKey].as<JsonVariantConst>();
     if (value.is<const char*>()) {
         const auto text = value.as<JsonString>();

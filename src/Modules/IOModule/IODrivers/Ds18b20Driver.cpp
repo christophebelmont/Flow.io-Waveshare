@@ -21,6 +21,7 @@ bool Ds18b20Driver::begin()
     if (!bus_) return false;
     bus_->begin();
     scheduleFirstConversion(millis(), 0U);
+    failures_ = 0;
     valid_ = false;
     return true;
 }
@@ -46,8 +47,15 @@ Ds18b20Driver::PollStep Ds18b20Driver::poll(uint32_t nowMs)
             return PollStep::Retry;
         }
         retryPending_ = false;
-        valid_ = c != DEVICE_DISCONNECTED_C;
-        if (valid_) celsius_ = c;
+        // Count completed conversions, not the immediate scratchpad retry.
+        if (c >= -55.0f && c <= 125.0f) {
+            failures_ = 0;
+            valid_ = true;
+            ++sequence_;
+            celsius_ = c;
+        } else if (failures_ < 5 && ++failures_ == 5) {
+            valid_ = false;
+        }
         conversionPending_ = false;
         return PollStep::Read;
     }
@@ -76,6 +84,8 @@ bool Ds18b20Driver::readSample(uint8_t, IOAnalogSample& out) const
     float c = 0.0f;
     if (!readCelsius(c)) return false;
     out = IOAnalogSample{};
+    out.hasSeq = true;
+    out.seq = sequence_;
     out.value = c;
     return true;
 }

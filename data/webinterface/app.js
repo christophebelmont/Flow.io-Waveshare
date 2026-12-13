@@ -16977,7 +16977,7 @@
         validateSelection();
       };
       const hint = document.createElement('small');
-      hint.textContent = tr('pool.driver.restart', 'Les modifications prennent effet au redémarrage de Flow.io.');
+      hint.textContent = tr('pool.driver.restart', 'Réglages MQTT appliqués à chaud. Pour changer de topic ou passer du relais au MQTT et inversement, arrêtez l’équipement. Redémarrez après modification du câblage ou du bus série.');
       root.appendChild(hint);
       const commit = () => {
         validateSelection();

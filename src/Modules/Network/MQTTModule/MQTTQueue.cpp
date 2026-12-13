@@ -60,6 +60,7 @@ bool MQTTModule::registerInboundHandler(const MqttInboundHandler* handler)
         ok = true;
     }
     portEXIT_CRITICAL(&inboundMux_);
+    if (ok && handler->absolute) refreshExternal_.store(true);
     return ok;
 }
 

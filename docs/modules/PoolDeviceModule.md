@@ -15,7 +15,7 @@ ne sont jamais modifiés par une commande directe.
 
 Les métriques comprennent temps de fonctionnement, volumes estimés et niveau de cuve. Les événements du scheduler réinitialisent les périodes jour/semaine/mois ; les changements d'heure déclenchent leur réconciliation. La persistance runtime est effectuée à l'arrêt, sur remise à zéro/remplissage ou toutes les 60 secondes pendant le fonctionnement.
 
-Le profil Waveshare expose 16 appareils, `pd0` à `pd15`. Les huit premiers conservent leurs préréglages : filtration, pH, chlore, robot, remplissage, électrolyse, lumières, chauffage. Les suivants sont des relais génériques `PD08` à `PD15`. Le descripteur de commande décide des sorties ou de l'adresse série ; il n'impose plus `pdN == dN`. Les dépendances utilisent un masque 16 bits.
+Le profil Waveshare expose 24 appareils, `pd0` à `pd23`. Les huit premiers conservent leurs préréglages : filtration, pH, chlore, robot, remplissage, électrolyse, lumières, chauffage. Les suivants sont des relais génériques `PD08` à `PD15`. Le descripteur de commande décide des sorties ou de l'adresse série ; il n'impose plus `pdN == dN`. Les emplacements D16 à D23 sont sans affectation physique par défaut. Les dépendances utilisent 24 bits.
 
 Les rôles automatiques sont affectés dans `poollogic/devices`. La découverte HA des rôles utilise ces affectations au démarrage, y compris pour les compteurs, paramètres et boutons associés. Les identifiants HA historiques sont conservés ; les entités de consigne propres aux pilotes restent attachées à leur appareil.
 
@@ -39,3 +39,35 @@ interlock diagnostic, including when no start was requested.
 ## Capacités pour 16 appareils
 
 Le registre de commandes réserve 80 entrées, afin de conserver les commandes des autres modules après l’enregistrement des 16 appareils. Le registre de configuration réserve 896 entrées (métadonnées en PSRAM lorsque disponible). Les avertissements de saturation restent actifs.
+
+### Pilotage MQTT extérieur sur Waveshare
+
+Choisir **MQTT extérieur** dans la sortie concernée. Le relais témoin reste
+facultatif. Pour un équipement Zigbee2MQTT nommé Jardin, utiliser par exemple
+`zigbee2mqtt/Jardin/set` pour la commande et `zigbee2mqtt/Jardin` pour le retour.
+Les messages de commande sont `{"state":"ON"}` et `{"state":"OFF"}`. La clé
+de retour est `state` et les valeurs attendues sont `ON` et `OFF`.
+
+Le retour doit être périodique, non retenu, en une seule trame de réception
+et contenir au maximum 1 023 octets. Le décodeur JSON extrait la clé
+configurée. Choisir un délai supérieur à la période de publication.
+Après une perte de communication, vérifier la confirmation OFF avant de
+demander ON. Un OFF non confirmé peut être répété toutes les cinq secondes.
+Une commande envoyée directement au broker ne change pas la consigne de
+Flow.io. Une demande OFF de Flow.io reste donc prioritaire.
+
+Les changements de messages, de clé, de valeurs et de délai prennent effet
+à chaud sur un pilote actif. Pour changer de topics ou basculer entre le
+relais du même emplacement et MQTT, arrêter l’équipement et terminer tout
+forçage. Vérifier la trace `applied` et le nouvel abonnement. Un changement
+de câblage, une réaffectation de port ou un passage par un pilote série,
+analogique ou multivitesse nécessite un redémarrage. Les réservations
+matérielles sont conservées jusqu’au redémarrage.
+
+Pour le diagnostic temporaire, filtrer les journaux sur `MQTT_EXT_AUDIT`.
+Suivre le numéro de sortie et la révision de la demande à la confirmation.
+`published` indique l’acceptation locale, `feedback` avec `match=1` indique
+un retour conforme. Vérifier aussi `oversize`, `fragmented`, `ignored`,
+`lost`, `parsed=0` et `off_not_confirmed`. Les topics sont visibles dans
+les traces. Les contenus arbitraires et les identifiants de connexion ne
+sont pas recopiés.

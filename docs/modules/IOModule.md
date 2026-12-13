@@ -70,6 +70,8 @@ Jobs planifiés en interne:
 - `ds_slow`
 - `din_poll`
 
+Au démarrage, Flow.io recherche chaque sonde configurée jusqu’à trois fois, à 500 ms d’intervalle. Une sonde détectée conserve son adresse.
+
 `ds_slow` lance une conversion ou lit une sonde DS18B20 par cycle I/O.
 Chaque sonde active suit la période `io/drivers/ds18b20/poll_ms` (10 s
 par défaut). Lorsque les deux sondes sont actives, la sonde d’air
@@ -81,8 +83,11 @@ Au niveau DEBUG du module IO, chaque lecture physique produit une trace
 `raw_c` indique la température en °C avant filtrage et calibration
 (`NA` si `valid=0`). `at_ms` indique le temps depuis le démarrage en ms.
 Après un premier échec (`retry=1`), le pilote relit la même conversion au
-tour IO suivant sans rafraîchir la date de la mesure. Un deuxième échec
-invalide la sonde. Sur succès, `filtered_c`, `value_c` et `publish` donnent
+tour IO suivant sans rafraîchir la date de la mesure. Si la relecture échoue, le cycle compte pour un seul échec.
+Chaque sonde conserve sa dernière mesure pendant quatre cycles en échec,
+sans alimenter à nouveau le filtre. Au cinquième échec consécutif, la
+mesure devient indisponible. Une lecture valide remet le compteur à zéro.
+Avant la première lecture valide, aucune valeur n’est fournie. Sur succès, `filtered_c`, `value_c` et `publish` donnent
 la valeur filtrée, la valeur calibrée arrondie et l’autorisation de diffusion.
 Ces traces sont indépendantes de la publication et de `FLOW_PERFORMANCE_DIAGNOSTICS`.
 

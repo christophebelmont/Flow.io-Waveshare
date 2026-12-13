@@ -238,12 +238,8 @@ void MQTTModule::onConnect_(bool)
 
     for (uint8_t i = 0; i < handlerCount; ++i) {
         const MqttInboundHandler* h = handlers[i];
-        if (!h || !h->topicSuffix || h->topicSuffix[0] == '\0') continue;
+        if (!h || h->absolute || !h->topicSuffix || h->topicSuffix[0] == '\0') continue;
         char topic[Limits::Mqtt::Buffers::Topic] = {0};
-        if (h->absolute) {
-            (void)esp_mqtt_client_subscribe(client_, h->topicSuffix, 0);
-            continue;
-        }
         formatTopic(topic, sizeof(topic), h->topicSuffix);
         if (topic[0] != '\0') {
             (void)esp_mqtt_client_subscribe(client_, topic, 0);
@@ -255,6 +251,8 @@ void MQTTModule::onConnect_(bool)
     if (dataStore_) {
         setMqttRuntimeFullSnapshotPublished(*dataStore_, false);
     }
+    LOGI("MQTT_EXT_AUDIT connected");
+    refreshExternal_.store(true);
     setState_(MQTTState::Connected);
     // ESP-MQTT dispatches its event loop from the client task.
     clientStackTask_.store(xTaskGetCurrentTaskHandle());
@@ -324,11 +322,13 @@ void MQTTModule::onMessage_(const char* topic,
         return;
     }
     if (index != 0 || len != total) {
+        LOGW("MQTT_EXT_AUDIT fragmented index=%u len=%u total=%u", unsigned(index), unsigned(len), unsigned(total));
         countRxDrop_();
         return;
     }
 
     if (topicLen >= sizeof(RxMsg{}.topic) || len >= sizeof(RxMsg{}.payload)) {
+        LOGW("MQTT_EXT_AUDIT oversize topic_bytes=%u payload_bytes=%u", unsigned(topicLen), unsigned(len));
         countOversizeDrop_();
         return;
     }
@@ -343,6 +343,7 @@ void MQTTModule::onMessage_(const char* topic,
     msg.payload[len] = '\0';
 
     if (xQueueSend(rxQ_, &msg, 0) != pdTRUE) {
+        LOGW("MQTT_EXT_AUDIT RX queue full len=%u", unsigned(len));
         countRxDrop_();
         return;
     }
@@ -385,7 +386,12 @@ void MQTTModule::mqttEventHandlerStatic_(void* handler_args,
                 LOGW("mqtt event error: no details");
             }
             break;
+        case MQTT_EVENT_SUBSCRIBED:
+        case MQTT_EVENT_UNSUBSCRIBED:
+            LOGI("MQTT_EXT_AUDIT broker event=%d id=%d", int(ev->event_id), ev->msg_id);
+            break;
         case MQTT_EVENT_DISCONNECTED:
+            LOGW("MQTT_EXT_AUDIT disconnected");
             self->onDisconnect_(ev ? ev->error_handle : nullptr);
             break;
         case MQTT_EVENT_DATA:
@@ -405,4 +411,47 @@ void MQTTModule::formatTopic(char* out, size_t outLen, const char* suffix) const
 {
     if (!out || outLen == 0 || !suffix) return;
     snprintf(out, outLen, "%s/%s/%s", cfgData_.baseTopic, deviceId_, suffix);
+}
+
+bool MQTTModule::removeInbound_(const MqttInboundHandler* handler)
+{
+    if (!handler || !handler->absolute) return false;
+    if (isConnected() && client_) {
+        const int id = esp_mqtt_client_unsubscribe(client_, handler->topicSuffix);
+        LOGI("MQTT_EXT_AUDIT unsubscribe topic=%s id=%d", handler->topicSuffix, id);
+        if (id < 0) return false;
+    }
+    portENTER_CRITICAL(&inboundMux_);
+    for (uint8_t i = 0; i < inboundHandlerCount_; ++i) {
+        if (inboundHandlers_[i] != handler) continue;
+        inboundHandlers_[i] = inboundHandlers_[--inboundHandlerCount_];
+        break;
+    }
+    portEXIT_CRITICAL(&inboundMux_);
+    return true;
+}
+
+void MQTTModule::subscribeExternal_()
+{
+    if (!client_ || !refreshExternal_.exchange(false)) return;
+    if (retryExternalAt_ && int32_t(millis() - retryExternalAt_) < 0) {
+        refreshExternal_.store(true);
+        return;
+    }
+    retryExternalAt_ = 0;
+    const MqttInboundHandler* snapshot[MaxInboundHandlers]{};
+    portENTER_CRITICAL(&inboundMux_);
+    const auto count = inboundHandlerCount_;
+    memcpy(snapshot, inboundHandlers_, count * sizeof(snapshot[0]));
+    portEXIT_CRITICAL(&inboundMux_);
+    for (unsigned i = 0; i < count; ++i) {
+        const auto* h = snapshot[i];
+        if (!h || !h->absolute) continue;
+        const int id = esp_mqtt_client_subscribe(client_, h->topicSuffix, 0);
+        LOGI("MQTT_EXT_AUDIT subscribe topic=%s id=%d", h->topicSuffix, id);
+        if (id < 0) {
+            retryExternalAt_ = millis() + 2000U;
+            refreshExternal_.store(true);
+        }
+    }
 }

@@ -6,7 +6,7 @@ constexpr float DEVICE_DISCONNECTED_C = -127.0f;
 class DallasTemperature {
 public:
     explicit DallasTemperature(OneWire* bus) : bus_(bus) {}
-    void begin() {}
+    void begin();
     void setWaitForConversion(bool enabled) { waitForConversion_ = enabled; }
     void requestTemperatures();
     float getTempC(const uint8_t*) const;

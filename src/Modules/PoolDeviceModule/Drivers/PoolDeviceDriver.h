@@ -126,11 +126,15 @@ public:
     void tick(uint32_t now, bool enabled) override;
     MqttBuildResult build(MqttBuildContext& out, uint32_t now);
     void published();
+    void updateSettings(const PoolMqttConfig& settings) { config_.mqtt = settings; }
+    void requestStop() { passive_ = false; }
+    void waitForFirstRequest() { passive_ = true; }
     void observe(bool running, uint32_t receivedMs, uint32_t now);
 private:
     const MqttService* mqtt_ = nullptr;
     uint32_t pendingRevision_ = 0, pendingAt_ = 0, lastQueue_ = 0;
     uint32_t builtRevision_ = 0, builtAt_ = 0, sentRevision_ = 0, sentAt_ = 0;
+    bool passive_ = false;
     bool enabled_ = false, queued_ = false;
 };
 class PoolDeviceDriver {

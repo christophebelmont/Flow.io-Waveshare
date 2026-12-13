@@ -30,6 +30,7 @@ public:
     void scheduleFirstConversion(uint32_t nowMs, uint32_t delayMs);
     PollStep poll(uint32_t nowMs);
 
+    uint8_t failures() const { return failures_; }
     bool readCelsius(float& out) const;
     bool readSample(uint8_t channel, IOAnalogSample& out) const override;
 
@@ -44,6 +45,8 @@ private:
     uint32_t conversionStartedMs_ = 0;
     bool conversionPending_ = false;
     bool retryPending_ = false;
+    uint32_t sequence_ = 0;
+    uint8_t failures_ = 0;
     bool valid_ = false;
     float celsius_ = 0.0f;
 };

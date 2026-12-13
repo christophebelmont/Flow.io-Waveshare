@@ -2,7 +2,7 @@
   "locale": "fr",
   "translations": {
     "pool.driver.kind": "Commande",
-    "pool.driver.restart": "Les modifications prennent effet au redémarrage de Flow.io.",
+    "pool.driver.restart": "Réglages MQTT appliqués à chaud. Pour changer de topic ou passer du relais au MQTT et inversement, arrêtez l’équipement. Redémarrez après modification du câblage ou du bus série.",
     "pool.driver.analog": "Sortie analogique",
     "pool.driver.startup": "Consigne au démarrage",
     "pool.driver.off": "Valeur à l’arrêt",

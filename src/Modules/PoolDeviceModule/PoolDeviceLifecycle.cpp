@@ -138,6 +138,11 @@ void PoolDeviceModule::onEvent_(const Event& e)
     if (e.id == EventId::ConfigChanged) {
         if (!e.payload || e.len < sizeof(ConfigChangedPayload)) return;
         const ConfigChangedPayload* p = (const ConfigChangedPayload*)e.payload;
+        if (p->moduleId == uint8_t(ConfigModuleId::PoolDevice) && p->localBranchId >= kPoolDeviceCfgBranchBase) {
+            const unsigned index = p->localBranchId - kPoolDeviceCfgBranchBase;
+            if (index < POOL_DEVICE_MAX && !strcmp(p->nvsKey, slots_[index].driverKey))
+                mqttChanges_.fetch_or(1U << index);
+        }
         if (p->moduleId == (uint8_t)ConfigModuleId::Time &&
             p->localBranchId == kTimeCfgBranch) {
             requestPeriodReconcile_();
@@ -456,6 +461,16 @@ void PoolDeviceModule::loop()
     }
 
     tickDevices_(millis());
+    if (pendingMqtt_) {
+        for (unsigned i = 0; i < POOL_DEVICE_MAX; ++i) {
+            const auto& s = slots_[i];
+            if ((pendingMqtt_ & (1U << i)) && !s.desiredOn && !s.actualOn && !s.effective.running &&
+                !s.overrideTimer.active() && !s.overrideTimer.pendingSave() && s.feedback.observedValid) {
+                pendingMqtt_ &= ~(1U << i);
+                mqttChanges_.fetch_or(1U << i);
+            }
+        }
+    }
     unlockState_();
     delayNextCycle(pdMS_TO_TICKS(20));
 }
