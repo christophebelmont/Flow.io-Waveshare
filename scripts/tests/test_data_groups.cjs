@@ -18,11 +18,32 @@ const source = fs.readFileSync('data/webinterface/app.js', 'utf8');
         id, name:'Test '+id, reference:'ref'+id, config_path:'path'+id, value:true,
         group:'Device '+(id%16), available:id<321, equipment_slot:id ? id%16 : null
       }));
+      Object.assign(dataValueCatalog[9], {reference:'pd9.tank.remaining_l', group:'Bidons'});
+      Object.assign(dataValueCatalog[25], {reference:'pd09.block', group:'Équipement 10'});
+      Object.assign(dataValueCatalog[41], {reference:'pd9.uptime_day_s', name:'MCP B1 · Temps de marche du jour'});
+      Object.assign(dataValueCatalog[57], {reference:'d09', name:'Pompe chlore'});
       await loadDataValuesPage();
     });
-    const rows = page.locator('#dataValuesList tbody tr:visible');
+    const rows = page.locator('#dataValuesList tbody tr[data-search]:visible');
     assert.equal(await page.locator('#dataValuesStatus').textContent(), '');
     assert.equal(await rows.count(), 1);
+    const titles = await page.locator('.data-values-card h2').allTextContents();
+    assert.equal(titles[1], 'D00');
+    assert.equal(titles[10], 'D09 — Pompe chlore');
+    assert.equal(titles[16], 'D15');
+    await page.evaluate(() => {
+      document.querySelector('#dataValuesSearch').value = 'pompe chlore';
+      applyDataValuesFilter();
+    });
+    assert.equal(await rows.count(), 20);
+    assert.deepEqual(await page.locator('th[scope="rowgroup"]:visible').allTextContents(),
+      ['États et commandes','Temps de fonctionnement','Cuve et consommation','Sécurités et diagnostics','Télémétrie']);
+    assert.deepEqual((await page.locator('tr:visible .data-value-name-ref').allTextContents()).slice(0,4),
+      ['d09','pd9.uptime_day_s','pd9.tank.remaining_l','pd09.block']);
+    await page.evaluate(() => {
+      document.querySelector('#dataValuesSearch').value = '';
+      applyDataValuesFilter();
+    });
     await page.locator('.data-values-collapse-btn').first().click();
     assert.equal(await rows.count(), 21);
     await rows.nth(1).locator('.data-values-cap').first().click();

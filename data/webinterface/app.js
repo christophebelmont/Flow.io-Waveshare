@@ -14552,6 +14552,46 @@
       });
       return patch;
     }
+    function dataEquipmentTitle(slot, catalog) {
+      const code = 'D' + String(slot).padStart(2, '0');
+      const output = catalog.find(item => item.reference === code.toLowerCase());
+      let name = String(output?.name || '').trim();
+      if (!name || name.toUpperCase() === code) {
+        const uptime = catalog.find(item => item.reference === 'pd' + slot + '.uptime_day_s');
+        const label = String(uptime?.name || '');
+        name = label.includes(' · ') ? label.split(' · ')[0].trim() : '';
+      }
+      return name && name.toUpperCase() !== code ? code + ' — ' + name : code;
+    }
+
+    const dataEquipmentCategories = [
+      { key: 'controls', title: 'États et commandes', fields: ['running', 'desired', 'forced', 'requested', 'observed'] },
+      { key: 'durations', title: 'Temps de fonctionnement', fields: ['uptime_day_s', 'uptime_week_s', 'uptime_month_s', 'uptime_total_s'] },
+      { key: 'tank', title: 'Cuve et consommation', fields: ['tank.remaining_l', 'tank.fill_percent'] },
+      { key: 'safety', title: 'Sécurités et diagnostics', fields: ['interlock_state', 'block', 'driver_ready', 'driver_error', 'communication_degraded', 'quality'] },
+      { key: 'telemetry', title: 'Télémétrie', fields: [] },
+    ];
+    function dataEquipmentSections(slot, items) {
+      if (!Number.isInteger(slot)) return [{ items }];
+      const remaining = new Map(items.map(item => [item.reference, item]));
+      const output = 'd' + String(slot).padStart(2, '0');
+      const references = new Map(items.map(item => [item.reference.slice(item.reference.indexOf('.') + 1), item.reference]));
+      return dataEquipmentCategories.map(category => {
+        const rows = [];
+        if (category.key === 'controls' && remaining.has(output)) {
+          rows.push(remaining.get(output));
+          remaining.delete(output);
+        }
+        for (const field of category.fields) {
+          const ref = references.get(field);
+          if (remaining.has(ref)) rows.push(remaining.get(ref));
+          remaining.delete(ref);
+        }
+        if (category.key === 'telemetry') rows.push(...remaining.values());
+        return { title: tr('data.category.' + category.key, category.title), items: rows };
+      }).filter(section => section.items.length);
+    }
+
     async function loadDataValuesPage() {
       const status = document.getElementById('dataValuesStatus');
       const container = document.getElementById('dataValuesList');
@@ -14585,10 +14625,12 @@
           if (!groups.has(key)) groups.set(key, []);
           groups.get(key).push(item);
         });
-        groups.forEach((items, slot) => {
+        const sortedSlots = [...groups.keys()].sort((a, b) => (a ?? -1) - (b ?? -1));
+        sortedSlots.forEach(slot => {
+          const items = groups.get(slot);
           container.appendChild(buildDataValuesCard(items, entriesById, {
             groupKey: slot,
-            title: slot === null ? tr('data.sectionAvailable', 'Données disponibles') : items[0].group,
+            title: slot === null ? tr('data.sectionAvailable', 'Données disponibles') : dataEquipmentTitle(slot, dataValueCatalog),
             hint: tr('data.availableHint', 'Valeurs mesurées en direct'),
             unavailable: false
           }));
@@ -14875,6 +14917,7 @@
 
     function buildDataValuesCard(items, entriesById, options) {
       const card = document.createElement('section');
+      if (Number.isInteger(options.groupKey)) card.dataset.equipmentTitle = options.title.toLowerCase();
       card.className = 'data-values-card' + (options.unavailable ? ' is-unavailable' : '');
 
       const head = document.createElement('div');
@@ -14953,9 +14996,17 @@
       headRow.appendChild(stateTh);
       thead.appendChild(headRow);
       table.appendChild(thead);
-      const tbody = document.createElement('tbody');
-      items.forEach((item) => tbody.appendChild(buildDataValueRow(item, entriesById.get(item.id))));
-      table.appendChild(tbody);
+      for (const section of dataEquipmentSections(options.groupKey, items)) {
+        const tbody = table.createTBody();
+        if (section.title) {
+          const label = document.createElement('th');
+          label.scope = 'rowgroup';
+          label.colSpan = 4;
+          label.textContent = section.title;
+          tbody.insertRow().appendChild(label);
+        }
+        section.items.forEach(item => tbody.appendChild(buildDataValueRow(item, entriesById.get(item.id))));
+      }
       wrap.appendChild(table);
       card.appendChild(wrap);
 
@@ -15074,11 +15125,15 @@
       const search = document.getElementById('dataValuesSearch');
       const query = search ? String(search.value || '').trim().toLowerCase() : '';
       document.querySelectorAll('#dataValuesList .data-values-card').forEach((card) => {
+        const groupMatch = card.dataset.equipmentTitle?.includes(query);
         let visible = 0;
-        card.querySelectorAll('tbody tr').forEach((row) => {
-          const match = query.length === 0 || String(row.dataset.search || '').indexOf(query) !== -1;
+        card.querySelectorAll('tbody tr[data-search]').forEach((row) => {
+          const match = groupMatch || query.length === 0 || String(row.dataset.search || '').indexOf(query) !== -1;
           row.hidden = !match;
           if (match) visible += 1;
+        });
+        card.querySelectorAll('tbody').forEach(body => {
+          body.hidden = !body.querySelector('tr[data-search]:not([hidden])');
         });
         card.hidden = visible === 0;
         card.querySelector('.data-values-card-count').textContent = String(visible);

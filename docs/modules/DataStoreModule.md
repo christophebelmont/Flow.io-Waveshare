@@ -45,4 +45,4 @@ Le catalogue décrit 893 références possibles. Seules les mesures déclarées 
 
 Les réponses Web partagent un plafond de 1 408 Kio en PSRAM avec une réserve de 512 Kio. Les mesures disponibles dépendent de la configuration et de la validité des échantillons.
 
-Dans **Diffusion des données**, les mesures principales sont visibles dès l’ouverture. Un clic sur le titre déplie un équipement ou les mesures indisponibles. La recherche affiche les correspondances dans tous les groupes. Effacer la recherche restaure les groupes ouverts et conserve les modifications en cours.
+Dans **Diffusion des données**, les mesures principales sont visibles dès l’ouverture. Les groupes sont triés de D00 à D15 avec le nom de la sortie. Chaque groupe rassemble les états et consignes, les durées, les mesures de cuve puis les diagnostics et la télémétrie. Un clic sur le titre déplie un équipement ou les mesures indisponibles. La recherche affiche les correspondances dans tous les groupes. Effacer la recherche restaure les groupes ouverts et conserve les modifications en cours.
