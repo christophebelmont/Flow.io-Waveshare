@@ -15,7 +15,8 @@
 class ConfigStoreModule : public Module {
 public:
     /** @brief Module id. */
-    ModuleId moduleId() const override { return ModuleId::ConfigStore; }
+    static constexpr ModuleId contractId() { return ModuleId::ConfigStore; }
+    ModuleId moduleId() const override { return contractId(); }
     const char* taskName() const override { return "cfg.persist"; }
     BaseType_t taskCore() const override { return 0; }
     uint16_t taskStackSize() const override { return Limits::Config::PersistenceTaskStackSize; }
@@ -23,8 +24,10 @@ public:
     uint8_t taskCount() const override { return 1; }
 
     /** @brief Config module depends on log hub. */
-    uint8_t dependencyCount() const override { return 1; }
-    ModuleId dependency(uint8_t i) const override { return (i == 0) ? ModuleId::LogHub : ModuleId::Unknown; }
+    static constexpr uint8_t contractDependencyCount(bool = false) { return 1; }
+    uint8_t dependencyCount() const override { return contractDependencyCount(); }
+    ModuleId dependency(uint8_t i) const override { return contractDependency(i); }
+    static constexpr ModuleId contractDependency(uint8_t i, bool = false) { return (i == 0) ? ModuleId::LogHub : ModuleId::Unknown; }
 
     /** @brief Register config services. */
     void init(ConfigStore& cfg, ServiceRegistry& services) override;
