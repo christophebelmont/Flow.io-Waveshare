@@ -2,6 +2,7 @@
 #include "Profiles/Waveshare/WaveshareIoAssembly.h"
 #include "Profiles/Waveshare/WaveshareIoLayout.h"
 #include "Core/ReleaseStorage.h"
+#include "../../../shared/core/ModuleGraphValidation.h"
 
 #include <Arduino.h>
 #include <WiFi.h>
@@ -153,52 +154,48 @@ bool buildSystemSnapshot(MQTTModule* mqtt, char* out, size_t len)
     return (wrote > 0) && ((size_t)wrote < len);
 }
 
+// Both runtime registration and compile-time validation consume the same list.
+template<typename T>
+constexpr ModuleGraph::Node contractNode(bool present, bool haEnabled, ModuleGraph::Edge* edges)
+{
+    const auto count = T::contractDependencyCount(haEnabled);
+    for (uint8_t i = 0; i < count; ++i)
+        edges[i] = {static_cast<uint8_t>(T::contractDependency(i, haEnabled)), false};
+    return {static_cast<uint8_t>(T::contractId()), present, edges, count};
+}
+
+constexpr ModuleGraph::Result validateProfile(bool haEnabled)
+{
+    constexpr size_t count = 0
+#define FLOW_MODULE(member, present) + 1
+#include "WaveshareModuleList.inc"
+#undef FLOW_MODULE
+    ;
+    ModuleGraph::Edge edges[count][static_cast<size_t>(ModuleId::Count)] = {};
+    size_t index = 0;
+    ModuleGraph::Node nodes[] = {
+#define FLOW_MODULE(member, present) contractNode<decltype(ModuleInstances::member)>(present, haEnabled, edges[index++]),
+#include "WaveshareModuleList.inc"
+#undef FLOW_MODULE
+    };
+    return ModuleGraph::validate(nodes, static_cast<uint8_t>(ModuleId::Count));
+}
+
+static_assert(validateProfile(false).error == ModuleGraph::Error::None, "Waveshare module graph invalid with HA disabled");
+static_assert(validateProfile(true).error == ModuleGraph::Error::None, "Waveshare module graph invalid with HA enabled");
+
 void registerModules(AppContext& ctx, ModuleInstances& modules)
 {
-    ctx.moduleManager.add(&modules.logHubModule);
-    ctx.moduleManager.add(&modules.activityLogModule);
-#if FLOW_ENABLE_BOOT_LOG_CAPTURE
-    ctx.moduleManager.add(&modules.bootLogCaptureModule);
-#endif
-    ctx.moduleManager.add(&modules.logDispatcherModule);
-    ctx.moduleManager.add(&modules.logSerialSinkModule);
-    ctx.moduleManager.add(&modules.eventBusModule);
-
-    ctx.moduleManager.add(&modules.configStoreModule);
-    ctx.moduleManager.add(&modules.dataStoreModule);
-    ctx.moduleManager.add(&modules.commandModule);
-    ctx.moduleManager.add(&modules.userModule);
-    ctx.moduleManager.add(&modules.hmiUdpServerModule);
-    ctx.moduleManager.add(&modules.hmiModule);
-    ctx.moduleManager.add(&modules.hmiBuzzerModule);
-    ctx.moduleManager.add(&modules.alarmModule);
-    ctx.moduleManager.add(&modules.ethernetModule);
-    ctx.moduleManager.add(&modules.wifiModule);
-    ctx.moduleManager.add(&modules.wifiProvisioningModule);
-    ctx.moduleManager.add(&modules.webInterfaceModule);
-    ctx.moduleManager.add(&modules.firmwareUpdateModule);
-#if defined(FLOW_ENABLE_TFT_S3) && (FLOW_ENABLE_TFT_S3 != 0)
-    ctx.moduleManager.add(&modules.tftModuleS3);
-#endif
-    ctx.moduleManager.add(&modules.timeModule);
-    ctx.moduleManager.add(&modules.mqttModule);
     const bool haEnabled = mqttEnabledInPreferences(ctx.preferences);
     modules.modbusTcpServerModule.setHaDependencyEnabled(haEnabled);
-    if (haEnabled) {
-        ctx.moduleManager.add(&modules.haModule);
-    } else {
-        requireSetup(ctx.moduleManager.declareDisabledTasks(modules.haModule), "declare disabled HA task");
-    }
-    ctx.moduleManager.add(&modules.systemModule);
-    ctx.moduleManager.add(&modules.ioModule);
-    ctx.moduleManager.add(&modules.modbusTcpServerModule);
-    ctx.moduleManager.add(&modules.poolLogicModule);
-    ctx.moduleManager.add(&modules.poolDeviceModule);
-    ctx.moduleManager.add(&modules.poolHistoryModule);
-    ctx.moduleManager.add(&modules.aiInsightModule);
-
     modules.systemMonitorModule.setModuleManager(&ctx.moduleManager);
-    ctx.moduleManager.add(&modules.systemMonitorModule);
+#define FLOW_MODULE(member, present) \
+    if (present) { ctx.moduleManager.add(&modules.member); } \
+    else if (modules.member.moduleId() == ModuleId::Ha) { \
+        requireSetup(ctx.moduleManager.declareDisabledTasks(modules.member), "declare disabled HA task"); \
+    }
+#include "WaveshareModuleList.inc"
+#undef FLOW_MODULE
 }
 
 int32_t dependsOnMaskForPreset(const DomainSpec& domain, const PoolDevicePreset& preset)
