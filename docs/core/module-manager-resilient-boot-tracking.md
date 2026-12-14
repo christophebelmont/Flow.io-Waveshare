@@ -159,3 +159,7 @@ Après fcb8d57f, test utilisateur Linux `python3 scripts/tests/test_export_binar
 ### Validation PlatformIO normale — 2026-12-14
 
 Compilation utilisateur Linux SUCCESS 409.15 s. Action `_export_program_bin` sur buildprog après firmware.bin et factory.bin, export SPIFFS et firmware, package OTA 2026.12.12 vérifié, TFT existants vérifiés, manifest.json actualisé. RAM 127980, Flash 3191210, DIRAM 198906, IRAM 16384, image 3280878 octets : aucun écart depuis le précédent build du graphe réel. Restent build incrémental, buildfs, échec volontaire et vérification Git.
+
+### Validation incrémentale — 2026-12-14
+
+Sans git pull, build Linux SUCCESS 119.22 s contre 409.15 s (-70.9 %). FirmwareVersion.cpp recompilé, édition des liens et firmware.bin régénérés, action buildprog exécutée, package OTA complet vérifié, manifest.json actualisé. Mémoire identique. Le cas entièrement en cache reste non démontré. Restent buildfs indépendant et échec volontaire avec contrôle des empreintes OTA avant/après.
