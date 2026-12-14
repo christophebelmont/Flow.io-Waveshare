@@ -139,3 +139,7 @@ Aucun travail automatique ou workflow lancé par ce document.
 ## Validation du graphe réel — 2026-12-14
 
 Compilation utilisateur Linux SUCCESS après migration des 31 contrats et mutualisation de la liste de registration (a7a17d5a). Les assertions HA activé/désactivé passent pour les options de compilation courantes. RAM 127980 (+0), Flash 3191210 (+8), DIRAM 198906 (+0), IRAM 16384 (+0), image 3280878 (+8). Origine des 8 octets non isolée; heap et PSRAM runtime non mesurés. Package OTA 2026.12.12 généré et vérifié localement, pas de publication demandée. Aucun test matériel. Restent les tests négatifs, variantes TFT/BootLogCapture, protection des exports SPIFFS/OTA et validation CI/multiplateforme. Étape 0 toujours en cours.
+
+### Tests négatifs sur PC — 2026-12-14
+
+Test utilisateur Linux `python3 scripts/tests/test_module_graph_negative.py -v` : OK, 0.204 s, six sous-cas (graphe valide accepté, dépendance absente, cycle, doublon, ID invalide et reproduction synthétique Modbus/HA rejetés). Commit testé e592feb8. Reste à vérifier le rejet sur le Bootstrap réel avec la toolchain ESP32, les variantes TFT/BootLogCapture et la protection des exports. Windows/macOS/CI/Codex non encore validés.
