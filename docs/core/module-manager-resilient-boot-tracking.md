@@ -155,3 +155,7 @@ Après le test négatif ESP32, `git status --short -- binary/ NextionRemoteDispl
 ### Régression exports OTA — 2026-12-14
 
 Après fcb8d57f, test utilisateur Linux `python3 scripts/tests/test_export_binaries.py -v` : 11 tests OK en 0.047 s. Enregistrement de l'action buildprog, cohérence des packages et manifestes, tailles SPIFFS et compatibilité Nextion validés par tests unitaires. Restent validation SCons/PlatformIO réelle (build normal, incrémental, buildfs, échec volontaire), variantes et CI multiplateforme.
+
+### Validation PlatformIO normale — 2026-12-14
+
+Compilation utilisateur Linux SUCCESS 409.15 s. Action `_export_program_bin` sur buildprog après firmware.bin et factory.bin, export SPIFFS et firmware, package OTA 2026.12.12 vérifié, TFT existants vérifiés, manifest.json actualisé. RAM 127980, Flash 3191210, DIRAM 198906, IRAM 16384, image 3280878 octets : aucun écart depuis le précédent build du graphe réel. Restent build incrémental, buildfs, échec volontaire et vérification Git.
