@@ -182,7 +182,9 @@ void registerModules(AppContext& ctx, ModuleInstances& modules)
 #endif
     ctx.moduleManager.add(&modules.timeModule);
     ctx.moduleManager.add(&modules.mqttModule);
-    if (mqttEnabledInPreferences(ctx.preferences)) {
+    const bool haEnabled = mqttEnabledInPreferences(ctx.preferences);
+    modules.modbusTcpServerModule.setHaDependencyEnabled(haEnabled);
+    if (haEnabled) {
         ctx.moduleManager.add(&modules.haModule);
     } else {
         requireSetup(ctx.moduleManager.declareDisabledTasks(modules.haModule), "declare disabled HA task");
