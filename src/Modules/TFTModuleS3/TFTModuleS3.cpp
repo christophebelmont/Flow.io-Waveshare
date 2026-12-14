@@ -664,6 +664,27 @@ void TFTModuleS3::onConfigLoaded(ConfigStore&, ServiceRegistry& services)
     redrawRequested_ = true;
 }
 
+bool TFTModuleS3::allocateRenderStorage_()
+{
+    if (renderStorage_) return true;
+    void* memory = heap_caps_malloc(sizeof(RenderStorage), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!memory) return false;
+    renderStorage_ = new (memory) RenderStorage{};
+    invalidateRenderCache_();
+    redrawRequested_ = true;
+    return true;
+}
+
+void TFTModuleS3::releaseRenderStorage_()
+{
+    if (!renderStorage_) return;
+    renderStorage_->~RenderStorage();
+    heap_caps_free(renderStorage_);
+    renderStorage_ = nullptr;
+    layoutDrawn_ = false;
+    redrawRequested_ = true;
+}
+
 void TFTModuleS3::loop()
 {
     if (!uiStorage_) {
@@ -673,7 +694,14 @@ void TFTModuleS3::loop()
 
     if (!cfgData_.enabled) {
         applyBacklight_(false);
-        delayNextCycle(pdMS_TO_TICKS(250));
+        releaseRenderStorage_();
+        delayNextCycle(pdMS_TO_TICKS(500));
+        return;
+    }
+
+    if (!allocateRenderStorage_()) {
+        applyBacklight_(false);
+        delayNextCycle(pdMS_TO_TICKS(500));
         return;
     }
 
@@ -682,6 +710,10 @@ void TFTModuleS3::loop()
         return;
     }
 
+    if (renderInvalidationPending_.exchange(false)) {
+        resetMotionInput_();
+        invalidateRenderCache_();
+    }
     applyOrientation_();
     const uint32_t now = millis();
     FirmwareUpdateDisplaySnapshot update{};
@@ -809,8 +841,7 @@ void TFTModuleS3::onEvent_(const Event& e)
     if (e.id == EventId::ConfigChanged && e.payload && e.len >= sizeof(ConfigChangedPayload)) {
         const ConfigChangedPayload* p = static_cast<const ConfigChangedPayload*>(e.payload);
         if (p->moduleId == (uint8_t)ConfigModuleId::TftS3) {
-            resetMotionInput_();
-            invalidateRenderCache_();
+            renderInvalidationPending_.store(true);
             redrawRequested_ = true;
         }
         return;
@@ -948,10 +979,10 @@ void TFTModuleS3::render_(bool force)
         drawStaticLayout_(page);
         overviewCache_.valid = false;
         for (uint8_t i = 0U; i < DashboardSlotCount; ++i) {
-            uiStorage_->dashboardSlotCache[i].valid = false;
+            renderStorage_->dashboardSlotCache[i].valid = false;
         }
         for (uint8_t i = 0U; i < AlarmDashboardSlotCount; ++i) {
-            uiStorage_->alarmSlotCache[i].valid = false;
+            renderStorage_->alarmSlotCache[i].valid = false;
         }
     }
 
@@ -1005,7 +1036,7 @@ void TFTModuleS3::render_(bool force)
             if (!uiStorage_->dashboardCfg[i].enabled) continue;
             DashboardSlotRenderState state{};
             readDashboardSlotState_(i, state);
-            const DashboardSlotRenderState& previous = uiStorage_->dashboardSlotCache[i];
+            const DashboardSlotRenderState& previous = renderStorage_->dashboardSlotCache[i];
             const RuntimeUiId runtimeId = uiStorage_->dashboardCfg[i].runtimeUiId;
             const ValueId dataId = runtimeDataValueId(runtimeId);
             // Mode 2 publishes iXX.flow with a volumetric-flow unit. Only those
@@ -1034,7 +1065,7 @@ void TFTModuleS3::render_(bool force)
                 // icon and static separator untouched to prevent ST7789 flicker.
                 drawDashboardSlot_(i, r.x, r.y, r.w, r.h, state, denseMetrics,
                                    !fullRedraw && valueOnlyChanged);
-                uiStorage_->dashboardSlotCache[i] = state;
+                renderStorage_->dashboardSlotCache[i] = state;
                 if (flowCard) {
                     lastFlowRenderMs_[i] = now;
                     lastFlowRuntimeId_[i] = runtimeId;
@@ -1050,7 +1081,7 @@ void TFTModuleS3::render_(bool force)
         for (uint8_t i = 0U; i < AlarmDashboardSlotCount; ++i) {
             AlarmSlotRenderState state{};
             readAlarmSlotState_(i, state);
-            const AlarmSlotRenderState& previous = uiStorage_->alarmSlotCache[i];
+            const AlarmSlotRenderState& previous = renderStorage_->alarmSlotCache[i];
             if (fullRedraw || !alarmSlotStateEquals_(previous, state)) {
                 const Rect r = metricCardRect_(w, h, i);
                 // Only the two 14px indicator circles need an update when
@@ -1070,7 +1101,7 @@ void TFTModuleS3::render_(bool force)
                 } else {
                     drawAlarmDashboardSlot_(i, r.x, r.y, r.w, r.h, state);
                 }
-                uiStorage_->alarmSlotCache[i] = state;
+                renderStorage_->alarmSlotCache[i] = state;
             }
         }
     }
@@ -1087,11 +1118,12 @@ void TFTModuleS3::invalidateRenderCache_()
     layoutDrawn_ = false;
     lastPage_ = 0xFFU;
     overviewCache_.valid = false;
+    if (!renderStorage_) return;
     for (uint8_t i = 0U; i < DashboardSlotCount; ++i) {
-        uiStorage_->dashboardSlotCache[i].valid = false;
+        renderStorage_->dashboardSlotCache[i].valid = false;
     }
     for (uint8_t i = 0U; i < AlarmDashboardSlotCount; ++i) {
-        uiStorage_->alarmSlotCache[i].valid = false;
+        renderStorage_->alarmSlotCache[i].valid = false;
     }
 }
 
