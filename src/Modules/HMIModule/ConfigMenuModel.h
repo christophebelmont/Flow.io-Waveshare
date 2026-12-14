@@ -51,6 +51,7 @@ public:
     const char* currentModule() const { return currentModule_; }
     uint8_t pageIndex() const { return pageIndex_; }
     uint8_t pageCount() const;
+    void invalidatePageCount() { cachedPageCount_ = 0; }
 
 private:
     struct Row {
@@ -86,6 +87,7 @@ private:
 
     ConfigMenuMode mode_ = ConfigMenuMode::Browse;
     uint8_t pageIndex_ = 0;
+    mutable uint8_t cachedPageCount_ = 0;
     uint8_t editReturnPageIndex_ = 0;
 
     static constexpr size_t PathCapacity = 64;

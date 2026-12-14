@@ -84,6 +84,9 @@ private:
     bool enqueuePersistence_(const PersistenceRequest& req);
     void processPersistence_(const PersistenceRequest& req);
 
+    bool visitValues_(const char* module, const char* key, ConfigReadVisitor visitor, void* context) {
+        return registry && registry->visitValues(module, key, visitor, context);
+    }
     ConfigStoreService svc_{
         ServiceBinding::bind<&ConfigStoreModule::applyJson_>,
         ServiceBinding::bind<&ConfigStoreModule::toJson_>,
@@ -97,6 +100,7 @@ private:
         ServiceBinding::bind<&ConfigStoreModule::eraseKeyAsync_>,
         ServiceBinding::bind<&ConfigStoreModule::persistFloatAsync_>,
         this,
-        ServiceBinding::bind<&ConfigStoreModule::writeRuntimeBlobTracked_>
+        ServiceBinding::bind<&ConfigStoreModule::writeRuntimeBlobTracked_>,
+        ServiceBinding::bind<&ConfigStoreModule::visitValues_>
     };
 };
