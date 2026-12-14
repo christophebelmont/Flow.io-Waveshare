@@ -151,3 +151,7 @@ Validation utilisateur Linux avec FLOW_TEST_MODULE_GRAPH_MISSING_HA=1 (8b119472)
 ### Contrôle des exports après échec
 
 Après le test négatif ESP32, `git status --short -- binary/ NextionRemoteDisplay/binary/` ne retourne aucune entrée. Aucun changement détecté par Git dans ces répertoires. Ce contrôle ne démontre pas l'absence de réécriture à contenu identique ou de fichiers ignorés, ni la protection générale de tous les chemins d'export. Audit des exports et variantes toujours requis.
+
+### Régression exports OTA — 2026-12-14
+
+Après fcb8d57f, test utilisateur Linux `python3 scripts/tests/test_export_binaries.py -v` : 11 tests OK en 0.047 s. Enregistrement de l'action buildprog, cohérence des packages et manifestes, tailles SPIFFS et compatibilité Nextion validés par tests unitaires. Restent validation SCons/PlatformIO réelle (build normal, incrémental, buildfs, échec volontaire), variantes et CI multiplateforme.
