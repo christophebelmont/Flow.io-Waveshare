@@ -18,9 +18,7 @@
     FLOW_MODULE(wifiProvisioningModule, true)
     FLOW_MODULE(webInterfaceModule, true)
     FLOW_MODULE(firmwareUpdateModule, true)
-#if defined(FLOW_ENABLE_TFT_S3) && (FLOW_ENABLE_TFT_S3 != 0)
     FLOW_MODULE(tftModuleS3, true)
-#endif
     FLOW_MODULE(timeModule, true)
     FLOW_MODULE(mqttModule, true)
     FLOW_MODULE(haModule, haEnabled)
