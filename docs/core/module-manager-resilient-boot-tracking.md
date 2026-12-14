@@ -266,3 +266,7 @@ Linux, injection FLOW_TEST_MODULE_GRAPH_MISSING_HA=1 : FAILED attendu en 284.87 
 
 - Compilation utilisateur Windows ESP32-S3 SUCCESS 457,60 s (7 min 37 s), manifeste binary/manifest.json actualisé. Assertions statiques firmware acceptées sans compilateur hôte supplémentaire. Les dix cas du test hôte restent non exécutés sous Windows.
 - Linux et Windows : compilation normale validée. macOS Intel/Apple Silicon et CI restent non validés ; aucun nouveau test matériel nécessaire pour le périmètre compile-time. Aucun binaire publié par cette mise à jour documentaire.
+
+### Validation macOS — décision utilisateur
+
+La validation macOS est confiée à Christophe. Elle reste en attente de son retour ; ne pas créer de workflow spécifique macOS pour ce test. Linux et Windows restent validés. Aucun changement fonctionnel.
