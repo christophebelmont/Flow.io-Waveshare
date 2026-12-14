@@ -18504,7 +18504,7 @@
       }
     }
 
-    function setFlowCfgBackupStatus(message, tone, omittedSecrets = []) {
+    function setFlowCfgBackupStatus(message, tone, omittedSecrets = [], ignoredFields = []) {
       if (!flowCfgBackupStatus) return;
       // Dynamic backup reports must not be overwritten by periodic i18n refresh.
       flowCfgBackupStatus.removeAttribute('data-i18n');
@@ -18522,6 +18522,19 @@
           list.appendChild(item);
         });
         flowCfgBackupStatus.append(heading, explanation, list);
+      }
+      if (ignoredFields.length) {
+        const heading = document.createElement('p');
+        heading.textContent = 'Paramètres ignorés par le serveur';
+        heading.style.fontWeight = 'bold';
+        const list = document.createElement('ul');
+        const reasons = {unknown_module: 'module inconnu', unknown_key: 'paramètre inconnu', read_only: 'lecture seule', invalid_module: 'module invalide'};
+        ignoredFields.forEach((field) => {
+          const item = document.createElement('li');
+          item.textContent = field.module + (field.key ? '.' + field.key : '') + ' — ' + (reasons[field.reason] || field.reason);
+          list.appendChild(item);
+        });
+        flowCfgBackupStatus.append(heading, list);
       }
       flowCfgBackupStatus.classList.remove('is-ok', 'is-error', 'is-busy');
       if (tone === 'ok') flowCfgBackupStatus.classList.add('is-ok');
@@ -18810,6 +18823,7 @@
       if (!response.res.ok || !response.data || response.data.ok !== true) {
         throw new Error(formatFlowCfgApplyError(response.data));
       }
+      return Array.isArray(response.data.ignored) ? response.data.ignored : [];
     }
 
     async function exportFlowCfgBackup() {
@@ -18937,6 +18951,7 @@
         const truncatedSet = new Set(storeData.truncated_modules || []);
         const redactedSet = flowCfgBackupBuildRedactedFieldSet(storeData.redacted_fields);
         const omittedSecrets = [];
+        const ignoredFields = [];
         const importPlan = {};
         let totalPatchCount = 0;
         moduleNames.forEach((moduleName) => {
@@ -18984,7 +18999,8 @@
               + '/' + chunkPatches.length + ')...',
               'busy'
             );
-            await flowCfgBackupApplyPatch(JSON.stringify(chunkPatches[chunkIndex]));
+            const ignored = await flowCfgBackupApplyPatch(JSON.stringify(chunkPatches[chunkIndex]));
+            ignoredFields.push(...ignored);
             report.patches_applied += 1;
             appliedPatchCount += 1;
             if (totalPatchCount > 0) {
@@ -18998,11 +19014,11 @@
         await ensureFlowCfgLoaded(true).catch(() => {});
         const durationMs = Date.now() - startedAt;
         setFlowCfgBackupStatus(
-          'Import terminé (' + Math.max(1, Math.round(durationMs / 1000)) + ' s). '
+          (ignoredFields.length ? 'Import terminé avec avertissements (' : 'Import terminé (') + Math.max(1, Math.round(durationMs / 1000)) + ' s). '
             + report.modules_applied + ' module(s), '
             + report.patches_applied + ' patch(s), '
             + report.modules_skipped + ' module(s) ignoré(s).',
-          'ok', omittedSecrets
+          'ok', omittedSecrets, ignoredFields
         );
         setFlowCfgBackupProgress(100, true, 'Import ConfigStore');
       } catch (err) {
