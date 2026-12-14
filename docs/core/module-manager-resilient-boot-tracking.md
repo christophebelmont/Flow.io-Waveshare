@@ -147,3 +147,7 @@ Test utilisateur Linux `python3 scripts/tests/test_module_graph_negative.py -v` 
 ### Test négatif du profil réel ESP32 — 2026-12-14
 
 Validation utilisateur Linux avec FLOW_TEST_MODULE_GRAPH_MISSING_HA=1 (8b119472) : FAILED attendu après 314.49 s. Diagnostic ProfileGraphCheck<true, ModuleGraph::Error::MissingRequired, 27, 20> : ModbusTcpServer=27, Ha=20. Échec de compilation WaveshareBootstrap.cpp.o confirmé. Aucun nouveau firmware lié dans le log fourni; absence de modification des exports SPIFFS/OTA non vérifiée. Restent compilation normale après retrait du flag, variantes et protection des exports.
+
+### Contrôle des exports après échec
+
+Après le test négatif ESP32, `git status --short -- binary/ NextionRemoteDisplay/binary/` ne retourne aucune entrée. Aucun changement détecté par Git dans ces répertoires. Ce contrôle ne démontre pas l'absence de réécriture à contenu identique ou de fichiers ignorés, ni la protection générale de tous les chemins d'export. Audit des exports et variantes toujours requis.
