@@ -703,13 +703,15 @@ if env.subst("$PIOENV") == _WAVESHARE_ENV:
 # Explicit filesystem-only operations retain their independent export contract.
 # During a paired firmware build, defer filesystem publication until firmware
 # compilation and linking succeed.
-from SCons.Script import COMMAND_LINE_TARGETS
+try:
+    from SCons.Script import COMMAND_LINE_TARGETS
+except ImportError:
+    # Standalone unit tests load this script with a fake environment.
+    COMMAND_LINE_TARGETS = []
 if set(COMMAND_LINE_TARGETS) & {"buildfs", "uploadfs"} and not (
     set(COMMAND_LINE_TARGETS) & {"buildprog", "upload"}
 ):
     env.AddPostAction("$BUILD_DIR/spiffs.bin", _export_spiffs_bin)
 
-# Reconcile the small OTA catalogue at construction time too: cached SCons
-# builds must not leave stale TFTs after a Git pull or branch switch.
-if env.subst("$PIOENV") == _WAVESHARE_ENV:
-    _export_nextion_release()
+# Do not publish at SCons construction time: the graph has not compiled yet.
+# Cached-build reconciliation is handled separately after successful targets.
