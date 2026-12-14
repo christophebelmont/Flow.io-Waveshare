@@ -192,3 +192,10 @@ Linux, injection FLOW_TEST_MODULE_GRAPH_MISSING_HA=1 : FAILED attendu en 284.87 
 - Les sept références résiduelles signalées par git grep ont été corrigées, notamment réservation des GPIO TFT et génération cfgdocs. Résultat du grep final non communiqué.
 - Heap libre observé entre 4,56 et 5,01 Mo même avec TFT actif ; gain dynamique non quantifié, aucune régression mémoire attribuée au TFT démontrée.
 - Reste validation matérielle et formulaire Web après installation firmware + SPIFFS.
+
+
+### TODO — restauration ConfigStore (avant fusion dev)
+- MQTT : sauvegarde avec secret masqué `__REDACTED__` signalée ; vérifier que l'import ne remplace jamais un secret existant par ce marqueur. Sur installation vierge, signaler les secrets à renseigner. Connexion rétablie après saisie manuelle du mot de passe, persistance confirmée après reboot.
+- HA : paramètres différents de la sauvegarde après import ; vérifier le scénario MQTT désactivé au boot, module HA absent et variables non enregistrées. Dissocier enregistrement de configuration et activation opérationnelle.
+- Auditer les autres modules conditionnels et les champs secrets ; signaler explicitement les paramètres ignorés lors de l'import, sans faux succès.
+- Tester restauration sur installation vierge et existante, puis reboot. Ne pas journaliser les secrets.
