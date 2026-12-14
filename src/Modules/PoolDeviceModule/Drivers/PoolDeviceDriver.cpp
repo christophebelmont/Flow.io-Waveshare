@@ -940,7 +940,7 @@ void MqttDeviceDriver::published()
     state_.quality = PoolFeedbackQuality::Unknown;
 }
 
-void MqttDeviceDriver::observe(bool running, uint32_t receivedMs, uint32_t now)
+bool MqttDeviceDriver::observe(bool running, uint32_t receivedMs, uint32_t now, bool allowExternal)
 {
     // A new route can report its initial state before any local publish.
     // This is observation only. A running device still requires a safe stop.
@@ -952,13 +952,21 @@ void MqttDeviceDriver::observe(bool running, uint32_t receivedMs, uint32_t now)
         state_.observedAtMs = state_.changedAtMs = pendingAt_ = receivedMs;
         state_.quality = PoolFeedbackQuality::Confirmed;
         if (running) passive_ = false;
-        return;
+        return false;
     }
     if (!enabled_ || !sentRevision_ || sentRevision_ != revision_ ||
         int32_t(receivedMs - sentAt_) < 0 || now - receivedMs >= config_.mqtt.timeoutSec * 1000U ||
         !mqtt_->isConnected(mqtt_->ctx)) {
-        return;
+        return false;
     }
+    // A confirmed command is complete. A later live switch event may
+    // change the guided baseline without publishing an echo to the relay.
+    if (state_.observedValid && int32_t(receivedMs - state_.observedAtMs) < 0) return false;
+    const bool adopted = allowExternal && running != target_.running &&
+        state_.appliedValid && state_.appliedRevision == revision_ &&
+        state_.observedValid && !state_.communicationLost &&
+        receivedMs - state_.observedAtMs < config_.mqtt.timeoutSec * 1000U;
+    if (adopted) target_.running = running;
     state_.observed = {running, config_.capabilities.startup};
     state_.online = state_.observedValid = state_.hasObservation = state_.communicationFresh = true;
     if (running == target_.running) state_.communicationLost = false;
@@ -967,9 +975,11 @@ void MqttDeviceDriver::observe(bool running, uint32_t receivedMs, uint32_t now)
     state_.appliedValid = running == target_.running;
     state_.phase = state_.appliedValid ? PoolCommandPhase::Applied : PoolCommandPhase::Confirming;
     if (state_.appliedValid) {
+        queued_ = false; // Cancel a queued retry when confirmation arrives late.
         state_.applied = target_;
         state_.appliedRevision = revision_;
     }
+    return adopted;
 }
 
 IPoolDeviceDriver& PoolDeviceDriver::configure(PoolControlKind kind)

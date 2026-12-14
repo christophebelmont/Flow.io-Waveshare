@@ -8669,18 +8669,18 @@
       });
 
       try {
-        const [settings, entries, dashboard] = await Promise.all([
+        const [settings, entries, dashboard, catalog] = await Promise.all([
           fetchOkJson('/api/runtime/web_sondes', { cache: 'no-store' },
             'lecture des sondes Web indisponible'),
           runtimeMeasureEntriesForDomain('sondes', false),
-          fetchPoolDashboardSlots().catch(() => ({ slots: [] }))
+          fetchPoolDashboardSlots().catch(() => ({ slots: [] })),
+          fetchOkJson('/api/data/values?sondes=1', { cache: 'no-store' }).catch(() => null)
         ]);
-        await loadDataValueCatalog().catch(() => {});
         maxSelections = Number.isInteger(Number(settings.max)) ? Number(settings.max) : 64;
         // Prefer DataStore friendly names when present; unit remains
         // a separate value on the dashboard and must not enter the name.
-        (dataValueCatalog || []).forEach((item) => {
-          if (!item || item.available !== true || item.usable !== true ||
+        (Array.isArray(catalog?.values) ? catalog.values : dataValueCatalog || []).forEach((item) => {
+          if (!item || item.available === false || item.usable === false ||
               !Array.isArray(item.runtime_ids)) return;
           item.runtime_ids.forEach((value) => {
             const id = Number(value);
