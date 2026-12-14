@@ -181,8 +181,23 @@ constexpr ModuleGraph::Result validateProfile(bool haEnabled)
     return ModuleGraph::validate(nodes, static_cast<uint8_t>(ModuleId::Count));
 }
 
-static_assert(validateProfile(false).error == ModuleGraph::Error::None, "Waveshare module graph invalid with HA disabled");
-static_assert(validateProfile(true).error == ModuleGraph::Error::None, "Waveshare module graph invalid with HA enabled");
+// Template arguments expose the numeric module and dependency IDs in compiler diagnostics.
+template<bool HaEnabled, ModuleGraph::Error Error, uint8_t Module, uint8_t Dependency>
+struct ProfileGraphCheck {
+    static_assert(Error == ModuleGraph::Error::None,
+                  "Waveshare module graph invalid: see ProfileGraphCheck<HA, error, module, dependency>");
+    static constexpr bool valid = true;
+};
+
+template<bool HaEnabled>
+constexpr bool checkProfile()
+{
+    constexpr auto result = validateProfile(HaEnabled);
+    return ProfileGraphCheck<HaEnabled, result.error, result.module, result.dependency>::valid;
+}
+
+static_assert(checkProfile<false>(), "Waveshare module graph invalid with HA disabled");
+static_assert(checkProfile<true>(), "Waveshare module graph invalid with HA enabled");
 
 void registerModules(AppContext& ctx, ModuleInstances& modules)
 {
