@@ -83,7 +83,6 @@ jobs:
           .pio/nextion-nxwright-venv/bin/python nextion/scripts/test_nextion_filtration_navigation_runtime.py
           python scripts/verify_nextion_os_parity.py collect --os ubuntu-latest --output .pio/nextion-ci-report
           git diff --exit-code -- 'nextion/releases/7.0.0/*.HMI' 'nextion/releases/7.0.0/*/source' nextion/releases/6.0.0
-          test -z "$(git ls-files -- binary/)"
           test ! -e binary/nextion-preview.png
           test ! -e .pio/nextion-output/preview.png
           test ! -e .pio/nextion-output/NX4832K035_011/7.0.0/preview.png

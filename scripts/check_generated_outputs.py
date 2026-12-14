@@ -1,9 +1,9 @@
-"""Fail if Git tracks any build output, even when it is freshly committed."""
+"""Fail if Git tracks technical build output; validated OTA release artifacts are allowed."""
 from pathlib import Path
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
-PATHS = ('binary/', 'NextionRemoteDisplay/binary/', 'data/wc/',
+PATHS = ('data/wc/',
          'src/Core/Generated/RuntimeUi*_Generated.h',
          'src/Core/Generated/Module*_Generated.h',
          'src/Core/Generated/DataValueCatalog_Generated.h',
