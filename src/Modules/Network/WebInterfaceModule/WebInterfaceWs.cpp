@@ -151,7 +151,6 @@ void WebInterfaceModule::onWsLogEvent_(AsyncWebSocket*,
             client->text(flowSource
                 ? "[webinterface] logs connectes source=flowio"
                 : "[webinterface] logs connectes source=local");
-#if FLOW_ENABLE_BOOT_LOG_CAPTURE
             if (!bootLogCapture_) {
                 bootLogCapture_ = bootLogCaptureService();
             }
@@ -167,7 +166,6 @@ void WebInterfaceModule::onWsLogEvent_(AsyncWebSocket*,
                          stats.capturing ? "capture" : (stats.complete ? "complete" : "idle"));
                 client->text(bootStatus);
             }
-#endif
         }
         LOGI("wslog connect id=%lu clients=%u connects=%lu",
              (unsigned long)(client ? client->id() : 0U),
