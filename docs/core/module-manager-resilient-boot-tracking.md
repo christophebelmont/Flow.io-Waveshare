@@ -261,3 +261,8 @@ Linux, injection FLOW_TEST_MODULE_GRAPH_MISSING_HA=1 : FAILED attendu en 284.87 
 - Linux : test_module_graph_negative.py -v OK, 10 sous-cas, 0,178 s. Compilation ESP32-S3 SUCCESS 235,66 s ; RAM 127988/327680, flash 3191466/6488064. Firmware 2026.12.12, SPIFFS, package OTA et manifestes générés avec succès.
 - Windows : test hôte ignoré faute de compilateur C++ hôte (comportement attendu, aucune installation supplémentaire requise). Compilation PlatformIO encore attendue.
 - macOS non testé. Aucun binaire publié par cette mise à jour documentaire. Aucun test matériel supplémentaire demandé.
+
+### Validation Windows complémentaire
+
+- Compilation utilisateur Windows ESP32-S3 SUCCESS 457,60 s (7 min 37 s), manifeste binary/manifest.json actualisé. Assertions statiques firmware acceptées sans compilateur hôte supplémentaire. Les dix cas du test hôte restent non exécutés sous Windows.
+- Linux et Windows : compilation normale validée. macOS Intel/Apple Silicon et CI restent non validés ; aucun nouveau test matériel nécessaire pour le périmètre compile-time. Aucun binaire publié par cette mise à jour documentaire.
