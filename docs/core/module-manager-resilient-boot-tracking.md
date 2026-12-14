@@ -143,3 +143,7 @@ Compilation utilisateur Linux SUCCESS après migration des 31 contrats et mutual
 ### Tests négatifs sur PC — 2026-12-14
 
 Test utilisateur Linux `python3 scripts/tests/test_module_graph_negative.py -v` : OK, 0.204 s, six sous-cas (graphe valide accepté, dépendance absente, cycle, doublon, ID invalide et reproduction synthétique Modbus/HA rejetés). Commit testé e592feb8. Reste à vérifier le rejet sur le Bootstrap réel avec la toolchain ESP32, les variantes TFT/BootLogCapture et la protection des exports. Windows/macOS/CI/Codex non encore validés.
+
+### Test négatif du profil réel ESP32 — 2026-12-14
+
+Validation utilisateur Linux avec FLOW_TEST_MODULE_GRAPH_MISSING_HA=1 (8b119472) : FAILED attendu après 314.49 s. Diagnostic ProfileGraphCheck<true, ModuleGraph::Error::MissingRequired, 27, 20> : ModbusTcpServer=27, Ha=20. Échec de compilation WaveshareBootstrap.cpp.o confirmé. Aucun nouveau firmware lié dans le log fourni; absence de modification des exports SPIFFS/OTA non vérifiée. Restent compilation normale après retrait du flag, variantes et protection des exports.
