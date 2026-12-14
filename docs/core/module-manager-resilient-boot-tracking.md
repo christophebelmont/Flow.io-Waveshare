@@ -167,3 +167,7 @@ Sans git pull, build Linux SUCCESS 119.22 s contre 409.15 s (-70.9 %). FirmwareV
 ### Validation SPIFFS indépendant — 2026-12-14
 
 Linux `pio run -e Flowio-waveshare-esp32-s3 -t buildfs` SUCCESS 27.36 s. Action `_export_spiffs_bin` exécutée, package et manifestes de release générés, manifest.json inchangé, aucune compilation firmware observée. Le mainteneur confirme que la recompilation systématique de FirmwareVersion.cpp et l'actualisation du manifeste lors du build firmware sont volontaires et doivent être conservées. Build incrémental validé selon ce contrat. Restent échec volontaire avec empreintes avant/après, variantes et CI multiplateforme.
+
+### Protection OTA sur échec réel — 2026-12-14
+
+Linux, injection FLOW_TEST_MODULE_GRAPH_MISSING_HA=1 : FAILED attendu en 284.87 s, ProfileGraphCheck<true, ModuleGraph::Error::MissingRequired, 27, 20>. Comparaison des inventaires SHA-256 de tous les fichiers sous binary/ et NextionRemoteDisplay/binary/ avant/après : diff vide. Protection du contenu OTA validée pour ce scénario. Ne prouve pas l'absence de réécritures identiques. Builds normal, incrémental et buildfs indépendant validés. Restent variantes TFT/BootLogCapture, CI multiplateforme, retrait injection temporaire et validation finale.
