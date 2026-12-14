@@ -10,6 +10,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
+      - run: python scripts/tests/test_module_graph_negative.py -v
       - run: python scripts/check_generated_outputs.py
       - run: python scripts/tests/test_published_ota_restore.py
       - run: python scripts/tests/test_manifest_stability.py
