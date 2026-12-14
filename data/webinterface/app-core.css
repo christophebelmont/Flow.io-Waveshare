@@ -1345,6 +1345,8 @@ body.web-icons-disabled .control-field-apply{font-size:15px;font-weight:800;lett
 
 .pool-driver-editor { display: grid; gap: .6rem; width: 100%; }
 .pool-driver-editor > div { display: grid; gap: .6rem; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.pool-driver-editor > .pool-driver-selectors { grid-template-columns: minmax(0, 1fr); }
+.pool-driver-editor [hidden] { display:none !important; }
 .pool-driver-editor .pool-relay-choice { display:flex; align-items:center; gap:.55rem; }
 .pool-relay-choice input { width:1.15rem; height:1.15rem; accent-color:var(--accent); }
 .pool-driver-settings { display:grid; gap:.8rem; grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr)); }
@@ -2144,6 +2146,7 @@ select.runtime-setpoint-input { width: auto; max-width: 120px; text-align: left;
   border: 1px solid currentColor;
   border-radius: .65rem;
 }
+.output-group:not(.robot-schedule) { border-color: #A0A0A0; }
 .output-group legend { padding: 0 .4rem; font-weight: 600; }
 .output-rule{display:flex;align-items:center;flex-wrap:wrap;gap:0 12px;padding:3px 10px;border-bottom:1px solid var(--panel-frame-border);font-size:13px;}
 .output-rule strong{flex:1 1 155px;overflow-wrap:anywhere;min-width:0;}

@@ -1,4 +1,5 @@
 #include "PoolDeviceModule.h"
+#include "Core/Services/IPoolConfiguration.h"
 #include "Core/SpiRamJsonDocument.h"
 #include <Arduino.h>
 #include "Core/SpiRamObject.h"
@@ -113,8 +114,21 @@ bool PoolDeviceModule::bindMqtt_(uint8_t i, const PoolMqttConfig& m)
             if (strcmp(msg.topic, config.stateTopic)) continue;
             bool running = false;
             const bool parsed = parsePoolMqttState(config, msg.payload, running);
-            if (parsed)
-                if (auto* driver = s.driver.mqtt()) driver->observe(running, msg.receivedMs, millis());
+            auto* driver = s.driver.mqtt();
+            if (!parsed || !driver) break;
+            const auto* svc = self.poolConfigurationSvc_;
+            PoolDeviceAssignments roles{};
+            const bool freeControl = running != s.effective.running && self.writesEnabled_ &&
+                !s.bootResumePending && !s.overrideTimer.active() && !s.overrideTimer.pendingSave() &&
+                s.blockReason == POOL_DEVICE_BLOCK_NONE && !s.runStateSaveFailed &&
+                s.desiredOn == s.effective.running && svc && svc->getDeviceAssignments &&
+                svc->getDeviceAssignments(svc->ctx, &roles) &&
+                index != roles.filtration && index != roles.phPump && index != roles.disinfectionPump &&
+                index != roles.robot && index != roles.filling && index != roles.chlorineGenerator &&
+                index != roles.heater && (!running || (!maxUptimeReached_(s) && self.dependenciesSatisfied_(index)));
+            if (driver->observe(running, msg.receivedMs, millis(), freeControl)) {
+                s.desiredOn = s.desired.running = s.effective.running = running;
+            }
             break;
         }
         self.unlockState_();

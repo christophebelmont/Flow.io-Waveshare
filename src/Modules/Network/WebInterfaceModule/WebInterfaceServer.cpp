@@ -3937,7 +3937,7 @@ bool waveshareReadAlarmDashboardSlotState_(const AlarmService* alarmSvc,
     return true;
 }
 
-void sendWaveshareDashboardSlotsResponse_(AsyncResponseStream& response,
+void sendWaveshareDashboardSlotsResponse_(Print& response,
                                          bool& firstSlot,
                                          DataStore* dataStore,
                                          ConfigStore* cfgStore,
@@ -4076,7 +4076,7 @@ void sendWaveshareDashboardSlotsResponse_(AsyncResponseStream& response,
     }
 }
 
-void sendWaveshareAlarmDashboardSlotsResponse_(AsyncResponseStream& response,
+void sendWaveshareAlarmDashboardSlotsResponse_(Print& response,
                                               bool& firstSlot,
                                               ConfigStore* cfgStore,
                                               const AlarmService* alarmSvc)
@@ -8054,12 +8054,13 @@ void WebInterfaceModule::startServer_()
     server_.on("/api/data/values", HTTP_GET, [this, sendBufferedJson](AsyncWebServerRequest* request) {
         // Reserve once: AsyncResponseStream grows and copies on individual JSON writes.
         // Budget includes JSON escaping of each descriptor and runtime label.
+        const bool sensorsOnly = request->hasParam("sondes");
         size_t count = 0;
         for (const auto& descriptor : kDataValues) {
             ValueSnapshot sample{};
             if (!dataValueIsEquipment(descriptor) || (dataStore_ && dataStore_->values.read(descriptor.id, sample))) ++count;
         }
-        auto body = std::make_shared<WebJsonBuffer>(32U + count * 950U);
+        auto body = std::make_shared<WebJsonBuffer>(32U + count * (sensorsOnly ? 512U : 950U));
         if (!body->valid()) { sendTinyBusyJson_(request, "data_values_memory"); return; }
         body->print("{\"ok\":true,\"values\":[");
         bool first = true;
@@ -8067,6 +8068,8 @@ void WebInterfaceModule::startServer_()
             ValueSnapshot value{}; ValueMetadata meta{};
             const bool defined = dataStore_ && dataStore_->values.read(descriptor.id, value, &meta) && dataValueCompatible(descriptor, meta);
             if (dataValueIsEquipment(descriptor) && !defined) continue;
+            if (sensorsOnly && (!defined || value.quality != ValueQuality::Valid ||
+                                !dataStore_->values.usable(descriptor.id))) continue;
             if (!first) body->print(',');
             first = false;
             StaticJsonDocument<2048> item;
@@ -8077,6 +8080,11 @@ void WebInterfaceModule::startServer_()
                 if (ui.dataValueId == descriptor.id) runtimeIds.add(ui.id);
             item["reference"] = descriptor.reference;
             item["name"] = dataValueLabel(descriptor.id, meta);
+            if (sensorsOnly) {
+                if (item.overflowed()) { sendTinyBusyJson_(request, "sensor_catalog_capacity"); return; }
+                serializeJson(item, *body);
+                continue;
+            }
             item["group"] = descriptor.group;
             item["kind"] = uint8_t(descriptor.kind);
             if (dataValueIsEquipment(descriptor) || descriptor.kind == DataValueKind::Tank || descriptor.kind == DataValueKind::Uptime)
@@ -8274,7 +8282,7 @@ void WebInterfaceModule::startServer_()
         request->send(response);
     });
 
-    server_.on("/api/runtime/pooldevice_options", HTTP_GET, [this](AsyncWebServerRequest* request) {
+    server_.on("/api/runtime/pooldevice_options", HTTP_GET, [this, sendBufferedJson](AsyncWebServerRequest* request) {
         HttpLatencyScope latency(request, "/api/runtime/pooldevice_options");
         const PoolDeviceService* poolSvc = services_ ? services_->get<PoolDeviceService>(ServiceId::PoolDevice) : nullptr;
         if (!poolSvc || !poolSvc->meta) {
@@ -8312,8 +8320,9 @@ void WebInterfaceModule::startServer_()
                           "{\"ok\":false,\"err\":{\"code\":\"NoMemory\",\"where\":\"runtime.pooldevice_options\"}}");
             return;
         }
-        AsyncResponseStream* response = request->beginResponseStream("application/json");
-        addNoCacheHeaders_(response);
+        // Reserve once in PSRAM instead of growing the response on each JSON write.
+        auto response = std::make_shared<WebJsonBuffer>((configOnly ? 32768U : 131072U));
+        if (!response->valid()) { sendTinyBusyJson_(request, "pooldevice_options_memory"); return; }
         response->print("{\"ok\":true,\"options\":[");
         for (uint8_t idx = 0; idx < count; ++idx) {
             if (idx) response->print(',');
@@ -8416,10 +8425,10 @@ void WebInterfaceModule::startServer_()
             }
         }
         response->print("]}");
-        request->send(response);
+        sendBufferedJson(request, response);
     });
 
-    server_.on("/api/runtime/web_sondes", HTTP_GET, [this](AsyncWebServerRequest* request) {
+    server_.on("/api/runtime/web_sondes", HTTP_GET, [this, sendBufferedJson](AsyncWebServerRequest* request) {
         HttpLatencyScope latency(request, "/api/runtime/web_sondes");
         if (!ensureWebSensorSelection_()) {
             request->send(503, "application/json", "{\"ok\":false,\"err\":{\"code\":\"WebSensorConfigUnavailable\"}}");
@@ -8431,8 +8440,9 @@ void WebInterfaceModule::startServer_()
             request->send(500, "application/json", "{\"ok\":false,\"err\":{\"code\":\"WebSensorConfigInvalid\"}}");
             return;
         }
-        AsyncResponseStream* response = request->beginResponseStream("application/json");
-        addNoCacheHeaders_(response);
+        // Reserve once in PSRAM instead of growing the response on each JSON write.
+        auto response = std::make_shared<WebJsonBuffer>(sizeof(webSensorPresentation_) + 1024U);
+        if (!response->valid()) { sendTinyBusyJson_(request, "web_sondes_memory"); return; }
         response->print("{\"ok\":true,\"max\":");
         response->print((unsigned)kWebDashboardMaxSensorSelections);
         response->print(",\"ids\":[");
@@ -8448,7 +8458,7 @@ void WebInterfaceModule::startServer_()
             response->print("[]");
         }
         response->print("}");
-        request->send(response);
+        sendBufferedJson(request, response);
     });
 
     server_.on("/api/runtime/web_sondes", HTTP_POST, [this](AsyncWebServerRequest* request) {
@@ -8524,15 +8534,16 @@ void WebInterfaceModule::startServer_()
         request->send(200, "application/json", "{\"ok\":true}");
     });
 
-    server_.on("/api/runtime/dashboard_slots", HTTP_GET, [this](AsyncWebServerRequest* request) {
+    server_.on("/api/runtime/dashboard_slots", HTTP_GET, [this, sendBufferedJson](AsyncWebServerRequest* request) {
         HttpLatencyScope latency(request, "/api/runtime/dashboard_slots");
         LOGD("runtime.call route=/api/runtime/dashboard_slots");
         if (!ensureWebSensorSelection_()) {
             request->send(503, "application/json", "{\"ok\":false,\"err\":{\"code\":\"WebSensorConfigUnavailable\"}}");
             return;
         }
-        AsyncResponseStream* response = request->beginResponseStream("application/json");
-        addNoCacheHeaders_(response);
+        // Reserve once in PSRAM instead of growing the response on each JSON write.
+        auto response = std::make_shared<WebJsonBuffer>(128U * 1024U);
+        if (!response->valid()) { sendTinyBusyJson_(request, "dashboard_slots_memory"); return; }
         response->print("{\"ok\":true,\"slots\":[");
         bool first = true;
         if (!ioSvc_ && services_) {
@@ -8549,7 +8560,7 @@ void WebInterfaceModule::startServer_()
             sendWaveshareAlarmDashboardSlotsResponse_(*response, firstAlarmSlot, cfgStore_, alarmSvc);
         }
         response->print("]}");
-        request->send(response);
+        sendBufferedJson(request, response);
     });
 
     server_.on("/api/runtime/values", HTTP_GET, [this](AsyncWebServerRequest* request) {

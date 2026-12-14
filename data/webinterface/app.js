@@ -8669,18 +8669,18 @@
       });
 
       try {
-        const [settings, entries, dashboard] = await Promise.all([
+        const [settings, entries, dashboard, catalog] = await Promise.all([
           fetchOkJson('/api/runtime/web_sondes', { cache: 'no-store' },
             'lecture des sondes Web indisponible'),
           runtimeMeasureEntriesForDomain('sondes', false),
-          fetchPoolDashboardSlots().catch(() => ({ slots: [] }))
+          fetchPoolDashboardSlots().catch(() => ({ slots: [] })),
+          fetchOkJson('/api/data/values?sondes=1', { cache: 'no-store' }).catch(() => null)
         ]);
-        await loadDataValueCatalog().catch(() => {});
         maxSelections = Number.isInteger(Number(settings.max)) ? Number(settings.max) : 64;
         // Prefer DataStore friendly names when present; unit remains
         // a separate value on the dashboard and must not enter the name.
-        (dataValueCatalog || []).forEach((item) => {
-          if (!item || item.available !== true || item.usable !== true ||
+        (Array.isArray(catalog?.values) ? catalog.values : dataValueCatalog || []).forEach((item) => {
+          if (!item || item.available === false || item.usable === false ||
               !Array.isArray(item.runtime_ids)) return;
           item.runtime_ids.forEach((value) => {
             const id = Number(value);
@@ -16919,25 +16919,26 @@
         return { element: root, input: stored };
       }
       const previousRelayOutput = config.kind === 0 ? config.outputs?.[0] : null;
-      const modeNames = [tr('output.none', 'Aucun'), tr('pool.driver.discrete','Vitesses par sorties'),
-        tr('pool.driver.analog','Sortie analogique'), 'RS485', tr('output.mqtt', 'MQTT extérieur')];
+      const modeNames = [tr('output.relayMode', 'Relais (marche/arrêt)'), tr('pool.driver.discrete','Vitesses par sorties'),
+        tr('pool.driver.analog','Sortie analogique'), 'RS485', tr('output.mqtt', 'MQTT externe')];
       const selectors = document.createElement('div');
       const relayLabel = document.createElement('label');
       relayLabel.className = 'pool-relay-choice';
       const relay = document.createElement('input');
-      relay.type = 'checkbox'; relay.checked = config.kind === 0 || config.mirror === true;
+      relay.type = 'checkbox'; relay.checked = config.kind !== 0 && config.mirror === true;
       relay.dataset.relay = 'true';
       const relayText = document.createElement('span');
       relayLabel.append(relay, relayText);
       if (help) help.setAttribute('aria-live', 'polite');
       const modeLabel = document.createElement('label');
-      modeLabel.textContent = tr('output.additional', 'Autre mode de pilotage');
+      modeLabel.textContent = tr('output.additional', 'Mode de pilotage');
       const mode = document.createElement('select');
       mode.className = 'control-input'; mode.dataset.driverKind = 'true';
       modeNames.forEach((name, index) => mode.add(new Option(name, String(index))));
       mode.value = String(config.kind);
       modeLabel.appendChild(mode);
-      selectors.append(relayLabel, modeLabel);
+      selectors.className = 'pool-driver-selectors';
+      selectors.append(modeLabel, relayLabel);
       root.appendChild(selectors);
       const controls = document.createElement('div');
       controls.className = 'pool-driver-settings';
@@ -16945,7 +16946,6 @@
       root.settings = controls;
       const validateSelection = () => {
         let error = '';
-        if (!relay.checked && config.kind === 0) error = tr('output.required', 'Cochez la commande par relais ou choisissez un autre mode de pilotage.');
         if (config.mirror && root.dataset.connected === 'false')
           error = tr('output.needPort', 'Choisissez un port physique pour le relais témoin de marche.');
         if (config.mirror && root.dataset.pulse === 'true')
@@ -16956,7 +16956,8 @@
       };
       root.validateSelection = validateSelection;
       const describeControl = () => {
-        if (!relay.checked) return config.kind === 0 ? tr('output.required', 'Cochez la commande par relais ou choisissez un autre mode de pilotage.') : tr('output.otherOnly', 'Le mode sélectionné pilote l’équipement. Cochez la case pour que le relais indique aussi l’état de marche.');
+        if (config.kind !== 0 && !relay.checked)
+          return modeNames[config.kind] + ' — ' + tr('output.otherOnly', 'Le relais témoin est facultatif.');
         switch (config.kind) {
           case 1: return tr('output.discreteHelp', 'Chaque sortie correspond à une vitesse. Le relais s’active quand Flow.io active l’une de ces sorties.');
           case 2: return tr('output.analogHelp', 'La sortie analogique règle la consigne. Le relais s’active lorsque Flow.io applique la commande de marche.');
@@ -16966,11 +16967,11 @@
         }
       };
       const syncLayout = () => {
-        relayText.textContent = config.kind === 0
-          ? tr('output.directRelay', 'Commander l’équipement par relais')
-          : tr('output.indicatorRelay', 'Utiliser le relais comme témoin de marche');
+        relayLabel.hidden = config.kind === 0;
+        hint.hidden = config.kind !== 4;
+        relayText.textContent = tr('output.indicatorRelay', 'Utiliser le relais comme témoin de marche');
         if (help) help.textContent = describeControl();
-        root.dataset.physical = String(relay.checked);
+        root.dataset.physical = String(config.kind === 0 || relay.checked);
         root.dataset.mode = String(config.kind);
         root.dataset.modeTitle = modeNames[config.kind];
         root.dispatchEvent(new Event('driver-layout'));
@@ -17026,7 +17027,7 @@
           delete config[field];
         if (next === 0) {
           config.outputs = [previousRelayOutput ?? slot];
-          relay.checked = true;
+          relay.checked = false;
         }
         if (next === 1) {
           config.steps = [1000, 2000, 3000];

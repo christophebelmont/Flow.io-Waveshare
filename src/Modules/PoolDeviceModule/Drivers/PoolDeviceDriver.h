@@ -129,7 +129,7 @@ public:
     void updateSettings(const PoolMqttConfig& settings) { config_.mqtt = settings; }
     void requestStop() { passive_ = false; }
     void waitForFirstRequest() { passive_ = true; }
-    void observe(bool running, uint32_t receivedMs, uint32_t now);
+    bool observe(bool running, uint32_t receivedMs, uint32_t now, bool allowExternal = false);
 private:
     const MqttService* mqtt_ = nullptr;
     uint32_t pendingRevision_ = 0, pendingAt_ = 0, lastQueue_ = 0;

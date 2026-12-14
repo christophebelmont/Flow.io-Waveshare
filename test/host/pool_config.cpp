@@ -90,9 +90,21 @@ static void testMqttControl() {
     lamp.tick(100,true);
     assert(lamp.build(out,101)==MqttBuildResult::Ready && !strcmp(payload,R"({"state":"OFF"})"));
     lamp.published();
-    lamp.observe(running,102,103);
+    // A conflicting report cannot supersede a pending safety OFF.
+    assert(!lamp.observe(true,102,103,true));
+    lamp.tick(5150,true); // OFF retry queued just before its confirmation.
+    assert(!lamp.observe(false,5151,5152,true));
     lamp.tick(5200,true);
     assert(!lamp.readState().communicationLost && lamp.build(out,5201)==MqttBuildResult::NoLongerNeeded);
+    assert(lamp.observe(true,5202,5203,true));
+    lamp.tick(5204,true);
+    assert(lamp.readState().applied.running && lamp.build(out,5205)==MqttBuildResult::NoLongerNeeded);
+    assert(!lamp.observe(false,5201,5206,true)); // Out of order.
+    assert(lamp.observe(false,5207,5208,true));
+    auto managed = lamp;
+    assert(!managed.observe(true,5209,5210,false)); // Managed output.
+    managed.tick(10151,true); // Observe the five-second OFF retry interval.
+    assert(managed.build(out,10152)==MqttBuildResult::Ready);
     lamp.applyTarget({true,100},2);
     lamp.tick(5300,true);
     assert(lamp.build(out,5301)==MqttBuildResult::Ready && !strcmp(payload,R"({"state":"ON"})"));

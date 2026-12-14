@@ -53,21 +53,14 @@ et contenir au maximum 1 023 octets. Le décodeur JSON extrait la clé
 configurée. Choisir un délai supérieur à la période de publication.
 Après une perte de communication, vérifier la confirmation OFF avant de
 demander ON. Un OFF non confirmé peut être répété toutes les cinq secondes.
-Une commande envoyée directement au broker ne change pas la consigne de
-Flow.io. Une demande OFF de Flow.io reste donc prioritaire.
+Après confirmation de la commande, les sorties MQTT libres, dont l’éclairage,
+suivent les changements d’état de l’interrupteur sans renvoyer de commande.
+Les automatismes PoolLogic, les forçages et les sécurités restent prioritaires.
 
 Les changements de messages, de clé, de valeurs et de délai prennent effet
 à chaud sur un pilote actif. Pour changer de topics ou basculer entre le
 relais du même emplacement et MQTT, arrêter l’équipement et terminer tout
-forçage. Vérifier la trace `applied` et le nouvel abonnement. Un changement
+forçage. Vérifier le topic de retour. Un changement
 de câblage, une réaffectation de port ou un passage par un pilote série,
 analogique ou multivitesse nécessite un redémarrage. Les réservations
 matérielles sont conservées jusqu’au redémarrage.
-
-Pour le diagnostic temporaire, filtrer les journaux sur `MQTT_EXT_AUDIT`.
-Suivre le numéro de sortie et la révision de la demande à la confirmation.
-`published` indique l’acceptation locale, `feedback` avec `match=1` indique
-un retour conforme. Vérifier aussi `oversize`, `fragmented`, `ignored`,
-`lost`, `parsed=0` et `off_not_confirmed`. Les topics sont visibles dans
-les traces. Les contenus arbitraires et les identifiants de connexion ne
-sont pas recopiés.
