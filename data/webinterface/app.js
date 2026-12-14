@@ -18504,11 +18504,25 @@
       }
     }
 
-    function setFlowCfgBackupStatus(message, tone) {
+    function setFlowCfgBackupStatus(message, tone, omittedSecrets = []) {
       if (!flowCfgBackupStatus) return;
       // Dynamic backup reports must not be overwritten by periodic i18n refresh.
       flowCfgBackupStatus.removeAttribute('data-i18n');
       flowCfgBackupStatus.textContent = String(message || '').trim() || 'Sauvegarde configuration prête.';
+      if (omittedSecrets.length) {
+        const heading = document.createElement('p');
+        heading.style.fontWeight = 'bold';
+        heading.textContent = 'Informations à compléter — secrets non restaurés';
+        const explanation = document.createElement('p');
+        explanation.textContent = 'Les valeurs déjà configurées sont conservées. Les secrets manquants doivent être renseignés manuellement.';
+        const list = document.createElement('ul');
+        omittedSecrets.forEach((field) => {
+          const item = document.createElement('li');
+          item.textContent = field;
+          list.appendChild(item);
+        });
+        flowCfgBackupStatus.append(heading, explanation, list);
+      }
       flowCfgBackupStatus.classList.remove('is-ok', 'is-error', 'is-busy');
       if (tone === 'ok') flowCfgBackupStatus.classList.add('is-ok');
       if (tone === 'error') flowCfgBackupStatus.classList.add('is-error');
@@ -18987,9 +19001,8 @@
           'Import terminé (' + Math.max(1, Math.round(durationMs / 1000)) + ' s). '
             + report.modules_applied + ' module(s), '
             + report.patches_applied + ' patch(s), '
-            + report.modules_skipped + ' module(s) ignoré(s).'
-            + (omittedSecrets.length ? ' Secrets non restaurés (conservés si déjà configurés, sinon à renseigner) : ' + omittedSecrets.join(', ') + '.' : ''),
-          'ok'
+            + report.modules_skipped + ' module(s) ignoré(s).',
+          'ok', omittedSecrets
         );
         setFlowCfgBackupProgress(100, true, 'Import ConfigStore');
       } catch (err) {
