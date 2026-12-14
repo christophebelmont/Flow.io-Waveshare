@@ -241,3 +241,11 @@ Linux, injection FLOW_TEST_MODULE_GRAPH_MISSING_HA=1 : FAILED attendu en 284.87 
 - Wifi/Ethernet : désactivation ou absence de réseau traitée sans arrêt explicite du boot dans les callbacks examinés ; désactiver les deux peut rendre le Web inaccessible sans signifier un blocage du firmware. PoolDevice : driver invalide ignoré lors de la préparation. MQTT : désactivation traitée dans la boucle.
 - Validation restante recommandée : redémarrage après restauration avec MQTT OFF/ON, transport Nextion local/remote/none, configuration réseau accessible, équipements/capteurs désactivés/activés et configuration maximale représentative ; contrôler console série, absence de boucle de reset, Web/OTA. Réutiliser les tests matériels déjà validés, ne pas les répéter inutilement. Aucun test matériel supplémentaire exécuté ici.
 - Aucun changement fonctionnel ni compilation. Poursuivre le chantier de résilience du boot indépendamment de l'import.
+
+### Réduction définitive du périmètre — décision utilisateur
+
+- Limiter le chantier aux incohérences détectables à la compilation : contrats C++ mutualisés, graphe de dépendances, identifiants, cycles, dépendances absentes et combinaisons conditionnelles. Conserver les protections et corrections déjà réalisées.
+- Abandonner les nouvelles fonctionnalités de résilience runtime : classification critique/essentiel/optionnel, isolation dynamique, mode dégradé/secours, nouveaux diagnostics runtime et simulations de pannes associées. Ne pas modifier les protections physiques existantes.
+- Conserver intégralement import/export ConfigStore.
+- Restant : vérifier la couverture des contrôles statiques existants, finaliser les tests négatifs et la validation de compilation multiplateforme, vérifier les builds normaux, puis soumettre la branche à validation avant fusion dev. Réutiliser les résultats déjà acquis ; aucun nouveau test matériel systématique.
+- Aucun changement fonctionnel ni compilation dans cette étape de cadrage.
