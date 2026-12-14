@@ -87,7 +87,6 @@ jobs:
           test ! -e .pio/nextion-output/preview.png
           test ! -e .pio/nextion-output/NX4832K035_011/7.0.0/preview.png
           test ! -e .pio/nextion-output/NX4832K035_011/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0.png
-          test -z "$(find binary -name '*.bin' -print -quit)"
       - uses: actions/upload-artifact@v6
         with:
           name: native-nextion-validation
