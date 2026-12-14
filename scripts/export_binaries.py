@@ -666,7 +666,6 @@ def _export_program_bin(source, target, env):
     fw_version = _resolve_firmware_version()
 
     if env_name == _WAVESHARE_ENV:
-        _copy_if_exists(build_dir / "spiffs.bin", f"flowios3-spiffs-{fw_version}.bin")
         _copy_if_exists(build_dir / "firmware.bin", f"flowios3-{fw_version}.bin")
         _write_release_package(fw_version)
         _assert_complete_release(fw_version)
@@ -686,7 +685,7 @@ def _export_spiffs_bin(source, target, env):
         return
 
 
-
+env.AddPostAction("$BUILD_DIR/${PROGNAME}.bin", _export_program_bin)
 
 # The platform normally creates the filesystem target only for `buildfs` or
 # `uploadfs`. Register the same builder here so a clean firmware build always
@@ -700,20 +699,9 @@ if env.subst("$PIOENV") == _WAVESHARE_ENV:
     env.Depends(release_filesystem, env.Value(content_hash))
     env.Depends("$BUILD_DIR/${PROGNAME}.bin", release_filesystem)
 
-# Explicit filesystem-only operations retain their independent export contract.
-# During a paired firmware build, defer filesystem publication until firmware
-# compilation and linking succeed.
-try:
-    from SCons.Script import COMMAND_LINE_TARGETS
-except ImportError:
-    # Standalone unit tests load this script with a fake environment.
-    COMMAND_LINE_TARGETS = []
-if set(COMMAND_LINE_TARGETS) & {"buildfs", "uploadfs"} and not (
-    set(COMMAND_LINE_TARGETS) & {"buildprog", "upload"}
-):
-    env.AddPostAction("$BUILD_DIR/spiffs.bin", _export_spiffs_bin)
+env.AddPostAction("$BUILD_DIR/spiffs.bin", _export_spiffs_bin)
 
-# A successful buildprog alias runs even when the binary is cached. Its
-# prerequisites must succeed before the export action is invoked.
+# Reconcile the small OTA catalogue at construction time too: cached SCons
+# builds must not leave stale TFTs after a Git pull or branch switch.
 if env.subst("$PIOENV") == _WAVESHARE_ENV:
-    env.AddPostAction("buildprog", _export_program_bin)
+    _export_nextion_release()
