@@ -212,3 +212,12 @@ Linux, injection FLOW_TEST_MODULE_GRAPH_MISSING_HA=1 : FAILED attendu en 284.87 
 - Restauration des valeurs HA confirmée sur matériel par l'utilisateur.
 - Import Web `e0e0fb49` : affichage des secrets omis et du nombre de modules ignorés ; validation spécifique du message et de la préservation des secrets encore à confirmer.
 - Audit des autres modules conditionnels et détection serveur des paramètres ignorés restent ouverts.
+
+### Restauration ConfigStore — décisions et audit incrémental (2026-12-14)
+
+- Message après import et conservation des mots de passe existants : tests matériels confirmés OK par l'utilisateur.
+- Contrat définitif : ignorer silencieusement les paramètres inconnus ou non conformes, conserver leurs valeurs existantes et poursuivre l'import des valeurs valides ; aucun message d'erreur, avertissement ou compteur pour ces paramètres. Remplace les demandes antérieures de signalement. Conformité du serveur encore à vérifier.
+- Audit statique : WaveshareModuleList.inc contient 31 modules, 30 enregistrés systématiquement et HA seul conditionnel. HA dispose désormais d'un enregistrement de configuration indépendant de son activation.
+- Enregistrement des paramètres inspecté sans anomalie analogue à HA : MqttConfigModule, Wifi, Ethernet, ModbusTcpServer, HMI/Nextion, AiInsight, IO (SHT40, BMP280, BME680/BME688, INA226, extensions GPIO, entrées/sorties), PoolHistory et HMIBuzzer. TFT local déjà validé sur matériel. Ces constats statiques ne constituent pas des tests d'import matériels.
+- Restent à examiner : chemins d'enregistrement PoolDevice et PoolLogic, validateurs ConfigStore (rejet global éventuel), autres champs secrets et appel effectif de MqttConfigModule. Aucune modification du code ni compilation lors de cet audit.
+- Maintenir ce fichier au fil des étapes, sans attendre la clôture de l'audit.
