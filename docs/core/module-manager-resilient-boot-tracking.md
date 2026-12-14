@@ -184,3 +184,11 @@ Linux, injection FLOW_TEST_MODULE_GRAPH_MISSING_HA=1 : FAILED attendu en 284.87 
 - 8/8 OK : démarrage TFT actif, consultation BootLogCapture, désactivation ConfigStore, réactivation sans reboot, trois pages TFT, reboot TFT OFF, réactivation après reboot, Nextion externe.
 - PSRAM dynamique : gain non mesuré.
 - Prochain lot : suppression définitive des flags FLOW_ENABLE_BOOT_LOG_CAPTURE et FLOW_ENABLE_TFT_S3, puis compilation et validation ; interface hmi/tft : TFT local actif en première position, autres paramètres grisés et non modifiables si OFF, valeurs conservées, réactivation immédiate des champs avant application.
+
+
+### Compilation après suppression des flags TFT et BootLogCapture
+- Build Waveshare SUCCESS 353 s ; RAM 127988, Flash 3191426, DIRAM 198914, IRAM 16384, image 3281094 octets. Écart depuis le lot précédent : RAM 0, Flash +4 octets.
+- Package OTA firmware/SPIFFS 2026.12.12 et manifests vérifiés ; six TFT existants vérifiés.
+- Les sept références résiduelles signalées par git grep ont été corrigées, notamment réservation des GPIO TFT et génération cfgdocs. Résultat du grep final non communiqué.
+- Heap libre observé entre 4,56 et 5,01 Mo même avec TFT actif ; gain dynamique non quantifié, aucune régression mémoire attribuée au TFT démontrée.
+- Reste validation matérielle et formulaire Web après installation firmware + SPIFFS.
