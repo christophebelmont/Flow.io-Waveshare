@@ -18506,6 +18506,8 @@
 
     function setFlowCfgBackupStatus(message, tone) {
       if (!flowCfgBackupStatus) return;
+      // Dynamic backup reports must not be overwritten by periodic i18n refresh.
+      flowCfgBackupStatus.removeAttribute('data-i18n');
       flowCfgBackupStatus.textContent = String(message || '').trim() || 'Sauvegarde configuration prête.';
       flowCfgBackupStatus.classList.remove('is-ok', 'is-error', 'is-busy');
       if (tone === 'ok') flowCfgBackupStatus.classList.add('is-ok');
