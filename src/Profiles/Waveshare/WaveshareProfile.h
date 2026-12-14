@@ -30,9 +30,7 @@
 #include "Modules/PoolLogicModule/PoolLogicModule.h"
 #include "Modules/Stores/ConfigStoreModule/ConfigStoreModule.h"
 #include "Modules/Stores/DataStoreModule/DataStoreModule.h"
-#if defined(FLOW_ENABLE_TFT_S3) && (FLOW_ENABLE_TFT_S3 != 0)
 #include "Modules/TFTModuleS3/TFTModuleS3.h"
-#endif
 #include "Modules/System/SystemModule/SystemModule.h"
 #include "Modules/System/SystemMonitorModule/SystemMonitorModule.h"
 #include "Modules/UserModule/UserModule.h"
@@ -52,9 +50,7 @@ struct ModuleInstances {
     WifiProvisioningModule wifiProvisioningModule{};
     WebInterfaceModule webInterfaceModule;
     FirmwareUpdateModule firmwareUpdateModule;
-#if defined(FLOW_ENABLE_TFT_S3) && (FLOW_ENABLE_TFT_S3 != 0)
     TFTModuleS3 tftModuleS3;
-#endif
     CommandModule commandModule{};
     ConfigStoreModule configStoreModule{};
     DataStoreModule dataStoreModule{};
