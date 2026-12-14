@@ -85,8 +85,11 @@ struct BootLogCaptureService {
     void* ctx;
 };
 
+// Boot diagnostics are mandatory in the Waveshare firmware.
 #ifndef FLOW_ENABLE_BOOT_LOG_CAPTURE
-#define FLOW_ENABLE_BOOT_LOG_CAPTURE 0
+#define FLOW_ENABLE_BOOT_LOG_CAPTURE 1
+#elif FLOW_ENABLE_BOOT_LOG_CAPTURE != 1
+#error "BootLogCapture must remain enabled"
 #endif
 
 #if FLOW_ENABLE_BOOT_LOG_CAPTURE
