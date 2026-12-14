@@ -278,3 +278,7 @@ Generated build output guard : succès sur les dix derniers runs examinés. Work
 ### Résultat CI
 
 Run 49361566107 (d1cc88e) SUCCESS : test graphe, RSSI, PSRAM/OTA, compilation ESP32-S3, vérification manifeste et artefact tous réussis. Generated build output guard SUCCESS sur 86ebecad. Injection négative ESP32 déjà validée sous Linux local, non exécutée en CI. macOS confié à Christophe. Aucun changement fonctionnel.
+
+### Décision après fusion
+
+Sur demande utilisateur, restauration du comportement historique de scripts/export_binaries.py et de ses tests (base 7d09ea4b). La réconciliation TFT/manifeste à la construction SCons et les hooks historiques sont rétablis. La garantie de non-modification des exports en cas d'échec de compilation n'est plus revendiquée. Les assertions statiques du graphe restent inchangées. Validation CI après restauration en attente.
