@@ -274,3 +274,7 @@ La validation macOS est confiée à Christophe. Elle reste en attente de son ret
 ### Validation GitHub Actions
 
 Generated build output guard : succès sur les dix derniers runs examinés. Workflow existant flowio-hmi-rssi-build.yml adapté (9fd4b40, d1cc88e) : déclenchement branche de travail et sources graphe, test hôte, vérification manifeste main sans version codée en dur. Aucun nouveau workflow ni publication Git. Résultat compilation CI et test négatif ESP32 CI encore en attente ; aucun succès CI firmware revendiqué.
+
+### Résultat CI
+
+Run 49361566107 (d1cc88e) SUCCESS : test graphe, RSSI, PSRAM/OTA, compilation ESP32-S3, vérification manifeste et artefact tous réussis. Generated build output guard SUCCESS sur 86ebecad. Injection négative ESP32 déjà validée sous Linux local, non exécutée en CI. macOS confié à Christophe. Aucun changement fonctionnel.
