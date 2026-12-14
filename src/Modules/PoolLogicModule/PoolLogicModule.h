@@ -24,15 +24,18 @@ constexpr uint16_t POOLLOGIC_EVENT_FILTRATION_WINDOW = 0x2102;
 
 class PoolLogicModule : public Module, public IRuntimeSnapshotProvider, public IRuntimeUiValueProvider {
 public:
-    ModuleId moduleId() const override { return ModuleId::PoolLogic; }
+    static constexpr ModuleId contractId() { return ModuleId::PoolLogic; }
+    ModuleId moduleId() const override { return contractId(); }
     ModuleId runtimeUiProviderModuleId() const override { return moduleId(); }
     const char* taskName() const override { return "poollogic"; }
     BaseType_t taskCore() const override { return 1; }
     TaskTimingContract taskTiming() const override { return {TaskCadence::Periodic, 50000U}; }
     uint8_t taskCount() const override { return 1; }
 
-    uint8_t dependencyCount() const override { return 7; }
-    ModuleId dependency(uint8_t i) const override {
+    static constexpr uint8_t contractDependencyCount(bool = false) { return 7; }
+    uint8_t dependencyCount() const override { return contractDependencyCount(); }
+    ModuleId dependency(uint8_t i) const override { return contractDependency(i); }
+    static constexpr ModuleId contractDependency(uint8_t i, bool = false) {
         if (i == 0) return ModuleId::LogHub;
         if (i == 1) return ModuleId::EventBus;
         if (i == 2) return ModuleId::Time;
