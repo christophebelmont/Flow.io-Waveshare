@@ -45,6 +45,7 @@ public:
         return ModuleId::Unknown;
     }
 
+    void registerConfig(ConfigStore& cfg);
     void init(ConfigStore& cfg, ServiceRegistry& services) override;
     void onConfigLoaded(ConfigStore&, ServiceRegistry& services) override;
     bool canStart(ConfigStore&, ServiceRegistry& services) override {
