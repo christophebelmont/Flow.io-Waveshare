@@ -18920,10 +18920,16 @@
         const moduleNames = Object.keys(storeData.modules || {}).sort((left, right) => left.localeCompare(right));
         const truncatedSet = new Set(storeData.truncated_modules || []);
         const redactedSet = flowCfgBackupBuildRedactedFieldSet(storeData.redacted_fields);
+        const omittedSecrets = [];
         const importPlan = {};
         let totalPatchCount = 0;
         moduleNames.forEach((moduleName) => {
           if (truncatedSet.has(moduleName)) return;
+          Object.entries(storeData.modules[moduleName]).forEach(([key, value]) => {
+            if (value === flowCfgBackupRedactedToken || redactedSet.has(moduleName + '\u0000' + key)) {
+              omittedSecrets.push(moduleName + '.' + key);
+            }
+          });
           const modulePatch = flowCfgBackupBuildModulePatch(
             moduleName,
             storeData.modules[moduleName],
@@ -18978,7 +18984,9 @@
         setFlowCfgBackupStatus(
           'Import terminé (' + Math.max(1, Math.round(durationMs / 1000)) + ' s). '
             + report.modules_applied + ' module(s), '
-            + report.patches_applied + ' patch(s).',
+            + report.patches_applied + ' patch(s), '
+            + report.modules_skipped + ' module(s) ignoré(s).'
+            + (omittedSecrets.length ? ' Secrets non restaurés (conservés si déjà configurés, sinon à renseigner) : ' + omittedSecrets.join(', ') + '.' : ''),
           'ok'
         );
         setFlowCfgBackupProgress(100, true, 'Import ConfigStore');
