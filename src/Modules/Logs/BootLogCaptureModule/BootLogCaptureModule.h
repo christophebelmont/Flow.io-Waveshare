@@ -4,11 +4,6 @@
  * @brief Passive boot log capture sink backed by PSRAM.
  */
 
-#ifndef FLOW_ENABLE_BOOT_LOG_CAPTURE
-#define FLOW_ENABLE_BOOT_LOG_CAPTURE 0
-#endif
-
-#if FLOW_ENABLE_BOOT_LOG_CAPTURE
 
 #include "Core/ModulePassive.h"
 #include "Core/Services/ILogger.h"
@@ -61,4 +56,3 @@ private:
     BootLogCaptureService service_{};
 };
 
-#endif
