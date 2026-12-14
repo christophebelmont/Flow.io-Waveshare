@@ -270,3 +270,7 @@ Linux, injection FLOW_TEST_MODULE_GRAPH_MISSING_HA=1 : FAILED attendu en 284.87 
 ### Validation macOS — décision utilisateur
 
 La validation macOS est confiée à Christophe. Elle reste en attente de son retour ; ne pas créer de workflow spécifique macOS pour ce test. Linux et Windows restent validés. Aucun changement fonctionnel.
+
+### Validation GitHub Actions
+
+Generated build output guard : succès sur les dix derniers runs examinés. Workflow existant flowio-hmi-rssi-build.yml adapté (9fd4b40, d1cc88e) : déclenchement branche de travail et sources graphe, test hôte, vérification manifeste main sans version codée en dur. Aucun nouveau workflow ni publication Git. Résultat compilation CI et test négatif ESP32 CI encore en attente ; aucun succès CI firmware revendiqué.
