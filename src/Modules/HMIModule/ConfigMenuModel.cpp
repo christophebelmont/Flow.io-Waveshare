@@ -292,7 +292,7 @@ static uint8_t editTypeFromValueType_(ConfigMenuValueType type)
 
 bool ConfigMenuModel::begin(const ConfigStoreService* cfgSvc)
 {
-    invalidatePageCount();
+
     cfgSvc_ = cfgSvc;
     hints_ = nullptr;
     hintCount_ = 0;
@@ -313,7 +313,7 @@ void ConfigMenuModel::setHints(const ConfigMenuHint* hints, uint8_t count)
 
 bool ConfigMenuModel::home()
 {
-    invalidatePageCount();
+
     if (!isHome()) copyStr_(previousModule_, sizeof(previousModule_), currentModule_);
     mode_ = ConfigMenuMode::Browse;
     currentModule_[0] = '\0';
@@ -324,7 +324,7 @@ bool ConfigMenuModel::home()
 
 bool ConfigMenuModel::back()
 {
-    invalidatePageCount();
+
     if (mode_ == ConfigMenuMode::Edit) {
         mode_ = ConfigMenuMode::Browse;
         copyStr_(currentModule_, sizeof(currentModule_), previousModule_);
@@ -350,7 +350,7 @@ bool ConfigMenuModel::back()
 
 bool ConfigMenuModel::openModule(const char* module)
 {
-    invalidatePageCount();
+
     if (!module || module[0] == '\0' ||
         HmiConfigPaths::isHidden(module)) return false;
     if (!cfgSvc_ || !cfgSvc_->visitValues) return false;
@@ -368,13 +368,13 @@ bool ConfigMenuModel::openModule(const char* module)
 
 bool ConfigMenuModel::refreshCurrent()
 {
-    invalidatePageCount();
+
     return cfgSvc_ != nullptr;
 }
 
 bool ConfigMenuModel::enterRow(uint8_t rowOnPage)
 {
-    invalidatePageCount();
+
     if (mode_ != ConfigMenuMode::Browse) return false;
     if (rowOnPage >= RowsPerPage) return false;
 
@@ -404,7 +404,7 @@ bool ConfigMenuModel::enterRow(uint8_t rowOnPage)
 
 bool ConfigMenuModel::editRow(uint8_t rowOnPage)
 {
-    invalidatePageCount();
+
     if (mode_ != ConfigMenuMode::Browse) return false;
     if (rowOnPage >= RowsPerPage) return false;
 
@@ -439,7 +439,7 @@ uint8_t ConfigMenuModel::pageCount() const
 
 bool ConfigMenuModel::nextPage()
 {
-    const uint8_t cnt = cachedPageCount_ ? cachedPageCount_ : pageCount();
+    const uint8_t cnt = pageCount();
     if (pageIndex_ + 1U >= cnt) return false;
     ++pageIndex_;
     return true;
@@ -845,7 +845,7 @@ void ConfigMenuModel::buildView(ConfigMenuView& out) const
 
     if (mode_ == ConfigMenuMode::Browse) buildHomeView_(out);
     else buildModuleView_(out);
-    cachedPageCount_ = out.pageCount;
+
 }
 
 void ConfigMenuModel::buildHomeView_(ConfigMenuView& out) const
@@ -1001,7 +1001,7 @@ bool ConfigMenuModel::applySingleRow_(const Row& row) const
                            row.key,
                            value);
     if (n <= 0 || (size_t)n >= sizeof(payload)) return false;
-    cachedPageCount_ = 0;
+
     return cfgSvc_->applyJson(cfgSvc_->ctx, payload);
 }
 

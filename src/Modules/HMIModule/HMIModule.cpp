@@ -2251,7 +2251,7 @@ void HMIModule::handleEvent_(const Event& e)
         const ConfigChangedPayload* p = static_cast<const ConfigChangedPayload*>(e.payload);
 #if FLOW_HMI_CONFIG_MENU_ENABLED
         if (configMenuReady_) {
-            menu_.invalidatePageCount();
+
             if (configMenuActive_) {
                 viewDirty_ = true;
             }
