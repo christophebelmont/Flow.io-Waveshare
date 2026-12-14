@@ -16547,7 +16547,7 @@
       let hasInvalid = false;
       fields.forEach((el) => {
         if (!el || typeof el !== 'object') return;
-        if (el.dataset.runtimeHidden === '1') return;
+        if (el.dataset.runtimeHidden === '1' || el.dataset.tftDisabled === '1') return;
         if (!validateConfigFieldValue(el, { silent: true })) {
           hasInvalid = true;
         }
@@ -17716,7 +17716,12 @@
                   delete control.dataset.tftDisabled;
                 }
               });
+              if (entry.inputEl) {
+                const applyBtn = entry.row.querySelector('.control-field-apply');
+                if (applyBtn) updateControlFieldApplyState(entry.inputEl, applyBtn);
+              }
             });
+            if (controlsPrimaryPane && !perFieldApply) updatePrimaryCfgApplyState();
           };
           master.inputEl.addEventListener('change', refreshTftControls);
           refreshTftControls();
@@ -18200,7 +18205,7 @@
       const patch = {};
       const fields = fieldsContainer.querySelectorAll('[data-key]');
       fields.forEach((el) => {
-        if (el.dataset.runtimeHidden === '1') return;
+        if (el.dataset.runtimeHidden === '1' || el.dataset.tftDisabled === '1') return;
         // Never overwrite an untouched setting from an embedded branch.
         if (el.dataset.module?.startsWith('poollogic/') && moduleName.startsWith('io/output/') &&
             !configFieldIsDirty(el)) return;
