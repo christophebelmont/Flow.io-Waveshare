@@ -10,9 +10,7 @@
 #include "Modules/HMIBuzzerModule/HMIBuzzerModule.h"
 #include "Modules/IOModule/IOBus/OneWireBus.h"
 #include "Modules/IOModule/IOModule.h"
-#if FLOW_ENABLE_BOOT_LOG_CAPTURE
 #include "Modules/Logs/BootLogCaptureModule/BootLogCaptureModule.h"
-#endif
 #include "Modules/Logs/LogDispatcherModule/LogDispatcherModule.h"
 #include "Modules/Logs/LogHubModule/LogHubModule.h"
 #include "Modules/Logs/LogSerialSinkModule/LogSerialSinkModule.h"
@@ -68,9 +66,7 @@ struct ModuleInstances {
     UserModule userModule{};
     LogSerialSinkModule logSerialSinkModule{};
     ActivityLogModule activityLogModule{};
-#if FLOW_ENABLE_BOOT_LOG_CAPTURE
     BootLogCaptureModule bootLogCaptureModule{};
-#endif
     LogDispatcherModule logDispatcherModule{};
     LogHubModule logHubModule{};
     EventBusModule eventBusModule{};
