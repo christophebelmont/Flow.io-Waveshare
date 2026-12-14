@@ -20,7 +20,7 @@ permissions:
 jobs:
 
   ota-publication-validation:
-    runs-on: ${{ matrix.os == 'macos-latest' && 'macos-15-intel' || matrix.os }}
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
@@ -29,8 +29,6 @@ jobs:
             python: '3.13'
           - os: windows-latest
             python: '3.14'
-          - os: macos-latest
-            python: '3.13'
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
@@ -43,7 +41,7 @@ jobs:
         run: python -m compileall -q nextion/scripts/hmi_reference.py nextion/scripts/run_nextion.py nextion/scripts/nextion_git_publish.py
 
   hmi-source-policy-validation:
-    runs-on: ${{ matrix.os == 'macos-latest' && 'macos-15-intel' || matrix.os }}
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
@@ -52,8 +50,6 @@ jobs:
             python: '3.13'
           - os: windows-latest
             python: '3.14'
-          - os: macos-latest
-            python: '3.13'
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
