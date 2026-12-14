@@ -588,7 +588,7 @@ size_t ConfigStore::listModules(const char** out, size_t max) const
     return count;
 }
 
-bool ConfigStore::applyJson(const char* json)
+bool ConfigStore::applyJson(const char* json, PatchNotice notice, void* context)
 {
     MutationGuard mutation(mutationMutex_);
     if (!json || json[0] == '\0') return false;
@@ -642,6 +642,7 @@ bool ConfigStore::applyJson(const char* json)
             Log::warn(LOG_MODULE_ID,
                       "applyJson: module '%s' has non-object payload",
                       moduleName ? moduleName : "<null>");
+            if (notice) notice(context, moduleName, nullptr, "invalid_module");
             continue;
         }
 
@@ -656,6 +657,7 @@ bool ConfigStore::applyJson(const char* json)
         }
         if (!moduleKnown) {
             Log::warn(LOG_MODULE_ID, "applyJson: unknown module '%s'", moduleName ? moduleName : "<null>");
+            if (notice) notice(context, moduleName, nullptr, "unknown_module");
             continue;
         }
 
@@ -674,7 +676,14 @@ bool ConfigStore::applyJson(const char* json)
                 // restore still works, while never modifying the live status.
                 if (m.readOnly) {
                     Log::debug(LOG_MODULE_ID, "applyJson: ignoring read-only %s.%s", m.module, m.name);
+                    if (notice) notice(context, moduleName, keyName, "read_only");
                     break;
+                }
+                const JsonVariantConst submitted = valueKv.value();
+                if (submitted.isNull() || submitted.is<JsonObjectConst>() || submitted.is<JsonArrayConst>() ||
+                    (m.type == ConfigType::CharArray && !submitted.is<const char*>())) {
+                    if (notice) notice(context, moduleName, keyName, "invalid_value");
+                    return false;
                 }
                 if (m.validateText) {
                     const JsonVariantConst proposed = valueKv.value();
@@ -687,6 +696,7 @@ bool ConfigStore::applyJson(const char* json)
                 break;
             }
             if (!keyKnown) {
+                if (notice) notice(context, moduleName, keyName, "unknown_key");
                 Log::warn(LOG_MODULE_ID,
                           "applyJson: unknown key '%s.%s'",
                           moduleName ? moduleName : "<null>",
