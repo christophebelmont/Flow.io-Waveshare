@@ -18,7 +18,8 @@ class DashboardPerformanceTests(unittest.TestCase):
     def test_equipment_management_requests_enabled_devices_only(self):
         import json
         runtime = json.loads((ROOT / "src/Modules/PoolDeviceModule/text/runtimeui.json").read_text(encoding="utf-8"))
-        self.assertIn("/api/runtime/pooldevice_options?enabled_only=1", json.dumps(runtime))
+        self.assertIn('"optionsUrl": "/api/runtime/pooldevice_options"', json.dumps(runtime))
+        self.assertIn("config.optionsUrl + '?enabled_only=1'", SOURCE)
         server = (ROOT / "src/Modules/Network/WebInterfaceModule/WebInterfaceServer.cpp").read_text(encoding="utf-8")
         self.assertIn('request->hasParam("enabled_only") && !request->hasParam("config")', server)
         self.assertIn("if (meta.used && (!enabledOnly || meta.enabled))", server)

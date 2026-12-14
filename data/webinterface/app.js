@@ -10564,7 +10564,9 @@
         backgroundLoading = preserveInteraction;
         updateControls();
         try {
-          const data = await fetchOkJson(config.optionsUrl, { cache: 'no-store' },
+          const optionsUrl = config.optionsUrl === '/api/runtime/pooldevice_options'
+            ? config.optionsUrl + '?enabled_only=1' : config.optionsUrl;
+          const data = await fetchOkJson(optionsUrl, { cache: 'no-store' },
             config.errorText || tr('dashboard.action.targetsError', 'Liste des équipements indisponible'));
           if (!dialog.isConnected) return false;
           if (!Array.isArray(data.options) || data.options.some((option) =>
