@@ -199,3 +199,9 @@ Linux, injection FLOW_TEST_MODULE_GRAPH_MISSING_HA=1 : FAILED attendu en 284.87 
 - HA : paramètres différents de la sauvegarde après import ; vérifier le scénario MQTT désactivé au boot, module HA absent et variables non enregistrées. Dissocier enregistrement de configuration et activation opérationnelle.
 - Auditer les autres modules conditionnels et les champs secrets ; signaler explicitement les paramètres ignorés lors de l'import, sans faux succès.
 - Tester restauration sur installation vierge et existante, puis reboot. Ne pas journaliser les secrets.
+
+
+### Validation matérielle finale TFT / BootLogCapture — 2026-12-14
+- Correctif Web `6b37a876` : branche ConfigStore réelle `tft/s3`, lecture booléenne mutualisée.
+- 8/8 tests confirmés par l'utilisateur : démarrage, consultation BootLogCapture, activation TFT en première position, grisement OFF, réactivation immédiate ON, persistance après reboot, trois pages TFT, Nextion externe.
+- Lot matériel validé. Les anomalies de restauration ConfigStore MQTT/HA restent ouvertes avant fusion dev.
