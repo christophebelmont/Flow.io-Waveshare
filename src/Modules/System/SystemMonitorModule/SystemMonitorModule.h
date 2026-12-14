@@ -23,7 +23,8 @@ class ModuleManager;
 class SystemMonitorModule : public Module {
 public:
     /** @brief Module id. */
-    ModuleId moduleId() const override { return ModuleId::SystemMonitor; }
+    static constexpr ModuleId contractId() { return ModuleId::SystemMonitor; }
+    ModuleId moduleId() const override { return contractId(); }
     /** @brief Task name. */
     const char* taskName() const override { return "sysmon"; }
     /** @brief Pin monitoring module on core 0. */
@@ -35,8 +36,10 @@ public:
     uint8_t taskCount() const override { return 1; }
 
     /** @brief Depends on log hub and EventBus for diagnostics. */
-    uint8_t dependencyCount() const override { return 2; }
-    ModuleId dependency(uint8_t i) const override {
+    static constexpr uint8_t contractDependencyCount(bool = false) { return 2; }
+    uint8_t dependencyCount() const override { return contractDependencyCount(); }
+    ModuleId dependency(uint8_t i) const override { return contractDependency(i); }
+    static constexpr ModuleId contractDependency(uint8_t i, bool = false) {
         if (i == 0) return ModuleId::LogHub;
         if (i == 1) return ModuleId::EventBus;
         return ModuleId::Unknown;
