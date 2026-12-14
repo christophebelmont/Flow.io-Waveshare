@@ -1,8 +1,8 @@
 # Suivi — Résilience du ModuleManager
 
 Dernière mise à jour : 2026-12-14.
-État : EN ATTENTE — 0/9 étapes d'implémentation réalisées.
-Branche de travail envisagée : feature/module-manager-resilient-boot (à créer à la reprise).
+État : EN COURS — 0/9 étapes d'implémentation réalisées.
+Branche de travail envisagée : feature/module-manager-resilient-boot (créée depuis dev 7d09ea4b).
 
 ## Objectif et contexte
 
@@ -59,7 +59,7 @@ Le mécanisme technique exact sera choisi après audit. La compilation seule ne 
 
 | Étape | Travail | État |
 |---|---|---|
-| 0 | Contrat C++ unique et validation statique/précompilation bloquante | À faire |
+| 0 | Contrat C++ unique et validation statique/précompilation bloquante | En cours — primitive constexpr et tests synthétiques |
 | 1 | Audit ModuleManager : graphe, initialisation, démarrage, tâches, points de blocage | En cours — audit ciblé réalisé |
 | 2 | Classification des modules et validation utilisateur | À faire |
 | 3 | Contrat des dépendances obligatoires/optionnelles, détection des absences et cycles | À faire |
@@ -113,6 +113,14 @@ Constats :
 Proposition à valider : contrat C++ léger indépendant des headers matériels, identifiants et dépendances statiques au plus près des modules, conditions de présence centralisées dans le mécanisme de registration réellement utilisé ; validateur hôte et firmware partagent le graphe/algorithme, sans extraction fragile par regex ni catalogue manuel. Tester les deux états MQTT/HA et les variantes des flags TFT/boot log supportées (jusqu'à huit combinaisons booléennes avant filtrage des variantes non supportées). Vérifier que les modules optionnels présents sont ordonnés avant leurs consommateurs ; distinguer présence, disponibilité et criticité. Intégrer le contrôle au build firmware et aux chemins de publication OTA, sans l'imposer aux builds Nextion seuls.
 
 Limites : audit ciblé des points d'entrée, pas de cartographie exhaustive des dépendances de chaque module, pas de vérification des workflows de publication (lecture de l'arbre Git non aboutie), pas de compilation ni test. Classification et contrat final non validés. Étape 1 entamée, aucune étape terminée. Prochaine action : cartographie des déclarations et des dépendances de services réelles, vérification des variantes et des chemins CI, puis validation du contrat et de la classification avant code.
+
+## Lot initial — primitive de validation
+
+Branche dédiée créée depuis dev 7d09ea4b. Arbre Git récupéré ; workflows et headers identifiés, cartographie exhaustive encore à faire (limite du nombre d'appels du connecteur).
+- 1396a25e : shared/core/ModuleGraphValidation.h, validation constexpr indépendante du matériel : ID invalide, doublon, dépendance obligatoire absente, cycle, dépendance optionnelle présente ordonnée.
+- fe962c60 : src/Core/ModuleGraphValidationChecks.cpp, six cas synthétiques via static_assert, sans exécutable hôte requis pour le build firmware.
+- Test local Linux g++ C++14 -Wall -Wextra -Werror -pedantic : six assertions réussies ; objet de test text/data/bss = 0/0/0. Ce résultat ne mesure pas le firmware ESP32. Aucun build PlatformIO, test Windows/macOS/Codex ou CI effectué.
+- Le graphe réel des modules n'est pas encore connecté au validateur : ne pas considérer le défaut historique comme couvert en production. Pas de changement du Bootstrap ni du ModuleManager. Prochaine action : cartographier les déclarations et conditions, définir le contrat unique et le brancher au graphe réel sans duplication, puis vérifier les chemins de publication. Les six cas synthétiques ne constituent pas un catalogue de modules.
 
 ## Journal et reprise
 
