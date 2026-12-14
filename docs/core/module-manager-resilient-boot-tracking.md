@@ -119,8 +119,15 @@ Limites : audit ciblé des points d'entrée, pas de cartographie exhaustive des 
 Branche dédiée créée depuis dev 7d09ea4b. Arbre Git récupéré ; workflows et headers identifiés, cartographie exhaustive encore à faire (limite du nombre d'appels du connecteur).
 - 1396a25e : shared/core/ModuleGraphValidation.h, validation constexpr indépendante du matériel : ID invalide, doublon, dépendance obligatoire absente, cycle, dépendance optionnelle présente ordonnée.
 - fe962c60 : src/Core/ModuleGraphValidationChecks.cpp, six cas synthétiques via static_assert, sans exécutable hôte requis pour le build firmware.
-- Test local Linux g++ C++14 -Wall -Wextra -Werror -pedantic : six assertions réussies ; objet de test text/data/bss = 0/0/0. Ce résultat ne mesure pas le firmware ESP32. Aucun build PlatformIO, test Windows/macOS/Codex ou CI effectué.
+- Test local Linux g++ C++14 -Wall -Wextra -Werror -pedantic : six assertions réussies ; objet de test text/data/bss = 0/0/0. Ce résultat ne mesure pas le firmware ESP32. Build PlatformIO ESP32-S3 Linux validé ensuite par l'utilisateur (voir ci-dessous). Windows/macOS/Codex et CI restent à vérifier.
 - Le graphe réel des modules n'est pas encore connecté au validateur : ne pas considérer le défaut historique comme couvert en production. Pas de changement du Bootstrap ni du ModuleManager. Prochaine action : cartographier les déclarations et conditions, définir le contrat unique et le brancher au graphe réel sans duplication, puis vérifier les chemins de publication. Les six cas synthétiques ne constituent pas un catalogue de modules.
+
+## Validation PlatformIO Linux — 2026-12-14
+
+Log utilisateur : Flowio-waveshare-esp32-s3 SUCCESS en 472,35 s, firmware et SPIFFS 2026.12.12, package OTA pair vérifié. size ModuleGraphValidationChecks.cpp.o : text=0, data=0, bss=0. Les six assertions synthétiques compilent donc avec la toolchain ESP32. Aucun flash matériel effectué dans ce test.
+Référence de compilation (pas une mesure du heap runtime ni une comparaison A/B) : RAM PlatformIO 127980/327680, Flash 3191202/6488064, DIRAM 198906/341760, IRAM 16384/16384, image 3280870 octets. PSRAM runtime non mesurée.
+Attention : le log montre que l'export SPIFFS et une mise à jour du manifeste précèdent le linkage. Le futur contrôle bloquant de publication doit donc aussi couvrir ce chemin, pas seulement le linkage du firmware. Aucun commit des binaires demandé.
+Étape 0 toujours en cours : intégrer le graphe réel et tester les échecs de construction/publication, puis vérifier les autres environnements.
 
 ## Journal et reprise
 
