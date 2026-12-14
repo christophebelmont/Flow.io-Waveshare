@@ -46,7 +46,8 @@ Le mécanisme technique exact sera choisi après audit. La compilation seule ne 
 
 ## Portabilité et budget mémoire — contraintes validées
 
-- Support Linux, Windows, macOS Intel et Apple Silicon, ainsi que GitHub Actions.
+- Support Linux, Windows, macOS Intel et Apple Silicon, ainsi que GitHub Actions et les environnements Codex (local et cloud).
+- Même commande de validation et mêmes contrats C++ en local, GitHub Actions et Codex ; réutiliser la toolchain PlatformIO épinglée du projet, sans dépendance à un environnement interactif ni privilèges administrateur. Vérifier la compatibilité effective en CI et dans Codex avant validation du chantier ; signaler explicitement les restrictions réseau ou dépendances indisponibles, sans contourner les contrôles.
 - Aucun compilateur hôte à installer manuellement, exécutable précompilé à versionner, chemin système codé en dur ou commande supplémentaire. Validation automatique via pio run ; éviter les téléchargements répétés.
 - Privilégier constexpr/static_assert avec la toolchain ESP32 fournie par PlatformIO. Un validateur natif séparé reste une option seulement si sa portabilité et ses prérequis sont maîtrisés. Le choix précédent d'un validateur hôte est donc une proposition, non une obligation.
 - Validation exclusivement à la compilation : objectif strict de zéro octet supplémentaire en RAM interne, PSRAM et Flash du firmware.
