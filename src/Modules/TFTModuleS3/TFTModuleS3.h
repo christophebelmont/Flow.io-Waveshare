@@ -32,7 +32,8 @@ public:
 
     explicit TFTModuleS3(const BoardSpec& board);
 
-    ModuleId moduleId() const override { return ModuleId::TftS3; }
+    static constexpr ModuleId contractId() { return ModuleId::TftS3; }
+    ModuleId moduleId() const override { return contractId(); }
     const char* taskName() const override { return "tft.s3"; }
     BaseType_t taskCore() const override { return 1; }
     uint16_t taskStackSize() const override { return 5120; }
@@ -41,8 +42,10 @@ public:
     }
     uint8_t taskCount() const override { return 1; }
 
-    uint8_t dependencyCount() const override { return 8; }
-    ModuleId dependency(uint8_t i) const override {
+    static constexpr uint8_t contractDependencyCount(bool = false) { return 8; }
+    uint8_t dependencyCount() const override { return contractDependencyCount(); }
+    ModuleId dependency(uint8_t i) const override { return contractDependency(i); }
+    static constexpr ModuleId contractDependency(uint8_t i, bool = false) {
         if (i == 0) return ModuleId::LogHub;
         if (i == 1) return ModuleId::ConfigStore;
         if (i == 2) return ModuleId::EventBus;
