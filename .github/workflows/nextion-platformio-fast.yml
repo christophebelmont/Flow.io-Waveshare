@@ -81,6 +81,12 @@ jobs:
           before = json.loads(Path("/tmp/nextion-before-firmware-bins.json").read_text())
           after = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
                    for p in Path("binary").glob("*.bin")}
+          if before != after:
+              print("Added binaries:", {k: after[k] for k in sorted(after.keys() - before.keys())})
+              print("Removed binaries:", {k: before[k] for k in sorted(before.keys() - after.keys())})
+              print("Modified binaries:", {k: {"before": before[k], "after": after[k]}
+                                           for k in sorted(before.keys() & after.keys())
+                                           if before[k] != after[k]})
           assert before == after, "manifest-only mode modified an ESP32 firmware binary"
           print("PASS: native PlatformIO manifest-only target; ESP32/SPIFFS untouched.")
           PY
