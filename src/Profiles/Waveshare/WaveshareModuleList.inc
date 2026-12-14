@@ -1,9 +1,7 @@
 // Shared registration order; FLOW_MODULE(member, present) supplied by caller.
     FLOW_MODULE(logHubModule, true)
     FLOW_MODULE(activityLogModule, true)
-#if FLOW_ENABLE_BOOT_LOG_CAPTURE
     FLOW_MODULE(bootLogCaptureModule, true)
-#endif
     FLOW_MODULE(logDispatcherModule, true)
     FLOW_MODULE(logSerialSinkModule, true)
     FLOW_MODULE(eventBusModule, true)
