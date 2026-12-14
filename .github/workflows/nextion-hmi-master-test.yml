@@ -1,4 +1,4 @@
-name: Test HMI authoritative Nextion pipeline
+name: Nextion HMI — source integrity and publication validation
 
 on:
   push:
@@ -19,7 +19,7 @@ permissions:
 
 jobs:
 
-  github-publication-matrix:
+  ota-publication-validation:
     runs-on: ${{ matrix.os == 'macos-latest' && 'macos-15-intel' || matrix.os }}
     strategy:
       fail-fast: false
@@ -42,7 +42,7 @@ jobs:
       - name: Check CLI Python syntax
         run: python -m compileall -q nextion/scripts/hmi_reference.py nextion/scripts/run_nextion.py nextion/scripts/nextion_git_publish.py
 
-  hmi-policy-matrix:
+  hmi-source-policy-validation:
     runs-on: ${{ matrix.os == 'macos-latest' && 'macos-15-intel' || matrix.os }}
     strategy:
       fail-fast: false
