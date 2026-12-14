@@ -10,7 +10,6 @@
 #include "Core/BufferUsageTracker.h"
 #include "Core/SystemLimits.h"
 
-#include <ArduinoJson.h>
 #include "ConfigIoRows.h"
 #include <memory>
 #include <new>
@@ -24,7 +23,6 @@
 
 namespace {
 
-static constexpr size_t kMenuJsonDocCapacity = Limits::Mqtt::Buffers::StateCfg + 512U;
 
 static void copyStr_(char* dst, size_t cap, const char* src)
 {
@@ -684,7 +682,7 @@ bool ConfigMenuModel::configRowAt_(const char* module, uint8_t index, Row& out) 
     return out.key[0] != 0;
 }
 
-bool ConfigMenuModel::fillRowFromJson_(const char* module, const char* key, JsonVariantConst value, Row& row) const
+bool ConfigMenuModel::fillRowFromValue_(const char* module, const char* key, const ConfigReadValue& value, Row& row) const
 {
     row = Row{};
     if (!module || !key || key[0] == '\0') return false;
@@ -696,21 +694,25 @@ bool ConfigMenuModel::fillRowFromJson_(const char* module, const char* key, Json
     copyStr_(row.label, sizeof(row.label), key);
     row.hexDisplay = isHexDisplayField_(module, key);
 
-    if (value.is<bool>()) {
-        row.type = ConfigMenuValueType::Bool;
-        row.boolCur = value.as<bool>();
-        row.widget = ConfigMenuWidget::Switch;
-    } else if (value.is<int32_t>() || value.is<uint32_t>()) {
-        row.type = ConfigMenuValueType::Int;
-        row.intCur = value.as<int32_t>();
-    } else if (value.is<float>() || value.is<double>()) {
-        row.type = ConfigMenuValueType::Float;
-        row.floatCur = value.as<float>();
-    } else if (value.is<const char*>()) {
-        row.type = ConfigMenuValueType::Text;
-        copyStr_(row.textCur, sizeof(row.textCur), value.as<const char*>());
-    } else {
-        return false;
+    switch (value.type) {
+        case ConfigReadValue::Type::Boolean:
+            row.type = ConfigMenuValueType::Bool;
+            row.boolCur = value.boolean;
+            row.widget = ConfigMenuWidget::Switch;
+            break;
+        case ConfigReadValue::Type::Integer:
+            row.type = ConfigMenuValueType::Int;
+            row.intCur = value.integer;
+            break;
+        case ConfigReadValue::Type::Real:
+            row.type = ConfigMenuValueType::Float;
+            row.floatCur = static_cast<float>(value.real);
+            break;
+        case ConfigReadValue::Type::Text:
+            row.type = ConfigMenuValueType::Text;
+            copyStr_(row.textCur, sizeof(row.textCur), value.text);
+            break;
+        default: return false;
     }
 
     applyHints_(row);
@@ -933,29 +935,15 @@ uint8_t ConfigMenuModel::collectModuleRows_(const char* module, ConfigMenuView* 
     if (!cfgSvc_ || !cfgSvc_->visitValues || !module || !*module) return 0;
     char store[PathCapacity]{};
     if (!HmiConfigPaths::toStore(module, store, sizeof(store))) return 0;
-    DynamicJsonDocument doc(kMenuJsonDocCapacity);
-    auto load = [&](const char* path) -> JsonObjectConst {
-        doc.clear();
-        auto obj = doc.to<JsonObject>();
-        const bool ok = cfgSvc_->visitValues(cfgSvc_->ctx, path, nullptr,
-            [](void* context, const char* key, const ConfigReadValue& value) {
-                auto& object = *static_cast<JsonObject*>(context);
-                switch (value.type) {
-                    case ConfigReadValue::Type::Integer: object[key] = value.integer; break;
-                    case ConfigReadValue::Type::Boolean: object[key] = value.boolean; break;
-                    case ConfigReadValue::Type::Real: object[key] = value.real; break;
-                    case ConfigReadValue::Type::Text: object[key] = value.text; break;
-                }
-            }, &obj);
-        if (!ok || doc.overflowed()) return {};
-        return doc.as<JsonObjectConst>();
+    auto load = [&](const char* path) {
+        return ConfigIoRows::TypedModule{cfgSvc_, path};
     };
     const unsigned first = pageIndex_ * RowsPerPage;
     uint8_t total = 0;
-    ConfigIoRows::visit(store, load, [&](const char* path, const char* key, JsonVariantConst value, bool editable) {
+    ConfigIoRows::visit(store, load, [&](const char* path, const char* key, const ConfigReadValue& value, bool editable) {
         if (total >= MaxRows) return;
         Row row{};
-        if (!fillRowFromJson_(path, key, value, row)) return;
+        if (!fillRowFromValue_(path, key, value, row)) return;
         const unsigned pos = total++;
         if (pos < first || pos >= first + RowsPerPage) return;
         row.editable = row.editable && editable;

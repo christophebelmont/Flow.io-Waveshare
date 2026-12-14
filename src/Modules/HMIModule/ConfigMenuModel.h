@@ -7,7 +7,6 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include <ArduinoJson.h>
 
 #include "Core/SystemLimits.h"
 #include "Core/Services/IConfig.h"
@@ -117,7 +116,7 @@ private:
     bool moduleExists_(const char* module) const;
     bool moduleHasChildren_(const char* module) const;
     bool configRowAt_(const char* module, uint8_t index, Row& out) const;
-    bool fillRowFromJson_(const char* module, const char* key, JsonVariantConst value, Row& row) const;
+    bool fillRowFromValue_(const char* module, const char* key, const ConfigReadValue& value, Row& row) const;
     bool applySingleRow_(const Row& row) const;
     bool setRowValueFromText_(Row& row, const char* value) const;
     void buildHomeView_(ConfigMenuView& out) const;
