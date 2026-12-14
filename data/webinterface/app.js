@@ -17427,7 +17427,7 @@
         flowCfgApplyBtn.hidden = perFieldApply;
       }
       const keys = Object.keys(data).sort();
-      const isLocalTft = String(moduleName || '').toLowerCase() === 'hmi/tft';
+      const isLocalTft = String(moduleName || '').toLowerCase() === 'tft/s3';
       if (isLocalTft && keys.includes('enabled')) {
         keys.splice(keys.indexOf('enabled'), 1);
         keys.unshift('enabled');
@@ -17701,7 +17701,7 @@
         const master = visibilityEntries.find(entry => entry.key === 'enabled');
         if (master && master.inputEl) {
           const refreshTftControls = () => {
-            const enabled = master.inputEl.checked;
+            const enabled = readConfigFieldValue(master.inputEl) === true;
             visibilityEntries.forEach(entry => {
               if (entry === master) return;
               entry.row.style.opacity = enabled ? '' : '0.5';
