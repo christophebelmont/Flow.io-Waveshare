@@ -246,7 +246,7 @@ Les copies TFT et le manifeste `binary/manifest.json` sont générés localement
 
 ### Séparation des artefacts de compilation et de publication
 
-`binary/`, `NextionRemoteDisplay/binary/`, les en-têtes générés et `data/wc/` sont des sorties locales ignorées. Ne jamais les ajouter de force à Git. Les firmwares historiques conservés dans `ota/published/` sont recopiés lors de la régénération du catalogue, sans écraser un build local. Les TFT canoniques restent dans `nextion/releases/`.
+`binary/`, `NextionRemoteDisplay/binary/`, les en-têtes générés et `data/wc/` sont des sorties locales ignorées. Ne jamais les ajouter de force à Git. Les firmwares historiques conservés dans `ota/published/` ne sont pas recopiés automatiquement. Pour préparer explicitement une publication OTA historique, exécuter `python scripts/restore_published_ota.py` avant de générer le catalogue ; les fichiers locaux existants ne sont pas écrasés. Les TFT canoniques restent dans `nextion/releases/`.
 
 Pour préparer une publication HTTP, exécuter `pio run -e all`, puis `python scripts/verify_release_manifests.py --scope all` et publier ensemble les fichiers de `binary/` et le manifeste correspondant ; publier séparément le couple firmware/manifeste RemoteDisplay si nécessaire. Les chemins HTTP ConfigStore restent inchangés. Pour un serveur servant directement les fichiers d'une branche Git, utiliser une publication HTTP explicite des artefacts générés plutôt que le répertoire source de la branche.
 
