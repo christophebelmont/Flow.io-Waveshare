@@ -1,4 +1,5 @@
 name: Nextion PlatformIO native-only targets (no ESP32)
+# Validate native-only targets against the current dev revision.
 on:
   workflow_dispatch:
   push:
