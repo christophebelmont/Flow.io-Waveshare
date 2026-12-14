@@ -248,6 +248,8 @@ private:
         ConfigVariable<uint8_t, 0> alarmColorIdVars[AlarmDashboardSlotCount]{};
 
         MqttConfigRouteProducer cfgMqttPub{};
+    };
+    struct RenderStorage {
         DashboardSlotRenderState dashboardSlotCache[DashboardSlotCount]{};
         AlarmSlotRenderState alarmSlotCache[AlarmDashboardSlotCount]{};
     };
@@ -255,6 +257,10 @@ private:
     // firmware lifetime so ConfigStore and MQTT callbacks keep stable pointers.
     UiStorage* uiStorage_ = nullptr;
     bool allocateUiStorage_();
+    RenderStorage* renderStorage_ = nullptr;
+    std::atomic<bool> renderInvalidationPending_{false};
+    bool allocateRenderStorage_();
+    void releaseRenderStorage_();
 
     ConfigStore* cfgStore_ = nullptr;
     const PoolConfigurationService* poolConfigurationSvc_ = nullptr;
