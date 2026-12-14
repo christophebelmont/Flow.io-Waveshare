@@ -16,7 +16,10 @@
 class LogHubModule : public ModulePassive {
 public:
     /** @brief Module id. */
-    ModuleId moduleId() const override { return ModuleId::LogHub; }
+    static constexpr ModuleId contractId() { return ModuleId::LogHub; }
+    ModuleId moduleId() const override { return contractId(); }
+    static constexpr uint8_t contractDependencyCount(bool = false) { return 0; }
+    static constexpr ModuleId contractDependency(uint8_t, bool = false) { return ModuleId::Unknown; }
 
     /** @brief Initialize log hub and register services. */
     void init(ConfigStore& cfg, ServiceRegistry& services) override;

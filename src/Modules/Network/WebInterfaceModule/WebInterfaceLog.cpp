@@ -203,11 +203,9 @@ void WebInterfaceModule::onLocalLogSinkWrite_(void* ctx, const LogEntry& e)
 void WebInterfaceModule::dumpBootLogCapture_(AsyncWebSocketClient* client)
 {
     if (!client) return;
-#if FLOW_ENABLE_BOOT_LOG_CAPTURE
     if (!bootLogCapture_) {
         bootLogCapture_ = bootLogCaptureService();
     }
-#endif
     if (!bootLogCapture_ || !bootLogCapture_->getStats) {
         client->text("[webinterface] bootlog non disponible");
         return;

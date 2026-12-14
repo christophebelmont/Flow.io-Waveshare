@@ -24,17 +24,20 @@ class PoolDeviceModule;
 
 class ModbusTcpServerModule : public Module {
 public:
-    ModuleId moduleId() const override { return ModuleId::ModbusTcpServer; }
+    static constexpr ModuleId contractId() { return ModuleId::ModbusTcpServer; }
+    ModuleId moduleId() const override { return contractId(); }
     const char* taskName() const override { return "modbustcp"; }
     // HA discovery is optional; retain initialization order when HA is registered.
     void setHaDependencyEnabled(bool enabled) { haDependencyEnabled_ = enabled; }
-    uint8_t dependencyCount() const override { return haDependencyEnabled_ ? 5 : 4; }
-    ModuleId dependency(uint8_t i) const override {
+    static constexpr uint8_t contractDependencyCount(bool haEnabled) { return haEnabled ? 5 : 4; }
+    uint8_t dependencyCount() const override { return contractDependencyCount(haDependencyEnabled_); }
+    ModuleId dependency(uint8_t i) const override { return contractDependency(i, haDependencyEnabled_); }
+    static constexpr ModuleId contractDependency(uint8_t i, bool haEnabled) {
         if (i == 0) return ModuleId::Io;
         if (i == 1) return ModuleId::PoolDevice;
         if (i == 2) return ModuleId::Wifi;
         if (i == 3) return ModuleId::Mqtt;
-        if (i == 4 && haDependencyEnabled_) return ModuleId::Ha;
+        if (i == 4 && haEnabled) return ModuleId::Ha;
         return ModuleId::Unknown;
     }
     uint8_t taskCount() const override { return 1; }

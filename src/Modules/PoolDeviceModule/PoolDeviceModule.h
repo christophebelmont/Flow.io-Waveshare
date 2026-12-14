@@ -50,15 +50,18 @@ struct PoolDeviceDefinition {
 
 class PoolDeviceModule : public Module, public IRuntimeSnapshotProvider, public IRuntimeUiValueProvider {
 public:
-    ModuleId moduleId() const override { return ModuleId::PoolDevice; }
+    static constexpr ModuleId contractId() { return ModuleId::PoolDevice; }
+    ModuleId moduleId() const override { return contractId(); }
     ModuleId runtimeUiProviderModuleId() const override { return moduleId(); }
     const char* taskName() const override { return "pooldev"; }
     BaseType_t taskCore() const override { return 1; }
     TaskTimingContract taskTiming() const override { return {TaskCadence::Periodic, 25000U}; }
     uint8_t taskCount() const override { return 1; }
 
-    uint8_t dependencyCount() const override { return 6; }
-    ModuleId dependency(uint8_t i) const override {
+    static constexpr uint8_t contractDependencyCount(bool = false) { return 6; }
+    uint8_t dependencyCount() const override { return contractDependencyCount(); }
+    ModuleId dependency(uint8_t i) const override { return contractDependency(i); }
+    static constexpr ModuleId contractDependency(uint8_t i, bool = false) {
         if (i == 0) return ModuleId::LogHub;
         if (i == 1) return ModuleId::DataStore;
         if (i == 2) return ModuleId::Command;

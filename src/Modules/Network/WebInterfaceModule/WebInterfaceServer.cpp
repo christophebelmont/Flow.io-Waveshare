@@ -5282,11 +5282,9 @@ void WebInterfaceModule::sendBootLogHttpResponse_(AsyncWebServerRequest* request
     if (!request) return;
     noteHttpActivity_();
 
-#if FLOW_ENABLE_BOOT_LOG_CAPTURE
     if (!bootLogCapture_) {
         bootLogCapture_ = bootLogCaptureService();
     }
-#endif
     BootLogCaptureStats stats{};
     bool available = false;
     if (bootLogCapture_ && bootLogCapture_->getStats) {
@@ -5567,11 +5565,7 @@ void WebInterfaceModule::init(ConfigStore& cfg, ServiceRegistry& services)
     services_ = &services;
     logHub_ = services.get<LogHubService>(ServiceId::LogHub);
     logSinkReg_ = services.get<LogSinkRegistryService>(ServiceId::LogSinks);
-#if FLOW_ENABLE_BOOT_LOG_CAPTURE
     bootLogCapture_ = bootLogCaptureService();
-#else
-    bootLogCapture_ = nullptr;
-#endif
     activityLog_ = services.get<ActivityLogService>(ServiceId::ActivityLog);
     wifiSvc_ = services.get<WifiService>(ServiceId::Wifi);
     cmdSvc_ = services.get<CommandService>(ServiceId::Command);

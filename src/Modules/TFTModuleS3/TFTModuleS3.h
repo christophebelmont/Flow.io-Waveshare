@@ -7,6 +7,7 @@
 
 #include <Adafruit_ST7789.h>
 #include <SPI.h>
+#include <atomic>
 
 #include "Board/BoardTypes.h"
 #include "Core/EventBus/EventBus.h"
@@ -32,7 +33,8 @@ public:
 
     explicit TFTModuleS3(const BoardSpec& board);
 
-    ModuleId moduleId() const override { return ModuleId::TftS3; }
+    static constexpr ModuleId contractId() { return ModuleId::TftS3; }
+    ModuleId moduleId() const override { return contractId(); }
     const char* taskName() const override { return "tft.s3"; }
     BaseType_t taskCore() const override { return 1; }
     uint16_t taskStackSize() const override { return 5120; }
@@ -41,8 +43,10 @@ public:
     }
     uint8_t taskCount() const override { return 1; }
 
-    uint8_t dependencyCount() const override { return 8; }
-    ModuleId dependency(uint8_t i) const override {
+    static constexpr uint8_t contractDependencyCount(bool = false) { return 8; }
+    uint8_t dependencyCount() const override { return contractDependencyCount(); }
+    ModuleId dependency(uint8_t i) const override { return contractDependency(i); }
+    static constexpr ModuleId contractDependency(uint8_t i, bool = false) {
         if (i == 0) return ModuleId::LogHub;
         if (i == 1) return ModuleId::ConfigStore;
         if (i == 2) return ModuleId::EventBus;
@@ -245,6 +249,8 @@ private:
         ConfigVariable<uint8_t, 0> alarmColorIdVars[AlarmDashboardSlotCount]{};
 
         MqttConfigRouteProducer cfgMqttPub{};
+    };
+    struct RenderStorage {
         DashboardSlotRenderState dashboardSlotCache[DashboardSlotCount]{};
         AlarmSlotRenderState alarmSlotCache[AlarmDashboardSlotCount]{};
     };
@@ -252,6 +258,10 @@ private:
     // firmware lifetime so ConfigStore and MQTT callbacks keep stable pointers.
     UiStorage* uiStorage_ = nullptr;
     bool allocateUiStorage_();
+    RenderStorage* renderStorage_ = nullptr;
+    std::atomic<bool> renderInvalidationPending_{false};
+    bool allocateRenderStorage_();
+    void releaseRenderStorage_();
 
     ConfigStore* cfgStore_ = nullptr;
     const PoolConfigurationService* poolConfigurationSvc_ = nullptr;
@@ -265,7 +275,7 @@ private:
     bool cfgMqttPubConfigured_ = false;
     bool displayReady_ = false;
     bool layoutDrawn_ = false;
-    bool redrawRequested_ = true;
+    std::atomic<bool> redrawRequested_{true};
     bool splashHeld_ = false;
     bool updateScreenActive_ = false;
     bool updateLastWasZip_ = false; // preserve ZIP steps through cleared reboot stage

@@ -43,15 +43,18 @@ enum class MQTTState : uint8_t { Disabled, WaitingNetwork, Connecting, Connected
 
 class MQTTModule : public Module, public IRuntimeUiValueProvider {
 public:
-    ModuleId moduleId() const override { return ModuleId::Mqtt; }
+    static constexpr ModuleId contractId() { return ModuleId::Mqtt; }
+    ModuleId moduleId() const override { return contractId(); }
     ModuleId runtimeUiProviderModuleId() const override { return moduleId(); }
     const char* taskName() const override { return "mqtt"; }
     BaseType_t taskCore() const override { return 0; }
     uint8_t taskCount() const override { return 1; }
     TaskStackSource externalTaskStackSource() override;
 
-    uint8_t dependencyCount() const override { return 5; }
-    ModuleId dependency(uint8_t i) const override {
+    static constexpr uint8_t contractDependencyCount(bool = false) { return 5; }
+    uint8_t dependencyCount() const override { return contractDependencyCount(); }
+    ModuleId dependency(uint8_t i) const override { return contractDependency(i); }
+    static constexpr ModuleId contractDependency(uint8_t i, bool = false) {
         if (i == 0) return ModuleId::LogHub;
         if (i == 1) return ModuleId::Wifi;
         if (i == 2) return ModuleId::Command;

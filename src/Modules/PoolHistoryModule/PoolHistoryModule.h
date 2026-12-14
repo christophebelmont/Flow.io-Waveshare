@@ -24,10 +24,13 @@ public:
     PoolHistoryModule(const PoolHistoryModule&) = delete;
     PoolHistoryModule& operator=(const PoolHistoryModule&) = delete;
 
-    ModuleId moduleId() const override { return ModuleId::PoolHistory; }
+    static constexpr ModuleId contractId() { return ModuleId::PoolHistory; }
+    ModuleId moduleId() const override { return contractId(); }
     const char* taskName() const override { return "poolhistory"; }
-    uint8_t dependencyCount() const override { return 6U; }
-    ModuleId dependency(uint8_t index) const override {
+    static constexpr uint8_t contractDependencyCount(bool = false) { return 6U; }
+    uint8_t dependencyCount() const override { return contractDependencyCount(); }
+    ModuleId dependency(uint8_t index) const override { return contractDependency(index); }
+    static constexpr ModuleId contractDependency(uint8_t index, bool = false) {
         if (index == 0U) return ModuleId::LogHub;
         if (index == 1U) return ModuleId::ConfigStore;
         if (index == 2U) return ModuleId::Time;
