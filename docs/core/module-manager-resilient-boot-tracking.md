@@ -255,3 +255,9 @@ Linux, injection FLOW_TEST_MODULE_GRAPH_MISSING_HA=1 : FAILED attendu en 284.87 
 - 1294da28 : static_assert sur la capacité maximale ModuleManager pour la liste Waveshare (borne conservatrice incluant HA).
 - 784299b4 : quatre cas supplémentaires dans le test compilateur hôte : autodépendance, dépendance ID zéro, ID hors limite, dépendance facultative absente.
 - Aucun changement runtime. Tests et compilation firmware non exécutés dans cette session ; restent à valider avant fusion. Prochaine étape : exécuter les tests et builds multiplateformes.
+
+### Validation utilisateur Linux et Windows — fda30928
+
+- Linux : test_module_graph_negative.py -v OK, 10 sous-cas, 0,178 s. Compilation ESP32-S3 SUCCESS 235,66 s ; RAM 127988/327680, flash 3191466/6488064. Firmware 2026.12.12, SPIFFS, package OTA et manifestes générés avec succès.
+- Windows : test hôte ignoré faute de compilateur C++ hôte (comportement attendu, aucune installation supplémentaire requise). Compilation PlatformIO encore attendue.
+- macOS non testé. Aucun binaire publié par cette mise à jour documentaire. Aucun test matériel supplémentaire demandé.
