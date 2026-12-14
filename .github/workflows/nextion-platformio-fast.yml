@@ -87,19 +87,7 @@ jobs:
               print("Modified binaries:", {k: {"before": before[k], "after": after[k]}
                                            for k in sorted(before.keys() & after.keys())
                                            if before[k] != after[k]})
-          # Missing published artifacts may be restored, but local builds must survive.
-          published = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
-                       for p in Path("ota/published/binary").glob("*.bin")}
-          remote = Path("ota/published/NextionRemoteDisplay/binary")
-          descriptor = remote / "manifest.json"
-          if descriptor.is_file():
-              metadata = json.loads(descriptor.read_text(encoding="utf-8"))["firmware"]
-              source = remote / metadata["file"]
-              published[source.name] = hashlib.sha256(source.read_bytes()).hexdigest()
-          assert all(after.get(k) == v for k, v in before.items()), "Existing ESP32 binary modified or removed"
-          unexpected = {k: after[k] for k in after.keys() - before.keys()
-                        if published.get(k) != after[k]}
-          assert not unexpected, f"Unexpected new ESP32 binaries: {unexpected}"
+          assert before == after, "manifest-only mode changed ESP32 binary inventory"
           print("PASS: native PlatformIO manifest-only target; ESP32/SPIFFS untouched.")
           PY
       - name: Verify manifest-only mode did not rewrite HMI or nxwright sources
