@@ -249,3 +249,9 @@ Linux, injection FLOW_TEST_MODULE_GRAPH_MISSING_HA=1 : FAILED attendu en 284.87 
 - Conserver intégralement import/export ConfigStore.
 - Restant : vérifier la couverture des contrôles statiques existants, finaliser les tests négatifs et la validation de compilation multiplateforme, vérifier les builds normaux, puis soumettre la branche à validation avant fusion dev. Réutiliser les résultats déjà acquis ; aucun nouveau test matériel systématique.
 - Aucun changement fonctionnel ni compilation dans cette étape de cadrage.
+
+### Complément compile-time
+
+- 1294da28 : static_assert sur la capacité maximale ModuleManager pour la liste Waveshare (borne conservatrice incluant HA).
+- 784299b4 : quatre cas supplémentaires dans le test compilateur hôte : autodépendance, dépendance ID zéro, ID hors limite, dépendance facultative absente.
+- Aucun changement runtime. Tests et compilation firmware non exécutés dans cette session ; restent à valider avant fusion. Prochaine étape : exécuter les tests et builds multiplateformes.
