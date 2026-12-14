@@ -135,3 +135,7 @@ Attention : le log montre que l'export SPIFFS et une mise à jour du manifeste p
 2026-12-14 : validation du principe de prévention à la construction et de la source de vérité C++ unique, sans YAML manuel ; ajout de l'étape 0. Aucun code implémenté.
 Prochaine action : sur demande explicite de reprise, vérifier les derniers commits dev, créer la branche dédiée et effectuer l'audit initial ciblé. Présenter la cartographie et la classification pour validation avant implémentation.
 Aucun travail automatique ou workflow lancé par ce document.
+
+## Validation du graphe réel — 2026-12-14
+
+Compilation utilisateur Linux SUCCESS après migration des 31 contrats et mutualisation de la liste de registration (a7a17d5a). Les assertions HA activé/désactivé passent pour les options de compilation courantes. RAM 127980 (+0), Flash 3191210 (+8), DIRAM 198906 (+0), IRAM 16384 (+0), image 3280878 (+8). Origine des 8 octets non isolée; heap et PSRAM runtime non mesurés. Package OTA 2026.12.12 généré et vérifié localement, pas de publication demandée. Aucun test matériel. Restent les tests négatifs, variantes TFT/BootLogCapture, protection des exports SPIFFS/OTA et validation CI/multiplateforme. Étape 0 toujours en cours.
