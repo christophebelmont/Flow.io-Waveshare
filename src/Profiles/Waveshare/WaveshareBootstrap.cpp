@@ -171,6 +171,8 @@ constexpr ModuleGraph::Result validateProfile(bool haEnabled)
 #include "WaveshareModuleList.inc"
 #undef FLOW_MODULE
     ;
+    static_assert(count <= Limits::Core::Capacity::MaxModules,
+                  "Waveshare module list exceeds ModuleManager capacity");
     ModuleGraph::Edge edges[count][static_cast<size_t>(ModuleId::Count)] = {};
     size_t index = 0;
     ModuleGraph::Node nodes[] = {
