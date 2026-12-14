@@ -178,6 +178,11 @@ constexpr ModuleGraph::Result validateProfile(bool haEnabled)
 #include "WaveshareModuleList.inc"
 #undef FLOW_MODULE
     };
+#if defined(FLOW_TEST_MODULE_GRAPH_MISSING_HA) && FLOW_TEST_MODULE_GRAPH_MISSING_HA
+    // Test-only: reproduce the historical Modbus/HA registration mismatch.
+    for (auto& node : nodes)
+        if (node.id == static_cast<uint8_t>(ModuleId::Ha)) node.present = false;
+#endif
     return ModuleGraph::validate(nodes, static_cast<uint8_t>(ModuleId::Count));
 }
 
