@@ -44,6 +44,16 @@ Le C++ reste la source de vérité unique des modules : identifiants, dépendanc
 
 Le mécanisme technique exact sera choisi après audit. La compilation seule ne peut garantir toutes les configurations runtime. L'étape 0 commence par l'audit ciblé nécessaire à la conception du contrat ; sa mise en œuvre peut être coordonnée avec les étapes 1 et 3.
 
+## Portabilité et budget mémoire — contraintes validées
+
+- Support Linux, Windows, macOS Intel et Apple Silicon, ainsi que GitHub Actions.
+- Aucun compilateur hôte à installer manuellement, exécutable précompilé à versionner, chemin système codé en dur ou commande supplémentaire. Validation automatique via pio run ; éviter les téléchargements répétés.
+- Privilégier constexpr/static_assert avec la toolchain ESP32 fournie par PlatformIO. Un validateur natif séparé reste une option seulement si sa portabilité et ses prérequis sont maîtrisés. Le choix précédent d'un validateur hôte est donc une proposition, non une obligation.
+- Validation exclusivement à la compilation : objectif strict de zéro octet supplémentaire en RAM interne, PSRAM et Flash du firmware.
+- Résilience runtime : minimiser la RAM interne, éviter les allocations PSRAM permanentes supplémentaires, réutiliser les tableaux, TaskHealth et logs existants ; masques binaires dimensionnés selon la capacité réelle, constantes en Flash lorsque possible.
+- Aucun surcoût CPU ou ralentissement de démarrage significatif en fonctionnement normal. Mesurer avant/après chaque lot : taille firmware, RAM statique, heap interne libre et plus grand bloc, PSRAM, marges de pile et temps de démarrage, dans des conditions comparables. Les budgets runtime chiffrés restent à fixer après mesure de référence.
+- Ne pas sacrifier la sécurité pour respecter un objectif mémoire.
+
 ## Plan de travail
 
 | Étape | Travail | État |
