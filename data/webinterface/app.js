@@ -17427,6 +17427,11 @@
         flowCfgApplyBtn.hidden = perFieldApply;
       }
       const keys = Object.keys(data).sort();
+      const isLocalTft = String(moduleName || '').toLowerCase() === 'hmi/tft';
+      if (isLocalTft && keys.includes('enabled')) {
+        keys.splice(keys.indexOf('enabled'), 1);
+        keys.unshift('enabled');
+      }
       if (moduleName === 'poollogic/refill' && keys.includes('fill_min_on_s')) {
         keys.unshift(...keys.splice(keys.indexOf('fill_min_on_s'), 1));
       }
@@ -17689,6 +17694,32 @@
               doc: { counter_only: true }
             });
           }
+        }
+      }
+
+      if (isLocalTft) {
+        const master = visibilityEntries.find(entry => entry.key === 'enabled');
+        if (master && master.inputEl) {
+          const refreshTftControls = () => {
+            const enabled = master.inputEl.checked;
+            visibilityEntries.forEach(entry => {
+              if (entry === master) return;
+              entry.row.style.opacity = enabled ? '' : '0.5';
+              entry.row.querySelectorAll('input, select, button, textarea').forEach(control => {
+                if (!enabled) {
+                  if (!control.disabled) {
+                    control.dataset.tftDisabled = '1';
+                    control.disabled = true;
+                  }
+                } else if (control.dataset.tftDisabled === '1') {
+                  control.disabled = false;
+                  delete control.dataset.tftDisabled;
+                }
+              });
+            });
+          };
+          master.inputEl.addEventListener('change', refreshTftControls);
+          refreshTftControls();
         }
       }
 
