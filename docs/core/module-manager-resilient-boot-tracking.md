@@ -205,3 +205,10 @@ Linux, injection FLOW_TEST_MODULE_GRAPH_MISSING_HA=1 : FAILED attendu en 284.87 
 - Correctif Web `6b37a876` : branche ConfigStore réelle `tft/s3`, lecture booléenne mutualisée.
 - 8/8 tests confirmés par l'utilisateur : démarrage, consultation BootLogCapture, activation TFT en première position, grisement OFF, réactivation immédiate ON, persistance après reboot, trois pages TFT, Nextion externe.
 - Lot matériel validé. Les anomalies de restauration ConfigStore MQTT/HA restent ouvertes avant fusion dev.
+
+
+### Restauration ConfigStore — validation HA
+- Correctifs HA `b44a478`, `1688987`, `e372779` : enregistrement des six paramètres indépendamment de l'activation opérationnelle.
+- Restauration des valeurs HA confirmée sur matériel par l'utilisateur.
+- Import Web `e0e0fb49` : affichage des secrets omis et du nombre de modules ignorés ; validation spécifique du message et de la préservation des secrets encore à confirmer.
+- Audit des autres modules conditionnels et détection serveur des paramètres ignorés restent ouverts.
