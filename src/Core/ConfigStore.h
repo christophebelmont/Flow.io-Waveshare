@@ -132,8 +132,7 @@ public:
     }
 
     /** @brief Apply JSON patch to registered config variables. */
-    using PatchNotice = void (*)(void*, const char*, const char*, const char*);
-    bool applyJson(const char* json, PatchNotice notice = nullptr, void* context = nullptr);
+    bool applyJson(const char* json);
 
     /** @brief Log NVS write summary when the configured period elapsed. */
     void logNvsWriteSummaryIfDue(uint32_t nowMs, uint32_t periodMs = 60000U);
