@@ -171,3 +171,10 @@ Linux `pio run -e Flowio-waveshare-esp32-s3 -t buildfs` SUCCESS 27.36 s. Action 
 ### Protection OTA sur échec réel — 2026-12-14
 
 Linux, injection FLOW_TEST_MODULE_GRAPH_MISSING_HA=1 : FAILED attendu en 284.87 s, ProfileGraphCheck<true, ModuleGraph::Error::MissingRequired, 27, 20>. Comparaison des inventaires SHA-256 de tous les fichiers sous binary/ et NextionRemoteDisplay/binary/ avant/après : diff vide. Protection du contenu OTA validée pour ce scénario. Ne prouve pas l'absence de réécritures identiques. Builds normal, incrémental et buildfs indépendant validés. Restent variantes TFT/BootLogCapture, CI multiplateforme, retrait injection temporaire et validation finale.
+
+
+### 2026-12-14 — TFT local et BootLogCapture
+- Décision : BootLogCapture permanent, sans option ConfigStore ; suppression finale des flags après validation matérielle.
+- TFT : configuration et MQTT conservés, caches de rendu PSRAM alloués à la demande et libérés à la désactivation ; attente inactive 500 ms ; signal de rendu atomique. Pile conservée.
+- Compilation utilisateur SUCCESS 347,55 s après 5f49c8aa : RAM 127988 (+8), Flash 3191422 (+212), DIRAM 198914 (+8), IRAM 16384 (inchangée), image 3281090 (+212). Package OTA apparié et manifests validés.
+- Restent : essais matériels TFT ON/OFF/ON, démarrage TFT OFF, capture boot, mesure PSRAM, nettoyage des flags, validation finale. Pas de fusion dev.
