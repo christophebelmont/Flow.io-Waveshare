@@ -299,20 +299,6 @@ inline constexpr IoPointSpec kWaveshareESP32S3IoPoints[] = {
     {"pir", IoCapability::DigitalIn, BoardSignal::DigitalIn7, 11, false, 0},
     {"water_temperature_ds18b20", IoCapability::OneWireTemp, BoardSignal::TempProbe1, 20, false, 0},
     {"air_temperature_ds18b20", IoCapability::OneWireTemp, BoardSignal::TempProbe2, 19, false, 0},
-#if !defined(FLOW_ENABLE_TFT_S3) || (FLOW_ENABLE_TFT_S3 == 0)
-    {"gpio1_input", IoCapability::DigitalIn, BoardSignal::None, 1, false, 0},
-    {"gpio1_output", IoCapability::DigitalOut, BoardSignal::None, 1, false, 0},
-    {"gpio2_input", IoCapability::DigitalIn, BoardSignal::None, 2, false, 0},
-    {"gpio2_output", IoCapability::DigitalOut, BoardSignal::None, 2, false, 0},
-    {"gpio21_input", IoCapability::DigitalIn, BoardSignal::None, 21, false, 0},
-    {"gpio21_output", IoCapability::DigitalOut, BoardSignal::None, 21, false, 0},
-    {"gpio45_input", IoCapability::DigitalIn, BoardSignal::None, 45, false, 0},
-    {"gpio45_output", IoCapability::DigitalOut, BoardSignal::None, 45, false, 0},
-    {"gpio47_input", IoCapability::DigitalIn, BoardSignal::None, 47, false, 0},
-    {"gpio47_output", IoCapability::DigitalOut, BoardSignal::None, 47, false, 0},
-    {"gpio48_input", IoCapability::DigitalIn, BoardSignal::None, 48, false, 0},
-    {"gpio48_output", IoCapability::DigitalOut, BoardSignal::None, 48, false, 0},
-#endif
 };
 
 /*
@@ -359,7 +345,6 @@ inline constexpr St7789DisplaySpec kWaveshareESP32S3Display{
     1,         // rotation.
     0,         // colStart.
     0,         // rowStart.
-#if defined(FLOW_ENABLE_TFT_S3) && (FLOW_ENABLE_TFT_S3 != 0)
     21,        // backlightPin: TFT_BL.
     45,        // csPin: SPI_CS.
     1,         // dcPin: TFT_DC.
@@ -367,15 +352,6 @@ inline constexpr St7789DisplaySpec kWaveshareESP32S3Display{
     -1,        // misoPin: not wired for this TFT.
     2,         // mosiPin: SPI_MOSI.
     48,        // sclkPin: SPI_SCLK.
-#else
-    -1,        // backlightPin: TFT disabled in this environment.
-    -1,        // csPin: TFT disabled in this environment.
-    -1,        // dcPin: TFT disabled in this environment.
-    -1,        // rstPin: TFT disabled in this environment.
-    -1,        // misoPin: not wired for this TFT.
-    -1,        // mosiPin: TFT disabled in this environment.
-    -1,        // sclkPin: TFT disabled in this environment.
-#endif
     false,     // swapColorBytes.
     true,      // invertColors.
     40000000U, // spiHz.
