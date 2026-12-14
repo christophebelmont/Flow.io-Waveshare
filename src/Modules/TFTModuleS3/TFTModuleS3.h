@@ -7,6 +7,7 @@
 
 #include <Adafruit_ST7789.h>
 #include <SPI.h>
+#include <atomic>
 
 #include "Board/BoardTypes.h"
 #include "Core/EventBus/EventBus.h"
@@ -274,7 +275,7 @@ private:
     bool cfgMqttPubConfigured_ = false;
     bool displayReady_ = false;
     bool layoutDrawn_ = false;
-    bool redrawRequested_ = true;
+    std::atomic<bool> redrawRequested_{true};
     bool splashHeld_ = false;
     bool updateScreenActive_ = false;
     bool updateLastWasZip_ = false; // preserve ZIP steps through cleared reboot stage
