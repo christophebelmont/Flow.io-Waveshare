@@ -8784,7 +8784,21 @@ void WebInterfaceModule::startServer_()
             return;
         }
         const char* patchStr = patchParam->value().c_str();
-        if (!cfgStore_->applyJson(patchStr)) {
+        auto* response = request->beginResponseStream("application/json");
+        if (!response) { sendTinyBusyJson_(request, "flowcfg_apply_memory"); return; }
+        struct NoticeContext { AsyncResponseStream* stream; bool first; } notices{response, true};
+        response->print("{\"ignored\":[");
+        const bool applied = cfgStore_->applyJson(patchStr, [](void* opaque, const char* module, const char* key, const char* reason) {
+            auto& n = *static_cast<NoticeContext*>(opaque);
+            if (!n.first) n.stream->print(',');
+            n.first = false;
+            n.stream->print("{\"module\":"); printJsonEscaped_(*n.stream, module ? module : "");
+            n.stream->print(",\"key\":"); printJsonEscaped_(*n.stream, key ? key : "");
+            n.stream->print(",\"reason\":"); printJsonEscaped_(*n.stream, reason);
+            n.stream->print('}');
+        }, &notices);
+        if (!applied) {
+            delete response;
             request->send(500, "application/json",
                           "{\"ok\":false,\"err\":{\"code\":\"Failed\",\"where\":\"flowcfg.apply.exec\"}}");
             return;
@@ -8792,7 +8806,8 @@ void WebInterfaceModule::startServer_()
         Actor actor{};
         resolveRequestActor_(request, actor);
         emitConfigPatchActivity_("Config flow.io", patchStr, actor);
-        request->send(200, "application/json", "{\"ok\":true}");
+        response->print("] ,\"ok\":true}");
+        request->send(response);
         return;
     });
 
