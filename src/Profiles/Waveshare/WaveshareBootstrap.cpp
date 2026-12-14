@@ -241,7 +241,8 @@ void configurePoolDevices(AppContext& ctx, ModuleInstances& modules)
         def.slot = i;
         def.control.outputs[0] = ioIdFromSlot(digitalOutputSlot(i));
         def.type = POOL_DEVICE_RELAY_STD;
-        def.enabled = true;
+        // Only the eight primary outputs are enabled by default.
+        def.enabled = i < 8U;
 
         if (const PoolDevicePreset* preset = findPoolPresetById(*ctx.domain, i)) {
             const IoSlotId ioSlot = findIoSlotForDomainSlot(*ctx.domain, preset->commandSlot);
