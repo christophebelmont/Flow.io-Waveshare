@@ -163,3 +163,7 @@ Compilation utilisateur Linux SUCCESS 409.15 s. Action `_export_program_bin` sur
 ### Validation incrémentale — 2026-12-14
 
 Sans git pull, build Linux SUCCESS 119.22 s contre 409.15 s (-70.9 %). FirmwareVersion.cpp recompilé, édition des liens et firmware.bin régénérés, action buildprog exécutée, package OTA complet vérifié, manifest.json actualisé. Mémoire identique. Le cas entièrement en cache reste non démontré. Restent buildfs indépendant et échec volontaire avec contrôle des empreintes OTA avant/après.
+
+### Validation SPIFFS indépendant — 2026-12-14
+
+Linux `pio run -e Flowio-waveshare-esp32-s3 -t buildfs` SUCCESS 27.36 s. Action `_export_spiffs_bin` exécutée, package et manifestes de release générés, manifest.json inchangé, aucune compilation firmware observée. Le mainteneur confirme que la recompilation systématique de FirmwareVersion.cpp et l'actualisation du manifeste lors du build firmware sont volontaires et doivent être conservées. Build incrémental validé selon ce contrat. Restent échec volontaire avec empreintes avant/après, variantes et CI multiplateforme.
