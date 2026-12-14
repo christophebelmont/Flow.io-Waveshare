@@ -208,6 +208,7 @@ void registerModules(AppContext& ctx, ModuleInstances& modules)
 {
     const bool haEnabled = mqttEnabledInPreferences(ctx.preferences);
     modules.modbusTcpServerModule.setHaDependencyEnabled(haEnabled);
+    if (!haEnabled) modules.haModule.registerConfig(ctx.registry);
     modules.systemMonitorModule.setModuleManager(&ctx.moduleManager);
 #define FLOW_MODULE(member, present) \
     if (present) { ctx.moduleManager.add(&modules.member); } \
