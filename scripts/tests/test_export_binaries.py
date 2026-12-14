@@ -11,6 +11,9 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class _DummyEnv:
+    def __init__(self):
+        self.actions = []
+
     def get(self, name, default=None):
         if name == "CPPDEFINES":
             return [("TFT_FIRMW", '"7.0.0"')]
@@ -22,7 +25,7 @@ class _DummyEnv:
         return value
 
     def AddPostAction(self, *args, **kwargs):
-        pass
+        self.actions.append(args)
 
     def Depends(self, *args, **kwargs):
         pass
@@ -43,10 +46,19 @@ class _DummyEnv:
 
 
 SCRIPT = Path(__file__).resolve().parents[1] / "export_binaries.py"
+TEST_ENV = _DummyEnv()
 MODULE = runpy.run_path(
     str(SCRIPT),
-    init_globals={"Import": lambda name: None, "env": _DummyEnv()},
+    init_globals={"Import": lambda name: None, "env": TEST_ENV},
 )
+
+
+class ExportRegistrationTests(unittest.TestCase):
+    def test_default_export_is_deferred_to_buildprog(self):
+        self.assertEqual(
+            [("buildprog", "_export_program_bin")],
+            [(target, action.__name__) for target, action in TEST_ENV.actions],
+        )
 
 
 class NextionArtifactFilenameTests(unittest.TestCase):
