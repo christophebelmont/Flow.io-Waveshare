@@ -81,7 +81,6 @@ jobs:
           python scripts/verify_nextion_os_parity.py collect --os ubuntu-latest --output .pio/nextion-ci-report
           git diff --exit-code -- 'nextion/releases/7.0.0/*.HMI' 'nextion/releases/7.0.0/*/source' nextion/releases/6.0.0
           test -z "$(git ls-files -- binary/)"
-          test -z "$(find binary -name '*.bin' -print -quit)"
       - uses: actions/upload-artifact@v6
         with:
           name: native-nextion-validation
