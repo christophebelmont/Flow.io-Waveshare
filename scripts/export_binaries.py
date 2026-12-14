@@ -686,7 +686,7 @@ def _export_spiffs_bin(source, target, env):
         return
 
 
-env.AddPostAction("$BUILD_DIR/${PROGNAME}.bin", _export_program_bin)
+
 
 # The platform normally creates the filesystem target only for `buildfs` or
 # `uploadfs`. Register the same builder here so a clean firmware build always
@@ -713,5 +713,7 @@ if set(COMMAND_LINE_TARGETS) & {"buildfs", "uploadfs"} and not (
 ):
     env.AddPostAction("$BUILD_DIR/spiffs.bin", _export_spiffs_bin)
 
-# Do not publish at SCons construction time: the graph has not compiled yet.
-# Cached-build reconciliation is handled separately after successful targets.
+# A successful buildprog alias runs even when the binary is cached. Its
+# prerequisites must succeed before the export action is invoked.
+if env.subst("$PIOENV") == _WAVESHARE_ENV:
+    env.AddPostAction("buildprog", _export_program_bin)
