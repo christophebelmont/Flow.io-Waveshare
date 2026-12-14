@@ -2582,6 +2582,7 @@
     const flowCfgBackupVersion = 2;
     const flowCfgBackupRedactedToken = '__REDACTED__';
     const flowCfgBackupPatchTargetBytes = 1300;
+    const flowCfgBackupSinglePatchMaxBytes = 32768; // WebConfigPatchMaxBytes
     let flowCfgBackupBusy = false;
     const flowStatusDomainTtlMs = 20000;
     const calibrationSensorDefs = Object.freeze({
@@ -18727,15 +18728,18 @@
           return;
         }
 
-        if (Object.keys(current).length === 0) {
-          throw new Error('Champ trop volumineux pour import: ' + moduleName + '.' + key);
+        if (Object.keys(current).length > 0) {
+          chunks.push({ [moduleName]: current });
         }
-
-        chunks.push({ [moduleName]: current });
         current = { [key]: modulePatch[key] };
         const singlePatch = { [moduleName]: current };
-        if (utf8ByteLength(JSON.stringify(singlePatch)) > maxBytes) {
+        const singleBytes = utf8ByteLength(JSON.stringify(singlePatch));
+        if (singleBytes > flowCfgBackupSinglePatchMaxBytes) {
           throw new Error('Champ trop volumineux pour import: ' + moduleName + '.' + key);
+        }
+        if (singleBytes > maxBytes) {
+          chunks.push(singlePatch);
+          current = {};
         }
       });
 

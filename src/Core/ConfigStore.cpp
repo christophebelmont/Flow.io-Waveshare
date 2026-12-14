@@ -593,8 +593,12 @@ bool ConfigStore::applyJson(const char* json)
     MutationGuard mutation(mutationMutex_);
     if (!json || json[0] == '\0') return false;
 
-    static constexpr size_t APPLY_JSON_DOC_CAPACITY = Limits::JsonConfigApplyBuf;
-    SpiRamJsonDocument doc(APPLY_JSON_DOC_CAPACITY);
+    const size_t jsonBytes = strlen(json);
+    if (jsonBytes > Limits::WebConfigPatchMaxBytes) return false;
+    const size_t requestedCapacity = jsonBytes * 2U + 1024U;
+    const size_t capacity = requestedCapacity > Limits::WebConfigApplyDocMaxBytes
+        ? Limits::WebConfigApplyDocMaxBytes : requestedCapacity;
+    SpiRamJsonDocument doc(capacity);
     doc.clear();
     const DeserializationError err = deserializeJson(doc, json);
     const size_t docUsedBytes = doc.memoryUsage();

@@ -8783,20 +8783,21 @@ void WebInterfaceModule::startServer_()
             return;
         }
 
-        WebHeapCharBuffer patchStr(Limits::Mqtt::Buffers::StateCfg);
-        if (!patchStr) {
-            sendTinyBusyJson_(request, "web_scratch_alloc");
+        const AsyncWebParameter* patchParam = request->getParam("patch", true);
+        if (!patchParam || patchParam->value().length() > Limits::WebConfigPatchMaxBytes) {
+            request->send(413, "application/json",
+                          "{\"ok\":false,\"err\":{\"code\":\"PayloadTooLarge\",\"where\":\"flowcfg.apply.patch\"}}");
             return;
         }
-        copyRequestParamValue_(request, "patch", true, patchStr.data, patchStr.capacity, "");
-        if (!cfgStore_->applyJson(patchStr.data)) {
+        const char* patchStr = patchParam->value().c_str();
+        if (!cfgStore_->applyJson(patchStr)) {
             request->send(500, "application/json",
                           "{\"ok\":false,\"err\":{\"code\":\"Failed\",\"where\":\"flowcfg.apply.exec\"}}");
             return;
         }
         Actor actor{};
         resolveRequestActor_(request, actor);
-        emitConfigPatchActivity_("Config flow.io", patchStr.data, actor);
+        emitConfigPatchActivity_("Config flow.io", patchStr, actor);
         request->send(200, "application/json", "{\"ok\":true}");
         return;
     });
