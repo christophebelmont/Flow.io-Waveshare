@@ -178,3 +178,9 @@ Linux, injection FLOW_TEST_MODULE_GRAPH_MISSING_HA=1 : FAILED attendu en 284.87 
 - TFT : configuration et MQTT conservés, caches de rendu PSRAM alloués à la demande et libérés à la désactivation ; attente inactive 500 ms ; signal de rendu atomique. Pile conservée.
 - Compilation utilisateur SUCCESS 347,55 s après 5f49c8aa : RAM 127988 (+8), Flash 3191422 (+212), DIRAM 198914 (+8), IRAM 16384 (inchangée), image 3281090 (+212). Package OTA apparié et manifests validés.
 - Restent : essais matériels TFT ON/OFF/ON, démarrage TFT OFF, capture boot, mesure PSRAM, nettoyage des flags, validation finale. Pas de fusion dev.
+
+
+### Validation matérielle utilisateur — TFT et BootLogCapture
+- 8/8 OK : démarrage TFT actif, consultation BootLogCapture, désactivation ConfigStore, réactivation sans reboot, trois pages TFT, reboot TFT OFF, réactivation après reboot, Nextion externe.
+- PSRAM dynamique : gain non mesuré.
+- Prochain lot : suppression définitive des flags FLOW_ENABLE_BOOT_LOG_CAPTURE et FLOW_ENABLE_TFT_S3, puis compilation et validation ; interface hmi/tft : TFT local actif en première position, autres paramètres grisés et non modifiables si OFF, valeurs conservées, réactivation immédiate des champs avant application.
