@@ -5,7 +5,6 @@
 
 #include "BootLogCaptureModule.h"
 
-#if FLOW_ENABLE_BOOT_LOG_CAPTURE
 
 #include "Core/LogModuleIds.h"
 #define LOG_MODULE_ID ((LogModuleId)LogModuleIdValue::BootLogCaptureModule)
@@ -214,4 +213,3 @@ uint16_t BootLogCaptureModule::readPage_(uint16_t offset,
     return sent;
 }
 
-#endif
