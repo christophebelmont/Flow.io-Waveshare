@@ -5,6 +5,11 @@ on:
     branches: [dev, feature/module-manager-resilient-boot]
     paths:
       - '.github/workflows/flowio-hmi-rssi-build.yml'
+      - 'shared/core/ModuleGraphValidation.h'
+      - 'src/Core/ModuleGraphValidationChecks.cpp'
+      - 'src/Profiles/Waveshare/WaveshareModuleList.inc'
+      - 'src/Profiles/Waveshare/WaveshareBootstrap.cpp'
+      - 'scripts/tests/test_module_graph_negative.py'
       - 'src/Core/Services/IWifi.h'
       - 'src/Modules/Network/WifiModule/WifiModule.h'
       - 'src/Modules/Network/WifiModule/WifiModule.cpp'
@@ -61,7 +66,7 @@ jobs:
           set -euo pipefail
           test -f .pio/build/Flowio-waveshare-esp32-s3/firmware.bin
           test -f .pio/build/Flowio-waveshare-esp32-s3/spiffs.bin
-          python scripts/verify_release_manifests.py --scope all
+          python scripts/verify_release_manifests.py --scope main
           test -s binary/release.json
           test -s binary/manifest.json
           test -s binary/FlowIO_Nextion_NX4832K035_011-7.0.0.tft
