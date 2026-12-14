@@ -15,6 +15,15 @@ def section(first, last):
 
 
 class DashboardPerformanceTests(unittest.TestCase):
+    def test_equipment_management_requests_enabled_devices_only(self):
+        import json
+        runtime = json.loads((ROOT / "src/Modules/PoolDeviceModule/text/runtimeui.json").read_text(encoding="utf-8"))
+        self.assertIn("/api/runtime/pooldevice_options?enabled_only=1", json.dumps(runtime))
+        server = (ROOT / "src/Modules/Network/WebInterfaceModule/WebInterfaceServer.cpp").read_text(encoding="utf-8")
+        self.assertIn('request->hasParam("enabled_only") && !request->hasParam("config")', server)
+        self.assertIn("if (meta.used && (!enabledOnly || meta.enabled))", server)
+        self.assertIn("/api/runtime/pooldevice_options?config=1", SOURCE)
+
     def test_domain_specific_redraw_preserves_sse_and_commands(self):
         domain = section("function renderPoolMeasuresGrid(changedDomain)",
                          "// The header and ConfigStore select share")

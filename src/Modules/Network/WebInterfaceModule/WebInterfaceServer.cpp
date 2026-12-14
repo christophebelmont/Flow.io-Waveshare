@@ -8285,7 +8285,8 @@ void WebInterfaceModule::startServer_()
             return;
         }
 
-        // Read every registered slot independently of dashboard visibility or enable state.
+        // Dashboard management requests enabled devices only; configuration callers retain all slots.
+        const bool enabledOnly = request->hasParam("enabled_only") && !request->hasParam("config");
         auto deviceStorage = makeSpiRamObject<std::array<PoolDeviceSvcMeta, POOL_DEVICE_MAX>>();
         if (!deviceStorage) {
             sendTinyBusyJson_(request, "pooldevice_memory");
@@ -8302,7 +8303,7 @@ void WebInterfaceModule::startServer_()
                               "{\"ok\":false,\"err\":{\"code\":\"NotReady\",\"where\":\"runtime.pooldevice_options.meta\"}}");
                 return;
             }
-            if (meta.used) devices[count++] = meta;
+            if (meta.used && (!enabledOnly || meta.enabled)) devices[count++] = meta;
         }
 
         // The configuration editor needs bindings and capabilities, not
