@@ -1276,9 +1276,7 @@ void HAModule::onMessageDropped_(uint16_t messageId)
 
 void HAModule::markBootLogCaptureCompleteAfterDiscovery_()
 {
-#if FLOW_ENABLE_BOOT_LOG_CAPTURE
     markBootLogCaptureComplete();
-#endif
 }
 
 void HAModule::requestAutoconfigRefresh()
