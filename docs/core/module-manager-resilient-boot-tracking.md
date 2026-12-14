@@ -49,7 +49,7 @@ Le mécanisme technique exact sera choisi après audit. La compilation seule ne 
 | Étape | Travail | État |
 |---|---|---|
 | 0 | Contrat C++ unique et validation statique/précompilation bloquante | À faire |
-| 1 | Audit ModuleManager : graphe, initialisation, démarrage, tâches, points de blocage | À faire |
+| 1 | Audit ModuleManager : graphe, initialisation, démarrage, tâches, points de blocage | En cours — audit ciblé réalisé |
 | 2 | Classification des modules et validation utilisateur | À faire |
 | 3 | Contrat des dépendances obligatoires/optionnelles, détection des absences et cycles | À faire |
 | 4 | Isolation des modules défaillants et propagation aux dépendants obligatoires | À faire |
@@ -83,6 +83,25 @@ Tests à concevoir et exécuter pour le chantier :
 - [ ] Modes normal/dégradé/secours, diagnostic et réparation OTA si disponible
 - [ ] Régression des sept tests baseline, mesure RAM/PSRAM et performances
 - [ ] Validation matérielle et accord utilisateur avant fusion dev
+
+## Audit initial ciblé — 2026-12-14
+
+Sources inspectées sur dev : src/Core/Module.h, ModuleManager.h/.cpp, src/Profiles/Waveshare/WaveshareProfile.h et WaveshareBootstrap.cpp, ModbusTcpServerModule.h, platformio.ini.
+
+Constats :
+- Module.h : moduleId(), dependencyCount(), dependency() sont virtuels ; les contrats actuels ne sont pas directement évaluables statiquement. Le header dépend aussi de FreeRTOS et ESP-IDF.
+- ModuleManager.cpp:55–81 : add() détecte les doublons, identifiants invalides et dépassements de capacité, mais les appels registerModules() du Bootstrap ignorent les retours.
+- ModuleManager.cpp:88–155 : tri topologique existant, dépendance absente ou cycle bloquant ; ligne 107, identifiant de dépendance invalide ignoré.
+- ModuleManager.cpp:158–209 : initAll() globalement bloquant sur graphe, déclaration de tâches ou échec de démarrage ; callbacks init/onConfigPrepared/onConfigLoaded/onStart de type void.
+- ModuleManager.cpp:234–259 : canStart() et dépendances peuvent différer le démarrage ; échec de création de tâche remonte false. Examiner les démarrages partiels et délais lors de l'audit complet.
+- ModuleManager.cpp:273–313 : contrôles de tâches existants (nom, entry, pile, marge, capacité, ID unique), tâches désactivées HA également déclarées.
+- WaveshareBootstrap.cpp:70–73,156–202 : MQTT NVS false par défaut, HA conditionnel, Modbus TCP enregistré indépendamment ; conditions de compilation FLOW_ENABLE_BOOT_LOG_CAPTURE et FLOW_ENABLE_TFT_S3. MQTT module lui-même toujours enregistré dans cette fonction.
+- WaveshareProfile.h:48–85 : instances regroupées ; point d'intégration possible.
+- platformio.ini:49–54 : scripts pre: existants pour le firmware ; environnements Nextion et RemoteDisplay distincts.
+
+Proposition à valider : contrat C++ léger indépendant des headers matériels, identifiants et dépendances statiques au plus près des modules, conditions de présence centralisées dans le mécanisme de registration réellement utilisé ; validateur hôte et firmware partagent le graphe/algorithme, sans extraction fragile par regex ni catalogue manuel. Tester les deux états MQTT/HA et les variantes des flags TFT/boot log supportées (jusqu'à huit combinaisons booléennes avant filtrage des variantes non supportées). Vérifier que les modules optionnels présents sont ordonnés avant leurs consommateurs ; distinguer présence, disponibilité et criticité. Intégrer le contrôle au build firmware et aux chemins de publication OTA, sans l'imposer aux builds Nextion seuls.
+
+Limites : audit ciblé des points d'entrée, pas de cartographie exhaustive des dépendances de chaque module, pas de vérification des workflows de publication (lecture de l'arbre Git non aboutie), pas de compilation ni test. Classification et contrat final non validés. Étape 1 entamée, aucune étape terminée. Prochaine action : cartographie des déclarations et des dépendances de services réelles, vérification des variantes et des chemins CI, puis validation du contrat et de la classification avant code.
 
 ## Journal et reprise
 
