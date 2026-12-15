@@ -1059,8 +1059,12 @@
         applyIconUsagePreference(false);
         applyMenuIconPreference(false);
         applyStatusIconPreference(!!data.unify_status_card_icons);
-        await applyMenuIconModeFromMeta(data);
-        await refreshWebUiLocale(false);
+        const visualPreferencesReady = Promise.resolve().then(() => applyMenuIconModeFromMeta(data)).then(() => refreshWebUiLocale(false));
+        if (options && options.deferVisualPreferences) {
+          visualPreferencesReady.catch(() => {});
+        } else {
+          await visualPreferencesReady;
+        }
         if (!disableWebIcons && hasWarmDeferredVisualAssets()) {
           activateMenuAssets(false);
         }
@@ -12696,11 +12700,13 @@
     async function onDashboardPageShown(forceRefresh) {
       refreshPoolMeasuresView();
       startPoolMeasuresTimer();
-      await Promise.allSettled([
-        refreshDashboardMeasureDomains(!!forceRefresh),
-        loadPoolConfig(!!forceRefresh || !poolConfigLoadedOnce),
-        loadPoolAiPreview(false, 0)
-      ]);
+      const visitToken = pageLoadToken;
+      const measureTask = refreshDashboardMeasureDomains(!!forceRefresh);
+      const configTask = loadPoolConfig(!!forceRefresh || !poolConfigLoadedOnce);
+      await Promise.allSettled([measureTask, configTask]);
+      if (visitToken === pageLoadToken && getActivePageId() === 'page-dashboard') {
+        await loadPoolAiPreview(false, 0);
+      }
     }
 
     // Only check automatically when opening the Updates page, and only if
@@ -18078,9 +18084,10 @@
       relabel('secondary_binding_port', tr('output.secondary', 'Port secondaire'));
       relabel('depends_on_mask', tr('output.mask', 'Masque de dépendance'));
       relabel('retain_on_warm_reboot', tr('output.retain','Restaurer le dernier état mémorisé'));
-      section(tr('output.command','Commande équipement'), ['driver']);
+      const command = section(tr('output.command','Commande équipement'), ['driver']);
       const physical = section(tr('output.physical','Configuration des sorties physiques'),
         ['binding_port','secondary_binding_port',id + '_active_high',id + '_momentary',id + '_pulse_ms']);
+      command.appendChild(physical);
       if (driver?.settings) {
         const details = configGroup('');
         const legend = details.querySelector('legend');
@@ -18101,7 +18108,7 @@
       if (mask && driver?.dependencyControls) {
         const rules = document.createElement('div');
         rules.className = 'output-rules';
-        row('depends_on_mask').after(rules);
+        row('depends_on_mask').appendChild(rules);
         const refresh = () => driver.dependencyControls(rules, Number(mask.value));
         mask.addEventListener('change', refresh);
         refresh();
@@ -19798,10 +19805,10 @@
       await authReady;
       const initialPageId = resolveInitialPageId();
       refreshAppHeader(initialPageId);
-      await loadWebMeta().catch(() => {});
+      await loadWebMeta({ deferVisualPreferences: initialPageId === 'page-dashboard' }).catch(() => {});
       refreshAppHeaderWifi(true).catch(() => {});
       refreshAppHeaderTime(true).catch(() => {});
-      showPage(initialPageId, { deferHeavyMs: 260 });
+      showPage(initialPageId, { deferHeavyMs: initialPageId === 'page-dashboard' ? 0 : 260 });
     };
     if (typeof window.requestAnimationFrame === 'function') {
       window.requestAnimationFrame(() => {

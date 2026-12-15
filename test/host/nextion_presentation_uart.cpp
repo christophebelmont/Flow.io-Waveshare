@@ -79,17 +79,22 @@ void check(const char* model, const char* version, bool dual, bool native) {
         if (pages == 1) assert(f.sent("vis bPrev,0") && f.sent("vis bNext,0"));
         view.canValidate=true; view.canBack=true;
     }
-    // EDIT must hide and disable pagination even with a multi-page snapshot.
-    view.pageCount = 3; view.pageIndex = 1;
+    // Editable leaves retain pagination, including values-only refreshes.
     view.mode = ConfigMenuMode::Edit;
-    for (bool refresh : {false, true}) {
-        testNowMs += 300; f.serial.transmitted.clear();
-        assert(refresh ? f.driver.refreshConfigMenuValues(view) : f.driver.renderConfigMenu(view));
-        assert(f.sent("nPage.val=2") && f.sent("nPages.val=3"));
-        assert(f.sent("vis bPrev,0") && f.sent("vis bNext,0"));
-        assert(f.sent("tsw bPrev,0") && f.sent("tsw bNext,0"));
-        assert(!f.sent("tFlowComms"));
-        assert(f.sent("click mDrawScroll,0") == native);
+    for (uint8_t pages : {1,3}) for (uint8_t page=0; page<pages; ++page) {
+        view.pageCount=pages; view.pageIndex=page;
+        for (bool refresh : {false, true}) {
+            testNowMs += 300; f.serial.transmitted.clear();
+            assert(refresh ? f.driver.refreshConfigMenuValues(view) : f.driver.renderConfigMenu(view));
+            assert(f.sent("nPage.val="+std::to_string(page+1)));
+            assert(f.sent("nPages.val="+std::to_string(pages)));
+            assert(f.sent(page ? "vis bPrev,1" : "vis bPrev,0"));
+            assert(f.sent(page+1<pages ? "vis bNext,1" : "vis bNext,0"));
+            assert(f.sent(page ? "tsw bPrev,1" : "tsw bPrev,0"));
+            assert(f.sent(page+1<pages ? "tsw bNext,1" : "tsw bNext,0"));
+            assert(!f.sent("tFlowComms"));
+            assert(f.sent("click mDrawScroll,0") == native);
+        }
     }
     view.mode = ConfigMenuMode::Browse;
     // Both numeric and text keyboards submit the same ROW_SET_TEXT opcode.

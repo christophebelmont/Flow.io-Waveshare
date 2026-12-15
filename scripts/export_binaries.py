@@ -345,6 +345,19 @@ def _mirror_live_manifest(manifest_path: Path):
         temporary.unlink(missing_ok=True)
 
 
+def _check_manifest_size(payload):
+    limits = (_project_dir() / "include" / "Core" / "SystemLimits.h")
+    # Isolated exporter fixtures may not contain the firmware source tree.
+    if not limits.is_file():
+        return
+    match = re.search(r"ManifestResponseJson\s*=\s*(\d+)U?\s*;", limits.read_text(encoding="utf-8"))
+    if not match:
+        raise RuntimeError("[export_binaries] cannot read OTA manifest capacity")
+    capacity = int(match.group(1))
+    if len(payload) > capacity:
+        raise RuntimeError(f"[export_binaries] OTA manifest too large: {len(payload)} > {capacity} bytes")
+
+
 def _update_manifest(*, destination=None, nextion_only=False, publish_full=False):
     """Regenerate the live HTTP OTA catalogue from actual local artifacts.
 
@@ -527,6 +540,7 @@ def _update_manifest(*, destination=None, nextion_only=False, publish_full=False
             and previous.get("artifacts") == artifacts
             and previous.get("generated_at") and previous.get("release")):
         if manifest_path.is_file():
+            _check_manifest_size(manifest_path.read_bytes())
             print("[export_binaries] manifest unchanged")
             if manifest_path == live_manifest:
                 _mirror_live_manifest(manifest_path)
@@ -542,9 +556,11 @@ def _update_manifest(*, destination=None, nextion_only=False, publish_full=False
             "artifacts": artifacts,
         }
 
+    payload = (json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+    _check_manifest_size(payload)
     temporary = manifest_path.with_name("manifest.json.tmp")
     try:
-        temporary.write_bytes((json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
+        temporary.write_bytes(payload)
         temporary.replace(manifest_path)
     finally:
         temporary.unlink(missing_ok=True)
@@ -590,14 +606,9 @@ def _export_nextion_release(*, manifest_destination=None, verify_manifest=True):
             raise RuntimeError(f"release Nextion 7.0.0 incomplete: {got}; expected: {expected}")
         release_sources(_project_dir(), version, verify_manifest=verify_manifest)
 
-    selected_files = tft_files
-    # Rehydrate historical OTA releases on a clean clone too. All canonical
-    # files remain versioned outside the generated binary/ directory.
-    sources = [(src, version) for src in selected_files]
-    for folder in sorted(release_dir.parent.iterdir()):
-        if folder != release_dir and folder.is_dir():
-            sources.extend((src, folder.name) for src in sorted(folder.glob("*.tft")))
-    for src, expected_version in sources:
+    # Export only the configured release; never restore historical TFTs.
+    for src in tft_files:
+        expected_version = version
         parsed = _parse_nextion_filename(src.name)
         if parsed["version"] != expected_version:
             raise RuntimeError(

@@ -2146,7 +2146,7 @@ select.runtime-setpoint-input { width: auto; max-width: 120px; text-align: left;
   border: 1px solid currentColor;
   border-radius: .65rem;
 }
-.output-group:not(.robot-schedule) { border-color: #A0A0A0; }
+.output-group { border-color: #A0A0A0; }
 .output-group legend { padding: 0 .4rem; font-weight: 600; }
 .output-rule{display:flex;align-items:center;flex-wrap:wrap;gap:0 12px;padding:3px 10px;border-bottom:1px solid var(--panel-frame-border);font-size:13px;}
 .output-rule strong{flex:1 1 155px;overflow-wrap:anywhere;min-width:0;}

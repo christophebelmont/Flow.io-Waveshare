@@ -384,9 +384,9 @@ constexpr uint32_t PoolLogicStartDelayMs = 10000;
 namespace FirmwareUpdate {
 namespace Buffers {
 /** @brief JSON document capacity used to validate downloaded firmware manifests. */
-constexpr size_t ManifestParseJson = 8192U;
+constexpr size_t ManifestParseJson = 65536U;
 /** @brief API response buffer for manifest checks (`/api/fwupdate/check`). */
-constexpr size_t ManifestResponseJson = 8192U;
+constexpr size_t ManifestResponseJson = 65536U;
 }  // namespace Buffers
 namespace Http {
 /** @brief HTTP connect timeout used for firmware and cfgdocs downloads. */
