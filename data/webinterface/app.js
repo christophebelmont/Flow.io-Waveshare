@@ -18108,7 +18108,7 @@
       if (mask && driver?.dependencyControls) {
         const rules = document.createElement('div');
         rules.className = 'output-rules';
-        row('depends_on_mask').after(rules);
+        row('depends_on_mask').appendChild(rules);
         const refresh = () => driver.dependencyControls(rules, Number(mask.value));
         mask.addEventListener('change', refresh);
         refresh();
