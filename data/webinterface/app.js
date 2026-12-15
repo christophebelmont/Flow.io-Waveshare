@@ -12701,11 +12701,9 @@
       refreshPoolMeasuresView();
       startPoolMeasuresTimer();
       const visitToken = pageLoadToken;
-      const started = performance.now();
       const measureTask = refreshDashboardMeasureDomains(!!forceRefresh);
       const configTask = loadPoolConfig(!!forceRefresh || !poolConfigLoadedOnce);
       await Promise.allSettled([measureTask, configTask]);
-      console.debug('[dashboard] initial data ms=', Math.round(performance.now() - started));
       if (visitToken === pageLoadToken && getActivePageId() === 'page-dashboard') {
         await loadPoolAiPreview(false, 0);
       }
