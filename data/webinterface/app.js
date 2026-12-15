@@ -1059,8 +1059,12 @@
         applyIconUsagePreference(false);
         applyMenuIconPreference(false);
         applyStatusIconPreference(!!data.unify_status_card_icons);
-        await applyMenuIconModeFromMeta(data);
-        await refreshWebUiLocale(false);
+        const visualPreferencesReady = Promise.resolve().then(() => applyMenuIconModeFromMeta(data)).then(() => refreshWebUiLocale(false));
+        if (options && options.deferVisualPreferences) {
+          visualPreferencesReady.catch(() => {});
+        } else {
+          await visualPreferencesReady;
+        }
         if (!disableWebIcons && hasWarmDeferredVisualAssets()) {
           activateMenuAssets(false);
         }
@@ -12696,11 +12700,15 @@
     async function onDashboardPageShown(forceRefresh) {
       refreshPoolMeasuresView();
       startPoolMeasuresTimer();
-      await Promise.allSettled([
-        refreshDashboardMeasureDomains(!!forceRefresh),
-        loadPoolConfig(!!forceRefresh || !poolConfigLoadedOnce),
-        loadPoolAiPreview(false, 0)
-      ]);
+      const visitToken = pageLoadToken;
+      const started = performance.now();
+      const measureTask = refreshDashboardMeasureDomains(!!forceRefresh);
+      const configTask = loadPoolConfig(!!forceRefresh || !poolConfigLoadedOnce);
+      await Promise.allSettled([measureTask, configTask]);
+      console.debug('[dashboard] initial data ms=', Math.round(performance.now() - started));
+      if (visitToken === pageLoadToken && getActivePageId() === 'page-dashboard') {
+        await loadPoolAiPreview(false, 0);
+      }
     }
 
     // Only check automatically when opening the Updates page, and only if
@@ -19798,10 +19806,10 @@
       await authReady;
       const initialPageId = resolveInitialPageId();
       refreshAppHeader(initialPageId);
-      await loadWebMeta().catch(() => {});
+      await loadWebMeta({ deferVisualPreferences: initialPageId === 'page-dashboard' }).catch(() => {});
       refreshAppHeaderWifi(true).catch(() => {});
       refreshAppHeaderTime(true).catch(() => {});
-      showPage(initialPageId, { deferHeavyMs: 260 });
+      showPage(initialPageId, { deferHeavyMs: initialPageId === 'page-dashboard' ? 0 : 260 });
     };
     if (typeof window.requestAnimationFrame === 'function') {
       window.requestAnimationFrame(() => {
