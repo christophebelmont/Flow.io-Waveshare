@@ -18084,9 +18084,10 @@
       relabel('secondary_binding_port', tr('output.secondary', 'Port secondaire'));
       relabel('depends_on_mask', tr('output.mask', 'Masque de dépendance'));
       relabel('retain_on_warm_reboot', tr('output.retain','Restaurer le dernier état mémorisé'));
-      section(tr('output.command','Commande équipement'), ['driver']);
+      const command = section(tr('output.command','Commande équipement'), ['driver']);
       const physical = section(tr('output.physical','Configuration des sorties physiques'),
         ['binding_port','secondary_binding_port',id + '_active_high',id + '_momentary',id + '_pulse_ms']);
+      command.appendChild(physical);
       if (driver?.settings) {
         const details = configGroup('');
         const legend = details.querySelector('legend');
