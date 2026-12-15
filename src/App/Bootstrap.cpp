@@ -6,9 +6,6 @@
 #include "Core/Services/ILogger.h"
 #include "Core/ReleaseStorage.h"
 
-#ifndef FLOW_ENABLE_BOOT_LOG_CAPTURE
-#define FLOW_ENABLE_BOOT_LOG_CAPTURE 0
-#endif
 #include "Profiles/Waveshare/WaveshareProfile.h"
 
 namespace {
@@ -16,14 +13,12 @@ namespace {
 AppContext gContext{};
 bool gStarted = false;
 bool gPendingApplicationConfirmed = false;
-#if FLOW_ENABLE_BOOT_LOG_CAPTURE
 bool gBootLogCaptureCompleteMarked = false;
 
 bool bootLogCaptureWaitsForHaDiscovery()
 {
     return gContext.services.has(ServiceId::Ha);
 }
-#endif
 
 const FirmwareProfile& resolveProfile()
 {
@@ -34,7 +29,6 @@ const FirmwareProfile& resolveProfile()
 
 namespace Bootstrap {
 
-#if FLOW_ENABLE_BOOT_LOG_CAPTURE
 void markBootLogCaptureCompleteIfReady()
 {
     if (gBootLogCaptureCompleteMarked) return;
@@ -44,7 +38,6 @@ void markBootLogCaptureCompleteIfReady()
     markBootLogCaptureComplete();
     gBootLogCaptureCompleteMarked = true;
 }
-#endif
 
 void run()
 {
@@ -67,9 +60,7 @@ void run()
         if (hmi->setBootComplete) hmi->setBootComplete(hmi->ctx);
     }
     gStarted = true;
-#if FLOW_ENABLE_BOOT_LOG_CAPTURE
     markBootLogCaptureCompleteIfReady();
-#endif
 }
 
 void loop()
@@ -85,9 +76,7 @@ void loop()
     if (!gPendingApplicationConfirmed && gContext.moduleManager.startupComplete()) {
         gPendingApplicationConfirmed = ReleaseStorage::confirmPendingApplication();
     }
-#if FLOW_ENABLE_BOOT_LOG_CAPTURE
     markBootLogCaptureCompleteIfReady();
-#endif
 
     if (gContext.profile && gContext.profile->loop) {
         gContext.profile->loop(gContext);

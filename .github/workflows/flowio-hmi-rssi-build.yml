@@ -2,9 +2,14 @@ name: Build ESP32 HMI RSSI (Flow.io Waveshare)
 on:
   workflow_dispatch:
   push:
-    branches: [dev]
+    branches: [dev, feature/module-manager-resilient-boot]
     paths:
       - '.github/workflows/flowio-hmi-rssi-build.yml'
+      - 'shared/core/ModuleGraphValidation.h'
+      - 'src/Core/ModuleGraphValidationChecks.cpp'
+      - 'src/Profiles/Waveshare/WaveshareModuleList.inc'
+      - 'src/Profiles/Waveshare/WaveshareBootstrap.cpp'
+      - 'scripts/tests/test_module_graph_negative.py'
       - 'src/Core/Services/IWifi.h'
       - 'src/Modules/Network/WifiModule/WifiModule.h'
       - 'src/Modules/Network/WifiModule/WifiModule.cpp'
@@ -36,6 +41,8 @@ jobs:
         uses: actions/setup-python@v6
         with:
           python-version: '3.11'
+      - name: Validate module graph compile-time checks
+        run: python scripts/tests/test_module_graph_negative.py -v
       - name: Validate RSSI protocol / compatibility
         run: python scripts/tests/test_nextion_wifi_rssi.py
       - name: Test Nextion 400 KiB and paired/ZIP 1 MiB PSRAM OTA admission
@@ -59,10 +66,7 @@ jobs:
           set -euo pipefail
           test -f .pio/build/Flowio-waveshare-esp32-s3/firmware.bin
           test -f .pio/build/Flowio-waveshare-esp32-s3/spiffs.bin
-          test -s binary/flowios3-2026.11.1.bin
-          test -s binary/flowios3-spiffs-2026.11.1.bin
-          test -s binary/flowio-2026.11.1.zip
-          test -s binary/flowio-release-2026.11.1.json
+          python scripts/verify_release_manifests.py --scope main
           test -s binary/release.json
           test -s binary/manifest.json
           test -s binary/FlowIO_Nextion_NX4832K035_011-7.0.0.tft
@@ -73,7 +77,7 @@ jobs:
       - name: Save firmware build for hardware testing
         uses: actions/upload-artifact@v6
         with:
-          name: FlowIO-Waveshare-HMI-RSSI-paired-OTA-2026.11.1
+          name: FlowIO-Waveshare-HMI-RSSI-paired-OTA
           path: |
             binary/
             .pio/build/Flowio-waveshare-esp32-s3/firmware.bin

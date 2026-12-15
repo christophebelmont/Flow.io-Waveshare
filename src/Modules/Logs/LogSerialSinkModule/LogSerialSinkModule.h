@@ -14,11 +14,14 @@
 class LogSerialSinkModule : public ModulePassive {
 public:
     /** @brief Module id. */
-    ModuleId moduleId() const override { return ModuleId::LogSinkSerial; }
+    static constexpr ModuleId contractId() { return ModuleId::LogSinkSerial; }
+    ModuleId moduleId() const override { return contractId(); }
 
     /** @brief Depends on log hub. */
-    uint8_t dependencyCount() const override { return 1; }
-    ModuleId dependency(uint8_t i) const override {
+    static constexpr uint8_t contractDependencyCount(bool = false) { return 1; }
+    uint8_t dependencyCount() const override { return contractDependencyCount(); }
+    ModuleId dependency(uint8_t i) const override { return contractDependency(i); }
+    static constexpr ModuleId contractDependency(uint8_t i, bool = false) {
         if (i == 0) return ModuleId::LogHub;
         return ModuleId::Unknown;
     }

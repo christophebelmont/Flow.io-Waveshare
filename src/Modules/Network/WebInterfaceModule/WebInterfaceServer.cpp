@@ -5282,11 +5282,9 @@ void WebInterfaceModule::sendBootLogHttpResponse_(AsyncWebServerRequest* request
     if (!request) return;
     noteHttpActivity_();
 
-#if FLOW_ENABLE_BOOT_LOG_CAPTURE
     if (!bootLogCapture_) {
         bootLogCapture_ = bootLogCaptureService();
     }
-#endif
     BootLogCaptureStats stats{};
     bool available = false;
     if (bootLogCapture_ && bootLogCapture_->getStats) {
@@ -5567,11 +5565,7 @@ void WebInterfaceModule::init(ConfigStore& cfg, ServiceRegistry& services)
     services_ = &services;
     logHub_ = services.get<LogHubService>(ServiceId::LogHub);
     logSinkReg_ = services.get<LogSinkRegistryService>(ServiceId::LogSinks);
-#if FLOW_ENABLE_BOOT_LOG_CAPTURE
     bootLogCapture_ = bootLogCaptureService();
-#else
-    bootLogCapture_ = nullptr;
-#endif
     activityLog_ = services.get<ActivityLogService>(ServiceId::ActivityLog);
     wifiSvc_ = services.get<WifiService>(ServiceId::Wifi);
     cmdSvc_ = services.get<CommandService>(ServiceId::Command);
@@ -8291,7 +8285,8 @@ void WebInterfaceModule::startServer_()
             return;
         }
 
-        // Read every registered slot independently of dashboard visibility or enable state.
+        // Dashboard management requests enabled devices only; configuration callers retain all slots.
+        const bool enabledOnly = request->hasParam("enabled_only") && !request->hasParam("config");
         auto deviceStorage = makeSpiRamObject<std::array<PoolDeviceSvcMeta, POOL_DEVICE_MAX>>();
         if (!deviceStorage) {
             sendTinyBusyJson_(request, "pooldevice_memory");
@@ -8308,7 +8303,7 @@ void WebInterfaceModule::startServer_()
                               "{\"ok\":false,\"err\":{\"code\":\"NotReady\",\"where\":\"runtime.pooldevice_options.meta\"}}");
                 return;
             }
-            if (meta.used) devices[count++] = meta;
+            if (meta.used && (!enabledOnly || meta.enabled)) devices[count++] = meta;
         }
 
         // The configuration editor needs bindings and capabilities, not
@@ -8783,20 +8778,21 @@ void WebInterfaceModule::startServer_()
             return;
         }
 
-        WebHeapCharBuffer patchStr(Limits::Mqtt::Buffers::StateCfg);
-        if (!patchStr) {
-            sendTinyBusyJson_(request, "web_scratch_alloc");
+        const AsyncWebParameter* patchParam = request->getParam("patch", true);
+        if (!patchParam || patchParam->value().length() > Limits::WebConfigPatchMaxBytes) {
+            request->send(413, "application/json",
+                          "{\"ok\":false,\"err\":{\"code\":\"PayloadTooLarge\",\"where\":\"flowcfg.apply.patch\"}}");
             return;
         }
-        copyRequestParamValue_(request, "patch", true, patchStr.data, patchStr.capacity, "");
-        if (!cfgStore_->applyJson(patchStr.data)) {
+        const char* patchStr = patchParam->value().c_str();
+        if (!cfgStore_->applyJson(patchStr)) {
             request->send(500, "application/json",
                           "{\"ok\":false,\"err\":{\"code\":\"Failed\",\"where\":\"flowcfg.apply.exec\"}}");
             return;
         }
         Actor actor{};
         resolveRequestActor_(request, actor);
-        emitConfigPatchActivity_("Config flow.io", patchStr.data, actor);
+        emitConfigPatchActivity_("Config flow.io", patchStr, actor);
         request->send(200, "application/json", "{\"ok\":true}");
         return;
     });

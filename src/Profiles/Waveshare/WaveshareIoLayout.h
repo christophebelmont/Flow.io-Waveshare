@@ -124,14 +124,6 @@ inline constexpr IOBindingPortSpec kBindingPorts[] = {
     {PortMcpInGpa4, IO_PORT_KIND_MCP23017_INPUT, 4, ExpanderMcp23017, "GPA4"},
     {PortMcpInGpa5, IO_PORT_KIND_MCP23017_INPUT, 5, ExpanderMcp23017, "GPA5"},
     {PortMcpInGpa6, IO_PORT_KIND_MCP23017_INPUT, 6, ExpanderMcp23017, "GPA6"},
-#if !defined(FLOW_ENABLE_TFT_S3) || (FLOW_ENABLE_TFT_S3 == 0)
-    {PortGpio1Input, IO_PORT_KIND_GPIO_INPUT, 1, 0, "GPIO01"},
-    {PortGpio2Input, IO_PORT_KIND_GPIO_INPUT, 2, 0, "GPIO02"},
-    {PortGpio21Input, IO_PORT_KIND_GPIO_INPUT, 21, 0, "GPIO21"},
-    {PortGpio45Input, IO_PORT_KIND_GPIO_INPUT, 45, 0, "GPIO45"},
-    {PortGpio47Input, IO_PORT_KIND_GPIO_INPUT, 47, 0, "GPIO47"},
-    {PortGpio48Input, IO_PORT_KIND_GPIO_INPUT, 48, 0, "GPIO48"},
-#endif
     {PortExio1, IO_PORT_KIND_TCA9554_OUTPUT, 0, ExpanderTca9554, "EXIO1"},
     {PortExio2, IO_PORT_KIND_TCA9554_OUTPUT, 1, ExpanderTca9554, "EXIO2"},
     {PortExio3, IO_PORT_KIND_TCA9554_OUTPUT, 2, ExpanderTca9554, "EXIO3"},
@@ -148,14 +140,6 @@ inline constexpr IOBindingPortSpec kBindingPorts[] = {
     {PortMcpOutGpb5, IO_PORT_KIND_MCP23017_OUTPUT, 13, ExpanderMcp23017, "GPB5"},
     {PortMcpOutGpb6, IO_PORT_KIND_MCP23017_OUTPUT, 14, ExpanderMcp23017, "GPB6"},
     {PortMcpOutGpb7, IO_PORT_KIND_MCP23017_OUTPUT, 15, ExpanderMcp23017, "GPB7"},
-#if !defined(FLOW_ENABLE_TFT_S3) || (FLOW_ENABLE_TFT_S3 == 0)
-    {PortGpio1Output, IO_PORT_KIND_GPIO_OUTPUT, 1, 0, "GPIO01"},
-    {PortGpio2Output, IO_PORT_KIND_GPIO_OUTPUT, 2, 0, "GPIO02"},
-    {PortGpio21Output, IO_PORT_KIND_GPIO_OUTPUT, 21, 0, "GPIO21"},
-    {PortGpio45Output, IO_PORT_KIND_GPIO_OUTPUT, 45, 0, "GPIO45"},
-    {PortGpio47Output, IO_PORT_KIND_GPIO_OUTPUT, 47, 0, "GPIO47"},
-    {PortGpio48Output, IO_PORT_KIND_GPIO_OUTPUT, 48, 0, "GPIO48"},
-#endif
 };
 
 static_assert((sizeof(kExpanders) / sizeof(kExpanders[0])) <= IO_MAX_EXPANDERS,

@@ -1276,9 +1276,7 @@ void HAModule::onMessageDropped_(uint16_t messageId)
 
 void HAModule::markBootLogCaptureCompleteAfterDiscovery_()
 {
-#if FLOW_ENABLE_BOOT_LOG_CAPTURE
     markBootLogCaptureComplete();
-#endif
 }
 
 void HAModule::requestAutoconfigRefresh()
@@ -1355,7 +1353,7 @@ void HAModule::onConfigLoaded(ConfigStore&, ServiceRegistry& services)
 #endif
 }
 
-void HAModule::init(ConfigStore& cfg, ServiceRegistry& services)
+void HAModule::registerConfig(ConfigStore& cfg)
 {
     constexpr uint8_t kCfgModuleId = (uint8_t)ConfigModuleId::Ha;
     constexpr uint8_t kCfgBranchId = kHaCfgBranch;
@@ -1365,6 +1363,11 @@ void HAModule::init(ConfigStore& cfg, ServiceRegistry& services)
     cfg.registerVar(entityPrefixVar, kCfgModuleId, kCfgBranchId);
     cfg.registerVar(prefixVar, kCfgModuleId, kCfgBranchId);
     cfg.registerVar(modelVar, kCfgModuleId, kCfgBranchId);
+}
+
+void HAModule::init(ConfigStore& cfg, ServiceRegistry& services)
+{
+    registerConfig(cfg);
     HA_BOOT_TRACE_I("ha boot trace: init oneshot=%d max_entities=%u",
                     FLOW_HA_ONESHOT_DISCOVERY ? 1 : 0,
                     (unsigned)MAX_HA_ENTITIES);

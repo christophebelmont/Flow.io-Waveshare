@@ -10,7 +10,6 @@
 #include "Core/BufferUsageTracker.h"
 #include "Core/SystemLimits.h"
 
-#include <ArduinoJson.h>
 #include "ConfigIoRows.h"
 #include <memory>
 #include <new>
@@ -24,7 +23,6 @@
 
 namespace {
 
-static constexpr size_t kMenuJsonDocCapacity = Limits::Mqtt::Buffers::StateCfg + 512U;
 
 static void copyStr_(char* dst, size_t cap, const char* src)
 {
@@ -294,6 +292,7 @@ static uint8_t editTypeFromValueType_(ConfigMenuValueType type)
 
 bool ConfigMenuModel::begin(const ConfigStoreService* cfgSvc)
 {
+
     cfgSvc_ = cfgSvc;
     hints_ = nullptr;
     hintCount_ = 0;
@@ -314,6 +313,7 @@ void ConfigMenuModel::setHints(const ConfigMenuHint* hints, uint8_t count)
 
 bool ConfigMenuModel::home()
 {
+
     if (!isHome()) copyStr_(previousModule_, sizeof(previousModule_), currentModule_);
     mode_ = ConfigMenuMode::Browse;
     currentModule_[0] = '\0';
@@ -324,6 +324,7 @@ bool ConfigMenuModel::home()
 
 bool ConfigMenuModel::back()
 {
+
     if (mode_ == ConfigMenuMode::Edit) {
         mode_ = ConfigMenuMode::Browse;
         copyStr_(currentModule_, sizeof(currentModule_), previousModule_);
@@ -349,9 +350,10 @@ bool ConfigMenuModel::back()
 
 bool ConfigMenuModel::openModule(const char* module)
 {
+
     if (!module || module[0] == '\0' ||
         HmiConfigPaths::isHidden(module)) return false;
-    if (!cfgSvc_ || !cfgSvc_->toJsonModule) return false;
+    if (!cfgSvc_ || !cfgSvc_->visitValues) return false;
     if (!moduleExists_(module)) return false;
 
     if (!isHome()) copyStr_(previousModule_, sizeof(previousModule_), currentModule_);
@@ -366,11 +368,13 @@ bool ConfigMenuModel::openModule(const char* module)
 
 bool ConfigMenuModel::refreshCurrent()
 {
+
     return cfgSvc_ != nullptr;
 }
 
 bool ConfigMenuModel::enterRow(uint8_t rowOnPage)
 {
+
     if (mode_ != ConfigMenuMode::Browse) return false;
     if (rowOnPage >= RowsPerPage) return false;
 
@@ -400,6 +404,7 @@ bool ConfigMenuModel::enterRow(uint8_t rowOnPage)
 
 bool ConfigMenuModel::editRow(uint8_t rowOnPage)
 {
+
     if (mode_ != ConfigMenuMode::Browse) return false;
     if (rowOnPage >= RowsPerPage) return false;
 
@@ -604,50 +609,21 @@ bool ConfigMenuModel::decorateBranchLabel_(const char* fullPath,
     return true;
 }
 
-bool ConfigMenuModel::readModuleNameField_(const char* modulePath,
-                                           const char* key,
-                                           char* out,
-                                           size_t outLen) const
+bool ConfigMenuModel::readModuleNameField_(const char* modulePath, const char* key, char* out, size_t outLen) const
 {
-    if (!modulePath || !key || !out || outLen == 0) return false;
-    out[0] = '\0';
-    if (!cfgSvc_ || !cfgSvc_->toJsonModule) return false;
-
-    char* jsonBuf = (char*)malloc(Limits::Mqtt::Buffers::StateCfg);
-    if (!jsonBuf) return false;
-    jsonBuf[0] = '\0';
-
-    bool truncated = false;
+    if (!modulePath || !key || !out || !outLen || !cfgSvc_ || !cfgSvc_->visitValues) return false;
+    out[0] = 0;
     char store[PathCapacity]{};
-    if (!HmiConfigPaths::toStore(modulePath, store, sizeof(store))) {
-        free(jsonBuf);
-        return false;
-    }
-    const bool ok = cfgSvc_->toJsonModule(cfgSvc_->ctx,
-                                          store,
-                                          jsonBuf,
-                                          Limits::Mqtt::Buffers::StateCfg,
-                                          &truncated);
-    if (!ok || truncated) {
-        free(jsonBuf);
-        return false;
-    }
-
-    DynamicJsonDocument doc(kMenuJsonDocCapacity);
-    const DeserializationError err = deserializeJson(doc, jsonBuf);
-    free(jsonBuf);
-    if (err || !doc.is<JsonObjectConst>()) return false;
-
-    JsonObjectConst obj = doc.as<JsonObjectConst>();
-    JsonVariantConst nameVar = obj[key];
-    if (!nameVar.is<const char*>()) return false;
-
-    const char* raw = nameVar.as<const char*>();
-    if (!raw) return false;
-    while (*raw == ' ' || *raw == '\t') ++raw;
-    if (*raw == '\0') return false;
-    copyStr_(out, outLen, raw);
-    return out[0] != '\0';
+    if (!HmiConfigPaths::toStore(modulePath, store, sizeof(store))) return false;
+    struct Target { char* out; size_t len; } target{out, outLen};
+    cfgSvc_->visitValues(cfgSvc_->ctx, store, key, [](void* ctx, const char*, const ConfigReadValue& v) {
+        if (v.type != ConfigReadValue::Type::Text || !v.text) return;
+        auto& t = *static_cast<Target*>(ctx);
+        const char* raw = v.text;
+        while (*raw == ' ' || *raw == '\t') ++raw;
+        snprintf(t.out, t.len, "%s", raw);
+    }, &target);
+    return out[0] != 0;
 }
 
 const char* ConfigMenuModel::poolDeviceDisplayNameByRef_(const char* ref) const
@@ -706,7 +682,7 @@ bool ConfigMenuModel::configRowAt_(const char* module, uint8_t index, Row& out) 
     return out.key[0] != 0;
 }
 
-bool ConfigMenuModel::fillRowFromJson_(const char* module, const char* key, JsonVariantConst value, Row& row) const
+bool ConfigMenuModel::fillRowFromValue_(const char* module, const char* key, const ConfigReadValue& value, Row& row) const
 {
     row = Row{};
     if (!module || !key || key[0] == '\0') return false;
@@ -718,21 +694,25 @@ bool ConfigMenuModel::fillRowFromJson_(const char* module, const char* key, Json
     copyStr_(row.label, sizeof(row.label), key);
     row.hexDisplay = isHexDisplayField_(module, key);
 
-    if (value.is<bool>()) {
-        row.type = ConfigMenuValueType::Bool;
-        row.boolCur = value.as<bool>();
-        row.widget = ConfigMenuWidget::Switch;
-    } else if (value.is<int32_t>() || value.is<uint32_t>()) {
-        row.type = ConfigMenuValueType::Int;
-        row.intCur = value.as<int32_t>();
-    } else if (value.is<float>() || value.is<double>()) {
-        row.type = ConfigMenuValueType::Float;
-        row.floatCur = value.as<float>();
-    } else if (value.is<const char*>()) {
-        row.type = ConfigMenuValueType::Text;
-        copyStr_(row.textCur, sizeof(row.textCur), value.as<const char*>());
-    } else {
-        return false;
+    switch (value.type) {
+        case ConfigReadValue::Type::Boolean:
+            row.type = ConfigMenuValueType::Bool;
+            row.boolCur = value.boolean;
+            row.widget = ConfigMenuWidget::Switch;
+            break;
+        case ConfigReadValue::Type::Integer:
+            row.type = ConfigMenuValueType::Int;
+            row.intCur = value.integer;
+            break;
+        case ConfigReadValue::Type::Real:
+            row.type = ConfigMenuValueType::Float;
+            row.floatCur = static_cast<float>(value.real);
+            break;
+        case ConfigReadValue::Type::Text:
+            row.type = ConfigMenuValueType::Text;
+            copyStr_(row.textCur, sizeof(row.textCur), value.text);
+            break;
+        default: return false;
     }
 
     applyHints_(row);
@@ -865,6 +845,7 @@ void ConfigMenuModel::buildView(ConfigMenuView& out) const
 
     if (mode_ == ConfigMenuMode::Browse) buildHomeView_(out);
     else buildModuleView_(out);
+
 }
 
 void ConfigMenuModel::buildHomeView_(ConfigMenuView& out) const
@@ -951,27 +932,18 @@ void ConfigMenuModel::buildModuleView_(ConfigMenuView& out) const
 uint8_t ConfigMenuModel::collectModuleRows_(const char* module, ConfigMenuView* view,
                                             uint8_t index, Row* selected) const
 {
-    if (!cfgSvc_ || !cfgSvc_->toJsonModule || !module || !*module) return 0;
+    if (!cfgSvc_ || !cfgSvc_->visitValues || !module || !*module) return 0;
     char store[PathCapacity]{};
     if (!HmiConfigPaths::toStore(module, store, sizeof(store))) return 0;
-    constexpr size_t capacity = Limits::Mqtt::Buffers::StateCfg;
-    std::unique_ptr<char[]> buffer(new (std::nothrow) char[capacity]);
-    if (!buffer) return 0;
-    DynamicJsonDocument doc(kMenuJsonDocCapacity);
-    auto load = [&](const char* path) -> JsonObjectConst {
-        bool truncated = false;
-        doc.clear();
-        buffer[0] = 0;
-        if (!cfgSvc_->toJsonModule(cfgSvc_->ctx, path, buffer.get(), capacity, &truncated)
-            || truncated || deserializeJson(doc, buffer.get())) return {};
-        return doc.as<JsonObjectConst>();
+    auto load = [&](const char* path) {
+        return ConfigIoRows::TypedModule{cfgSvc_, path};
     };
     const unsigned first = pageIndex_ * RowsPerPage;
     uint8_t total = 0;
-    ConfigIoRows::visit(store, load, [&](const char* path, const char* key, JsonVariantConst value, bool editable) {
+    ConfigIoRows::visit(store, load, [&](const char* path, const char* key, const ConfigReadValue& value, bool editable) {
         if (total >= MaxRows) return;
         Row row{};
-        if (!fillRowFromJson_(path, key, value, row)) return;
+        if (!fillRowFromValue_(path, key, value, row)) return;
         const unsigned pos = total++;
         if (pos < first || pos >= first + RowsPerPage) return;
         row.editable = row.editable && editable;
@@ -1029,6 +1001,7 @@ bool ConfigMenuModel::applySingleRow_(const Row& row) const
                            row.key,
                            value);
     if (n <= 0 || (size_t)n >= sizeof(payload)) return false;
+
     return cfgSvc_->applyJson(cfgSvc_->ctx, payload);
 }
 

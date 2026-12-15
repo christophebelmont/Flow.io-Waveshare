@@ -65,14 +65,17 @@ public:
     HMIBuzzerModule() = default;
     explicit HMIBuzzerModule(const BoardSpec& board);
 
-    ModuleId moduleId() const override { return ModuleId::HmiBuzzer; }
+    static constexpr ModuleId contractId() { return ModuleId::HmiBuzzer; }
+    ModuleId moduleId() const override { return contractId(); }
     const char* taskName() const override { return "hmi.buzzer"; }
     BaseType_t taskCore() const override { return 1; }
     uint16_t taskStackSize() const override { return 2048; }
     uint8_t taskCount() const override { return 1; }
 
-    uint8_t dependencyCount() const override { return 5; }
-    ModuleId dependency(uint8_t i) const override {
+    static constexpr uint8_t contractDependencyCount(bool = false) { return 5; }
+    uint8_t dependencyCount() const override { return contractDependencyCount(); }
+    ModuleId dependency(uint8_t i) const override { return contractDependency(i); }
+    static constexpr ModuleId contractDependency(uint8_t i, bool = false) {
         if (i == 0) return ModuleId::LogHub;
         if (i == 1) return ModuleId::ConfigStore;
         if (i == 2) return ModuleId::EventBus;

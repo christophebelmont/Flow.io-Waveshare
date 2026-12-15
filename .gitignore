@@ -38,7 +38,7 @@
 .pio-core/
 .pio-core-local/
 
-# Generated firmware and build indexes; never force-add binary/ outputs.
+# Generated firmware and build indexes; ignored by default; validated releases may be force-added deliberately.
 # Canonical Nextion TFTs reside in nextion/releases/ or nextion/candidates/.
 /binary/
 /NextionRemoteDisplay/binary/

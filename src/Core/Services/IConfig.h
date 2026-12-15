@@ -15,6 +15,16 @@ struct PersistenceReceipt {
     std::atomic<uint32_t> status{Idle};
 };
 
+struct ConfigReadValue {
+    enum class Type : uint8_t { Integer, Boolean, Real, Text };
+    Type type = Type::Integer;
+    int32_t integer = 0;
+    bool boolean = false;
+    double real = 0;
+    const char* text = nullptr;
+};
+using ConfigReadVisitor = void (*)(void*, const char*, const ConfigReadValue&);
+
 /** @brief Service interface for config JSON import/export. */
 struct ConfigStoreService {
     bool (*applyJson)(void* ctx, const char* json);
@@ -36,4 +46,5 @@ struct ConfigStoreService {
     void* ctx;
     bool (*writeRuntimeBlobTracked)(void* ctx, const char* key, const void* value,
                                     size_t len, PersistenceReceipt* receipt) = nullptr;
+    bool (*visitValues)(void*, const char*, const char*, ConfigReadVisitor, void*) = nullptr;
 };

@@ -26,6 +26,9 @@ constexpr size_t JsonCmdTimeBuf = 768;
 constexpr size_t JsonCmdPoolDeviceBuf = 256;
 /** @brief JSON capacity for `ConfigStore::applyJson` root document. Kept aligned with cfg patch size limits. */
 constexpr size_t JsonConfigApplyBuf = JsonCfgBuf;
+/** @brief Maximum decoded Web configuration patch, including JSON escaping. */
+constexpr size_t WebConfigPatchMaxBytes = 32768;
+constexpr size_t WebConfigApplyDocMaxBytes = 65536;
 /** @brief Maximum number of registered config variables in `ConfigStore` metadata table.
  *  Sized for the Waveshare profile with additional headroom for local TFT
  *  sensor/alarm slots, dashboard/LCD and PoolLogic extensions while staying bounded. */

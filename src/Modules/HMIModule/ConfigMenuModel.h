@@ -7,7 +7,6 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include <ArduinoJson.h>
 
 #include "Core/SystemLimits.h"
 #include "Core/Services/IConfig.h"
@@ -52,6 +51,7 @@ public:
     uint8_t pageIndex() const { return pageIndex_; }
     uint8_t pageCount() const;
 
+
 private:
     struct Row {
         bool editable = false;
@@ -86,6 +86,7 @@ private:
 
     ConfigMenuMode mode_ = ConfigMenuMode::Browse;
     uint8_t pageIndex_ = 0;
+
     uint8_t editReturnPageIndex_ = 0;
 
     static constexpr size_t PathCapacity = 64;
@@ -115,7 +116,7 @@ private:
     bool moduleExists_(const char* module) const;
     bool moduleHasChildren_(const char* module) const;
     bool configRowAt_(const char* module, uint8_t index, Row& out) const;
-    bool fillRowFromJson_(const char* module, const char* key, JsonVariantConst value, Row& row) const;
+    bool fillRowFromValue_(const char* module, const char* key, const ConfigReadValue& value, Row& row) const;
     bool applySingleRow_(const Row& row) const;
     bool setRowValueFromText_(Row& row, const char* value) const;
     void buildHomeView_(ConfigMenuView& out) const;

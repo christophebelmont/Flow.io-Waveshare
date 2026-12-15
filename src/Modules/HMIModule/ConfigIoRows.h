@@ -1,12 +1,39 @@
 #pragma once
-#include <ArduinoJson.h>
 #include <initializer_list>
 #include <cstring>
 #include <cstdio>
+#include "Core/Services/IConfig.h"
 
 // Keep the physical store path with every row. The menu is a projection,
 // never a second configuration tree. load() invalidates the previous object.
 namespace ConfigIoRows {
+struct TypedModule {
+    const ConfigStoreService* service;
+    const char* path;
+    bool isNull() const {
+        return !service || !service->visitValues || !service->visitValues(service->ctx, path, nullptr,
+            [](void*, const char*, const ConfigReadValue&) {}, nullptr);
+    }
+    template<class Emit> void field(const char* key, Emit emit) const {
+        service->visitValues(service->ctx, path, key,
+            [](void* ctx, const char*, const ConfigReadValue& v) {
+                (*static_cast<Emit*>(ctx))(v);
+            }, &emit);
+    }
+    int integer(const char* key, int fallback) const {
+        field(key, [&](const ConfigReadValue& v) {
+            if (v.type == ConfigReadValue::Type::Integer) fallback = v.integer;
+        });
+        return fallback;
+    }
+    template<class Emit> void each(Emit emit) const {
+        service->visitValues(service->ctx, path, nullptr,
+            [](void* ctx, const char* key, const ConfigReadValue& v) {
+                (*static_cast<Emit*>(ctx))(key, v);
+            }, &emit);
+    }
+};
+
 struct Assignment { const char* key; const char* module; };
 static constexpr Assignment assignments[] = {
     {"dis_pump_slot","poollogic/chlorine"}, {"fill_slot","poollogic/refill"},
@@ -18,7 +45,7 @@ static constexpr Assignment assignments[] = {
 template<class Load, class Emit>
 void visit(const char* store, Load load, Emit emit)
 {
-    JsonObjectConst obj = load(store);
+    auto obj = load(store);
     if (obj.isNull()) return;
     const char* id = strrchr(store, '/');
     id = id ? id + 1 : store;
@@ -32,13 +59,13 @@ void visit(const char* store, Load load, Emit emit)
                 snprintf(key, sizeof(key), "%s%s", id, name);
                 name = key;
             }
-            if (obj.containsKey(name)) emit(path, name, obj[name], editable);
+            obj.field(name, [&](const auto& value) { emit(path, name, value, editable); });
         }
     };
     if (input && *id == 'a') {
         fields(store, {"_name","_prec","_unit","binding_port"});
         auto connected = [&](const char* key) {
-            const unsigned port = obj[key] | 0U;
+            const unsigned port = obj.integer(key, 0);
             return port > 0 && port < 65535;
         };
         fields(store, {"_c0","_c1"}, connected("binding_port"));
@@ -48,7 +75,7 @@ void visit(const char* store, Load load, Emit emit)
     }
     if (input && *id == 'i') {
         fields(store, {"_name","binding_port","secondary_binding_port","_active_high","_pull_mode","mode"});
-        const int mode = obj["mode"] | 0;
+        const int mode = obj.integer("mode", 0);
         if (mode == 2) fields(store, {"flow_unit"});
         if (mode == 1 || mode == 2) {
             fields(store, {"counter_debounce_us"});
@@ -58,7 +85,7 @@ void visit(const char* store, Load load, Emit emit)
         return;
     }
     auto all = [&](const char* path) {
-        for (JsonPairConst kv : obj) emit(path, kv.key().c_str(), kv.value(), true);
+        obj.each([&](const char* key, const auto& value) { emit(path, key, value, true); });
     };
     if (!output) { all(store); return; }
 
@@ -77,7 +104,7 @@ void visit(const char* store, Load load, Emit emit)
     obj = load("poollogic/devices");
     unsigned matches = 0;
     for (unsigned i = 0; i < sizeof(assignments)/sizeof(assignments[0]); ++i)
-        if ((obj[assignments[i].key] | -1) == slot) matches |= 1U << i;
+        if (obj.integer(assignments[i].key, -1) == slot) matches |= 1U << i;
     for (unsigned i = 0; matches; ++i, matches >>= 1) {
         if (!(matches & 1U)) continue;
         obj = load(assignments[i].module);

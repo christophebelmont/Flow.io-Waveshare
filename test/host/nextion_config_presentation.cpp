@@ -34,11 +34,11 @@ template <size_t N> void exercisePagination() {
                 size_t position = 2;
                 if (native) assert(cmds[position++] == "redraw");
                 if (!native || !browsing || total == 1U) {
-                    assert(cmds[position++] == "bPrev vis=" + std::to_string(browsing && prev));
-                    assert(cmds[position++] == "bNext vis=" + std::to_string(browsing && next));
+                    assert(cmds[position++] == "bPrev vis=" + std::to_string(prev));
+                    assert(cmds[position++] == "bNext vis=" + std::to_string(next));
                 }
-                assert(cmds[position++] == "bPrev tsw=" + std::to_string(browsing && prev));
-                assert(cmds[position++] == "bNext tsw=" + std::to_string(browsing && next));
+                assert(cmds[position++] == "bPrev tsw=" + std::to_string(prev));
+                assert(cmds[position++] == "bNext tsw=" + std::to_string(next));
                 assert(position == cmds.size());
             }
         }

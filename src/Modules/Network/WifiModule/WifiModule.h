@@ -37,7 +37,8 @@ public:
     explicit WifiModule(const BoardSpec& board);
 
     /** @brief Module id. */
-    ModuleId moduleId() const override { return ModuleId::Wifi; }
+    static constexpr ModuleId contractId() { return ModuleId::Wifi; }
+    ModuleId moduleId() const override { return contractId(); }
     ModuleId runtimeUiProviderModuleId() const override { return moduleId(); }
     /** @brief Task name. */
     const char* taskName() const override { return "wifi"; }
@@ -50,8 +51,10 @@ public:
     }
 
     /** @brief Depends on log hub, datastore and event bus. */
-    uint8_t dependencyCount() const override { return 3; }
-    ModuleId dependency(uint8_t i) const override {
+    static constexpr uint8_t contractDependencyCount(bool = false) { return 3; }
+    uint8_t dependencyCount() const override { return contractDependencyCount(); }
+    ModuleId dependency(uint8_t i) const override { return contractDependency(i); }
+    static constexpr ModuleId contractDependency(uint8_t i, bool = false) {
         if (i == 0) return ModuleId::LogHub;
         if (i == 1) return ModuleId::DataStore;
         if (i == 2) return ModuleId::EventBus;

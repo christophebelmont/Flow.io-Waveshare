@@ -24,6 +24,7 @@
 #include <freertos/semphr.h>
 
 #include "ConfigTypes.h"
+#include "Core/Services/IConfig.h"
 #include "Core/BufferUsageTracker.h"
 #include "Core/NvsKeys.h"
 #include "Core/Log.h"
@@ -116,6 +117,7 @@ public:
                       size_t outLen,
                       bool* truncated = nullptr,
                       bool maskSecrets = true) const;
+    bool visitValues(const char* module, const char* key, ConfigReadVisitor visitor, void* context) const;
     /** @brief List unique module names present in config metadata. */
     size_t listModules(const char** out, size_t max) const;
     /** Scan registered paths without materializing the full unique module list.

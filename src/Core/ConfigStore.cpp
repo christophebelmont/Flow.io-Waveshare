@@ -474,6 +474,32 @@ void ConfigStore::toJson(char* out, size_t outLen) const
     }
 }
 
+bool ConfigStore::visitValues(const char* module, const char* key, ConfigReadVisitor visitor, void* context) const
+{
+    if (!module || !visitor) return false;
+    bool found = false;
+    for (uint16_t i = 0; i < _metaCount; ++i) {
+        const ConfigMeta& m = _meta[i];
+        if (!m.module || !m.name || !m.valuePtr || strcmp(m.module, module) ||
+            (key && strcmp(m.name, key))) continue;
+        ConfigReadValue v{};
+        switch (m.type) {
+            case ConfigType::Int32: v.integer = *static_cast<const int32_t*>(m.valuePtr); break;
+            case ConfigType::UInt16: v.integer = *static_cast<const uint16_t*>(m.valuePtr); break;
+            case ConfigType::UInt8: v.integer = *static_cast<const uint8_t*>(m.valuePtr); break;
+            case ConfigType::Bool: v.type = ConfigReadValue::Type::Boolean; v.boolean = *static_cast<const bool*>(m.valuePtr); break;
+            case ConfigType::Float: v.type = ConfigReadValue::Type::Real; v.real = *static_cast<const float*>(m.valuePtr); break;
+            case ConfigType::Double: v.type = ConfigReadValue::Type::Real; v.real = ConfigDoubleAccess::read(*static_cast<const double*>(m.valuePtr)); break;
+            case ConfigType::CharArray: v.type = ConfigReadValue::Type::Text; v.text = isMaskedKey(m.name) ? "***" : static_cast<const char*>(m.valuePtr); break;
+            default: continue;
+        }
+        visitor(context, m.name, v);
+        found = true;
+        if (key) break;
+    }
+    return found;
+}
+
 bool ConfigStore::toJsonModule(const char* module,
                                char* out,
                                size_t outLen,
@@ -593,8 +619,12 @@ bool ConfigStore::applyJson(const char* json)
     MutationGuard mutation(mutationMutex_);
     if (!json || json[0] == '\0') return false;
 
-    static constexpr size_t APPLY_JSON_DOC_CAPACITY = Limits::JsonConfigApplyBuf;
-    SpiRamJsonDocument doc(APPLY_JSON_DOC_CAPACITY);
+    const size_t jsonBytes = strlen(json);
+    if (jsonBytes > Limits::WebConfigPatchMaxBytes) return false;
+    const size_t requestedCapacity = jsonBytes * 2U + 1024U;
+    const size_t capacity = requestedCapacity > Limits::WebConfigApplyDocMaxBytes
+        ? Limits::WebConfigApplyDocMaxBytes : requestedCapacity;
+    SpiRamJsonDocument doc(capacity);
     doc.clear();
     const DeserializationError err = deserializeJson(doc, json);
     const size_t docUsedBytes = doc.memoryUsage();

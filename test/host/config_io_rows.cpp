@@ -1,10 +1,22 @@
 // Compile with the same ArduinoJson headers as the Waveshare build.
+#include <ArduinoJson.h>
 #include "Modules/HMIModule/ConfigIoRows.h"
 #include <cassert>
 #include <map>
 #include <string>
 #include <vector>
 
+struct JsonModule {
+    JsonObjectConst obj;
+    bool isNull() const { return obj.isNull(); }
+    int integer(const char* key, int fallback) const { return obj[key] | fallback; }
+    template<class Emit> void field(const char* key, Emit emit) const {
+        if (obj.containsKey(key)) emit(obj[key]);
+    }
+    template<class Emit> void each(Emit emit) const {
+        for (JsonPairConst kv : obj) emit(kv.key().c_str(), kv.value());
+    }
+};
 int main() {
     std::map<std::string,std::string> modules{
         {"io/input/a01",R"({"a01_c0":5,"a01_c1":3,"a01_unit":"V","a01_name":"A","a01_prec":2,"binding_port":0,"secondary_binding_port":4,"secondary_c0":8,"secondary_c1":9})"},
@@ -22,7 +34,7 @@ int main() {
             doc.clear();
             auto it = modules.find(module);
             if (it != modules.end()) assert(!deserializeJson(doc,it->second));
-            return doc.as<JsonObjectConst>();
+            return JsonModule{doc.as<JsonObjectConst>()};
         }, [&](const char* module, const char* key, JsonVariantConst value, bool editable) {
             assert(!value.isNull());
             result.emplace_back(std::string(module)+"/"+key+(editable?"":"!"));

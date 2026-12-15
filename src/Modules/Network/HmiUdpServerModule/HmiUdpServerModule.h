@@ -17,10 +17,13 @@
 
 class HmiUdpServerModule : public Module {
 public:
-    ModuleId moduleId() const override { return ModuleId::HmiUdpServer; }
+    static constexpr ModuleId contractId() { return ModuleId::HmiUdpServer; }
+    ModuleId moduleId() const override { return contractId(); }
     const char* taskName() const override { return "hmiudp"; }
-    uint8_t dependencyCount() const override { return 2; }
-    ModuleId dependency(uint8_t i) const override {
+    static constexpr uint8_t contractDependencyCount(bool = false) { return 2; }
+    uint8_t dependencyCount() const override { return contractDependencyCount(); }
+    ModuleId dependency(uint8_t i) const override { return contractDependency(i); }
+    static constexpr ModuleId contractDependency(uint8_t i, bool = false) {
         if (i == 0) return ModuleId::LogHub;
         if (i == 1) return ModuleId::DataStore;
         return ModuleId::Unknown;

@@ -4,21 +4,19 @@
  * @brief Passive boot log capture sink backed by PSRAM.
  */
 
-#ifndef FLOW_ENABLE_BOOT_LOG_CAPTURE
-#define FLOW_ENABLE_BOOT_LOG_CAPTURE 0
-#endif
-
-#if FLOW_ENABLE_BOOT_LOG_CAPTURE
 
 #include "Core/ModulePassive.h"
 #include "Core/Services/ILogger.h"
 
 class BootLogCaptureModule : public ModulePassive {
 public:
-    ModuleId moduleId() const override { return ModuleId::BootLogCapture; }
+    static constexpr ModuleId contractId() { return ModuleId::BootLogCapture; }
+    ModuleId moduleId() const override { return contractId(); }
 
-    uint8_t dependencyCount() const override { return 1; }
-    ModuleId dependency(uint8_t i) const override {
+    static constexpr uint8_t contractDependencyCount(bool = false) { return 1; }
+    uint8_t dependencyCount() const override { return contractDependencyCount(); }
+    ModuleId dependency(uint8_t i) const override { return contractDependency(i); }
+    static constexpr ModuleId contractDependency(uint8_t i, bool = false) {
         return (i == 0) ? ModuleId::LogHub : ModuleId::Unknown;
     }
 
@@ -58,4 +56,3 @@ private:
     BootLogCaptureService service_{};
 };
 
-#endif

@@ -2582,6 +2582,7 @@
     const flowCfgBackupVersion = 2;
     const flowCfgBackupRedactedToken = '__REDACTED__';
     const flowCfgBackupPatchTargetBytes = 1300;
+    const flowCfgBackupSinglePatchMaxBytes = 32768; // WebConfigPatchMaxBytes
     let flowCfgBackupBusy = false;
     const flowStatusDomainTtlMs = 20000;
     const calibrationSensorDefs = Object.freeze({
@@ -10563,7 +10564,9 @@
         backgroundLoading = preserveInteraction;
         updateControls();
         try {
-          const data = await fetchOkJson(config.optionsUrl, { cache: 'no-store' },
+          const optionsUrl = config.optionsUrl === '/api/runtime/pooldevice_options'
+            ? config.optionsUrl + '?enabled_only=1' : config.optionsUrl;
+          const data = await fetchOkJson(optionsUrl, { cache: 'no-store' },
             config.errorText || tr('dashboard.action.targetsError', 'Liste des équipements indisponible'));
           if (!dialog.isConnected) return false;
           if (!Array.isArray(data.options) || data.options.some((option) =>
@@ -16546,7 +16549,7 @@
       let hasInvalid = false;
       fields.forEach((el) => {
         if (!el || typeof el !== 'object') return;
-        if (el.dataset.runtimeHidden === '1') return;
+        if (el.dataset.runtimeHidden === '1' || el.dataset.tftDisabled === '1') return;
         if (!validateConfigFieldValue(el, { silent: true })) {
           hasInvalid = true;
         }
@@ -17426,6 +17429,11 @@
         flowCfgApplyBtn.hidden = perFieldApply;
       }
       const keys = Object.keys(data).sort();
+      const isLocalTft = String(moduleName || '').toLowerCase() === 'tft/s3';
+      if (isLocalTft && keys.includes('enabled')) {
+        keys.splice(keys.indexOf('enabled'), 1);
+        keys.unshift('enabled');
+      }
       if (moduleName === 'poollogic/refill' && keys.includes('fill_min_on_s')) {
         keys.unshift(...keys.splice(keys.indexOf('fill_min_on_s'), 1));
       }
@@ -17688,6 +17696,37 @@
               doc: { counter_only: true }
             });
           }
+        }
+      }
+
+      if (isLocalTft) {
+        const master = visibilityEntries.find(entry => entry.key === 'enabled');
+        if (master && master.inputEl) {
+          const refreshTftControls = () => {
+            const enabled = readConfigFieldValue(master.inputEl) === true;
+            visibilityEntries.forEach(entry => {
+              if (entry === master) return;
+              entry.row.style.opacity = enabled ? '' : '0.5';
+              entry.row.querySelectorAll('input, select, button, textarea').forEach(control => {
+                if (!enabled) {
+                  if (!control.disabled) {
+                    control.dataset.tftDisabled = '1';
+                    control.disabled = true;
+                  }
+                } else if (control.dataset.tftDisabled === '1') {
+                  control.disabled = false;
+                  delete control.dataset.tftDisabled;
+                }
+              });
+              if (entry.inputEl) {
+                const applyBtn = entry.row.querySelector('.control-field-apply');
+                if (applyBtn) updateControlFieldApplyState(entry.inputEl, applyBtn);
+              }
+            });
+            if (controlsPrimaryPane && !perFieldApply) updatePrimaryCfgApplyState();
+          };
+          master.inputEl.addEventListener('change', refreshTftControls);
+          refreshTftControls();
         }
       }
 
@@ -18168,7 +18207,7 @@
       const patch = {};
       const fields = fieldsContainer.querySelectorAll('[data-key]');
       fields.forEach((el) => {
-        if (el.dataset.runtimeHidden === '1') return;
+        if (el.dataset.runtimeHidden === '1' || el.dataset.tftDisabled === '1') return;
         // Never overwrite an untouched setting from an embedded branch.
         if (el.dataset.module?.startsWith('poollogic/') && moduleName.startsWith('io/output/') &&
             !configFieldIsDirty(el)) return;
@@ -18467,9 +18506,25 @@
       }
     }
 
-    function setFlowCfgBackupStatus(message, tone) {
+    function setFlowCfgBackupStatus(message, tone, omittedSecrets = []) {
       if (!flowCfgBackupStatus) return;
+      // Dynamic backup reports must not be overwritten by periodic i18n refresh.
+      flowCfgBackupStatus.removeAttribute('data-i18n');
       flowCfgBackupStatus.textContent = String(message || '').trim() || 'Sauvegarde configuration prête.';
+      if (omittedSecrets.length) {
+        const heading = document.createElement('p');
+        heading.style.fontWeight = 'bold';
+        heading.textContent = 'Informations à compléter — secrets non restaurés';
+        const explanation = document.createElement('p');
+        explanation.textContent = 'Les valeurs déjà configurées sont conservées. Les secrets manquants doivent être renseignés manuellement.';
+        const list = document.createElement('ul');
+        omittedSecrets.forEach((field) => {
+          const item = document.createElement('li');
+          item.textContent = field;
+          list.appendChild(item);
+        });
+        flowCfgBackupStatus.append(heading, explanation, list);
+      }
       flowCfgBackupStatus.classList.remove('is-ok', 'is-error', 'is-busy');
       if (tone === 'ok') flowCfgBackupStatus.classList.add('is-ok');
       if (tone === 'error') flowCfgBackupStatus.classList.add('is-error');
@@ -18727,15 +18782,18 @@
           return;
         }
 
-        if (Object.keys(current).length === 0) {
-          throw new Error('Champ trop volumineux pour import: ' + moduleName + '.' + key);
+        if (Object.keys(current).length > 0) {
+          chunks.push({ [moduleName]: current });
         }
-
-        chunks.push({ [moduleName]: current });
         current = { [key]: modulePatch[key] };
         const singlePatch = { [moduleName]: current };
-        if (utf8ByteLength(JSON.stringify(singlePatch)) > maxBytes) {
+        const singleBytes = utf8ByteLength(JSON.stringify(singlePatch));
+        if (singleBytes > flowCfgBackupSinglePatchMaxBytes) {
           throw new Error('Champ trop volumineux pour import: ' + moduleName + '.' + key);
+        }
+        if (singleBytes > maxBytes) {
+          chunks.push(singlePatch);
+          current = {};
         }
       });
 
@@ -18880,10 +18938,16 @@
         const moduleNames = Object.keys(storeData.modules || {}).sort((left, right) => left.localeCompare(right));
         const truncatedSet = new Set(storeData.truncated_modules || []);
         const redactedSet = flowCfgBackupBuildRedactedFieldSet(storeData.redacted_fields);
+        const omittedSecrets = [];
         const importPlan = {};
         let totalPatchCount = 0;
         moduleNames.forEach((moduleName) => {
           if (truncatedSet.has(moduleName)) return;
+          Object.entries(storeData.modules[moduleName]).forEach(([key, value]) => {
+            if (value === flowCfgBackupRedactedToken || redactedSet.has(moduleName + '\u0000' + key)) {
+              omittedSecrets.push(moduleName + '.' + key);
+            }
+          });
           const modulePatch = flowCfgBackupBuildModulePatch(
             moduleName,
             storeData.modules[moduleName],
@@ -18938,8 +19002,9 @@
         setFlowCfgBackupStatus(
           'Import terminé (' + Math.max(1, Math.round(durationMs / 1000)) + ' s). '
             + report.modules_applied + ' module(s), '
-            + report.patches_applied + ' patch(s).',
-          'ok'
+            + report.patches_applied + ' patch(s), '
+            + report.modules_skipped + ' module(s) ignoré(s).',
+          'ok', omittedSecrets
         );
         setFlowCfgBackupProgress(100, true, 'Import ConfigStore');
       } catch (err) {

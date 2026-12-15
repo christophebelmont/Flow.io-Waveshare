@@ -87,7 +87,7 @@ def _cpp_define_enabled(name):
     return False
 
 
-cfgdocs_tft_enabled = _cpp_define_enabled("FLOW_ENABLE_TFT_S3")
+cfgdocs_tft_enabled = True
 
 
 def _run_step(cmd):

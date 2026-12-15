@@ -34,7 +34,8 @@ struct TimeConfig {
 class TimeModule : public Module {
 public:
     /** @brief Module id. */
-    ModuleId moduleId() const override { return ModuleId::Time; }
+    static constexpr ModuleId contractId() { return ModuleId::Time; }
+    ModuleId moduleId() const override { return contractId(); }
     /** @brief Task name. */
     const char* taskName() const override { return "time"; }
     /** @brief Pin control-path scheduler on core 1. */
@@ -43,8 +44,10 @@ public:
     uint8_t taskCount() const override { return 1; }
 
     /** @brief Depends on log hub, datastore, command and event bus. */
-    uint8_t dependencyCount() const override { return 4; }
-    ModuleId dependency(uint8_t i) const override {
+    static constexpr uint8_t contractDependencyCount(bool = false) { return 4; }
+    uint8_t dependencyCount() const override { return contractDependencyCount(); }
+    ModuleId dependency(uint8_t i) const override { return contractDependency(i); }
+    static constexpr ModuleId contractDependency(uint8_t i, bool = false) {
         if (i == 0) return ModuleId::LogHub;
         if (i == 1) return ModuleId::DataStore;
         if (i == 2) return ModuleId::Command;

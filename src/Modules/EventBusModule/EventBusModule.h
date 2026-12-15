@@ -13,7 +13,8 @@
 class EventBusModule : public Module {
 public:
     /** @brief Module id. */
-    ModuleId moduleId() const override { return ModuleId::EventBus; }
+    static constexpr ModuleId contractId() { return ModuleId::EventBus; }
+    ModuleId moduleId() const override { return contractId(); }
     /** @brief Task name. */
     const char* taskName() const override { return "EventBus"; }
     /** @brief Pin control-path module on core 1. */
@@ -22,8 +23,10 @@ public:
     uint8_t taskCount() const override { return 1; }
 
     /** @brief EventBus depends on log hub. */
-    uint8_t dependencyCount() const override { return 1; }
-    ModuleId dependency(uint8_t i) const override {
+    static constexpr uint8_t contractDependencyCount(bool = false) { return 1; }
+    uint8_t dependencyCount() const override { return contractDependencyCount(); }
+    ModuleId dependency(uint8_t i) const override { return contractDependency(i); }
+    static constexpr ModuleId contractDependency(uint8_t i, bool = false) {
         if (i == 0) return ModuleId::LogHub;
         return ModuleId::Unknown;
     }

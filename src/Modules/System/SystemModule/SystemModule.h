@@ -21,7 +21,8 @@ public:
     explicit SystemModule(const BoardSpec& board);
 
     /** @brief Module id. */
-    ModuleId moduleId() const override { return ModuleId::System; }
+    static constexpr ModuleId contractId() { return ModuleId::System; }
+    ModuleId moduleId() const override { return contractId(); }
     ModuleId runtimeUiProviderModuleId() const override { return moduleId(); }
     const char* taskName() const override { return "system"; }
     uint16_t taskStackSize() const override { return 3072; }
@@ -30,8 +31,10 @@ public:
     ModuleTaskSpec deferredTaskSpec() const override;
 
     /** @brief Depends on log hub, command service, config service and event bus. */
-    uint8_t dependencyCount() const override { return 4; }
-    ModuleId dependency(uint8_t i) const override {
+    static constexpr uint8_t contractDependencyCount(bool = false) { return 4; }
+    uint8_t dependencyCount() const override { return contractDependencyCount(); }
+    ModuleId dependency(uint8_t i) const override { return contractDependency(i); }
+    static constexpr ModuleId contractDependency(uint8_t i, bool = false) {
         if (i == 0) return ModuleId::LogHub;
         if (i == 1) return ModuleId::Command;
         if (i == 2) return ModuleId::ConfigStore;
