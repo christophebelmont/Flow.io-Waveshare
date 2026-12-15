@@ -606,14 +606,9 @@ def _export_nextion_release(*, manifest_destination=None, verify_manifest=True):
             raise RuntimeError(f"release Nextion 7.0.0 incomplete: {got}; expected: {expected}")
         release_sources(_project_dir(), version, verify_manifest=verify_manifest)
 
-    selected_files = tft_files
-    # Rehydrate historical OTA releases on a clean clone too. All canonical
-    # files remain versioned outside the generated binary/ directory.
-    sources = [(src, version) for src in selected_files]
-    for folder in sorted(release_dir.parent.iterdir()):
-        if folder != release_dir and folder.is_dir():
-            sources.extend((src, folder.name) for src in sorted(folder.glob("*.tft")))
-    for src, expected_version in sources:
+    # Export only the configured release; never restore historical TFTs.
+    for src in tft_files:
+        expected_version = version
         parsed = _parse_nextion_filename(src.name)
         if parsed["version"] != expected_version:
             raise RuntimeError(
