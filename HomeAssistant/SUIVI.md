@@ -1,0 +1,46 @@
+# SUIVI — Portage des cartes Home Assistant Flow.io
+
+Fichier de reprise : à relire en entier au début de chaque session, à mettre à jour à chaque lot.
+
+## Contexte
+- Dépôt : Flow.io-Waveshare, dossier `HomeAssistant/`.
+- Branche de travail : `feature/ha-cards-restart` (créée depuis `dev`, jamais depuis `main`).
+- Ancienne branche `feature/home-assistant-cards` (dernier commit `8e3090c1`) : conservée intacte, **référence d'idées uniquement** (RegistryController, `registry-resolution.ts`, `ha-registry.ts`, fixtures). Ne pas la supprimer, ne pas la fusionner.
+- Source des cartes à porter : dépôt `flowio-home-assistant-cards` (branche `main` v0.3.5, commit `c588587`) **+** branche `feature/polytropic-aquagem-cards` (fusionnée en local dans la copie source).
+
+## Consignes (données par l'utilisateur, 2026-12-16)
+1. Porter **toutes** les cartes (16 + Polytropic + AquaGem), en **gardant le design visuel d'origine**.
+2. **Aucune référence à `fio`** : ni préfixe `entity_prefix`, ni valeur par défaut `fio`, ni dans la doc/exemples/tests.
+3. **Détection automatique** des instances Flow.io dans Home Assistant (registre d'appareils/entités). Plusieurs instances possibles (`flowio`, `flowiolab`) : jamais mélangées, pas de repli silencieux ; ambigu ou absent = vide.
+4. **Aucun appel MQTT direct** (pas de `mqtt.publish`, pas de `mqtt/subscribe`, pas de `mqtt_topic`) : uniquement des services/entités Home Assistant natifs.
+5. Compilation, tests et audit **uniquement via PlatformIO** : `pio run -e homeassistant [-t check|test|audit|package]`.
+6. Distribution dans HA via **HACS depuis GitHub** (préféré) ou fichier local. **Ne pas écrire en dur `stephdust`** (ni aucun propriétaire de dépôt) dans le code, les scripts ou la doc : l'URL du dépôt se déduit ou se configure.
+7. Économiser temps et jetons : changements étroits et centralisés, pas de refonte, pas de fonctionnalités nouvelles non demandées.
+8. Rester hors de `main`, `dev` et du firmware ; pas de fusion ni de release sans accord ; ne jamais committer `playwright.local.config.ts`, `node_modules`, `dist`, `test-results`.
+9. Réponses en français.
+
+## Décisions techniques
+- Point d'entrée unique des identifiants : `entityId(prefix, role)` dans `src/entities.ts`. L'« identifiant d'instance » interne (ex-préfixe) n'est plus saisi : il est **déduit du registre HA** pour l'appareil choisi (vote sur les suffixes firmware connus, sur les entités de cet appareil seulement).
+- Configuration utilisateur : clé `device` (id d'appareil du registre, sélecteur `device` HA). Absente + une seule instance détectée = utilisée ; plusieurs instances = choix obligatoire (message explicite).
+- Détection d'une instance Flow.io : appareil avec au moins 3 signatures de rôle firmware parmi les entités.
+- Alarmes (ex-MQTT) : à remplacer par l'entité native d'évaluation des alarmes (interrupteur HA) ; à confirmer côté firmware.
+- HACS exige `hacs.json` à la racine d'un dépôt : cartes en sous-dossier du dépôt firmware = **point ouvert** (voir ci-dessous).
+
+## Points ouverts
+- HACS depuis le dépôt firmware vs dépôt dédié alimenté par workflow.
+- Version : `package.json` (0.3.5) vs `scripts/check_version.py` (version firmware AAAA.M.P).
+- Entité native pour l'évaluation des alarmes : vérifier la découverte firmware (`docs/modules/HAModule.md`).
+
+## Lots
+| Lot | Contenu | État |
+|---|---|---|
+| 0 | Base : sources du dépôt de cartes + Polytropic/AquaGem copiées dans `HomeAssistant/`, scripts PlatformIO, env `homeassistant` | fait (non validé) |
+| 1 | Découverte des instances par le registre HA + contrôleur de résolution (remplace `entity_prefix`) | à faire |
+| 2 | Éditeurs : sélecteur d'appareil, suppression `entity_prefix`/`fio`/`mqtt_topic` | à faire |
+| 3 | Suppression `maintenance-mqtt.ts`, alarmes via entité HA | à faire |
+| 4 | Cartes Polytropic/AquaGem sur le même mécanisme | à faire |
+| 5 | Tests unitaires, build, `pio run -e homeassistant` | à faire |
+| 6 | Doc/exemples/HACS sans propriétaire en dur ; test réel HA (flowio + flowiolab) | à faire |
+
+## Journal
+- 2026-12-16 : redémarrage depuis `dev`, lot 0 en place.
