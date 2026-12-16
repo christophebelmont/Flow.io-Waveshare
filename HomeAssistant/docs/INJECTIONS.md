@@ -8,12 +8,12 @@ injections: [ph_injected, disinfection_injected]
 
 Formule pour chaque pompe : `mL = temps de marche du jour en secondes / 3600 × débit configuré en L/h × 1000`, arrondi au mL. Il s’agit d’une estimation, pas d’une mesure physique et jamais d’une commande de dosage.
 
-Sources par défaut avec le préfixe fio :
+Sources par défaut pour l’instance détectée (`unit_a` dans cet exemple) :
 
 | Pompe | Compteur du jour | Débit |
 | --- | --- | --- |
-| pH | sensor.fio_data_145 | number.fio_pd1_flow |
-| Désinfectant | sensor.fio_data_146 | number.fio_pd2_flow |
+| pH | sensor.unit_a_data_145 | number.unit_a_pd1_flow |
+| Désinfectant | sensor.unit_a_data_146 | number.unit_a_pd2_flow |
 
 Le catalogue actuel du firmware utilise data_(144 + slot) pour les temps de marche journaliers. Le nom pd_chl_pmp_upt donné dans l’exemple d’un ancien tableau n’est pas utilisé comme alias automatique.
 
@@ -25,4 +25,4 @@ Le calcul réapplique le débit courant à tout le compteur du jour. Changer le 
 
 Les tuiles de température en présentation Tuile sont réduites à un gabarit d’environ 68 px de haut. Les présentations de température explicitement configurées en jauge gardent le gabarit des jauges et ne sont pas comprimées.
 
-Sources firmware vérifiées : src/Core/Generated/DataValueCatalog_Generated.h, src/Core/Values/PoolDeviceValues.h et src/Profiles/Waveshare/PoolRoleHaDiscovery.h dans ben33880/Flow.io-Waveshare.
+Sources firmware vérifiées : src/Core/Generated/DataValueCatalog_Generated.h, src/Core/Values/PoolDeviceValues.h et src/Profiles/Waveshare/PoolRoleHaDiscovery.h dans le dépôt du firmware Flow.io-Waveshare.

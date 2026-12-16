@@ -1,6 +1,6 @@
 # Flow.io Home Assistant Cards
 
-Cartes de supervision et de pilotage pour les entités MQTT du firmware Flow.io-Waveshare. La version 0.3.2 a été construite ; la version 0.3.3 est en préparation. Le brouillon de release et la publication restent des étapes distinctes.
+Cartes de supervision et de pilotage pour les entités Home Assistant du firmware Flow.io-Waveshare. Le brouillon de release et la publication restent des étapes distinctes.
 
 | Carte Piscine — clair | Carte Piscine — sombre |
 |---|---|
@@ -22,13 +22,11 @@ Cartes de supervision et de pilotage pour les entités MQTT du firmware Flow.io-
 
 ```yaml
 type: custom:flowio-polytropic-card
-entity_prefix: fio
 device_slot: 7
 ```
 
 ```yaml
 type: custom:flowio-aquagem-card
-entity_prefix: fio
 device_slot: 0
 eco_rpm: 1200
 normal_rpm: 1800
@@ -63,7 +61,7 @@ Les cartes reprennent le thème Home Assistant et les motifs visuels Flow.io dé
 
 ## Installation
 
-Après publication d'une release vérifiée, ajouter `ben33880/flowio-home-assistant-cards` aux dépôts personnalisés HACS, catégorie Dashboard. Le dépôt n'est pas ajouté automatiquement au catalogue HACS par défaut.
+Après publication d'une release vérifiée, ajouter `<propriétaire>/<dépôt>` aux dépôts personnalisés HACS, catégorie Dashboard. Le dépôt n'est pas ajouté automatiquement au catalogue HACS par défaut.
 
 Ressource attendue : `/hacsfiles/flowio-home-assistant-cards/flowio-home-assistant-cards.js`, type module JavaScript. Ne pas charger simultanément une ancienne copie manuelle. Voir [installation HACS et manuelle](docs/HACS.md).
 
@@ -72,7 +70,6 @@ Ressource attendue : `/hacsfiles/flowio-home-assistant-cards/flowio-home-assista
 ```yaml
 type: custom:flowio-pool-card
 title: Supervision
-entity_prefix: fio
 grid_options:
   columns: full
 display:
@@ -100,11 +97,13 @@ Toutes les options disponibles sont cochées par défaut dans les paramètres de
 
 Dans une vue Sections, `grid_options: { columns: full }` fait occuper à la carte toute la largeur de sa section par défaut lors de son ajout.
 
-Le préfixe vaut `fio` par défaut : `piscine` construit `sensor.piscine_io_ph`. Un préfixe vide est accepté. Les noms métier du firmware sont conservés ; aucun choix automatique d'une entité suffixée `_2`.
+## Instances Flow.io
+
+Les cartes détectent automatiquement les instances Flow.io dans le registre d’appareils et d’entités de Home Assistant : aucun préfixe à saisir. Avec une seule instance, elle est utilisée. Avec plusieurs, choisir l’appareil dans l’éditeur de la carte (champ `controller`, identifiant d’appareil Home Assistant) ; sans choix, la carte n’affiche rien plutôt que de mélanger deux instances. Les cartes n’utilisent que des services et entités Home Assistant natifs, jamais de commande MQTT directe. Les noms métier du firmware sont conservés ; aucun choix automatique d’une entité suffixée `_2`.
 
 Les anciens champs `entities`, `features`, `show_tanks`, `treatment` et `measurements` au premier niveau de la synthèse sont rejetés. Recréer les anciennes configurations avec `display`. Pour les historiques, `measurements` reste au premier niveau.
 
-Pour compatibilité, l’ancien champ `display.treatment` n’empêche pas le chargement d’une carte, mais n’a plus d’effet ; le mode actif vient de `select.<préfixe>_pl_modes_dis`.
+Pour compatibilité, l’ancien champ `display.treatment` n’empêche pas le chargement d’une carte, mais n’a plus d’effet ; le mode actif vient de `select.<instance>_pl_modes_dis`.
 
 ## Entête
 
@@ -113,7 +112,6 @@ Pour compatibilité, l’ancien champ `display.treatment` n’empêche pas le ch
 ```yaml
 type: custom:flowio-header-card
 title: État du bassin
-entity_prefix: fio
 design: standard
 measurements: [water_temperature, orp, air_temperature]
 status: true
@@ -121,7 +119,7 @@ grid_options:
   columns: full
 ```
 
-Le statut vient des alarmes firmware (`sensor.<préfixe>_alm_active_count` et `binary_sensor.<préfixe>_alm_any_active`) : « État normal » ou « Alarme en cours ». La phrase de contexte suit le mode de filtration (`switch.<préfixe>_pl_modes_auto`) et le type de traitement (`select.<préfixe>_pl_modes_dis`). Les jauges utilisent les bornes `min`/`max` des entités et le thème Home Assistant ; sans ces bornes, l’anneau reste vide. `status: false` masque le bandeau de statut. `design` vaut `standard` (thème Home Assistant) ou `flowio` (fond dégradé bleu avec vague en bas et jauges cyan/vert/orange) ; sur mobile, les jauges sont centrées horizontalement. Dans l’éditeur, la liste « Ordre d’affichage » (placée avant la liste des jauges) permet de classer les jauges affichées. Cette carte est autonome : elle ne modifie pas la carte piscine.
+Le statut vient des alarmes firmware (`sensor.<instance>_alm_active_count` et `binary_sensor.<instance>_alm_any_active`) : « État normal » ou « Alarme en cours ». La phrase de contexte suit le mode de filtration (`switch.<instance>_pl_modes_auto`) et le type de traitement (`select.<instance>_pl_modes_dis`). Les jauges utilisent les bornes `min`/`max` des entités et le thème Home Assistant ; sans ces bornes, l’anneau reste vide. `status: false` masque le bandeau de statut. `design` vaut `standard` (thème Home Assistant) ou `flowio` (fond dégradé bleu avec vague en bas et jauges cyan/vert/orange) ; sur mobile, les jauges sont centrées horizontalement. Dans l’éditeur, la liste « Ordre d’affichage » (placée avant la liste des jauges) permet de classer les jauges affichées. Cette carte est autonome : elle ne modifie pas la carte piscine.
 
 ## Filtration
 
@@ -130,10 +128,9 @@ Le statut vient des alarmes firmware (`sensor.<préfixe>_alm_active_count` et `b
 ```yaml
 type: custom:flowio-filtration-card
 title: Filtration
-entity_prefix: fio
 ```
 
-La carte affiche la plage de filtration calculée par Flow.io depuis `sensor.<préfixe>_pl_flt_start` et `sensor.<préfixe>_pl_flt_stop` : frise sur 24 h, repère de l’heure courante, début, fin et durée prévue. C’est une fenêtre prévue, distincte des compteurs journaliers. `title` et `description` sont personnalisables.
+La carte affiche la plage de filtration calculée par Flow.io depuis `sensor.<instance>_pl_flt_start` et `sensor.<instance>_pl_flt_stop` : frise sur 24 h, repère de l’heure courante, début, fin et durée prévue. C’est une fenêtre prévue, distincte des compteurs journaliers. `title` et `description` sont personnalisables.
 
 ## Traitement
 
@@ -141,10 +138,9 @@ La carte affiche la plage de filtration calculée par Flow.io depuis `sensor.<pr
 
 ```yaml
 type: custom:flowio-treatment-card
-entity_prefix: fio
 ```
 
-La carte lit le type de traitement depuis `select.<préfixe>_pl_modes_dis` et affiche uniquement les informations du traitement actif ; elle ne permet pas de le modifier. Chlore/Brome : `switch.<préfixe>_pl_dis_auto`, `number.<préfixe>_pl_dis_setpoint`, `number.<préfixe>_pl_dis_window`. Électrolyse : `select.<préfixe>_pl_swg_ctrl`, `number.<préfixe>_pl_swg_dly_elec`, `number.<préfixe>_pl_swg_min_temp`. Oxygène actif : `number.<préfixe>_pl_o2_vol`, `number.<préfixe>_pl_o2_dose`, `number.<préfixe>_pl_o2_split`, `sensor.<préfixe>_pl_o2_pending`. Une entité absente est signalée explicitement, jamais remplacée par zéro.
+La carte lit le type de traitement depuis `select.<instance>_pl_modes_dis` et affiche uniquement les informations du traitement actif ; elle ne permet pas de le modifier. Chlore/Brome : `switch.<instance>_pl_dis_auto`, `number.<instance>_pl_dis_setpoint`, `number.<instance>_pl_dis_window`. Électrolyse : `select.<instance>_pl_swg_ctrl`, `number.<instance>_pl_swg_dly_elec`, `number.<instance>_pl_swg_min_temp`. Oxygène actif : `number.<instance>_pl_o2_vol`, `number.<instance>_pl_o2_dose`, `number.<instance>_pl_o2_split`, `sensor.<instance>_pl_o2_pending`. Une entité absente est signalée explicitement, jamais remplacée par zéro.
 
 ## Équipements
 
@@ -153,9 +149,8 @@ La carte lit le type de traitement depuis `select.<préfixe>_pl_modes_dis` et af
 ```yaml
 type: custom:flowio-equipment-card
 title: Équipements
-entity_prefix: fio
 columns: 2
-entities: [switch.fio_io_flt_pmp, switch.fio_io_ph_pmp, switch.fio_io_chl_pmp]
+entities: [switch.unit_a_io_flt_pmp, switch.unit_a_io_ph_pmp, switch.unit_a_io_chl_pmp]
 ```
 
 Carte encadrée contenant une grille de tuiles standard Home Assistant. Le nom, le nombre de colonnes (1–6), le texte à retirer devant les noms (ex. « Flow.io Waveshare », vide = détection automatique) et la liste des entités se règlent dans l’éditeur ; la liste « Ordre d’affichage » qui précède la liste de choix permet de classer les entités dans l’ordre d’apparition par glisser-déposer (poignée à trois lignes). Cliquer sur l’icône bascule l’entité ; cliquer ailleurs ouvre l’entité. Les couleurs suivent l’état (tuile standard). Les démarrages sensibles et les sécurités restent gérés par Flow.io.
@@ -167,9 +162,8 @@ Carte encadrée contenant une grille de tuiles standard Home Assistant. Le nom, 
 ```yaml
 type: custom:flowio-modes-card
 title: Modes
-entity_prefix: fio
 columns: 2
-entities: [switch.fio_pl_modes_auto, switch.fio_pl_modes_winter, switch.fio_pl_ph_auto_mode]
+entities: [switch.unit_a_pl_modes_auto, switch.unit_a_pl_modes_winter, switch.unit_a_pl_ph_auto_mode]
 ```
 
 Même modèle que la carte Équipements : grille de tuiles standard, nom, colonnes, texte à retirer devant les noms et entités configurables, avec la liste « Ordre d’affichage » pour classer les modes. Cliquer sur l’icône bascule le mode ; cliquer ailleurs ouvre l’entité. Les modifications peuvent changer le pilotage automatique ; les sécurités restent dans Flow.io.
@@ -181,12 +175,11 @@ Même modèle que la carte Équipements : grille de tuiles standard, nom, colonn
 ```yaml
 type: custom:flowio-probes-card
 title: Sondes
-entity_prefix: fio
 columns: 2
-entities: [sensor.fio_io_wat_tmp, sensor.fio_io_orp]
+entities: [sensor.unit_a_io_wat_tmp, sensor.unit_a_io_orp]
 name_prefix: ''
 items:
-  sensor.fio_io_orp:
+  sensor.unit_a_io_orp:
     name: Redox
     color: '#8e24aa'
     min: 350
@@ -200,8 +193,7 @@ items:
 
 ```yaml
 type: custom:flowio-probe-card
-entity_prefix: fio
-entity: sensor.fio_io_ph
+entity: sensor.unit_a_io_ph
 name_prefix: ''
 item:
   name: pH
@@ -220,10 +212,9 @@ Même modèle que la carte Sondes, pour une seule entité. Le titre de la carte 
 ```yaml
 type: custom:flowio-alarms-card
 title: Alarmes
-entity_prefix: fio
 ```
 
-Synthèse des alarmes surveillées (`binary_sensor.<préfixe>_alm_*_active`) : nombre total et état, puis liste des alarmes actives. `name_prefix` retire un texte devant les noms (vide = détection automatique). Aucune alarme n’est acquittée par cette carte.
+Synthèse des alarmes surveillées (`binary_sensor.<instance>_alm_*_active`) : nombre total et état, puis liste des alarmes actives. `name_prefix` retire un texte devant les noms (vide = détection automatique). Aucune alarme n’est acquittée par cette carte.
 
 ## État système
 
@@ -232,7 +223,6 @@ Synthèse des alarmes surveillées (`binary_sensor.<préfixe>_alm_*_active`) : n
 ```yaml
 type: custom:flowio-status-card
 title: État système
-entity_prefix: fio
 items: [wifi_ip, sys_hp_free, sys_upt_mn]
 ```
 
@@ -245,12 +235,11 @@ Informations réseau et système du contrôleur : adresse IP/MAC, signal Wi-Fi, 
 ```yaml
 type: custom:flowio-override-card
 title: Forçage temporaire
-entity_prefix: fio
 device: Filtration
 durations: [5, 15, 30, 60]
 ```
 
-Force l’équipement choisi en marche ou à l’arrêt pendant une durée sélectionnée (5, 15, 30, 60 min), puis termine le forçage. L’équipement se choisit dans la liste publiée par Flow.io (`select.<préfixe>_pdm_ovr_target`) ; les durées sont modifiables. Les commandes demandent confirmation et Flow.io reste responsable des sécurités.
+Force l’équipement choisi en marche ou à l’arrêt pendant une durée sélectionnée (5, 15, 30, 60 min), puis termine le forçage. L’équipement se choisit dans la liste publiée par Flow.io (`select.<instance>_pdm_ovr_target`) ; les durées sont modifiables. Les commandes demandent confirmation et Flow.io reste responsable des sécurités.
 
 ## Graphique
 
@@ -261,14 +250,13 @@ Force l’équipement choisi en marche ou à l’arrêt pendant une durée séle
 ```yaml
 type: custom:flowio-graph-card
 title: Température de l’eau
-entity_prefix: fio
-entities: [sensor.fio_io_wat_tmp]
+entities: [sensor.unit_a_io_wat_tmp]
 hours_to_show: 12
 chart_type: line
 colors:
-  sensor.fio_io_wat_tmp: '#0288d1'
+  sensor.unit_a_io_wat_tmp: '#0288d1'
 shades:
-  switch.fio_io_flt_pmp: ''
+  switch.unit_a_io_flt_pmp: ''
 ```
 
 Un seul graphique ApexCharts, en courbe (`line`) ou en barres (`bar`). `entities` liste les séries (l’éditeur propose toutes les entités du préfixe) ; `name_prefix` retire un texte devant les noms (vide = détection automatique) ; chaque série peut recevoir une couleur via `colors` (choix par pastilles dans l’éditeur, ou code CSS). La couleur n’est portée que par le graphique : en-tête et pied restent au thème. Des boutons de période (6 h, 12 h, 24 h, 7 j) ajustent l’intervalle ; `hours_to_show` fixe la période par défaut (12 h, 1–168). `shades` liste des entités on/off (pdN) : leurs périodes allumées sont ombrées dans le graphique, avec une couleur pastel réglable dans l’éditeur (vide = palette par défaut). Avec une seule entité, l’en-tête affiche son nom, son unité et la valeur actuelle, et le pied le minimum, la moyenne des échantillons et le maximum ; `show_stats: false` masque ce bandeau Min · Moy · Max. Les données proviennent du Recorder ; aucune valeur indisponible n’est remplacée par zéro. Les valeurs sont consolidées selon la période (moyenne par intervalle) via les statistiques du Recorder : 5 min sur 6 h, 10 min sur 12 h, 15 min sur 24 h et 1 h sur 7 j, pour alléger le chargement ; les entités sans statistiques retombent sur l’historique brut, regroupé de la même façon.
@@ -277,7 +265,6 @@ Un seul graphique ApexCharts, en courbe (`line`) ou en barres (`bar`). `entities
 
 ```yaml
 type: custom:flowio-history-card
-entity_prefix: fio
 hours_to_show: 24
 measurements: [water_temperature, ph, orp, pressure]
 calculated_values: [v00, v01]
@@ -290,12 +277,11 @@ Le Recorder doit fournir les historiques des entités choisies. Les valeurs calc
 ```yaml
 type: custom:flowio-state-history-card
 title: Historique
-entity_prefix: fio
 name_prefix: Flow.io Waveshare
 entities:
-  - switch.fio_io_flt_pmp
-  - switch.fio_io_lights
-  - binary_sensor.fio_alm_any_active
+  - switch.unit_a_io_flt_pmp
+  - switch.unit_a_io_lights
+  - binary_sensor.unit_a_alm_any_active
 ```
 
 Une frise par entité couvre les 24 heures de la journée en cours : la piste reste grise quand l'état est inactif et prend la couleur d'activation quand il est actif (`on` ou `true`), l'icône s'allume avec l'état et un badge en haut de la frise marque l'heure courante, avec la durée d'activation du jour à droite. Les entités se choisissent dans la liste des interrupteurs et capteurs binaires du préfixe (`switch.*` et `binary_sensor.*`) ; `name_prefix` retire un texte devant les noms (vide = détection automatique) et l'ordre d'affichage se règle par glisser-déposer dans l'éditeur. Chaque entité peut être personnalisée via `items[<entité>]` : `name` (nom affiché, remplace le préfixe retiré) et `color` (couleur d'activation, choisie par pastilles dans l'éditeur ou code CSS ; vide = couleur d'activation par défaut). Les données viennent du Recorder ; une entité absente n'est pas transformée en zéro.
@@ -308,19 +294,18 @@ Une frise par entité couvre les 24 heures de la journée en cours : la piste re
 type: custom:flowio-actuator-card
 title: Équipements du bassin
 subtitle: Contrôle et suivi de consommation
-entity_prefix: fio
 entities:
-  - switch.fio_io_flt_pmp
-  - switch.fio_io_ph_pmp
-  - switch.fio_io_chl_pmp
-  - switch.fio_io_robot
-  - switch.fio_io_fill_pmp
-  - switch.fio_io_chl_gen
+  - switch.unit_a_io_flt_pmp
+  - switch.unit_a_io_ph_pmp
+  - switch.unit_a_io_chl_pmp
+  - switch.unit_a_io_robot
+  - switch.unit_a_io_fill_pmp
+  - switch.unit_a_io_chl_gen
 resets:
-  switch.fio_io_robot: button.fio_pd_reset_upt_robot
+  switch.unit_a_io_robot: button.unit_a_pd_reset_upt_robot
 ```
 
-Tableau des actionneurs sans interrupteur : nom, icône et durées de fonctionnement **jour / semaine / mois / total**, lues dans les attributs de chaque entité de commutation (`uptime_day_s`, `uptime_week_s`, `uptime_month_s`, `uptime_total_s` — en secondes — par défaut, modifiables via `runtime_keys`). L'icône prend la couleur d'activation quand l'actionneur est en marche (`on`), sinon elle reste neutre. Les durées nulles sont grisées. Un bouton ↺ en fin de ligne remet à zéro les compteurs de l'actionneur (`button.<préfixe>_pd_reset_upt_*`), et « Tout remettre à zéro » cible `button.<préfixe>_pd_reset_upt_all`. Le mapping rôle → remise à zéro couvre filtration, pompe pH, désinfection, électrolyseur et remplissage ; les autres actionneurs se règlent via `resets[<entité>]`. Les commandes demandent confirmation. L'éditeur permet de choisir le titre, le sous-titre, le préfixe, le texte à retirer devant les noms et la liste des actionneurs, et l'ordre se règle par glisser-déposer.
+Tableau des actionneurs sans interrupteur : nom, icône et durées de fonctionnement **jour / semaine / mois / total**, lues dans les attributs de chaque entité de commutation (`uptime_day_s`, `uptime_week_s`, `uptime_month_s`, `uptime_total_s` — en secondes — par défaut, modifiables via `runtime_keys`). L'icône prend la couleur d'activation quand l'actionneur est en marche (`on`), sinon elle reste neutre. Les durées nulles sont grisées. Un bouton ↺ en fin de ligne remet à zéro les compteurs de l'actionneur (`button.<instance>_pd_reset_upt_*`), et « Tout remettre à zéro » cible `button.<instance>_pd_reset_upt_all`. Le mapping rôle → remise à zéro couvre filtration, pompe pH, désinfection, électrolyseur et remplissage ; les autres actionneurs se règlent via `resets[<entité>]`. Les commandes demandent confirmation. L'éditeur permet de choisir le titre, le sous-titre, le préfixe, le texte à retirer devant les noms et la liste des actionneurs, et l'ordre se règle par glisser-déposer.
 
 ## Gestion des alarmes
 
@@ -329,19 +314,18 @@ Tableau des actionneurs sans interrupteur : nom, icône et durées de fonctionne
 ```yaml
 type: custom:flowio-alarm-detail-card
 title: Gestion des alarmes
-entity_prefix: fio
 alarms:
-  - binary_sensor.fio_alm_1_active
-  - binary_sensor.fio_alm_2_active
-  - binary_sensor.fio_alm_3_active
+  - binary_sensor.unit_a_alm_1_active
+  - binary_sensor.unit_a_alm_2_active
+  - binary_sensor.unit_a_alm_3_active
 ```
 
-Tableau des alarmes : nom, **condition** (`Active` en rouge ; `Inactive` en orange si l'alarme est active/latchée ; `Inactive` en vert sinon, d'après `attributes.condition` et l'état du `binary_sensor`) et **action**. L'icône de la ligne passe en rouge quand l'alarme est active. Les alarmes latchées (`latch_enabled`) proposent un bouton d'acquittement (icône ↻, `button.<préfixe>_alm_<id>_reset`, activé si `resettable`) ; les autres laissent la colonne vide. Un en-tête récapitule « N alarmes · M à acquitter » et un bouton **« Acquitter les disponibles »** traite toutes les alarmes acquittables. Les commandes demandent confirmation. Les alarmes se choisissent dans la liste `binary_sensor.<préfixe>_alm_*_active` (éditeur), avec `name_prefix` pour retirer un texte devant les noms et classement par glisser-déposer.
+Tableau des alarmes : nom, **condition** (`Active` en rouge ; `Inactive` en orange si l'alarme est active/latchée ; `Inactive` en vert sinon, d'après `attributes.condition` et l'état du `binary_sensor`) et **action**. L'icône de la ligne passe en rouge quand l'alarme est active. Les alarmes latchées (`latch_enabled`) proposent un bouton d'acquittement (icône ↻, `button.<instance>_alm_<id>_reset`, activé si `resettable`) ; les autres laissent la colonne vide. Un en-tête récapitule « N alarmes · M à acquitter » et un bouton **« Acquitter les disponibles »** traite toutes les alarmes acquittables. Les commandes demandent confirmation. Les alarmes se choisissent dans la liste `binary_sensor.<instance>_alm_*_active` (éditeur), avec `name_prefix` pour retirer un texte devant les noms et classement par glisser-déposer.
 
 ## Commandes et limites
 
 - Consulter une valeur ouvre les informations de l'entité ; changer un contrôle peut commander la piscine.
-- Si `network` ou `system` est sélectionné dans `display.information`, une icône discrète « Système » apparaît juste après le titre « Supervision » ; les badges « Traitement » et « Alertes » sont alignés à droite. Le bouton est utilisable au toucher sur mobile. Le dialogue présente les informations réseau et système ; la ligne « Signal Wi-Fi » apparaît uniquement si sa valeur est disponible. Les icônes proviennent des entités Home Assistant ; tension (V) et courant (A) sont lus depuis `sensor.<préfixe>_io_voltage` et `sensor.<préfixe>_io_current`, indépendamment de `device_slot`.
+- Si `network` ou `system` est sélectionné dans `display.information`, une icône discrète « Système » apparaît juste après le titre « Supervision » ; les badges « Traitement » et « Alertes » sont alignés à droite. Le bouton est utilisable au toucher sur mobile. Le dialogue présente les informations réseau et système ; la ligne « Signal Wi-Fi » apparaît uniquement si sa valeur est disponible. Les icônes proviennent des entités Home Assistant ; tension (V) et courant (A) sont lus depuis `sensor.<instance>_io_voltage` et `sensor.<instance>_io_current`, indépendamment de `device_slot`.
 - Les actions de remplissage sélectionnées apparaissent sous forme d’icônes avec infobulle à côté des jauges des cuves pH et désinfectant. Les remises à zéro sélectionnées pour filtration, pH et désinfection apparaissent sous leur durée correspondante dans « Horaires & durées ». Une durée est affichée automatiquement si son action de remise à zéro est sélectionnée. Les actions gardent leur confirmation et sont omises du panneau général lorsqu’elles sont placées auprès de leur valeur.
 - Les autres boutons s’affichent uniquement lorsqu’ils sont sélectionnés. Le forçage temporaire s’ouvre dans une boîte de dialogue Home Assistant avec le formulaire et les commandes disponibles du firmware ; sa sélection est globale et partagée entre utilisateurs.
 - La pression est affichée et historisée sans conversion, telle que fournie par l’entité firmware. Son échelle visuelle par défaut est numérique (0,15–1,8), sans hypothèse d’unité ni zone de qualité.

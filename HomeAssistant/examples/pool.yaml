@@ -1,6 +1,5 @@
 type: custom:flowio-pool-card
 title: Supervision
-instance: fio
 display:
   measurements: [water_temperature, ph, orp, pressure]
   setpoints: [ph_setpoint, orp_setpoint]

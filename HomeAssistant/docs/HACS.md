@@ -10,7 +10,7 @@ Le workflow **Publish HACS prerelease (manual)** peut publier une beta depuis `m
 
 ## Après publication : HACS
 
-1. Ajouter https://github.com/ben33880/flowio-home-assistant-cards aux dépôts personnalisés HACS, catégorie Dashboard.
+1. Ajouter l’URL GitHub du dépôt qui publie les releases de ces cartes aux dépôts personnalisés HACS, catégorie Dashboard.
 2. Télécharger explicitement la version publiée souhaitée. Le dépôt n'est pas ajouté automatiquement au catalogue HACS par défaut.
 3. Vérifier la ressource `/hacsfiles/flowio-home-assistant-cards/flowio-home-assistant-cards.js`, type module JavaScript.
 4. Supprimer les anciennes ressources manuelles ou en double, puis recharger le frontend.

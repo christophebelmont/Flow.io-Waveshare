@@ -18,6 +18,7 @@ Fichier de reprise : à relire en entier au début de chaque session, à mettre 
 7. Économiser temps et jetons : changements étroits et centralisés, pas de refonte, pas de fonctionnalités nouvelles non demandées.
 8. Rester hors de `main`, `dev` et du firmware ; pas de fusion ni de release sans accord ; ne jamais committer `playwright.local.config.ts`, `node_modules`, `dist`, `test-results`.
 9. Réponses en français.
+10. Les noms d'instance (`flowio`, `flowiolab`…) ne sont que des exemples : jamais en dur dans le code ni les tests (tests : `unit_a`, `unit_b`).
 
 ## Décisions techniques
 - Point d'entrée unique des identifiants : `entityId(prefix, role)` dans `src/entities.ts`. L'« identifiant d'instance » interne (ex-préfixe) n'est plus saisi : il est **déduit du registre HA** pour l'appareil choisi (vote sur les suffixes firmware connus, sur les entités de cet appareil seulement).
@@ -37,12 +38,13 @@ Fichier de reprise : à relire en entier au début de chaque session, à mettre 
 | Lot | Contenu | État |
 |---|---|---|
 | 0 | Base : sources du dépôt de cartes + Polytropic/AquaGem copiées dans `HomeAssistant/`, scripts PlatformIO, env `homeassistant`, `hacs.json` racine, CI racine, `alm_enabled` firmware, version firmware | fait (non validé) |
-| 1 | Découverte des instances par le registre HA + contrôleur de résolution (remplace `entity_prefix`) | à faire |
-| 2 | Éditeurs : sélecteur d'appareil, suppression `entity_prefix`/`fio`/`mqtt_topic` | à faire |
-| 3 | Suppression `maintenance-mqtt.ts`, alarmes via entité HA | à faire |
-| 4 | Cartes Polytropic/AquaGem sur le même mécanisme | à faire |
-| 5 | Tests unitaires, build, `pio run -e homeassistant` | à faire |
-| 6 | Doc/exemples/HACS sans propriétaire en dur ; test réel HA (flowio + flowiolab) | à faire |
+| 1 | Découverte des instances par le registre HA (`src/instance.ts`, `InstanceController` dans chaque carte), tests `tests/instance.test.ts` | fait, 139 tests OK |
+| 2 | Éditeurs : sélecteur d'appareil `controller`, suppression `entity_prefix`/`fio`/`mqtt_topic`, noms d'instance en dur retirés (tests : `unit_a`/`unit_b`) | fait |
+| 3 | Suppression `maintenance-mqtt.ts`, alarmes via `switch.<instance>_alm_enabled` | fait |
+| 4 | Cartes Polytropic/AquaGem sur le même mécanisme (`powerEntity`/`setpointEntity` calculés au rendu) | fait |
+| 5 | Tests unitaires, build, `pio run -e homeassistant`, e2e Playwright | unitaires + bundle OK en local (Node 22) ; pio/e2e à lancer par l'utilisateur |
+| 6 | Doc/exemples sans propriétaire ni `fio` | doc fait ; workflows release à déplacer à la racine, test réel HA (2 instances) à faire |
 
 ## Journal
 - 2026-12-16 : redémarrage depuis `dev`, lot 0 en place.
+- 2026-12-16 : lots 1 à 4 et doc faits ; consigne ajoutée : aucun nom d'instance (`flowio`, `flowiolab`…) en dur, ce ne sont que des exemples.

@@ -4,7 +4,7 @@ Node.js 24 via .nvmrc. Utiliser nvm install, nvm use, npm ci, npm test et npm ru
 
 Les captures de référence des cartes en thèmes clair et sombre sont vérifiées par Playwright dans `e2e/readme-snapshots.spec.ts` et stockées dans `docs/`. Pour les actualiser après un changement visuel intentionnel, exécuter `npx playwright test e2e/readme-snapshots.spec.ts --update-snapshots`, puis revoir et versionner les images avec les changements de code.
 
-La synthèse accepte uniquement le format entity_prefix + display + tank_slots, sans anciens champs ni associations manuelles. Voir examples/pool.yaml et docs/DISPLAY.md. Les suffixes firmware et rôles métier sont centralisés dans src/entities.ts. Les historiques conservent leur format entity_prefix + measurements.
+La synthèse accepte uniquement le format controller (optionnel) + display + tank_slots, sans anciens champs ni associations manuelles. Voir examples/pool.yaml et docs/DISPLAY.md. Les suffixes firmware et rôles métier sont centralisés dans src/entities.ts. Les historiques conservent leur format controller (optionnel) + measurements.
 
 Le traitement annoncé n'est qu'une information facultative. Ne pas réintroduire de masquage ou de verrou de commande par reconnaissance de son libellé. Les actions exigent un équipement sélectionné, une entité on/off disponible et la confirmation de démarrage sensible ; l'autorisation opérationnelle reste dans Flow.io. Aucune commande n'est exécutée par les tests ou la démo sur du matériel réel.
 

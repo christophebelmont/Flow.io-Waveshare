@@ -11,7 +11,6 @@ views:
         cards:
           - type: custom:flowio-pool-card
             title: Piscine
-            instance: fio
             display:
               measurements: [water_temperature, ph, orp, pressure]
               setpoints: [ph_setpoint, orp_setpoint]
@@ -25,6 +24,5 @@ views:
         cards:
           - type: custom:flowio-history-card
             title: Qualité de l’eau · 24 h
-            instance: fio
             hours_to_show: 24
             measurements: [water_temperature, ph, orp, pressure]
