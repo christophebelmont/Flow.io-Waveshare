@@ -1,3 +1,4 @@
+import { InstanceController } from './instance';
 import { LitElement, html, css, nothing } from 'lit';
 import { ensureHaElements } from './ha-controls';
 import { overrideEntityIds } from './firmware-model';
@@ -12,6 +13,7 @@ import {
 } from './override-model';
 
 class FlowioOverrideCard extends LitElement {
+  readonly instanceResolver = new InstanceController(this, () => this.hass, () => this.config);
   static properties = { hass: { attribute: false }, config: { state: true }, duration: { state: true }, busy: { state: true }, error: { state: true } };
   declare hass?: Hass;
   private config?: OverrideConfig;
@@ -35,13 +37,13 @@ class FlowioOverrideCard extends LitElement {
   private async force(action: 'on' | 'off' | 'release') {
     const config = this.config, hass = this.hass;
     if (!config || !hass || this.busy) return;
-    const ids = overrideEntityIds(config.entity_prefix);
+    const ids = overrideEntityIds(config.instance);
     const device = config.device;
     const minutes = this.duration ?? Number(hass.states[ids.duration]?.state);
     if (action === 'release') {
       if (!window.confirm('Terminer le forçage temporaire ? Flow.io reprend son pilotage guidé.')) return;
     } else {
-      if (!device || !overrideDevices(hass, config.entity_prefix).includes(device)) {
+      if (!device || !overrideDevices(hass, config.instance).includes(device)) {
         this.error = 'Équipement non disponible dans Flow.io.';
         return;
       }
@@ -75,13 +77,13 @@ class FlowioOverrideCard extends LitElement {
   render() {
     const config = this.config, hass = this.hass;
     if (!config || !hass) return html`<ha-card><div class=body>En attente de Home Assistant…</div></ha-card>`;
-    const ids = overrideEntityIds(config.entity_prefix);
-    const devices = overrideDevices(hass, config.entity_prefix);
+    const ids = overrideEntityIds(config.instance);
+    const devices = overrideDevices(hass, config.instance);
     const device = config.device;
     const known = !!device && devices.includes(device);
-    const forced = overrideForced(hass, config.entity_prefix);
-    const remaining = overrideRemainingMinutes(hass, config.entity_prefix);
-    const canForce = overrideAvailable(hass, config.entity_prefix);
+    const forced = overrideForced(hass, config.instance);
+    const remaining = overrideRemainingMinutes(hass, config.instance);
+    const canForce = overrideAvailable(hass, config.instance);
     const entityDuration = Number(hass.states[ids.duration]?.state);
     const selected = this.duration ?? (Number.isInteger(entityDuration) ? entityDuration : undefined);
     const stateText = !hass.states[ids.state] ? 'État du forçage absent' : !available(hass.states[ids.state]) ? 'État du forçage indisponible' : forced && remaining ? `${remaining} min restantes` : '';
@@ -106,17 +108,17 @@ class FlowioOverrideCard extends LitElement {
     ha-card{overflow:hidden}
     .body{padding:16px}
     .head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px}
-    .title{margin:0;font-size:calc(1.05rem * var(--fio-font-scale, 1.32));font-weight:650;line-height:1.25}
-    .badge{flex:none;padding:4px 12px;border:1px solid var(--divider-color);border-radius:999px;background:var(--secondary-background-color);color:var(--secondary-text-color);font-size:calc(.72rem * var(--fio-font-scale, 1.32));font-weight:600;line-height:1.4}
+    .title{margin:0;font-size:calc(1.05rem * var(--flowio-font-scale, 1.32));font-weight:650;line-height:1.25}
+    .badge{flex:none;padding:4px 12px;border:1px solid var(--divider-color);border-radius:999px;background:var(--secondary-background-color);color:var(--secondary-text-color);font-size:calc(.72rem * var(--flowio-font-scale, 1.32));font-weight:600;line-height:1.4}
     .badge[data-forced=true]{border-color:var(--error-color);background:transparent;color:var(--error-color)}
     .durations{display:flex;flex-wrap:wrap;gap:8px}
-    .chip{min-height:40px;padding:6px 14px;border:1px solid var(--divider-color);border-radius:999px;background:var(--secondary-background-color);font:inherit;font-size:calc(.82rem * var(--fio-font-scale, 1.32));font-weight:600;color:inherit;cursor:pointer}
+    .chip{min-height:40px;padding:6px 14px;border:1px solid var(--divider-color);border-radius:999px;background:var(--secondary-background-color);font:inherit;font-size:calc(.82rem * var(--flowio-font-scale, 1.32));font-weight:600;color:inherit;cursor:pointer}
     .chip[data-selected=true]{border-color:var(--primary-color);background:color-mix(in srgb,var(--primary-color) 14%,var(--secondary-background-color));color:var(--primary-color)}
     .chip:disabled{opacity:.55;cursor:default}
     .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
-    .state{margin:14px 0 0;font-size:calc(.78rem * var(--fio-font-scale, 1.32));color:var(--secondary-text-color)}
+    .state{margin:14px 0 0;font-size:calc(.78rem * var(--flowio-font-scale, 1.32));color:var(--secondary-text-color)}
     .state[data-forced=true]{color:var(--primary-color);font-weight:600}
-    .error{margin:10px 0 0;font-size:calc(.78rem * var(--fio-font-scale, 1.32));color:var(--error-color)}
+    .error{margin:10px 0 0;font-size:calc(.78rem * var(--flowio-font-scale, 1.32));color:var(--error-color)}
   `;
 }
 
@@ -141,21 +143,21 @@ class FlowioOverrideCardEditor extends LitElement {
 
   private options(): { value: string; label: string }[] {
     if (!this.hass || !this.config) return [];
-    return overrideDevices(this.hass, this.config.entity_prefix).map(device => ({ value: device, label: device }));
+    return overrideDevices(this.hass, this.config.instance).map(device => ({ value: device, label: device }));
   }
 
   render() {
     if (!this.config || !this.hass) return nothing;
     const schema = [
       { name: 'title', selector: { text: {} } },
-      { name: 'entity_prefix', selector: { text: {} } },
+      { name: 'controller', selector: { device: { integration: 'mqtt' } } },
       { name: 'device', selector: { select: { mode: 'dropdown', options: this.options() } } }
     ];
-    const labels: Record<string, string> = { title: 'Titre', entity_prefix: 'Préfixe firmware', device: 'Équipement à forcer' };
+    const labels: Record<string, string> = { title: 'Titre', controller: 'Instance Flow.io', device: 'Équipement à forcer' };
     return html`<p>L’équipement est choisi dans la liste publiée par Flow.io (<code>select.&lt;préfixe&gt;_pdm_ovr_target</code>). La carte ne permet pas de le modifier en usage courant.</p>${this.error ? html`<p role=alert>${this.error}</p>` : nothing}<ha-form .hass=${this.hass} .data=${this.config} .schema=${schema} .computeLabel=${(field: { name: string }) => labels[field.name] ?? field.name} @value-changed=${this.changed}></ha-form>`;
   }
 
-  static styles = css`:host{display:block}p{color:var(--secondary-text-color);line-height:1.5}p[role=alert]{color:var(--error-color)}code{font-size:calc(.85em * var(--fio-font-scale, 1.32))}`;
+  static styles = css`:host{display:block}p{color:var(--secondary-text-color);line-height:1.5}p[role=alert]{color:var(--error-color)}code{font-size:calc(.85em * var(--flowio-font-scale, 1.32))}`;
 }
 
 if (!customElements.get('flowio-override-card')) customElements.define('flowio-override-card', FlowioOverrideCard);

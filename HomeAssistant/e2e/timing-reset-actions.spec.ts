@@ -8,14 +8,14 @@ for (const width of [390, 1100]) {
       const demo = (window as any).demo;
       const duration = (state: string) => ({ state, attributes: { unit_of_measurement: 's' } });
       Object.assign(demo.hass.states, {
-        'sensor.fio_pl_flt_start': { state: '8', attributes: {} },
-        'sensor.fio_pl_flt_stop': { state: '20', attributes: {} },
-        'sensor.fio_data_144': duration('7200'),
-        'sensor.fio_data_145': duration('3600'),
-        'sensor.fio_data_146': duration('1800'),
-        'button.fio_pd_reset_upt_flt': { state: 'unknown', attributes: {} },
-        'button.fio_pd_reset_upt_ph': { state: 'unknown', attributes: {} },
-        'button.fio_pd_reset_upt_chl': { state: 'unknown', attributes: {} }
+        'sensor.flowio_pl_flt_start': { state: '8', attributes: {} },
+        'sensor.flowio_pl_flt_stop': { state: '20', attributes: {} },
+        'sensor.flowio_data_144': duration('7200'),
+        'sensor.flowio_data_145': duration('3600'),
+        'sensor.flowio_data_146': duration('1800'),
+        'button.flowio_pd_reset_upt_flt': { state: 'unknown', attributes: {} },
+        'button.flowio_pd_reset_upt_ph': { state: 'unknown', attributes: {} },
+        'button.flowio_pd_reset_upt_chl': { state: 'unknown', attributes: {} }
       });
       demo.config.display.timing = ['filtration_schedule'];
       demo.config.display.operations = ['reset_filtration', 'reset_ph', 'reset_disinfection'];
@@ -28,9 +28,9 @@ for (const width of [390, 1100]) {
     await expect(timing.locator('.schedule')).toBeVisible();
 
     const cases = [
-      { item: 'filtration_runtime', operation: 'reset_filtration', entity: 'button.fio_pd_reset_upt_flt', label: 'Réinitialiser la durée filtration' },
-      { item: 'ph_runtime', operation: 'reset_ph', entity: 'button.fio_pd_reset_upt_ph', label: 'Réinitialiser la durée pompe pH' },
-      { item: 'disinfection_runtime', operation: 'reset_disinfection', entity: 'button.fio_pd_reset_upt_chl', label: 'Réinitialiser la durée désinfection' }
+      { item: 'filtration_runtime', operation: 'reset_filtration', entity: 'button.flowio_pd_reset_upt_flt', label: 'Réinitialiser la durée filtration' },
+      { item: 'ph_runtime', operation: 'reset_ph', entity: 'button.flowio_pd_reset_upt_ph', label: 'Réinitialiser la durée pompe pH' },
+      { item: 'disinfection_runtime', operation: 'reset_disinfection', entity: 'button.flowio_pd_reset_upt_chl', label: 'Réinitialiser la durée désinfection' }
     ] as const;
 
     for (const item of cases) {
@@ -67,7 +67,7 @@ test('les actions de remise à zéro affichent leurs durées même sans sélecti
   await page.goto('/demo/');
   await page.evaluate(() => {
     const demo = (window as any).demo;
-    demo.hass.states['button.fio_pd_reset_upt_ph'] = { state: 'unknown', attributes: {} };
+    demo.hass.states['button.flowio_pd_reset_upt_ph'] = { state: 'unknown', attributes: {} };
     demo.config.display.timing = [];
     demo.config.display.operations = ['reset_ph'];
     demo.apply();
@@ -107,11 +107,11 @@ test('en mode électrolyse, la remise à zéro désinfection cible le compteur �
   await page.goto('/demo/');
   await page.evaluate(() => {
     const demo = (window as any).demo;
-    demo.hass.states['sensor.fio_data_146'] = { state: '1800', attributes: { unit_of_measurement: 's' } };
-    demo.hass.states['button.fio_pd_reset_upt_chl_gen'] = { state: 'unknown', attributes: {} };
-    demo.hass.states['button.fio_pd_reset_upt_chl'] = { state: 'unknown', attributes: {} };
-    demo.hass.states['button.fio_pd_refill_chl'] = { state: 'unknown', attributes: {} };
-    demo.hass.states['select.fio_pl_modes_dis'].state = 'Electrolyse';
+    demo.hass.states['sensor.flowio_data_146'] = { state: '1800', attributes: { unit_of_measurement: 's' } };
+    demo.hass.states['button.flowio_pd_reset_upt_chl_gen'] = { state: 'unknown', attributes: {} };
+    demo.hass.states['button.flowio_pd_reset_upt_chl'] = { state: 'unknown', attributes: {} };
+    demo.hass.states['button.flowio_pd_refill_chl'] = { state: 'unknown', attributes: {} };
+    demo.hass.states['select.flowio_pl_modes_dis'].state = 'Electrolyse';
     demo.config.display = {
       ...demo.config.display,
       tanks: ['disinfection_tank_percent'],
@@ -131,6 +131,6 @@ test('en mode électrolyse, la remise à zéro désinfection cible le compteur �
   page.on('dialog', dialog => { void dialog.accept(); });
   await reset.click();
   await expect.poll(() => page.evaluate(() => (window as any).demo.calls)).toEqual([
-    { domain: 'button', service: 'press', data: { entity_id: 'button.fio_pd_reset_upt_chl_gen' } }
+    { domain: 'button', service: 'press', data: { entity_id: 'button.flowio_pd_reset_upt_chl_gen' } }
   ]);
 });

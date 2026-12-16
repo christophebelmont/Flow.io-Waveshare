@@ -1,11 +1,12 @@
-import { normalizePrefix } from './entities';
+import { normalizeController } from './entities';
 import { numericValue } from './gauge-model';
 import { available, type EntityState } from './model';
 import type { Treatment } from './modes-model';
 
 export interface TreatmentConfig {
   type: string;
-  entity_prefix: string;
+  instance: string;
+  controller?: string;
   grid_options?: Record<string, unknown>;
 }
 
@@ -63,7 +64,7 @@ export function normalizeTreatmentConfig(input: unknown): TreatmentConfig {
   }
   return {
     type: 'custom:flowio-treatment-card',
-    entity_prefix: normalizePrefix(raw.entity_prefix),
+    instance: '', controller: normalizeController(raw.controller),
     ...(grid_options ? { grid_options: grid_options as Record<string, unknown> } : {})
   };
 }

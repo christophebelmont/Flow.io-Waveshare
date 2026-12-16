@@ -1,3 +1,4 @@
+import { InstanceController } from './instance';
 import { LitElement, html, css, nothing, type PropertyValues } from 'lit';
 import './order-list';
 import type { EntityState, Hass } from './model';
@@ -40,6 +41,7 @@ const TICKS = ['00:00', '03:00', '06:00', '09:00', '12:00', '15:00', '18:00', '2
 const DAY_MS = 86400000;
 
 class FlowioStateHistoryCard extends LitElement {
+  readonly instanceResolver = new InstanceController(this, () => this.hass, () => this.config);
   static properties = {
     hass: { attribute: false },
     config: { state: true },
@@ -154,7 +156,7 @@ class FlowioStateHistoryCard extends LitElement {
   private row(row: Row, index: number) {
     const line = index + 1;
     const color = this.config ? stateActiveColor(this.config, row.id) : '';
-    const tint = color ? `--fio-state-active:${color}` : '';
+    const tint = color ? `--flowio-state-active:${color}` : '';
     const label = row.error ? row.error : `${row.name} · ${row.on ? 'actif' : 'inactif'} · ${formatDuration(row.total)} sur la journée`;
     return html`
       <span class=row-icon style=${`grid-row:${line};grid-column:1;${tint}`} data-on=${row.on ? 'true' : 'false'}><ha-icon .icon=${row.icon} aria-hidden=true></ha-icon></span>
@@ -191,29 +193,29 @@ class FlowioStateHistoryCard extends LitElement {
   }
 
   static styles = [baseStyles, css`
-    :host{--fio-state-active:var(--fio-air,var(--accent-color,var(--primary-color)));--fio-now:var(--fio-water)}
+    :host{--flowio-state-active:var(--flowio-air,var(--accent-color,var(--primary-color)));--flowio-now:var(--flowio-water)}
     ha-card{overflow:hidden}
     .body{padding:16px}
-    .title{margin:0 0 14px;min-width:0;font-size:calc(1.05rem * var(--fio-font-scale, 1.32));font-weight:650;line-height:1.25;letter-spacing:normal;color:var(--primary-text-color);overflow-wrap:anywhere}
+    .title{margin:0 0 14px;min-width:0;font-size:calc(1.05rem * var(--flowio-font-scale, 1.32));font-weight:650;line-height:1.25;letter-spacing:normal;color:var(--primary-text-color);overflow-wrap:anywhere}
     .board{display:grid;grid-template-columns:28px minmax(0,26%) minmax(0,1fr) auto;column-gap:12px;row-gap:12px;align-items:center;padding-top:24px}
     .row-icon{display:inline-flex;align-items:center;justify-content:center;color:var(--secondary-text-color)}
-    .row-icon[data-on=true]{color:var(--fio-state-active)}
+    .row-icon[data-on=true]{color:var(--flowio-state-active)}
     .row-icon ha-icon{--mdc-icon-size:22px}
-    .row-name{min-width:0;padding:0;border:0;background:none;text-align:left;font-family:inherit;font-size:var(--ha-font-size-m, calc(.9rem * var(--fio-font-scale, 1.32)));font-weight:400;line-height:1.25;color:var(--primary-text-color);overflow-wrap:anywhere;cursor:pointer}
+    .row-name{min-width:0;padding:0;border:0;background:none;text-align:left;font-family:inherit;font-size:var(--ha-font-size-m, calc(.9rem * var(--flowio-font-scale, 1.32)));font-weight:400;line-height:1.25;color:var(--primary-text-color);overflow-wrap:anywhere;cursor:pointer}
     .row-name:disabled{cursor:default;color:var(--secondary-text-color)}
     .track{position:relative;height:8px;border-radius:999px;background:var(--secondary-background-color);box-shadow:inset 0 0 0 1px var(--divider-color)}
-    .seg{position:absolute;inset-block:0;border-radius:999px;background:var(--fio-state-active)}
-    .row-total{justify-self:end;font-size:var(--ha-font-size-m, calc(.9rem * var(--fio-font-scale, 1.32)));font-weight:400;font-variant-numeric:tabular-nums;white-space:nowrap}
+    .seg{position:absolute;inset-block:0;border-radius:999px;background:var(--flowio-state-active)}
+    .row-total{justify-self:end;font-size:var(--ha-font-size-m, calc(.9rem * var(--flowio-font-scale, 1.32)));font-weight:400;font-variant-numeric:tabular-nums;white-space:nowrap}
     .now-track{position:relative;align-self:stretch;pointer-events:none}
-    .now-line{position:absolute;top:0;bottom:-14px;width:2px;transform:translateX(-50%);border-radius:2px;background:var(--fio-now)}
-    .axis{position:relative;height:22px;border-top:1px solid var(--divider-color);font-size:var(--ha-font-size-s, calc(.6rem * var(--fio-font-scale, 1.32)));font-weight:600;color:var(--secondary-text-color);font-variant-numeric:tabular-nums}
+    .now-line{position:absolute;top:0;bottom:-14px;width:2px;transform:translateX(-50%);border-radius:2px;background:var(--flowio-now)}
+    .axis{position:relative;height:22px;border-top:1px solid var(--divider-color);font-size:var(--ha-font-size-s, calc(.6rem * var(--flowio-font-scale, 1.32)));font-weight:600;color:var(--secondary-text-color);font-variant-numeric:tabular-nums}
     .tick{position:absolute;top:7px;white-space:nowrap}
     .tick.start{transform:translateX(0)}
     .tick.center{transform:translateX(-50%)}
     .tick.end{transform:translateX(-100%)}
-    .now-label{position:absolute;top:-24px;transform:translateX(-50%);padding:3px 8px;border-radius:999px;background:var(--fio-now);color:var(--text-primary-color,#fff);font-size:var(--ha-font-size-s, calc(.66rem * var(--fio-font-scale, 1.32)));font-weight:700;white-space:nowrap;box-shadow:0 2px 6px color-mix(in srgb,var(--fio-now) 30%,transparent)}
-    .message{margin:8px 0;font-size:var(--ha-font-size-m, calc(.9rem * var(--fio-font-scale, 1.32)));color:var(--secondary-text-color)}
-    .warning{margin:8px 0;font-size:var(--ha-font-size-m, calc(.9rem * var(--fio-font-scale, 1.32)));color:var(--error-color)}
+    .now-label{position:absolute;top:-24px;transform:translateX(-50%);padding:3px 8px;border-radius:999px;background:var(--flowio-now);color:var(--text-primary-color,#fff);font-size:var(--ha-font-size-s, calc(.66rem * var(--flowio-font-scale, 1.32)));font-weight:700;white-space:nowrap;box-shadow:0 2px 6px color-mix(in srgb,var(--flowio-now) 30%,transparent)}
+    .message{margin:8px 0;font-size:var(--ha-font-size-m, calc(.9rem * var(--flowio-font-scale, 1.32)));color:var(--secondary-text-color)}
+    .warning{margin:8px 0;font-size:var(--ha-font-size-m, calc(.9rem * var(--flowio-font-scale, 1.32)));color:var(--error-color)}
     @container(max-width:640px){.tick:nth-child(even){display:none}}
     @container(max-width:600px){.tick:not(:nth-child(1)):not(:nth-child(5)):not(:nth-child(9)){display:none}}
     @media (prefers-reduced-motion: reduce){*{transition:none!important}}
@@ -289,7 +291,7 @@ class FlowioStateHistoryEditor extends LitElement {
 
   private options(): { value: string; label: string }[] {
     if (!this.hass || !this.config) return [];
-    const ids = stateHistoryIds(this.hass, this.config.entity_prefix ?? 'fio');
+    const ids = stateHistoryIds(this.hass, this.config.instance ?? 'flowio');
     const prefix = this.config.name_prefix || commonEntityPrefix(ids, this.hass.states);
     return ids.map(id => ({ value: id, label: `${stateLabel(this.config!, id, this.hass!.states[id], prefix)} · ${id}` }));
   }
@@ -298,13 +300,13 @@ class FlowioStateHistoryEditor extends LitElement {
     if (!this.config || !this.hass) return nothing;
     const schema = [
       { name: 'title', selector: { text: {} } },
-      { name: 'entity_prefix', selector: { text: {} } },
+      { name: 'controller', selector: { device: { integration: 'mqtt' } } },
       { name: 'name_prefix', selector: { text: {} } }
     ];
     const entitySchema = [{ name: 'entities', selector: { select: { multiple: true, mode: 'list', options: this.options() } } }];
     const labels: Record<string, string> = {
       title: 'Titre',
-      entity_prefix: 'Préfixe firmware',
+      controller: 'Instance Flow.io',
       name_prefix: 'Texte à retirer devant les noms (vide = automatique)',
       entities: 'Entités affichées (interrupteurs et binaires)'
     };
@@ -319,15 +321,15 @@ class FlowioStateHistoryEditor extends LitElement {
     p{color:var(--secondary-text-color);line-height:1.5}
     p[role=alert]{color:var(--error-color)}
     .items{margin-top:16px}
-    .items h4{margin:0 0 10px;font-size:calc(.9rem * var(--fio-font-scale, 1.32))}
+    .items h4{margin:0 0 10px;font-size:calc(.9rem * var(--flowio-font-scale, 1.32))}
     .item{border:1px solid var(--divider-color);border-radius:10px;margin-bottom:8px;padding:0 12px}
-    .item summary{cursor:pointer;padding:10px 0;font-size:calc(.85rem * var(--fio-font-scale, 1.32));font-weight:600}
+    .item summary{cursor:pointer;padding:10px 0;font-size:calc(.85rem * var(--flowio-font-scale, 1.32));font-weight:600}
     .field{display:flex;flex-direction:column;gap:6px;margin:0 0 12px}
-    .field>span{font-size:calc(.75rem * var(--fio-font-scale, 1.32));color:var(--secondary-text-color)}
+    .field>span{font-size:calc(.75rem * var(--flowio-font-scale, 1.32));color:var(--secondary-text-color)}
     .field input{min-height:40px;width:100%;box-sizing:border-box;font:inherit;color:var(--primary-text-color);background:var(--card-background-color);border:1px solid var(--divider-color);border-radius:8px;padding:0 8px}
     .swatches{display:flex;flex-wrap:wrap;gap:6px}
     .swatch{width:26px;height:26px;padding:0;border-radius:50%;border:1px solid var(--divider-color);background:var(--swatch);cursor:pointer}
-    .swatch.auto{width:auto;padding:0 10px;border-radius:999px;background:var(--secondary-background-color);font:inherit;font-size:calc(.72rem * var(--fio-font-scale, 1.32));color:var(--secondary-text-color)}
+    .swatch.auto{width:auto;padding:0 10px;border-radius:999px;background:var(--secondary-background-color);font:inherit;font-size:calc(.72rem * var(--flowio-font-scale, 1.32));color:var(--secondary-text-color)}
     .swatch[data-selected=true]{outline:2px solid var(--primary-color);outline-offset:2px}
   `;
 }

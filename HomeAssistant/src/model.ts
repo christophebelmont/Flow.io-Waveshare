@@ -1,13 +1,12 @@
 import {
   configObject,
-  normalizePrefix,
+  normalizeController,
   entityId,
   MEASUREMENTS,
   roleLabel,
   type Role,
   type TankSlots
 } from './entities';
-import { normalizeMqttRoot } from './maintenance-mqtt';
 import { normalizeVisuals, type Visuals } from './gauge-model';
 import {
   TIMING_ITEMS,
@@ -37,6 +36,7 @@ export interface EntityState {
 export interface Hass {
   states: Record<string, EntityState>;
   callService(domain: string, service: string, data: Record<string, unknown>): Promise<unknown>;
+  callWS?<T>(message: Record<string, unknown>): Promise<T>;
 }
 
 export const DISPLAY_OPTIONS = {
@@ -60,8 +60,8 @@ export type DisplayConfig = {
 export interface PoolConfig {
   type: string;
   title: string;
-  entity_prefix: string;
-  mqtt_topic?: string;
+  instance: string;
+  controller?: string;
   grid_options?: Record<string, unknown>;
   display: DisplayConfig;
   tank_slots: TankSlots;
@@ -105,8 +105,6 @@ export function normalizeConfig(input: unknown): PoolConfig {
 
   const title = raw.title ?? 'Supervision';
   if (typeof title !== 'string') throw new Error('Titre invalide');
-  if (raw.mqtt_topic !== undefined && typeof raw.mqtt_topic !== 'string') throw new Error('mqtt_topic doit être un texte');
-  const mqtt_topic = typeof raw.mqtt_topic === 'string' && raw.mqtt_topic.trim() ? normalizeMqttRoot(raw.mqtt_topic) : undefined;
   const grid_options = raw.grid_options === undefined ? undefined : configObject(raw.grid_options);
   const d = raw.display === undefined ? {} : configObject(raw.display);
   for (const key of Object.keys(d)) {
@@ -151,8 +149,7 @@ export function normalizeConfig(input: unknown): PoolConfig {
   return {
     type: 'custom:flowio-pool-card',
     title,
-    entity_prefix: normalizePrefix(raw.entity_prefix),
-    ...(mqtt_topic ? { mqtt_topic } : {}),
+    instance: '', controller: normalizeController(raw.controller),
     ...(grid_options ? { grid_options } : {}),
     display,
     tank_slots,
@@ -186,7 +183,7 @@ export function inlineOperations(c: PoolConfig, treatment?: Treatment): Operatio
 }
 
 export function idFor(c: PoolConfig, role: Role) {
-  return entityId(c.entity_prefix, role, c.tank_slots);
+  return entityId(c.instance, role, c.tank_slots);
 }
 
 export function equipmentTargetRole(c: PoolConfig, role: Role, treatment?: Treatment): Role {
@@ -223,33 +220,33 @@ export function expectedRoles(c: PoolConfig, treatment?: Treatment): Role[] {
 }
 
 export function expectedBindings(c: PoolConfig, hass?: Hass) {
-  const treatment = treatmentFromFirmware(hass, c.entity_prefix);
+  const treatment = treatmentFromFirmware(hass, c.instance);
   const all = [
     ...expectedRoles(c, treatment).map(role => ({ id: idFor(c, role), label: roleLabel(role) })),
     ...c.display.injections
       .filter(item => item !== 'disinfection_injected' ||
         treatment === 'chlorine_bromine' || treatment === 'oxygen')
-      .flatMap(item => injectionBindings(c.entity_prefix, c.runtime_slots, item)),
-    ...visibleModes(c.display.modes, c.display.equipment, treatment).map(mode => ({ id: modeId(c.entity_prefix, mode), label: MODES[mode].label })),
-    ...c.display.timing.flatMap(item => timingBindings(c.entity_prefix, c.runtime_slots, item)),
-    ...(c.display.values_telemetry ? calculatedBindings(c.entity_prefix, c.display.calculated_values) : []),
-    ...(c.display.values_telemetry ? deviceMetricBindings(c.entity_prefix, c.device_slot, c.display.device_metrics) : []),
-    ...operationBindings(c.entity_prefix, configuredOperations(c, treatment)),
-    ...systemBindings(c.entity_prefix, c.display.information),
-    ...(c.display.information.includes('system') ? powerBindings(c.entity_prefix) : [])
+      .flatMap(item => injectionBindings(c.instance, c.runtime_slots, item)),
+    ...visibleModes(c.display.modes, c.display.equipment, treatment).map(mode => ({ id: modeId(c.instance, mode), label: MODES[mode].label })),
+    ...c.display.timing.flatMap(item => timingBindings(c.instance, c.runtime_slots, item)),
+    ...(c.display.values_telemetry ? calculatedBindings(c.instance, c.display.calculated_values) : []),
+    ...(c.display.values_telemetry ? deviceMetricBindings(c.instance, c.device_slot, c.display.device_metrics) : []),
+    ...operationBindings(c.instance, configuredOperations(c, treatment)),
+    ...systemBindings(c.instance, c.display.information),
+    ...(c.display.information.includes('system') ? powerBindings(c.instance) : [])
   ];
   if (c.display.equipment.includes('disinfection_pump') ||
       c.display.injections.includes('disinfection_injected') ||
       c.display.modes.some(mode => ['disinfection_auto', 'disinfection_type', 'swg_control', 'o2_temp_comp'].includes(mode)) ||
       c.display.operations.some(operation => ['refill_disinfection', 'reset_disinfection', 'reset_electrolyzer'].includes(operation))) {
-    all.push({ id: modeId(c.entity_prefix, 'disinfection_type'), label: MODES.disinfection_type.label });
+    all.push({ id: modeId(c.instance, 'disinfection_type'), label: MODES.disinfection_type.label });
   }
   return all.filter((item, index) => all.findIndex(other => other.id === item.id) === index);
 }
 
 export function canCommand(c: PoolConfig, hass: Hass, role: Role): boolean {
   if (!(c.display.equipment as readonly Role[]).includes(role)) return false;
-  const treatment = treatmentFromFirmware(hass, c.entity_prefix);
+  const treatment = treatmentFromFirmware(hass, c.instance);
   if (role === 'disinfection_pump' && (!treatment || treatment === 'disabled')) return false;
   const s = hass.states[idFor(c, equipmentTargetRole(c, role, treatment))];
   return available(s) && ['on', 'off'].includes(s.state);

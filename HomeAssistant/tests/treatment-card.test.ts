@@ -1,16 +1,12 @@
+import { withInstance } from './with-instance';
 import { expect, it } from 'vitest';
-import {
-  formatMinutes,
-  normalizeTreatmentConfig,
-  treatmentPresentation,
-  treatmentTileValue,
-  treatmentTiles
-} from '../src/treatment-model';
+import { formatMinutes, normalizeTreatmentConfig as real_normalizeTreatmentConfig, treatmentPresentation, treatmentTileValue, treatmentTiles } from '../src/treatment-model';
+const normalizeTreatmentConfig = withInstance(real_normalizeTreatmentConfig);
 
 it('applique le préfixe fio par défaut et rejette les options invalides', () => {
-  expect(normalizeTreatmentConfig({}).entity_prefix).toBe('fio');
-  expect(normalizeTreatmentConfig({ entity_prefix: 'piscine' }).entity_prefix).toBe('piscine');
-  for (const input of [{ entity_prefix: 24 }, { grid_options: [] }]) {
+  expect(normalizeTreatmentConfig({}).instance).toBe('flowio');
+  expect(normalizeTreatmentConfig({ instance: 'piscine' }).instance).toBe('piscine');
+  for (const input of [{ instance: 24 }, { grid_options: [] }]) {
     expect(() => normalizeTreatmentConfig(input)).toThrow();
   }
 });
@@ -24,19 +20,19 @@ it('présente chaque type de traitement', () => {
 });
 
 it('expose les entités adaptées au traitement actif', () => {
-  expect(treatmentTiles('fio', 'chlorine_bromine').map(tile => tile.entityId)).toEqual([
-    'switch.fio_pl_dis_auto',
-    'number.fio_pl_dis_setpoint',
-    'number.fio_pl_dis_window'
+  expect(treatmentTiles('flowio', 'chlorine_bromine').map(tile => tile.entityId)).toEqual([
+    'switch.flowio_pl_dis_auto',
+    'number.flowio_pl_dis_setpoint',
+    'number.flowio_pl_dis_window'
   ]);
   expect(treatmentTiles('', 'electrolyzer').map(tile => tile.entityId)).toEqual([
     'select.pl_swg_ctrl',
     'number.pl_swg_dly_elec',
     'number.pl_swg_min_temp'
   ]);
-  expect(treatmentTiles('fio', 'oxygen').map(tile => tile.label)).toEqual(['Volume bassin', 'Dose hebdo', 'Injections', 'En attente']);
-  expect(treatmentTiles('fio', 'disabled')).toEqual([]);
-  expect(treatmentTiles('fio', undefined)).toEqual([]);
+  expect(treatmentTiles('flowio', 'oxygen').map(tile => tile.label)).toEqual(['Volume bassin', 'Dose hebdo', 'Injections', 'En attente']);
+  expect(treatmentTiles('flowio', 'disabled')).toEqual([]);
+  expect(treatmentTiles('flowio', undefined)).toEqual([]);
 });
 
 it('met en forme les valeurs des tuiles', () => {

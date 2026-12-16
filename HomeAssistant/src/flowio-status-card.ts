@@ -1,3 +1,4 @@
+import { InstanceController } from './instance';
 import { LitElement, html, css, nothing } from 'lit';
 import type { Hass } from './model';
 import {
@@ -23,6 +24,7 @@ const ICONS: Record<StatusItem, string> = {
 };
 
 class FlowioStatusCard extends LitElement {
+  readonly instanceResolver = new InstanceController(this, () => this.hass, () => this.config);
   static properties = { hass: { attribute: false }, config: { state: true } };
   declare hass?: Hass;
   private config?: StatusConfig;
@@ -41,7 +43,7 @@ class FlowioStatusCard extends LitElement {
   render() {
     const config = this.config, hass = this.hass;
     if (!config || !hass) return html`<ha-card><div class=body>En attente de Home Assistant…</div></ha-card>`;
-    const bindings = statusBindings(config.entity_prefix, config.items);
+    const bindings = statusBindings(config.instance, config.items);
     return html`<ha-card><div class=body>
       <h3 class=title>${config.title}</h3>
       <div class=list>${bindings.map(binding => {
@@ -59,15 +61,15 @@ class FlowioStatusCard extends LitElement {
     :host{display:block;container-type:inline-size;color:var(--primary-text-color);font-family:var(--ha-font-family-body,inherit)}
     ha-card{overflow:hidden}
     .body{padding:16px}
-    .title{margin:0 0 12px;font-size:calc(1.05rem * var(--fio-font-scale, 1.32));font-weight:650;line-height:1.25}
+    .title{margin:0 0 12px;font-size:calc(1.05rem * var(--flowio-font-scale, 1.32));font-weight:650;line-height:1.25}
     .list{display:flex;flex-direction:column}
     .row{display:flex;align-items:center;gap:12px;min-height:48px;padding:8px 0;border:0;border-bottom:1px solid var(--divider-color);background:none;font:inherit;color:inherit;text-align:left;cursor:pointer;overflow-wrap:anywhere}
     .row:last-child{border-bottom:0}
     .row:disabled{cursor:default}
     .icon-plate{display:inline-flex;align-items:center;justify-content:center;flex:0 0 30px;width:30px;height:30px;border-radius:9px;color:var(--primary-color);background:color-mix(in srgb,var(--primary-color) 14%,var(--ha-card-background,var(--card-background-color)))}
     .icon-plate ha-icon{--mdc-icon-size:18px}
-    .label{flex:1 1 0;min-width:0;font-size:calc(.84rem * var(--fio-font-scale, 1.32))}
-    .value{font-size:calc(.86rem * var(--fio-font-scale, 1.32));font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}
+    .label{flex:1 1 0;min-width:0;font-size:calc(.84rem * var(--flowio-font-scale, 1.32))}
+    .value{font-size:calc(.86rem * var(--flowio-font-scale, 1.32));font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}
   `;
 }
 
@@ -94,10 +96,10 @@ class FlowioStatusCardEditor extends LitElement {
     if (!this.config || !this.hass) return nothing;
     const schema = [
       { name: 'title', selector: { text: {} } },
-      { name: 'entity_prefix', selector: { text: {} } },
+      { name: 'controller', selector: { device: { integration: 'mqtt' } } },
       { name: 'items', selector: { select: { multiple: true, mode: 'list', options: STATUS_ITEMS.map(item => ({ value: item, label: statusLabel(item) })) } } }
     ];
-    const labels: Record<string, string> = { title: 'Titre', entity_prefix: 'Préfixe firmware', items: 'Informations affichées' };
+    const labels: Record<string, string> = { title: 'Titre', controller: 'Instance Flow.io', items: 'Informations affichées' };
     return html`${this.error ? html`<p role=alert>${this.error}</p>` : nothing}<ha-form .hass=${this.hass} .data=${this.config} .schema=${schema} .computeLabel=${(field: { name: string }) => labels[field.name] ?? field.name} @value-changed=${this.changed}></ha-form>`;
   }
 

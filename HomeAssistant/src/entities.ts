@@ -8,11 +8,10 @@ export type Role=keyof typeof DEFINITIONS|'ph_tank'|'ph_tank_percent'|'disinfect
 export const MEASUREMENTS=['water_temperature','air_temperature','ph','orp','pressure'] as const;
 export type Measurement=typeof MEASUREMENTS[number];
 export interface TankSlots { ph:number;disinfection:number; }
-export function normalizePrefix(value:unknown='fio'):string {
-  if(typeof value!=='string')throw new Error('Préfixe texte attendu');
-  const prefix=value.trim().toLowerCase().replace(/_+$/,'');
-  if(prefix&&!/^[a-z0-9]+(?:_[a-z0-9]+)*$/.test(prefix))throw new Error('Préfixe invalide : lettres, chiffres et underscores');
-  return prefix;
+export function normalizeController(value:unknown):string|undefined {
+  if(value===undefined||value==='')return undefined;
+  if(typeof value!=='string')throw new Error('Identifiant d’appareil texte attendu');
+  return value.trim()||undefined;
 }
 export function entityId(prefix:string,role:Role,slots:TankSlots={ph:1,disinfection:2}):string {
   const stem=prefix?prefix+'_':'';
@@ -23,7 +22,7 @@ export function entityId(prefix:string,role:Role,slots:TankSlots={ph:1,disinfect
 export function roleLabel(role:Role):string {return role==='ph_tank'?'Cuve pH · volume estimé':role==='ph_tank_percent'?'Cuve pH · remplissage estimé':role==='disinfection_tank'?'Cuve désinfectant · volume estimé':role==='disinfection_tank_percent'?'Cuve désinfectant · remplissage estimé':DEFINITIONS[role][2];}
 export function configObject(input:unknown):Record<string,unknown> {
   if(!input||typeof input!=='object'||Array.isArray(input))throw new Error('Configuration objet attendue');
-  if('entities' in input)throw new Error('Le bloc entities est supprimé. Utiliser entity_prefix et les noms métier ; recréer la configuration.');
+  if('entities' in input)throw new Error('Le bloc entities est supprimé. Utiliser instance et les noms métier ; recréer la configuration.');
   return input as Record<string,unknown>;
 }
 export function normalizeMeasurements(value:unknown,defaults:readonly Measurement[]):Measurement[] {

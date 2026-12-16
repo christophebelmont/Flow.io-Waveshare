@@ -3,7 +3,7 @@ export type SerialCardKind = 'polytropic' | 'aquagem';
 export type EntityState = { state: string; attributes: Record<string, unknown> };
 export type EntityStates = Record<string, EntityState>;
 export interface SerialDeviceCardConfig {
-  type: string; title: string; entity_prefix: string; device_slot: number;
+  type: string; title: string; instance: string; controller?: string; device_slot: number;
   power_entity: string; setpoint_entity: string;
   eco_rpm: number; normal_rpm: number; boost_rpm: number;
   grid_options?: Record<string, unknown>;
@@ -27,26 +27,31 @@ export function normalizeSerialDeviceConfig(input: unknown, kind: SerialCardKind
   const raw = object(input);
   const type = 'custom:flowio-' + kind + '-card';
   if (raw.type !== undefined && raw.type !== type) throw Error('Type de carte attendu : ' + type);
-  const entity_prefix = label(raw.entity_prefix, 'fio').toLowerCase().replace(/_+$/, '');
-  if (entity_prefix && !/^[a-z0-9]+(?:_[a-z0-9]+)*$/.test(entity_prefix)) throw Error('Préfixe invalide');
+  const controller = label(raw.controller, '') || undefined;
   const device_slot = int(raw.device_slot, kind === 'polytropic' ? 7 : 0, 0, 15);
   const title = label(raw.title, kind === 'polytropic' ? 'PAC Polytropic' : 'Pompe de filtration AquaGem');
   if (!title) throw Error('Titre obligatoire');
-  const stem = entity_prefix ? entity_prefix + '_' : '';
   const grid_options = raw.grid_options;
   if (grid_options !== undefined &&
       (!grid_options || typeof grid_options !== 'object' || Array.isArray(grid_options)))
     throw Error('grid_options doit être un objet');
   return {
-    type, title, entity_prefix, device_slot,
-    power_entity: label(raw.power_entity, 'switch.' + stem + 'io_' +
-      (kind === 'polytropic' ? 'wat_htr' : 'flt_pmp')),
-    setpoint_entity: label(raw.setpoint_entity, 'number.' + stem + 'pd' + device_slot + '_setpoint'),
+    type, title, instance: '', ...(controller ? { controller } : {}), device_slot,
+    power_entity: label(raw.power_entity, ''),
+    setpoint_entity: label(raw.setpoint_entity, ''),
     eco_rpm: int(raw.eco_rpm, 1200, 1, 65535),
     normal_rpm: int(raw.normal_rpm, 1800, 1, 65535),
     boost_rpm: int(raw.boost_rpm, 2700, 1, 65535),
     ...(grid_options === undefined ? {} : { grid_options: grid_options as Record<string, unknown> })
   };
+}
+/** Entité marche/arrêt : surcharge de la configuration, sinon déduite de l'instance détectée. */
+export function powerEntity(c: SerialDeviceCardConfig): string {
+  return c.power_entity || 'switch.' + (c.instance ? c.instance + '_' : '') + 'io_' +
+    (c.type.includes('polytropic') ? 'wat_htr' : 'flt_pmp');
+}
+export function setpointEntity(c: SerialDeviceCardConfig): string {
+  return c.setpoint_entity || 'number.' + (c.instance ? c.instance + '_' : '') + 'pd' + c.device_slot + '_setpoint';
 }
 export function dataSensorId(prefix: string, id: number): string {
   return 'sensor.' + (prefix ? prefix + '_' : '') + 'data_' + id;
@@ -103,10 +108,10 @@ export function compressorStatus(states: EntityStates, prefix: string, slot: num
     'En marche · ' + reading(hz, 'Hz') : 'À l’arrêt';
 }
 export function heaterStatus(states: EntityStates, c: SerialDeviceCardConfig): string {
-  const on = powerState(states, c.power_entity);
+  const on = powerState(states, powerEntity(c));
   if (on === undefined) return 'État indisponible';
   if (!on) return 'À l’arrêt';
-  const hz = numericValue(states[compressorFrequencyId(c.entity_prefix, c.device_slot)]);
+  const hz = numericValue(states[compressorFrequencyId(c.instance, c.device_slot)]);
   return hz === undefined ? 'Marche demandée' : hz > 0 ? 'En chauffe' : 'En veille';
 }
 export function faultStatus(states: EntityStates, prefix: string, slot: number): string {

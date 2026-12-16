@@ -1,3 +1,4 @@
+import { InstanceController } from './instance';
 import { LitElement, html, css, nothing } from 'lit';
 import './order-list';
 import { ensureHaElements } from './ha-controls';
@@ -17,6 +18,7 @@ import {
 } from './alarm-detail-model';
 
 class FlowioAlarmDetailCard extends LitElement {
+  readonly instanceResolver = new InstanceController(this, () => this.hass, () => this.config);
   static properties = { hass: { attribute: false }, config: { state: true }, busy: { state: true }, error: { state: true } };
   declare hass?: Hass;
   private config?: AlarmDetailConfig;
@@ -110,31 +112,31 @@ class FlowioAlarmDetailCard extends LitElement {
   }
 
   static styles = css`
-    :host{display:block;container-type:inline-size;color:var(--primary-text-color);font-family:var(--ha-font-family-body,inherit);--fio-surface:var(--ha-card-background,var(--card-background-color));--fio-success:var(--success-color,#2e7d32);--fio-warning:var(--warning-color,#fb8c00)}
+    :host{display:block;container-type:inline-size;color:var(--primary-text-color);font-family:var(--ha-font-family-body,inherit);--flowio-surface:var(--ha-card-background,var(--card-background-color));--flowio-success:var(--success-color,#2e7d32);--flowio-warning:var(--warning-color,#fb8c00)}
     ha-card{overflow:hidden}
     .body{padding:16px}
     .head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin:0 0 14px}
     .head-copy{min-width:0}
-    .title{margin:0;font-size:calc(1.05rem * var(--fio-font-scale, 1.32));font-weight:650;line-height:1.25}
+    .title{margin:0;font-size:calc(1.05rem * var(--flowio-font-scale, 1.32));font-weight:650;line-height:1.25}
     .head-side{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-inline-start:auto}
-    .count{padding:6px 12px;border-radius:999px;background:var(--secondary-background-color);color:var(--secondary-text-color);font-size:calc(.76rem * var(--fio-font-scale, 1.32));font-weight:600;white-space:nowrap}
-    ha-button.ack-all{--ha-button-height:42px;--ha-button-border-radius:12px;--wa-color-on-normal:var(--fio-success);font-size:calc(.78rem * var(--fio-font-scale, 1.32))}
+    .count{padding:6px 12px;border-radius:999px;background:var(--secondary-background-color);color:var(--secondary-text-color);font-size:calc(.76rem * var(--flowio-font-scale, 1.32));font-weight:600;white-space:nowrap}
+    ha-button.ack-all{--ha-button-height:42px;--ha-button-border-radius:12px;--wa-color-on-normal:var(--flowio-success);font-size:calc(.78rem * var(--flowio-font-scale, 1.32))}
     .table-scroll{overflow-x:auto;margin:0 -4px}
     .table{display:flex;flex-direction:column;min-width:720px}
     .row{display:grid;grid-template-columns:minmax(200px,2fr) minmax(100px,1fr) 56px;align-items:center;gap:12px;padding:11px 4px;border-bottom:1px solid var(--divider-color)}
     .row.head{padding:8px 4px;border-bottom:2px solid var(--divider-color)}
-    .row.head span{font-size:calc(.64rem * var(--fio-font-scale, 1.32));font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--secondary-text-color)}
+    .row.head span{font-size:calc(.64rem * var(--flowio-font-scale, 1.32));font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--secondary-text-color)}
     .row:last-child{border-bottom:0}
     .c-name{display:flex;align-items:center;gap:12px;min-width:0}
-    .icon-plate{display:inline-flex;align-items:center;justify-content:center;flex:0 0 40px;width:40px;height:40px;border-radius:50%;color:var(--secondary-text-color);background:color-mix(in srgb,var(--secondary-text-color) 12%,var(--fio-surface))}
+    .icon-plate{display:inline-flex;align-items:center;justify-content:center;flex:0 0 40px;width:40px;height:40px;border-radius:50%;color:var(--secondary-text-color);background:color-mix(in srgb,var(--secondary-text-color) 12%,var(--flowio-surface))}
     .icon-plate[data-tone=active]{color:#fff;background:var(--error-color)}
     .icon-plate ha-icon{--mdc-icon-size:24px}
     .name-button{min-width:0;padding:0;border:0;background:none;text-align:left;font-family:inherit;font-size:var(--ha-font-size-m, .92rem);font-weight:500;line-height:1.25;color:var(--primary-text-color);overflow-wrap:anywhere;cursor:pointer}
     .name-button:disabled{cursor:default;color:var(--secondary-text-color)}
     .pill{display:inline-flex;align-items:center;padding:4px 10px;border-radius:8px;font-size:var(--ha-font-size-s, .8rem);font-weight:600;white-space:nowrap;background:var(--secondary-background-color);color:var(--secondary-text-color)}
-    .pill[data-tone=active]{background:color-mix(in srgb,var(--error-color) 14%,var(--fio-surface));color:var(--error-color)}
-    .pill[data-tone=latched]{background:color-mix(in srgb,var(--fio-warning) 16%,var(--fio-surface));color:var(--fio-warning)}
-    .pill[data-tone=inactive]{background:color-mix(in srgb,var(--fio-success) 14%,var(--fio-surface));color:var(--fio-success)}
+    .pill[data-tone=active]{background:color-mix(in srgb,var(--error-color) 14%,var(--flowio-surface));color:var(--error-color)}
+    .pill[data-tone=latched]{background:color-mix(in srgb,var(--flowio-warning) 16%,var(--flowio-surface));color:var(--flowio-warning)}
+    .pill[data-tone=inactive]{background:color-mix(in srgb,var(--flowio-success) 14%,var(--flowio-surface));color:var(--flowio-success)}
     .c-action{display:flex;justify-content:flex-end}
     .auto{font-size:var(--ha-font-size-s, .8rem);color:var(--secondary-text-color)}
     ha-button.ack{--ha-button-height:40px;--ha-button-border-radius:11px;--wa-color-on-normal:var(--secondary-text-color);box-sizing:border-box;min-width:40px;border:1px solid var(--divider-color);border-radius:11px}
@@ -142,8 +144,8 @@ class FlowioAlarmDetailCard extends LitElement {
     ha-button.ack:not([disabled]):hover{--wa-color-on-normal:var(--primary-color);border-color:var(--primary-color)}
     ha-button.ack[disabled]{opacity:.55}
     ha-button.ack ha-icon{--mdc-icon-size:20px}
-    .empty{margin:0;font-size:calc(.82rem * var(--fio-font-scale, 1.32));color:var(--secondary-text-color)}
-    .error{margin:0 0 10px;font-size:calc(.78rem * var(--fio-font-scale, 1.32));color:var(--error-color)}
+    .empty{margin:0;font-size:calc(.82rem * var(--flowio-font-scale, 1.32));color:var(--secondary-text-color)}
+    .error{margin:0 0 10px;font-size:calc(.78rem * var(--flowio-font-scale, 1.32));color:var(--error-color)}
     @container(max-width:560px){.table{min-width:420px}.row{grid-template-columns:minmax(150px,2fr) minmax(90px,1fr) 52px;gap:8px}.icon-plate{flex-basis:34px;width:34px;height:34px}}
     @media (prefers-reduced-motion: reduce){*{transition:none!important}}
   `;
@@ -186,7 +188,7 @@ class FlowioAlarmDetailCardEditor extends LitElement {
 
   private options(): { value: string; label: string }[] {
     if (!this.hass || !this.config) return [];
-    const ids = detectedAlarmIds(this.hass, this.config.entity_prefix);
+    const ids = detectedAlarmIds(this.hass, this.config.instance);
     const prefix = alarmNamePrefix(this.config, this.hass, ids);
     return ids.map(id => ({ value: id, label: `${displayName(entityName(id, this.hass!.states[id]), prefix)} · ${id}` }));
   }
@@ -195,13 +197,13 @@ class FlowioAlarmDetailCardEditor extends LitElement {
     if (!this.config || !this.hass) return nothing;
     const schema = [
       { name: 'title', selector: { text: {} } },
-      { name: 'entity_prefix', selector: { text: {} } },
+      { name: 'controller', selector: { device: { integration: 'mqtt' } } },
       { name: 'name_prefix', selector: { text: {} } }
     ];
     const alarmSchema = [{ name: 'alarms', selector: { select: { multiple: true, mode: 'list', options: this.options() } } }];
     const labels: Record<string, string> = {
       title: 'Titre',
-      entity_prefix: 'Préfixe firmware',
+      controller: 'Instance Flow.io',
       name_prefix: 'Texte à retirer devant les noms (vide = automatique)',
       alarms: 'Alarmes affichées'
     };
@@ -211,7 +213,7 @@ class FlowioAlarmDetailCardEditor extends LitElement {
     return html`<p>Les alarmes sont détectées depuis les entités <code>binary_sensor.&lt;préfixe&gt;_alm_*_active</code>. L’acquittement cible <code>button.&lt;préfixe&gt;_alm_*_reset</code> ; l’ordre se règle par glisser-déposer.</p>${this.error ? html`<p role=alert>${this.error}</p>` : nothing}<ha-form .hass=${this.hass} .data=${this.config} .schema=${schema} .computeLabel=${computeLabel} @value-changed=${this.changed}></ha-form><flowio-order-list .items=${items} @order-changed=${(event: CustomEvent) => this.reorder(event.detail.order)}></flowio-order-list><ha-form .hass=${this.hass} .data=${this.config} .schema=${alarmSchema} .computeLabel=${computeLabel} @value-changed=${this.changed}></ha-form>`;
   }
 
-  static styles = css`:host{display:block}p{color:var(--secondary-text-color);line-height:1.5}p[role=alert]{color:var(--error-color)}code{font-size:calc(.85em * var(--fio-font-scale, 1.32))}`;
+  static styles = css`:host{display:block}p{color:var(--secondary-text-color);line-height:1.5}p[role=alert]{color:var(--error-color)}code{font-size:calc(.85em * var(--flowio-font-scale, 1.32))}`;
 }
 
 if (!customElements.get('flowio-alarm-detail-card')) customElements.define('flowio-alarm-detail-card', FlowioAlarmDetailCard);

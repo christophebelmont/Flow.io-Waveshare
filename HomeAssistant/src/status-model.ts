@@ -1,4 +1,4 @@
-import { normalizePrefix } from './entities';
+import { normalizeController } from './entities';
 import { powerBindings, systemBindings } from './firmware-model';
 import { numericValue } from './gauge-model';
 import { available, type EntityState } from './model';
@@ -9,7 +9,8 @@ export type StatusItem = typeof STATUS_ITEMS[number];
 export interface StatusConfig {
   type: string;
   title: string;
-  entity_prefix: string;
+  instance: string;
+  controller?: string;
   items: StatusItem[];
   grid_options?: Record<string, unknown>;
 }
@@ -42,7 +43,7 @@ export function normalizeStatusConfig(input: unknown): StatusConfig {
   return {
     type: 'custom:flowio-status-card',
     title,
-    entity_prefix: normalizePrefix(raw.entity_prefix),
+    instance: '', controller: normalizeController(raw.controller),
     items: [...new Set(supplied)] as StatusItem[],
     ...(grid_options ? { grid_options: grid_options as Record<string, unknown> } : {})
   };

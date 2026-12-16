@@ -1,4 +1,4 @@
-import { normalizePrefix } from './entities';
+import { normalizeController } from './entities';
 import type { EntityState } from './model';
 import { commonEntityPrefix, displayName, entityName } from './names';
 import {
@@ -22,7 +22,8 @@ export type { ProbeMode, ProbeOverride, ProbeScale, ProbeTone };
 
 export interface ProbeConfig {
   type: string;
-  entity_prefix: string;
+  instance: string;
+  controller?: string;
   entity: string;
   name_prefix: string;
   item: ProbeOverride;
@@ -47,7 +48,7 @@ export function normalizeProbeConfig(input: unknown): ProbeConfig {
   }
   return {
     type: 'custom:flowio-probe-card',
-    entity_prefix: normalizePrefix(raw.entity_prefix),
+    instance: '', controller: normalizeController(raw.controller),
     entity,
     name_prefix,
     item,
@@ -57,7 +58,7 @@ export function normalizeProbeConfig(input: unknown): ProbeConfig {
 
 export function probeNamePrefix(config: ProbeConfig, states: Record<string, EntityState>): string {
   if (config.name_prefix) return config.name_prefix;
-  const stem = config.entity_prefix ? `${config.entity_prefix}_` : '';
+  const stem = config.instance ? `${config.instance}_` : '';
   const ids = Object.keys(states).filter(id => id.startsWith(`sensor.${stem}`));
   return commonEntityPrefix(ids, states);
 }
@@ -66,7 +67,7 @@ function asProbes(config: ProbeConfig): ProbesConfig {
   return {
     type: config.type,
     title: '',
-    entity_prefix: config.entity_prefix,
+    instance: config.instance,
     entities: config.entity ? [config.entity] : [],
     name_prefix: config.name_prefix,
     columns: 1,

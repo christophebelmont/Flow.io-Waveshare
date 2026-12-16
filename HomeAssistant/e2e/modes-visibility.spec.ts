@@ -7,7 +7,7 @@ test('modes liés aux équipements affichés, choix conservés et aucun appel de
     const demo = (window as any).demo;
     demo.config.display.modes = ['filtration_auto', 'winter', 'ph_auto', 'disinfection_auto', 'heater_auto', 'disinfection_type', 'swg_control', 'ph_dose_plus', 'o2_temp_comp'];
     demo.config.display.equipment = ['filtration', 'ph_pump', 'disinfection_pump'];
-    demo.hass.states['select.fio_pl_modes_dis'].state = 'Chlore/Brome';
+    demo.hass.states['select.flowio_pl_modes_dis'].state = 'Chlore/Brome';
     demo.apply();
   });
 
@@ -25,7 +25,7 @@ test('modes liés aux équipements affichés, choix conservés et aucun appel de
   await page.evaluate(() => {
     const demo = (window as any).demo;
     demo.config.display.equipment = ['disinfection_pump'];
-    demo.hass.states['select.fio_pl_modes_dis'].state = 'Electrolyse';
+    demo.hass.states['select.flowio_pl_modes_dis'].state = 'Electrolyse';
     demo.apply();
   });
   await expect(modes.locator('.mode-list .mode-row')).toHaveCount(1);
@@ -46,7 +46,7 @@ test('modes liés aux équipements affichés, choix conservés et aucun appel de
   await page.evaluate(() => {
     const demo = (window as any).demo;
     demo.config.display.equipment = ['disinfection_pump', 'heater', 'ph_pump'];
-    demo.hass.states['select.fio_pl_swg_ctrl'].state = 'unavailable';
+    demo.hass.states['select.flowio_pl_swg_ctrl'].state = 'unavailable';
     demo.apply();
   });
   await expect(modes.locator('[data-mode=heater_auto]')).toBeVisible();

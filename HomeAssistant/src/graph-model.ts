@@ -1,4 +1,4 @@
-import { normalizePrefix } from './entities';
+import { normalizeController } from './entities';
 
 export const GRAPH_TYPES = ['line', 'bar'] as const;
 export type GraphType = typeof GRAPH_TYPES[number];
@@ -10,7 +10,8 @@ export const SHADE_PALETTE = ['#dbeafe', '#dcfce7', '#fef9c3', '#fae8ff', '#cffa
 export interface GraphConfig {
   type: string;
   title: string;
-  entity_prefix: string;
+  instance: string;
+  controller?: string;
   name_prefix: string;
   entities: string[];
   colors: Record<string, string>;
@@ -63,7 +64,7 @@ export function normalizeGraphConfig(input: unknown): GraphConfig {
   return {
     type: 'custom:flowio-graph-card',
     title,
-    entity_prefix: normalizePrefix(raw.entity_prefix),
+    instance: '', controller: normalizeController(raw.controller),
     name_prefix,
     entities: [...new Set(supplied)] as string[],
     colors,

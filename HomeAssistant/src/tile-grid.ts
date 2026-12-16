@@ -1,6 +1,6 @@
 import { LitElement, html, css, nothing, type PropertyValues } from 'lit';
 import './order-list';
-import { normalizePrefix } from './entities';
+import { normalizeController } from './entities';
 import type { Hass } from './model';
 import { commonEntityPrefix, displayName, entityName } from './names';
 import { mergeOrder, orderItems } from './order-list';
@@ -9,7 +9,8 @@ export interface TileGridConfig {
   type: string;
   title: string;
   columns: number;
-  entity_prefix: string;
+  instance: string;
+  controller?: string;
   name_prefix: string;
   entities: string[];
   grid_options?: Record<string, unknown>;
@@ -38,7 +39,7 @@ export function normalizeTileGridConfig(input: unknown, type: string, defaultTit
     type,
     title,
     columns,
-    entity_prefix: normalizePrefix(raw.entity_prefix),
+    instance: '', controller: normalizeController(raw.controller),
     name_prefix,
     entities: [...new Set(supplied)] as string[],
     ...(grid_options ? { grid_options: grid_options as Record<string, unknown> } : {})
@@ -50,7 +51,7 @@ type CardHelpers = { createCardElement: (config: Record<string, unknown>) => Nat
 
 if (typeof CSS !== 'undefined' && typeof CSS.registerProperty === 'function') {
   try {
-    CSS.registerProperty({ name: '--fio-snake', syntax: '<angle>', inherits: false, initialValue: '0deg' });
+    CSS.registerProperty({ name: '--flowio-snake', syntax: '<angle>', inherits: false, initialValue: '0deg' });
   } catch {
     // propriété déjà enregistrée
   }
@@ -175,15 +176,15 @@ export abstract class FlowioTileGridCard extends LitElement {
     :host{display:block;container-type:inline-size;color:var(--primary-text-color);font-family:var(--ha-font-family-body,inherit)}
     ha-card{overflow:hidden}
     .body{padding:16px}
-    .title{margin:0 0 12px;font-size:calc(1.05rem * var(--fio-font-scale, 1.32));font-weight:650;line-height:1.25}
-    .error{margin:0 0 10px;color:var(--error-color);font-size:calc(.78rem * var(--fio-font-scale, 1.32))}
-    .message{margin:0;font-size:calc(.82rem * var(--fio-font-scale, 1.32));color:var(--secondary-text-color)}
+    .title{margin:0 0 12px;font-size:calc(1.05rem * var(--flowio-font-scale, 1.32));font-weight:650;line-height:1.25}
+    .error{margin:0 0 10px;color:var(--error-color);font-size:calc(.78rem * var(--flowio-font-scale, 1.32))}
+    .message{margin:0;font-size:calc(.82rem * var(--flowio-font-scale, 1.32));color:var(--secondary-text-color)}
     .grid{display:grid;grid-template-columns:repeat(var(--columns,2),minmax(0,1fr));gap:10px}
     .grid>*{display:block;min-width:0}
-    .tile-slot{position:relative;display:block;min-width:0;border-radius:var(--fio-tile-radius,14px)}
+    .tile-slot{position:relative;display:block;min-width:0;border-radius:var(--flowio-tile-radius,14px)}
     .tile-forced{position:absolute;right:12px;top:calc(50% + 9px);transform:translateY(-50%);z-index:2;color:var(--secondary-text-color);font-size:var(--ha-font-size-s, .8rem);font-weight:400;line-height:1;white-space:nowrap;pointer-events:none}
-    .tile-slot[data-forced=true]::after{content:'';position:absolute;inset:-1px;padding:2px;border-radius:inherit;background:var(--error-color);background:conic-gradient(from var(--fio-snake),var(--error-color) 0deg,color-mix(in srgb,var(--error-color) 25%,transparent) 55deg,transparent 90deg,transparent 180deg,var(--error-color) 180deg,color-mix(in srgb,var(--error-color) 25%,transparent) 235deg,transparent 270deg,transparent 360deg);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude;animation:fio-snake 1.5s ease-in-out infinite;pointer-events:none;z-index:1}
-    @keyframes fio-snake{0%{--fio-snake:0deg}33.333%{--fio-snake:360deg}100%{--fio-snake:720deg}}
+    .tile-slot[data-forced=true]::after{content:'';position:absolute;inset:-1px;padding:2px;border-radius:inherit;background:var(--error-color);background:conic-gradient(from var(--flowio-snake),var(--error-color) 0deg,color-mix(in srgb,var(--error-color) 25%,transparent) 55deg,transparent 90deg,transparent 180deg,var(--error-color) 180deg,color-mix(in srgb,var(--error-color) 25%,transparent) 235deg,transparent 270deg,transparent 360deg);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude;animation:flowio-snake 1.5s ease-in-out infinite;pointer-events:none;z-index:1}
+    @keyframes flowio-snake{0%{--flowio-snake:0deg}33.333%{--flowio-snake:360deg}100%{--flowio-snake:720deg}}
     @container(max-width:420px){.grid{grid-template-columns:minmax(0,1fr)}}
   `;
 }
@@ -227,7 +228,7 @@ export abstract class FlowioTileGridEditor extends LitElement {
 
   private options(): { value: string; label: string }[] {
     if (!this.hass) return [];
-    const stem = this.config?.entity_prefix ? `${this.config.entity_prefix}_` : '';
+    const stem = this.config?.instance ? `${this.config.instance}_` : '';
     const ids = Object.keys(this.hass.states).filter(id => id.startsWith(`switch.${stem}`)).sort();
     const prefix = this.config?.name_prefix || commonEntityPrefix(ids, this.hass.states);
     return ids.map(id => ({ value: id, label: `${displayName(entityName(id, this.hass!.states[id]), prefix)} · ${id}` }));
@@ -238,11 +239,11 @@ export abstract class FlowioTileGridEditor extends LitElement {
     const schema = [
       { name: 'title', selector: { text: {} } },
       { name: 'columns', selector: { number: { min: 1, max: 6, step: 1, mode: 'box' } } },
-      { name: 'entity_prefix', selector: { text: {} } },
+      { name: 'controller', selector: { device: { integration: 'mqtt' } } },
       { name: 'name_prefix', selector: { text: {} } }
     ];
     const entitySchema = [{ name: 'entities', selector: { select: { multiple: true, mode: 'list', options: this.options() } } }];
-    const labels: Record<string, string> = { title: 'Nom', columns: 'Colonnes', entity_prefix: 'Préfixe firmware', name_prefix: 'Texte à retirer devant les noms (vide = automatique)', entities: 'Entités' };
+    const labels: Record<string, string> = { title: 'Nom', columns: 'Colonnes', controller: 'Instance Flow.io', name_prefix: 'Texte à retirer devant les noms (vide = automatique)', entities: 'Entités' };
     const prefix = this.config.name_prefix || commonEntityPrefix(this.config.entities, this.hass.states);
     const items = orderItems(this.config.entities, this.hass.states, prefix);
     const computeLabel = (field: { name: string }) => labels[field.name] ?? field.name;

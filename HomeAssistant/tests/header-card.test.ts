@@ -1,6 +1,8 @@
+import { withInstance } from './with-instance';
 import { expect, it } from 'vitest';
-import { gaugeLabel, gaugeUnit, normalizeHeaderConfig, poolStatus, statusDescription } from '../src/header-model';
+import { gaugeLabel, gaugeUnit, normalizeHeaderConfig as real_normalizeHeaderConfig, poolStatus, statusDescription } from '../src/header-model';
 import type { Hass } from '../src/model';
+const normalizeHeaderConfig = withInstance(real_normalizeHeaderConfig);
 
 const hass = (states: Record<string, string>): Hass => ({
   states: Object.fromEntries(Object.entries(states).map(([id, state]) => [id, { state, attributes: {} }])),
@@ -10,14 +12,14 @@ const hass = (states: Record<string, string>): Hass => ({
 it('applique le libellé et les jauges Eau · ORP · Air par défaut', () => {
   const config = normalizeHeaderConfig({});
   expect(config.title).toBe('État du bassin');
-  expect(config.entity_prefix).toBe('fio');
+  expect(config.instance).toBe('flowio');
   expect(config.measurements).toEqual(['water_temperature', 'orp', 'air_temperature']);
   expect(config.status).toBe(true);
 });
 
 it('accepte un préfixe vide et déduplique les mesures', () => {
-  const config = normalizeHeaderConfig({ entity_prefix: '', measurements: ['ph', 'ph', 'pressure'] });
-  expect(config.entity_prefix).toBe('');
+  const config = normalizeHeaderConfig({ instance: '', measurements: ['ph', 'ph', 'pressure'] });
+  expect(config.instance).toBe('');
   expect(config.measurements).toEqual(['ph', 'pressure']);
 });
 
@@ -38,18 +40,18 @@ it('conserve grid_options pour les vues Sections', () => {
 });
 
 it('déduit l’état depuis le nombre d’alarmes et l’alarme globale', () => {
-  expect(poolStatus(hass({ 'sensor.fio_alm_active_count': '0', 'binary_sensor.fio_alm_any_active': 'off' }), 'fio')).toEqual({ tone: 'ok', label: 'État normal' });
-  expect(poolStatus(hass({ 'sensor.fio_alm_active_count': '2' }), 'fio')).toEqual({ tone: 'alert', label: 'Alarme en cours' });
-  expect(poolStatus(hass({ 'binary_sensor.fio_alm_any_active': 'on' }), 'fio').tone).toBe('alert');
-  expect(poolStatus(hass({}), 'fio').tone).toBe('unknown');
+  expect(poolStatus(hass({ 'sensor.flowio_alm_active_count': '0', 'binary_sensor.flowio_alm_any_active': 'off' }), 'flowio')).toEqual({ tone: 'ok', label: 'État normal' });
+  expect(poolStatus(hass({ 'sensor.flowio_alm_active_count': '2' }), 'flowio')).toEqual({ tone: 'alert', label: 'Alarme en cours' });
+  expect(poolStatus(hass({ 'binary_sensor.flowio_alm_any_active': 'on' }), 'flowio').tone).toBe('alert');
+  expect(poolStatus(hass({}), 'flowio').tone).toBe('unknown');
 });
 
 it('décrit le mode de filtration et le traitement configuré', () => {
-  const manual = hass({ 'switch.fio_pl_modes_auto': 'off', 'select.fio_pl_modes_dis': 'Chlore/Brome' });
-  expect(statusDescription(manual, 'fio')).toBe('Mode manuel : les automatismes sont suspendus. Traitement configuré : Chlore / Brome.');
-  const auto = hass({ 'switch.fio_pl_modes_auto': 'on', 'select.fio_pl_modes_dis': 'Electrolyse' });
-  expect(statusDescription(auto, 'fio')).toBe('Filtration automatique active. Traitement configuré : Électrolyse.');
-  expect(statusDescription(hass({}), 'fio')).toBe('');
+  const manual = hass({ 'switch.flowio_pl_modes_auto': 'off', 'select.flowio_pl_modes_dis': 'Chlore/Brome' });
+  expect(statusDescription(manual, 'flowio')).toBe('Mode manuel : les automatismes sont suspendus. Traitement configuré : Chlore / Brome.');
+  const auto = hass({ 'switch.flowio_pl_modes_auto': 'on', 'select.flowio_pl_modes_dis': 'Electrolyse' });
+  expect(statusDescription(auto, 'flowio')).toBe('Filtration automatique active. Traitement configuré : Électrolyse.');
+  expect(statusDescription(hass({}), 'flowio')).toBe('');
 });
 
 it('fournit libellés et unités de repli', () => {

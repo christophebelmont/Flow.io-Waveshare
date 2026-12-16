@@ -1,16 +1,18 @@
+import { InstanceController } from './instance';
 import { LitElement, html, css, nothing } from 'lit';
 import { ensureHaElements } from './ha-controls';
 import type { Hass } from './model';
 import {
   compressorFrequencyId, compressorStatus, deviceMetricId, faultStatus,
   heaterStatus, nextTarget, normalizeSerialDeviceConfig, numericMetric,
-  numericValue, powerState, reading, targetAllowed, targetRange,
+  numericValue, powerEntity, powerState, reading, setpointEntity, targetAllowed, targetRange,
   waterTemperatureId, type SerialCardKind, type SerialDeviceCardConfig,
   type TargetRange
 } from './serial-device-model';
 
 /** Pure HA frontend controls; Flow.io keeps all RS485 sequencing and safety. */
 abstract class FlowioSerialDeviceCard extends LitElement {
+  readonly instanceResolver = new InstanceController(this, () => this.hass, () => this.config);
   static properties = {
     hass: { attribute: false }, config: { state: true },
     busy: { state: true }, error: { state: true },
@@ -49,7 +51,7 @@ abstract class FlowioSerialDeviceCard extends LitElement {
   private async togglePower(event: Event) {
     const config = this.config, hass = this.hass;
     if (!config || !hass || this.busy) return;
-    const wasOn = powerState(hass.states, config.power_entity);
+    const wasOn = powerState(hass.states, powerEntity(config));
     // No optimistic ON indication: wait for actual HA/Flow.io feedback.
     (event.target as HTMLInputElement).checked = wasOn === true;
     if (wasOn === undefined) return;
@@ -59,7 +61,7 @@ abstract class FlowioSerialDeviceCard extends LitElement {
     this.busy = true; this.error = ''; this.notice = '';
     try {
       await hass.callService('switch', wasOn ? 'turn_off' : 'turn_on', {
-        entity_id: config.power_entity
+        entity_id: powerEntity(config)
       });
       this.notice = 'Commande transmise ; attendre le retour d’état de Flow.io.';
     } catch {
@@ -72,7 +74,7 @@ abstract class FlowioSerialDeviceCard extends LitElement {
   private async changeTarget(value: number) {
     const config = this.config, hass = this.hass;
     if (!config || !hass || this.busy) return;
-    const bounds = targetRange(hass.states[config.setpoint_entity]);
+    const bounds = targetRange(hass.states[setpointEntity(config)]);
     if (!targetAllowed(bounds, value)) {
       this.error = 'Consigne hors limites ou entité Home Assistant indisponible.';
       this.sliderDraft = undefined;
@@ -86,7 +88,7 @@ abstract class FlowioSerialDeviceCard extends LitElement {
     this.busy = true; this.error = ''; this.notice = '';
     try {
       await hass.callService('number', 'set_value', {
-        entity_id: config.setpoint_entity, value
+        entity_id: setpointEntity(config), value
       });
       this.notice = 'Consigne envoyée ; la valeur réellement mesurée peut évoluer progressivement.';
     } catch {
@@ -143,9 +145,9 @@ abstract class FlowioSerialDeviceCard extends LitElement {
   }
 
   private heater(config: SerialDeviceCardConfig, hass: Hass) {
-    const prefix = config.entity_prefix, slot = config.device_slot;
-    const target = numericValue(hass.states[config.setpoint_entity]);
-    const bounds = targetRange(hass.states[config.setpoint_entity]);
+    const prefix = config.instance, slot = config.device_slot;
+    const target = numericValue(hass.states[setpointEntity(config)]);
+    const bounds = targetRange(hass.states[setpointEntity(config)]);
     const water = waterTemperatureId(prefix);
     const fan = deviceMetricId(prefix, slot, 29);
     const ambient = deviceMetricId(prefix, slot, 22);
@@ -162,8 +164,8 @@ abstract class FlowioSerialDeviceCard extends LitElement {
           <div class="target-controls">
             <ha-button appearance="outlined" .disabled=${this.busy || !bounds || target === undefined || target <= bounds.min}
               .accessibleLabel=${'Diminuer la consigne'} @click=${() => this.adjust(-1, bounds, target)}>−</ha-button>
-            <button type="button" class="target-value" ?disabled=${!hass.states[config.setpoint_entity]}
-              @click=${() => this.more(config.setpoint_entity)}>${reading(target, '°C')}</button>
+            <button type="button" class="target-value" ?disabled=${!hass.states[setpointEntity(config)]}
+              @click=${() => this.more(setpointEntity(config))}>${reading(target, '°C')}</button>
             <ha-button appearance="outlined" .disabled=${this.busy || !bounds || target === undefined || target >= bounds.max}
               .accessibleLabel=${'Augmenter la consigne'} @click=${() => this.adjust(1, bounds, target)}>+</ha-button>
           </div>
@@ -181,10 +183,10 @@ abstract class FlowioSerialDeviceCard extends LitElement {
   }
 
   private pump(config: SerialDeviceCardConfig, hass: Hass) {
-    const prefix = config.entity_prefix, slot = config.device_slot;
+    const prefix = config.instance, slot = config.device_slot;
     const observed = deviceMetricId(prefix, slot, 1);
-    const target = numericValue(hass.states[config.setpoint_entity]);
-    const bounds = targetRange(hass.states[config.setpoint_entity]);
+    const target = numericValue(hass.states[setpointEntity(config)]);
+    const bounds = targetRange(hass.states[setpointEntity(config)]);
     const slider = this.sliderDraft ?? target;
     const canChange = !!bounds && target !== undefined && !this.busy;
     const presets = [
@@ -195,7 +197,7 @@ abstract class FlowioSerialDeviceCard extends LitElement {
     return html`
       <div class="readings">
         ${this.readingTile('Vitesse réelle', reading(numericMetric(hass.states, prefix, slot, 1), 'tr/min', 0), 'mdi:speedometer', observed)}
-        ${this.readingTile('Vitesse demandée', reading(target, 'tr/min', 0), 'mdi:target', config.setpoint_entity)}
+        ${this.readingTile('Vitesse demandée', reading(target, 'tr/min', 0), 'mdi:target', setpointEntity(config))}
       </div>
       <div class="speed-panel">
         <div class="speed-heading"><span>Vitesse</span><strong>${reading(slider, 'tr/min', 0)}</strong></div>
@@ -230,7 +232,7 @@ abstract class FlowioSerialDeviceCard extends LitElement {
   render() {
     const config = this.config, hass = this.hass;
     if (!config || !hass) return html`<ha-card><div class="body">En attente de Home Assistant…</div></ha-card>`;
-    const on = powerState(hass.states, config.power_entity);
+    const on = powerState(hass.states, powerEntity(config));
     const heat = this.kind === 'polytropic';
     return html`<ha-card>
       <div class="header">
@@ -254,11 +256,11 @@ abstract class FlowioSerialDeviceCard extends LitElement {
     .icon-plate{display:grid;place-items:center;flex:0 0 46px;width:46px;height:46px;border-radius:13px;background:color-mix(in srgb,var(--primary-color) 12%,transparent);color:var(--primary-color)}
     .icon-plate svg{display:block;width:38px;height:38px;max-width:100%}
     .heading{min-width:0;flex:1}
-    .heading h3{margin:0;font-size:calc(1.03rem * var(--fio-font-scale,1.32));line-height:1.28;overflow-wrap:anywhere}
-    .heading p{margin:4px 0 0;color:var(--secondary-text-color);font-size:calc(.72rem * var(--fio-font-scale,1.32));line-height:1.3}
+    .heading h3{margin:0;font-size:calc(1.03rem * var(--flowio-font-scale,1.32));line-height:1.28;overflow-wrap:anywhere}
+    .heading p{margin:4px 0 0;color:var(--secondary-text-color);font-size:calc(.72rem * var(--flowio-font-scale,1.32));line-height:1.3}
     .body{padding:16px;display:flex;flex-direction:column;gap:16px}
     .status-line{display:flex}
-    .status{border-radius:999px;padding:5px 12px;background:var(--secondary-background-color);color:var(--secondary-text-color);font-weight:650;font-size:calc(.72rem * var(--fio-font-scale,1.32))}
+    .status{border-radius:999px;padding:5px 12px;background:var(--secondary-background-color);color:var(--secondary-text-color);font-weight:650;font-size:calc(.72rem * var(--flowio-font-scale,1.32))}
     .status[data-active=true]{color:var(--success-color,#2e7d32);background:color-mix(in srgb,var(--success-color,#2e7d32) 13%,transparent)}
     .readings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--divider-color);border-radius:10px;overflow:hidden}
     .reading-tile,.target-box{min-width:0;display:flex;align-items:center;gap:11px;padding:12px;background:var(--ha-card-background,var(--card-background-color));font:inherit;color:inherit;text-align:left;border:0}
@@ -266,31 +268,31 @@ abstract class FlowioSerialDeviceCard extends LitElement {
     .reading-tile:not(:disabled):hover,.info-row:not(:disabled):hover{color:var(--primary-color)}
     .reading-tile ha-icon{flex-shrink:0;color:var(--primary-color);--mdc-icon-size:21px}
     .tile-text{min-width:0;display:flex;flex-direction:column;gap:5px}
-    .tile-label,.target-label{color:var(--secondary-text-color);font-size:calc(.7rem * var(--fio-font-scale,1.32));line-height:1.3}
-    .tile-text strong{font-size:calc(.98rem * var(--fio-font-scale,1.32));font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+    .tile-label,.target-label{color:var(--secondary-text-color);font-size:calc(.7rem * var(--flowio-font-scale,1.32));line-height:1.3}
+    .tile-text strong{font-size:calc(.98rem * var(--flowio-font-scale,1.32));font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
     .target-box{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
     .target-controls{display:flex;gap:6px;align-items:center;max-width:100%}
-    .target-value{font:inherit;color:inherit;white-space:nowrap;padding:4px;border:0;background:transparent;font-size:calc(.9rem * var(--fio-font-scale,1.32));font-weight:700;cursor:pointer}
+    .target-value{font:inherit;color:inherit;white-space:nowrap;padding:4px;border:0;background:transparent;font-size:calc(.9rem * var(--flowio-font-scale,1.32));font-weight:700;cursor:pointer}
     ha-button{--ha-button-border-radius:10px}
     .details{border:1px solid var(--divider-color);border-radius:12px;padding:2px 12px}
     .info-row{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:10px 0;width:100%;border:0;border-bottom:1px solid var(--divider-color);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
     .info-row:last-child{border:0}
-    .info-row strong{font-size:calc(.82rem * var(--fio-font-scale,1.32));font-variant-numeric:tabular-nums;text-align:right}
-    .info-row span{color:var(--secondary-text-color);font-size:calc(.8rem * var(--fio-font-scale,1.32))}
+    .info-row strong{font-size:calc(.82rem * var(--flowio-font-scale,1.32));font-variant-numeric:tabular-nums;text-align:right}
+    .info-row span{color:var(--secondary-text-color);font-size:calc(.8rem * var(--flowio-font-scale,1.32))}
     .speed-panel{padding:14px;border:1px solid var(--divider-color);border-radius:13px}
     .speed-heading,.speed-limits{display:flex;justify-content:space-between;gap:10px;align-items:center}
     .speed-heading strong{font-variant-numeric:tabular-nums}
     .speed-input{display:flex;align-items:center;gap:10px;margin-top:18px}
     .speed-input input{width:100%;flex:1;accent-color:var(--primary-color);cursor:pointer;min-width:0}
     .speed-input input:disabled{cursor:default;opacity:.5}
-    .speed-limits{font-size:calc(.7rem * var(--fio-font-scale,1.32));color:var(--secondary-text-color);margin:8px 43px 0}
+    .speed-limits{font-size:calc(.7rem * var(--flowio-font-scale,1.32));color:var(--secondary-text-color);margin:8px 43px 0}
     .presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
     .preset{display:flex;flex-direction:column;align-items:center;gap:4px;border:1px solid var(--divider-color);border-radius:12px;padding:10px 5px;background:transparent;color:inherit;font:inherit;cursor:pointer;overflow-wrap:anywhere}
     .preset ha-icon{color:var(--primary-color)}
-    .preset span{font-size:calc(.67rem * var(--fio-font-scale,1.32));font-variant-numeric:tabular-nums}
+    .preset span{font-size:calc(.67rem * var(--flowio-font-scale,1.32));font-variant-numeric:tabular-nums}
     .preset[aria-pressed=true]{border-color:var(--primary-color);background:color-mix(in srgb,var(--primary-color) 10%,transparent)}
     .preset:disabled{opacity:.45;cursor:default}
-    .error,.notice{margin:0;font-size:calc(.76rem * var(--fio-font-scale,1.32));line-height:1.4}
+    .error,.notice{margin:0;font-size:calc(.76rem * var(--flowio-font-scale,1.32));line-height:1.4}
     .error{color:var(--error-color)}.notice{color:var(--secondary-text-color)}
     @container(max-width:370px){.readings{grid-template-columns:minmax(0,1fr)}.presets{gap:4px}.body{padding:12px}.header{padding:12px}}
     @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -323,7 +325,7 @@ abstract class FlowioSerialCardEditor extends LitElement {
       ({ number: { min, max, mode: 'box', step: 1 } });
     const schema = [
       { name: 'title', selector: { text: {} } },
-      { name: 'entity_prefix', selector: { text: {} } },
+      { name: 'controller', selector: { device: { integration: 'mqtt' } } },
       { name: 'device_slot', selector: numberSelector(0, 15) },
       { name: 'power_entity', selector: { text: {} } },
       { name: 'setpoint_entity', selector: { text: {} } },
@@ -334,7 +336,7 @@ abstract class FlowioSerialCardEditor extends LitElement {
       ] : [])
     ];
     const labels: Record<string, string> = {
-      title: 'Titre', entity_prefix: 'Préfixe firmware',
+      title: 'Titre', controller: 'Instance Flow.io',
       device_slot: 'Slot PoolDevice (0 à 15)',
       power_entity: 'Entité switch marche/arrêt',
       setpoint_entity: 'Entité number consigne',

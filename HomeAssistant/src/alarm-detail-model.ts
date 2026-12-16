@@ -1,11 +1,12 @@
-import { normalizePrefix } from './entities';
+import { normalizeController } from './entities';
 import { commonEntityPrefix, entityName } from './names';
 import { available, type EntityState, type Hass } from './model';
 
 export interface AlarmDetailConfig {
   type: string;
   title: string;
-  entity_prefix: string;
+  instance: string;
+  controller?: string;
   name_prefix: string;
   alarms: string[];
   grid_options?: Record<string, unknown>;
@@ -48,7 +49,7 @@ export function normalizeAlarmDetailConfig(input: unknown): AlarmDetailConfig {
   return {
     type: 'custom:flowio-alarm-detail-card',
     title,
-    entity_prefix: normalizePrefix(raw.entity_prefix),
+    instance: '', controller: normalizeController(raw.controller),
     name_prefix,
     alarms: [...new Set(supplied)] as string[],
     ...(grid_options ? { grid_options: grid_options as Record<string, unknown> } : {})
@@ -109,7 +110,7 @@ export function alarmResettable(state: EntityState | undefined): boolean | undef
 }
 
 export function alarmDetailEntries(hass: Hass | undefined, config: AlarmDetailConfig): AlarmDetail[] {
-  const prefix = config.entity_prefix;
+  const prefix = config.instance;
   const ids = config.alarms.length ? config.alarms : detectedAlarmIds(hass, prefix);
   return ids.map(entityId => {
     const state = hass?.states[entityId];

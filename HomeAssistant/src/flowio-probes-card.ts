@@ -1,3 +1,4 @@
+import { InstanceController } from './instance';
 import { LitElement, html, css, nothing } from 'lit';
 import './flowio-gauge';
 import './order-list';
@@ -21,6 +22,7 @@ import {
 const PALETTE = ['#0288d1', '#00acc1', '#26a69a', '#43a047', '#7cb342', '#fbc02d', '#ffa000', '#f4511e', '#e53935', '#d81b60', '#8e24aa', '#5e35b1', '#546e7a', '#9e9e9e'];
 
 class FlowioProbesCard extends LitElement {
+  readonly instanceResolver = new InstanceController(this, () => this.hass, () => this.config);
   static properties = { hass: { attribute: false }, config: { state: true } };
   declare hass?: Hass;
   private config?: ProbesConfig;
@@ -46,7 +48,7 @@ class FlowioProbesCard extends LitElement {
     const { tone, custom } = resolveProbeColor(config, id, state);
     const availability = available(state) ? 'true' : 'false';
     if (probeMode(config, id) === 'gauge') {
-      return html`<div class="probe gauge" data-entity=${id} data-tone=${tone} data-available=${availability} style=${custom ? `--fio-accent:${custom}` : ''}>
+      return html`<div class="probe gauge" data-entity=${id} data-tone=${tone} data-available=${availability} style=${custom ? `--flowio-accent:${custom}` : ''}>
         <button type=button class=probe-head ?disabled=${!state} @click=${() => this.more(id)}>
           <span class=probe-name>${label}</span>
           <strong class=probe-value>${!state ? 'Entité absente' : !available(state) ? 'Indisponible' : ''}</strong>
@@ -55,7 +57,7 @@ class FlowioProbesCard extends LitElement {
       </div>`;
     }
     const ratio = value !== undefined && scale ? Math.min(100, Math.max(0, (value - scale.min) / (scale.max - scale.min) * 100)) : 0;
-    return html`<div class=probe data-entity=${id} data-tone=${tone} data-available=${availability} style=${custom ? `--fio-accent:${custom}` : ''}>
+    return html`<div class=probe data-entity=${id} data-tone=${tone} data-available=${availability} style=${custom ? `--flowio-accent:${custom}` : ''}>
       <button type=button class=probe-head ?disabled=${!state} @click=${() => this.more(id)}>
         <span class=probe-name>${label}</span>
         <strong class=probe-value>${text}</strong>
@@ -78,25 +80,25 @@ class FlowioProbesCard extends LitElement {
   }
 
   static styles = css`
-    :host{display:block;container-type:inline-size;color:var(--primary-text-color);font-family:var(--ha-font-family-body,inherit);--fio-accent:var(--primary-color);--fio-water:var(--flowio-water-color,var(--blue-color,var(--primary-color)));--fio-air:var(--flowio-air-color,var(--amber-color,var(--accent-color,var(--primary-color))));--fio-ph:var(--flowio-ph-color,var(--purple-color,var(--accent-color,var(--primary-color))));--fio-orp:var(--flowio-orp-color,var(--cyan-color,var(--info-color,var(--primary-color))));--fio-pressure:var(--flowio-pressure-color,var(--orange-color,var(--accent-color,var(--primary-color))))}
+    :host{display:block;container-type:inline-size;color:var(--primary-text-color);font-family:var(--ha-font-family-body,inherit);--flowio-accent:var(--primary-color);--flowio-water:var(--flowio-water-color,var(--blue-color,var(--primary-color)));--flowio-air:var(--flowio-air-color,var(--amber-color,var(--accent-color,var(--primary-color))));--flowio-ph:var(--flowio-ph-color,var(--purple-color,var(--accent-color,var(--primary-color))));--flowio-orp:var(--flowio-orp-color,var(--cyan-color,var(--info-color,var(--primary-color))));--flowio-pressure:var(--flowio-pressure-color,var(--orange-color,var(--accent-color,var(--primary-color))))}
     ha-card{overflow:hidden}
     .body{padding:16px}
-    .title{margin:0 0 8px;font-size:calc(1.05rem * var(--fio-font-scale, 1.32));font-weight:650;line-height:1.25}
-    .empty{margin:0;font-size:calc(.82rem * var(--fio-font-scale, 1.32));color:var(--secondary-text-color)}
+    .title{margin:0 0 8px;font-size:calc(1.05rem * var(--flowio-font-scale, 1.32));font-weight:650;line-height:1.25}
+    .empty{margin:0;font-size:calc(.82rem * var(--flowio-font-scale, 1.32));color:var(--secondary-text-color)}
     .probes{display:grid;grid-template-columns:repeat(var(--columns,2),minmax(0,1fr));gap:16px;align-items:start}
     .probe{min-width:0}
-    .probe[data-tone=water]{--fio-accent:var(--fio-water)}
-    .probe[data-tone=air]{--fio-accent:var(--fio-air)}
-    .probe[data-tone=ph]{--fio-accent:var(--fio-ph)}
-    .probe[data-tone=orp]{--fio-accent:var(--fio-orp)}
-    .probe[data-tone=pressure]{--fio-accent:var(--fio-pressure)}
+    .probe[data-tone=water]{--flowio-accent:var(--flowio-water)}
+    .probe[data-tone=air]{--flowio-accent:var(--flowio-air)}
+    .probe[data-tone=ph]{--flowio-accent:var(--flowio-ph)}
+    .probe[data-tone=orp]{--flowio-accent:var(--flowio-orp)}
+    .probe[data-tone=pressure]{--flowio-accent:var(--flowio-pressure)}
     .probe-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;width:100%;min-width:0;padding:0;border:0;background:none;text-align:left;font:inherit;color:inherit;cursor:pointer;overflow-wrap:anywhere}
     .probe-head:disabled{cursor:default}
-    .probe-name{font-size:calc(.86rem * var(--fio-font-scale, 1.32));font-weight:600;line-height:1.3}
-    .probe-value{font-size:calc(.9rem * var(--fio-font-scale, 1.32));font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}
+    .probe-name{font-size:calc(.86rem * var(--flowio-font-scale, 1.32));font-weight:600;line-height:1.3}
+    .probe-value{font-size:calc(.9rem * var(--flowio-font-scale, 1.32));font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}
     .bar{position:relative;height:12px;margin-top:8px;border-radius:999px;background:var(--secondary-background-color);overflow:hidden}
-    .fill{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--fio-accent),color-mix(in srgb,var(--fio-accent) 45%,var(--ha-card-background,var(--card-background-color))));transition:width .2s ease}
-    .limits{display:flex;justify-content:space-between;margin-top:5px;font-size:calc(.62rem * var(--fio-font-scale, 1.32));color:var(--secondary-text-color);font-variant-numeric:tabular-nums}
+    .fill{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--flowio-accent),color-mix(in srgb,var(--flowio-accent) 45%,var(--ha-card-background,var(--card-background-color))));transition:width .2s ease}
+    .limits{display:flex;justify-content:space-between;margin-top:5px;font-size:calc(.62rem * var(--flowio-font-scale, 1.32));color:var(--secondary-text-color);font-variant-numeric:tabular-nums}
     .probe.gauge{display:flex;flex-direction:column;gap:4px}
     .probe.gauge flowio-gauge{width:100%;max-width:100%;margin-top:4px}
     @container(max-width:420px){.probes{grid-template-columns:minmax(0,1fr)}}
@@ -168,7 +170,7 @@ class FlowioProbesCardEditor extends LitElement {
 
   private options(): { value: string; label: string }[] {
     if (!this.hass) return [];
-    const stem = this.config?.entity_prefix ? `${this.config.entity_prefix}_` : '';
+    const stem = this.config?.instance ? `${this.config.instance}_` : '';
     const ids = Object.keys(this.hass.states).filter(id => id.startsWith(`sensor.${stem}`)).sort();
     const prefix = this.config?.name_prefix || commonEntityPrefix(ids, this.hass.states);
     return ids.map(id => ({ value: id, label: `${probeDisplayName(rawProbeName(id, this.hass!.states[id]), prefix)} · ${id}` }));
@@ -196,14 +198,14 @@ class FlowioProbesCardEditor extends LitElement {
     const prefix = this.config.name_prefix || commonEntityPrefix(ids, this.hass.states);
     const labels: Record<string, string> = {
       title: 'Titre',
-      entity_prefix: 'Préfixe firmware',
+      controller: 'Instance Flow.io',
       name_prefix: 'Texte à retirer devant les noms (vide = automatique)',
       columns: 'Colonnes',
       entities: 'Entités'
     };
     const schema = [
       { name: 'title', selector: { text: {} } },
-      { name: 'entity_prefix', selector: { text: {} } },
+      { name: 'controller', selector: { device: { integration: 'mqtt' } } },
       { name: 'name_prefix', selector: { text: {} } },
       { name: 'columns', selector: { number: { min: 1, max: 6, step: 1, mode: 'box' } } }
     ];
@@ -218,17 +220,17 @@ class FlowioProbesCardEditor extends LitElement {
     p{color:var(--secondary-text-color);line-height:1.5}
     p[role=alert]{color:var(--error-color)}
     .items{margin-top:16px}
-    .items h4{margin:0 0 10px;font-size:calc(.9rem * var(--fio-font-scale, 1.32))}
+    .items h4{margin:0 0 10px;font-size:calc(.9rem * var(--flowio-font-scale, 1.32))}
     .item{border:1px solid var(--divider-color);border-radius:10px;margin-bottom:8px;padding:0 12px}
-    .item summary{cursor:pointer;padding:10px 0;font-size:calc(.85rem * var(--fio-font-scale, 1.32));font-weight:600}
+    .item summary{cursor:pointer;padding:10px 0;font-size:calc(.85rem * var(--flowio-font-scale, 1.32));font-weight:600}
     .field{display:flex;flex-direction:column;gap:6px;margin:0 0 12px}
-    .field>span{font-size:calc(.75rem * var(--fio-font-scale, 1.32));color:var(--secondary-text-color)}
+    .field>span{font-size:calc(.75rem * var(--flowio-font-scale, 1.32));color:var(--secondary-text-color)}
     .field input,.field select{min-height:40px;width:100%;box-sizing:border-box;font:inherit;color:var(--primary-text-color);background:var(--card-background-color);border:1px solid var(--divider-color);border-radius:8px;padding:0 8px}
     .scales{display:flex;gap:8px}
     .scales input{min-width:0}
     .swatches{display:flex;flex-wrap:wrap;gap:6px}
     .swatch{width:26px;height:26px;padding:0;border-radius:50%;border:1px solid var(--divider-color);background:var(--swatch);cursor:pointer}
-    .swatch.auto{width:auto;padding:0 10px;border-radius:999px;background:var(--secondary-background-color);font:inherit;font-size:calc(.72rem * var(--fio-font-scale, 1.32));color:var(--secondary-text-color)}
+    .swatch.auto{width:auto;padding:0 10px;border-radius:999px;background:var(--secondary-background-color);font:inherit;font-size:calc(.72rem * var(--flowio-font-scale, 1.32));color:var(--secondary-text-color)}
     .swatch[data-selected=true]{outline:2px solid var(--primary-color);outline-offset:2px}
   `;
 }

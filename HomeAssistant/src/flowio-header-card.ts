@@ -1,3 +1,4 @@
+import { InstanceController } from './instance';
 import { LitElement, html, css, nothing } from 'lit';
 import './order-list';
 import { mergeOrder } from './order-list';
@@ -22,6 +23,7 @@ const STATUS_ICONS = {
 } as const;
 
 class FlowioHeaderCard extends LitElement {
+  readonly instanceResolver = new InstanceController(this, () => this.hass, () => this.config);
   static properties = { hass: { attribute: false }, config: { state: true } };
   declare hass?: Hass;
   private config?: HeaderConfig;
@@ -33,14 +35,14 @@ class FlowioHeaderCard extends LitElement {
 
   private more(role: Measurement) {
     if (!this.config || !this.hass) return;
-    const id = entityId(this.config.entity_prefix, role);
+    const id = entityId(this.config.instance, role);
     if (this.hass.states[id]) {
       this.dispatchEvent(new CustomEvent('hass-more-info', { detail: { entityId: id }, bubbles: true, composed: true }));
     }
   }
 
   private ring(role: Measurement) {
-    const config = this.config!, state = this.hass!.states[entityId(config.entity_prefix, role)];
+    const config = this.config!, state = this.hass!.states[entityId(config.instance, role)];
     const scale = attributeScale(state?.attributes);
     const value = numericValue(available(state) ? state.state : undefined);
     const unit = gaugeUnit(role, state?.attributes.unit_of_measurement);
@@ -64,8 +66,8 @@ class FlowioHeaderCard extends LitElement {
   render() {
     const config = this.config, hass = this.hass;
     if (!config || !hass) return html`<ha-card><div class=body>En attente de Home Assistant…</div></ha-card>`;
-    const status = poolStatus(hass, config.entity_prefix);
-    const description = statusDescription(hass, config.entity_prefix);
+    const status = poolStatus(hass, config.instance);
+    const description = statusDescription(hass, config.instance);
     return html`<ha-card class=${config.design === 'flowio' ? 'flowio' : ''}>
       ${config.design === 'flowio' ? html`<svg class=wave viewBox="0 0 1200 90" preserveAspectRatio=none aria-hidden=true><path d="M0,55 C150,90 350,10 600,45 C850,80 1050,20 1200,50 L1200,90 L0,90 Z"></path><path d="M0,70 C200,40 400,95 600,65 C800,35 1000,85 1200,60 L1200,90 L0,90 Z"></path></svg>` : nothing}
       <div class=body>
@@ -83,34 +85,34 @@ class FlowioHeaderCard extends LitElement {
   }
 
   static styles = css`
-    :host{display:block;container-type:inline-size;color:var(--primary-text-color);font-family:var(--ha-font-family-body,inherit);--fio-water:var(--flowio-water-color,var(--blue-color,var(--primary-color)));--fio-air:var(--flowio-air-color,var(--amber-color,var(--accent-color,var(--primary-color))));--fio-ph:var(--flowio-ph-color,var(--purple-color,var(--accent-color,var(--primary-color))));--fio-orp:var(--flowio-orp-color,var(--cyan-color,var(--info-color,var(--primary-color))));--fio-pressure:var(--flowio-pressure-color,var(--orange-color,var(--accent-color,var(--primary-color))))}
+    :host{display:block;container-type:inline-size;color:var(--primary-text-color);font-family:var(--ha-font-family-body,inherit);--flowio-water:var(--flowio-water-color,var(--blue-color,var(--primary-color)));--flowio-air:var(--flowio-air-color,var(--amber-color,var(--accent-color,var(--primary-color))));--flowio-ph:var(--flowio-ph-color,var(--purple-color,var(--accent-color,var(--primary-color))));--flowio-orp:var(--flowio-orp-color,var(--cyan-color,var(--info-color,var(--primary-color))));--flowio-pressure:var(--flowio-pressure-color,var(--orange-color,var(--accent-color,var(--primary-color))))}
     ha-card{position:relative;overflow:hidden}
     .body{display:flex;flex-wrap:wrap;align-items:center;gap:16px 24px;padding:30px 16px}
     .status{flex:1 1 240px;min-width:0}
-    .eyebrow{display:block;font-size:calc(.68rem * var(--fio-font-scale, 1.32));font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--secondary-text-color)}
+    .eyebrow{display:block;font-size:calc(.68rem * var(--flowio-font-scale, 1.32));font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--secondary-text-color)}
     .status-line{display:flex;align-items:center;gap:10px;margin-top:6px}
     .status-icon{flex-shrink:0;--mdc-icon-size:26px;color:var(--secondary-text-color)}
     .status[data-tone=ok] .status-icon{color:var(--success-color,#2e7d32)}
     .status[data-tone=alert] .status-icon{color:var(--error-color)}
-    .status-title{font-size:calc(1.35rem * var(--fio-font-scale, 1.32));font-weight:600;line-height:1.2;overflow-wrap:anywhere}
-    .status-description{margin:6px 0 0;font-size:calc(.82rem * var(--fio-font-scale, 1.32));line-height:1.45;color:var(--secondary-text-color)}
+    .status-title{font-size:calc(1.35rem * var(--flowio-font-scale, 1.32));font-weight:600;line-height:1.2;overflow-wrap:anywhere}
+    .status-description{margin:6px 0 0;font-size:calc(.82rem * var(--flowio-font-scale, 1.32));line-height:1.45;color:var(--secondary-text-color)}
     .gauges{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px 18px;margin-inline-start:auto}
     .gauge{display:flex;flex-direction:column;align-items:center;gap:4px;width:120px;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
     .gauge:disabled{cursor:default}
     .dial{position:relative;width:109px;height:109px}
     .dial svg{display:block;width:100%;height:100%}
     .track{stroke:var(--divider-color);opacity:.6}
-    .progress{stroke:var(--fio-accent);transition:stroke-dasharray .24s ease}
+    .progress{stroke:var(--flowio-accent);transition:stroke-dasharray .24s ease}
     .reading{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}
-    .reading strong{font-size:calc(1.2rem * var(--fio-font-scale, 1.32));font-weight:600;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
-    .reading small{font-size:calc(.66rem * var(--fio-font-scale, 1.32));color:var(--secondary-text-color)}
-    .caption{display:flex;align-items:center;gap:4px;font-size:calc(.72rem * var(--fio-font-scale, 1.32));color:var(--secondary-text-color)}
-    .caption ha-icon{--mdc-icon-size:15px;color:var(--fio-accent)}
-    .gauge[data-tone=water]{--fio-accent:var(--fio-water)}
-    .gauge[data-tone=air]{--fio-accent:var(--fio-air)}
-    .gauge[data-tone=ph]{--fio-accent:var(--fio-ph)}
-    .gauge[data-tone=orp]{--fio-accent:var(--fio-orp)}
-    .gauge[data-tone=pressure]{--fio-accent:var(--fio-pressure)}
+    .reading strong{font-size:calc(1.2rem * var(--flowio-font-scale, 1.32));font-weight:600;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+    .reading small{font-size:calc(.66rem * var(--flowio-font-scale, 1.32));color:var(--secondary-text-color)}
+    .caption{display:flex;align-items:center;gap:4px;font-size:calc(.72rem * var(--flowio-font-scale, 1.32));color:var(--secondary-text-color)}
+    .caption ha-icon{--mdc-icon-size:15px;color:var(--flowio-accent)}
+    .gauge[data-tone=water]{--flowio-accent:var(--flowio-water)}
+    .gauge[data-tone=air]{--flowio-accent:var(--flowio-air)}
+    .gauge[data-tone=ph]{--flowio-accent:var(--flowio-ph)}
+    .gauge[data-tone=orp]{--flowio-accent:var(--flowio-orp)}
+    .gauge[data-tone=pressure]{--flowio-accent:var(--flowio-pressure)}
     .wave{position:absolute;left:0;right:0;bottom:0;width:100%;height:64px;display:block;pointer-events:none}
     .wave path{fill:rgba(255,255,255,.07)}
     .wave path:last-child{fill:rgba(255,255,255,.10)}
@@ -125,11 +127,11 @@ class FlowioHeaderCard extends LitElement {
     ha-card.flowio .reading strong{color:#fff}
     ha-card.flowio .reading small{color:rgba(255,255,255,.75)}
     ha-card.flowio .caption{color:rgba(255,255,255,.88);text-transform:uppercase;letter-spacing:.08em;font-weight:600}
-    ha-card.flowio .gauge[data-tone=water]{--fio-accent:#38d0e8}
-    ha-card.flowio .gauge[data-tone=orp]{--fio-accent:#34d399}
-    ha-card.flowio .gauge[data-tone=air]{--fio-accent:#fbbf24}
-    ha-card.flowio .gauge[data-tone=ph]{--fio-accent:#c084fc}
-    ha-card.flowio .gauge[data-tone=pressure]{--fio-accent:#fb923c}
+    ha-card.flowio .gauge[data-tone=water]{--flowio-accent:#38d0e8}
+    ha-card.flowio .gauge[data-tone=orp]{--flowio-accent:#34d399}
+    ha-card.flowio .gauge[data-tone=air]{--flowio-accent:#fbbf24}
+    ha-card.flowio .gauge[data-tone=ph]{--flowio-accent:#c084fc}
+    ha-card.flowio .gauge[data-tone=pressure]{--flowio-accent:#fb923c}
     @container(max-width:620px){.body{justify-content:center}.status{flex-basis:100%}.gauges{width:100%;justify-content:center;margin-inline-start:0}}
     @media (prefers-reduced-motion: reduce){.progress{transition:none}}
   `;
@@ -174,14 +176,14 @@ class FlowioHeaderCardEditor extends LitElement {
     if (!this.config || !this.hass) return nothing;
     const schema = [
       { name: 'title', selector: { text: {} } },
-      { name: 'entity_prefix', selector: { text: {} } },
+      { name: 'controller', selector: { device: { integration: 'mqtt' } } },
       { name: 'design', selector: { select: { mode: 'dropdown', options: [{ value: 'standard', label: 'Standard' }, { value: 'flowio', label: 'Flow.io' }] } } },
       { name: 'status', selector: { boolean: {} } }
     ];
     const measurementSchema = [{ name: 'measurements', selector: { select: { multiple: true, mode: 'list', options: MEASUREMENTS.map(value => ({ value, label: gaugeLabel(value) })) } } }];
     const labels: Record<string, string> = {
       title: 'Libellé',
-      entity_prefix: 'Préfixe firmware',
+      controller: 'Instance Flow.io',
       design: 'Design',
       status: 'Afficher l’état du bassin',
       measurements: 'Jauges affichées'

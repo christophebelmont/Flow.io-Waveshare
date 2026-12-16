@@ -1,4 +1,4 @@
-import { MEASUREMENTS, normalizePrefix, type Measurement } from './entities';
+import { MEASUREMENTS, normalizeController, type Measurement } from './entities';
 import { available, type Hass } from './model';
 import { modeId } from './modes-model';
 
@@ -7,7 +7,8 @@ export type HeaderDesign = 'standard' | 'flowio';
 export interface HeaderConfig {
   type: string;
   title: string;
-  entity_prefix: string;
+  instance: string;
+  controller?: string;
   measurements: Measurement[];
   status: boolean;
   design: HeaderDesign;
@@ -69,7 +70,7 @@ export function normalizeHeaderConfig(input: unknown): HeaderConfig {
   return {
     type: 'custom:flowio-header-card',
     title,
-    entity_prefix: normalizePrefix(raw.entity_prefix),
+    instance: '', controller: normalizeController(raw.controller),
     measurements: [...new Set(supplied)] as Measurement[],
     status,
     design,

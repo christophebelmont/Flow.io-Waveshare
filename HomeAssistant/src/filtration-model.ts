@@ -1,10 +1,11 @@
-import { normalizePrefix } from './entities';
+import { normalizeController } from './entities';
 
 export interface FiltrationConfig {
   type: string;
   title: string;
   description: string;
-  entity_prefix: string;
+  instance: string;
+  controller?: string;
   grid_options?: Record<string, unknown>;
 }
 
@@ -27,7 +28,7 @@ export function normalizeFiltrationConfig(input: unknown): FiltrationConfig {
     type: 'custom:flowio-filtration-card',
     title,
     description,
-    entity_prefix: normalizePrefix(raw.entity_prefix),
+    instance: '', controller: normalizeController(raw.controller),
     ...(grid_options ? { grid_options: grid_options as Record<string, unknown> } : {})
   };
 }

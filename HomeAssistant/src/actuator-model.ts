@@ -1,4 +1,4 @@
-import { DEFINITIONS, entityId, normalizePrefix, type Role } from './entities';
+import { DEFINITIONS, entityId, normalizeController, type Role } from './entities';
 import { operationEntityId, type Operation } from './firmware-model';
 import type { EntityState, Hass } from './model';
 
@@ -13,7 +13,8 @@ export interface ActuatorConfig {
   type: string;
   title: string;
   subtitle: string;
-  entity_prefix: string;
+  instance: string;
+  controller?: string;
   name_prefix: string;
   entities: string[];
   runtime_keys: ActuatorRuntimeKeys;
@@ -93,7 +94,7 @@ export function normalizeActuatorConfig(input: unknown): ActuatorConfig {
     type: 'custom:flowio-actuator-card',
     title,
     subtitle,
-    entity_prefix: normalizePrefix(raw.entity_prefix),
+    instance: '', controller: normalizeController(raw.controller),
     name_prefix,
     entities: [...new Set(supplied)] as string[],
     runtime_keys,
@@ -112,13 +113,13 @@ export function actuatorRole(prefix: string, id: string): Role | undefined {
 
 export function actuatorResetEntity(config: ActuatorConfig, id: string): string | undefined {
   if (config.resets[id]) return config.resets[id];
-  const role = actuatorRole(config.entity_prefix, id);
+  const role = actuatorRole(config.instance, id);
   const operation = role ? RESET_OPERATIONS[role] : undefined;
-  return operation ? operationEntityId(config.entity_prefix, operation) : undefined;
+  return operation ? operationEntityId(config.instance, operation) : undefined;
 }
 
 export function actuatorGlobalReset(config: ActuatorConfig): string {
-  return operationEntityId(config.entity_prefix, 'reset_all');
+  return operationEntityId(config.instance, 'reset_all');
 }
 
 export function runtimeSeconds(state: EntityState | undefined, key: string): number | undefined {

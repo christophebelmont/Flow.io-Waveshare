@@ -8,8 +8,8 @@ test('carte équipements : puce de forçage sur l’équipement actuellement for
   await page.evaluate(() => {
     const el = document.querySelector('flowio-equipment-card') as any;
     const states = { ...el.hass.states };
-    const current = states['switch.fio_io_flt_pmp'];
-    states['switch.fio_io_flt_pmp'] = { ...current, attributes: { ...current.attributes, forced: true } };
+    const current = states['switch.flowio_io_flt_pmp'];
+    states['switch.flowio_io_flt_pmp'] = { ...current, attributes: { ...current.attributes, forced: true } };
     el.hass = { ...el.hass, states };
   });
   await expect(card.locator('.tile-forced')).toHaveCount(1);

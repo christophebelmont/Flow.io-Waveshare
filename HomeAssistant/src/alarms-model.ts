@@ -1,10 +1,11 @@
-import { normalizePrefix } from './entities';
+import { normalizeController } from './entities';
 import { available, type Hass } from './model';
 
 export interface AlarmsConfig {
   type: string;
   title: string;
-  entity_prefix: string;
+  instance: string;
+  controller?: string;
   name_prefix: string;
   grid_options?: Record<string, unknown>;
 }
@@ -38,7 +39,7 @@ export function normalizeAlarmsConfig(input: unknown): AlarmsConfig {
   return {
     type: 'custom:flowio-alarms-card',
     title,
-    entity_prefix: normalizePrefix(raw.entity_prefix),
+    instance: '', controller: normalizeController(raw.controller),
     name_prefix,
     ...(grid_options ? { grid_options: grid_options as Record<string, unknown> } : {})
   };

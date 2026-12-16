@@ -1,15 +1,8 @@
+import { withInstance } from './with-instance';
 import { expect, it } from 'vitest';
-import {
-  actuatorActiveCount,
-  actuatorGlobalReset,
-  actuatorResetEntity,
-  actuatorRole,
-  formatRuntime,
-  normalizeActuatorConfig,
-  runtimeSeconds,
-  runtimeSecondsFor
-} from '../src/actuator-model';
+import { actuatorActiveCount, actuatorGlobalReset, actuatorResetEntity, actuatorRole, formatRuntime, normalizeActuatorConfig as real_normalizeActuatorConfig, runtimeSeconds, runtimeSecondsFor } from '../src/actuator-model';
 import type { Hass } from '../src/model';
+const normalizeActuatorConfig = withInstance(real_normalizeActuatorConfig);
 
 const state = (attributes: Record<string, unknown>) => ({ state: 'on', attributes });
 
@@ -17,7 +10,7 @@ it('applique les valeurs par défaut', () => {
   const config = normalizeActuatorConfig({});
   expect(config.title).toBe('Équipements du bassin');
   expect(config.subtitle).toBe('Contrôle et suivi de consommation');
-  expect(config.entity_prefix).toBe('fio');
+  expect(config.instance).toBe('flowio');
   expect(config.entities).toEqual([]);
   expect(config.runtime_keys).toEqual({ day: 'uptime_day_s', week: 'uptime_week_s', month: 'uptime_month_s', total: 'uptime_total_s' });
   expect(config.resets).toEqual({});
@@ -42,14 +35,14 @@ it('rejette les configurations invalides', () => {
 });
 
 it('résout le rôle et l’entité de remise à zéro', () => {
-  expect(actuatorRole('fio', 'switch.fio_io_flt_pmp')).toBe('filtration');
-  expect(actuatorRole('fio', 'switch.fio_inconnu')).toBeUndefined();
-  const config = normalizeActuatorConfig({ entity_prefix: 'fio', resets: { 'switch.fio_io_robot': 'button.fio_pd_reset_upt_robot' } });
-  expect(actuatorResetEntity(config, 'switch.fio_io_flt_pmp')).toBe('button.fio_pd_reset_upt_flt');
-  expect(actuatorResetEntity(config, 'switch.fio_io_ph_pmp')).toBe('button.fio_pd_reset_upt_ph');
-  expect(actuatorResetEntity(config, 'switch.fio_io_robot')).toBe('button.fio_pd_reset_upt_robot');
-  expect(actuatorResetEntity(config, 'switch.fio_inconnu')).toBeUndefined();
-  expect(actuatorGlobalReset(config)).toBe('button.fio_pd_reset_upt_all');
+  expect(actuatorRole('flowio', 'switch.flowio_io_flt_pmp')).toBe('filtration');
+  expect(actuatorRole('flowio', 'switch.flowio_inconnu')).toBeUndefined();
+  const config = normalizeActuatorConfig({ instance: 'flowio', resets: { 'switch.flowio_io_robot': 'button.flowio_pd_reset_upt_robot' } });
+  expect(actuatorResetEntity(config, 'switch.flowio_io_flt_pmp')).toBe('button.flowio_pd_reset_upt_flt');
+  expect(actuatorResetEntity(config, 'switch.flowio_io_ph_pmp')).toBe('button.flowio_pd_reset_upt_ph');
+  expect(actuatorResetEntity(config, 'switch.flowio_io_robot')).toBe('button.flowio_pd_reset_upt_robot');
+  expect(actuatorResetEntity(config, 'switch.flowio_inconnu')).toBeUndefined();
+  expect(actuatorGlobalReset(config)).toBe('button.flowio_pd_reset_upt_all');
 });
 
 it('lit et formate les durées de fonctionnement', () => {

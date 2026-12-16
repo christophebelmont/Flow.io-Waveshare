@@ -1,4 +1,4 @@
-import { normalizePrefix } from './entities';
+import { normalizeController } from './entities';
 import { attributeScale, numericValue } from './gauge-model';
 import { available, type EntityState } from './model';
 import { commonEntityPrefix, commonNamePrefix, displayName, entityName } from './names';
@@ -27,7 +27,8 @@ export interface ProbeOverride {
 export interface ProbesConfig {
   type: string;
   title: string;
-  entity_prefix: string;
+  instance: string;
+  controller?: string;
   entities: string[];
   name_prefix: string;
   columns: number;
@@ -118,7 +119,7 @@ export function normalizeProbesConfig(input: unknown): ProbesConfig {
   return {
     type: 'custom:flowio-probes-card',
     title,
-    entity_prefix: normalizePrefix(raw.entity_prefix),
+    instance: '', controller: normalizeController(raw.controller),
     entities: [...new Set(supplied)] as string[],
     name_prefix,
     columns,

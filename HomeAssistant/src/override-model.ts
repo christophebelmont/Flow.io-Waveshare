@@ -1,4 +1,4 @@
-import { normalizePrefix } from './entities';
+import { normalizeController } from './entities';
 import { overrideEntityIds, overrideOptions } from './firmware-model';
 import { available, type Hass } from './model';
 
@@ -7,7 +7,8 @@ export const DEFAULT_DURATIONS = [5, 15, 30, 60] as const;
 export interface OverrideConfig {
   type: string;
   title: string;
-  entity_prefix: string;
+  instance: string;
+  controller?: string;
   device: string;
   durations: number[];
   grid_options?: Record<string, unknown>;
@@ -32,7 +33,7 @@ export function normalizeOverrideConfig(input: unknown): OverrideConfig {
   return {
     type: 'custom:flowio-override-card',
     title,
-    entity_prefix: normalizePrefix(raw.entity_prefix),
+    instance: '', controller: normalizeController(raw.controller),
     device,
     durations,
     ...(grid_options ? { grid_options: grid_options as Record<string, unknown> } : {})

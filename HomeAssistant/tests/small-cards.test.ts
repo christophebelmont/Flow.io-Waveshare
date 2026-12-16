@@ -1,11 +1,17 @@
+import { withInstance } from './with-instance';
 import { expect, it } from 'vitest';
 import type { Hass } from '../src/model';
-import { normalizeTileGridConfig } from '../src/tile-grid';
+import { normalizeTileGridConfig as real_normalizeTileGridConfig } from '../src/tile-grid';
 import { commonEntityPrefix, commonNamePrefix, displayName, entityName } from '../src/names';
-import { normalizeProbesConfig, probeDisplayName, probeIds, probeLabel, probeMode, probeScale, probeTone, probeValue, resolveProbeColor } from '../src/probes-model';
-import { formatUptime, normalizeStatusConfig, statusBindings, statusValue } from '../src/status-model';
-import { normalizeOverrideConfig, overrideAvailable, overrideForced, overrideRemainingMinutes } from '../src/override-model';
-import { alarmEntries, alarmSummary, normalizeAlarmsConfig } from '../src/alarms-model';
+import { normalizeProbesConfig as real_normalizeProbesConfig, probeDisplayName, probeIds, probeLabel, probeMode, probeScale, probeTone, probeValue, resolveProbeColor } from '../src/probes-model';
+import { formatUptime, normalizeStatusConfig as real_normalizeStatusConfig, statusBindings, statusValue } from '../src/status-model';
+import { normalizeOverrideConfig as real_normalizeOverrideConfig, overrideAvailable, overrideForced, overrideRemainingMinutes } from '../src/override-model';
+import { alarmEntries, alarmSummary, normalizeAlarmsConfig as real_normalizeAlarmsConfig } from '../src/alarms-model';
+const normalizeTileGridConfig = withInstance(real_normalizeTileGridConfig);
+const normalizeProbesConfig = withInstance(real_normalizeProbesConfig);
+const normalizeStatusConfig = withInstance(real_normalizeStatusConfig);
+const normalizeOverrideConfig = withInstance(real_normalizeOverrideConfig);
+const normalizeAlarmsConfig = withInstance(real_normalizeAlarmsConfig);
 
 const state = (value: string, attributes: Record<string, unknown> = {}) => ({ state: value, attributes });
 const hass = (states: Record<string, ReturnType<typeof state>>): Hass => ({ states, callService: async () => undefined });
@@ -59,8 +65,8 @@ it('configure la carte sondes', () => {
 });
 
 it('liste les sondes sélectionnées', () => {
-  const config = normalizeProbesConfig({ entity_prefix: 'fio', entities: ['sensor.fio_io_ph', 'sensor.fio_io_ph', 'sensor.fio_data_112'] });
-  expect(probeIds(config)).toEqual(['sensor.fio_io_ph', 'sensor.fio_data_112']);
+  const config = normalizeProbesConfig({ instance: 'flowio', entities: ['sensor.flowio_io_ph', 'sensor.flowio_io_ph', 'sensor.flowio_data_112'] });
+  expect(probeIds(config)).toEqual(['sensor.flowio_io_ph', 'sensor.flowio_data_112']);
 });
 
 it('configure colonnes et personnalisations par sonde', () => {
@@ -83,30 +89,30 @@ it('retire le préfixe d’équipement et choisit une couleur par sonde', () => 
   expect(commonNamePrefix(['Eau'])).toBe('');
   expect(probeDisplayName('Flow.io Waveshare pH', 'Flow.io Waveshare ')).toBe('pH');
   expect(probeDisplayName('Bidon chlore', 'Flow.io Waveshare ')).toBe('Bidon chlore');
-  expect(probeTone('sensor.fio_io_ph')).toBe('ph');
-  expect(probeTone('sensor.fio_io_orp')).toBe('orp');
-  expect(probeTone('sensor.fio_io_psi')).toBe('pressure');
-  expect(probeTone('sensor.fio_io_air_tmp')).toBe('air');
-  expect(probeTone('sensor.fio_io_wat_tmp')).toBe('water');
-  expect(probeTone('sensor.fio_data_112', state('12', { unit_of_measurement: 'L' }))).toBe('water');
-  const config = normalizeProbesConfig({ colors: { 'sensor.fio_io_ph': 'pressure', 'sensor.fio_io_orp': '#ff00aa' } });
-  expect(resolveProbeColor(config, 'sensor.fio_io_ph')).toEqual({ tone: 'pressure', custom: '' });
-  expect(resolveProbeColor(config, 'sensor.fio_io_orp')).toEqual({ tone: 'orp', custom: '#ff00aa' });
-  expect(resolveProbeColor(config, 'sensor.fio_io_psi')).toEqual({ tone: 'pressure', custom: '' });
+  expect(probeTone('sensor.flowio_io_ph')).toBe('ph');
+  expect(probeTone('sensor.flowio_io_orp')).toBe('orp');
+  expect(probeTone('sensor.flowio_io_psi')).toBe('pressure');
+  expect(probeTone('sensor.flowio_io_air_tmp')).toBe('air');
+  expect(probeTone('sensor.flowio_io_wat_tmp')).toBe('water');
+  expect(probeTone('sensor.flowio_data_112', state('12', { unit_of_measurement: 'L' }))).toBe('water');
+  const config = normalizeProbesConfig({ colors: { 'sensor.flowio_io_ph': 'pressure', 'sensor.flowio_io_orp': '#ff00aa' } });
+  expect(resolveProbeColor(config, 'sensor.flowio_io_ph')).toEqual({ tone: 'pressure', custom: '' });
+  expect(resolveProbeColor(config, 'sensor.flowio_io_orp')).toEqual({ tone: 'orp', custom: '#ff00aa' });
+  expect(resolveProbeColor(config, 'sensor.flowio_io_psi')).toEqual({ tone: 'pressure', custom: '' });
   expect(() => normalizeProbesConfig({ colors: { 'sensor.x': 3 } })).toThrow();
 });
 
 it('calcule les échelles et valeurs des sondes', () => {
-  const config = normalizeProbesConfig({ scales: { 'sensor.fio_data_112': { min: 0, max: 50 } } });
-  expect(probeScale(config, 'sensor.fio_data_112', state('12', {}))).toEqual({ min: 0, max: 50 });
-  expect(probeScale(config, 'sensor.fio_data_130', state('82', { unit_of_measurement: '%' }))).toBeUndefined();
-  expect(probeScale(config, 'sensor.fio_io_ph', state('7.2', {}))).toBeUndefined();
-  expect(probeScale(config, 'sensor.fio_io_psi', state('0.9', { unit_of_measurement: 'bar' }))).toBeUndefined();
-  expect(probeScale(config, 'sensor.fio_unknown', state('1', {}))).toBeUndefined();
-  expect(probeScale(config, 'sensor.fio_io_ph', state('7.2', { min: '6.5', max: '8.2' }))).toEqual({ min: 6.5, max: 8.2 });
-  expect(probeScale(config, 'sensor.fio_io_ph', state('7.2', { min: 6.5, max: 8.2 }))).toEqual({ min: 6.5, max: 8.2 });
-  expect(probeScale(config, 'sensor.fio_io_ph', state('7.2', { min: 'abc', max: '8.2' }))).toBeUndefined();
-  expect(probeScale(config, 'sensor.fio_io_ph', state('7.2', { min: 8, max: 6 }))).toBeUndefined();
+  const config = normalizeProbesConfig({ scales: { 'sensor.flowio_data_112': { min: 0, max: 50 } } });
+  expect(probeScale(config, 'sensor.flowio_data_112', state('12', {}))).toEqual({ min: 0, max: 50 });
+  expect(probeScale(config, 'sensor.flowio_data_130', state('82', { unit_of_measurement: '%' }))).toBeUndefined();
+  expect(probeScale(config, 'sensor.flowio_io_ph', state('7.2', {}))).toBeUndefined();
+  expect(probeScale(config, 'sensor.flowio_io_psi', state('0.9', { unit_of_measurement: 'bar' }))).toBeUndefined();
+  expect(probeScale(config, 'sensor.flowio_unknown', state('1', {}))).toBeUndefined();
+  expect(probeScale(config, 'sensor.flowio_io_ph', state('7.2', { min: '6.5', max: '8.2' }))).toEqual({ min: 6.5, max: 8.2 });
+  expect(probeScale(config, 'sensor.flowio_io_ph', state('7.2', { min: 6.5, max: 8.2 }))).toEqual({ min: 6.5, max: 8.2 });
+  expect(probeScale(config, 'sensor.flowio_io_ph', state('7.2', { min: 'abc', max: '8.2' }))).toBeUndefined();
+  expect(probeScale(config, 'sensor.flowio_io_ph', state('7.2', { min: 8, max: 6 }))).toBeUndefined();
   expect(probeValue(state('12.6', {}))).toBe(12.6);
   expect(probeValue(state('unavailable', {}))).toBeUndefined();
 });
@@ -119,35 +125,35 @@ it('configure et formate la carte état système', () => {
   expect(formatUptime(120)).toBe('2.0 h');
   expect(formatUptime(2880)).toBe('2.0 j');
   expect(statusValue('sys_upt_mn', state('90', {}))).toBe('1.5 h');
-  const bindings = statusBindings('fio', ['wifi_ip', 'voltage']);
-  expect(bindings[0].id).toBe('sensor.fio_wifi_ip');
-  expect(bindings[1].id).toBe('sensor.fio_io_voltage');
+  const bindings = statusBindings('flowio', ['wifi_ip', 'voltage']);
+  expect(bindings[0].id).toBe('sensor.flowio_wifi_ip');
+  expect(bindings[1].id).toBe('sensor.flowio_io_voltage');
 });
 
 it('configure la carte forçage et lit l’état', () => {
   const config = normalizeOverrideConfig({ device: 'Pompe pH', durations: [15, 5, 5] });
   expect(config.durations).toEqual([5, 15]);
   expect(() => normalizeOverrideConfig({ durations: [0] })).toThrow();
-  const status = (attributes: Record<string, unknown>) => ({ 'sensor.fio_pdm_ovr_state': state('idle', attributes) });
-  expect(overrideAvailable(hass(status({ override_available: true })), 'fio')).toBe(true);
-  expect(overrideForced(hass(status({ control_mode: 'forced' })), 'fio')).toBe(true);
-  expect(overrideForced(hass(status({ control_mode: 'guided' })), 'fio')).toBe(false);
-  expect(overrideRemainingMinutes(hass(status({ override_remaining_s: 90 })), 'fio')).toBe(2);
+  const status = (attributes: Record<string, unknown>) => ({ 'sensor.flowio_pdm_ovr_state': state('idle', attributes) });
+  expect(overrideAvailable(hass(status({ override_available: true })), 'flowio')).toBe(true);
+  expect(overrideForced(hass(status({ control_mode: 'forced' })), 'flowio')).toBe(true);
+  expect(overrideForced(hass(status({ control_mode: 'guided' })), 'flowio')).toBe(false);
+  expect(overrideRemainingMinutes(hass(status({ override_remaining_s: 90 })), 'flowio')).toBe(2);
 });
 
 it('résume les alarmes', () => {
   expect(normalizeAlarmsConfig({}).title).toBe('Alarmes');
   expect(normalizeAlarmsConfig({ name_prefix: 'Flow.io Waveshare ' }).name_prefix).toBe('Flow.io Waveshare ');
   const entries = alarmEntries(hass({
-    'binary_sensor.fio_alm_3_active': state('off', { friendly_name: 'Pression haute' }),
-    'binary_sensor.fio_alm_1_active': state('on', { friendly_name: 'Débit faible' }),
-    'binary_sensor.fio_alm_any_active': state('on')
-  }), 'fio');
+    'binary_sensor.flowio_alm_3_active': state('off', { friendly_name: 'Pression haute' }),
+    'binary_sensor.flowio_alm_1_active': state('on', { friendly_name: 'Débit faible' }),
+    'binary_sensor.flowio_alm_any_active': state('on')
+  }), 'flowio');
   expect(entries.map(entry => entry.id)).toEqual(['1', '3']);
-  expect(entries[0].resetEntity).toBe('button.fio_alm_1_reset');
-  const summary = alarmSummary(hass({ 'binary_sensor.fio_alm_1_active': state('on') }), 'fio');
+  expect(entries[0].resetEntity).toBe('button.flowio_alm_1_reset');
+  const summary = alarmSummary(hass({ 'binary_sensor.flowio_alm_1_active': state('on') }), 'flowio');
   expect(summary.tone).toBe('alert');
   expect(summary.active).toBe(1);
-  expect(alarmSummary(hass({ 'binary_sensor.fio_alm_1_active': state('off') }), 'fio').tone).toBe('ok');
-  expect(alarmSummary(hass({}), 'fio').tone).toBe('unknown');
+  expect(alarmSummary(hass({ 'binary_sensor.flowio_alm_1_active': state('off') }), 'flowio').tone).toBe('ok');
+  expect(alarmSummary(hass({}), 'flowio').tone).toBe('unknown');
 });

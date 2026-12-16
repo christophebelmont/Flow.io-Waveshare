@@ -1,4 +1,4 @@
-import { DEFINITIONS, normalizePrefix, type Role } from './entities';
+import { DEFINITIONS, normalizeController, type Role } from './entities';
 import { MODES } from './modes-model';
 import type { EntityState, Hass } from './model';
 import { displayName, entityName } from './names';
@@ -12,7 +12,8 @@ export interface StateItemOverride {
 export interface StateHistoryConfig {
   type: string;
   title: string;
-  entity_prefix: string;
+  instance: string;
+  controller?: string;
   name_prefix: string;
   entities: string[];
   items: Record<string, StateItemOverride>;
@@ -71,7 +72,7 @@ export function normalizeStateHistoryConfig(input: unknown): StateHistoryConfig 
   return {
     type: 'custom:flowio-state-history-card',
     title,
-    entity_prefix: normalizePrefix(raw.entity_prefix),
+    instance: '', controller: normalizeController(raw.controller),
     name_prefix,
     entities: [...new Set(supplied)] as string[],
     items,

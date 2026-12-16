@@ -93,7 +93,7 @@ class FlowioOrderList extends LitElement {
   static styles = css`
     :host{display:block}
     .order{margin:12px 0}
-    .order-heading{font-size:calc(.8rem * var(--fio-font-scale, 1.32));font-weight:600;color:var(--secondary-text-color);margin:0 0 6px}
+    .order-heading{font-size:calc(.8rem * var(--flowio-font-scale, 1.32));font-weight:600;color:var(--secondary-text-color);margin:0 0 6px}
     .order-row{display:flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--divider-color);border-radius:8px;margin-bottom:6px;background:var(--card-background-color);transition:border-color .15s ease,opacity .15s ease}
     .order-row.dragging{opacity:.5}
     .order-row.over{border-color:var(--primary-color)}
@@ -101,7 +101,7 @@ class FlowioOrderList extends LitElement {
     .order-handle:hover{color:var(--primary-color);background:var(--secondary-background-color)}
     .order-handle:active{cursor:grabbing}
     .order-handle:focus-visible{outline:2px solid var(--primary-color);outline-offset:2px}
-    .order-label{flex:1;min-width:0;overflow-wrap:anywhere;font-size:calc(.82rem * var(--fio-font-scale, 1.32))}
+    .order-label{flex:1;min-width:0;overflow-wrap:anywhere;font-size:calc(.82rem * var(--flowio-font-scale, 1.32))}
   `;
 }
 

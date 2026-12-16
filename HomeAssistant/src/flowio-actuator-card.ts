@@ -1,3 +1,4 @@
+import { InstanceController } from './instance';
 import { LitElement, html, css, nothing } from 'lit';
 import './order-list';
 import { ensureHaElements } from './ha-controls';
@@ -20,6 +21,7 @@ import {
 } from './actuator-model';
 
 class FlowioActuatorCard extends LitElement {
+  readonly instanceResolver = new InstanceController(this, () => this.hass, () => this.config);
   static properties = { hass: { attribute: false }, config: { state: true }, busy: { state: true }, error: { state: true } };
   declare hass?: Hass;
   private config?: ActuatorConfig;
@@ -74,7 +76,7 @@ class FlowioActuatorCard extends LitElement {
   private row(id: string, prefix: string) {
     const config = this.config!, hass = this.hass!, state = hass.states[id];
     const name = displayName(entityName(id, state), prefix);
-    const role = actuatorRole(config.entity_prefix, id);
+    const role = actuatorRole(config.instance, id);
     const icon = stateIcon(id, state);
     const tone = role ? toneFor(role) : 'water';
     const reset = actuatorResetEntity(config, id);
@@ -128,44 +130,44 @@ class FlowioActuatorCard extends LitElement {
   }
 
   static styles = css`
-    :host{display:block;container-type:inline-size;color:var(--primary-text-color);font-family:var(--ha-font-family-body,inherit);--fio-surface:var(--ha-card-background,var(--card-background-color));--fio-panel:var(--fio-surface);--fio-water:var(--flowio-water-color,var(--blue-color,var(--primary-color)));--fio-air:var(--flowio-air-color,var(--amber-color,var(--accent-color,var(--primary-color))));--fio-ph:var(--flowio-ph-color,var(--purple-color,var(--accent-color,var(--primary-color))));--fio-orp:var(--flowio-orp-color,var(--cyan-color,var(--info-color,var(--primary-color))));--fio-pressure:var(--flowio-pressure-color,var(--orange-color,var(--accent-color,var(--primary-color))))}
+    :host{display:block;container-type:inline-size;color:var(--primary-text-color);font-family:var(--ha-font-family-body,inherit);--flowio-surface:var(--ha-card-background,var(--card-background-color));--flowio-panel:var(--flowio-surface);--flowio-water:var(--flowio-water-color,var(--blue-color,var(--primary-color)));--flowio-air:var(--flowio-air-color,var(--amber-color,var(--accent-color,var(--primary-color))));--flowio-ph:var(--flowio-ph-color,var(--purple-color,var(--accent-color,var(--primary-color))));--flowio-orp:var(--flowio-orp-color,var(--cyan-color,var(--info-color,var(--primary-color))));--flowio-pressure:var(--flowio-pressure-color,var(--orange-color,var(--accent-color,var(--primary-color))))}
     ha-card{overflow:hidden}
     .body{padding:16px}
     .head{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:12px;margin:0 0 14px}
     .head-copy{min-width:0}
-    .title{margin:0;font-size:calc(1.05rem * var(--fio-font-scale, 1.32));font-weight:650;line-height:1.25}
-    .subtitle{margin:4px 0 0;font-size:calc(.78rem * var(--fio-font-scale, 1.32));line-height:1.35;color:var(--secondary-text-color)}
+    .title{margin:0;font-size:calc(1.05rem * var(--flowio-font-scale, 1.32));font-weight:650;line-height:1.25}
+    .subtitle{margin:4px 0 0;font-size:calc(.78rem * var(--flowio-font-scale, 1.32));line-height:1.35;color:var(--secondary-text-color)}
     .head-side{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-inline-start:auto}
-    .count{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;background:var(--secondary-background-color);color:var(--secondary-text-color);font-size:calc(.76rem * var(--fio-font-scale, 1.32));font-weight:600;white-space:nowrap}
+    .count{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;background:var(--secondary-background-color);color:var(--secondary-text-color);font-size:calc(.76rem * var(--flowio-font-scale, 1.32));font-weight:600;white-space:nowrap}
     .count-dot{width:9px;height:9px;border-radius:50%;background:var(--secondary-text-color)}
-    .count-dot[data-on=true]{background:var(--success-color,var(--fio-water))}
-    ha-button.reset-all{--ha-button-height:42px;--ha-button-border-radius:12px;--wa-color-on-normal:var(--fio-water);font-size:calc(.78rem * var(--fio-font-scale, 1.32))}
+    .count-dot[data-on=true]{background:var(--success-color,var(--flowio-water))}
+    ha-button.reset-all{--ha-button-height:42px;--ha-button-border-radius:12px;--wa-color-on-normal:var(--flowio-water);font-size:calc(.78rem * var(--flowio-font-scale, 1.32))}
     .table-scroll{overflow-x:auto;margin:0 -4px}
     .table{display:flex;flex-direction:column;min-width:640px}
     .row{display:grid;grid-template-columns:minmax(150px,1.4fr) repeat(4,minmax(78px,1fr)) 48px;align-items:center;gap:12px;padding:11px 4px;border-bottom:1px solid var(--divider-color)}
     .row.head{padding:8px 4px;border-bottom:2px solid var(--divider-color)}
-    .row.head .c-name,.row.head .c-time,.row.head .c-actions{font-size:calc(.64rem * var(--fio-font-scale, 1.32));font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--secondary-text-color)}
+    .row.head .c-name,.row.head .c-time,.row.head .c-actions{font-size:calc(.64rem * var(--flowio-font-scale, 1.32));font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--secondary-text-color)}
     .row:last-child{border-bottom:0}
     .c-name{display:flex;align-items:center;gap:12px;min-width:0}
-    .icon-plate{display:inline-flex;align-items:center;justify-content:center;flex:0 0 40px;width:40px;height:40px;border-radius:50%;color:var(--secondary-text-color);background:color-mix(in srgb,var(--secondary-text-color) 12%,var(--fio-surface))}
-    .icon-plate[data-on=true]{color:var(--fio-accent);background:color-mix(in srgb,var(--fio-accent) 18%,var(--fio-surface))}
-    .icon-plate[data-tone=water]{--fio-accent:var(--fio-water)}
-    .icon-plate[data-tone=air]{--fio-accent:var(--fio-air)}
-    .icon-plate[data-tone=ph]{--fio-accent:var(--fio-ph)}
-    .icon-plate[data-tone=orp]{--fio-accent:var(--fio-orp)}
-    .icon-plate[data-tone=pressure]{--fio-accent:var(--fio-pressure)}
+    .icon-plate{display:inline-flex;align-items:center;justify-content:center;flex:0 0 40px;width:40px;height:40px;border-radius:50%;color:var(--secondary-text-color);background:color-mix(in srgb,var(--secondary-text-color) 12%,var(--flowio-surface))}
+    .icon-plate[data-on=true]{color:var(--flowio-accent);background:color-mix(in srgb,var(--flowio-accent) 18%,var(--flowio-surface))}
+    .icon-plate[data-tone=water]{--flowio-accent:var(--flowio-water)}
+    .icon-plate[data-tone=air]{--flowio-accent:var(--flowio-air)}
+    .icon-plate[data-tone=ph]{--flowio-accent:var(--flowio-ph)}
+    .icon-plate[data-tone=orp]{--flowio-accent:var(--flowio-orp)}
+    .icon-plate[data-tone=pressure]{--flowio-accent:var(--flowio-pressure)}
     .icon-plate ha-icon{--mdc-icon-size:24px}
     .name-button{min-width:0;padding:0;border:0;background:none;text-align:left;font-family:inherit;font-size:var(--ha-font-size-m, .92rem);font-weight:500;line-height:1.25;color:var(--primary-text-color);overflow-wrap:anywhere;cursor:pointer}
     .name-button:disabled{cursor:default;color:var(--secondary-text-color)}
     .c-time{font-size:var(--ha-font-size-m, .92rem);font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.01em;white-space:nowrap;color:var(--primary-text-color)}
-    .c-time[data-empty=true]{color:color-mix(in srgb,var(--secondary-text-color) 55%,var(--fio-surface));font-weight:400}
+    .c-time[data-empty=true]{color:color-mix(in srgb,var(--secondary-text-color) 55%,var(--flowio-surface));font-weight:400}
     .c-actions{display:flex;justify-content:flex-end}
     ha-button.reset{--ha-button-height:40px;--ha-button-border-radius:11px;--wa-color-on-normal:var(--secondary-text-color);box-sizing:border-box;min-width:40px;border:1px solid var(--divider-color);border-radius:11px}
     ha-button.reset::part(base){width:40px;padding:0;border-radius:11px}
-    ha-button.reset:not([disabled]):hover{--wa-color-on-normal:var(--fio-water);border-color:var(--fio-water)}
+    ha-button.reset:not([disabled]):hover{--wa-color-on-normal:var(--flowio-water);border-color:var(--flowio-water)}
     ha-button.reset ha-icon{--mdc-icon-size:20px}
-    .empty{margin:0;font-size:calc(.82rem * var(--fio-font-scale, 1.32));color:var(--secondary-text-color)}
-    .error{margin:0 0 10px;font-size:calc(.78rem * var(--fio-font-scale, 1.32));color:var(--error-color)}
+    .empty{margin:0;font-size:calc(.82rem * var(--flowio-font-scale, 1.32));color:var(--secondary-text-color)}
+    .error{margin:0 0 10px;font-size:calc(.78rem * var(--flowio-font-scale, 1.32));color:var(--error-color)}
     @container(max-width:520px){.table{min-width:520px}.row{grid-template-columns:minmax(120px,1.4fr) repeat(4,minmax(66px,1fr)) 44px;gap:8px}.icon-plate{flex-basis:34px;width:34px;height:34px}}
     @media (prefers-reduced-motion: reduce){*{transition:none!important}}
   `;
@@ -208,7 +210,7 @@ class FlowioActuatorCardEditor extends LitElement {
 
   private options(): { value: string; label: string }[] {
     if (!this.hass || !this.config) return [];
-    const stem = this.config.entity_prefix ? `${this.config.entity_prefix}_` : '';
+    const stem = this.config.instance ? `${this.config.instance}_` : '';
     const ids = Object.keys(this.hass.states).filter(id => id.startsWith(`switch.${stem}`)).sort();
     const prefix = this.config.name_prefix || commonEntityPrefix(ids, this.hass.states);
     return ids.map(id => ({ value: id, label: `${displayName(entityName(id, this.hass!.states[id]), prefix)} · ${id}` }));
@@ -219,14 +221,14 @@ class FlowioActuatorCardEditor extends LitElement {
     const schema = [
       { name: 'title', selector: { text: {} } },
       { name: 'subtitle', selector: { text: {} } },
-      { name: 'entity_prefix', selector: { text: {} } },
+      { name: 'controller', selector: { device: { integration: 'mqtt' } } },
       { name: 'name_prefix', selector: { text: {} } }
     ];
     const entitySchema = [{ name: 'entities', selector: { select: { multiple: true, mode: 'list', options: this.options() } } }];
     const labels: Record<string, string> = {
       title: 'Titre',
       subtitle: 'Sous-titre',
-      entity_prefix: 'Préfixe firmware',
+      controller: 'Instance Flow.io',
       name_prefix: 'Texte à retirer devant les noms (vide = automatique)',
       entities: 'Actionneurs affichés'
     };
@@ -236,7 +238,7 @@ class FlowioActuatorCardEditor extends LitElement {
     return html`<p>Durées de fonctionnement lues dans les attributs de chaque entité (<code>${Object.values(this.config.runtime_keys).join(', ')}</code>). Le bouton de remise à zéro cible <code>button.&lt;préfixe&gt;_pd_reset_upt_*</code> ; l’ordre se règle par glisser-déposer.</p>${this.error ? html`<p role=alert>${this.error}</p>` : nothing}<ha-form .hass=${this.hass} .data=${this.config} .schema=${schema} .computeLabel=${computeLabel} @value-changed=${this.changed}></ha-form><flowio-order-list .items=${items} @order-changed=${(event: CustomEvent) => this.reorder(event.detail.order)}></flowio-order-list><ha-form .hass=${this.hass} .data=${this.config} .schema=${entitySchema} .computeLabel=${computeLabel} @value-changed=${this.changed}></ha-form>`;
   }
 
-  static styles = css`:host{display:block}p{color:var(--secondary-text-color);line-height:1.5}p[role=alert]{color:var(--error-color)}code{font-size:calc(.85em * var(--fio-font-scale, 1.32))}`;
+  static styles = css`:host{display:block}p{color:var(--secondary-text-color);line-height:1.5}p[role=alert]{color:var(--error-color)}code{font-size:calc(.85em * var(--flowio-font-scale, 1.32))}`;
 }
 
 if (!customElements.get('flowio-actuator-card')) customElements.define('flowio-actuator-card', FlowioActuatorCard);

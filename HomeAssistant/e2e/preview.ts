@@ -9,11 +9,11 @@ export async function preview(page: Page, freezeClock = false) {
     d.config.display.measurements = [...new Set([...d.config.display.measurements, 'air_temperature'])];
     d.config.display.timing = ['filtration_schedule', 'filtration_runtime', 'ph_runtime', 'disinfection_runtime'];
     for (const [id, state, unit] of [
-      ['sensor.fio_pl_flt_start', '8', 'h'],
-      ['sensor.fio_pl_flt_stop', '20', 'h'],
-      ['sensor.fio_data_144', '15480', 's'],
-      ['sensor.fio_data_145', '750', 's'],
-      ['sensor.fio_data_146', '1110', 's']
+      ['sensor.flowio_pl_flt_start', '8', 'h'],
+      ['sensor.flowio_pl_flt_stop', '20', 'h'],
+      ['sensor.flowio_data_144', '15480', 's'],
+      ['sensor.flowio_data_145', '750', 's'],
+      ['sensor.flowio_data_146', '1110', 's']
     ]) d.hass.states[id] = { state, attributes: { unit_of_measurement: unit } };
     d.apply();
     const pool = document.querySelector('flowio-pool-card')!, main = document.querySelector('main')!;
@@ -23,7 +23,7 @@ export async function preview(page: Page, freezeClock = false) {
     pool.before(grid);
     grid.append(pool);
     const history = document.createElement('flowio-history-card') as any;
-    history.setConfig({ entity_prefix: 'fio', title: 'Évolution de la piscine', measurements: ['water_temperature', 'ph', 'orp', 'pressure'], calculated_values: [] });
+    history.setConfig({ instance: 'flowio', title: 'Évolution de la piscine', measurements: ['water_temperature', 'ph', 'orp', 'pressure'], calculated_values: [] });
     history.hass = {
       ...d.card.hass,
       callApi: async (_method: string, path: string) => {

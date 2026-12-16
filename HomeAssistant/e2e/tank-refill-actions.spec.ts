@@ -7,8 +7,8 @@ for (const width of [390, 1100]) {
     await page.evaluate(() => {
       const demo = (window as any).demo;
       Object.assign(demo.hass.states, {
-        'button.fio_pd_refill_ph': { state: 'unknown', attributes: {} },
-        'button.fio_pd_refill_chl': { state: 'unknown', attributes: {} }
+        'button.flowio_pd_refill_ph': { state: 'unknown', attributes: {} },
+        'button.flowio_pd_refill_chl': { state: 'unknown', attributes: {} }
       });
       demo.config.display.tanks = ['ph_tank_percent', 'disinfection_tank_percent'];
       demo.config.display.operations = ['refill_ph', 'refill_disinfection'];
@@ -18,8 +18,8 @@ for (const width of [390, 1100]) {
     const card = page.locator('flowio-pool-card');
     const panel = card.locator('flowio-firmware-panel');
     const cases = [
-      { tank: 'ph', operation: 'refill_ph', entity: 'sensor.fio_data_115', label: 'Remplir la cuve pH', icon: 'mdi:flask-plus-outline', volume: '12.6 L restants' },
-      { tank: 'disinfection', operation: 'refill_disinfection', entity: 'sensor.fio_data_117', label: 'Remplir la cuve désinfectant', icon: 'mdi:water-plus-outline', volume: '8.3 L restants' }
+      { tank: 'ph', operation: 'refill_ph', entity: 'sensor.flowio_data_115', label: 'Remplir la cuve pH', icon: 'mdi:flask-plus-outline', volume: '12.6 L restants' },
+      { tank: 'disinfection', operation: 'refill_disinfection', entity: 'sensor.flowio_data_117', label: 'Remplir la cuve désinfectant', icon: 'mdi:water-plus-outline', volume: '8.3 L restants' }
     ] as const;
 
     for (const item of cases) {
@@ -57,7 +57,7 @@ for (const width of [390, 1100]) {
     page.on('dialog', dialog => { void dialog.accept(); });
     await card.locator('[data-operation=refill_ph]').click();
     await expect.poll(() => page.evaluate(() => (window as any).demo.calls)).toEqual([
-      { domain: 'button', service: 'press', data: { entity_id: 'button.fio_pd_refill_ph' } }
+      { domain: 'button', service: 'press', data: { entity_id: 'button.flowio_pd_refill_ph' } }
     ]);
   });
 }
