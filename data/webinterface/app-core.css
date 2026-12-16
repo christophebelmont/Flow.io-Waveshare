@@ -1142,7 +1142,7 @@ body.web-icons-disabled .control-field-apply{font-size:15px;font-weight:800;lett
 :root[data-theme="dark"] .config-status.is-ok{background:var(--state-ok-bg);color:var(--success);border-color:var(--state-ok-ring);}
 :root[data-theme="dark"] .config-status.is-error{background:var(--state-alert-bg);color:var(--danger);border-color:var(--state-alert-ring);}
 :root[data-theme="dark"] .config-status.is-busy{background:var(--primary-soft);color:var(--primary);border-color:var(--btn-border);}
-:root[data-theme="dark"] input,:root[data-theme="dark"] select,:root[data-theme="dark"] textarea{background:#0b1524;color:var(--text);border-color:var(--border);}
+:root[data-theme="dark"] input,:root[data-theme="dark"] select,:root[data-theme="dark"] textarea{background-color:#0b1524;color:var(--text);border-color:var(--border);}
 :root[data-theme="dark"] input::placeholder,:root[data-theme="dark"] textarea::placeholder{color:#71839b;}
 :root[data-theme="dark"] .skeleton-line,:root[data-theme="dark"] .control-chip-skeleton,:root[data-theme="dark"] .control-input-skeleton,:root[data-theme="dark"] .control-switch-skeleton,:root[data-theme="dark"] .pool-hero-copy h2.is-loading,:root[data-theme="dark"] .pool-hero-state.is-loading,:root[data-theme="dark"] .pool-hero-copy p.is-loading,:root[data-theme="dark"] .pool-daybar-time.is-loading{background:linear-gradient(100deg,#1b2a3d 20%,#26384f 50%,#1b2a3d 80%);background-size:200% 100%;}
 :root[data-theme="dark"] .measure-domain-empty{background:var(--surface);border-color:var(--border);color:var(--text-muted);}
@@ -2175,3 +2175,58 @@ select.runtime-setpoint-input { width: auto; max-width: 120px; text-align: left;
 .robot-week .control-row{flex-direction:column;align-items:center;gap:6px;border:0;padding:4px 0;}
 .robot-week .control-label-wrap,.robot-week .control-value-wrap{min-width:0;margin:0;width:auto;flex:none;justify-content:center;}
 .robot-schedule>.control-help{display:block;margin-top:6px;}
+
+/* =====================================================================
+   Config Store — allègement du panneau de détail (redesign « option 4 »).
+   Périmètre strict : #page-control .cfg-detail-pane. Le rail, l'en-tête et
+   l'arborescence ne sont pas concernés.
+   Les lignes de valeurs ciblées sont les enfants directs d'un groupe (ou
+   de #flowCfgFields) : la grille des jours du robot, imbriquée dans
+   .robot-week, garde donc sa mise en page propre.
+   ===================================================================== */
+#page-control .cfg-detail-pane{--cfg-pane-border:#E3EBF4;--cfg-pane-shadow:0 1px 2px rgba(7,26,53,0.04),0 12px 30px rgba(7,26,53,0.05);--cfg-sep-soft:#E7EEF6;--cfg-sep-strong:#CFDCE9;--cfg-band-top:#F7FAFE;--cfg-band-bottom:#EEF5FC;--cfg-band-border:#D9E5F2;--cfg-band-sheen:#FFFFFF;--cfg-field-border:#DCE5EF;--cfg-field-border-hover:#C6D6E6;--cfg-field-bg:#FCFDFF;--cfg-field-disabled-bg:#F5F8FB;--cfg-field-disabled-fg:#93A3B5;--cfg-row-hover:#FBFDFF;--cfg-row-dirty-bg:rgba(22,164,93,0.05);--cfg-row-invalid-bg:rgba(214,69,93,0.05);--cfg-focus-ring:rgba(0,116,232,0.12);--cfg-group-accent:var(--primary);border-radius:16px;border-color:var(--cfg-pane-border);box-shadow:var(--cfg-pane-shadow);padding:18px 22px 22px;}
+:root[data-theme="dark"] #page-control .cfg-detail-pane{--cfg-pane-border:var(--border);--cfg-pane-shadow:var(--shadow);--cfg-sep-soft:#22334A;--cfg-sep-strong:#33475F;--cfg-band-top:#16263A;--cfg-band-bottom:#142235;--cfg-band-border:#2C405A;--cfg-band-sheen:rgba(255,255,255,0.05);--cfg-field-border:#2C405A;--cfg-field-border-hover:#3D5878;--cfg-field-bg:#172437;--cfg-field-disabled-bg:#131F30;--cfg-field-disabled-fg:#6D8299;--cfg-row-hover:rgba(255,255,255,0.03);--cfg-row-dirty-bg:rgba(94,224,143,0.08);--cfg-row-invalid-bg:rgba(255,123,147,0.09);--cfg-focus-ring:rgba(103,198,255,0.22);}
+#page-control .cfg-detail-pane > .control-section-title{margin-top:6px;font-size:11.5px;font-weight:800;letter-spacing:0.09em;color:var(--text-muted);}
+#page-control .cfg-detail-pane .control-detail-header{min-height:0;padding:2px 0 0;}
+#page-control .cfg-detail-pane .control-current-path{font-size:19px;font-weight:800;letter-spacing:-0.2px;color:var(--text);}
+#page-control .cfg-detail-pane .control-current-caption{font-size:12.5px;}
+#page-control .cfg-detail-pane .control-divider{height:1px;background:var(--cfg-sep-strong);margin:18px 0 0;}
+/* Groupes de valeurs : l'intitulé devient un bandeau, le fieldset n'est plus encadré. */
+#page-control .cfg-detail-pane .control-fields{display:block;}
+#page-control .cfg-detail-pane .output-group{border:0;border-radius:0;padding:0;margin:34px 0 0;min-width:0;--cfg-group-accent:var(--primary);}
+#page-control .cfg-detail-pane .output-group:first-of-type{margin-top:18px;}
+#page-control .cfg-detail-pane .output-group:nth-of-type(1){--cfg-group-accent:#2BB7C6;}
+#page-control .cfg-detail-pane .output-group:nth-of-type(2){--cfg-group-accent:#0074E8;}
+#page-control .cfg-detail-pane .output-group:nth-of-type(3){--cfg-group-accent:#7A5AF8;}
+:root[data-theme="dark"] #page-control .cfg-detail-pane .output-group:nth-of-type(1){--cfg-group-accent:#4EDCE5;}
+:root[data-theme="dark"] #page-control .cfg-detail-pane .output-group:nth-of-type(2){--cfg-group-accent:#67C6FF;}
+:root[data-theme="dark"] #page-control .cfg-detail-pane .output-group:nth-of-type(3){--cfg-group-accent:#A48BFF;}
+#page-control .cfg-detail-pane .output-group > legend{box-sizing:border-box;width:100%;display:flex;align-items:center;gap:10px;padding:8px 12px;margin:0;border:1px solid var(--cfg-band-border);border-radius:9px;background:linear-gradient(180deg,var(--cfg-band-top) 0%,var(--cfg-band-bottom) 100%);box-shadow:inset 0 1px 0 var(--cfg-band-sheen);font-size:14.5px;font-weight:800;letter-spacing:-0.1px;color:var(--text);}
+#page-control .cfg-detail-pane .output-group > legend::before{content:"";flex:0 0 3px;width:3px;height:16px;border-radius:2px;background:var(--cfg-group-accent);}
+/* Lignes de valeurs : un filet de séparation remplace la boîte par champ. */
+#page-control .cfg-detail-pane .control-fields > .control-row,
+#page-control .cfg-detail-pane .output-group > .control-row{align-items:center;padding:12px 2px;border:0;border-bottom:1px solid var(--cfg-sep-soft);border-radius:0;background:transparent;box-shadow:none;}
+#page-control .cfg-detail-pane .control-fields > .control-row:last-child,
+#page-control .cfg-detail-pane .output-group > .control-row:last-child{border-bottom:0;}
+#page-control .cfg-detail-pane .control-fields > .control-row:hover,
+#page-control .cfg-detail-pane .output-group > .control-row:hover{background:var(--cfg-row-hover);}
+#page-control .cfg-detail-pane .control-fields > .control-row.is-dirty,
+#page-control .cfg-detail-pane .output-group > .control-row.is-dirty{background:var(--cfg-row-dirty-bg);}
+#page-control .cfg-detail-pane .control-fields > .control-row.is-invalid,
+#page-control .cfg-detail-pane .output-group > .control-row.is-invalid{background:var(--cfg-row-invalid-bg);}
+#page-control .cfg-detail-pane .control-label{font-size:13.5px;font-weight:700;}
+#page-control .cfg-detail-pane .control-help{line-height:1.45;max-width:74ch;}
+/* Champs : plus fins, focus doux. Seule la couleur de fond est posée : le
+   caret des select (background-image) doit rester celui du style global. */
+#page-control .cfg-detail-pane .control-input{min-height:36px;height:36px;padding:0 11px;border:1px solid var(--cfg-field-border);border-radius:8px;background-color:var(--cfg-field-bg);color:var(--text);font-size:13.5px;font-weight:650;box-shadow:none;outline:none;transition:border-color 0.16s ease,box-shadow 0.16s ease,background-color 0.16s ease;}
+#page-control .cfg-detail-pane select.control-input{padding:0 34px 0 11px;}
+#page-control .cfg-detail-pane .control-input:hover{border-color:var(--cfg-field-border-hover);}
+#page-control .cfg-detail-pane .control-input:focus,
+#page-control .cfg-detail-pane .control-input:focus-visible{border-color:var(--primary);background-color:var(--surface);box-shadow:0 0 0 3px var(--cfg-focus-ring);outline:none;}
+#page-control .cfg-detail-pane .control-input[aria-invalid="true"]{border-color:#D14C66;box-shadow:0 0 0 3px rgba(209,76,102,0.12);}
+#page-control .cfg-detail-pane .control-row:has([data-key]:disabled) .control-input{background-color:var(--cfg-field-disabled-bg);border-style:dashed;color:var(--cfg-field-disabled-fg);}
+/* Le champ proxy des masques de dépendances reste hors flux et sans boîte. */
+#page-control .cfg-detail-pane .dependency-mask-input{min-height:0;height:0;padding:0;border:0;background-color:transparent;}
+/* Pied de panneau : statut en ligne simple, action alignée. */
+#page-control .cfg-detail-pane .config-status{margin:26px 0 0;padding:14px 0 0;border:0;border-top:1px solid var(--cfg-sep-strong);border-radius:0;background:transparent;font-size:12.5px;font-weight:600;}
+#page-control .cfg-detail-pane .control-actions{margin-top:12px;}
