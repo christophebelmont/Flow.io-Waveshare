@@ -24,17 +24,19 @@ Fichier de reprise : à relire en entier au début de chaque session, à mettre 
 - Configuration utilisateur : clé `device` (id d'appareil du registre, sélecteur `device` HA). Absente + une seule instance détectée = utilisée ; plusieurs instances = choix obligatoire (message explicite).
 - Détection d'une instance Flow.io : appareil avec au moins 3 signatures de rôle firmware parmi les entités.
 - Alarmes (ex-MQTT) : à remplacer par l'entité native d'évaluation des alarmes (interrupteur HA) ; à confirmer côté firmware.
-- HACS exige `hacs.json` à la racine d'un dépôt : cartes en sous-dossier du dépôt firmware = **point ouvert** (voir ci-dessous).
+- HACS : comme l'ancienne branche — `hacs.json` à la racine du dépôt firmware (`filename: flowio-home-assistant-cards.js`), CI racine `.github/workflows/home-assistant-cards.yml`, bundle publié en release GitHub (dépôt déduit de `github.repository`, aucun propriétaire en dur). Les workflows release/prerelease/lock de `HomeAssistant/.github/` sont inertes dans un sous-dossier : à déplacer à la racine (lot 6).
+- Version : celle du firmware (`platformio.ini` `firmware_version`, 2026.12.15) ; `package.json` et lockfile alignés.
+- Alarmes : interrupteur natif firmware `alm_enabled` (`AlarmModule.cpp`, repris de l'ancienne branche, autorisé par l'utilisateur) ; la carte le retrouve par le registre (suffixe `alm_enabled`).
 
 ## Points ouverts
-- HACS depuis le dépôt firmware vs dépôt dédié alimenté par workflow.
-- Version : `package.json` (0.3.5) vs `scripts/check_version.py` (version firmware AAAA.M.P).
-- Entité native pour l'évaluation des alarmes : vérifier la découverte firmware (`docs/modules/HAModule.md`).
+- Déplacer les workflows release/prerelease à la racine `.github/workflows/` (lot 6).
+- Documenter `alm_enabled` dans `docs/modules/HAModule.md` et le test `scripts/tests/test_ha_*.py` si besoin.
+- Tests Playwright/Windows/Linux et test réel HA : exécutés par l'utilisateur (commandes fournies par Claude).
 
 ## Lots
 | Lot | Contenu | État |
 |---|---|---|
-| 0 | Base : sources du dépôt de cartes + Polytropic/AquaGem copiées dans `HomeAssistant/`, scripts PlatformIO, env `homeassistant` | fait (non validé) |
+| 0 | Base : sources du dépôt de cartes + Polytropic/AquaGem copiées dans `HomeAssistant/`, scripts PlatformIO, env `homeassistant`, `hacs.json` racine, CI racine, `alm_enabled` firmware, version firmware | fait (non validé) |
 | 1 | Découverte des instances par le registre HA + contrôleur de résolution (remplace `entity_prefix`) | à faire |
 | 2 | Éditeurs : sélecteur d'appareil, suppression `entity_prefix`/`fio`/`mqtt_topic` | à faire |
 | 3 | Suppression `maintenance-mqtt.ts`, alarmes via entité HA | à faire |
