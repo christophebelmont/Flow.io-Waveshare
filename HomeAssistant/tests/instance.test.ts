@@ -10,23 +10,23 @@ const roles = (prefix: string, device_id: string) => [
 
 describe('détection des instances Flow.io', () => {
   const devices = [device('a', 'Flow.io'), device('b', 'Flow.io Lab'), device('c', 'Autre')];
-  const entities = [...roles('flowio', 'a'), ...roles('flowiolab', 'b'), entity('sensor.autre_io_ph', 'c')];
+  const entities = [...roles('unit_a', 'a'), ...roles('unit_b', 'b'), entity('sensor.autre_io_ph', 'c')];
 
   it('trouve chaque instance sans les mélanger', () => {
     const list = detectInstances(devices, entities);
-    expect(list.map(item => [item.deviceId, item.instance])).toEqual([['a', 'flowio'], ['b', 'flowiolab']]);
+    expect(list.map(item => [item.deviceId, item.instance])).toEqual([['a', 'unit_a'], ['b', 'unit_b']]);
   });
   it('ignore un appareil avec trop peu de signatures et les entités désactivées', () => {
     expect(detectInstances(devices, entities).some(item => item.deviceId === 'c')).toBe(false);
-    const disabled = roles('flowio', 'a').map(item => ({ ...item, disabled_by: 'user' }));
+    const disabled = roles('unit_a', 'a').map(item => ({ ...item, disabled_by: 'user' }));
     expect(detectInstances([device('a', 'x')], disabled)).toEqual([]);
   });
   it('ne choisit jamais silencieusement quand plusieurs instances existent', () => {
     const list = detectInstances(devices, entities);
     expect(selectInstance(list)).toBeUndefined();
-    expect(selectInstance(list, 'b')?.instance).toBe('flowiolab');
+    expect(selectInstance(list, 'b')?.instance).toBe('unit_b');
     expect(selectInstance(list, 'inconnu')).toBeUndefined();
-    expect(selectInstance(list.slice(0, 1))?.instance).toBe('flowio');
+    expect(selectInstance(list.slice(0, 1))?.instance).toBe('unit_a');
   });
   it('rejette un appareil dont les préfixes sont ambigus', () => {
     const mixed = [...roles('un', 'a'), ...roles('deux', 'a')];

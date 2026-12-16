@@ -7,7 +7,7 @@ const normalizeGraphConfig = withInstance(real_normalizeGraphConfig);
 it('applique les valeurs par défaut de la carte graphique', () => {
   const config = normalizeGraphConfig({});
   expect(config.title).toBe('Graphique');
-  expect(config.instance).toBe('flowio');
+  expect(config.instance).toBe('unit_a');
   expect(config.hours_to_show).toBe(12);
   expect(config.chart_type).toBe('line');
   expect(config.show_stats).toBe(true);
@@ -57,7 +57,7 @@ it('consolide les statistiques horaires en points', () => {
   const start = new Date(2026, 0, 1, 0, 0).getTime();
   const end = new Date(2026, 0, 1, 6, 0).getTime();
   const response = {
-    'sensor.flowio_io_ph': [
+    'sensor.unit_a_io_ph': [
       { start: new Date(2026, 0, 1, 0, 0).getTime(), end: new Date(2026, 0, 1, 1, 0).getTime(), mean: 7.1 },
       { start: new Date(2026, 0, 1, 1, 0).getTime(), end: new Date(2026, 0, 1, 2, 0).getTime(), mean: 7.2 },
       { start: new Date(2026, 0, 1, 2, 0).getTime(), end: new Date(2026, 0, 1, 3, 0).getTime(), min: 7.0, max: 7.4 },

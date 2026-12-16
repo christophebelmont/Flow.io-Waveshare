@@ -291,7 +291,7 @@ class FlowioStateHistoryEditor extends LitElement {
 
   private options(): { value: string; label: string }[] {
     if (!this.hass || !this.config) return [];
-    const ids = stateHistoryIds(this.hass, this.config.instance ?? 'flowio');
+    const ids = stateHistoryIds(this.hass, this.config.instance);
     const prefix = this.config.name_prefix || commonEntityPrefix(ids, this.hass.states);
     return ids.map(id => ({ value: id, label: `${stateLabel(this.config!, id, this.hass!.states[id], prefix)} · ${id}` }));
   }

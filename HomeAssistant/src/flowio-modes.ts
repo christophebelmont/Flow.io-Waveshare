@@ -4,7 +4,7 @@ import{MODES,modeId,modeOptions,canSetMode,type Mode}from'./modes-model';
 import{ensureHaElements}from'./ha-controls';
 class FlowioModes extends LitElement{
  static properties={hass:{attribute:false},prefix:{type:String},items:{attribute:false},first:{type:Boolean,reflect:true},pending:{state:true},feedback:{state:true},failed:{state:true},opened:{state:true},ready:{state:true}};
- declare hass?:Hass;prefix='flowio';items:Mode[]=[];first=false;private pending?:{mode:Mode;value:string};private feedback='';private failed=false;private opened=false;private ready=false;private generation=0;private uiGeneration=0;private timer?:ReturnType<typeof setTimeout>;
+ declare hass?:Hass;prefix='';items:Mode[]=[];first=false;private pending?:{mode:Mode;value:string};private feedback='';private failed=false;private opened=false;private ready=false;private generation=0;private uiGeneration=0;private timer?:ReturnType<typeof setTimeout>;
  connectedCallback(){super.connectedCallback();const token=++this.uiGeneration;void ensureHaElements(['ha-switch','ha-form','ha-dialog','ha-button','ha-alert']).then(()=>{if(this.isConnected&&token===this.uiGeneration)this.ready=true;}).catch(()=>{if(this.isConnected&&token===this.uiGeneration){this.feedback='Composants natifs Home Assistant indisponibles. Recharger le tableau de bord.';this.failed=true;}});}
  disconnectedCallback(){super.disconnectedCallback();this.generation++;this.uiGeneration++;this.ready=false;this.clear();}
  private clear(){if(this.timer)clearTimeout(this.timer);this.timer=undefined;this.pending=undefined;}

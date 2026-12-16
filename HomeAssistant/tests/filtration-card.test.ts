@@ -7,7 +7,7 @@ it('applique le titre et la description par défaut', () => {
   const config = normalizeFiltrationConfig({});
   expect(config.title).toBe('Filtration');
   expect(config.description).toBe(FILTRATION_DESCRIPTION);
-  expect(config.instance).toBe('flowio');
+  expect(config.instance).toBe('unit_a');
 });
 
 it('accepte un titre, une description et un préfixe personnalisés', () => {

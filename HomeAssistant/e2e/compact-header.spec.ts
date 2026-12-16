@@ -11,6 +11,6 @@ for(const width of [390,1100])test(`entête native et tuiles sans pied à ${widt
   await expect.poll(async()=>{const title=await historyTitle.boundingBox(),icon=await historyIcon.boundingBox();return title&&icon?Math.abs(title.y+title.height/2-icon.y-icon.height/2):Infinity;}).toBeLessThanOrEqual(1);
   for(const[card,limit]of [[pool,128],[history,84]]as const)await expect.poll(async()=>{const box=await card.locator('.hero').boundingBox();return box?.height??Infinity;}).toBeLessThanOrEqual(limit);
   const footers=pool.locator('.metric-foot');expect(await footers.count()).toBeGreaterThan(0);for(const footer of await footers.all())await expect(footer).toBeHidden();
-  await pool.locator('[data-role=water_temperature]').click();await expect(page.locator('#events')).toContainText('sensor.flowio_io_wat_tmp');
+  await pool.locator('[data-role=water_temperature]').click();await expect(page.locator('#events')).toContainText('sensor.unit_a_io_wat_tmp');
   await page.evaluate(()=>{const d=(window as any).demo;d.config.title='Bassin extérieur';d.apply();});await expect(pool.locator('.hero h2')).toHaveText('Bassin extérieur');
 });

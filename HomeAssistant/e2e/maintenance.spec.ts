@@ -15,12 +15,12 @@ async function setup(page: Page, topic?: string) {
     if (topic) d.config.mqtt_topic = topic;
     else delete d.config.mqtt_topic;
     Object.assign(d.hass.states, {
-      'select.flowio_pdm_ovr_target': { state: 'pd0', attributes: { options: ['pd0'] } },
-      'number.flowio_pdm_ovr_min': { state: '15', attributes: {} },
-      'sensor.flowio_pdm_ovr_state': { state: 'guided', attributes: { control_mode: 'guided', override_available: true } },
-      'button.flowio_pdm_ovr_on': { state: 'unknown', attributes: {} },
-      'button.flowio_pdm_ovr_off': { state: 'unknown', attributes: {} },
-      'button.flowio_pdm_ovr_release': { state: 'unknown', attributes: {} }
+      'select.unit_a_pdm_ovr_target': { state: 'pd0', attributes: { options: ['pd0'] } },
+      'number.unit_a_pdm_ovr_min': { state: '15', attributes: {} },
+      'sensor.unit_a_pdm_ovr_state': { state: 'guided', attributes: { control_mode: 'guided', override_available: true } },
+      'button.unit_a_pdm_ovr_on': { state: 'unknown', attributes: {} },
+      'button.unit_a_pdm_ovr_off': { state: 'unknown', attributes: {} },
+      'button.unit_a_pdm_ovr_release': { state: 'unknown', attributes: {} }
     });
     d.apply();
   }, topic);
@@ -102,5 +102,5 @@ test('éditeur : mqtt_topic est enregistré dans config-changed', async ({ page 
     editor.remove();
     return { hasField, topic: emitted?.mqtt_topic, prefix: emitted?.instance };
   });
-  expect(result).toEqual({ hasField: true, topic: 'other/controller', prefix: 'flowio' });
+  expect(result).toEqual({ hasField: true, topic: 'other/controller', prefix: 'unit_a' });
 });

@@ -9,7 +9,7 @@ const state = (s: string, attributes: Record<string, unknown> = {}) => ({ state:
 it('applique les valeurs par défaut de l’historique des états', () => {
   const config = normalizeStateHistoryConfig({});
   expect(config.title).toBe('Historique');
-  expect(config.instance).toBe('flowio');
+  expect(config.instance).toBe('unit_a');
   expect(config.name_prefix).toBe('');
   expect(config.entities).toEqual([]);
 });
@@ -31,26 +31,26 @@ it('rejette les configurations invalides', () => {
 it('découvre les interrupteurs et binaires du préfixe', () => {
   const hass = {
     states: {
-      'switch.flowio_io_flt_pmp': state('on'),
-      'binary_sensor.flowio_alm_1_active': state('off'),
+      'switch.unit_a_io_flt_pmp': state('on'),
+      'binary_sensor.unit_a_alm_1_active': state('off'),
       'switch.piscine_io_lights': state('on'),
-      'sensor.flowio_io_ph': state('7.2')
+      'sensor.unit_a_io_ph': state('7.2')
     }
   } as unknown as Hass;
-  expect(stateHistoryIds(hass, 'flowio')).toEqual(['binary_sensor.flowio_alm_1_active', 'switch.flowio_io_flt_pmp']);
+  expect(stateHistoryIds(hass, 'unit_a')).toEqual(['binary_sensor.unit_a_alm_1_active', 'switch.unit_a_io_flt_pmp']);
   expect(stateHistoryIds(hass, 'piscine')).toEqual(['switch.piscine_io_lights']);
-  expect(stateHistoryIds(undefined, 'flowio')).toEqual([]);
+  expect(stateHistoryIds(undefined, 'unit_a')).toEqual([]);
 });
 
 it('choisit une icône selon l’entité, l’attribut ou le domaine', () => {
-  expect(stateIcon('switch.flowio_io_flt_pmp')).toBe('mdi:pump');
-  expect(stateIcon('switch.flowio_io_lights')).toBe('mdi:lightbulb-outline');
-  expect(stateIcon('switch.flowio_pl_modes_auto')).toBe('mdi:calendar-clock');
-  expect(stateIcon('binary_sensor.flowio_alm_1_active')).toBe('mdi:alert-outline');
-  expect(stateIcon('binary_sensor.flowio_alm_any_active')).toBe('mdi:shield-alert-outline');
-  expect(stateIcon('switch.flowio_custom', state('on', { icon: 'mdi:star' }))).toBe('mdi:star');
-  expect(stateIcon('switch.flowio_unknown')).toBe('mdi:toggle-switch');
-  expect(stateIcon('binary_sensor.flowio_unknown')).toBe('mdi:checkbox-marked-circle-outline');
+  expect(stateIcon('switch.unit_a_io_flt_pmp')).toBe('mdi:pump');
+  expect(stateIcon('switch.unit_a_io_lights')).toBe('mdi:lightbulb-outline');
+  expect(stateIcon('switch.unit_a_pl_modes_auto')).toBe('mdi:calendar-clock');
+  expect(stateIcon('binary_sensor.unit_a_alm_1_active')).toBe('mdi:alert-outline');
+  expect(stateIcon('binary_sensor.unit_a_alm_any_active')).toBe('mdi:shield-alert-outline');
+  expect(stateIcon('switch.unit_a_custom', state('on', { icon: 'mdi:star' }))).toBe('mdi:star');
+  expect(stateIcon('switch.unit_a_unknown')).toBe('mdi:toggle-switch');
+  expect(stateIcon('binary_sensor.unit_a_unknown')).toBe('mdi:checkbox-marked-circle-outline');
 });
 
 it('borne la journée courante et formate les durées', () => {

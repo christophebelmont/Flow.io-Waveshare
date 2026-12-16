@@ -7,20 +7,20 @@ const hass = (states: Record<string, { state: string; attributes: Record<string,
 
 it('signale un équipement forcé via l’attribut booléen forced', () => {
   const h = hass({
-    'switch.flowio_io_flt_pmp': { state: 'on', attributes: { forced: true } },
-    'switch.flowio_io_ph_pmp': { state: 'off', attributes: { forced: false } },
-    'switch.flowio_io_lights': { state: 'on', attributes: {} }
+    'switch.unit_a_io_flt_pmp': { state: 'on', attributes: { forced: true } },
+    'switch.unit_a_io_ph_pmp': { state: 'off', attributes: { forced: false } },
+    'switch.unit_a_io_lights': { state: 'on', attributes: {} }
   });
-  expect(equipmentForced(h, 'switch.flowio_io_flt_pmp')).toBe(true);
-  expect(equipmentForced(h, 'switch.flowio_io_ph_pmp')).toBe(false);
-  expect(equipmentForced(h, 'switch.flowio_io_lights')).toBe(false);
+  expect(equipmentForced(h, 'switch.unit_a_io_flt_pmp')).toBe(true);
+  expect(equipmentForced(h, 'switch.unit_a_io_ph_pmp')).toBe(false);
+  expect(equipmentForced(h, 'switch.unit_a_io_lights')).toBe(false);
 });
 
 it('tolère la chaîne « true » et gère les entités absentes', () => {
-  const h = hass({ 'switch.flowio_io_flt_pmp': { state: 'on', attributes: { forced: 'true' } } });
-  expect(equipmentForced(h, 'switch.flowio_io_flt_pmp')).toBe(true);
-  expect(equipmentForced(h, 'switch.flowio_absent')).toBe(false);
-  expect(equipmentForced(undefined, 'switch.flowio_io_flt_pmp')).toBe(false);
+  const h = hass({ 'switch.unit_a_io_flt_pmp': { state: 'on', attributes: { forced: 'true' } } });
+  expect(equipmentForced(h, 'switch.unit_a_io_flt_pmp')).toBe(true);
+  expect(equipmentForced(h, 'switch.unit_a_absent')).toBe(false);
+  expect(equipmentForced(undefined, 'switch.unit_a_io_flt_pmp')).toBe(false);
 });
 
 it('traduit le libellé « Forcé » selon la langue', () => {

@@ -10,12 +10,12 @@ test('diagnostics système et réseau, avec signal Wi-Fi seulement si disponible
   await page.evaluate(() => {
     const demo = (window as any).demo;
     Object.assign(demo.hass.states, {
-      'sensor.flowio_wifi_ip': { state: '192.0.2.10', attributes: { icon: 'mdi:ip-network' } },
-      'sensor.flowio_wifi_rssi': { state: '-61', attributes: { unit_of_measurement: 'dBm', icon: 'mdi:wifi-strength-2' } },
-      'sensor.flowio_sys_upt_mn': { state: '120', attributes: { unit_of_measurement: 'min', icon: 'mdi:timer-outline' } },
-      'sensor.flowio_sys_hp_free': { state: '64000', attributes: { unit_of_measurement: 'bytes' } },
-      'sensor.flowio_io_voltage': { state: '230', attributes: { unit_of_measurement: 'V', icon: 'mdi:flash' } },
-      'sensor.flowio_io_current': { state: '12.5', attributes: { unit_of_measurement: 'A', icon: 'mdi:current-ac' } }
+      'sensor.unit_a_wifi_ip': { state: '192.0.2.10', attributes: { icon: 'mdi:ip-network' } },
+      'sensor.unit_a_wifi_rssi': { state: '-61', attributes: { unit_of_measurement: 'dBm', icon: 'mdi:wifi-strength-2' } },
+      'sensor.unit_a_sys_upt_mn': { state: '120', attributes: { unit_of_measurement: 'min', icon: 'mdi:timer-outline' } },
+      'sensor.unit_a_sys_hp_free': { state: '64000', attributes: { unit_of_measurement: 'bytes' } },
+      'sensor.unit_a_io_voltage': { state: '230', attributes: { unit_of_measurement: 'V', icon: 'mdi:flash' } },
+      'sensor.unit_a_io_current': { state: '12.5', attributes: { unit_of_measurement: 'A', icon: 'mdi:current-ac' } }
     });
     demo.config.display.information = [...demo.config.display.information, 'network', 'system'];
     demo.apply();
@@ -52,22 +52,22 @@ test('diagnostics système et réseau, avec signal Wi-Fi seulement si disponible
   await expect(dialog).toHaveJSProperty('open', true);
   await expect(dialog.locator('[data-group=network]')).toContainText('192.0.2.10');
   await expect(dialog.locator('[data-group=network] h3')).toContainText('Réseau');
-  await expect(dialog.locator('[data-entity="sensor.flowio_wifi_ip"] ha-icon')).toHaveJSProperty('icon', 'mdi:ip-network');
-  await expect(dialog.locator('[data-entity="sensor.flowio_wifi_rssi"] ha-icon')).toHaveJSProperty('icon', 'mdi:wifi-strength-2');
+  await expect(dialog.locator('[data-entity="sensor.unit_a_wifi_ip"] ha-icon')).toHaveJSProperty('icon', 'mdi:ip-network');
+  await expect(dialog.locator('[data-entity="sensor.unit_a_wifi_rssi"] ha-icon')).toHaveJSProperty('icon', 'mdi:wifi-strength-2');
   await expect(dialog.locator('[data-group=network]')).toContainText('Adresse MAC');
   await expect(dialog.locator('[data-group=network]')).toContainText('Entité absente');
   await expect(dialog.locator('[data-group=system]')).toContainText('120');
   await expect(dialog.locator('[data-group=system]')).toContainText('64000');
   const power = dialog.locator('[data-group=power]');
   await expect(power.locator('h3')).toContainText('Alimentation');
-  await expect(power.locator('[data-entity="sensor.flowio_io_voltage"]')).toContainText('Tension');
-  await expect(power.locator('[data-entity="sensor.flowio_io_voltage"]')).toContainText('230 V');
-  await expect(power.locator('[data-entity="sensor.flowio_io_voltage"] ha-icon')).toHaveJSProperty('icon', 'mdi:flash');
-  await expect(power.locator('[data-entity="sensor.flowio_io_current"]')).toContainText('Courant');
-  await expect(power.locator('[data-entity="sensor.flowio_io_current"]')).toContainText('12.5 A');
-  await expect(power.locator('[data-entity="sensor.flowio_io_current"] ha-icon')).toHaveJSProperty('icon', 'mdi:current-ac');
-  await dialog.locator('[data-entity="sensor.flowio_wifi_ip"]').click();
-  await expect(page.locator('#events')).toContainText('sensor.flowio_wifi_ip');
+  await expect(power.locator('[data-entity="sensor.unit_a_io_voltage"]')).toContainText('Tension');
+  await expect(power.locator('[data-entity="sensor.unit_a_io_voltage"]')).toContainText('230 V');
+  await expect(power.locator('[data-entity="sensor.unit_a_io_voltage"] ha-icon')).toHaveJSProperty('icon', 'mdi:flash');
+  await expect(power.locator('[data-entity="sensor.unit_a_io_current"]')).toContainText('Courant');
+  await expect(power.locator('[data-entity="sensor.unit_a_io_current"]')).toContainText('12.5 A');
+  await expect(power.locator('[data-entity="sensor.unit_a_io_current"] ha-icon')).toHaveJSProperty('icon', 'mdi:current-ac');
+  await dialog.locator('[data-entity="sensor.unit_a_wifi_ip"]').click();
+  await expect(page.locator('#events')).toContainText('sensor.unit_a_wifi_ip');
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveJSProperty('open', false);
   expect(await page.locator('flowio-pool-card .hero').evaluate(element => element.scrollWidth > element.clientWidth + 1)).toBe(false);
@@ -77,8 +77,8 @@ test('masque la ligne de signal Wi-Fi lorsque sa valeur est absente', async ({ p
   await page.goto('/demo/');
   await page.evaluate(() => {
     const demo = (window as any).demo;
-    delete demo.hass.states['sensor.flowio_wifi_rssi'];
-    demo.hass.states['sensor.flowio_wifi_ip'] = { state: '192.0.2.10', attributes: {} };
+    delete demo.hass.states['sensor.unit_a_wifi_rssi'];
+    demo.hass.states['sensor.unit_a_wifi_ip'] = { state: '192.0.2.10', attributes: {} };
     demo.config.display.information = ['network', 'diagnostics'];
     demo.apply();
   });
@@ -89,16 +89,16 @@ test('masque la ligne de signal Wi-Fi lorsque sa valeur est absente', async ({ p
   await expect(network).toBeVisible();
   await expect(network.locator('h3')).toHaveText('Réseau');
   await expect(network).toContainText('192.0.2.10');
-  await expect(network.locator('[data-entity="sensor.flowio_wifi_rssi"]')).toHaveCount(0);
+  await expect(network.locator('[data-entity="sensor.unit_a_wifi_rssi"]')).toHaveCount(0);
   await expect(network).not.toContainText('Signal Wi-Fi');
   await expect(header.locator('ha-dialog.information-dialog')).toHaveJSProperty('heading', 'État système et réseau');
   await expect(page.locator('flowio-pool-card')).not.toContainText('Signal Wi-Fi');
   await page.evaluate(() => {
     const demo = (window as any).demo;
-    demo.hass.states['sensor.flowio_wifi_rssi'] = { state: 'unavailable', attributes: {} };
+    demo.hass.states['sensor.unit_a_wifi_rssi'] = { state: 'unavailable', attributes: {} };
     demo.apply();
   });
-  await expect(network.locator('[data-entity="sensor.flowio_wifi_rssi"]')).toHaveCount(0);
+  await expect(network.locator('[data-entity="sensor.unit_a_wifi_rssi"]')).toHaveCount(0);
 });
 
 test.describe('bouton système tactile', () => {

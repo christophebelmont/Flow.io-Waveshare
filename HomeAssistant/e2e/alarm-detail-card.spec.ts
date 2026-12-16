@@ -24,12 +24,12 @@ test('carte gestion des alarmes : acquittement d’une alarme active', async ({ 
     const el = document.querySelector('flowio-alarm-detail-card') as any;
     (window as any).calls = [];
     const states = { ...el.hass.states };
-    states['binary_sensor.flowio_alm_1_active'] = { state: 'on', attributes: { friendly_name: 'Low pressure', latch: true, triggered_at: '2026-10-29T18:42:00Z' } };
+    states['binary_sensor.unit_a_alm_1_active'] = { state: 'on', attributes: { friendly_name: 'Low pressure', latch: true, triggered_at: '2026-10-29T18:42:00Z' } };
     el.hass = { ...el.hass, states, callService: async (domain: string, service: string, data: unknown) => { (window as any).calls.push({ domain, service, data }); } };
   });
   await expect(card.locator('.count')).toContainText('1 à acquitter');
   await expect(card.locator('.row[data-alarm="1"] .pill[data-tone=active]')).toHaveText('Active');
   page.once('dialog', dialog => dialog.accept());
   await card.locator('.row[data-alarm="1"] .c-action ha-button.ack').click();
-  await expect.poll(() => page.evaluate(() => (window as any).calls.at(-1))).toEqual({ domain: 'button', service: 'press', data: { entity_id: 'button.flowio_alm_1_reset' } });
+  await expect.poll(() => page.evaluate(() => (window as any).calls.at(-1))).toEqual({ domain: 'button', service: 'press', data: { entity_id: 'button.unit_a_alm_1_reset' } });
 });

@@ -28,7 +28,7 @@ test('carte équipements du bassin : clés de durée historiques tolérées', as
   await expect(card.locator('.table')).toBeVisible();
   await page.evaluate(() => {
     const el = document.querySelector('flowio-actuator-card') as any;
-    el.setConfig({ instance: 'flowio', entities: ['switch.flowio_io_flt_pmp'], runtime_keys: { day: 'runtime_day', week: 'runtime_week', month: 'runtime_month', total: 'runtime_total' } });
+    el.setConfig({ instance: 'unit_a', entities: ['switch.unit_a_io_flt_pmp'], runtime_keys: { day: 'runtime_day', week: 'runtime_week', month: 'runtime_month', total: 'runtime_total' } });
   });
   await expect(card.locator('.row:not(.head) .c-time').nth(3)).toHaveText('324:32:48');
 });
@@ -44,8 +44,8 @@ test('carte équipements du bassin : remise à zéro par ligne et globale', asyn
   });
   page.once('dialog', dialog => dialog.accept());
   await card.locator('.row[data-entity=switch\\.flowio_io_flt_pmp] .c-actions ha-button').click();
-  await expect.poll(() => page.evaluate(() => (window as any).calls.at(-1))).toEqual({ domain: 'button', service: 'press', data: { entity_id: 'button.flowio_pd_reset_upt_flt' } });
+  await expect.poll(() => page.evaluate(() => (window as any).calls.at(-1))).toEqual({ domain: 'button', service: 'press', data: { entity_id: 'button.unit_a_pd_reset_upt_flt' } });
   page.once('dialog', dialog => dialog.accept());
   await card.locator('ha-button.reset-all').click();
-  await expect.poll(() => page.evaluate(() => (window as any).calls.at(-1))).toEqual({ domain: 'button', service: 'press', data: { entity_id: 'button.flowio_pd_reset_upt_all' } });
+  await expect.poll(() => page.evaluate(() => (window as any).calls.at(-1))).toEqual({ domain: 'button', service: 'press', data: { entity_id: 'button.unit_a_pd_reset_upt_all' } });
 });

@@ -10,7 +10,7 @@ it('applique les valeurs par défaut', () => {
   const config = normalizeActuatorConfig({});
   expect(config.title).toBe('Équipements du bassin');
   expect(config.subtitle).toBe('Contrôle et suivi de consommation');
-  expect(config.instance).toBe('flowio');
+  expect(config.instance).toBe('unit_a');
   expect(config.entities).toEqual([]);
   expect(config.runtime_keys).toEqual({ day: 'uptime_day_s', week: 'uptime_week_s', month: 'uptime_month_s', total: 'uptime_total_s' });
   expect(config.resets).toEqual({});
@@ -35,14 +35,14 @@ it('rejette les configurations invalides', () => {
 });
 
 it('résout le rôle et l’entité de remise à zéro', () => {
-  expect(actuatorRole('flowio', 'switch.flowio_io_flt_pmp')).toBe('filtration');
-  expect(actuatorRole('flowio', 'switch.flowio_inconnu')).toBeUndefined();
-  const config = normalizeActuatorConfig({ instance: 'flowio', resets: { 'switch.flowio_io_robot': 'button.flowio_pd_reset_upt_robot' } });
-  expect(actuatorResetEntity(config, 'switch.flowio_io_flt_pmp')).toBe('button.flowio_pd_reset_upt_flt');
-  expect(actuatorResetEntity(config, 'switch.flowio_io_ph_pmp')).toBe('button.flowio_pd_reset_upt_ph');
-  expect(actuatorResetEntity(config, 'switch.flowio_io_robot')).toBe('button.flowio_pd_reset_upt_robot');
-  expect(actuatorResetEntity(config, 'switch.flowio_inconnu')).toBeUndefined();
-  expect(actuatorGlobalReset(config)).toBe('button.flowio_pd_reset_upt_all');
+  expect(actuatorRole('unit_a', 'switch.unit_a_io_flt_pmp')).toBe('filtration');
+  expect(actuatorRole('unit_a', 'switch.unit_a_inconnu')).toBeUndefined();
+  const config = normalizeActuatorConfig({ instance: 'unit_a', resets: { 'switch.unit_a_io_robot': 'button.unit_a_pd_reset_upt_robot' } });
+  expect(actuatorResetEntity(config, 'switch.unit_a_io_flt_pmp')).toBe('button.unit_a_pd_reset_upt_flt');
+  expect(actuatorResetEntity(config, 'switch.unit_a_io_ph_pmp')).toBe('button.unit_a_pd_reset_upt_ph');
+  expect(actuatorResetEntity(config, 'switch.unit_a_io_robot')).toBe('button.unit_a_pd_reset_upt_robot');
+  expect(actuatorResetEntity(config, 'switch.unit_a_inconnu')).toBeUndefined();
+  expect(actuatorGlobalReset(config)).toBe('button.unit_a_pd_reset_upt_all');
 });
 
 it('lit et formate les durées de fonctionnement', () => {

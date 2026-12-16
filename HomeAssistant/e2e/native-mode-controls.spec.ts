@@ -4,9 +4,9 @@ test('Modes : dialogue, boutons, formulaire et retours natifs ; commande confirm
  await expect(modes.locator('ha-button.strategy')).toHaveCount(1);await expect(modes.locator('ha-dialog')).toHaveCount(1);await modes.getByRole('button',{name:'Stratégie de traitement',exact:true}).click();
  await expect(modes.locator('ha-dialog')).toHaveJSProperty('open',true);await expect(modes.locator('.select-row ha-form').first()).toBeVisible();
  const select=modes.getByRole('combobox',{name:'Type de désinfection',exact:true});await expect(select).toHaveValue('Chlore/Brome');
- page.once('dialog',dialog=>dialog.accept());await select.selectOption('Electrolyse');await expect.poll(()=>page.evaluate(()=>(window as any).demo.calls)).toEqual([{domain:'select',service:'select_option',data:{entity_id:'select.flowio_pl_modes_dis',option:'Electrolyse'}}]);
+ page.once('dialog',dialog=>dialog.accept());await select.selectOption('Electrolyse');await expect.poll(()=>page.evaluate(()=>(window as any).demo.calls)).toEqual([{domain:'select',service:'select_option',data:{entity_id:'select.unit_a_pl_modes_dis',option:'Electrolyse'}}]);
  await expect(select).toBeDisabled();await expect(select).toHaveValue('Chlore/Brome');await expect(modes.locator('ha-alert.feedback')).toContainText('en attente');
- await page.evaluate(()=>{const d=(window as any).demo;d.hass.states['select.flowio_pl_modes_dis'].state='Electrolyse';d.apply();});await expect(select).toBeEnabled();await expect(select).toHaveValue('Electrolyse');await expect(modes.locator('ha-alert.feedback')).toContainText('État confirmé');
+ await page.evaluate(()=>{const d=(window as any).demo;d.hass.states['select.unit_a_pl_modes_dis'].state='Electrolyse';d.apply();});await expect(select).toBeEnabled();await expect(select).toHaveValue('Electrolyse');await expect(modes.locator('ha-alert.feedback')).toContainText('État confirmé');
  await page.keyboard.press('Escape');await expect(modes.locator('ha-dialog')).toHaveJSProperty('open',false);
 });
 test('Modes : valeur hors options refusée sans appel de service',async({page})=>{
