@@ -1549,6 +1549,28 @@ bool IOModule::tickI2cAnalogs_(void* ctx, uint32_t nowMs)
     return true;
 }
 
+bool IOModule::tickMqttInputs_(void* ctx, uint32_t nowMs)
+{
+    IOModule* self = static_cast<IOModule*>(ctx);
+    if (!self || !self->runtimeReady_) return false;
+
+    const MqttService* mqtt = self->serviceRegistry_
+        ? self->serviceRegistry_->get<MqttService>(ServiceId::Mqtt) : nullptr;
+    self->mqttInputs_.tick(nowMs, mqtt);
+    for (uint8_t i = 0; i < MAX_ANALOG_ENDPOINTS; ++i) {
+        if (self->analogSlots_[i].used && self->analogSlots_[i].source == IO_SRC_MQTT_EXTERNAL) {
+            self->processAnalogDefinition_(i, nowMs);
+        }
+    }
+    return true;
+}
+
+bool IOModule::isMqttPort_(PhysicalPortId port) const
+{
+    const IOBindingPortSpec* spec = bindingPortSpec_(port);
+    return spec && spec->kind == IO_PORT_KIND_MQTT_EXTERNAL;
+}
+
 bool IOModule::tickDigitalInputs_(void* ctx, uint32_t nowMs)
 {
     IOModule* self = static_cast<IOModule*>(ctx);
@@ -1566,7 +1588,7 @@ bool IOModule::tickDigitalInputs_(void* ctx, uint32_t nowMs)
 const IOAnalogProvider* IOModule::analogProviderForSource_(uint8_t source) const
 {
     // Kernel-side routing stays on compact source ids; runtime setup binds one provider per physical device.
-    return (source < IO_SRC_COUNT) ? &analogProviders_[source] : nullptr;
+    return (source < IO_SRC_SLOT_COUNT) ? &analogProviders_[source] : nullptr;
 }
 
 bool IOModule::resolveConfiguredAnalogSource_(uint8_t idx, uint8_t& sourceOut) const
@@ -2955,6 +2977,11 @@ bool IOModule::resolveAnalogBinding_(PhysicalPortId portId, uint8_t& sourceOut, 
             channelOut = spec->channel;
             backendOut = IO_BACKEND_INA226;
             return channelOut <= 4U;
+        case IO_PORT_KIND_MQTT_EXTERNAL:
+            sourceOut = IO_SRC_MQTT_EXTERNAL;
+            channelOut = 0U; // Bound to the logical slot when the provider is read.
+            backendOut = IO_BACKEND_MQTT_EXTERNAL;
+            return true;
         default:
             return false;
     }
@@ -2982,6 +3009,13 @@ bool IOModule::resolveDigitalInputBinding_(PhysicalPortId portId,
         backendOut = IO_BACKEND_MCP23017;
         channelOut = spec->channel;
         expanderOut = spec->expanderId;
+        return true;
+    }
+    if (spec->kind == IO_PORT_KIND_MQTT_EXTERNAL) {
+        pinOut = 0U;
+        backendOut = IO_BACKEND_MQTT_EXTERNAL;
+        channelOut = 0U;
+        expanderOut = IO_EXPANDER_INVALID;
         return true;
     }
     return false;
@@ -3128,7 +3162,7 @@ bool IOModule::configureRuntime_()
     LOGD("I/O init topology valid; loading pulse checkpoint");
     pulseStorageReady_ = loadPulseCheckpoint_();
     if (!pulseStorageReady_) LOGE("Pulse checkpoint unavailable or corrupt; counters disabled");
-    bool needAnalogSource[IO_SRC_COUNT] = {false};
+    bool needAnalogSource[IO_SRC_SLOT_COUNT] = {false};
 
     // Discover all candidate devices before selecting or activating any endpoint.
     for (uint8_t i = 0; i < MAX_ANALOG_ENDPOINTS; ++i) {
@@ -3141,7 +3175,7 @@ bool IOModule::configureRuntime_()
         }
     }
     bool needI2c = false;
-    for (uint8_t source = 0; source < IO_SRC_COUNT; ++source) {
+    for (uint8_t source = 0; source < IO_SRC_COUNT; ++source) { // Physical sources only.
         if (source != IO_SRC_DS18_WATER && source != IO_SRC_DS18_AIR)
             needI2c |= needAnalogSource[source];
     }
@@ -3203,6 +3237,12 @@ bool IOModule::configureRuntime_()
                 analogSlots_[i].source = source;
                 analogSlots_[i].channel = channel;
                 analogSlots_[i].backend = backend;
+                if (source == IO_SRC_MQTT_EXTERNAL) {
+                    // The provider is addressed by logical analog slot.
+                    analogSlots_[i].channel = i;
+                    if (!mqttInputs_.add(IOMqttInputBridge::Kind::Analog, i, analogCfg_[i].mqtt))
+                        LOGW("MQTT input a%02u: table full", (unsigned)i);
+                }
             } else if (analogSlots_[i].binding.port != IO_PORT_INVALID) {
                 LOGW("Analog %s unresolved binding_port=%u",
                      analogSlots_[i].def.id,
@@ -3219,7 +3259,7 @@ bool IOModule::configureRuntime_()
         }
 
         const bool internal = InternalAnalogSources::contains(analogSlots_[i].sourceValue);
-        if (!internal && analogSlots_[i].source >= IO_SRC_COUNT) continue;
+        if (!internal && analogSlots_[i].source >= IO_SRC_SLOT_COUNT) continue;
         if (internal) analogSlots_[i].backend = IO_BACKEND_INTERNAL_VALUE;
         else needAnalogSource[analogSlots_[i].source] = true;
 
@@ -3316,53 +3356,62 @@ bool IOModule::configureRuntime_()
                      s.endpointId, (unsigned)s.inDef.mode, (unsigned)backend);
                 continue;
             }
-            IDigitalPinDriver* driver = nullptr;
-            IDigitalCounterDriver* counterDriver = nullptr;
-            if (backend == IO_BACKEND_MCP23017) {
-                Mcp23017Driver* mcp = beginMcpExpander_(s.expanderId);
-                if (!mcp) {
-                    LOGW("Digital input %s requires MCP23017 expander=%u but it is unavailable",
-                         s.endpointId,
-                         (unsigned)s.expanderId);
+            if (backend == IO_BACKEND_MQTT_EXTERNAL) {
+                if (!mqttInputs_.add(IOMqttInputBridge::Kind::State, s.logicalIdx, digitalInCfg_[s.logicalIdx].mqtt)) {
+                    LOGW("MQTT input %s: table full", s.endpointId);
                     continue;
                 }
-                driver = allocMcpBitDriver_(s.endpointId, mcp, channel, s.inDef.activeHigh, false, s.inDef.pullMode);
+                s.provider = mqttInputs_.stateProvider(s.logicalIdx);
+                if (!s.provider.isBound()) continue;
             } else {
-                counterDriver = allocGpioDriver_(
-                    s.endpointId,
-                    pin,
-                    false,
-                    s.inDef.activeHigh,
-                    s.inDef.pullMode,
-                    s.inDef.mode != IO_DIGITAL_INPUT_STATE,
-                    s.inDef.edgeMode,
-                    s.inDef.counterDebounceUs,
-                    s.inDef.mode == IO_DIGITAL_INPUT_PULSES_PER_MINUTE ||
-                    (s.inDef.mode == IO_DIGITAL_INPUT_COUNTER && s.logicalIdx == 1U)
-                );
-                driver = counterDriver;
-            }
-            if (!driver) {
-                LOGW("Digital input %s driver alloc failed pin=%u binding_port=%u mode=%u debounce_us=%lu",
-                     s.endpointId,
-                     (unsigned)pin,
-                     (unsigned)s.binding.port,
-                     (unsigned)s.inDef.mode,
-                     (unsigned long)s.inDef.counterDebounceUs);
-                continue;
-            }
+                IDigitalPinDriver* driver = nullptr;
+                IDigitalCounterDriver* counterDriver = nullptr;
+                if (backend == IO_BACKEND_MCP23017) {
+                    Mcp23017Driver* mcp = beginMcpExpander_(s.expanderId);
+                    if (!mcp) {
+                        LOGW("Digital input %s requires MCP23017 expander=%u but it is unavailable",
+                             s.endpointId,
+                             (unsigned)s.expanderId);
+                        continue;
+                    }
+                    driver = allocMcpBitDriver_(s.endpointId, mcp, channel, s.inDef.activeHigh, false, s.inDef.pullMode);
+                } else {
+                    counterDriver = allocGpioDriver_(
+                        s.endpointId,
+                        pin,
+                        false,
+                        s.inDef.activeHigh,
+                        s.inDef.pullMode,
+                        s.inDef.mode != IO_DIGITAL_INPUT_STATE,
+                        s.inDef.edgeMode,
+                        s.inDef.counterDebounceUs,
+                        s.inDef.mode == IO_DIGITAL_INPUT_PULSES_PER_MINUTE ||
+                        (s.inDef.mode == IO_DIGITAL_INPUT_COUNTER && s.logicalIdx == 1U)
+                    );
+                    driver = counterDriver;
+                }
+                if (!driver) {
+                    LOGW("Digital input %s driver alloc failed pin=%u binding_port=%u mode=%u debounce_us=%lu",
+                         s.endpointId,
+                         (unsigned)pin,
+                         (unsigned)s.binding.port,
+                         (unsigned)s.inDef.mode,
+                         (unsigned long)s.inDef.counterDebounceUs);
+                    continue;
+                }
 
-            if (s.inDef.mode == IO_DIGITAL_INPUT_COUNTER && !pulseStorageReady_) continue;
-            s.provider = makeDigitalProvider(driver);
-            if (!s.provider.begin()) {
-                LOGW("Digital input %s driver begin failed id=%s pin=%u binding_port=%u mode=%u debounce_us=%lu",
-                     s.endpointId,
-                     driver->id() ? driver->id() : "?",
-                     (unsigned)pin,
-                     (unsigned)s.binding.port,
-                     (unsigned)s.inDef.mode,
-                     (unsigned long)s.inDef.counterDebounceUs);
-                continue;
+                if (s.inDef.mode == IO_DIGITAL_INPUT_COUNTER && !pulseStorageReady_) continue;
+                s.provider = makeDigitalProvider(driver);
+                if (!s.provider.begin()) {
+                    LOGW("Digital input %s driver begin failed id=%s pin=%u binding_port=%u mode=%u debounce_us=%lu",
+                         s.endpointId,
+                         driver->id() ? driver->id() : "?",
+                         (unsigned)pin,
+                         (unsigned)s.binding.port,
+                         (unsigned)s.inDef.mode,
+                         (unsigned long)s.inDef.counterDebounceUs);
+                    continue;
+                }
             }
 
             const uint8_t valueType = (s.inDef.mode != IO_DIGITAL_INPUT_STATE) ? IO_EP_VALUE_FLOAT : IO_EP_VALUE_BOOL;
@@ -3738,6 +3787,17 @@ bool IOModule::configureRuntime_()
         i2cAnalogJob.fn = &IOModule::tickI2cAnalogs_;
         i2cAnalogJob.ctx = this;
         scheduler_.add(i2cAnalogJob);
+    }
+
+    if (mqttInputs_.count() != 0U) {
+        analogProviders_[IO_SRC_MQTT_EXTERNAL] = mqttInputs_.analogProvider();
+        IOScheduledJob mqttJob{};
+        mqttJob.id = "mqtt_in";
+        mqttJob.periodMs = 250U;
+        mqttJob.fn = &IOModule::tickMqttInputs_;
+        mqttJob.ctx = this;
+        // Never abort I/O startup for this optional source: inputs simply stay unavailable.
+        if (!scheduler_.add(mqttJob)) LOGW("MQTT inputs job unavailable");
     }
 
     IOScheduledJob dinJob{};
@@ -4125,6 +4185,9 @@ void IOModule::init(ConfigStore& cfg, ServiceRegistry& services)
         cfg.registerVar(vars.secondaryC1Var, kCfgModuleId, branch);
         cfg.registerVar(vars.precisionVar, kCfgModuleId, branch);
         cfg.registerVar(vars.unitVar, kCfgModuleId, branch);
+        cfg.registerVar(vars.mqttTopicVar, kCfgModuleId, branch);
+        cfg.registerVar(vars.mqttKeyVar, kCfgModuleId, branch);
+        cfg.registerVar(vars.mqttTimeoutVar, kCfgModuleId, branch);
     }
 
     for (uint8_t i = 0; i < DIGITAL_INPUT_CFG_SLOTS; ++i) {
@@ -4142,6 +4205,11 @@ void IOModule::init(ConfigStore& cfg, ServiceRegistry& services)
         cfg.registerVar(vars.modeVar, kCfgModuleId, branch);
         cfg.registerVar(vars.flowUnitVar, kCfgModuleId, branch);
         cfg.registerVar(vars.counterResetVar, kCfgModuleId, branch);
+        cfg.registerVar(vars.mqttTopicVar, kCfgModuleId, branch);
+        cfg.registerVar(vars.mqttKeyVar, kCfgModuleId, branch);
+        cfg.registerVar(vars.mqttTimeoutVar, kCfgModuleId, branch);
+        cfg.registerVar(vars.mqttOnVar, kCfgModuleId, branch);
+        cfg.registerVar(vars.mqttOffVar, kCfgModuleId, branch);
     }
 
     for (uint8_t i = 0; i < DIGITAL_CFG_SLOTS; ++i) {

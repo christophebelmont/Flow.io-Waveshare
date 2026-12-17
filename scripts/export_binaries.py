@@ -477,9 +477,16 @@ def _update_manifest(*, destination=None, nextion_only=False, publish_full=False
                     or fw.get("file") != expected_name
                     or not isinstance(fw.get("size"), int)
                     or not isinstance(fw.get("sha256"), str)):
-                raise RuntimeError("[export_binaries] invalid active RemoteDisplay manifest")
-            named = [entry for entry in remote_entries if entry["path"] == expected_name]
-            if not named:
+                print("[export_binaries] WARNING: invalid RemoteDisplay descriptor "
+                      "(NextionRemoteDisplay/binary/manifest.json); omit remote-display "
+                      "until RemoteDisplay is rebuilt")
+                artifacts.pop("remote-display", None)
+                named = None
+            else:
+                named = [entry for entry in remote_entries if entry["path"] == expected_name]
+            if named is None:
+                pass
+            elif not named:
                 # The S3 is built first by -e all. Keep any unrelated, older or
                 # newer .bin on disk but do not expose it as a valid OTA choice.
                 print(f"[export_binaries] RemoteDisplay {version} not yet published "
@@ -491,15 +498,17 @@ def _update_manifest(*, destination=None, nextion_only=False, publish_full=False
                                and entry["size"] == fw["size"]
                                and entry["sha256"] == fw["sha256"])]
                 if len(current) != 1:
-                    # The named file exists, but does NOT match its descriptor:
-                    # never silently publish corrupted or mismatched firmware.
-                    raise RuntimeError(
-                        "[export_binaries] active RemoteDisplay SHA/size mismatch: "
-                        + expected_name)
-                if len(remote_entries) != 1:
-                    print(f"[export_binaries] selected active RemoteDisplay {version}; "
-                          f"ignored {len(remote_entries) - 1} archived firmware version(s)")
-                artifacts["remote-display"] = current
+                    # The named file exists, but does NOT match its descriptor
+                    # (typically a local, non-reproducible RemoteDisplay build).
+                    # Never publish it, but never block a local build either.
+                    print("[export_binaries] WARNING: active RemoteDisplay SHA/size mismatch: "
+                          + expected_name + "; omit remote-display until RemoteDisplay is rebuilt")
+                    artifacts.pop("remote-display", None)
+                else:
+                    if len(remote_entries) != 1:
+                        print(f"[export_binaries] selected active RemoteDisplay {version}; "
+                              f"ignored {len(remote_entries) - 1} archived firmware version(s)")
+                    artifacts["remote-display"] = current
         elif not remote_entries:
             # A stale standalone manifest without the shared firmware is normal
             # on Windows, a fresh checkout, and an independent Flow.io-only build.
@@ -507,9 +516,10 @@ def _update_manifest(*, destination=None, nextion_only=False, publish_full=False
                 print("[export_binaries] RemoteDisplay not built yet: "
                       "skipping stale standalone manifest (no binary/ firmware)")
         elif len(remote_entries) > 1:
-            raise RuntimeError(
-                "[export_binaries] multiple RemoteDisplay binaries without an active "
-                "RemoteDisplay/binary/manifest.json: cannot select OTA image safely")
+            print("[export_binaries] WARNING: multiple RemoteDisplay binaries without an active "
+                  "RemoteDisplay/binary/manifest.json: cannot select OTA image safely; "
+                  "omit remote-display until RemoteDisplay is rebuilt")
+            artifacts.pop("remote-display", None)
 
     seen_nextion = set()
     for entry in artifacts.get("nextion", []):

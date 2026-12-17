@@ -96,15 +96,15 @@ class RemoteCatalogSelectionTest(unittest.TestCase):
         self.generator()
         self.assertEqual(self.entries()[0]["version"], "0.7.2")
 
-    def test_size_and_sha_mismatch_fail_closed(self):
+    def test_size_and_sha_mismatch_omits_remote_display_without_blocking(self):
         self.add_firmware("0.7.2")
         current = self.add_firmware("1.0.1")
         for value in (dict(current, size=current["size"] + 1),
                       dict(current, sha256="0" * 64)):
             with self.subTest(value=value):
                 self.select("1.0.1", value)
-                with self.assertRaisesRegex(RuntimeError, "SHA/size mismatch"):
-                    self.generator()
+                self.generator()  # a local, non-reproducible build never blocks
+                self.assertEqual(self.entries(), [])  # but is never published
 
     def test_stale_descriptor_without_firmware_does_not_block_controller(self):
         # Windows build: legacy RemoteDisplay 0.7.2 descriptor survives,
@@ -153,26 +153,26 @@ class RemoteCatalogSelectionTest(unittest.TestCase):
         self.generator()
         self.assertEqual(self.entries(), [])
 
-    def test_multiple_candidates_without_descriptor_fail_closed(self):
+    def test_multiple_candidates_without_descriptor_omitted_without_blocking(self):
         self.add_firmware("0.7.2")
         self.add_firmware("1.0.1")
-        with self.assertRaisesRegex(RuntimeError, "multiple RemoteDisplay binaries"):
-            self.generator()
+        self.generator()
+        self.assertEqual(self.entries(), [])
 
     def test_single_candidate_without_descriptor_remains_compatible(self):
         current = self.add_firmware("1.0.1")
         self.generator()
         self.assertEqual(self.entries()[0]["path"], current["file"])
 
-    def test_invalid_descriptor_rejected(self):
+    def test_invalid_descriptor_omits_remote_display_without_blocking(self):
         current = self.add_firmware("1.0.1")
         self.select("1.0.1", current)
         path = self.remote / "manifest.json"
         bad = json.loads(path.read_text(encoding="utf-8"))
         bad["version"] = "1.0.1?x"
         path.write_text(json.dumps(bad), encoding="utf-8")
-        with self.assertRaisesRegex(RuntimeError, "invalid active RemoteDisplay manifest"):
-            self.generator()
+        self.generator()
+        self.assertEqual(self.entries(), [])
 
 
 if __name__ == "__main__":

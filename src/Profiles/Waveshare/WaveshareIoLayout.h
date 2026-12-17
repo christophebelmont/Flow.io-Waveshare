@@ -83,6 +83,7 @@ enum : PhysicalPortId {
     PortGpio45Output = 343,
     PortGpio47Output = 344,
     PortGpio48Output = 345,
+    PortMqttExternal = 400, // Valeur fournie par un topic MQTT externe (entrees uniquement).
 };
 
 inline constexpr IOBindingPortSpec kBindingPorts[] = {
@@ -140,6 +141,7 @@ inline constexpr IOBindingPortSpec kBindingPorts[] = {
     {PortMcpOutGpb5, IO_PORT_KIND_MCP23017_OUTPUT, 13, ExpanderMcp23017, "GPB5"},
     {PortMcpOutGpb6, IO_PORT_KIND_MCP23017_OUTPUT, 14, ExpanderMcp23017, "GPB6"},
     {PortMcpOutGpb7, IO_PORT_KIND_MCP23017_OUTPUT, 15, ExpanderMcp23017, "GPB7"},
+    {PortMqttExternal, IO_PORT_KIND_MQTT_EXTERNAL, 0, IO_EXPANDER_INVALID, "MQTT"},
 };
 
 static_assert((sizeof(kExpanders) / sizeof(kExpanders[0])) <= IO_MAX_EXPANDERS,

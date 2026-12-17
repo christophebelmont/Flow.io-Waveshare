@@ -55,6 +55,7 @@ struct Captured {
     std::vector<HASensorEntry> sensors;
     std::vector<HABinarySensorEntry> binary;
     std::vector<HAButtonEntry> buttons;
+    std::vector<HASwitchEntry> switches;
     bool rejectBinary = false;
     HAService service{};
     Captured() {
@@ -69,6 +70,9 @@ struct Captured {
         };
         service.addButton = [](void* ctx, const HAButtonEntry* e) {
             static_cast<Captured*>(ctx)->buttons.push_back(*e); return true;
+        };
+        service.addSwitch = [](void* ctx, const HASwitchEntry* e) {
+            static_cast<Captured*>(ctx)->switches.push_back(*e); return true;
         };
     }
 };
@@ -239,6 +243,8 @@ int main() {
         assert(captured.binary.size() == 3); // two occupied slots + aggregate
         assert(captured.buttons.size() == 3); // two occupied slots + global
         assert(captured.sensors.size() == 2); // compatibility pack + count
+        assert(captured.switches.size() == 1); // native evaluation switch
+        assert(std::string(captured.switches[0].objectSuffix) == "alm_enabled");
         assert(std::string(captured.buttons[0].objectSuffix) == "alm_reset_all");
         for (unsigned i = 1; i < captured.buttons.size(); ++i) {
             const auto& entry = captured.buttons[i];

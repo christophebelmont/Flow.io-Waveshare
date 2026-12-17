@@ -751,6 +751,10 @@
         {
           "value": 142,
           "label_t": "cfgmods_meta.iomodule.enum_sets.flowio_binding_port_analog.21.label"
+        },
+        {
+          "value": 400,
+          "label_t": "cfgmods_meta.iomodule.enum_sets.flowio_binding_port_analog.22.label"
         }
       ],
       "flowio_binding_port_digital_input": [

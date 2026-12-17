@@ -29,6 +29,9 @@ struct IOConfigDescriptorStorage {
         char secondaryC1Key[NVS_KEY_CAPACITY]{};
         char precisionKey[NVS_KEY_CAPACITY]{};
         char unitKey[NVS_KEY_CAPACITY]{};
+        char mqttTopicKey[NVS_KEY_CAPACITY]{};
+        char mqttKeyKey[NVS_KEY_CAPACITY]{};
+        char mqttTimeoutKey[NVS_KEY_CAPACITY]{};
         char nameJson[9]{};
         char c0Json[8]{};
         char c1Json[8]{};
@@ -44,6 +47,9 @@ struct IOConfigDescriptorStorage {
         ConfigVariable<float, 0> secondaryC1Var{};
         ConfigVariable<int32_t, 0> precisionVar{};
         ConfigVariable<char, 0> unitVar{};
+        ConfigVariable<char, 0> mqttTopicVar{};
+        ConfigVariable<char, 0> mqttKeyVar{};
+        ConfigVariable<int32_t, 0> mqttTimeoutVar{};
     };
 
     struct DigitalInputSlot {
@@ -59,6 +65,11 @@ struct IOConfigDescriptorStorage {
         char modeKey[NVS_KEY_CAPACITY]{};
         char flowUnitKey[NVS_KEY_CAPACITY]{};
         char counterResetKey[NVS_KEY_CAPACITY]{};
+        char mqttTopicKey[NVS_KEY_CAPACITY]{};
+        char mqttKeyKey[NVS_KEY_CAPACITY]{};
+        char mqttTimeoutKey[NVS_KEY_CAPACITY]{};
+        char mqttOnKey[NVS_KEY_CAPACITY]{};
+        char mqttOffKey[NVS_KEY_CAPACITY]{};
         char nameJson[9]{};
         char activeHighJson[17]{};
         char pullModeJson[15]{};
@@ -77,6 +88,11 @@ struct IOConfigDescriptorStorage {
         ConfigVariable<uint8_t, 0> modeVar{};
         ConfigVariable<uint8_t, 0> flowUnitVar{};
         ConfigVariable<uint16_t, 0> counterResetVar{};
+        ConfigVariable<char, 0> mqttTopicVar{};
+        ConfigVariable<char, 0> mqttKeyVar{};
+        ConfigVariable<int32_t, 0> mqttTimeoutVar{};
+        ConfigVariable<char, 0> mqttOnVar{};
+        ConfigVariable<char, 0> mqttOffVar{};
     };
 
     struct DigitalOutputSlot {
@@ -154,6 +170,17 @@ struct IOConfigDescriptorStorage {
             vars.unitVar = {vars.unitKey, vars.unitJson, vars.moduleName, ConfigType::CharArray,
                             analogCfg[slot].unit, ConfigPersistence::Persistent,
                             sizeof(analogCfg[slot].unit)};
+            snprintf(vars.mqttTopicKey, sizeof(vars.mqttTopicKey), "io_a%02umt", (unsigned)slot);
+            snprintf(vars.mqttKeyKey, sizeof(vars.mqttKeyKey), "io_a%02umk", (unsigned)slot);
+            snprintf(vars.mqttTimeoutKey, sizeof(vars.mqttTimeoutKey), "io_a%02umx", (unsigned)slot);
+            vars.mqttTopicVar = {vars.mqttTopicKey, "mqtt_topic", vars.moduleName, ConfigType::CharArray,
+                                 analogCfg[slot].mqtt.topic, ConfigPersistence::Persistent,
+                                 sizeof(analogCfg[slot].mqtt.topic)};
+            vars.mqttKeyVar = {vars.mqttKeyKey, "mqtt_key", vars.moduleName, ConfigType::CharArray,
+                               analogCfg[slot].mqtt.key, ConfigPersistence::Persistent,
+                               sizeof(analogCfg[slot].mqtt.key)};
+            vars.mqttTimeoutVar = {vars.mqttTimeoutKey, "mqtt_timeout_s", vars.moduleName, ConfigType::Int32,
+                                   &analogCfg[slot].mqtt.timeoutS, ConfigPersistence::Persistent, 0};
         }
 
         for (uint8_t slot = 0; slot < Limits::Io::DigitalInputConfigSlots; ++slot) {
@@ -207,6 +234,25 @@ struct IOConfigDescriptorStorage {
             vars.counterResetVar = {vars.counterResetKey, "counter_reset", vars.moduleName,
                                     ConfigType::UInt16, &digitalInputCfg[slot].counterReset,
                                     ConfigPersistence::Persistent, 0};
+            snprintf(vars.mqttTopicKey, sizeof(vars.mqttTopicKey), "io_i%02umt", (unsigned)slot);
+            snprintf(vars.mqttKeyKey, sizeof(vars.mqttKeyKey), "io_i%02umk", (unsigned)slot);
+            snprintf(vars.mqttTimeoutKey, sizeof(vars.mqttTimeoutKey), "io_i%02umx", (unsigned)slot);
+            snprintf(vars.mqttOnKey, sizeof(vars.mqttOnKey), "io_i%02umo", (unsigned)slot);
+            snprintf(vars.mqttOffKey, sizeof(vars.mqttOffKey), "io_i%02umf", (unsigned)slot);
+            vars.mqttTopicVar = {vars.mqttTopicKey, "mqtt_topic", vars.moduleName, ConfigType::CharArray,
+                                 digitalInputCfg[slot].mqtt.topic, ConfigPersistence::Persistent,
+                                 sizeof(digitalInputCfg[slot].mqtt.topic)};
+            vars.mqttKeyVar = {vars.mqttKeyKey, "mqtt_key", vars.moduleName, ConfigType::CharArray,
+                               digitalInputCfg[slot].mqtt.key, ConfigPersistence::Persistent,
+                               sizeof(digitalInputCfg[slot].mqtt.key)};
+            vars.mqttTimeoutVar = {vars.mqttTimeoutKey, "mqtt_timeout_s", vars.moduleName, ConfigType::Int32,
+                                   &digitalInputCfg[slot].mqtt.timeoutS, ConfigPersistence::Persistent, 0};
+            vars.mqttOnVar = {vars.mqttOnKey, "mqtt_on", vars.moduleName, ConfigType::CharArray,
+                              digitalInputCfg[slot].mqtt.on, ConfigPersistence::Persistent,
+                              sizeof(digitalInputCfg[slot].mqtt.on)};
+            vars.mqttOffVar = {vars.mqttOffKey, "mqtt_off", vars.moduleName, ConfigType::CharArray,
+                               digitalInputCfg[slot].mqtt.off, ConfigPersistence::Persistent,
+                               sizeof(digitalInputCfg[slot].mqtt.off)};
         }
 
         for (uint8_t slot = 0; slot < Limits::Io::DigitalOutputConfigSlots; ++slot) {

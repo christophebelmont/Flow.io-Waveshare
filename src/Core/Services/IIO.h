@@ -73,7 +73,8 @@ enum IoBackend : uint8_t {
     IO_BACKEND_INA226 = 8,
     IO_BACKEND_TCA9554 = 9,
     IO_BACKEND_MCP23017 = 10,
-    IO_BACKEND_INTERNAL_VALUE = 11
+    IO_BACKEND_INTERNAL_VALUE = 11,
+    IO_BACKEND_MQTT_EXTERNAL = 12
 };
 
 /** Endpoint capability bitmask. */

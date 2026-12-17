@@ -3116,6 +3116,7 @@ const char* waveshareIoBackendLabel_(uint8_t backend)
         case IO_BACKEND_TCA9554: return "TCA9554";
         case IO_BACKEND_MCP23017: return "MCP23017";
         case IO_BACKEND_INTERNAL_VALUE: return "Internal value";
+        case IO_BACKEND_MQTT_EXTERNAL: return "MQTT externe";
         default: return "unknown";
     }
 }
@@ -3147,6 +3148,7 @@ const char* waveshareIoPortKindLabel_(uint8_t kind)
         case IO_PORT_KIND_TCA9554_OUTPUT: return "tca9554_output";
         case IO_PORT_KIND_MCP23017_OUTPUT: return "mcp23017_output";
         case IO_PORT_KIND_MCP23017_INPUT: return "mcp23017_input";
+        case IO_PORT_KIND_MQTT_EXTERNAL: return "mqtt_external";
         default: return "none";
     }
 }
@@ -3164,6 +3166,7 @@ const char* waveshareIoPortDirectionLabel_(uint8_t kind)
         case IO_PORT_KIND_BMP280:
         case IO_PORT_KIND_BME680:
         case IO_PORT_KIND_MCP23017_INPUT:
+        case IO_PORT_KIND_MQTT_EXTERNAL:
             return "input";
         case IO_PORT_KIND_GPIO_OUTPUT:
         case IO_PORT_KIND_PCF8574_OUTPUT:
@@ -3239,6 +3242,10 @@ bool waveshareIoPortBackendChannel_(const IOBindingPortSpec& spec, uint8_t& back
         case IO_PORT_KIND_MCP23017_INPUT:
             backendOut = IO_BACKEND_MCP23017;
             channelOut = spec.channel;
+            return true;
+        case IO_PORT_KIND_MQTT_EXTERNAL:
+            backendOut = IO_BACKEND_MQTT_EXTERNAL;
+            channelOut = 0U;
             return true;
         default:
             return false;
