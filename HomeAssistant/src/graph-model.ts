@@ -1,3 +1,4 @@
+import { withDesign } from './design';
 import { normalizeController } from './entities';
 
 export const GRAPH_TYPES = ['line', 'bar'] as const;
@@ -22,7 +23,7 @@ export interface GraphConfig {
   grid_options?: Record<string, unknown>;
 }
 
-export function normalizeGraphConfig(input: unknown): GraphConfig {
+function normalizeGraphConfigBase(input: unknown): GraphConfig {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Configuration objet attendue');
   const raw = input as Record<string, unknown>;
   const title = raw.title ?? 'Graphique';
@@ -91,3 +92,4 @@ export function defaultShadeColor(index: number): string {
 export function shadeColor(config: GraphConfig, id: string, index: number): string {
   return config.shades[id] || defaultShadeColor(index);
 }
+export const normalizeGraphConfig = withDesign(normalizeGraphConfigBase);

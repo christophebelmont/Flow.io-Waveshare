@@ -1,3 +1,4 @@
+import { designClass, designField } from './design';
 import { EditorInstances, controllerField } from './instance';
 import { InstanceController } from './instance';
 import { LitElement, html, css, nothing } from 'lit';
@@ -31,7 +32,7 @@ class FlowioAlarmsCard extends LitElement {
     const active = entries.filter(entry => entry.active);
     const icon = summary.tone === 'alert' ? 'mdi:alert-circle' : summary.tone === 'ok' ? 'mdi:check-circle' : 'mdi:help-circle';
     const count = summary.total > 0 ? `${summary.total} alarme${summary.total > 1 ? 's' : ''} surveillée${summary.total > 1 ? 's' : ''}` : 'Alarmes non détectées';
-    return html`<ha-card><div class=body>
+    return html`<ha-card class=${designClass(this.config)}><div class=body>
       <h3 class=title>${config.title}</h3>
       <div class=summary data-tone=${summary.tone}>
         <span class=summary-icon><ha-icon .icon=${icon} aria-hidden=true></ha-icon></span>
@@ -89,10 +90,10 @@ class FlowioAlarmsCardEditor extends LitElement {
     if (!this.config || !this.hass) return nothing;
     const schema = [
       { name: 'title', selector: { text: {} } },
-      controllerField(this.instanceList.list),
+      controllerField(this.instanceList.list), designField,
       { name: 'name_prefix', selector: { text: {} } }
     ];
-    const labels: Record<string, string> = { title: 'Titre', controller: 'Instance Flow.io', name_prefix: 'Texte à retirer devant les noms (vide = automatique)' };
+    const labels: Record<string, string> = { title: 'Titre', controller: 'Instance Flow.io', design: 'Design', name_prefix: 'Texte à retirer devant les noms (vide = automatique)' };
     return html`<p>Les alarmes sont détectées depuis les entités <code>binary_sensor.&lt;préfixe&gt;_alm_*_active</code> publiées par Flow.io.</p>${this.error ? html`<p role=alert>${this.error}</p>` : nothing}<ha-form .hass=${this.hass} .data=${this.config} .schema=${schema} .computeLabel=${(field: { name: string }) => labels[field.name] ?? field.name} @value-changed=${this.changed}></ha-form>`;
   }
 

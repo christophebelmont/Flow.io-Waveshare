@@ -1,3 +1,4 @@
+import { designClass, designField } from './design';
 import { instanceEntityIds } from './instance-registry';
 import { EditorInstances, controllerField } from './instance';
 import { InstanceController } from './instance';
@@ -74,7 +75,7 @@ class FlowioProbesCard extends LitElement {
     if (!config || !hass) return html`<ha-card><div class=body>En attente de Home Assistant…</div></ha-card>`;
     const ids = probeIds(config);
     const prefix = config.name_prefix || commonEntityPrefix(ids, hass.states);
-    return html`<ha-card><div class=body>
+    return html`<ha-card class=${designClass(this.config)}><div class=body>
       ${config.title ? html`<h3 class=title>${config.title}</h3>` : nothing}
       ${ids.length ? html`<div class=probes style=${`--columns:${config.columns}`}>${ids.map(id => this.probe(id, prefix))}</div>`
         : html`<p class=empty>Aucune entité sélectionnée.</p>`}
@@ -201,14 +202,14 @@ class FlowioProbesCardEditor extends LitElement {
     const prefix = this.config.name_prefix || commonEntityPrefix(ids, this.hass.states);
     const labels: Record<string, string> = {
       title: 'Titre',
-      controller: 'Instance Flow.io',
+      controller: 'Instance Flow.io', design: 'Design',
       name_prefix: 'Texte à retirer devant les noms (vide = automatique)',
       columns: 'Colonnes',
       entities: 'Entités'
     };
     const schema = [
       { name: 'title', selector: { text: {} } },
-      controllerField(this.instanceList.list),
+      controllerField(this.instanceList.list), designField,
       { name: 'name_prefix', selector: { text: {} } },
       { name: 'columns', selector: { number: { min: 1, max: 6, step: 1, mode: 'box' } } }
     ];

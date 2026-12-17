@@ -1,3 +1,4 @@
+import { designClass, designField } from './design';
 import { instanceEntityIds } from './instance-registry';
 import { EditorInstances, controllerField } from './instance';
 import { InstanceController } from './instance';
@@ -108,7 +109,7 @@ class FlowioActuatorCard extends LitElement {
     const total = config.entities.length;
     const globalReset = actuatorGlobalReset(config);
     const canResetAll = !!hass.states[globalReset] && !['unavailable', ''].includes(hass.states[globalReset].state);
-    return html`<ha-card><div class=body>
+    return html`<ha-card class=${designClass(this.config)}><div class=body>
       <header class=head>
         <div class=head-copy>
           <h3 class=title>${config.title}</h3>
@@ -224,14 +225,14 @@ class FlowioActuatorCardEditor extends LitElement {
     const schema = [
       { name: 'title', selector: { text: {} } },
       { name: 'subtitle', selector: { text: {} } },
-      controllerField(this.instanceList.list),
+      controllerField(this.instanceList.list), designField,
       { name: 'name_prefix', selector: { text: {} } }
     ];
     const entitySchema = [{ name: 'entities', selector: { select: { multiple: true, mode: 'list', options: this.options() } } }];
     const labels: Record<string, string> = {
       title: 'Titre',
       subtitle: 'Sous-titre',
-      controller: 'Instance Flow.io',
+      controller: 'Instance Flow.io', design: 'Design',
       name_prefix: 'Texte à retirer devant les noms (vide = automatique)',
       entities: 'Actionneurs affichés'
     };

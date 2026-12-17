@@ -1,3 +1,4 @@
+import { designClass, designField } from './design';
 import { EditorInstances, controllerField } from './instance';
 import { InstanceController } from './instance';
 import { LitElement, html, css, nothing } from 'lit';
@@ -43,7 +44,7 @@ class FlowioTreatmentCard extends LitElement {
     const treatment = treatmentFromFirmware(hass, config.instance);
     const presentation = treatmentPresentation(treatment);
     const tiles = treatmentTiles(config.instance, treatment);
-    return html`<ha-card>
+    return html`<ha-card class=${designClass(this.config)}>
       <div class=body>
         <div class=heading>
           <span class=icon-plate><ha-icon .icon=${presentation.icon} aria-hidden=true></ha-icon></span>
@@ -101,8 +102,8 @@ class FlowioTreatmentCardEditor extends LitElement {
 
   render() {
     if (!this.config || !this.hass) return nothing;
-    const schema = [controllerField(this.instanceList.list)];
-    const labels: Record<string, string> = { controller: 'Instance Flow.io' };
+    const schema = [controllerField(this.instanceList.list), designField];
+    const labels: Record<string, string> = { controller: 'Instance Flow.io', design: 'Design' };
     return html`<p>Le type de traitement est lu depuis l’entité Flow.io « Type de désinfection ». Cette carte affiche les informations du traitement actif et ne permet pas de le modifier.</p>${this.error ? html`<p role=alert>${this.error}</p>` : nothing}<ha-form .hass=${this.hass} .data=${this.config} .schema=${schema} .computeLabel=${(field: { name: string }) => labels[field.name] ?? field.name} @value-changed=${this.changed}></ha-form>`;
   }
 

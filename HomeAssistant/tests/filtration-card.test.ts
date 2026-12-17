@@ -12,7 +12,7 @@ it('applique le titre et la description par défaut', () => {
 
 it('accepte un titre, une description et un préfixe personnalisés', () => {
   const config = normalizeFiltrationConfig({ title: 'Plage', description: 'Perso', instance: '' });
-  expect(config).toEqual({ type: 'custom:flowio-filtration-card', title: 'Plage', description: 'Perso', instance: '' });
+  expect(config).toEqual({ type: 'custom:flowio-filtration-card', design: 'standard', title: 'Plage', description: 'Perso', instance: '' });
 });
 
 it('rejette les configurations invalides', () => {

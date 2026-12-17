@@ -106,13 +106,14 @@ it('calcule les échelles et valeurs des sondes', () => {
   const config = normalizeProbesConfig({ scales: { 'sensor.unit_a_data_112': { min: 0, max: 50 } } });
   expect(probeScale(config, 'sensor.unit_a_data_112', state('12', {}))).toEqual({ min: 0, max: 50 });
   expect(probeScale(config, 'sensor.unit_a_data_130', state('82', { unit_of_measurement: '%' }))).toBeUndefined();
-  expect(probeScale(config, 'sensor.unit_a_io_ph', state('7.2', {}))).toBeUndefined();
-  expect(probeScale(config, 'sensor.unit_a_io_psi', state('0.9', { unit_of_measurement: 'bar' }))).toBeUndefined();
+  expect(probeScale(config, 'sensor.unit_a_io_ph', state('7.2', {}))).toEqual({ min: 6.4, max: 8.4 });
+  expect(probeScale(config, 'sensor.unit_a_io_psi', state('0.9', { unit_of_measurement: 'bar' }))).toEqual({ min: 0, max: 2.5 });
   expect(probeScale(config, 'sensor.unit_a_unknown', state('1', {}))).toBeUndefined();
   expect(probeScale(config, 'sensor.unit_a_io_ph', state('7.2', { min: '6.5', max: '8.2' }))).toEqual({ min: 6.5, max: 8.2 });
+  expect(probeScale(config, 'sensor.unit_a_data_9', state('7.2', { min: '6.5', max: '8.2' }))).toEqual({ min: 6.5, max: 8.2 });
   expect(probeScale(config, 'sensor.unit_a_io_ph', state('7.2', { min: 6.5, max: 8.2 }))).toEqual({ min: 6.5, max: 8.2 });
-  expect(probeScale(config, 'sensor.unit_a_io_ph', state('7.2', { min: 'abc', max: '8.2' }))).toBeUndefined();
-  expect(probeScale(config, 'sensor.unit_a_io_ph', state('7.2', { min: 8, max: 6 }))).toBeUndefined();
+  expect(probeScale(config, 'sensor.unit_a_data_9', state('7.2', { min: 'abc', max: '8.2' }))).toBeUndefined();
+  expect(probeScale(config, 'sensor.unit_a_data_9', state('7.2', { min: 8, max: 6 }))).toBeUndefined();
   expect(probeValue(state('12.6', {}))).toBe(12.6);
   expect(probeValue(state('unavailable', {}))).toBeUndefined();
 });

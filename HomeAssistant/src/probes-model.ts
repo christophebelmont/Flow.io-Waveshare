@@ -1,5 +1,6 @@
+import { withDesign } from './design';
 import { normalizeController } from './entities';
-import { attributeScale, numericValue } from './gauge-model';
+import { scaleFor, numericValue } from './gauge-model';
 import { available, type EntityState } from './model';
 import { commonEntityPrefix, commonNamePrefix, displayName, entityName } from './names';
 
@@ -79,7 +80,7 @@ export function probeOverride(value: unknown): ProbeOverride {
   return result;
 }
 
-export function normalizeProbesConfig(input: unknown): ProbesConfig {
+function normalizeProbesConfigBase(input: unknown): ProbesConfig {
   const raw = objectValue(input);
   let title: string;
   if (!('title' in raw)) title = 'Sondes';
@@ -135,7 +136,7 @@ export function probeIds(config: ProbesConfig): string[] {
 export function probeScale(config: ProbesConfig, id: string, state?: EntityState): ProbeScale | undefined {
   const item = config.items[id];
   if (item?.min !== undefined && item?.max !== undefined) return { min: item.min, max: item.max };
-  return attributeScale(state?.attributes);
+  return scaleFor(id, state?.attributes);
 }
 
 export function probeValue(state?: EntityState): number | undefined {
@@ -170,3 +171,4 @@ export function resolveProbeColor(config: ProbesConfig, id: string, state?: Enti
   if (override) return { tone: probeTone(id, state), custom: override };
   return { tone: probeTone(id, state), custom: '' };
 }
+export const normalizeProbesConfig = withDesign(normalizeProbesConfigBase);

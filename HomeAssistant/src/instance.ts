@@ -1,3 +1,4 @@
+import { applyDesignStyles } from './design';
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import { DEFINITIONS } from './entities';
 import { setRegistryEntities, uniqueIdHasSuffix, type RegistryEntity } from './instance-registry';
@@ -84,11 +85,24 @@ export class InstanceController implements ReactiveController {
     private readonly config: () => InstanceConfig | undefined
   ) { host.addController(this); }
 
+  /** Signale sur la carte qu'aucune instance n'est utilisable (message affiché par la feuille de style commune). */
+  private flag(state: string): void {
+    const element = this.host as unknown as HTMLElement;
+    if (!element.setAttribute) return;
+    if (state) element.setAttribute('data-instance', state); else element.removeAttribute('data-instance');
+  }
+
+  hostConnected(): void { applyDesignStyles((this.host as unknown as { renderRoot?: Node }).renderRoot); }
+
   hostUpdate(): void {
     const callWS = this.hass()?.callWS, config = this.config();
     if (!callWS || !config) return;
     const list = cachedInstances(callWS);
-    if (list) { if (list.length) config.instance = selectInstance(list, config.controller)?.instance ?? ''; return; }
+    if (list) {
+      if (list.length) config.instance = selectInstance(list, config.controller)?.instance ?? '';
+      this.flag(config.instance ? '' : list.length > 1 ? 'choose' : 'none');
+      return;
+    }
     void loadInstances(callWS).then(() => this.host.requestUpdate()).catch(() => undefined);
   }
 }
@@ -117,6 +131,18 @@ export class EditorInstances implements ReactiveController {
     private readonly hass: () => WithWS | undefined,
     private readonly config: () => { controller?: string } | undefined
   ) { host.addController(this); }
+
+  /** L'instance résolue est interne : elle ne doit pas être enregistrée dans le YAML de la carte. */
+  private readonly strip = (event: Event): void => {
+    const detail = (event as CustomEvent<{ config?: Record<string, unknown> }>).detail;
+    if (detail?.config && 'instance' in detail.config) {
+      const { instance: _instance, ...rest } = detail.config;
+      detail.config = rest;
+    }
+  };
+
+  hostConnected(): void { (this.host as unknown as EventTarget).addEventListener('config-changed', this.strip); }
+  hostDisconnected(): void { (this.host as unknown as EventTarget).removeEventListener('config-changed', this.strip); }
 
   hostUpdate(): void {
     const callWS = this.hass()?.callWS, config = this.config();

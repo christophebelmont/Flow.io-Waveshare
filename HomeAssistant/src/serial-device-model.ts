@@ -1,3 +1,4 @@
+import { withDesign } from './design';
 import { entityFor } from './instance-registry';
 /** Shared HA entity mappings and safe setpoint validation for RS485 cards. */
 export type SerialCardKind = 'polytropic' | 'aquagem';
@@ -24,7 +25,7 @@ function int(value: unknown, fallback: number, min: number, max: number): number
     throw Error('Entier attendu entre ' + min + ' et ' + max);
   return n;
 }
-export function normalizeSerialDeviceConfig(input: unknown, kind: SerialCardKind): SerialDeviceCardConfig {
+function normalizeSerialDeviceConfigBase(input: unknown, kind: SerialCardKind): SerialDeviceCardConfig {
   const raw = object(input);
   const type = 'custom:flowio-' + kind + '-card';
   if (raw.type !== undefined && raw.type !== type) throw Error('Type de carte attendu : ' + type);
@@ -118,3 +119,4 @@ export function faultStatus(states: EntityStates, prefix: string, slot: number):
   const fault = numericMetric(states, prefix, slot, 26);
   return fault === undefined ? 'Indisponible' : fault === 0 ? 'Aucun' : 'Code ' + fault;
 }
+export const normalizeSerialDeviceConfig = withDesign(normalizeSerialDeviceConfigBase);

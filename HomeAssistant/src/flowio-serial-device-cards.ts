@@ -1,3 +1,4 @@
+import { designClass, designField } from './design';
 import { EditorInstances, controllerField } from './instance';
 import { InstanceController } from './instance';
 import { LitElement, html, css, nothing } from 'lit';
@@ -235,7 +236,7 @@ abstract class FlowioSerialDeviceCard extends LitElement {
     if (!config || !hass) return html`<ha-card><div class="body">En attente de Home Assistant…</div></ha-card>`;
     const on = powerState(hass.states, powerEntity(config));
     const heat = this.kind === 'polytropic';
-    return html`<ha-card>
+    return html`<ha-card class=${designClass(this.config)}>
       <div class="header">
         <span class="icon-plate">${this.equipmentIcon(heat)}</span>
         <div class="heading"><h3>${config.title}</h3><p>${heat ? 'Pompe à chaleur' : 'Pompe de filtration à vitesse variable'}</p></div>
@@ -328,7 +329,7 @@ abstract class FlowioSerialCardEditor extends LitElement {
       ({ number: { min, max, mode: 'box', step: 1 } });
     const schema = [
       { name: 'title', selector: { text: {} } },
-      controllerField(this.instanceList.list),
+      controllerField(this.instanceList.list), designField,
       { name: 'device_slot', selector: numberSelector(0, 15) },
       { name: 'power_entity', selector: { text: {} } },
       { name: 'setpoint_entity', selector: { text: {} } },
@@ -339,7 +340,7 @@ abstract class FlowioSerialCardEditor extends LitElement {
       ] : [])
     ];
     const labels: Record<string, string> = {
-      title: 'Titre', controller: 'Instance Flow.io',
+      title: 'Titre', controller: 'Instance Flow.io', design: 'Design',
       device_slot: 'Slot PoolDevice (0 à 15)',
       power_entity: 'Entité switch marche/arrêt',
       setpoint_entity: 'Entité number consigne',

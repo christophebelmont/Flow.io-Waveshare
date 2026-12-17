@@ -1,3 +1,4 @@
+import { withDesign } from './design';
 import { entityFor } from './instance-registry';
 import { normalizeController } from './entities';
 import { powerBindings, systemBindings } from './firmware-model';
@@ -28,7 +29,7 @@ const LABELS: Record<StatusItem, string> = {
   current: 'Courant'
 };
 
-export function normalizeStatusConfig(input: unknown): StatusConfig {
+function normalizeStatusConfigBase(input: unknown): StatusConfig {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Configuration objet attendue');
   const raw = input as Record<string, unknown>;
   const title = raw.title ?? 'État système';
@@ -80,3 +81,4 @@ export function statusValue(item: StatusItem, state?: EntityState): string {
   const unit = typeof state.attributes.unit_of_measurement === 'string' ? state.attributes.unit_of_measurement : '';
   return unit ? `${state.state} ${unit}` : state.state;
 }
+export const normalizeStatusConfig = withDesign(normalizeStatusConfigBase);

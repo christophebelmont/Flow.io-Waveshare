@@ -1,3 +1,4 @@
+import { designClass, designField } from './design';
 import { EditorInstances, controllerField } from './instance';
 import { InstanceController } from './instance';
 import { LitElement, html, css, nothing } from 'lit';
@@ -88,7 +89,7 @@ class FlowioOverrideCard extends LitElement {
     const entityDuration = Number(hass.states[ids.duration]?.state);
     const selected = this.duration ?? (Number.isInteger(entityDuration) ? entityDuration : undefined);
     const stateText = !hass.states[ids.state] ? 'État du forçage absent' : !available(hass.states[ids.state]) ? 'État du forçage indisponible' : forced && remaining ? `${remaining} min restantes` : '';
-    return html`<ha-card><div class=body>
+    return html`<ha-card class=${designClass(this.config)}><div class=body>
       <div class=head>
         <h3 class=title>${config.title}</h3>
         <span class=badge data-forced=${forced ? 'true' : 'false'}>${forced ? 'Forcé' : 'Guidé'}</span>
@@ -153,10 +154,10 @@ class FlowioOverrideCardEditor extends LitElement {
     if (!this.config || !this.hass) return nothing;
     const schema = [
       { name: 'title', selector: { text: {} } },
-      controllerField(this.instanceList.list),
+      controllerField(this.instanceList.list), designField,
       { name: 'device', selector: { select: { mode: 'dropdown', options: this.options() } } }
     ];
-    const labels: Record<string, string> = { title: 'Titre', controller: 'Instance Flow.io', device: 'Équipement à forcer' };
+    const labels: Record<string, string> = { title: 'Titre', controller: 'Instance Flow.io', design: 'Design', device: 'Équipement à forcer' };
     return html`<p>L’équipement est choisi dans la liste publiée par Flow.io (<code>select.&lt;préfixe&gt;_pdm_ovr_target</code>). La carte ne permet pas de le modifier en usage courant.</p>${this.error ? html`<p role=alert>${this.error}</p>` : nothing}<ha-form .hass=${this.hass} .data=${this.config} .schema=${schema} .computeLabel=${(field: { name: string }) => labels[field.name] ?? field.name} @value-changed=${this.changed}></ha-form>`;
   }
 

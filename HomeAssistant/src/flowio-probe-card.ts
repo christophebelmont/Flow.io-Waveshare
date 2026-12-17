@@ -1,3 +1,4 @@
+import { designClass, designField } from './design';
 import { instanceEntityIds } from './instance-registry';
 import { EditorInstances, controllerField } from './instance';
 import { InstanceController } from './instance';
@@ -71,7 +72,7 @@ class FlowioProbeCard extends LitElement {
     const state = id ? hass.states[id] : undefined;
     const prefix = probeNamePrefix(config, hass.states);
     const label = id ? probeLabel(config, state, prefix) : '';
-    return html`<ha-card><div class=body>
+    return html`<ha-card class=${designClass(this.config)}><div class=body>
       ${id ? html`${label ? html`<h3 class=title>${label}</h3>` : nothing}<div class=probes>${this.probe(id, prefix)}</div>` : html`<p class=empty>Aucune entité sélectionnée.</p>`}
     </div></ha-card>`;
   }
@@ -174,12 +175,12 @@ class FlowioProbeCardEditor extends LitElement {
   render() {
     if (!this.config || !this.hass) return nothing;
     const labels: Record<string, string> = {
-      controller: 'Instance Flow.io',
+      controller: 'Instance Flow.io', design: 'Design',
       name_prefix: 'Texte à retirer devant les noms (vide = automatique)',
       entity: 'Entité'
     };
     const schema = [
-      controllerField(this.instanceList.list),
+      controllerField(this.instanceList.list), designField,
       { name: 'name_prefix', selector: { text: {} } },
       { name: 'entity', selector: { select: { mode: 'dropdown', options: this.options() } } }
     ];

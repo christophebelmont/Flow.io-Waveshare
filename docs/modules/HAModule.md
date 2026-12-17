@@ -166,7 +166,8 @@ Entités globales:
 - `alm_active_count`: nombre d'alarmes actives;
 - `alm_reset_all`: bouton historique conservé, disponible si au moins une
   alarme est acquittable et si Flow.IO est en ligne;
-- `alm_pack`: diagnostic historique conservé pour les consommateurs existants.
+- `alm_pack`: diagnostic historique conservé pour les consommateurs existants;
+- `switch.<prefix>_alm_enabled` (catégorie configuration): active ou suspend l'évaluation des alarmes (`cfg/set` `{"alarms":{"enabled":…}}`). L'état vient du topic retained `cfg/alarms`, sans état optimiste. Les cartes Home Assistant l'utilisent pour la maintenance (`switch.turn_on` / `switch.turn_off`), sans publication MQTT directe.
 
 Les états MQTT des alarmes sont retained et resynchronisés à chaque connexion
 Flow.IO au broker. Une reconnexion de Home Assistant récupère ainsi les derniers

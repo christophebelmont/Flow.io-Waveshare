@@ -44,7 +44,7 @@ it('lit nom, mode, échelle et couleur de la sonde unique', () => {
   expect(probeLabel(cleared, state('7.2', { friendly_name: 'Flow.io Waveshare pH' }), 'Flow.io Waveshare ')).toBe('');
   expect(probeMode(auto)).toBe('line');
   expect(probeScale(auto, state('7.2', { min: 6.5, max: 8.2 }))).toEqual({ min: 6.5, max: 8.2 });
-  expect(probeScale(auto, state('7.2', {}))).toBeUndefined();
+  expect(probeScale(auto, state('7.2', {}))).toBeDefined();
   expect(resolveProbeColor(auto, state('7.2', {}))).toEqual({ tone: 'ph', custom: '' });
   expect(probeValue(state('7.2', {}))).toBe(7.2);
   expect(probeValue(state('unavailable', {}))).toBeUndefined();

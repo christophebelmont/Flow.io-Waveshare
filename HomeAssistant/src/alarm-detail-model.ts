@@ -1,3 +1,4 @@
+import { withDesign } from './design';
 import { entityFor, entityKey, instanceEntries } from './instance-registry';
 import { normalizeController } from './entities';
 import { commonEntityPrefix, entityName } from './names';
@@ -33,7 +34,7 @@ function objectValue(value: unknown): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
-export function normalizeAlarmDetailConfig(input: unknown): AlarmDetailConfig {
+function normalizeAlarmDetailConfigBase(input: unknown): AlarmDetailConfig {
   const raw = objectValue(input);
   const title = raw.title ?? 'Gestion des alarmes';
   if (typeof title !== 'string' || !title.trim()) throw new Error('Titre invalide');
@@ -154,3 +155,4 @@ export function alarmNamePrefix(config: AlarmDetailConfig, hass: Hass | undefine
   const matching = names.filter(name => name.startsWith(detected)).length;
   return names.length && matching > names.length / 2 ? detected : '';
 }
+export const normalizeAlarmDetailConfig = withDesign(normalizeAlarmDetailConfigBase);

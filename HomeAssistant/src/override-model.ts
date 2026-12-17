@@ -1,3 +1,4 @@
+import { withDesign } from './design';
 import { normalizeController } from './entities';
 import { overrideEntityIds, overrideOptions } from './firmware-model';
 import { available, type Hass } from './model';
@@ -14,7 +15,7 @@ export interface OverrideConfig {
   grid_options?: Record<string, unknown>;
 }
 
-export function normalizeOverrideConfig(input: unknown): OverrideConfig {
+function normalizeOverrideConfigBase(input: unknown): OverrideConfig {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Configuration objet attendue');
   const raw = input as Record<string, unknown>;
   const title = raw.title ?? 'Forçage temporaire';
@@ -86,3 +87,4 @@ export function forcedLabel(hass?: Hass): string {
   const key = language.slice(0, 2).toLowerCase();
   return FORCED_LABELS[key] ?? FORCED_LABELS.en;
 }
+export const normalizeOverrideConfig = withDesign(normalizeOverrideConfigBase);

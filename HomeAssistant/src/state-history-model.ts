@@ -1,3 +1,4 @@
+import { withDesign } from './design';
 import { instanceEntityIds } from './instance-registry';
 import { DEFINITIONS, normalizeController, type Role } from './entities';
 import { MODES } from './modes-model';
@@ -51,7 +52,7 @@ for (const mode of Object.values(MODES)) {
   if (mode.domain === 'switch') ICON_BY_SUFFIX.set(mode.suffix, mode.icon);
 }
 
-export function normalizeStateHistoryConfig(input: unknown): StateHistoryConfig {
+function normalizeStateHistoryConfigBase(input: unknown): StateHistoryConfig {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Configuration objet attendue');
   const raw = input as Record<string, unknown>;
   const title = raw.title ?? 'Historique';
@@ -139,3 +140,4 @@ export function clockTime(now: number, timeZone?: string): string {
 export function totalDuration(intervals: readonly (readonly [number, number])[]): number {
   return intervals.reduce((sum, [from, to]) => sum + Math.max(0, to - from), 0);
 }
+export const normalizeStateHistoryConfig = withDesign(normalizeStateHistoryConfigBase);

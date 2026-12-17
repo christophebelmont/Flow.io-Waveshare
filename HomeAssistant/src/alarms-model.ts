@@ -1,3 +1,4 @@
+import { withDesign } from './design';
 import { entityFor, instanceEntries } from './instance-registry';
 import { normalizeController } from './entities';
 import { available, type Hass } from './model';
@@ -26,7 +27,7 @@ export interface AlarmSummary {
   label: string;
 }
 
-export function normalizeAlarmsConfig(input: unknown): AlarmsConfig {
+function normalizeAlarmsConfigBase(input: unknown): AlarmsConfig {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Configuration objet attendue');
   const raw = input as Record<string, unknown>;
   const title = raw.title ?? 'Alarmes';
@@ -66,3 +67,4 @@ export function alarmSummary(hass: Hass | undefined, prefix: string): AlarmSumma
   if (active > 0) return { total, active, tone: 'alert', label: `${active} alarme${active > 1 ? 's' : ''} active${active > 1 ? 's' : ''}` };
   return { total, active: 0, tone: 'ok', label: 'Tout est normal' };
 }
+export const normalizeAlarmsConfig = withDesign(normalizeAlarmsConfigBase);

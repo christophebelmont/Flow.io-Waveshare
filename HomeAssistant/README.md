@@ -97,6 +97,12 @@ Toutes les options disponibles sont cochées par défaut dans les paramètres de
 
 Dans une vue Sections, `grid_options: { columns: full }` fait occuper à la carte toute la largeur de sa section par défaut lors de son ajout.
 
+## Design et échelles
+
+Toutes les cartes acceptent `design: standard` (thème Home Assistant, défaut) ou `design: flowio` (fond bleu Flow.io), au choix dans l’éditeur.
+
+Les jauges utilisent les échelles du firmware : eau 0–40 °C, air −10–45 °C, pH 6,4–8,4, ORP 350–900 mV, pression 0–2,5 bar. Le pH et l’ORP affichent les zones du firmware : vert (pH 7,0–7,6 ; ORP 620–760 mV), orange (pH 6,8–7,0 et 7,6–7,8 ; ORP 500–620 et 760–820 mV), rouge au-delà. Des attributs `min`/`max` présents sur l’entité ont priorité sur ces valeurs.
+
 ## Instances Flow.io
 
 Les cartes détectent automatiquement les instances Flow.io dans le registre d’appareils et d’entités de Home Assistant : aucun préfixe à saisir. Les entités sont retrouvées par leur identité firmware (`unique_id`), pas par leur identifiant : elles peuvent être renommées. Avec une seule instance, elle est utilisée. Avec plusieurs, choisir l’appareil dans l’éditeur de la carte (champ `controller`, identifiant d’appareil Home Assistant) ; sans choix, la carte n’affiche rien plutôt que de mélanger deux instances. Les cartes n’utilisent que des services et entités Home Assistant natifs, jamais de commande MQTT directe. Les noms métier du firmware sont conservés ; aucun choix automatique d’une entité suffixée `_2`.

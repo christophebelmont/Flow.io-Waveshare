@@ -1,3 +1,4 @@
+import { withDesign } from './design';
 import { instanceEntityIds } from './instance-registry';
 import { normalizeController } from './entities';
 import type { EntityState } from './model';
@@ -36,7 +37,7 @@ function objectValue(value: unknown): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
-export function normalizeProbeConfig(input: unknown): ProbeConfig {
+function normalizeProbeConfigBase(input: unknown): ProbeConfig {
   const raw = objectValue(input);
   const name_prefix = raw.name_prefix ?? '';
   if (typeof name_prefix !== 'string') throw new Error('name_prefix doit être un texte');
@@ -91,3 +92,4 @@ export function probeScale(config: ProbeConfig, state?: EntityState): ProbeScale
 export function resolveProbeColor(config: ProbeConfig, state?: EntityState): { tone: ProbeTone; custom: string } {
   return multiColor(asProbes(config), config.entity, state);
 }
+export const normalizeProbeConfig = withDesign(normalizeProbeConfigBase);

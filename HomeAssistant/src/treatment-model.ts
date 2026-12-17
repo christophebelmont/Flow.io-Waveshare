@@ -1,3 +1,4 @@
+import { withDesign } from './design';
 import { entityFor } from './instance-registry';
 import { normalizeController } from './entities';
 import { numericValue } from './gauge-model';
@@ -54,7 +55,7 @@ const UNKNOWN_PRESENTATION: TreatmentPresentation = {
   description: 'Le type de traitement n’est pas disponible. Vérifier l’entité « Type de désinfection ».'
 };
 
-export function normalizeTreatmentConfig(input: unknown): TreatmentConfig {
+function normalizeTreatmentConfigBase(input: unknown): TreatmentConfig {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     throw new Error('Configuration objet attendue');
   }
@@ -121,3 +122,4 @@ export function treatmentTileValue(state: EntityState | undefined, tile: Treatme
   const display = value === undefined ? state.state : formatNumber(value);
   return unit ? `${display} ${unit}` : display;
 }
+export const normalizeTreatmentConfig = withDesign(normalizeTreatmentConfigBase);

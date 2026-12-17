@@ -1,3 +1,4 @@
+import { designClass, designField } from './design';
 import { EditorInstances, controllerField } from './instance';
 import { InstanceController } from './instance';
 import { LitElement, html, css, nothing } from 'lit';
@@ -45,7 +46,7 @@ class FlowioStatusCard extends LitElement {
     const config = this.config, hass = this.hass;
     if (!config || !hass) return html`<ha-card><div class=body>En attente de Home Assistant…</div></ha-card>`;
     const bindings = statusBindings(config.instance, config.items);
-    return html`<ha-card><div class=body>
+    return html`<ha-card class=${designClass(this.config)}><div class=body>
       <h3 class=title>${config.title}</h3>
       <div class=list>${bindings.map(binding => {
         const state = hass.states[binding.id];
@@ -99,10 +100,10 @@ class FlowioStatusCardEditor extends LitElement {
     if (!this.config || !this.hass) return nothing;
     const schema = [
       { name: 'title', selector: { text: {} } },
-      controllerField(this.instanceList.list),
+      controllerField(this.instanceList.list), designField,
       { name: 'items', selector: { select: { multiple: true, mode: 'list', options: STATUS_ITEMS.map(item => ({ value: item, label: statusLabel(item) })) } } }
     ];
-    const labels: Record<string, string> = { title: 'Titre', controller: 'Instance Flow.io', items: 'Informations affichées' };
+    const labels: Record<string, string> = { title: 'Titre', controller: 'Instance Flow.io', design: 'Design', items: 'Informations affichées' };
     return html`${this.error ? html`<p role=alert>${this.error}</p>` : nothing}<ha-form .hass=${this.hass} .data=${this.config} .schema=${schema} .computeLabel=${(field: { name: string }) => labels[field.name] ?? field.name} @value-changed=${this.changed}></ha-form>`;
   }
 

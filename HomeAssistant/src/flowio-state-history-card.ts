@@ -1,3 +1,4 @@
+import { designClass, designField } from './design';
 import { EditorInstances, controllerField } from './instance';
 import { InstanceController } from './instance';
 import { LitElement, html, css, nothing, type PropertyValues } from 'lit';
@@ -175,7 +176,7 @@ class FlowioStateHistoryCard extends LitElement {
     const nowPct = this.pct(this.now);
     const clock = clockTime(this.now, this.hass?.config?.time_zone);
     return html`
-      <ha-card><div class=body>
+      <ha-card class=${designClass(this.config)}><div class=body>
         <h3 class=title>${config.title}</h3>
         ${!config.entities.length ? html`<p class=message>Choisir les entités dans l’éditeur.</p>` : nothing}
         ${this.error ? html`<p class=warning role=alert>${this.error}</p>` : nothing}
@@ -303,13 +304,13 @@ class FlowioStateHistoryEditor extends LitElement {
     if (!this.config || !this.hass) return nothing;
     const schema = [
       { name: 'title', selector: { text: {} } },
-      controllerField(this.instanceList.list),
+      controllerField(this.instanceList.list), designField,
       { name: 'name_prefix', selector: { text: {} } }
     ];
     const entitySchema = [{ name: 'entities', selector: { select: { multiple: true, mode: 'list', options: this.options() } } }];
     const labels: Record<string, string> = {
       title: 'Titre',
-      controller: 'Instance Flow.io',
+      controller: 'Instance Flow.io', design: 'Design',
       name_prefix: 'Texte à retirer devant les noms (vide = automatique)',
       entities: 'Entités affichées (interrupteurs et binaires)'
     };

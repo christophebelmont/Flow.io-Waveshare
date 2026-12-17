@@ -1,3 +1,4 @@
+import { withDesign } from './design';
 import { DEFINITIONS, entityId, normalizeController, type Role } from './entities';
 import { operationEntityId, type Operation } from './firmware-model';
 import type { EntityState, Hass } from './model';
@@ -59,7 +60,7 @@ function objectValue(value: unknown): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
-export function normalizeActuatorConfig(input: unknown): ActuatorConfig {
+function normalizeActuatorConfigBase(input: unknown): ActuatorConfig {
   const raw = objectValue(input);
   const title = raw.title ?? 'Équipements du bassin';
   if (typeof title !== 'string' || !title.trim()) throw new Error('Titre invalide');
@@ -150,3 +151,4 @@ export function formatRuntime(seconds: number | undefined): string {
 export function actuatorActiveCount(hass: Hass | undefined, entities: readonly string[]): number {
   return entities.filter(id => hass?.states[id]?.state === 'on').length;
 }
+export const normalizeActuatorConfig = withDesign(normalizeActuatorConfigBase);

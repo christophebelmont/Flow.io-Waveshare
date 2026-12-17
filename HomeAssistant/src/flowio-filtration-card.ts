@@ -1,3 +1,4 @@
+import { designClass, designField } from './design';
 import { EditorInstances, controllerField } from './instance';
 import { InstanceController } from './instance';
 import { LitElement, html, css, nothing } from 'lit';
@@ -66,7 +67,7 @@ class FlowioFiltrationCard extends LitElement {
     const start = hass.states[startBinding.id], stop = hass.states[stopBinding.id];
     const window = scheduleWindow(available(start) ? start.state : undefined, available(stop) ? stop.state : undefined);
     const clock = this.clock();
-    return html`<ha-card>
+    return html`<ha-card class=${designClass(this.config)}>
       <div class=body>
         <div class=heading>
           <h3>${config.title}</h3>
@@ -136,9 +137,9 @@ class FlowioFiltrationCardEditor extends LitElement {
     const schema = [
       { name: 'title', selector: { text: {} } },
       { name: 'description', selector: { text: { multiline: true } } },
-      controllerField(this.instanceList.list)
+      controllerField(this.instanceList.list), designField
     ];
-    const labels: Record<string, string> = { title: 'Titre', description: 'Description', controller: 'Instance Flow.io' };
+    const labels: Record<string, string> = { title: 'Titre', description: 'Description', controller: 'Instance Flow.io', design: 'Design' };
     return html`${this.error ? html`<p role=alert>${this.error}</p>` : nothing}<ha-form .hass=${this.hass} .data=${this.config} .schema=${schema} .computeLabel=${(field: { name: string }) => labels[field.name] ?? field.name} @value-changed=${this.changed}></ha-form>`;
   }
 

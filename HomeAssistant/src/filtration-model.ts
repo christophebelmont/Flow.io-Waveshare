@@ -1,3 +1,4 @@
+import { withDesign } from './design';
 import { normalizeController } from './entities';
 
 export interface FiltrationConfig {
@@ -11,7 +12,7 @@ export interface FiltrationConfig {
 
 export const FILTRATION_DESCRIPTION = 'La plage de filtration combine contraintes horaires et température d’eau pour protéger le bassin.';
 
-export function normalizeFiltrationConfig(input: unknown): FiltrationConfig {
+function normalizeFiltrationConfigBase(input: unknown): FiltrationConfig {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     throw new Error('Configuration objet attendue');
   }
@@ -32,3 +33,4 @@ export function normalizeFiltrationConfig(input: unknown): FiltrationConfig {
     ...(grid_options ? { grid_options: grid_options as Record<string, unknown> } : {})
   };
 }
+export const normalizeFiltrationConfig = withDesign(normalizeFiltrationConfigBase);

@@ -1,3 +1,4 @@
+import { designClass, designField } from './design';
 import { instanceEntityIds } from './instance-registry';
 import { EditorInstances, controllerField } from './instance';
 import { InstanceController } from './instance';
@@ -170,7 +171,7 @@ class FlowioGraphCard extends LitElement {
     const icon = typeof singleState?.attributes.icon === 'string' && singleState.attributes.icon ? singleState.attributes.icon : 'mdi:chart-line';
     const current = singleState && available(singleState) ? numericValue(singleState.state) : undefined;
     const summary = single ? historySummary(single.points) : undefined;
-    return html`<ha-card><div class=body>
+    return html`<ha-card class=${designClass(this.config)}><div class=body>
       <div class=head>
         <span class=icon-plate><ha-icon .icon=${icon} aria-hidden=true></ha-icon></span>
         <div class=head-copy>
@@ -309,7 +310,7 @@ class FlowioGraphCardEditor extends LitElement {
     if (!this.config || !this.hass) return nothing;
     const labels: Record<string, string> = {
       title: 'Titre',
-      controller: 'Instance Flow.io',
+      controller: 'Instance Flow.io', design: 'Design',
       name_prefix: 'Texte à retirer devant les noms (vide = automatique)',
       hours_to_show: 'Période affichée (heures)',
       chart_type: 'Type de graphique',
@@ -319,7 +320,7 @@ class FlowioGraphCardEditor extends LitElement {
     };
     const schema = [
       { name: 'title', selector: { text: {} } },
-      controllerField(this.instanceList.list),
+      controllerField(this.instanceList.list), designField,
       { name: 'name_prefix', selector: { text: {} } },
       { name: 'hours_to_show', selector: { number: { min: 1, max: 168, step: 1, mode: 'box', unit_of_measurement: 'h' } } },
       { name: 'chart_type', selector: { select: { mode: 'dropdown', options: [{ value: 'line', label: 'Courbe' }, { value: 'bar', label: 'Barres' }] } } },

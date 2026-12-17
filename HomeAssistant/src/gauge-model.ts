@@ -1,7 +1,16 @@
 import { MEASUREMENTS,type Measurement } from './entities';
 export type VisualType='tile'|'arc'|'needle';export interface Scale{type:VisualType;min:number;max:number;}export type Visuals=Record<Measurement,Scale>;
-const DEFAULTS:Visuals={water_temperature:{type:'tile',min:0,max:40},air_temperature:{type:'tile',min:-10,max:50},ph:{type:'arc',min:6,max:8.4},orp:{type:'arc',min:400,max:1000},pressure:{type:'needle',min:0.15,max:1.8}};
+/** Échelles d'affichage du firmware (Value.h : défauts du registre) ; pression : bar, plage de service du capteur. */
+export const FIRMWARE_SCALES:Record<Measurement,{min:number;max:number}>={water_temperature:{min:0,max:40},air_temperature:{min:-10,max:45},ph:{min:6.4,max:8.4},orp:{min:350,max:900},pressure:{min:0,max:2.5}};
+/** Zones de couleur du firmware (runtimeui.json) : critique bas < avertissement bas < bon < avertissement haut < critique haut. */
+export const FIRMWARE_BANDS:Partial<Record<Measurement,{criticalLowEnd:number;warningLowEnd:number;warningHighStart:number;criticalHighStart:number}>>={ph:{criticalLowEnd:6.8,warningLowEnd:7,warningHighStart:7.6,criticalHighStart:7.8},orp:{criticalLowEnd:500,warningLowEnd:620,warningHighStart:760,criticalHighStart:820}};
+const DEFAULTS:Visuals={water_temperature:{type:'tile',...FIRMWARE_SCALES.water_temperature},air_temperature:{type:'tile',...FIRMWARE_SCALES.air_temperature},ph:{type:'arc',...FIRMWARE_SCALES.ph},orp:{type:'arc',...FIRMWARE_SCALES.orp},pressure:{type:'needle',...FIRMWARE_SCALES.pressure}};
+/** Rôle de mesure d'une entité Flow.io d'après son suffixe firmware (unique_id ou entity_id). */
+export function measurementOf(id:string):Measurement|undefined{const m=/(?:^|[._])(io_wat_tmp|io_air_tmp|io_ph|io_orp|io_psi)(?:_\d+)?$/.exec(id);return m?({io_wat_tmp:'water_temperature',io_air_tmp:'air_temperature',io_ph:'ph',io_orp:'orp',io_psi:'pressure'} as const)[m[1] as 'io_ph']:undefined;}
+/** Échelle d'une mesure : attributs min/max de l'entité s'ils existent, sinon l'échelle du firmware pour les 5 mesures connues. */
+export function scaleFor(id:string,attributes?:Record<string,unknown>):{min:number;max:number}|undefined{const role=measurementOf(id);return attributeScale(attributes)??(role?FIRMWARE_SCALES[role]:undefined);}
 const LEGACY_MAX:Partial<Record<Measurement,number[]>>={ph:[14],orp:[1000],pressure:[3,19]};
+const LEGACY_RANGES:Partial<Record<Measurement,Array<[number,number]>>>={ph:[[6,8.4]],orp:[[400,1000]],pressure:[[0.15,1.8]],air_temperature:[[-10,50]]};
 export function normalizeVisuals(input:unknown):Visuals{
 if(input!==undefined&&(!input||typeof input!=='object'||Array.isArray(input)))throw new Error('visuals doit être un objet');
 const raw=(input??{}) as Record<string,unknown>,result={} as Visuals;
@@ -11,7 +20,7 @@ const value=raw[role];if(value!==undefined&&(!value||typeof value!=='object'||Ar
 const v=(value??{}) as Record<string,unknown>,d=DEFAULTS[role],type=v.type??d.type,min=v.min??d.min,max=v.max??d.max;
 if(typeof type!=='string'||!['tile','arc','needle'].includes(type)||typeof min!=='number'||typeof max!=='number'||![min,max,max-min].every(Number.isFinite)||max<=min)throw new Error('Échelle finie attendue avec max supérieur à min');
 const scale:Scale={type:type as VisualType,min,max};
-if(scale.min===0&&LEGACY_MAX[role]?.includes(scale.max)){scale.min=d.min;scale.max=d.max;}
+if(scale.min===0&&LEGACY_MAX[role]?.includes(scale.max)||LEGACY_RANGES[role]?.some(([a,b])=>a===scale.min&&b===scale.max)){scale.min=d.min;scale.max=d.max;}
 result[role]=scale;
 }return result;
 }

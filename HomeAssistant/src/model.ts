@@ -1,3 +1,4 @@
+import { withDesign } from './design';
 import {
   configObject,
   normalizeController,
@@ -97,7 +98,7 @@ function selection<T extends string>(
   return [...new Set(value)] as T[];
 }
 
-export function normalizeConfig(input: unknown): PoolConfig {
+function normalizeConfigBase(input: unknown): PoolConfig {
   const raw = configObject(input);
   for (const key of ['features', 'show_tanks', 'treatment', 'measurements']) {
     if (key in raw) throw new Error(`Le champ ${key} est supprimé de la synthèse. Utiliser display ; recréer la configuration.`);
@@ -251,3 +252,4 @@ export function canCommand(c: PoolConfig, hass: Hass, role: Role): boolean {
   const s = hass.states[idFor(c, equipmentTargetRole(c, role, treatment))];
   return available(s) && ['on', 'off'].includes(s.state);
 }
+export const normalizeConfig = withDesign(normalizeConfigBase);

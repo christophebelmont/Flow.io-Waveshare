@@ -1,3 +1,5 @@
+import { designClass, designField } from './design';
+import { withDesign } from './design';
 import { instanceEntityIds } from './instance-registry';
 import { EditorInstances, controllerField } from './instance';
 import { LitElement, html, css, nothing, type PropertyValues } from 'lit';
@@ -18,7 +20,7 @@ export interface TileGridConfig {
   grid_options?: Record<string, unknown>;
 }
 
-export function normalizeTileGridConfig(input: unknown, type: string, defaultTitle: string): TileGridConfig {
+function normalizeTileGridConfigBase(input: unknown, type: string, defaultTitle: string): TileGridConfig {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Configuration objet attendue');
   const raw = input as Record<string, unknown>;
   const title = raw.title ?? defaultTitle;
@@ -166,7 +168,7 @@ export abstract class FlowioTileGridCard extends LitElement {
   render() {
     const config = this.config, hass = this.hass;
     if (!config || !hass) return html`<ha-card><div class=body>En attente de Home Assistant…</div></ha-card>`;
-    return html`<ha-card><div class=body>
+    return html`<ha-card class=${designClass(this.config)}><div class=body>
       ${config.title ? html`<h3 class=title>${config.title}</h3>` : nothing}
       ${this.error ? html`<p class=error role=alert>${this.error}</p>` : nothing}
       ${!config.entities.length ? html`<p class=message>Choisir les entités dans l’éditeur.</p>` : nothing}
@@ -242,11 +244,11 @@ export abstract class FlowioTileGridEditor extends LitElement {
     const schema = [
       { name: 'title', selector: { text: {} } },
       { name: 'columns', selector: { number: { min: 1, max: 6, step: 1, mode: 'box' } } },
-      controllerField(this.instanceList.list),
+      controllerField(this.instanceList.list), designField,
       { name: 'name_prefix', selector: { text: {} } }
     ];
     const entitySchema = [{ name: 'entities', selector: { select: { multiple: true, mode: 'list', options: this.options() } } }];
-    const labels: Record<string, string> = { title: 'Nom', columns: 'Colonnes', controller: 'Instance Flow.io', name_prefix: 'Texte à retirer devant les noms (vide = automatique)', entities: 'Entités' };
+    const labels: Record<string, string> = { title: 'Nom', columns: 'Colonnes', controller: 'Instance Flow.io', design: 'Design', name_prefix: 'Texte à retirer devant les noms (vide = automatique)', entities: 'Entités' };
     const prefix = this.config.name_prefix || commonEntityPrefix(this.config.entities, this.hass.states);
     const items = orderItems(this.config.entities, this.hass.states, prefix);
     const computeLabel = (field: { name: string }) => labels[field.name] ?? field.name;
@@ -255,3 +257,4 @@ export abstract class FlowioTileGridEditor extends LitElement {
 
   static styles = css`:host{display:block}p{color:var(--secondary-text-color);line-height:1.5}p[role=alert]{color:var(--error-color)}`;
 }
+export const normalizeTileGridConfig = withDesign(normalizeTileGridConfigBase);

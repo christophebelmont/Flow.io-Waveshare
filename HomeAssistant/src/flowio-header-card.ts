@@ -1,11 +1,13 @@
+import { designClass } from './design';
 import { EditorInstances, controllerField } from './instance';
 import { InstanceController } from './instance';
-import { LitElement, html, css, nothing } from 'lit';
+import { LitElement, html, svg, css, nothing } from 'lit';
 import './order-list';
 import { mergeOrder } from './order-list';
 import { entityId, MEASUREMENTS, type Measurement } from './entities';
 import { available, type Hass } from './model';
-import { attributeScale, gaugeGeometry, numericValue } from './gauge-model';
+import { scaleFor, gaugeGeometry, numericValue } from './gauge-model';
+import { qualityFor, ringBandPath, ringMarker } from './gauge-quality';
 import { iconFor, toneFor } from './visual';
 import {
   gaugeLabel,
@@ -44,7 +46,7 @@ class FlowioHeaderCard extends LitElement {
 
   private ring(role: Measurement) {
     const config = this.config!, state = this.hass!.states[entityId(config.instance, role)];
-    const scale = attributeScale(state?.attributes);
+    const scale = scaleFor(entityId(config.instance, role), state?.attributes);
     const value = numericValue(available(state) ? state.state : undefined);
     const unit = gaugeUnit(role, state?.attributes.unit_of_measurement);
     const label = gaugeLabel(role);
@@ -52,11 +54,14 @@ class FlowioHeaderCard extends LitElement {
     const geometry = scale ? gaugeGeometry(value, scale.min, scale.max, undefined, true) : undefined;
     const dash = geometry && geometry.ratio > 0 ? `${geometry.progress} ${geometry.circumference}` : `0 ${RING_CIRCUMFERENCE}`;
     const rotation = geometry ? geometry.start : -90;
-    return html`<button type=button class=gauge data-role=${role} data-tone=${toneFor(role)} ?disabled=${!state} @click=${() => this.more(role)}>
+    const quality = scale && value !== undefined && (role === 'ph' || role === 'orp') ? qualityFor(role, value, scale.min, scale.max) : undefined;
+    const marker = quality && scale ? ringMarker(value!, scale.min, scale.max) : undefined;
+    return html`<button type=button class=gauge data-role=${role} data-tone=${toneFor(role)} data-quality=${quality?.tone ?? nothing} ?disabled=${!state} @click=${() => this.more(role)}>
       <span class=dial>
         <svg viewBox="0 0 120 120" role=img aria-label=${`${label} : ${text}${unit ? ` ${unit}` : ''}`}>
           <circle class=track cx=60 cy=60 r=46 fill=none stroke-width=8></circle>
-          <circle class=progress cx=60 cy=60 r=46 fill=none stroke-width=8 stroke-linecap=round stroke-dasharray=${dash} transform=${`rotate(${rotation} 60 60)`}></circle>
+          ${quality && scale ? quality.bands.map(b => svg`<path class=${`band-${b.tone}`} d=${ringBandPath(b.from, b.to, scale.min, scale.max)} fill=none stroke-width=8></path>`) : html`<circle class=progress cx=60 cy=60 r=46 fill=none stroke-width=8 stroke-linecap=round stroke-dasharray=${dash} transform=${`rotate(${rotation} 60 60)`}></circle>`}
+          ${marker ? svg`<circle class=marker cx=${marker.x} cy=${marker.y} r=6 stroke-width=2.5></circle>` : nothing}
         </svg>
         <span class=reading><strong>${text}</strong>${unit ? html`<small>${unit}</small>` : nothing}</span>
       </span>
@@ -69,7 +74,7 @@ class FlowioHeaderCard extends LitElement {
     if (!config || !hass) return html`<ha-card><div class=body>En attente de Home Assistant…</div></ha-card>`;
     const status = poolStatus(hass, config.instance);
     const description = statusDescription(hass, config.instance);
-    return html`<ha-card class=${config.design === 'flowio' ? 'flowio' : ''}>
+    return html`<ha-card class=${designClass(config)}>
       ${config.design === 'flowio' ? html`<svg class=wave viewBox="0 0 1200 90" preserveAspectRatio=none aria-hidden=true><path d="M0,55 C150,90 350,10 600,45 C850,80 1050,20 1200,50 L1200,90 L0,90 Z"></path><path d="M0,70 C200,40 400,95 600,65 C800,35 1000,85 1200,60 L1200,90 L0,90 Z"></path></svg>` : nothing}
       <div class=body>
         ${config.status ? html`<div class=status data-tone=${status.tone}>
@@ -104,6 +109,8 @@ class FlowioHeaderCard extends LitElement {
     .dial svg{display:block;width:100%;height:100%}
     .track{stroke:var(--divider-color);opacity:.6}
     .progress{stroke:var(--flowio-accent);transition:stroke-dasharray .24s ease}
+    .band-good{stroke:#22c55e}.band-medium{stroke:#fb923c}.band-bad{stroke:#ef4444}
+    .marker{fill:#fff;stroke:#0a3055}
     .reading{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}
     .reading strong{font-size:calc(1.2rem * var(--flowio-font-scale, 1.32));font-weight:600;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
     .reading small{font-size:calc(.66rem * var(--flowio-font-scale, 1.32));color:var(--secondary-text-color)}
