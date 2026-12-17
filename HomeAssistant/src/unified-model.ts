@@ -127,3 +127,21 @@ export function sectionIcon(section: UnifiedSection): string {
   if (section.icon) return section.icon;
   return section.type === 'separator' ? 'mdi:minus' : SECTIONS[section.type].icon;
 }
+
+/** Valeur stockée dans le YAML : les champs vides sont omis. */
+export function serializeUnifiedConfig(config: UnifiedConfig) {
+  return {
+    type: 'custom:flowio-card',
+    title: config.title,
+    ...(config.controller ? { controller: config.controller } : {}),
+    design: config.design,
+    columns: config.columns,
+    sections: config.sections.map(section => {
+      const { type, enabled, title, icon } = section;
+      const base = { type, ...(enabled ? {} : { enabled }), ...(title ? { title } : {}), ...(icon ? { icon } : {}) };
+      if (section.type === 'separator') return { ...base, style: section.style };
+      return Object.keys(section.config).length ? { ...base, config: section.config } : base;
+    })
+  };
+}
+

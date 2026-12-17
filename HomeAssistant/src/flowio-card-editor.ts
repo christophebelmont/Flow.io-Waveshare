@@ -3,7 +3,7 @@ import './flowio-card';
 import { designField, applyDesignStyles } from './design';
 import { EditorInstances, controllerField } from './instance';
 import {
-  GROUP_LABELS, SECTIONS, SECTION_TYPES, SEPARATOR_STYLES, normalizeUnifiedConfig, sectionIcon, childConfig,
+  GROUP_LABELS, SECTIONS, SECTION_TYPES, SEPARATOR_STYLES, normalizeUnifiedConfig, sectionIcon, childConfig, serializeUnifiedConfig,
   type CardSection, type SectionGroup, type SectionType, type UnifiedConfig, type UnifiedSection
 } from './unified-model';
 import type { Hass } from './model';
@@ -36,7 +36,7 @@ export class FlowioCardEditor extends LitElement {
 
   private commit(config: UnifiedConfig) {
     this.config = config;
-    this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: serialize(config) }, bubbles: true, composed: true }));
+    this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: serializeUnifiedConfig(config) }, bubbles: true, composed: true }));
   }
 
   private patchSection(index: number, patch: Partial<UnifiedSection>) {
@@ -163,7 +163,7 @@ export class FlowioCardEditor extends LitElement {
 
   private preview() {
     const card = document.createElement('flowio-card') as HTMLElement & { hass?: Hass; setConfig?: (c: unknown) => void };
-    try { card.setConfig?.(serialize(this.config!)); } catch { return nothing; }
+    try { card.setConfig?.(serializeUnifiedConfig(this.config!)); } catch { return nothing; }
     card.hass = this.hass;
     return card;
   }
@@ -189,23 +189,6 @@ export class FlowioCardEditor extends LitElement {
     .choice{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--divider-color);border-radius:999px;background:none;color:inherit;font:inherit;cursor:pointer}
     p[role=alert]{color:var(--error-color)}.hint{color:var(--secondary-text-color)}
   `;
-}
-
-/** Valeur stockée dans le YAML : les champs vides sont omis. */
-function serialize(config: UnifiedConfig) {
-  return {
-    type: 'custom:flowio-card',
-    title: config.title,
-    ...(config.controller ? { controller: config.controller } : {}),
-    design: config.design,
-    columns: config.columns,
-    sections: config.sections.map(section => {
-      const { type, enabled, title, icon } = section;
-      const base = { type, ...(enabled ? {} : { enabled }), ...(title ? { title } : {}), ...(icon ? { icon } : {}) };
-      if (section.type === 'separator') return { ...base, style: section.style };
-      return Object.keys(section.config).length ? { ...base, config: section.config } : base;
-    })
-  };
 }
 
 if (!customElements.get('flowio-card-editor')) customElements.define('flowio-card-editor', FlowioCardEditor);

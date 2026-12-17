@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { childConfig, normalizeUnifiedConfig, SECTIONS, type CardSection } from '../src/unified-model';
+import { childConfig, normalizeUnifiedConfig, serializeUnifiedConfig, SECTIONS, type CardSection } from '../src/unified-model';
 
 describe('carte unique : modèle', () => {
   it('fournit des sections par défaut et un design Flow.io', () => {
@@ -24,5 +24,9 @@ describe('carte unique : modèle', () => {
   it('impose instance et design à la carte réutilisée', () => {
     const config = normalizeUnifiedConfig({ controller: 'dev1', design: 'standard', sections: [{ type: 'header', config: { gauge_style: 'bar', design: 'flowio', controller: 'x' } }] });
     expect(childConfig(config, config.sections[0] as CardSection)).toEqual({ gauge_style: 'bar', design: 'standard', controller: 'dev1' });
+  });
+
+  it('la configuration sérialisée porte le type de carte', () => {
+    expect(serializeUnifiedConfig(normalizeUnifiedConfig({})).type).toBe('custom:flowio-card');
   });
 });

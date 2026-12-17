@@ -1,7 +1,7 @@
 import { LitElement, html, css, nothing } from 'lit';
 import './flowio-cards';
 import { applyDesignStyles } from './design';
-import { normalizeUnifiedConfig, childConfig, sectionIcon, type UnifiedConfig, type UnifiedSection, SECTIONS } from './unified-model';
+import { normalizeUnifiedConfig, serializeUnifiedConfig, childConfig, sectionIcon, type UnifiedConfig, type UnifiedSection, SECTIONS } from './unified-model';
 import type { Hass } from './model';
 
 type CardElement = HTMLElement & { hass?: Hass; setConfig?: (config: unknown) => void };
@@ -18,7 +18,7 @@ export class FlowioCard extends LitElement {
   private readonly mounted = new Map<number, { element: CardElement; key: string }>();
 
   static getConfigElement() { return document.createElement('flowio-card-editor'); }
-  static getStubConfig() { return normalizeUnifiedConfig({}); }
+  static getStubConfig() { return serializeUnifiedConfig(normalizeUnifiedConfig({})); }
   getCardSize() { return Math.max(1, this.config?.sections.filter(s => s.enabled).length ?? 1) * 3; }
   getGridOptions() { return { columns: 12, min_columns: 6 }; }
 
