@@ -106,17 +106,21 @@ abstract class FlowioSerialDeviceCard extends LitElement {
     if (next !== value) void this.changeTarget(next);
   }
 
+  /** Entité absente de HA = mesure non diffusée par le firmware (page « Diffusion des données »), distincte d'une valeur indisponible. */
+  private shown(value: string, entityId: string): string {
+    return value === 'Indisponible' && !this.hass?.states[entityId] ? 'Non diffusée vers HA' : value;
+  }
   private readingTile(label: string, value: string, icon: string, entityId: string) {
     return html`<button type="button" class="reading-tile" ?disabled=${!this.hass?.states[entityId]}
       @click=${() => this.more(entityId)}>
       <ha-icon .icon=${icon} aria-hidden="true"></ha-icon>
-      <span class="tile-text"><span class="tile-label">${label}</span><strong>${value}</strong></span>
+      <span class="tile-text"><span class="tile-label">${label}</span><strong>${this.shown(value, entityId)}</strong></span>
     </button>`;
   }
   private infoRow(label: string, value: string, entityId: string) {
     return html`<button type="button" class="info-row" ?disabled=${!this.hass?.states[entityId]}
       @click=${() => this.more(entityId)}>
-      <span>${label}</span><strong>${value}</strong>
+      <span>${label}</span><strong>${this.shown(value, entityId)}</strong>
     </button>`;
   }
 
