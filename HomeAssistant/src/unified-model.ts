@@ -74,7 +74,7 @@ export interface UnifiedConfig {
   sections: UnifiedSection[];
 }
 
-export const DEFAULT_SECTIONS: readonly SectionType[] = ['header', 'modes', 'equipment', 'alarms'];
+export const DEFAULT_SECTIONS: readonly SectionType[] = ['link'];
 
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const text = (value: unknown, field: string): string | undefined => {

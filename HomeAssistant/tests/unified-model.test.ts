@@ -4,7 +4,7 @@ import { childConfig, normalizeUnifiedConfig, serializeUnifiedConfig, SECTIONS, 
 describe('carte unique : modèle', () => {
   it('fournit des sections par défaut et un design Flow.io', () => {
     const config = normalizeUnifiedConfig({});
-    expect(config.sections.map(s => s.type)).toEqual(['header', 'modes', 'equipment', 'alarms']);
+    expect(config.sections.map(s => s.type)).toEqual(['link']);
     expect(config.design).toBe('flowio');
     expect(config.columns).toBe(0);
   });
