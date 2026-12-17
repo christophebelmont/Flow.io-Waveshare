@@ -15,6 +15,18 @@ def run_mode(mode):
     return action
 
 
+def run_e2e(source, target, env):
+    subprocess.run([sys.executable, str(ROOT / "HomeAssistant" / "scripts" / "e2e_docker.py")], cwd=str(ROOT), check=True)
+
+
+env.AddCustomTarget(
+    name="e2e",
+    dependencies=None,
+    actions=run_e2e,
+    title="E2E Playwright (Docker)",
+    description="Run Home Assistant Playwright tests in the official Playwright Docker image (report: HomeAssistant/playwright.txt)",
+)
+
 for name, mode, title in (
     ("homeassistant", "build", "Build Home Assistant cards"),
     ("check", "check", "Check Home Assistant TypeScript"),
