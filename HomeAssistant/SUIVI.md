@@ -30,7 +30,6 @@ Fichier de reprise : à relire en entier au début de chaque session, à mettre 
 - Alarmes : interrupteur natif firmware `alm_enabled` (`AlarmModule.cpp`, repris de l'ancienne branche, autorisé par l'utilisateur) ; la carte le retrouve par le registre (suffixe `alm_enabled`).
 
 ## Points ouverts
-- Déplacer les workflows release/prerelease à la racine `.github/workflows/` (lot 6).
 - Documenter `alm_enabled` dans `docs/modules/HAModule.md` et le test `scripts/tests/test_ha_*.py` si besoin.
 - Tests Playwright/Windows/Linux et test réel HA : exécutés par l'utilisateur (commandes fournies par Claude).
 
@@ -43,7 +42,7 @@ Fichier de reprise : à relire en entier au début de chaque session, à mettre 
 | 3 | Suppression `maintenance-mqtt.ts`, alarmes via `switch.<instance>_alm_enabled` | fait |
 | 4 | Cartes Polytropic/AquaGem sur le même mécanisme (`powerEntity`/`setpointEntity` calculés au rendu) | fait |
 | 5 | Tests unitaires, build, `pio run -e homeassistant`, e2e Playwright | unitaires + bundle OK en local (Node 22) ; pio/e2e à lancer par l'utilisateur |
-| 6 | Doc/exemples sans propriétaire ni `fio` | doc fait ; workflows release à déplacer à la racine, test réel HA (2 instances) à faire |
+| 6 | Doc/exemples sans propriétaire ni `fio` | doc fait ; test réel HA (2 instances) à faire |
 
 ## Journal
 - 2026-12-16 : redémarrage depuis `dev`, lot 0 en place.
