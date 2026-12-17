@@ -83,6 +83,31 @@ les deux candidats, `resolved_binding_port`, `binding_selection`, `binding_reaso
 et `binding_restart_required`. Le driver et le canal affichés suivent le port
 résolu. La page Câblage affiche les candidats et le résultat du boot.
 
+## Port « MQTT externe » (entrées)
+
+Le port virtuel `400` (« MQTT externe ») est proposé comme port primaire ou
+secondaire des entrées analogiques `io/input/aNN` et digitales `io/input/iNN`.
+Il ne concerne pas les sorties. Les règles de bascule restent celles du boot :
+le secondaire n'est utilisé que si le primaire est absent. Un port MQTT est
+« présent » lorsque son topic est valide ; sinon il est traité comme absent.
+
+Réglages (visibles dans l'interface web uniquement si l'un des deux ports vaut
+400) :
+
+| Clé | Rôle |
+| --- | --- |
+| `mqtt_topic` | topic de retour complet, sans préfixe Flow.io (pas de `+` ni `#`) |
+| `mqtt_key` | clé JSON à lire ; vide = texte brut |
+| `mqtt_timeout_s` | expiration (défaut 180 s, 1 à 86400) ; passé ce délai la mesure devient indisponible |
+| `mqtt_on`, `mqtt_off` | valeurs reçues pour actif / inactif (entrées digitales, insensible à la casse) |
+
+Les messages retained sont acceptés, l'âge de la valeur étant compté depuis sa
+réception. Les entrées digitales en mode compteur ou débit sont refusées sur ce
+port. Un topic sous le préfixe Flow.io ou utilisé par deux entrées est rejeté au
+démarrage (journal `MQTT input … rejected`). Ne pas réutiliser le topic de retour
+d'une sortie « MQTT externe » : l'abonnement serait remplacé. La valeur suit les
+chemins habituels (calibration C0/C1, arrondi, MQTT, HA, Web, valeurs dérivées).
+
 ## Vérification
 
 ```sh

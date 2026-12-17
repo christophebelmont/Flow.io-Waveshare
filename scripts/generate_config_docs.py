@@ -490,6 +490,7 @@ def _apply_profile_specific_io_enum_sets(meta: dict, profile: str, tft_enabled: 
                 140: "INA226CurrentMa - INA226 canal 2 [140]",
                 141: "INA226PowerMw - INA226 canal 3 [141]",
                 142: "INA226LoadV - INA226 canal 4 [142]",
+                400: "MQTTExterne - MQTT externe [400]",
             }
             analog_filtered = [
                 sanitize_enum_entry(entry, analog_labels_waveshare[value])
@@ -531,6 +532,7 @@ def _apply_profile_specific_io_enum_sets(meta: dict, profile: str, tft_enabled: 
             243: "GPIO45 - ESP32-S3 input [243]",
             244: "GPIO47 - ESP32-S3 input [244]",
             245: "GPIO48 - ESP32-S3 input [245]",
+            400: "MQTTExterne - MQTT externe [400]",
         }
         if tft_enabled:
             for reserved_port in (240, 241, 242, 243, 244, 245):

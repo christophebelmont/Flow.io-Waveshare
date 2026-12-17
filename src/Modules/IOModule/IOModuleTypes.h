@@ -10,6 +10,7 @@
 #include "Core/ConfigDefaults.h"
 #include "Core/Values/Value.h"
 #include "Core/Values/PulseFlowUnits.h"
+#include "Modules/IOModule/IOMqttInput.h"
 
 typedef uint16_t BindingPointId;
 typedef BindingPointId PhysicalPortId;
@@ -67,6 +68,11 @@ enum IOAnalogSource : uint8_t {
     IO_SRC_COUNT = 8
 };
 
+// Virtual source fed by an external MQTT topic. It has no bus, driver or
+// address, so it lives after the physical sources and never indexes I2C tables.
+constexpr uint8_t IO_SRC_MQTT_EXTERNAL = IO_SRC_COUNT;
+constexpr uint8_t IO_SRC_SLOT_COUNT = IO_SRC_COUNT + 1U;
+
 constexpr uint8_t IO_ANALOG_SOURCE_INVALID = 0xFFu;
 
 enum IOBindingPortKind : uint8_t {
@@ -84,7 +90,8 @@ enum IOBindingPortKind : uint8_t {
     IO_PORT_KIND_BME680 = 11,
     IO_PORT_KIND_TCA9554_OUTPUT = 12,
     IO_PORT_KIND_MCP23017_OUTPUT = 13,
-    IO_PORT_KIND_MCP23017_INPUT = 14
+    IO_PORT_KIND_MCP23017_INPUT = 14,
+    IO_PORT_KIND_MQTT_EXTERNAL = 15
 };
 
 enum IOExpanderKind : uint8_t {
@@ -175,6 +182,7 @@ struct IOAnalogSlotConfig {
     float secondaryC1 = 0.0f;
     int32_t precision = 1;
     char unit[8] = {0};
+    IOMqttInputConfig mqtt{};
 };
 
 struct IODigitalOutputDefinition {
@@ -211,6 +219,7 @@ struct IODigitalInputSlotConfig {
     float c0 = 1.0f;
     uint16_t counterReset = 0;
     int32_t precision = 0;
+    IOMqttInputConfig mqtt{};
 };
 
 struct IODigitalInputDefinition {

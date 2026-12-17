@@ -499,6 +499,7 @@
     "cfgmods_meta.iomodule.enum_sets.flowio_binding_port_analog.2.label": "PortADSInternal1 - ADS1115 Interne - Canal 1 [101]",
     "cfgmods_meta.iomodule.enum_sets.flowio_binding_port_analog.20.label": "PortINA226PowerMw - INA226 - Canal 3 [141]",
     "cfgmods_meta.iomodule.enum_sets.flowio_binding_port_analog.21.label": "PortINA226LoadV - INA226 - Canal 4 [142]",
+    "cfgmods_meta.iomodule.enum_sets.flowio_binding_port_analog.22.label": "PortMqttExternal - MQTT externe [400]",
     "cfgmods_meta.iomodule.enum_sets.flowio_binding_port_analog.3.label": "PortADSInternal2 - ADS1115 Interne - Canal 2 [102]",
     "cfgmods_meta.iomodule.enum_sets.flowio_binding_port_analog.4.label": "PortADSInternal3 - ADS1115 Interne - Canal 3 [103]",
     "cfgmods_meta.iomodule.enum_sets.flowio_binding_port_analog.5.label": "PortADSExternal0 - ADS1115 Externe - Paire Diff 0 [110]",
@@ -1366,6 +1367,16 @@
     "cfgmods.io.input.i15.mode.help": "0 : État ; 1 : compteur cumulatif ; 2 : débit instantané, sans cumul. Changement appliqué au redémarrage.",
     "cfgdocs.io.input.i15.i15_c0.help": "C0 : mode 1 = coefficient multiplicateur (ex. litres par impulsion pour un cumul en L) ; mode 2 = facteur K en impulsions par litre (imp/L, > 0). Débit (l/min) = imp/min / C0. Ne pas réutiliser le même C0 entre les modes.",
     "cfgmods_meta.iomodule.enum_sets.flowio_input_flow_unit.2.label": "l/h",
-    "cfgmods_meta.iomodule.enum_sets.flowio_input_flow_unit.3.label": "m3/h"
+    "cfgmods_meta.iomodule.enum_sets.flowio_input_flow_unit.3.label": "m3/h",
+    "cfgdocs.io.input.mqtt_topic.label": "Topic de retour MQTT",
+    "cfgdocs.io.input.mqtt_topic.help": "Topic MQTT (complet, sans préfixe Flow.io) publié par l'équipement externe. Utilisé lorsque le port primaire ou secondaire est « MQTT externe ». Les messages retained sont acceptés.",
+    "cfgdocs.io.input.mqtt_key.label": "Clé JSON du retour",
+    "cfgdocs.io.input.mqtt_key.help": "Vide : le message est lu en texte brut. Sinon, nom de la clé JSON à lire (ex. temperature).",
+    "cfgdocs.io.input.mqtt_timeout_s.label": "Expiration du retour (s)",
+    "cfgdocs.io.input.mqtt_timeout_s.help": "Au-delà de ce délai sans nouveau message, la mesure devient indisponible. Défaut 180 s.",
+    "cfgdocs.io.input.mqtt_on.label": "Valeur de retour ON",
+    "cfgdocs.io.input.mqtt_on.help": "Texte (ou valeur JSON) reçu qui signifie « actif ». Insensible à la casse.",
+    "cfgdocs.io.input.mqtt_off.label": "Valeur de retour OFF",
+    "cfgdocs.io.input.mqtt_off.help": "Texte (ou valeur JSON) reçu qui signifie « inactif ». Insensible à la casse."
   }
 }

@@ -17742,9 +17742,13 @@
         const refreshVisibility = () => {
           conditionalEntries.forEach(entry => {
             const condition = entry.doc.visible_when;
-            const source = visibilityEntries.find(item => item.key === condition.field);
-            const value = source ? readConfigFieldValue(source.inputEl) : data[condition.field];
-            const hidden = !configConditionMatches(condition, value);
+            // `fields` shows the row when any listed field matches (e.g. primary or secondary port).
+            const names = Array.isArray(condition.fields) ? condition.fields : [condition.field];
+            const hidden = !names.some(name => {
+              const source = visibilityEntries.find(item => item.key === name);
+              const value = source ? readConfigFieldValue(source.inputEl) : data[name];
+              return configConditionMatches(condition, value);
+            });
             entry.row.hidden = hidden;
             if (entry.inputEl) {
               entry.inputEl.dataset.runtimeHidden = hidden ? '1' : '0';

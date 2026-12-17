@@ -14,6 +14,10 @@ IOPortPresence IOModule::portPresence_(PhysicalPortId port, uint8_t kind) const
     uint8_t source, channel, backend, pin;
     IOExpanderId expander;
     bool pcf, tca, mcp;
+    // Virtual port: usable for inputs only. The slot's own topic validity is
+    // checked by resolveBootBindings_, which knows the configuration.
+    if (spec->kind == IO_PORT_KIND_MQTT_EXTERNAL)
+        return kind == IO_KIND_DIGITAL_OUT ? IOPortPresence::Invalid : IOPortPresence::Present;
     if (kind == IO_KIND_ANALOG_IN) {
         if (!resolveAnalogBinding_(port, source, channel, backend)) return IOPortPresence::Invalid;
         if (!analogSourceDriverEnabled_(source)) return IOPortPresence::Disabled;
@@ -38,8 +42,12 @@ void IOModule::resolveBootBindings_()
         if (!slot.used) continue;
         if (analogCfg_[i].sourceValue != VALUE_INVALID) continue;
         const auto& config = analogCfg_[i].binding;
-        slot.binding = resolveIOBinding(config, portPresence_(config.primaryPort, IO_KIND_ANALOG_IN),
-                                        portPresence_(config.secondaryPort, IO_KIND_ANALOG_IN));
+        const auto presence = [&](PhysicalPortId port) {
+            const auto result = portPresence_(port, IO_KIND_ANALOG_IN);
+            return (result == IOPortPresence::Present && isMqttPort_(port) && !ioMqttInputUsable(analogCfg_[i].mqtt))
+                ? IOPortPresence::Absent : result;
+        };
+        slot.binding = resolveIOBinding(config, presence(config.primaryPort), presence(config.secondaryPort));
         LOGI("Binding a%02u primary=%u secondary=%u selected=%u reason=%s", i,
              config.primaryPort, config.secondaryPort, slot.binding.port, ioBindingReasonName(slot.binding.reason));
     }
@@ -49,15 +57,21 @@ void IOModule::resolveBootBindings_()
         const bool output = slot.kind == DIGITAL_SLOT_OUTPUT;
         const auto& config = output ? digitalCfg_[slot.logicalIdx].binding : digitalInCfg_[slot.logicalIdx].binding;
         const uint8_t kind = output ? IO_KIND_DIGITAL_OUT : IO_KIND_DIGITAL_IN;
-        slot.binding = resolveIOBinding(config, portPresence_(config.primaryPort, kind),
-                                        portPresence_(config.secondaryPort, kind));
+        const auto presence = [&](PhysicalPortId port) {
+            const auto result = portPresence_(port, kind);
+            return (!output && result == IOPortPresence::Present && isMqttPort_(port) &&
+                    !ioMqttInputUsable(digitalInCfg_[slot.logicalIdx].mqtt))
+                ? IOPortPresence::Absent : result;
+        };
+        slot.binding = resolveIOBinding(config, presence(config.primaryPort), presence(config.secondaryPort));
         // Unsupported input capabilities are configuration errors, not board variants.
         if (!output) {
             const auto& input = digitalInCfg_[slot.logicalIdx];
             for (PhysicalPortId port : {config.primaryPort, config.secondaryPort}) {
                 const auto* spec = bindingPortSpec_(port);
-                if (spec && spec->kind == IO_PORT_KIND_MCP23017_INPUT &&
-                    (input.mode == IO_DIGITAL_INPUT_COUNTER || input.pullMode == IO_PULL_DOWN)) {
+                if (spec && ((spec->kind == IO_PORT_KIND_MCP23017_INPUT &&
+                              (input.mode == IO_DIGITAL_INPUT_COUNTER || input.pullMode == IO_PULL_DOWN)) ||
+                             (spec->kind == IO_PORT_KIND_MQTT_EXTERNAL && input.mode != IO_DIGITAL_INPUT_STATE))) {
                     slot.binding.port = IO_PORT_INVALID;
                     slot.binding.selection = IOBindingSelection::None;
                     slot.binding.reason = IOBindingReason::InvalidConfiguration;
@@ -76,7 +90,8 @@ void IOModule::validateResolvedResources_()
     for (uint8_t i = 0; i < MAX_DIGITAL_SLOTS; ++i) {
         if (!digitalSlots_[i].used) continue;
         const auto* a = bindingPortSpec_(digitalSlots_[i].binding.port);
-        if (!a) continue;
+        // Virtual MQTT inputs share no physical resource; each has its own topic.
+        if (!a || a->kind == IO_PORT_KIND_MQTT_EXTERNAL) continue;
         for (uint8_t j = 0; j < i; ++j) {
             if (!digitalSlots_[j].used) continue;
             const auto* b = bindingPortSpec_(digitalSlots_[j].binding.port);
@@ -121,9 +136,19 @@ bool IOModule::validateBindingConfig_(const ConfigCandidate& candidate) const
         }
         return true;
     };
+    // An empty topic is allowed (input not wired yet); a non-empty one must be a plain topic.
+    const auto validMqtt = [&](const auto& vars, const IOMqttInputConfig& current) {
+        IOMqttInputConfig proposed;
+        if (!candidate.read(vars.mqttTopicVar, current.topic, proposed.topic) ||
+            !candidate.read(vars.mqttKeyVar, current.key, proposed.key) ||
+            !candidate.read(vars.mqttTimeoutVar, current.timeoutS, proposed.timeoutS)) return false;
+        if (proposed.topic[0] && !ioMqttTopicValid(proposed.topic)) return false;
+        return proposed.timeoutS >= 1 && proposed.timeoutS <= IOMqttInputConfig::MaxTimeoutS;
+    };
     for (uint8_t i = 0; i < ANALOG_CFG_SLOTS; ++i) {
         const auto& vars = configDescriptors_->analog[i];
         const auto& config = analogCfg_[i];
+        if (!validMqtt(vars, config.mqtt)) return false;
         ValueId source;
         if (!candidate.read(vars.sourceValueVar, config.sourceValue, source) ||
             (source != VALUE_INVALID && !InternalAnalogSources::contains(source))) return false;
@@ -138,6 +163,13 @@ bool IOModule::validateBindingConfig_(const ConfigCandidate& candidate) const
     for (uint8_t i = 0; i < DIGITAL_INPUT_CFG_SLOTS; ++i) {
         const auto& vars = configDescriptors_->digitalInputs[i];
         const auto& config = digitalInCfg_[i];
+        if (!validMqtt(vars, config.mqtt)) return false;
+        {
+            IOMqttInputConfig levels;
+            if (!candidate.read(vars.mqttOnVar, config.mqtt.on, levels.on) ||
+                !candidate.read(vars.mqttOffVar, config.mqtt.off, levels.off) ||
+                !levels.on[0] || !levels.off[0] || !strcasecmp(levels.on, levels.off)) return false;
+        }
         if (!candidate.contains(vars.bindingVar) && !candidate.contains(vars.secondaryBindingVar) &&
             !candidate.contains(vars.modeVar) && !candidate.contains(vars.pullModeVar)) continue;
         if (!validate(vars, config.binding, IO_KIND_DIGITAL_IN)) return false;
@@ -149,6 +181,7 @@ bool IOModule::validateBindingConfig_(const ConfigCandidate& candidate) const
         for (PhysicalPortId port : {primary, secondary}) {
             const auto* spec = bindingPortSpec_(port);
             if (spec && spec->kind == IO_PORT_KIND_MCP23017_INPUT && (mode == IO_DIGITAL_INPUT_COUNTER || pull == IO_PULL_DOWN)) return false;
+            if (spec && spec->kind == IO_PORT_KIND_MQTT_EXTERNAL && mode != IO_DIGITAL_INPUT_STATE) return false;
         }
     }
     for (uint8_t i = 0; i < DIGITAL_CFG_SLOTS; ++i) {

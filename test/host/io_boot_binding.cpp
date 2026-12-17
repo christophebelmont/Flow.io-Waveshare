@@ -47,17 +47,18 @@ struct IOModule {
     IOConfigDescriptorStorage* configDescriptors_ = &descriptors;
     IOPortPresence analogPresence_[IO_SRC_COUNT]{};
     IOPortPresence expanderPresence_[IO_MAX_EXPANDERS]{};
-    bool enabled[IO_SRC_COUNT] = {true,true,true,true,true,true,true,true};
+    bool enabled[IO_SRC_SLOT_COUNT] = {true,true,true,true,true,true,true,true,true};
     bool expanderEnabled = true;
     bool bindingsResolved_ = false, bindingMigrationPending_ = false;
     uint32_t legacyBindingSlots_ = 0;
-    IOBindingPortSpec ports[6] = {
+    IOBindingPortSpec ports[7] = {
         {100,IO_PORT_KIND_ADS_INTERNAL_SINGLE,0,0,"internal"},
         {110,IO_PORT_KIND_ADS_EXTERNAL_DIFF,0,0,"external"},
         {201,IO_PORT_KIND_GPIO_INPUT,5,0,"in"},
         {301,IO_PORT_KIND_GPIO_OUTPUT,5,0,"out"},
         {220,IO_PORT_KIND_MCP23017_INPUT,0,0,"mcp"},
-        {302,IO_PORT_KIND_GPIO_OUTPUT,6,0,"out2"}
+        {302,IO_PORT_KIND_GPIO_OUTPUT,6,0,"out2"},
+        {400,IO_PORT_KIND_MQTT_EXTERNAL,0,IO_EXPANDER_INVALID,"mqtt"}
     };
     const IOBindingPortSpec* bindingPortSpec_(PhysicalPortId port) const {
         for (const auto& spec : ports) if (port == spec.portId) return &spec;
@@ -69,6 +70,7 @@ struct IOModule {
     bool resolveDigitalInputBinding_(PhysicalPortId, uint8_t&, uint8_t&, uint8_t&, IOExpanderId&) const;
     bool resolveDigitalOutputBinding_(PhysicalPortId, uint8_t&, uint8_t&, uint8_t&, IOExpanderId&, bool&, bool&, bool&) const;
     IOPortPresence portPresence_(PhysicalPortId, uint8_t) const;
+    bool isMqttPort_(PhysicalPortId port) const { const auto* s = bindingPortSpec_(port); return s && s->kind == IO_PORT_KIND_MQTT_EXTERNAL; }
     IoStatus outputBootPolicy_(uint8_t, IoOutputBootPolicy*);
     void resolveBootBindings_();
     void validateResolvedResources_();
@@ -226,6 +228,79 @@ int main()
     empty.keys.insert("io_a00bp");
     fresh.prepareBindingMigration_(empty);
     assert(!fresh.bindingMigrationPending_ && fresh.analogCfg_[0].binding.secondaryPort == 100);
+
+    // MQTT external: virtual input port, usable only with a valid topic, as secondary only when the primary is absent.
+    IOModule mqtt;
+    mqtt.analogSlots_[0].used = true;
+    mqtt.analogCfg_[0].binding = {110,400};
+    mqtt.analogPresence_[IO_SRC_ADS_EXTERNAL_DIFF] = P::Absent;
+    mqtt.analogCfg_[0].mqtt.timeoutS = 180;
+    mqtt.resolveBootBindings_();
+    assert(mqtt.analogSlots_[0].binding.port == 110 || mqtt.analogSlots_[0].binding.reason == R::NoEligiblePort);
+    IOModule mqttOk;
+    mqttOk.analogSlots_[0].used = true;
+    mqttOk.analogCfg_[0].binding = {110,400};
+    mqttOk.analogPresence_[IO_SRC_ADS_EXTERNAL_DIFF] = P::Absent;
+    strcpy(mqttOk.analogCfg_[0].mqtt.topic, "garden/temp");
+    mqttOk.resolveBootBindings_();
+    assert(mqttOk.analogSlots_[0].binding.port == 400 && mqttOk.analogSlots_[0].binding.selection == S::Secondary);
+    mqttOk.analogPresence_[IO_SRC_ADS_EXTERNAL_DIFF] = P::Present;
+    IOModule mqttPrimary;
+    mqttPrimary.analogSlots_[0].used = true;
+    mqttPrimary.analogCfg_[0].binding = {400,110};
+    mqttPrimary.analogPresence_[IO_SRC_ADS_EXTERNAL_DIFF] = P::Present;
+    strcpy(mqttPrimary.analogCfg_[0].mqtt.topic, "garden/temp");
+    mqttPrimary.resolveBootBindings_();
+    assert(mqttPrimary.analogSlots_[0].binding.port == 400); // Primary wins when valid.
+    // Two inputs on the virtual port do not conflict; counters are refused on it.
+    IOModule twoMqtt;
+    twoMqtt.digitalSlots_[0] = {true, IOModule::DIGITAL_SLOT_INPUT, 0, {}};
+    twoMqtt.digitalSlots_[1] = {true, IOModule::DIGITAL_SLOT_INPUT, 1, {}};
+    for (unsigned i = 0; i < 2; ++i) {
+        twoMqtt.digitalInCfg_[i].binding = {400,0};
+        strcpy(twoMqtt.digitalInCfg_[i].mqtt.topic, i ? "a/b" : "a/c");
+    }
+    twoMqtt.resolveBootBindings_();
+    twoMqtt.validateResolvedResources_();
+    assert(twoMqtt.digitalSlots_[0].binding.port == 400 && twoMqtt.digitalSlots_[1].binding.port == 400);
+    IOModule mqttCounter;
+    mqttCounter.digitalSlots_[0] = {true, IOModule::DIGITAL_SLOT_INPUT, 0, {}};
+    mqttCounter.digitalInCfg_[0].binding = {400,0};
+    mqttCounter.digitalInCfg_[0].mode = IO_DIGITAL_INPUT_COUNTER;
+    strcpy(mqttCounter.digitalInCfg_[0].mqtt.topic, "a/c");
+    mqttCounter.resolveBootBindings_();
+    assert(mqttCounter.digitalSlots_[0].binding.reason == R::InvalidConfiguration);
+    // Output ports cannot select the virtual port.
+    IOModule outputs;
+    uint16_t mqttPort = 400;
+    assert(!outputs.validateBindingConfig_(ConfigCandidate(&outputs.digitalCfg_[0].binding.primaryPort,&mqttPort)));
+    uint16_t analogMqtt = 400;
+    assert(outputs.validateBindingConfig_(ConfigCandidate(&outputs.analogCfg_[0].binding.primaryPort,&analogMqtt)));
+    // Topic and timeout validation.
+    StaticJsonDocument<256> mqttPatch;
+    deserializeJson(mqttPatch, R"({"io/input/a00":{"mqtt_topic":"home/t","mqtt_timeout_s":180}})");
+    assert(outputs.validateBindingConfig_(ConfigCandidate(mqttPatch.as<JsonObjectConst>())));
+    mqttPatch["io/input/a00"]["mqtt_topic"] = "home/+/t";
+    assert(!outputs.validateBindingConfig_(ConfigCandidate(mqttPatch.as<JsonObjectConst>())));
+    mqttPatch["io/input/a00"]["mqtt_topic"] = "home/t";
+    mqttPatch["io/input/a00"]["mqtt_timeout_s"] = 0;
+    assert(!outputs.validateBindingConfig_(ConfigCandidate(mqttPatch.as<JsonObjectConst>())));
+    // Payload parsing and expiry.
+    float number = 0; bool state = false;
+    assert(ioMqttParseNumber(" 21.5\n", "", number) && number == 21.5f);
+    assert(!ioMqttParseNumber("abc", "", number) && !ioMqttParseNumber("nan", "", number));
+    assert(ioMqttParseNumber(R"({"t":"7.2","x":1})", "t", number) && number == 7.2f);
+    assert(ioMqttParseNumber(R"({"t":-3})", "t", number) && number == -3.0f);
+    assert(!ioMqttParseNumber(R"({"x":1})", "t", number));
+    IOMqttInputConfig levels;
+    assert(ioMqttParseState("on", levels, state) && state);
+    assert(ioMqttParseState("OFF", levels, state) && !state);
+    assert(!ioMqttParseState("maybe", levels, state));
+    strcpy(levels.key, "s"); strcpy(levels.on, "true"); strcpy(levels.off, "false");
+    assert(ioMqttParseState(R"({"s":true})", levels, state) && state);
+    assert(ioMqttParseState(R"({"s":false})", levels, state) && !state);
+    assert(ioMqttFresh(1000, 900, 1) && !ioMqttFresh(2001, 900, 1) && ioMqttFresh(5, 0xFFFFFFF0u, 1));
+    assert(ioMqttTopicUnderPrefix("flowio/io", "flowio/") && !ioMqttTopicUnderPrefix("other/io", "flowio/"));
 
     // Bus errors cannot masquerade as absent hardware, including alternate addresses.
     I2cAddressSelection devices[] = {{0x48,0x49,true}};
