@@ -2,6 +2,7 @@ import { designClass, designField } from './design';
 import { EditorInstances, controllerField } from './instance';
 import { InstanceController } from './instance';
 import { LitElement, html, css, nothing } from 'lit';
+import { softwareVersion } from './instance-registry';
 import type { Hass } from './model';
 import {
   STATUS_ITEMS,
@@ -9,6 +10,8 @@ import {
   statusBindings,
   statusLabel,
   statusValue,
+  OPTIONAL_ITEMS,
+  DEVICE_VERSION_ITEM,
   type StatusConfig,
   type StatusItem
 } from './status-model';
@@ -22,7 +25,10 @@ const ICONS: Record<StatusItem, string> = {
   sys_hp_min_free: 'mdi:memory',
   sys_hp_frag: 'mdi:memory',
   voltage: 'mdi:flash-outline',
-  current: 'mdi:current-ac'
+  current: 'mdi:current-ac',
+  fw_version: 'mdi:chip',
+  nextion_firmware_version: 'mdi:monitor',
+  nextion_remote_esp32_firmware_version: 'mdi:monitor-share'
 };
 
 class FlowioStatusCard extends LitElement {
@@ -49,7 +55,16 @@ class FlowioStatusCard extends LitElement {
     return html`<ha-card class=${designClass(this.config)}><div class=body>
       <h3 class=title>${config.title}</h3>
       <div class=list>${bindings.map(binding => {
+        if (binding.item === DEVICE_VERSION_ITEM) {
+          const version = softwareVersion(config.instance);
+          return html`<div class=row data-item=${binding.item}>
+            <span class=icon-plate><ha-icon .icon=${ICONS[binding.item]} aria-hidden=true></ha-icon></span>
+            <span class=label>${binding.label}</span>
+            <strong class=value>${version ?? 'Indisponible'}</strong>
+          </div>`;
+        }
         const state = hass.states[binding.id];
+        if (OPTIONAL_ITEMS.includes(binding.item) && (!state || ['unknown', 'unavailable', '', '-'].includes(state.state))) return nothing;
         return html`<button type=button class=row data-item=${binding.item} ?disabled=${!state} @click=${() => this.more(binding.id)}>
           <span class=icon-plate><ha-icon .icon=${ICONS[binding.item]} aria-hidden=true></ha-icon></span>
           <span class=label>${binding.label}</span>
@@ -67,6 +82,7 @@ class FlowioStatusCard extends LitElement {
     .list{display:flex;flex-direction:column}
     .row{display:flex;align-items:center;gap:12px;min-height:48px;padding:8px 0;border:0;border-bottom:1px solid var(--divider-color);background:none;font:inherit;color:inherit;text-align:left;cursor:pointer;overflow-wrap:anywhere}
     .row:last-child{border-bottom:0}
+    div.row{cursor:default}
     .row:disabled{cursor:default}
     .icon-plate{display:inline-flex;align-items:center;justify-content:center;flex:0 0 30px;width:30px;height:30px;border-radius:9px;color:var(--primary-color);background:color-mix(in srgb,var(--primary-color) 14%,var(--ha-card-background,var(--card-background-color)))}
     .icon-plate ha-icon{--mdc-icon-size:18px}

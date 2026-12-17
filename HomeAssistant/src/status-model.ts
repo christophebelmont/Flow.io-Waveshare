@@ -5,7 +5,7 @@ import { powerBindings, systemBindings } from './firmware-model';
 import { numericValue } from './gauge-model';
 import { available, type EntityState } from './model';
 
-export const STATUS_ITEMS = ['wifi_ip', 'wifi_mac', 'wifi_rssi', 'sys_upt_mn', 'sys_hp_free', 'sys_hp_min_free', 'sys_hp_frag', 'voltage', 'current'] as const;
+export const STATUS_ITEMS = ['wifi_ip', 'wifi_mac', 'wifi_rssi', 'sys_upt_mn', 'sys_hp_free', 'sys_hp_min_free', 'sys_hp_frag', 'voltage', 'current', 'fw_version', 'nextion_firmware_version', 'nextion_remote_esp32_firmware_version'] as const;
 export type StatusItem = typeof STATUS_ITEMS[number];
 
 export interface StatusConfig {
@@ -26,15 +26,23 @@ const LABELS: Record<StatusItem, string> = {
   sys_hp_min_free: 'Mémoire minimale libre',
   sys_hp_frag: 'Fragmentation mémoire',
   voltage: 'Tension',
-  current: 'Courant'
+  current: 'Courant',
+  fw_version: 'Version Flow.io',
+  nextion_firmware_version: 'Version Nextion',
+  nextion_remote_esp32_firmware_version: 'Version Remote Display'
 };
+
+/** Versions facultatives : ligne masquée si le périphérique n'est pas présent (entité absente ou indisponible). */
+export const OPTIONAL_ITEMS: readonly StatusItem[] = ['nextion_firmware_version', 'nextion_remote_esp32_firmware_version'];
+/** Version du logiciel Flow.io : publiée par l'appareil (sw_version du registre), sans entité. */
+export const DEVICE_VERSION_ITEM: StatusItem = 'fw_version';
 
 function normalizeStatusConfigBase(input: unknown): StatusConfig {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Configuration objet attendue');
   const raw = input as Record<string, unknown>;
   const title = raw.title ?? 'État système';
   if (typeof title !== 'string' || !title.trim()) throw new Error('Titre invalide');
-  const supplied = raw.items === undefined ? ['wifi_ip', 'sys_hp_free', 'sys_upt_mn'] : raw.items;
+  const supplied = raw.items === undefined ? ['wifi_ip', 'sys_hp_free', 'sys_upt_mn', 'fw_version', 'nextion_firmware_version', 'nextion_remote_esp32_firmware_version'] : raw.items;
   if (!Array.isArray(supplied) || supplied.some(value => typeof value !== 'string' || !(STATUS_ITEMS as readonly string[]).includes(value))) {
     throw new Error('Choisir les informations proposées');
   }

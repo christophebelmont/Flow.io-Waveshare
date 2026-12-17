@@ -41,10 +41,11 @@ HACS signale les nouvelles versions (numéro `année.mois.jour.N`, par exemple `
 | Flow.io Filtration | Plage de filtration (frise), pompe animée quand elle tourne |
 | Flow.io Traitement | Chlore/brome, électrolyse, oxygène actif |
 | Flow.io Équipements | Tuiles des équipements (bascule par l'icône) |
+| Flow.io Lien | Logo Flow.io et lien `http://<IP>` vers l'interface web (nouvel onglet) |
 | Flow.io Modes | Trois boutons : Auto, Manuel, Hiver |
 | Flow.io Sondes | Sondes en barres ou jauges |
 | Flow.io Alarmes / Gestion des alarmes | Synthèse, détail et acquittement |
-| Flow.io État système | IP, mémoire, durée de fonctionnement… |
+| Flow.io État système | IP, mémoire, durée de fonctionnement, versions Flow.io / Nextion / Remote Display |
 | Flow.io Forçage | Marche/arrêt temporaire d'un équipement |
 | Flow.io Graphique / Historiques / Historique des états | Courbes et frises sur l'historique HA |
 | Flow.io Équipements du bassin | Durées de fonctionnement et remises à zéro |

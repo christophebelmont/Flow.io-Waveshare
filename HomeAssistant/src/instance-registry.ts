@@ -25,6 +25,14 @@ export function setRegistryEntities(entities: readonly RegistryEntity[]): void {
   }
 }
 
+const versions = new Map<string, string>();
+export function setDeviceVersions(devices: readonly { id: string; sw_version?: string | null }[]): void {
+  versions.clear();
+  for (const device of devices) if (device.sw_version) versions.set(device.id, device.sw_version);
+}
+/** Version du logiciel Flow.io de l'instance (sw_version de l'appareil), undefined si inconnue. */
+export function softwareVersion(instance: string): string | undefined { return versions.get(instance); }
+
 export function isRegisteredInstance(instance: string): boolean {
   return byDevice.has(instance);
 }

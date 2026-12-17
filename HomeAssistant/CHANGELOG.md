@@ -2,6 +2,7 @@
 
 ## 2026.12.15 — portage dans le dépôt firmware
 
+- Nouvelle carte `flowio-link-card` (logo + lien `http://<IP>` dans un nouvel onglet). Carte État système : versions Flow.io, Nextion et Remote Display (ces deux dernières seulement si présentes).
 - Carte État du bassin : jauges en demi-cercle (défaut) ou en barres (`gauge_style`), barre colorée selon les seuils, couleurs personnalisables pour eau/air (`colors`), zones de pression du cadran Nextion (échelle 0–2,5 bar).
 - Carte Modes : trois boutons Auto / Manuel / Hiver via `select.<instance>_pl_operating_mode`. Éditeur Équipements limité aux sorties équipement.
 

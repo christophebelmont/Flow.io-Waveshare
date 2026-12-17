@@ -1,12 +1,12 @@
 import { applyDesignStyles } from './design';
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import { DEFINITIONS } from './entities';
-import { setRegistryEntities, uniqueIdHasSuffix, type RegistryEntity } from './instance-registry';
+import { setDeviceVersions, setRegistryEntities, uniqueIdHasSuffix, type RegistryEntity } from './instance-registry';
 
 /** Une instance Flow.io détectée dans le registre Home Assistant (`instance` = id de l'appareil). */
 export interface FlowioInstance { deviceId: string; name: string; instance: string }
 
-interface RegistryDevice { id: string; name?: string | null; name_by_user?: string | null }
+interface RegistryDevice { id: string; name?: string | null; name_by_user?: string | null; sw_version?: string | null }
 type CallWS = <T>(message: Record<string, unknown>) => Promise<T>;
 
 const MIN_SIGNATURES = 3;
@@ -43,6 +43,7 @@ export function loadInstances(callWS: CallWS): Promise<FlowioInstance[]> {
     callWS<RegistryEntity[]>({ type: 'config/entity_registry/list' })
   ]).then(([devices, entities]) => {
     setRegistryEntities(entities);
+    setDeviceVersions(devices);
     cache.list = detectInstances(devices, entities);
     cache.at = Date.now();
     cache.failedAt = undefined;

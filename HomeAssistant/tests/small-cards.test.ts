@@ -120,7 +120,7 @@ it('calcule les échelles et valeurs des sondes', () => {
 
 it('configure et formate la carte état système', () => {
   const config = normalizeStatusConfig({});
-  expect(config.items).toEqual(['wifi_ip', 'sys_hp_free', 'sys_upt_mn']);
+  expect(config.items).toEqual(['wifi_ip', 'sys_hp_free', 'sys_upt_mn', 'fw_version', 'nextion_firmware_version', 'nextion_remote_esp32_firmware_version']);
   expect(() => normalizeStatusConfig({ items: ['inconnu'] })).toThrow();
   expect(formatUptime(30)).toBe('30 min');
   expect(formatUptime(120)).toBe('2.0 h');

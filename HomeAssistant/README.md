@@ -44,6 +44,7 @@ Voir [installation et correspondance des entités](docs/POLYTROPIC-AQUAGEM.md).
 - `custom:flowio-filtration-card` : plage de filtration calculée (frise, début, fin, durée prévue).
 - `custom:flowio-treatment-card` : informations du traitement actif, adaptées au type configuré (chlore/brome, électrolyse, oxygène actif, désactivé).
 - `custom:flowio-equipment-card` : grille de tuiles pour les équipements sélectionnés (bascule par l’icône).
+- `custom:flowio-link-card` : logo Flow.io et lien `http://<IP>` vers l'interface web du contrôleur, ouvert dans un nouvel onglet.
 - `custom:flowio-modes-card` : trois boutons Auto / Manuel / Hiver (sélecteur natif `pl_operating_mode`).
 - `custom:flowio-probes-card` : grille de sondes (une ou plusieurs) en barres ou jauges, nom/couleur/échelle configurables.
 - `custom:flowio-alarms-card` : synthèse des alarmes surveillées et liste des alarmes actives.
@@ -175,6 +176,16 @@ design: flowio
 
 Trois boutons : **Auto**, **Manuel** ou **Hiver**, lus et pilotés via le sélecteur natif `select.<instance>_pl_operating_mode`. Le mode actif est mis en évidence. Les sécurités restent dans Flow.io.
 
+## Lien Flow.io
+
+```yaml
+type: custom:flowio-link-card
+controller: <instance Flow.io>
+design: flowio
+```
+
+Affiche le logo Flow.io suivi de `http://<adresse IP>` (capteur `wifi_ip` du firmware). Un clic ouvre l'interface web du contrôleur dans un nouvel onglet. Sans adresse IP valide, la carte indique « Adresse IP indisponible ».
+
 ## Sondes
 
 ![Carte Flow.io — Sondes (jauges des cuves)](docs/flowio-probes-card.png)
@@ -214,10 +225,12 @@ Synthèse des alarmes surveillées (`binary_sensor.<instance>_alm_*_active`) : n
 ```yaml
 type: custom:flowio-status-card
 title: État système
-items: [wifi_ip, sys_hp_free, sys_upt_mn]
+items: [wifi_ip, sys_hp_free, sys_upt_mn, fw_version, nextion_firmware_version, nextion_remote_esp32_firmware_version]
 ```
 
 Informations réseau et système du contrôleur : adresse IP/MAC, signal Wi-Fi, temps de fonctionnement, mémoire libre/minimale/fragmentée, tension et courant. Le temps de fonctionnement est converti en jours, heures ou minutes.
+
+**Versions** : `fw_version` (logiciel Flow.io, lu sur l'appareil dans Home Assistant), `nextion_firmware_version` (écran Nextion) et `nextion_remote_esp32_firmware_version` (Remote Display). Les deux versions de l'afficheur ne sont montrées que si le périphérique est présent (entité disponible).
 
 ## Forçage
 

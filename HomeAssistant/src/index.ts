@@ -3,6 +3,7 @@ import './flowio-filtration-card';
 import './flowio-treatment-card';
 import './flowio-equipment-card';
 import './flowio-modes-card';
+import './flowio-link-card';
 import './flowio-probes-card';
 import './flowio-alarms-card';
 import './flowio-status-card';
