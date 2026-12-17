@@ -17742,9 +17742,13 @@
         const refreshVisibility = () => {
           conditionalEntries.forEach(entry => {
             const condition = entry.doc.visible_when;
-            const source = visibilityEntries.find(item => item.key === condition.field);
-            const value = source ? readConfigFieldValue(source.inputEl) : data[condition.field];
-            const hidden = !configConditionMatches(condition, value);
+            // `fields` shows the row when any listed field matches (e.g. primary or secondary port).
+            const names = Array.isArray(condition.fields) ? condition.fields : [condition.field];
+            const hidden = !names.some(name => {
+              const source = visibilityEntries.find(item => item.key === name);
+              const value = source ? readConfigFieldValue(source.inputEl) : data[name];
+              return configConditionMatches(condition, value);
+            });
             entry.row.hidden = hidden;
             if (entry.inputEl) {
               entry.inputEl.dataset.runtimeHidden = hidden ? '1' : '0';
@@ -17783,6 +17787,8 @@
         const applyConditionalVisibility = () => {
           const modeValue = readModeValue();
           visibilityEntries.forEach((entry) => {
+            // Port-driven rows (MQTT externe) have their own declarative rule.
+            if (entry.doc && entry.doc.visible_when && Array.isArray(entry.doc.visible_when.fields)) return;
             const clean = normalizeDigitalInputConfigKey(moduleName, entry.key);
             const isCountControl = clean === 'counter_reset' ||
               clean === 'counter_value' || clean === 'counter_total' ||
@@ -17979,12 +17985,44 @@
         if (group.children.length > 1) container.append(group);
         return group;
       };
+      // MQTT settings follow the selected "MQTT externe" port (400), primary first.
+      const mqttWrap = document.createElement('div');
+      mqttWrap.className = 'mqtt-input-fields';
+      const mqttKeys = id.startsWith('i')
+        ? ['mqtt_topic','mqtt_key','mqtt_on','mqtt_off','mqtt_timeout_s']
+        : ['mqtt_topic','mqtt_key','mqtt_timeout_s'];
+      for (const key of mqttKeys) {
+        if (rows.has(key)) mqttWrap.append(rows.get(key));
+        rows.delete(key);
+      }
+      if (mqttWrap.children.length) container.append(mqttWrap);
+      const portRows = {
+        binding_port: rows.get('binding_port'),
+        secondary_binding_port: rows.get('secondary_binding_port')
+      };
+      const placeMqtt = () => {
+        if (!mqttWrap.children.length) return;
+        const selected = ['binding_port','secondary_binding_port'].find(key =>
+          Number(container.querySelector('[data-key="' + key + '"]')?.value) === 400);
+        mqttWrap.hidden = !selected;
+        if (selected && portRows[selected]) portRows[selected].after(mqttWrap);
+      };
+      const watchMqttPorts = () => {
+        for (const key of ['binding_port','secondary_binding_port']) {
+          const port = container.querySelector('[data-key="' + key + '"]');
+          if (!port) continue;
+          port.addEventListener('change', placeMqtt);
+          port.addEventListener('input', placeMqtt);
+        }
+        placeMqtt();
+      };
       const variables = tr('output.variables', 'Variables');
       if (id.startsWith('i')) {
         section(variables, [id + '_name']);
         section(tr('input.ports', 'Configuration des ports'),
           ['binding_port','secondary_binding_port',id + '_active_high',id + '_pull_mode']);
         section(tr('input.mode', 'Mode d’entrée'), ['mode','flow_unit', ...rows.keys()]);
+        watchMqttPorts();
         return;
       }
       section(variables, [id + '_name',id + '_prec',id + '_unit']);
@@ -18008,6 +18046,7 @@
       };
       calibration(tr('output.primary','Port primaire'), 'binding_port', id + '_');
       calibration(tr('output.secondary','Port secondaire'), 'secondary_binding_port', 'secondary_');
+      watchMqttPorts();
     }
 
     async function loadPoolSections(slot) {

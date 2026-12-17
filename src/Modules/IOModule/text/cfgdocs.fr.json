@@ -3542,6 +3542,2166 @@
         "field": "mode",
         "equals": 2
       }
+    },
+    "io/input/a00/mqtt_topic": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_topic.label",
+      "help_t": "cfgdocs.io.input.mqtt_topic.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a00/mqtt_key": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_key.label",
+      "help_t": "cfgdocs.io.input.mqtt_key.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a00/mqtt_timeout_s": {
+      "type": "Int32",
+      "label_t": "cfgdocs.io.input.mqtt_timeout_s.label",
+      "help_t": "cfgdocs.io.input.mqtt_timeout_s.help",
+      "unit": "s",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a01/mqtt_topic": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_topic.label",
+      "help_t": "cfgdocs.io.input.mqtt_topic.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a01/mqtt_key": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_key.label",
+      "help_t": "cfgdocs.io.input.mqtt_key.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a01/mqtt_timeout_s": {
+      "type": "Int32",
+      "label_t": "cfgdocs.io.input.mqtt_timeout_s.label",
+      "help_t": "cfgdocs.io.input.mqtt_timeout_s.help",
+      "unit": "s",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a02/mqtt_topic": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_topic.label",
+      "help_t": "cfgdocs.io.input.mqtt_topic.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a02/mqtt_key": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_key.label",
+      "help_t": "cfgdocs.io.input.mqtt_key.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a02/mqtt_timeout_s": {
+      "type": "Int32",
+      "label_t": "cfgdocs.io.input.mqtt_timeout_s.label",
+      "help_t": "cfgdocs.io.input.mqtt_timeout_s.help",
+      "unit": "s",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a03/mqtt_topic": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_topic.label",
+      "help_t": "cfgdocs.io.input.mqtt_topic.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a03/mqtt_key": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_key.label",
+      "help_t": "cfgdocs.io.input.mqtt_key.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a03/mqtt_timeout_s": {
+      "type": "Int32",
+      "label_t": "cfgdocs.io.input.mqtt_timeout_s.label",
+      "help_t": "cfgdocs.io.input.mqtt_timeout_s.help",
+      "unit": "s",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a04/mqtt_topic": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_topic.label",
+      "help_t": "cfgdocs.io.input.mqtt_topic.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a04/mqtt_key": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_key.label",
+      "help_t": "cfgdocs.io.input.mqtt_key.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a04/mqtt_timeout_s": {
+      "type": "Int32",
+      "label_t": "cfgdocs.io.input.mqtt_timeout_s.label",
+      "help_t": "cfgdocs.io.input.mqtt_timeout_s.help",
+      "unit": "s",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a05/mqtt_topic": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_topic.label",
+      "help_t": "cfgdocs.io.input.mqtt_topic.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a05/mqtt_key": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_key.label",
+      "help_t": "cfgdocs.io.input.mqtt_key.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a05/mqtt_timeout_s": {
+      "type": "Int32",
+      "label_t": "cfgdocs.io.input.mqtt_timeout_s.label",
+      "help_t": "cfgdocs.io.input.mqtt_timeout_s.help",
+      "unit": "s",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a06/mqtt_topic": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_topic.label",
+      "help_t": "cfgdocs.io.input.mqtt_topic.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a06/mqtt_key": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_key.label",
+      "help_t": "cfgdocs.io.input.mqtt_key.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a06/mqtt_timeout_s": {
+      "type": "Int32",
+      "label_t": "cfgdocs.io.input.mqtt_timeout_s.label",
+      "help_t": "cfgdocs.io.input.mqtt_timeout_s.help",
+      "unit": "s",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a07/mqtt_topic": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_topic.label",
+      "help_t": "cfgdocs.io.input.mqtt_topic.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a07/mqtt_key": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_key.label",
+      "help_t": "cfgdocs.io.input.mqtt_key.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a07/mqtt_timeout_s": {
+      "type": "Int32",
+      "label_t": "cfgdocs.io.input.mqtt_timeout_s.label",
+      "help_t": "cfgdocs.io.input.mqtt_timeout_s.help",
+      "unit": "s",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a08/mqtt_topic": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_topic.label",
+      "help_t": "cfgdocs.io.input.mqtt_topic.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a08/mqtt_key": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_key.label",
+      "help_t": "cfgdocs.io.input.mqtt_key.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a08/mqtt_timeout_s": {
+      "type": "Int32",
+      "label_t": "cfgdocs.io.input.mqtt_timeout_s.label",
+      "help_t": "cfgdocs.io.input.mqtt_timeout_s.help",
+      "unit": "s",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a09/mqtt_topic": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_topic.label",
+      "help_t": "cfgdocs.io.input.mqtt_topic.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a09/mqtt_key": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_key.label",
+      "help_t": "cfgdocs.io.input.mqtt_key.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a09/mqtt_timeout_s": {
+      "type": "Int32",
+      "label_t": "cfgdocs.io.input.mqtt_timeout_s.label",
+      "help_t": "cfgdocs.io.input.mqtt_timeout_s.help",
+      "unit": "s",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a10/mqtt_topic": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_topic.label",
+      "help_t": "cfgdocs.io.input.mqtt_topic.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a10/mqtt_key": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_key.label",
+      "help_t": "cfgdocs.io.input.mqtt_key.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a10/mqtt_timeout_s": {
+      "type": "Int32",
+      "label_t": "cfgdocs.io.input.mqtt_timeout_s.label",
+      "help_t": "cfgdocs.io.input.mqtt_timeout_s.help",
+      "unit": "s",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a11/mqtt_topic": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_topic.label",
+      "help_t": "cfgdocs.io.input.mqtt_topic.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a11/mqtt_key": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_key.label",
+      "help_t": "cfgdocs.io.input.mqtt_key.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a11/mqtt_timeout_s": {
+      "type": "Int32",
+      "label_t": "cfgdocs.io.input.mqtt_timeout_s.label",
+      "help_t": "cfgdocs.io.input.mqtt_timeout_s.help",
+      "unit": "s",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a12/mqtt_topic": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_topic.label",
+      "help_t": "cfgdocs.io.input.mqtt_topic.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a12/mqtt_key": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_key.label",
+      "help_t": "cfgdocs.io.input.mqtt_key.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a12/mqtt_timeout_s": {
+      "type": "Int32",
+      "label_t": "cfgdocs.io.input.mqtt_timeout_s.label",
+      "help_t": "cfgdocs.io.input.mqtt_timeout_s.help",
+      "unit": "s",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a13/mqtt_topic": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_topic.label",
+      "help_t": "cfgdocs.io.input.mqtt_topic.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a13/mqtt_key": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_key.label",
+      "help_t": "cfgdocs.io.input.mqtt_key.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a13/mqtt_timeout_s": {
+      "type": "Int32",
+      "label_t": "cfgdocs.io.input.mqtt_timeout_s.label",
+      "help_t": "cfgdocs.io.input.mqtt_timeout_s.help",
+      "unit": "s",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a14/mqtt_topic": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_topic.label",
+      "help_t": "cfgdocs.io.input.mqtt_topic.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a14/mqtt_key": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_key.label",
+      "help_t": "cfgdocs.io.input.mqtt_key.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a14/mqtt_timeout_s": {
+      "type": "Int32",
+      "label_t": "cfgdocs.io.input.mqtt_timeout_s.label",
+      "help_t": "cfgdocs.io.input.mqtt_timeout_s.help",
+      "unit": "s",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a15/mqtt_topic": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_topic.label",
+      "help_t": "cfgdocs.io.input.mqtt_topic.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a15/mqtt_key": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_key.label",
+      "help_t": "cfgdocs.io.input.mqtt_key.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a15/mqtt_timeout_s": {
+      "type": "Int32",
+      "label_t": "cfgdocs.io.input.mqtt_timeout_s.label",
+      "help_t": "cfgdocs.io.input.mqtt_timeout_s.help",
+      "unit": "s",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a16/mqtt_topic": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_topic.label",
+      "help_t": "cfgdocs.io.input.mqtt_topic.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a16/mqtt_key": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_key.label",
+      "help_t": "cfgdocs.io.input.mqtt_key.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a16/mqtt_timeout_s": {
+      "type": "Int32",
+      "label_t": "cfgdocs.io.input.mqtt_timeout_s.label",
+      "help_t": "cfgdocs.io.input.mqtt_timeout_s.help",
+      "unit": "s",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a17/mqtt_topic": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_topic.label",
+      "help_t": "cfgdocs.io.input.mqtt_topic.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a17/mqtt_key": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_key.label",
+      "help_t": "cfgdocs.io.input.mqtt_key.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a17/mqtt_timeout_s": {
+      "type": "Int32",
+      "label_t": "cfgdocs.io.input.mqtt_timeout_s.label",
+      "help_t": "cfgdocs.io.input.mqtt_timeout_s.help",
+      "unit": "s",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a18/mqtt_topic": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_topic.label",
+      "help_t": "cfgdocs.io.input.mqtt_topic.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a18/mqtt_key": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_key.label",
+      "help_t": "cfgdocs.io.input.mqtt_key.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a18/mqtt_timeout_s": {
+      "type": "Int32",
+      "label_t": "cfgdocs.io.input.mqtt_timeout_s.label",
+      "help_t": "cfgdocs.io.input.mqtt_timeout_s.help",
+      "unit": "s",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a19/mqtt_topic": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_topic.label",
+      "help_t": "cfgdocs.io.input.mqtt_topic.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a19/mqtt_key": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_key.label",
+      "help_t": "cfgdocs.io.input.mqtt_key.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a19/mqtt_timeout_s": {
+      "type": "Int32",
+      "label_t": "cfgdocs.io.input.mqtt_timeout_s.label",
+      "help_t": "cfgdocs.io.input.mqtt_timeout_s.help",
+      "unit": "s",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a20/mqtt_topic": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_topic.label",
+      "help_t": "cfgdocs.io.input.mqtt_topic.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a20/mqtt_key": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_key.label",
+      "help_t": "cfgdocs.io.input.mqtt_key.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a20/mqtt_timeout_s": {
+      "type": "Int32",
+      "label_t": "cfgdocs.io.input.mqtt_timeout_s.label",
+      "help_t": "cfgdocs.io.input.mqtt_timeout_s.help",
+      "unit": "s",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a21/mqtt_topic": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_topic.label",
+      "help_t": "cfgdocs.io.input.mqtt_topic.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a21/mqtt_key": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_key.label",
+      "help_t": "cfgdocs.io.input.mqtt_key.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a21/mqtt_timeout_s": {
+      "type": "Int32",
+      "label_t": "cfgdocs.io.input.mqtt_timeout_s.label",
+      "help_t": "cfgdocs.io.input.mqtt_timeout_s.help",
+      "unit": "s",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a22/mqtt_topic": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_topic.label",
+      "help_t": "cfgdocs.io.input.mqtt_topic.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a22/mqtt_key": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_key.label",
+      "help_t": "cfgdocs.io.input.mqtt_key.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a22/mqtt_timeout_s": {
+      "type": "Int32",
+      "label_t": "cfgdocs.io.input.mqtt_timeout_s.label",
+      "help_t": "cfgdocs.io.input.mqtt_timeout_s.help",
+      "unit": "s",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a23/mqtt_topic": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_topic.label",
+      "help_t": "cfgdocs.io.input.mqtt_topic.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a23/mqtt_key": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_key.label",
+      "help_t": "cfgdocs.io.input.mqtt_key.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a23/mqtt_timeout_s": {
+      "type": "Int32",
+      "label_t": "cfgdocs.io.input.mqtt_timeout_s.label",
+      "help_t": "cfgdocs.io.input.mqtt_timeout_s.help",
+      "unit": "s",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a24/mqtt_topic": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_topic.label",
+      "help_t": "cfgdocs.io.input.mqtt_topic.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a24/mqtt_key": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_key.label",
+      "help_t": "cfgdocs.io.input.mqtt_key.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a24/mqtt_timeout_s": {
+      "type": "Int32",
+      "label_t": "cfgdocs.io.input.mqtt_timeout_s.label",
+      "help_t": "cfgdocs.io.input.mqtt_timeout_s.help",
+      "unit": "s",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a25/mqtt_topic": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_topic.label",
+      "help_t": "cfgdocs.io.input.mqtt_topic.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a25/mqtt_key": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_key.label",
+      "help_t": "cfgdocs.io.input.mqtt_key.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a25/mqtt_timeout_s": {
+      "type": "Int32",
+      "label_t": "cfgdocs.io.input.mqtt_timeout_s.label",
+      "help_t": "cfgdocs.io.input.mqtt_timeout_s.help",
+      "unit": "s",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a26/mqtt_topic": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_topic.label",
+      "help_t": "cfgdocs.io.input.mqtt_topic.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a26/mqtt_key": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_key.label",
+      "help_t": "cfgdocs.io.input.mqtt_key.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a26/mqtt_timeout_s": {
+      "type": "Int32",
+      "label_t": "cfgdocs.io.input.mqtt_timeout_s.label",
+      "help_t": "cfgdocs.io.input.mqtt_timeout_s.help",
+      "unit": "s",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a27/mqtt_topic": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_topic.label",
+      "help_t": "cfgdocs.io.input.mqtt_topic.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a27/mqtt_key": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_key.label",
+      "help_t": "cfgdocs.io.input.mqtt_key.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a27/mqtt_timeout_s": {
+      "type": "Int32",
+      "label_t": "cfgdocs.io.input.mqtt_timeout_s.label",
+      "help_t": "cfgdocs.io.input.mqtt_timeout_s.help",
+      "unit": "s",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a28/mqtt_topic": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_topic.label",
+      "help_t": "cfgdocs.io.input.mqtt_topic.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a28/mqtt_key": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_key.label",
+      "help_t": "cfgdocs.io.input.mqtt_key.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a28/mqtt_timeout_s": {
+      "type": "Int32",
+      "label_t": "cfgdocs.io.input.mqtt_timeout_s.label",
+      "help_t": "cfgdocs.io.input.mqtt_timeout_s.help",
+      "unit": "s",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a29/mqtt_topic": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_topic.label",
+      "help_t": "cfgdocs.io.input.mqtt_topic.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a29/mqtt_key": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_key.label",
+      "help_t": "cfgdocs.io.input.mqtt_key.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a29/mqtt_timeout_s": {
+      "type": "Int32",
+      "label_t": "cfgdocs.io.input.mqtt_timeout_s.label",
+      "help_t": "cfgdocs.io.input.mqtt_timeout_s.help",
+      "unit": "s",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a30/mqtt_topic": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_topic.label",
+      "help_t": "cfgdocs.io.input.mqtt_topic.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a30/mqtt_key": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_key.label",
+      "help_t": "cfgdocs.io.input.mqtt_key.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a30/mqtt_timeout_s": {
+      "type": "Int32",
+      "label_t": "cfgdocs.io.input.mqtt_timeout_s.label",
+      "help_t": "cfgdocs.io.input.mqtt_timeout_s.help",
+      "unit": "s",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a31/mqtt_topic": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_topic.label",
+      "help_t": "cfgdocs.io.input.mqtt_topic.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a31/mqtt_key": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_key.label",
+      "help_t": "cfgdocs.io.input.mqtt_key.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/a31/mqtt_timeout_s": {
+      "type": "Int32",
+      "label_t": "cfgdocs.io.input.mqtt_timeout_s.label",
+      "help_t": "cfgdocs.io.input.mqtt_timeout_s.help",
+      "unit": "s",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i00/mqtt_topic": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_topic.label",
+      "help_t": "cfgdocs.io.input.mqtt_topic.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i00/mqtt_key": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_key.label",
+      "help_t": "cfgdocs.io.input.mqtt_key.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i00/mqtt_timeout_s": {
+      "type": "Int32",
+      "label_t": "cfgdocs.io.input.mqtt_timeout_s.label",
+      "help_t": "cfgdocs.io.input.mqtt_timeout_s.help",
+      "unit": "s",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i00/mqtt_on": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_on.label",
+      "help_t": "cfgdocs.io.input.mqtt_on.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i00/mqtt_off": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_off.label",
+      "help_t": "cfgdocs.io.input.mqtt_off.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i01/mqtt_topic": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_topic.label",
+      "help_t": "cfgdocs.io.input.mqtt_topic.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i01/mqtt_key": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_key.label",
+      "help_t": "cfgdocs.io.input.mqtt_key.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i01/mqtt_timeout_s": {
+      "type": "Int32",
+      "label_t": "cfgdocs.io.input.mqtt_timeout_s.label",
+      "help_t": "cfgdocs.io.input.mqtt_timeout_s.help",
+      "unit": "s",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i01/mqtt_on": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_on.label",
+      "help_t": "cfgdocs.io.input.mqtt_on.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i01/mqtt_off": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_off.label",
+      "help_t": "cfgdocs.io.input.mqtt_off.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i02/mqtt_topic": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_topic.label",
+      "help_t": "cfgdocs.io.input.mqtt_topic.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i02/mqtt_key": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_key.label",
+      "help_t": "cfgdocs.io.input.mqtt_key.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i02/mqtt_timeout_s": {
+      "type": "Int32",
+      "label_t": "cfgdocs.io.input.mqtt_timeout_s.label",
+      "help_t": "cfgdocs.io.input.mqtt_timeout_s.help",
+      "unit": "s",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i02/mqtt_on": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_on.label",
+      "help_t": "cfgdocs.io.input.mqtt_on.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i02/mqtt_off": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_off.label",
+      "help_t": "cfgdocs.io.input.mqtt_off.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i03/mqtt_topic": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_topic.label",
+      "help_t": "cfgdocs.io.input.mqtt_topic.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i03/mqtt_key": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_key.label",
+      "help_t": "cfgdocs.io.input.mqtt_key.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i03/mqtt_timeout_s": {
+      "type": "Int32",
+      "label_t": "cfgdocs.io.input.mqtt_timeout_s.label",
+      "help_t": "cfgdocs.io.input.mqtt_timeout_s.help",
+      "unit": "s",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i03/mqtt_on": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_on.label",
+      "help_t": "cfgdocs.io.input.mqtt_on.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i03/mqtt_off": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_off.label",
+      "help_t": "cfgdocs.io.input.mqtt_off.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i04/mqtt_topic": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_topic.label",
+      "help_t": "cfgdocs.io.input.mqtt_topic.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i04/mqtt_key": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_key.label",
+      "help_t": "cfgdocs.io.input.mqtt_key.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i04/mqtt_timeout_s": {
+      "type": "Int32",
+      "label_t": "cfgdocs.io.input.mqtt_timeout_s.label",
+      "help_t": "cfgdocs.io.input.mqtt_timeout_s.help",
+      "unit": "s",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i04/mqtt_on": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_on.label",
+      "help_t": "cfgdocs.io.input.mqtt_on.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i04/mqtt_off": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_off.label",
+      "help_t": "cfgdocs.io.input.mqtt_off.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i05/mqtt_topic": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_topic.label",
+      "help_t": "cfgdocs.io.input.mqtt_topic.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i05/mqtt_key": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_key.label",
+      "help_t": "cfgdocs.io.input.mqtt_key.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i05/mqtt_timeout_s": {
+      "type": "Int32",
+      "label_t": "cfgdocs.io.input.mqtt_timeout_s.label",
+      "help_t": "cfgdocs.io.input.mqtt_timeout_s.help",
+      "unit": "s",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i05/mqtt_on": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_on.label",
+      "help_t": "cfgdocs.io.input.mqtt_on.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i05/mqtt_off": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_off.label",
+      "help_t": "cfgdocs.io.input.mqtt_off.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i06/mqtt_topic": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_topic.label",
+      "help_t": "cfgdocs.io.input.mqtt_topic.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i06/mqtt_key": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_key.label",
+      "help_t": "cfgdocs.io.input.mqtt_key.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i06/mqtt_timeout_s": {
+      "type": "Int32",
+      "label_t": "cfgdocs.io.input.mqtt_timeout_s.label",
+      "help_t": "cfgdocs.io.input.mqtt_timeout_s.help",
+      "unit": "s",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i06/mqtt_on": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_on.label",
+      "help_t": "cfgdocs.io.input.mqtt_on.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i06/mqtt_off": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_off.label",
+      "help_t": "cfgdocs.io.input.mqtt_off.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i07/mqtt_topic": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_topic.label",
+      "help_t": "cfgdocs.io.input.mqtt_topic.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i07/mqtt_key": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_key.label",
+      "help_t": "cfgdocs.io.input.mqtt_key.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i07/mqtt_timeout_s": {
+      "type": "Int32",
+      "label_t": "cfgdocs.io.input.mqtt_timeout_s.label",
+      "help_t": "cfgdocs.io.input.mqtt_timeout_s.help",
+      "unit": "s",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i07/mqtt_on": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_on.label",
+      "help_t": "cfgdocs.io.input.mqtt_on.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i07/mqtt_off": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_off.label",
+      "help_t": "cfgdocs.io.input.mqtt_off.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i08/mqtt_topic": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_topic.label",
+      "help_t": "cfgdocs.io.input.mqtt_topic.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i08/mqtt_key": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_key.label",
+      "help_t": "cfgdocs.io.input.mqtt_key.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i08/mqtt_timeout_s": {
+      "type": "Int32",
+      "label_t": "cfgdocs.io.input.mqtt_timeout_s.label",
+      "help_t": "cfgdocs.io.input.mqtt_timeout_s.help",
+      "unit": "s",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i08/mqtt_on": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_on.label",
+      "help_t": "cfgdocs.io.input.mqtt_on.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i08/mqtt_off": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_off.label",
+      "help_t": "cfgdocs.io.input.mqtt_off.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i09/mqtt_topic": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_topic.label",
+      "help_t": "cfgdocs.io.input.mqtt_topic.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i09/mqtt_key": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_key.label",
+      "help_t": "cfgdocs.io.input.mqtt_key.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i09/mqtt_timeout_s": {
+      "type": "Int32",
+      "label_t": "cfgdocs.io.input.mqtt_timeout_s.label",
+      "help_t": "cfgdocs.io.input.mqtt_timeout_s.help",
+      "unit": "s",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i09/mqtt_on": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_on.label",
+      "help_t": "cfgdocs.io.input.mqtt_on.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i09/mqtt_off": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_off.label",
+      "help_t": "cfgdocs.io.input.mqtt_off.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i10/mqtt_topic": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_topic.label",
+      "help_t": "cfgdocs.io.input.mqtt_topic.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i10/mqtt_key": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_key.label",
+      "help_t": "cfgdocs.io.input.mqtt_key.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i10/mqtt_timeout_s": {
+      "type": "Int32",
+      "label_t": "cfgdocs.io.input.mqtt_timeout_s.label",
+      "help_t": "cfgdocs.io.input.mqtt_timeout_s.help",
+      "unit": "s",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i10/mqtt_on": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_on.label",
+      "help_t": "cfgdocs.io.input.mqtt_on.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i10/mqtt_off": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_off.label",
+      "help_t": "cfgdocs.io.input.mqtt_off.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i11/mqtt_topic": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_topic.label",
+      "help_t": "cfgdocs.io.input.mqtt_topic.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i11/mqtt_key": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_key.label",
+      "help_t": "cfgdocs.io.input.mqtt_key.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i11/mqtt_timeout_s": {
+      "type": "Int32",
+      "label_t": "cfgdocs.io.input.mqtt_timeout_s.label",
+      "help_t": "cfgdocs.io.input.mqtt_timeout_s.help",
+      "unit": "s",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i11/mqtt_on": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_on.label",
+      "help_t": "cfgdocs.io.input.mqtt_on.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i11/mqtt_off": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_off.label",
+      "help_t": "cfgdocs.io.input.mqtt_off.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i12/mqtt_topic": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_topic.label",
+      "help_t": "cfgdocs.io.input.mqtt_topic.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i12/mqtt_key": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_key.label",
+      "help_t": "cfgdocs.io.input.mqtt_key.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i12/mqtt_timeout_s": {
+      "type": "Int32",
+      "label_t": "cfgdocs.io.input.mqtt_timeout_s.label",
+      "help_t": "cfgdocs.io.input.mqtt_timeout_s.help",
+      "unit": "s",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i12/mqtt_on": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_on.label",
+      "help_t": "cfgdocs.io.input.mqtt_on.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i12/mqtt_off": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_off.label",
+      "help_t": "cfgdocs.io.input.mqtt_off.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i13/mqtt_topic": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_topic.label",
+      "help_t": "cfgdocs.io.input.mqtt_topic.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i13/mqtt_key": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_key.label",
+      "help_t": "cfgdocs.io.input.mqtt_key.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i13/mqtt_timeout_s": {
+      "type": "Int32",
+      "label_t": "cfgdocs.io.input.mqtt_timeout_s.label",
+      "help_t": "cfgdocs.io.input.mqtt_timeout_s.help",
+      "unit": "s",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i13/mqtt_on": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_on.label",
+      "help_t": "cfgdocs.io.input.mqtt_on.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i13/mqtt_off": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_off.label",
+      "help_t": "cfgdocs.io.input.mqtt_off.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i14/mqtt_topic": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_topic.label",
+      "help_t": "cfgdocs.io.input.mqtt_topic.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i14/mqtt_key": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_key.label",
+      "help_t": "cfgdocs.io.input.mqtt_key.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i14/mqtt_timeout_s": {
+      "type": "Int32",
+      "label_t": "cfgdocs.io.input.mqtt_timeout_s.label",
+      "help_t": "cfgdocs.io.input.mqtt_timeout_s.help",
+      "unit": "s",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i14/mqtt_on": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_on.label",
+      "help_t": "cfgdocs.io.input.mqtt_on.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i14/mqtt_off": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_off.label",
+      "help_t": "cfgdocs.io.input.mqtt_off.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i15/mqtt_topic": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_topic.label",
+      "help_t": "cfgdocs.io.input.mqtt_topic.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i15/mqtt_key": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_key.label",
+      "help_t": "cfgdocs.io.input.mqtt_key.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i15/mqtt_timeout_s": {
+      "type": "Int32",
+      "label_t": "cfgdocs.io.input.mqtt_timeout_s.label",
+      "help_t": "cfgdocs.io.input.mqtt_timeout_s.help",
+      "unit": "s",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i15/mqtt_on": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_on.label",
+      "help_t": "cfgdocs.io.input.mqtt_on.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
+    },
+    "io/input/i15/mqtt_off": {
+      "type": "CharArray",
+      "label_t": "cfgdocs.io.input.mqtt_off.label",
+      "help_t": "cfgdocs.io.input.mqtt_off.help",
+      "visible_when": {
+        "fields": [
+          "binding_port",
+          "secondary_binding_port"
+        ],
+        "equals": 400
+      }
     }
   }
 }

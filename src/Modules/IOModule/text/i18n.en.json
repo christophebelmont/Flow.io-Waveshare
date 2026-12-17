@@ -499,6 +499,7 @@
     "cfgmods_meta.iomodule.enum_sets.flowio_binding_port_analog.2.label": "PortADSInternal1 - ADS1115 Interne - Canal 1 [101]",
     "cfgmods_meta.iomodule.enum_sets.flowio_binding_port_analog.20.label": "PortINA226PowerMw - INA226 - Canal 3 [141]",
     "cfgmods_meta.iomodule.enum_sets.flowio_binding_port_analog.21.label": "PortINA226LoadV - INA226 - Canal 4 [142]",
+    "cfgmods_meta.iomodule.enum_sets.flowio_binding_port_analog.22.label": "PortMqttExternal - External MQTT [400]",
     "cfgmods_meta.iomodule.enum_sets.flowio_binding_port_analog.3.label": "PortADSInternal2 - ADS1115 Interne - Canal 2 [102]",
     "cfgmods_meta.iomodule.enum_sets.flowio_binding_port_analog.4.label": "PortADSInternal3 - ADS1115 Interne - Canal 3 [103]",
     "cfgmods_meta.iomodule.enum_sets.flowio_binding_port_analog.5.label": "PortADSExternal0 - ADS1115 Externe - Paire Diff 0 [110]",
@@ -1373,6 +1374,16 @@
     "cfgmods.io.input.i15.mode.help": "0: State; 1: cumulative counter; 2: instantaneous flow, without a total. Requires restart.",
     "cfgdocs.io.input.i15.i15_c0.help": "C0: mode 1 = multiplier (e.g. liters per pulse for a total in liters); mode 2 = K factor in pulses per liter (pulses/L, > 0). Flow (L/min) = pulses/min / C0. Do not reuse the same C0 between modes.",
     "cfgmods_meta.iomodule.enum_sets.flowio_input_flow_unit.2.label": "l/h",
-    "cfgmods_meta.iomodule.enum_sets.flowio_input_flow_unit.3.label": "m3/h"
+    "cfgmods_meta.iomodule.enum_sets.flowio_input_flow_unit.3.label": "m3/h",
+    "cfgdocs.io.input.mqtt_topic.label": "MQTT feedback topic",
+    "cfgdocs.io.input.mqtt_topic.help": "Full MQTT topic (no Flow.io prefix) published by the external device. Used when the primary or secondary port is \"External MQTT\". Retained messages are accepted.",
+    "cfgdocs.io.input.mqtt_key.label": "Feedback JSON key",
+    "cfgdocs.io.input.mqtt_key.help": "Empty: the message is read as plain text. Otherwise the JSON key to read (e.g. temperature).",
+    "cfgdocs.io.input.mqtt_timeout_s.label": "Feedback expiry (s)",
+    "cfgdocs.io.input.mqtt_timeout_s.help": "Without a new message after this delay the measurement becomes unavailable. Default 180 s.",
+    "cfgdocs.io.input.mqtt_on.label": "Feedback ON value",
+    "cfgdocs.io.input.mqtt_on.help": "Received text (or JSON value) meaning \"active\". Case-insensitive.",
+    "cfgdocs.io.input.mqtt_off.label": "Feedback OFF value",
+    "cfgdocs.io.input.mqtt_off.help": "Received text (or JSON value) meaning \"inactive\". Case-insensitive."
   }
 }

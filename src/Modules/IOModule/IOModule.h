@@ -40,6 +40,7 @@
 #include "Modules/IOModule/IOEndpoints/RunningMedianAverageFloat.h"
 #include "Modules/IOModule/IOModuleDataModel.h"
 #include "Modules/IOModule/IOModuleTypes.h"
+#include "Modules/IOModule/IOMqttInputBridge.h"
 #include "Modules/IOModule/IOProviders/IOProviders.h"
 #include "Modules/IOModule/IORegistry/IORegistry.h"
 #include "Modules/IOModule/IOScheduler/IOScheduler.h"
@@ -182,6 +183,8 @@ private:
 #endif
     static bool tickI2cAnalogs_(void* ctx, uint32_t nowMs);
     static bool tickDigitalInputs_(void* ctx, uint32_t nowMs);
+    static bool tickMqttInputs_(void* ctx, uint32_t nowMs);
+    bool isMqttPort_(PhysicalPortId port) const;
 
     uint8_t ioCount_() const;
     IoStatus ioIdAt_(uint8_t index, IoId* outId) const;
@@ -469,7 +472,8 @@ private:
     bool oneWireWaterAddrValid_ = false;
     bool oneWireAirAddrValid_ = false;
 
-    IOAnalogProvider analogProviders_[IO_SRC_COUNT]{};
+    IOAnalogProvider analogProviders_[IO_SRC_SLOT_COUNT]{};
+    IOMqttInputBridge mqttInputs_{};
     RuntimeExpander runtimeExpanders_[IO_MAX_EXPANDERS]{};
     IOServiceV2 ioSvc_{
         ServiceBinding::bind<&IOModule::ioCount_>,
