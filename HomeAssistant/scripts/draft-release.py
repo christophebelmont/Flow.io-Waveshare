@@ -1,6 +1,9 @@
-"""Create a draft only, from a validated HA package; never replace an existing release."""
+"""Create a release from a validated HA package; never replace an existing release.
+
+A beta is published directly (set FLOWIO_HA_DRAFT=1 to keep it as a draft); a stable release stays a draft."""
 import hashlib
 import json
+import os
 import re
 from pathlib import Path
 import subprocess
@@ -52,12 +55,14 @@ def main():
                if item["tag_name"] == tag]
     if matches:
         raise SystemExit("A release or draft already exists. Refusing automatic replacement; review the existing draft first.")
+    draft = not beta or os.environ.get("FLOWIO_HA_DRAFT") == "1"
     subprocess.run(["gh", "release", "create", tag, "--repo", repo,
-                    "--target", commit, "--draft", "--latest=false",
+                    "--target", commit, *(["--draft"] if draft else []), "--latest=false",
                     # Test tags remain normal releases for Marketplace compatibility.
                     "--title", "Flow.io " + tag.removeprefix("v"),
                     "--notes-file", str(package / "RELEASE_NOTES.md"),
                     *[str(package / name) for name in FILES]], cwd=ROOT, check=True)
+    print("Release " + tag + (" created as a draft: publish it on GitHub." if draft else " published."))
 
 if __name__ == "__main__":
     main()

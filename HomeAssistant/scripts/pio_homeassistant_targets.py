@@ -21,8 +21,8 @@ for name, mode, title in (
     ("test", "test", "Test Home Assistant cards"),
     ("audit", "audit", "Audit Home Assistant npm dependencies"),
     ("package", "package", "Prepare Home Assistant Marketplace package"),
-    ("beta", "beta", "Create GitHub beta draft (no publication)"),
-    ("release", "release", "Create GitHub draft release (no publication)"),
+    ("beta", "beta", "Publish GitHub beta release (FLOWIO_HA_DRAFT=1 for a draft)"),
+    ("release", "release", "Create GitHub draft release (stable, not published)"),
 ):
     env.AddCustomTarget(
         name=name,
