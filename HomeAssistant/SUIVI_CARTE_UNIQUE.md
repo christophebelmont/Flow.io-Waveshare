@@ -1,0 +1,69 @@
+# Suivi · carte unique `flowio-card`
+
+Branche : `feature/carte-unique` (issue de `dev`). Dernier commit de référence : `d39b270c`.
+Objectif : une seule carte Flow.io remplace les 18 cartes actuelles. Les règles permanentes du projet restent dans `SUIVI.md`.
+
+## Décisions validées
+
+### Principe
+- Une seule carte `flowio-card`, avec des **sections au choix** ; les 18 cartes actuelles sont supprimées du sélecteur Home Assistant.
+- Chaque section **réutilise la carte existante** : visuels, options et éditeurs conservés à l'identique.
+- Pas de migration automatique des anciens tableaux de bord : les configurations YAML doivent être migrées vers `sections:` (à documenter).
+
+### Réglages généraux
+- Titre, instance Flow.io (détection automatique, jamais codée en dur), design (`flowio` / `standard`).
+- Nombre de colonnes : 0 = automatique, 1 à 4. Réglage global de la carte. Arbitrage carte par carte à reprendre quand toutes les sections seront revues.
+
+### Sections (toutes les cartes sont intégrées)
+- **Piscine** : État du bassin (jauges), Pool, Modes, État système, Lien.
+- **Équipements** : Filtration, Traitement, Équipements, Actionneurs, Surcharge, Sondes.
+- **Appareils RS485** : PAC Polytropic, AquaGem. **Pas de détection** : toujours proposées, l'utilisateur les ajoute ou non à la main (la PAC peut être désactivée l'hiver tout en étant présente).
+- **Alarmes** : Alarmes, Gestion des alarmes (`alarm-detail`).
+- **Historique** : Historique, Historique des états, Graphique.
+- Les trois sections Filtration, Polytropic et AquaGem gardent leurs visuels animés actuels.
+
+### Éditeur
+- Deux zones : réglages à gauche, aperçu intégré à droite (empilés sur mobile). L'aperçu est intégré à l'éditeur (accord donné), en plus de celui de Home Assistant.
+- Sections en liste ordonnée (monter / descendre, case d'affichage, suppression), ajout par groupes déroulants.
+- Un clic dans l'aperçu doit ouvrir les réglages de la section (prévu, non fait).
+- Éléments rangés par groupe, comme dans la carte « Flow.io Piscine ».
+
+### Icônes
+- Icônes parlantes par défaut sur chaque élément, section et groupe (comme la carte Pool).
+- Changeables via le sélecteur d'icônes de Home Assistant : éléments, sections et groupes (champ `icon: mdi:xxx`).
+- Icônes par défaut proposées : groupes Piscine `mdi:pool`, Équipements `mdi:tune-variant`, RS485 `mdi:serial-port`, Alarmes `mdi:bell-alert-outline`, Historique `mdi:chart-line` ; sections voir `src/unified-model.ts`.
+
+### Séparateurs
+- Élément `type: separator` : titre et icône facultatifs, style plein, pointillé ou espace, placé entre sections **et** entre éléments d'une même section.
+
+### Modes d'affichage par élément
+- **Jauges** : valeur, barre, demi-cercle, 3/4 de cercle, avec les codes couleurs adéquats (pH, ORP, pression Nextion, température eau/air). Choix jauge par jauge.
+- **Interrupteurs** : interrupteur à bascule (style demandé), case à cocher, bouton, tuile, pastille d'état en lecture seule ; segmenté (Arrêt / Auto / Marche) pour les éléments à trois états. L'icône seule est écartée.
+- Les équipements commandables gardent la confirmation ou le verrou contre les bascules accidentelles.
+
+### État système
+- L'ordre des valeurs doit être réglable dans l'éditeur.
+
+## Fait (commit `d39b270c`, branche poussée)
+- `src/unified-model.ts` : modèle, validation, sections, séparateurs, colonnes, configuration transmise aux cartes réutilisées.
+- `src/flowio-card.ts` : rendu de la carte unique.
+- `src/flowio-card-editor.ts` : éditeur (réglages, liste de sections, groupes d'ajout, aperçu, options de chaque section via l'éditeur de sa carte).
+- `src/flowio-cards.ts` + `src/index.ts` : les anciennes cartes restent chargées comme composants, sans s'enregistrer seules.
+- Jauges `three_quarter` (3/4 de cercle) et `value` (valeurs seules) dans la carte État du bassin ; pH et pression ajoutés aux mesures par défaut.
+- Tests `tests/unified-model.test.ts` ; démo `demo/cards.html` (paramètre `?c=` pour les colonnes) ; changelogs français et anglais.
+- Vérifié : `tsc`, compilation, 158 tests unitaires, rendu de la carte dans la démo.
+
+## À faire
+1. **Essayer l'éditeur dans Home Assistant** (non testé visuellement : la démo n'a pas les composants de formulaire de HA) et corriger ce qui ressort.
+2. Mode d'affichage **par élément** : jauges (valeur, barre, demi-cercle, 3/4 de cercle) et interrupteurs (cinq modes + segmenté). Aujourd'hui seule la forme des jauges de la section État du bassin existe, pour toute la section.
+3. **Ordre des valeurs** de la section État système.
+4. **Icônes par élément** et par groupe (aujourd'hui : icône de section et de séparateur).
+5. **Colonnes** : arbitrage carte par carte une fois les sections revues.
+6. **Clic dans l'aperçu** : ouvre les réglages de la section.
+7. Tests e2e (`pio run -e homeassistant -t e2e`) : adapter ou ajouter pour `flowio-card` ; régénérer les captures du README si elles changent.
+8. **Guide utilisateur** à réécrire pour la carte unique ; section « Migration » (ancienne carte → `sections:`).
+9. Nom de la ressource HACS et version à décider.
+10. Retirer ensuite le code mort : éditeurs et modèles des anciennes cartes qui ne servent plus.
+
+## Hors sujet restant (anciens points)
+Utilisateurs HA non administrateurs, alarmes en double pour `flowiolab`, test natif `test_ha_alarm_discovery.py`, captures du README, sensor « Version Flow.io », suppression de la branche `feature/io-mqtt-externe`.
