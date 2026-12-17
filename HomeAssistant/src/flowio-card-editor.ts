@@ -33,14 +33,16 @@ export class FlowioCardEditor extends LitElement {
   }
 
   /** La présélection d'instance (EditorInstances) émet la configuration interne : on la remet au format YAML (avec `type`). */
-  private readonly toYaml = (event: Event) => {
+  private toYaml(event: Event) {
     const detail = (event as CustomEvent<{ config?: Record<string, unknown> }>).detail;
     if (!detail?.config || detail.config.type === 'custom:flowio-card') return;
     try { const next = normalizeUnifiedConfig(detail.config); this.config = next; detail.config = serializeUnifiedConfig(next); } catch { /* configuration invalide : laissée telle quelle */ }
-  };
+  }
 
-  connectedCallback() { super.connectedCallback(); applyDesignStyles(this.renderRoot); this.addEventListener('config-changed', this.toYaml); }
-  disconnectedCallback() { this.removeEventListener('config-changed', this.toYaml); super.disconnectedCallback(); }
+  /** Réécrit avant tout écouteur (celui de Home Assistant s'exécute avant ceux ajoutés après sa création). */
+  dispatchEvent(event: Event): boolean { if (event.type === 'config-changed') this.toYaml(event); return super.dispatchEvent(event); }
+
+  connectedCallback() { super.connectedCallback(); applyDesignStyles(this.renderRoot); }
 
   private commit(config: UnifiedConfig) {
     this.config = config;
