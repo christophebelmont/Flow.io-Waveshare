@@ -132,8 +132,8 @@ class ManifestTests(unittest.TestCase):
         self.assertEqual(selected[0]["version"], "2026.12.1")
         self.assertEqual(selected[0]["path"], active.name)
         active.write_bytes(b"changed")
-        with self.assertRaisesRegex(RuntimeError, "SHA/size mismatch"):
-            self.generate(2)
+        # A local build whose bytes differ from the descriptor never blocks; it is omitted.
+        self.assertNotIn("remote-display", self.generate(2)["artifacts"])
 
     def test_invalid_prior_manifest_backed_up_before_regeneration(self):
         broken = b'{"artifacts": WRONG}'
