@@ -737,6 +737,15 @@ void AlarmModule::registerHaEntities_(ServiceRegistry& services)
     if (!haSvc_->addSensor || !haSvc_->addBinarySensor || !haSvc_->addButton) return;
 
     bool ok = true;
+    // Native HA configuration switch; reuse the existing retained ConfigStore
+    // state and validated cfg/set command path, without optimistic state.
+    const HASwitchEntry evaluationEnabled{
+        "alarms", "alm_enabled", "Alarm Evaluation Enabled", "cfg/alarms",
+        "{{ 'ON' if value_json.enabled == true else 'OFF' if value_json.enabled == false else 'unknown' }}",
+        "cfg/set", "{\"alarms\":{\"enabled\":true}}", "{\"alarms\":{\"enabled\":false}}",
+        "mdi:alarm-light-outline", "config"
+    };
+    ok = haSvc_->addSwitch && haSvc_->addSwitch(haSvc_->ctx, &evaluationEnabled) && ok;
     const HASensorEntry alarmsPack{
         "alarms", "alm_pack", "Alarms Pack", "rt/alarms/p",
         "{{ value_json.p | int(0) }}", "diagnostic", "mdi:alarm-light-outline",

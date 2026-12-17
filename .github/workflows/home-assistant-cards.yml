@@ -1,0 +1,100 @@
+name: Home Assistant cards
+on:
+  push:
+    paths:
+      - 'HomeAssistant/**'
+      - 'platformio.ini'
+      - 'hacs.json'
+      - '.github/workflows/home-assistant-cards.yml'
+  pull_request:
+    paths:
+      - 'HomeAssistant/**'
+      - 'platformio.ini'
+      - 'hacs.json'
+      - '.github/workflows/home-assistant-cards.yml'
+  workflow_dispatch:
+    inputs:
+      test_macos:
+        description: 'Also validate macOS (optional runner)'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.test_macos && '["ubuntu-24.04","windows-latest","macos-latest"]' || '["ubuntu-24.04","windows-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.os == 'macos-latest' }}
+    defaults:
+      run:
+        working-directory: HomeAssistant
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: HomeAssistant/.nvmrc
+          package-manager-cache: false
+      - run: node --version && npm --version
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python scripts/build.py
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - name: Prepare Marketplace package (no publication)
+        if: runner.os == 'Linux'
+        env:
+          RELEASE_SOURCE_SHA: ${{ github.sha }}
+        run: |
+          export RELEASE_VERSION=$(node -p "require('./package.json').version")
+          node scripts/prepare-release.mjs
+          cd dist
+          sha256sum flowio-home-assistant-cards.js release-metadata.json THIRD_PARTY_NOTICES.txt LICENSE package-lock.json RELEASE_NOTES.md > SHA256SUMS
+      - uses: actions/upload-artifact@v6
+        if: success() && runner.os == 'Linux'
+        with:
+          name: home-assistant-marketplace-package
+          path: |
+            HomeAssistant/dist/flowio-home-assistant-cards.js
+            HomeAssistant/dist/release-metadata.json
+            HomeAssistant/dist/THIRD_PARTY_NOTICES.txt
+            HomeAssistant/dist/LICENSE
+            HomeAssistant/dist/package-lock.json
+            HomeAssistant/dist/RELEASE_NOTES.md
+            HomeAssistant/dist/SHA256SUMS
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v6
+        if: success()
+        with:
+          name: flowio-home-assistant-cards-${{ matrix.os }}
+          path: HomeAssistant/dist/flowio-home-assistant-cards.js
+          if-no-files-found: error
+
+  browser:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - name: Validate functional and visual tests in reference environment
+        working-directory: HomeAssistant
+        run: |
+          docker run --rm --ipc=host \
+            -v "$PWD:/work" -w /work \
+            mcr.microsoft.com/playwright:v1.64.1-noble \
+            bash -ec '
+              npm install --prefix /tmp/node24 --no-audit --no-fund node@24.24.0
+              export PATH=/tmp/node24/node_modules/.bin:$PATH
+              node --version
+              npm ci --no-audit --no-fund
+              npm run build
+              npx playwright test --update-snapshots=none --workers=2
+            '
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: home-assistant-browser-report
+          path: |
+            HomeAssistant/playwright-report/
+            HomeAssistant/test-results/
