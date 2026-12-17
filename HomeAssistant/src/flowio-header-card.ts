@@ -6,7 +6,7 @@ import './order-list';
 import { mergeOrder } from './order-list';
 import { entityId, MEASUREMENTS, type Measurement } from './entities';
 import { available, type Hass } from './model';
-import { scaleFor, gaugeGeometry, numericValue } from './gauge-model';
+import { userScale, gaugeGeometry, numericValue } from './gauge-model';
 import { qualityFor, ringBandPath, ringMarker } from './gauge-quality';
 import { iconFor, toneFor } from './visual';
 import {
@@ -46,7 +46,7 @@ class FlowioHeaderCard extends LitElement {
 
   private ring(role: Measurement) {
     const config = this.config!, state = this.hass!.states[entityId(config.instance, role)];
-    const scale = scaleFor(entityId(config.instance, role), state?.attributes);
+    const scale = userScale(role, config.scales?.[role], state?.attributes);
     const value = numericValue(available(state) ? state.state : undefined);
     const unit = gaugeUnit(role, state?.attributes.unit_of_measurement);
     const label = gaugeLabel(role);
@@ -190,13 +190,23 @@ class FlowioHeaderCardEditor extends LitElement {
       { name: 'design', selector: { select: { mode: 'dropdown', options: [{ value: 'standard', label: 'Standard' }, { value: 'flowio', label: 'Flow.io' }] } } },
       { name: 'status', selector: { boolean: {} } }
     ];
-    const measurementSchema = [{ name: 'measurements', selector: { select: { multiple: true, mode: 'list', options: MEASUREMENTS.map(value => ({ value, label: gaugeLabel(value) })) } } }];
+    const measurementSchema = [
+      { name: 'measurements', selector: { select: { multiple: true, mode: 'list', options: MEASUREMENTS.map(value => ({ value, label: gaugeLabel(value) })) } } },
+      { name: 'scales', type: 'expandable', schema: this.config.measurements.map(role => ({ name: role, type: 'expandable', schema: [
+        { name: 'min', selector: { number: { mode: 'box', step: 0.01 } } },
+        { name: 'max', selector: { number: { mode: 'box', step: 0.01 } } }
+      ] })) }
+    ];
     const labels: Record<string, string> = {
       title: 'Libellé',
       controller: 'Instance Flow.io',
       design: 'Design',
       status: 'Afficher l’état du bassin',
-      measurements: 'Jauges affichées'
+      measurements: 'Jauges affichées',
+      scales: 'Échelles des jauges (vide = valeur de l’entité ou du firmware)',
+      min: 'Minimum',
+      max: 'Maximum',
+      water_temperature: 'Eau', air_temperature: 'Air', ph: 'pH', orp: 'ORP', pressure: 'Pression'
     };
     const computeLabel = (field: { name: string }) => labels[field.name] ?? field.name;
     const items = this.config.measurements.map(role => ({ value: role, label: gaugeLabel(role) }));

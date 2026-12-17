@@ -101,7 +101,7 @@ Dans une vue Sections, `grid_options: { columns: full }` fait occuper à la cart
 
 Toutes les cartes acceptent `design: standard` (thème Home Assistant, défaut) ou `design: flowio` (fond bleu Flow.io), au choix dans l’éditeur.
 
-Les jauges utilisent les échelles du firmware : eau 0–40 °C, air −10–45 °C, pH 6,4–8,4, ORP 350–900 mV, pression 0–2,5 bar. Le pH et l’ORP affichent les zones du firmware : vert (pH 7,0–7,6 ; ORP 620–760 mV), orange (pH 6,8–7,0 et 7,6–7,8 ; ORP 500–620 et 760–820 mV), rouge au-delà. Des attributs `min`/`max` présents sur l’entité ont priorité sur ces valeurs.
+Les jauges utilisent les échelles du firmware : eau 0–40 °C, air −10–45 °C, pH 6,4–8,4, ORP 350–900 mV, pression 0–1,8 bar. Le pH et l’ORP affichent les zones du firmware : vert (pH 7,0–7,6 ; ORP 620–760 mV), orange (pH 6,8–7,0 et 7,6–7,8 ; ORP 500–620 et 760–820 mV), rouge au-delà. Ordre de priorité : valeurs saisies dans l’éditeur (Minimum / Maximum de chaque jauge : entête, carte principale, sondes), puis attributs `min`/`max` de l’entité, puis valeurs du firmware.
 
 ## Instances Flow.io
 

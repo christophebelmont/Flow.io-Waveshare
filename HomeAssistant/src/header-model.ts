@@ -13,6 +13,8 @@ export interface HeaderConfig {
   measurements: Measurement[];
   status: boolean;
   design: HeaderDesign;
+  /** Minimum et/ou maximum d'affichage par jauge ; à défaut, attributs de l'entité puis échelle firmware. */
+  scales?: Partial<Record<Measurement, { min?: number; max?: number }>>;
   grid_options?: Record<string, unknown>;
 }
 
@@ -64,6 +66,21 @@ export function normalizeHeaderConfig(input: unknown): HeaderConfig {
   }
   const design = raw.design ?? 'standard';
   if (design !== 'standard' && design !== 'flowio') throw new Error('Design attendu : standard ou flowio');
+  const scales: NonNullable<HeaderConfig['scales']> = {};
+  if (raw.scales !== undefined) {
+    if (!raw.scales || typeof raw.scales !== 'object' || Array.isArray(raw.scales)) throw new Error('scales doit être un objet');
+    for (const [role, value] of Object.entries(raw.scales as Record<string, unknown>)) {
+      if (!(MEASUREMENTS as readonly string[]).includes(role)) throw new Error('Mesure inconnue dans scales');
+      if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Échelle invalide');
+      const { min, max } = value as { min?: unknown; max?: unknown };
+      for (const bound of [min, max]) if (bound !== undefined && bound !== null && (typeof bound !== 'number' || !Number.isFinite(bound))) throw new Error('Minimum et maximum doivent être des nombres');
+      if (typeof min === 'number' && typeof max === 'number' && max <= min) throw new Error('Le maximum doit être supérieur au minimum');
+      const entry: { min?: number; max?: number } = {};
+      if (typeof min === 'number') entry.min = min;
+      if (typeof max === 'number') entry.max = max;
+      if (entry.min !== undefined || entry.max !== undefined) scales[role as Measurement] = entry;
+    }
+  }
   const grid_options = raw.grid_options === undefined ? undefined : raw.grid_options;
   if (grid_options !== undefined && (!grid_options || typeof grid_options !== 'object' || Array.isArray(grid_options))) {
     throw new Error('grid_options doit être un objet');
@@ -75,6 +92,7 @@ export function normalizeHeaderConfig(input: unknown): HeaderConfig {
     measurements: [...new Set(supplied)] as Measurement[],
     status,
     design,
+    ...(Object.keys(scales).length ? { scales } : {}),
     ...(grid_options ? { grid_options: grid_options as Record<string, unknown> } : {})
   };
 }
