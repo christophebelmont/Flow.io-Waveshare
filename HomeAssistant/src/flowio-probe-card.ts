@@ -1,3 +1,4 @@
+import { EditorInstances, controllerField } from './instance';
 import { InstanceController } from './instance';
 import { LitElement, html, css, nothing } from 'lit';
 import './flowio-gauge';
@@ -101,6 +102,8 @@ class FlowioProbeCard extends LitElement {
 }
 
 class FlowioProbeCardEditor extends LitElement {
+  readonly instanceList = new EditorInstances(this, () => this.hass, () => this.config);
+
   static properties = { hass: { attribute: false }, config: { state: true }, error: { state: true } };
   declare hass?: Hass;
   private config?: ProbeConfig;
@@ -176,7 +179,7 @@ class FlowioProbeCardEditor extends LitElement {
       entity: 'Entité'
     };
     const schema = [
-      { name: 'controller', selector: { device: { integration: 'mqtt' } } },
+      controllerField(this.instanceList.list),
       { name: 'name_prefix', selector: { text: {} } },
       { name: 'entity', selector: { select: { mode: 'dropdown', options: this.options() } } }
     ];

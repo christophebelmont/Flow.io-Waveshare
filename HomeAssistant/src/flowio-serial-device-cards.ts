@@ -1,3 +1,4 @@
+import { EditorInstances, controllerField } from './instance';
 import { InstanceController } from './instance';
 import { LitElement, html, css, nothing } from 'lit';
 import { ensureHaElements } from './ha-controls';
@@ -299,6 +300,8 @@ abstract class FlowioSerialDeviceCard extends LitElement {
   `;
 }
 abstract class FlowioSerialCardEditor extends LitElement {
+  readonly instanceList = new EditorInstances(this, () => this.hass, () => this.config);
+
   static properties = { hass: { attribute: false }, config: { state: true }, error: { state: true } };
   declare hass?: Hass;
   protected abstract readonly kind: SerialCardKind;
@@ -325,7 +328,7 @@ abstract class FlowioSerialCardEditor extends LitElement {
       ({ number: { min, max, mode: 'box', step: 1 } });
     const schema = [
       { name: 'title', selector: { text: {} } },
-      { name: 'controller', selector: { device: { integration: 'mqtt' } } },
+      controllerField(this.instanceList.list),
       { name: 'device_slot', selector: numberSelector(0, 15) },
       { name: 'power_entity', selector: { text: {} } },
       { name: 'setpoint_entity', selector: { text: {} } },

@@ -1,3 +1,4 @@
+import { EditorInstances, controllerField } from './instance';
 import { InstanceController } from './instance';
 import { LitElement, html, css, nothing, type PropertyValues } from 'lit';
 import './flowio-graph-chart';
@@ -215,6 +216,8 @@ class FlowioGraphCard extends LitElement {
 }
 
 class FlowioGraphCardEditor extends LitElement {
+  readonly instanceList = new EditorInstances(this, () => this.hass, () => this.config);
+
   static properties = { hass: { attribute: false }, config: { state: true }, error: { state: true } };
   declare hass?: Hass;
   private config?: GraphConfig;
@@ -317,7 +320,7 @@ class FlowioGraphCardEditor extends LitElement {
     };
     const schema = [
       { name: 'title', selector: { text: {} } },
-      { name: 'controller', selector: { device: { integration: 'mqtt' } } },
+      controllerField(this.instanceList.list),
       { name: 'name_prefix', selector: { text: {} } },
       { name: 'hours_to_show', selector: { number: { min: 1, max: 168, step: 1, mode: 'box', unit_of_measurement: 'h' } } },
       { name: 'chart_type', selector: { select: { mode: 'dropdown', options: [{ value: 'line', label: 'Courbe' }, { value: 'bar', label: 'Barres' }] } } },

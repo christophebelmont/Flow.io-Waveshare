@@ -86,3 +86,46 @@ export class InstanceController implements ReactiveController {
     void loadInstances(callWS).then(() => this.host.requestUpdate()).catch(() => undefined);
   }
 }
+
+/** Champ « instance » des éditeurs : liste des instances Flow.io détectées, sinon sélecteur d'appareil générique. */
+export function controllerField(list?: readonly FlowioInstance[]) {
+  return {
+    name: 'controller',
+    selector: list?.length
+      ? { select: { mode: 'dropdown', options: list.map(item => ({ value: item.deviceId, label: item.name })) } }
+      : { device: { integration: 'mqtt' } }
+  };
+}
+
+interface EditorHost extends ReactiveControllerHost { dispatchEvent(event: Event): boolean }
+
+/**
+ * Éditeur : charge les instances détectées et, s'il y en a plusieurs et qu'aucune n'est choisie,
+ * pré-sélectionne la première (visible dans le YAML, modifiable ensuite).
+ */
+export class EditorInstances implements ReactiveController {
+  list?: FlowioInstance[];
+  private preselected = false;
+  constructor(
+    private readonly host: EditorHost,
+    private readonly hass: () => WithWS | undefined,
+    private readonly config: () => { controller?: string } | undefined
+  ) { host.addController(this); }
+
+  hostUpdate(): void {
+    const callWS = this.hass()?.callWS, config = this.config();
+    if (!callWS || !config) return;
+    const cached = cachedInstances(callWS);
+    if (!cached) {
+      void loadInstances(callWS).then(() => this.host.requestUpdate()).catch(() => undefined);
+      return;
+    }
+    this.list = cached;
+    if (this.preselected || config.controller || cached.length < 2) return;
+    this.preselected = true;
+    const { instance: _instance, ...rest } = config as Record<string, unknown>;
+    this.host.dispatchEvent(new CustomEvent('config-changed', {
+      detail: { config: { ...rest, controller: cached[0].deviceId } }, bubbles: true, composed: true
+    }));
+  }
+}

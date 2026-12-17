@@ -1,3 +1,4 @@
+import { EditorInstances, controllerField } from './instance';
 import { LitElement, html, css, nothing, type PropertyValues } from 'lit';
 import './order-list';
 import { normalizeController } from './entities';
@@ -190,6 +191,8 @@ export abstract class FlowioTileGridCard extends LitElement {
 }
 
 export abstract class FlowioTileGridEditor extends LitElement {
+  readonly instanceList = new EditorInstances(this, () => this.hass, () => this.config);
+
   static properties = { hass: { attribute: false }, config: { state: true }, error: { state: true } };
   declare hass?: Hass;
   protected config?: TileGridConfig;
@@ -239,7 +242,7 @@ export abstract class FlowioTileGridEditor extends LitElement {
     const schema = [
       { name: 'title', selector: { text: {} } },
       { name: 'columns', selector: { number: { min: 1, max: 6, step: 1, mode: 'box' } } },
-      { name: 'controller', selector: { device: { integration: 'mqtt' } } },
+      controllerField(this.instanceList.list),
       { name: 'name_prefix', selector: { text: {} } }
     ];
     const entitySchema = [{ name: 'entities', selector: { select: { multiple: true, mode: 'list', options: this.options() } } }];

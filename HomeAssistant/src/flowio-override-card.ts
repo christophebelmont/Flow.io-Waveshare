@@ -1,3 +1,4 @@
+import { EditorInstances, controllerField } from './instance';
 import { InstanceController } from './instance';
 import { LitElement, html, css, nothing } from 'lit';
 import { ensureHaElements } from './ha-controls';
@@ -123,6 +124,8 @@ class FlowioOverrideCard extends LitElement {
 }
 
 class FlowioOverrideCardEditor extends LitElement {
+  readonly instanceList = new EditorInstances(this, () => this.hass, () => this.config);
+
   static properties = { hass: { attribute: false }, config: { state: true }, error: { state: true } };
   declare hass?: Hass;
   private config?: OverrideConfig;
@@ -150,7 +153,7 @@ class FlowioOverrideCardEditor extends LitElement {
     if (!this.config || !this.hass) return nothing;
     const schema = [
       { name: 'title', selector: { text: {} } },
-      { name: 'controller', selector: { device: { integration: 'mqtt' } } },
+      controllerField(this.instanceList.list),
       { name: 'device', selector: { select: { mode: 'dropdown', options: this.options() } } }
     ];
     const labels: Record<string, string> = { title: 'Titre', controller: 'Instance Flow.io', device: 'Équipement à forcer' };

@@ -1,3 +1,4 @@
+import { EditorInstances, controllerField } from './instance';
 import { InstanceController } from './instance';
 import { LitElement, html, css, nothing } from 'lit';
 import { treatmentFromFirmware } from './modes-model';
@@ -78,6 +79,8 @@ class FlowioTreatmentCard extends LitElement {
 }
 
 class FlowioTreatmentCardEditor extends LitElement {
+  readonly instanceList = new EditorInstances(this, () => this.hass, () => this.config);
+
   static properties = { hass: { attribute: false }, config: { state: true }, error: { state: true } };
   declare hass?: Hass;
   private config?: TreatmentConfig;
@@ -98,7 +101,7 @@ class FlowioTreatmentCardEditor extends LitElement {
 
   render() {
     if (!this.config || !this.hass) return nothing;
-    const schema = [{ name: 'controller', selector: { device: { integration: 'mqtt' } } }];
+    const schema = [controllerField(this.instanceList.list)];
     const labels: Record<string, string> = { controller: 'Instance Flow.io' };
     return html`<p>Le type de traitement est lu depuis l’entité Flow.io « Type de désinfection ». Cette carte affiche les informations du traitement actif et ne permet pas de le modifier.</p>${this.error ? html`<p role=alert>${this.error}</p>` : nothing}<ha-form .hass=${this.hass} .data=${this.config} .schema=${schema} .computeLabel=${(field: { name: string }) => labels[field.name] ?? field.name} @value-changed=${this.changed}></ha-form>`;
   }

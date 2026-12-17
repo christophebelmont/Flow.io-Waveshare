@@ -1,3 +1,4 @@
+import { EditorInstances, controllerField } from './instance';
 import { InstanceController } from './instance';
 import { LitElement, html, css, nothing } from 'lit';
 import { available, type Hass } from './model';
@@ -110,6 +111,8 @@ class FlowioFiltrationCard extends LitElement {
 }
 
 class FlowioFiltrationCardEditor extends LitElement {
+  readonly instanceList = new EditorInstances(this, () => this.hass, () => this.config);
+
   static properties = { hass: { attribute: false }, config: { state: true }, error: { state: true } };
   declare hass?: Hass;
   private config?: FiltrationConfig;
@@ -133,7 +136,7 @@ class FlowioFiltrationCardEditor extends LitElement {
     const schema = [
       { name: 'title', selector: { text: {} } },
       { name: 'description', selector: { text: { multiline: true } } },
-      { name: 'controller', selector: { device: { integration: 'mqtt' } } }
+      controllerField(this.instanceList.list)
     ];
     const labels: Record<string, string> = { title: 'Titre', description: 'Description', controller: 'Instance Flow.io' };
     return html`${this.error ? html`<p role=alert>${this.error}</p>` : nothing}<ha-form .hass=${this.hass} .data=${this.config} .schema=${schema} .computeLabel=${(field: { name: string }) => labels[field.name] ?? field.name} @value-changed=${this.changed}></ha-form>`;

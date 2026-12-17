@@ -1,3 +1,4 @@
+import { EditorInstances, controllerField } from './instance';
 import { InstanceController } from './instance';
 import { LitElement, html, css, nothing } from 'lit';
 import type { Hass } from './model';
@@ -74,6 +75,8 @@ class FlowioStatusCard extends LitElement {
 }
 
 class FlowioStatusCardEditor extends LitElement {
+  readonly instanceList = new EditorInstances(this, () => this.hass, () => this.config);
+
   static properties = { hass: { attribute: false }, config: { state: true }, error: { state: true } };
   declare hass?: Hass;
   private config?: StatusConfig;
@@ -96,7 +99,7 @@ class FlowioStatusCardEditor extends LitElement {
     if (!this.config || !this.hass) return nothing;
     const schema = [
       { name: 'title', selector: { text: {} } },
-      { name: 'controller', selector: { device: { integration: 'mqtt' } } },
+      controllerField(this.instanceList.list),
       { name: 'items', selector: { select: { multiple: true, mode: 'list', options: STATUS_ITEMS.map(item => ({ value: item, label: statusLabel(item) })) } } }
     ];
     const labels: Record<string, string> = { title: 'Titre', controller: 'Instance Flow.io', items: 'Informations affichées' };

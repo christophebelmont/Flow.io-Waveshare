@@ -33,3 +33,13 @@ describe('détection des instances Flow.io', () => {
     expect(detectInstances([device('a', 'x')], mixed)).toEqual([]);
   });
 });
+
+import { controllerField } from '../src/instance';
+describe('champ instance des éditeurs', () => {
+  it('propose uniquement les instances détectées, sinon le sélecteur d’appareil', () => {
+    const field = controllerField([{ deviceId: 'a', name: 'Un', instance: 'unit_a' }, { deviceId: 'b', name: 'Deux', instance: 'unit_b' }]);
+    expect(field.selector).toEqual({ select: { mode: 'dropdown', options: [{ value: 'a', label: 'Un' }, { value: 'b', label: 'Deux' }] } });
+    expect(controllerField([]).selector).toEqual({ device: { integration: 'mqtt' } });
+    expect(controllerField(undefined).selector).toEqual({ device: { integration: 'mqtt' } });
+  });
+});

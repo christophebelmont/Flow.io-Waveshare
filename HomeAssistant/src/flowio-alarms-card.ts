@@ -1,3 +1,4 @@
+import { EditorInstances, controllerField } from './instance';
 import { InstanceController } from './instance';
 import { LitElement, html, css, nothing } from 'lit';
 import { alarmEntries, alarmSummary, normalizeAlarmsConfig, type AlarmsConfig } from './alarms-model';
@@ -64,6 +65,8 @@ class FlowioAlarmsCard extends LitElement {
 }
 
 class FlowioAlarmsCardEditor extends LitElement {
+  readonly instanceList = new EditorInstances(this, () => this.hass, () => this.config);
+
   static properties = { hass: { attribute: false }, config: { state: true }, error: { state: true } };
   declare hass?: Hass;
   private config?: AlarmsConfig;
@@ -86,7 +89,7 @@ class FlowioAlarmsCardEditor extends LitElement {
     if (!this.config || !this.hass) return nothing;
     const schema = [
       { name: 'title', selector: { text: {} } },
-      { name: 'controller', selector: { device: { integration: 'mqtt' } } },
+      controllerField(this.instanceList.list),
       { name: 'name_prefix', selector: { text: {} } }
     ];
     const labels: Record<string, string> = { title: 'Titre', controller: 'Instance Flow.io', name_prefix: 'Texte à retirer devant les noms (vide = automatique)' };

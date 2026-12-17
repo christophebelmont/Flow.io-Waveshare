@@ -1,3 +1,4 @@
+import { EditorInstances, controllerField } from './instance';
 import { InstanceController } from './instance';
 import { LitElement, html, css, nothing } from 'lit';
 import './order-list';
@@ -152,6 +153,8 @@ class FlowioAlarmDetailCard extends LitElement {
 }
 
 class FlowioAlarmDetailCardEditor extends LitElement {
+  readonly instanceList = new EditorInstances(this, () => this.hass, () => this.config);
+
   static properties = { hass: { attribute: false }, config: { state: true }, error: { state: true } };
   declare hass?: Hass;
   private config?: AlarmDetailConfig;
@@ -197,7 +200,7 @@ class FlowioAlarmDetailCardEditor extends LitElement {
     if (!this.config || !this.hass) return nothing;
     const schema = [
       { name: 'title', selector: { text: {} } },
-      { name: 'controller', selector: { device: { integration: 'mqtt' } } },
+      controllerField(this.instanceList.list),
       { name: 'name_prefix', selector: { text: {} } }
     ];
     const alarmSchema = [{ name: 'alarms', selector: { select: { multiple: true, mode: 'list', options: this.options() } } }];
