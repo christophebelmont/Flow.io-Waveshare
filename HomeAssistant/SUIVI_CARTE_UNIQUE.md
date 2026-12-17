@@ -53,6 +53,13 @@ Objectif : une seule carte Flow.io remplace les 18 cartes actuelles. Les règles
 - Tests `tests/unified-model.test.ts` ; démo `demo/cards.html` (paramètre `?c=` pour les colonnes) ; changelogs français et anglais.
 - Vérifié : `tsc`, compilation, 158 tests unitaires, rendu de la carte dans la démo.
 
+## Refonte « élément par élément » (étape 1 faite)
+- Les éléments s'ajoutent un par un (composant `flowio-element`) : mesures Eau, Air, pH, ORP, Pression (jauges : demi-cercle par défaut, 3/4 de cercle, barre, valeur ; pas de pastille de qualité, les zones de couleur suffisent), entrées analogiques (`sensor`), entrées numériques (`binary`), sorties (`switch` : interrupteur par défaut, case à cocher, bouton, tuile, pastille d'état).
+- Chaque élément : nom, icône, mode d'affichage, entité (filtrée sur l'instance choisie).
+- Ordre des groupes d'ajout : Piscine, Entrées, Équipements (sorties), puis Appareils RS485, Alarmes, Historique.
+- La section monolithique « Piscine » est retirée. Les autres cartes entières (État du bassin, Modes, Équipements, Sondes, Traitement…) restent proposées en attendant leur remplacement par des éléments.
+- Limite actuelle : la commande d'une sortie est un simple marche/arrêt, sans le verrou et la confirmation de la carte Équipements.
+
 ## À faire
 1. **Essayer l'éditeur dans Home Assistant** (non testé visuellement : la démo n'a pas les composants de formulaire de HA) et corriger ce qui ressort.
 2. Mode d'affichage **par élément** : jauges (valeur, barre, demi-cercle, 3/4 de cercle) et interrupteurs (cinq modes + segmenté). Aujourd'hui seule la forme des jauges de la section État du bassin existe, pour toute la section.

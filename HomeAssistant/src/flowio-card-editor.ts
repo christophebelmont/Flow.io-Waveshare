@@ -3,8 +3,8 @@ import './flowio-card';
 import { designField, applyDesignStyles } from './design';
 import { EditorInstances, controllerField } from './instance';
 import {
-  GROUP_LABELS, SECTIONS, SECTION_TYPES, SEPARATOR_STYLES, normalizeUnifiedConfig, sectionIcon, childConfig, serializeUnifiedConfig,
-  type CardSection, type SectionGroup, type SectionType, type UnifiedConfig, type UnifiedSection
+  GROUP_LABELS, SECTIONS, SECTION_TYPES, SEPARATOR_STYLES, DISPLAYS, DISPLAY_LABELS, normalizeUnifiedConfig, sectionIcon, sectionLabel, childConfig, serializeUnifiedConfig, isCard, isElement,
+  type CardSection, type ElementSection, type SectionGroup, type SectionType, type UnifiedConfig, type UnifiedSection
 } from './unified-model';
 import type { Hass } from './model';
 
@@ -110,7 +110,7 @@ export class FlowioCardEditor extends LitElement {
   }
 
   private sectionRow(section: UnifiedSection, index: number) {
-    const expanded = this.open === index, label = section.type === 'separator' ? 'Séparateur' : SECTIONS[section.type].label;
+    const expanded = this.open === index, label = sectionLabel(section);
     return html`<li class=${expanded ? 'row open' : 'row'} data-enabled=${section.enabled ? 'true' : 'false'}>
       <div class=row-head>
         <label class=check><input type=checkbox .checked=${section.enabled} @change=${(e: Event) => this.patchSection(index, { enabled: (e.target as HTMLInputElement).checked })} aria-label=${`Afficher ${label}`}></label>
@@ -126,25 +126,40 @@ export class FlowioCardEditor extends LitElement {
   }
 
   private sectionOptions(section: UnifiedSection, index: number) {
+    const element = isElement(section);
+    const entityFilter = section.type === 'sensor' ? ['sensor'] : section.type === 'switch' ? ['switch'] : ['binary_sensor'];
     const schema = [
       { name: 'title', selector: { text: {} } },
       { name: 'icon', selector: { icon: {} } },
+      ...(element ? [{ name: 'display', selector: { select: { mode: 'dropdown', options: DISPLAYS[section.type].map(value => ({ value, label: DISPLAY_LABELS[value] })) } } }] : []),
+      ...(element && section.type !== 'measure' ? [{ name: 'entity', selector: { entity: { filter: [{ domain: entityFilter, ...(this.config?.controller ? { device_id: this.config.controller } : {}) }] } } }] : []),
       ...(section.type === 'separator' ? [{ name: 'style', selector: { select: { mode: 'dropdown', options: SEPARATOR_STYLES.map(value => ({ value, label: STYLE_LABELS[value] })) } } }] : [])
     ];
-    const labels: Record<string, string> = { title: 'Titre (affiché au-dessus de la section)', icon: 'Icône', style: 'Style' };
-    const form = html`<ha-form .hass=${this.hass} .data=${{ title: section.title ?? '', icon: section.icon ?? '' }} .schema=${schema}
+    const labels: Record<string, string> = { title: element ? 'Nom affiché' : section.type === 'separator' ? 'Titre du séparateur' : 'Titre (affiché au-dessus de la section)', icon: 'Icône', style: 'Style', display: 'Affichage', entity: 'Entité' };
+    const data = { title: section.title ?? '', icon: section.icon ?? '', ...(element ? { display: section.display, entity: section.entity ?? '' } : {}), ...(section.type === 'separator' ? { style: section.style } : {}) };
+    const form = html`<ha-form .hass=${this.hass} .data=${data} .schema=${schema}
       .computeLabel=${(item: { name: string }) => labels[item.name] ?? item.name}
-      @value-changed=${(event: CustomEvent) => { event.stopPropagation(); const v = event.detail?.value ?? {}; this.patchSection(index, { title: v.title || undefined, icon: v.icon || undefined, ...(section.type === 'separator' ? { style: v.style ?? section.style } : {}) } as Partial<UnifiedSection>); }}></ha-form>`;
-    if (section.type === 'separator') return form;
+      @value-changed=${(event: CustomEvent) => {
+        event.stopPropagation();
+        const v = event.detail?.value ?? {};
+        this.patchSection(index, { title: v.title || undefined, icon: v.icon || undefined, ...(element ? { display: v.display ?? section.display, entity: v.entity || undefined } : {}), ...(section.type === 'separator' ? { style: v.style ?? section.style } : {}) } as Partial<UnifiedSection>);
+      }}></ha-form>`;
+    if (!isCard(section)) return form;
     return html`${form}<div class=card-options>${this.cardEditor(index, section) ?? nothing}</div>`;
   }
 
   private addGroups() {
-    const groups = Object.keys(GROUP_LABELS) as SectionGroup[];
+    const element = (type: ElementSection['type'], extra: Partial<ElementSection> = {}): ElementSection => ({ type, enabled: true, display: DISPLAYS[type][0], ...extra });
+    const measures: Array<[string, ElementSection['role']]> = [['Eau', 'water_temperature'], ['Air', 'air_temperature'], ['pH', 'ph'], ['ORP', 'orp'], ['Pression', 'pressure']];
+    const choice = (label: string, icon: string, make: () => UnifiedSection) => html`<button type=button class=choice @click=${() => this.add(make())}><ha-icon .icon=${icon} aria-hidden=true></ha-icon>${label}</button>`;
+    const blocks = (group: SectionGroup) => SECTION_TYPES.filter(type => SECTIONS[type].group === group).map(type => choice(SECTIONS[type].label, SECTIONS[type].icon, () => ({ type, enabled: true, config: {} })));
+    const details = (group: SectionGroup | 'inputs', label: string, icon: string, content: unknown) => html`<details><summary><ha-icon .icon=${icon} aria-hidden=true></ha-icon>${label}</summary><div class=choices>${content}</div></details>`;
     return html`<div class=add>
       <h3>Ajouter</h3>
-      ${groups.map(group => html`<details><summary><ha-icon .icon=${GROUP_LABELS[group].icon} aria-hidden=true></ha-icon>${GROUP_LABELS[group].label}</summary>
-        <div class=choices>${SECTION_TYPES.filter(type => SECTIONS[type].group === group).map(type => html`<button type=button class=choice @click=${() => this.add({ type, enabled: true, config: {} })}><ha-icon .icon=${SECTIONS[type].icon} aria-hidden=true></ha-icon>${SECTIONS[type].label}</button>`)}</div></details>`)}
+      ${details('pool', GROUP_LABELS.pool.label, GROUP_LABELS.pool.icon, html`${measures.map(([label, role]) => choice(label, sectionIcon(element('measure', { role })), () => element('measure', { role })))}${blocks('pool')}`)}
+      ${details('inputs', 'Entrées', 'mdi:import', html`${choice('Entrée analogique', 'mdi:gauge-low', () => element('sensor'))}${choice('Entrée numérique', 'mdi:checkbox-marked-circle-outline', () => element('binary'))}`)}
+      ${details('equipment', GROUP_LABELS.equipment.label, GROUP_LABELS.equipment.icon, html`${choice('Sortie', 'mdi:toggle-switch-outline', () => element('switch'))}${blocks('equipment')}`)}
+      ${(['serial', 'alarms', 'history'] as SectionGroup[]).map(group => details(group, GROUP_LABELS[group].label, GROUP_LABELS[group].icon, blocks(group)))}
       <button type=button class=choice @click=${() => this.add({ type: 'separator', enabled: true, style: 'solid' })}><ha-icon icon=mdi:minus aria-hidden=true></ha-icon>Séparateur</button>
     </div>`;
   }

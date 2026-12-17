@@ -29,4 +29,15 @@ describe('carte unique : modèle', () => {
   it('la configuration sérialisée porte le type de carte', () => {
     expect(serializeUnifiedConfig(normalizeUnifiedConfig({})).type).toBe('custom:flowio-card');
   });
+
+  it('valide les éléments individuels et leurs modes d\'affichage', () => {
+    const config = normalizeUnifiedConfig({ sections: [
+      { type: 'measure', role: 'pressure' }, { type: 'measure', role: 'ph', display: 'three_quarter' },
+      { type: 'sensor', entity: 'sensor.a04', display: 'bar' }, { type: 'switch', entity: 'switch.x', display: 'checkbox' }, { type: 'binary', entity: 'binary_sensor.y' }
+    ] });
+    expect(config.sections.map(s => (s as { display: string }).display)).toEqual(['arc', 'three_quarter', 'bar', 'checkbox', 'status']);
+    expect(() => normalizeUnifiedConfig({ sections: [{ type: 'measure' }] })).toThrow();
+    expect(() => normalizeUnifiedConfig({ sections: [{ type: 'switch', display: 'arc' }] })).toThrow();
+    expect(serializeUnifiedConfig(config).sections[0]).toEqual({ type: 'measure', display: 'arc', role: 'pressure' });
+  });
 });

@@ -1,7 +1,8 @@
 import { LitElement, html, css, nothing } from 'lit';
 import './flowio-cards';
 import { applyDesignStyles } from './design';
-import { normalizeUnifiedConfig, serializeUnifiedConfig, childConfig, sectionIcon, type UnifiedConfig, type UnifiedSection, SECTIONS } from './unified-model';
+import './flowio-element';
+import { normalizeUnifiedConfig, serializeUnifiedConfig, childConfig, elementConfig, isElement, sectionIcon, sectionLabel, type UnifiedConfig, type UnifiedSection, SECTIONS } from './unified-model';
 import type { Hass } from './model';
 
 type CardElement = HTMLElement & { hass?: Hass; setConfig?: (config: unknown) => void };
@@ -42,6 +43,7 @@ export class FlowioCard extends LitElement {
       <div class=grid style=${`grid-template-columns:${columns}`}>
         ${config.sections.map((section, index) => !section.enabled ? nothing : section.type === 'separator'
           ? html`<div class=separator data-style=${section.style} role=separator>${section.style === 'space' ? nothing : html`<span class=line></span>`}${section.title || section.icon ? html`<span class=label><ha-icon .icon=${sectionIcon(section)} aria-hidden=true></ha-icon>${section.title ?? ''}</span><span class=line></span>` : nothing}</div>`
+          : isElement(section) ? html`<div class=element data-element=${section.type}><div class=slot data-index=${index}></div></div>`
           : html`<section class=section data-section=${section.type}>${this.heading(section)}<div class=slot data-index=${index}></div></section>`)}
       </div>
     </div>`;
@@ -53,7 +55,7 @@ export class FlowioCard extends LitElement {
     for (const slot of Array.from(this.renderRoot.querySelectorAll<HTMLElement>('.slot'))) {
       const index = Number(slot.dataset.index), section = config.sections[index];
       if (!section || section.type === 'separator') continue;
-      const tag = SECTIONS[section.type].tag, child = childConfig(config, section), key = tag + JSON.stringify(child);
+      const tag = isElement(section) ? 'flowio-element' : SECTIONS[section.type].tag, child = isElement(section) ? elementConfig(config, section) : childConfig(config, section), key = tag + JSON.stringify(child);
       let entry = this.mounted.get(index);
       if (!entry || entry.element.localName !== tag || entry.element.parentElement !== slot) {
         slot.replaceChildren();
@@ -63,7 +65,7 @@ export class FlowioCard extends LitElement {
       }
       if (entry.key !== key) {
         try { entry.element.setConfig?.(child); entry.key = key; }
-        catch (error) { slot.replaceChildren(Object.assign(document.createElement('p'), { className: 'section-error', textContent: `${SECTIONS[section.type].label} : ${error instanceof Error ? error.message : 'configuration invalide'}` })); this.mounted.delete(index); continue; }
+        catch (error) { slot.replaceChildren(Object.assign(document.createElement('p'), { className: 'section-error', textContent: `${sectionLabel(section)} : ${error instanceof Error ? error.message : 'configuration invalide'}` })); this.mounted.delete(index); continue; }
       }
       if (this.hass && entry.element.hass !== this.hass) entry.element.hass = this.hass;
     }
@@ -73,7 +75,7 @@ export class FlowioCard extends LitElement {
     :host{display:block;container-type:inline-size;color:var(--primary-text-color);font-family:var(--ha-font-family-body,inherit)}
     .title{margin:0 0 12px;padding:0 4px;font-size:calc(1.15rem * var(--flowio-font-scale, 1.32));font-weight:600}
     .grid{display:grid;gap:12px;align-items:start}
-    .section{min-width:0}
+    .section,.element{min-width:0}
     .heading{display:flex;align-items:center;gap:8px;margin:0 0 8px;padding:0 4px;font-weight:600;font-size:calc(.95rem * var(--flowio-font-scale, 1.32))}
     .heading ha-icon{--mdc-icon-size:20px;color:var(--primary-color)}
     .separator{grid-column:1/-1;display:flex;align-items:center;gap:10px;margin:4px 0;color:var(--secondary-text-color)}

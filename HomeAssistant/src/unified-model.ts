@@ -1,5 +1,6 @@
 /** Modèle de la carte unique `flowio-card` : une liste ordonnée de sections, chacune réutilisant une carte Flow.io. */
 import { normalizeDesign, rejectLegacyPrefix, type Design } from './design';
+import { MEASUREMENTS, type Measurement } from './entities';
 
 export type SectionGroup = 'pool' | 'equipment' | 'serial' | 'alarms' | 'history';
 
@@ -21,7 +22,6 @@ export const GROUP_LABELS: Record<SectionGroup, { label: string; icon: string }>
 
 export const SECTIONS = {
   header: { tag: 'flowio-header-card', label: 'État du bassin (jauges)', group: 'pool', icon: 'mdi:gauge' },
-  pool: { tag: 'flowio-pool-card', label: 'Piscine', group: 'pool', icon: 'mdi:pool' },
   modes: { tag: 'flowio-modes-card', label: 'Modes', group: 'pool', icon: 'mdi:cog-outline' },
   status: { tag: 'flowio-status-card', label: 'État système', group: 'pool', icon: 'mdi:chip' },
   link: { tag: 'flowio-link-card', label: 'Lien', group: 'pool', icon: 'mdi:open-in-new' },
@@ -63,7 +63,41 @@ export interface SeparatorSection {
   style: SeparatorStyle;
 }
 
-export type UnifiedSection = CardSection | SeparatorSection;
+/** Éléments individuels (un par mesure, entrée ou sortie), affichés par le composant `flowio-element`. */
+export const ELEMENT_KINDS = ['measure', 'sensor', 'switch', 'binary'] as const;
+export type ElementKind = typeof ELEMENT_KINDS[number];
+export const GAUGE_DISPLAYS = ['arc', 'three_quarter', 'bar', 'value'] as const;
+export const SWITCH_DISPLAYS = ['toggle', 'checkbox', 'button', 'tile', 'status'] as const;
+export const BINARY_DISPLAYS = ['status', 'checkbox'] as const;
+export const DISPLAYS: Record<ElementKind, readonly string[]> = {
+  measure: GAUGE_DISPLAYS, sensor: GAUGE_DISPLAYS, switch: SWITCH_DISPLAYS, binary: BINARY_DISPLAYS
+};
+export const DISPLAY_LABELS: Record<string, string> = {
+  arc: 'Demi-cercle', three_quarter: '3/4 de cercle', bar: 'Barre', value: 'Valeur seule',
+  toggle: 'Interrupteur', checkbox: 'Case à cocher', button: 'Bouton', tile: 'Tuile', status: 'Pastille d’état'
+};
+
+export interface ElementSection {
+  type: ElementKind;
+  enabled: boolean;
+  /** Nom affiché (remplace le nom par défaut). */
+  title?: string;
+  icon?: string;
+  /** Mesure métier (type `measure`). */
+  role?: Measurement;
+  /** Entité Home Assistant choisie (types `sensor`, `switch`, `binary`). */
+  entity?: string;
+  display: string;
+}
+
+export type UnifiedSection = CardSection | SeparatorSection | ElementSection;
+
+export function isElement(section: UnifiedSection): section is ElementSection {
+  return (ELEMENT_KINDS as readonly string[]).includes(section.type);
+}
+export function isCard(section: UnifiedSection): section is CardSection {
+  return section.type !== 'separator' && !isElement(section);
+}
 
 export interface UnifiedConfig {
   title: string;
@@ -92,6 +126,13 @@ export function normalizeSection(input: unknown, index = 0): UnifiedSection {
     const style = input.style ?? 'solid';
     if (!(SEPARATOR_STYLES as readonly unknown[]).includes(style)) throw new Error(`sections[${index}].style attendu : ${SEPARATOR_STYLES.join(', ')}`);
     return { type: 'separator', enabled, title, icon, style: style as SeparatorStyle };
+  }
+  if ((ELEMENT_KINDS as readonly unknown[]).includes(input.type)) {
+    const kind = input.type as ElementKind, display = input.display ?? DISPLAYS[kind][0];
+    if (typeof display !== 'string' || !DISPLAYS[kind].includes(display)) throw new Error(`sections[${index}].display attendu : ${DISPLAYS[kind].join(', ')}`);
+    const role = input.role === undefined ? undefined : input.role, entity = text(input.entity, `sections[${index}].entity`);
+    if (kind === 'measure' && !(MEASUREMENTS as readonly unknown[]).includes(role)) throw new Error(`sections[${index}].role attendu : ${MEASUREMENTS.join(', ')}`);
+    return { type: kind, enabled, title, icon, display, ...(kind === 'measure' ? { role: role as Measurement } : {}), ...(entity ? { entity } : {}) };
   }
   if (typeof input.type !== 'string' || !(input.type in SECTIONS)) throw new Error(`sections[${index}].type inconnu : ${String(input.type)}`);
   if (input.config !== undefined && !isRecord(input.config)) throw new Error(`sections[${index}].config doit être un objet`);
@@ -123,9 +164,24 @@ export function childConfig(config: UnifiedConfig, section: CardSection): Record
   return child;
 }
 
+const ELEMENT_ICONS: Record<ElementKind, string> = { measure: 'mdi:gauge', sensor: 'mdi:gauge-low', switch: 'mdi:toggle-switch-outline', binary: 'mdi:checkbox-marked-circle-outline' };
+const MEASURE_ICONS: Record<Measurement, string> = { water_temperature: 'mdi:pool-thermometer', air_temperature: 'mdi:thermometer', ph: 'mdi:flask-outline', orp: 'mdi:water-check-outline', pressure: 'mdi:gauge' };
+/** Configuration transmise à `flowio-element` : l'instance et le design viennent toujours de la carte unique. */
+export function elementConfig(config: UnifiedConfig, section: ElementSection): Record<string, unknown> {
+  return { kind: section.type, display: section.display, role: section.role, entity: section.entity, name: section.title, icon: section.icon, design: config.design, ...(config.controller ? { controller: config.controller } : {}) };
+}
+
 export function sectionIcon(section: UnifiedSection): string {
   if (section.icon) return section.icon;
-  return section.type === 'separator' ? 'mdi:minus' : SECTIONS[section.type].icon;
+  if (section.type === 'separator') return 'mdi:minus';
+  if (isElement(section)) return section.role ? MEASURE_ICONS[section.role] : ELEMENT_ICONS[section.type];
+  return SECTIONS[section.type].icon;
+}
+const MEASURE_LABELS: Record<Measurement, string> = { water_temperature: 'Eau', air_temperature: 'Air', ph: 'pH', orp: 'ORP', pressure: 'Pression' };
+export function sectionLabel(section: UnifiedSection): string {
+  if (section.type === 'separator') return 'Séparateur';
+  if (isElement(section)) return section.role ? MEASURE_LABELS[section.role] : ({ sensor: 'Entrée analogique', switch: 'Sortie', binary: 'Entrée numérique' } as Record<string, string>)[section.type];
+  return SECTIONS[section.type].label;
 }
 
 /** Valeur stockée dans le YAML : les champs vides sont omis. */
@@ -140,6 +196,7 @@ export function serializeUnifiedConfig(config: UnifiedConfig) {
       const { type, enabled, title, icon } = section;
       const base = { type, ...(enabled ? {} : { enabled }), ...(title ? { title } : {}), ...(icon ? { icon } : {}) };
       if (section.type === 'separator') return { ...base, style: section.style };
+      if (isElement(section)) return { ...base, display: section.display, ...(section.role ? { role: section.role } : {}), ...(section.entity ? { entity: section.entity } : {}) };
       return Object.keys(section.config).length ? { ...base, config: section.config } : base;
     })
   };
