@@ -1,6 +1,6 @@
 """Create a release from a validated HA package; never replace an existing release.
 
-A beta is published directly (set FLOWIO_HA_DRAFT=1 to keep it as a draft); a stable release stays a draft."""
+A release v<version>.<N> is published directly (set FLOWIO_HA_DRAFT=1 to keep it as a draft)."""
 import hashlib
 import json
 import os

@@ -136,12 +136,12 @@ def local_workspace():
 
 def main():
     mode = sys.argv[1] if len(sys.argv) > 1 else "build"
-    if mode not in ("build", "check", "test", "audit", "package", "release", "beta"):
-        raise SystemExit("Expected build, check, test, audit, package, release or beta")
+    if mode not in ("build", "check", "test", "audit", "package", "release"):
+        raise SystemExit("Expected build, check, test, audit, package or release")
     version = check_version()
     package = ROOT / "binary" / version
-    publish_mode = mode if mode in ("release", "beta") else None
-    if mode in ("build", "release", "beta"):
+    publish_mode = "release" if mode == "release" else None
+    if mode in ("build", "release"):
         mode = "package"
     if mode == "package":
         tracked = subprocess.check_output(["git", "ls-files", "--", "binary/" + version + "/"], cwd=ROOT, text=True).strip()
@@ -227,12 +227,11 @@ def main():
         return first or second
     if publish_mode:
         tag = "v" + version
-        if publish_mode == "beta":
-            # Numéro incrémenté automatiquement (v<version>.<N>) ; FLOWIO_HA_BETA=<N> force un numéro.
-            number = os.environ.get("FLOWIO_HA_BETA", "auto")
-            if number != "auto" and (not number.isascii() or not number.isdecimal() or number.startswith("0")):
-                raise RuntimeError("FLOWIO_HA_BETA must be a positive integer")
-            tag += "." + number
+        # Numéro incrémenté automatiquement (v<version>.<N>) ; FLOWIO_HA_RELEASE=<N> force un numéro.
+        number = os.environ.get("FLOWIO_HA_RELEASE", "auto")
+        if number != "auto" and (not number.isascii() or not number.isdecimal() or number.startswith("0")):
+            raise RuntimeError("FLOWIO_HA_RELEASE must be a positive integer")
+        tag += "." + number
         subprocess.run([sys.executable, str(ROOT / "scripts" / "draft-release.py"),
                         str(package), tag], cwd=ROOT, check=True)
     return 0
