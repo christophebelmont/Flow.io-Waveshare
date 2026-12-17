@@ -19,6 +19,12 @@ Ce guide explique comment installer les cartes Flow.io dans Home Assistant (HA),
 6. Contrôler la ressource : **Paramètres → Tableaux de bord → ⋮ → Ressources**. Elle doit contenir :
    `/hacsfiles/flowio-home-assistant-cards/flowio-home-assistant-cards.js` de type **Module JavaScript**. HACS l'ajoute normalement seul ; ne pas en ajouter une seconde copie (ancienne installation manuelle).
 
+**Méthode rapide (lien « My Home Assistant »)** : au lieu des étapes 1 à 3, ouvrir ce lien en remplaçant `<propriétaire>` par le propriétaire du dépôt GitHub. La première fois, la page demande l'adresse de votre Home Assistant, puis ouvre directement la fiche du dépôt dans HACS :
+
+`https://my.home-assistant.io/redirect/hacs_repository/?owner=<propriétaire>&repository=Flow.io-Waveshare&category=plugin`
+
+Il reste ensuite à cliquer sur **Télécharger** (étape 4). Le lien installe le paquet ; il ne place pas les cartes sur un tableau de bord (voir la section 4).
+
 L'installation manuelle (copie du fichier) est décrite dans [HACS.md](HACS.md).
 
 ## 3. Mettre à jour
