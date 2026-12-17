@@ -11,7 +11,7 @@
 - Champ `design` (`flowio` par défaut, ou `standard`) sur toutes les cartes, avec sélecteur dans chaque éditeur.
 - Carte « Sonde » supprimée : la carte Sondes avec une seule entité la remplace.
 - Éditeurs : instance résolue, listes d’entités limitées à l’instance choisie ; alarmes sans doublon ; entête en arcs de 270° avec min/max par défaut affichés.
-- Jauges : échelles du firmware (eau 0–40 °C, air −10–45 °C, pH 6,4–8,4, ORP 350–900 mV, pression 0–1,8 bar) ; pH et ORP affichent les zones vert/orange/rouge du firmware (pH 6,8/7,0/7,6/7,8 ; ORP 500/620/760/820 mV), y compris dans l’entête.
+- Jauges : échelles du firmware (eau 0–40 °C, air −10–45 °C, pH 6,4–8,4, ORP 350–900 mV, pression 0–2,5 bar comme le cadran Nextion) ; pH et ORP affichent les zones vert/orange/rouge du firmware (pH 6,8/7,0/7,6/7,8 ; ORP 500/620/760/820 mV), y compris dans l’entête.
 - L’éditeur n’enregistre plus l’instance interne ; une carte sans instance utilisable affiche un message (choisir l’instance, ou aucune détectée).
 - Cartes Polytropic et AquaGem intégrées.
 - Version alignée sur celle du firmware ; construction et tests via `pio run -e homeassistant`.
