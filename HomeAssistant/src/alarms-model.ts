@@ -1,3 +1,4 @@
+import { entityFor, instanceEntries } from './instance-registry';
 import { normalizeController } from './entities';
 import { available, type Hass } from './model';
 
@@ -46,21 +47,20 @@ export function normalizeAlarmsConfig(input: unknown): AlarmsConfig {
 }
 
 export function alarmEntries(hass: Hass | undefined, prefix: string): AlarmEntry[] {
-  const stem = prefix ? `${prefix}_` : '';
-  const start = `binary_sensor.${stem}alm_`;
-  return Object.entries(hass?.states ?? {}).flatMap(([entityId, state]) => {
-    if (!entityId.startsWith(start) || !entityId.endsWith('_active')) return [];
-    const id = entityId.slice(start.length, -7);
-    if (!/^[0-9]+$/.test(id)) return [];
+  return instanceEntries(prefix, hass?.states ?? {}, ['binary_sensor']).flatMap(({ entityId, key }) => {
+    const match = /(?:^|[._])alm_([0-9]+)_active(?:_|$)/.exec(key);
+    const state = hass?.states[entityId];
+    if (!match || !state) return [];
+    const id = match[1];
     const title = typeof state.attributes.friendly_name === 'string' ? state.attributes.friendly_name : `Alarme #${id}`;
-    return [{ id, entityId, title, resetEntity: `button.${stem}alm_${id}_reset`, active: state.state === 'on' }];
+    return [{ id, entityId, title, resetEntity: entityFor(prefix, 'button', `alm_${id}_reset`), active: state.state === 'on' }];
   }).sort((a, b) => Number(a.id) - Number(b.id));
 }
 
 export function alarmSummary(hass: Hass | undefined, prefix: string): AlarmSummary {
   const entries = alarmEntries(hass, prefix);
   const active = entries.filter(entry => entry.active).length;
-  const countState = hass?.states[`sensor.${prefix ? `${prefix}_` : ''}alm_active_count`];
+  const countState = hass?.states[entityFor(prefix, 'sensor', 'alm_active_count')];
   if (!entries.length && !countState) return { total: 0, active: 0, tone: 'unknown', label: 'Surveillance indisponible' };
   const total = entries.length || (available(countState) ? Number(countState.state) || 0 : 0);
   if (active > 0) return { total, active, tone: 'alert', label: `${active} alarme${active > 1 ? 's' : ''} active${active > 1 ? 's' : ''}` };

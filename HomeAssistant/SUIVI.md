@@ -21,7 +21,7 @@ Fichier de reprise : à relire en entier au début de chaque session, à mettre 
 10. Les noms d'instance (`flowio`, `flowiolab`…) ne sont que des exemples : jamais en dur dans le code ni les tests (tests : `unit_a`, `unit_b`).
 
 ## Décisions techniques
-- Point d'entrée unique des identifiants : `entityId(prefix, role)` dans `src/entities.ts`. L'« identifiant d'instance » interne (ex-préfixe) n'est plus saisi : il est **déduit du registre HA** pour l'appareil choisi (vote sur les suffixes firmware connus, sur les entités de cet appareil seulement).
+- Résolution par le registre HA, **par `unique_id`** (contrat firmware `deviceId_objectId[_nom]`, suffixe délimité par `_`), jamais par la forme de l'`entity_id` (renommable, nommé par HA). Module `src/instance-registry.ts` : `entityFor(instance, domaine, suffixe)` ('' si absente/désactivée/ambiguë ; `io_ph` ≠ `io_ph_pmp` par priorité à la fin d'identité), `instanceEntries` pour les listes (alarmes, historiques, éditeurs). Instance détectée = id d'appareil (`src/instance.ts`, ≥3 rôles firmware). Instance non enregistrée (tests/démo) : construction `domaine.préfixe_suffixe`.
 - Configuration utilisateur : clé `device` (id d'appareil du registre, sélecteur `device` HA). Absente + une seule instance détectée = utilisée ; plusieurs instances = choix obligatoire (message explicite).
 - Détection d'une instance Flow.io : appareil avec au moins 3 signatures de rôle firmware parmi les entités.
 - Alarmes (ex-MQTT) : à remplacer par l'entité native d'évaluation des alarmes (interrupteur HA) ; à confirmer côté firmware.
@@ -38,7 +38,7 @@ Fichier de reprise : à relire en entier au début de chaque session, à mettre 
 | Lot | Contenu | État |
 |---|---|---|
 | 0 | Base : sources du dépôt de cartes + Polytropic/AquaGem copiées dans `HomeAssistant/`, scripts PlatformIO, env `homeassistant`, `hacs.json` racine, CI racine, `alm_enabled` firmware, version firmware | fait (non validé) |
-| 1 | Découverte des instances par le registre HA (`src/instance.ts`, `InstanceController` dans chaque carte), tests `tests/instance.test.ts` | fait, 139 tests OK |
+| 1 | Découverte par le registre HA + résolution par unique_id (`instance.ts`, `instance-registry.ts`, `InstanceController` dans chaque carte) | fait, 144 tests OK ; à valider en HA réel (beta.17 : détection par entity_id insuffisante, corrigée) |
 | 2 | Éditeurs : sélecteur d'appareil `controller`, suppression `entity_prefix`/`fio`/`mqtt_topic`, noms d'instance en dur retirés (tests : `unit_a`/`unit_b`) | fait |
 | 3 | Suppression `maintenance-mqtt.ts`, alarmes via `switch.<instance>_alm_enabled` | fait |
 | 4 | Cartes Polytropic/AquaGem sur le même mécanisme (`powerEntity`/`setpointEntity` calculés au rendu) | fait |
@@ -47,4 +47,5 @@ Fichier de reprise : à relire en entier au début de chaque session, à mettre 
 
 ## Journal
 - 2026-12-16 : redémarrage depuis `dev`, lot 0 en place.
+- 2026-12-17 : beta.17 installée : liste d'instances vide dans HA (détection par forme d'entity_id). Remplacée par la résolution par unique_id (comme l'ancienne branche). Éditeurs : liste des instances + pré-sélection de la première. Bêta publiée directement (`FLOWIO_HA_BETA=N`, `FLOWIO_HA_DRAFT=1` pour brouillon). Correctif build RemoteDisplay sur dev et cette branche.
 - 2026-12-16 : lots 1 à 4 et doc faits ; consigne ajoutée : aucun nom d'instance (`flowio`, `flowiolab`…) en dur, ce ne sont que des exemples.

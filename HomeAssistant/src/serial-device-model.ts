@@ -1,3 +1,4 @@
+import { entityFor } from './instance-registry';
 /** Shared HA entity mappings and safe setpoint validation for RS485 cards. */
 export type SerialCardKind = 'polytropic' | 'aquagem';
 export type EntityState = { state: string; attributes: Record<string, unknown> };
@@ -47,14 +48,13 @@ export function normalizeSerialDeviceConfig(input: unknown, kind: SerialCardKind
 }
 /** Entité marche/arrêt : surcharge de la configuration, sinon déduite de l'instance détectée. */
 export function powerEntity(c: SerialDeviceCardConfig): string {
-  return c.power_entity || 'switch.' + (c.instance ? c.instance + '_' : '') + 'io_' +
-    (c.type.includes('polytropic') ? 'wat_htr' : 'flt_pmp');
+  return c.power_entity || entityFor(c.instance, 'switch', 'io_' + (c.type.includes('polytropic') ? 'wat_htr' : 'flt_pmp'));
 }
 export function setpointEntity(c: SerialDeviceCardConfig): string {
-  return c.setpoint_entity || 'number.' + (c.instance ? c.instance + '_' : '') + 'pd' + c.device_slot + '_setpoint';
+  return c.setpoint_entity || entityFor(c.instance, 'number', 'pd' + c.device_slot + '_setpoint');
 }
 export function dataSensorId(prefix: string, id: number): string {
-  return 'sensor.' + (prefix ? prefix + '_' : '') + 'data_' + id;
+  return entityFor(prefix, 'sensor', 'data_' + id);
 }
 /** Flow.io legacy equipment IDs: metrics 0..31 at 176 + slot*32. */
 export function deviceMetricId(prefix: string, slot: number, offset: number): string {
@@ -68,7 +68,7 @@ export function compressorFrequencyId(prefix: string, slot: number): string {
   return dataSensorId(prefix, 690 + slot * 8);
 }
 export function waterTemperatureId(prefix: string): string {
-  return 'sensor.' + (prefix ? prefix + '_' : '') + 'io_wat_tmp';
+  return entityFor(prefix, 'sensor', 'io_wat_tmp');
 }
 export function numericValue(state: EntityState | undefined): number | undefined {
   if (!state || ['unknown', 'unavailable', 'none', ''].includes(state.state.trim().toLowerCase()))

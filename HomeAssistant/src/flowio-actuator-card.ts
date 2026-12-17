@@ -1,3 +1,4 @@
+import { instanceEntityIds } from './instance-registry';
 import { EditorInstances, controllerField } from './instance';
 import { InstanceController } from './instance';
 import { LitElement, html, css, nothing } from 'lit';
@@ -213,8 +214,7 @@ class FlowioActuatorCardEditor extends LitElement {
 
   private options(): { value: string; label: string }[] {
     if (!this.hass || !this.config) return [];
-    const stem = this.config.instance ? `${this.config.instance}_` : '';
-    const ids = Object.keys(this.hass.states).filter(id => id.startsWith(`switch.${stem}`)).sort();
+    const ids = instanceEntityIds(this.config.instance ?? '', this.hass.states, ['switch']);
     const prefix = this.config.name_prefix || commonEntityPrefix(ids, this.hass.states);
     return ids.map(id => ({ value: id, label: `${displayName(entityName(id, this.hass!.states[id]), prefix)} · ${id}` }));
   }

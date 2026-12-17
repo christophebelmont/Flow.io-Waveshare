@@ -1,3 +1,4 @@
+import { instanceEntityIds } from './instance-registry';
 import { DEFINITIONS, normalizeController, type Role } from './entities';
 import { MODES } from './modes-model';
 import type { EntityState, Hass } from './model';
@@ -92,10 +93,7 @@ export function stateActiveColor(config: StateHistoryConfig, id: string): string
 
 export function stateHistoryIds(hass: Hass | undefined, prefix: string): string[] {
   if (!hass) return [];
-  const stem = prefix ? `${prefix}_` : '';
-  return Object.keys(hass.states)
-    .filter(id => id.startsWith(`switch.${stem}`) || id.startsWith(`binary_sensor.${stem}`))
-    .sort();
+  return instanceEntityIds(prefix, hass.states, ['switch', 'binary_sensor']);
 }
 
 export function stateIcon(id: string, state?: EntityState): string {

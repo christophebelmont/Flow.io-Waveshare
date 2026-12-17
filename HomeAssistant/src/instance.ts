@@ -1,11 +1,11 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import { DEFINITIONS } from './entities';
+import { setRegistryEntities, uniqueIdHasSuffix, type RegistryEntity } from './instance-registry';
 
-/** Une instance Flow.io détectée dans le registre Home Assistant. */
+/** Une instance Flow.io détectée dans le registre Home Assistant (`instance` = id de l'appareil). */
 export interface FlowioInstance { deviceId: string; name: string; instance: string }
 
 interface RegistryDevice { id: string; name?: string | null; name_by_user?: string | null }
-interface RegistryEntity { entity_id: string; device_id?: string | null; disabled_by?: string | null; platform?: string }
 type CallWS = <T>(message: Record<string, unknown>) => Promise<T>;
 
 const MIN_SIGNATURES = 3;
@@ -13,27 +13,19 @@ const CACHE_MS = 30_000;
 const SIGNATURES = Object.values(DEFINITIONS).map(([domain, suffix]) => ({ domain: domain as string, suffix: suffix as string }));
 
 /**
- * Détecte les instances Flow.io. Pour chaque appareil, l'identifiant d'instance est la partie commune
- * des identifiants d'entités avant les suffixes firmware connus. Ambigu ou insuffisant : appareil ignoré.
+ * Détecte les instances Flow.io : appareil MQTT dont au moins 3 rôles firmware sont présents, retrouvés par
+ * l'unique_id (fabricant, modèle et préfixe sont configurables : ce ne sont pas des filtres).
  */
 export function detectInstances(devices: readonly RegistryDevice[], entities: readonly RegistryEntity[]): FlowioInstance[] {
   const found: FlowioInstance[] = [];
   for (const device of devices) {
-    const stems = new Map<string, Set<string>>();
-    for (const entity of entities) {
-      if (entity.device_id !== device.id || entity.disabled_by) continue;
-      const [domain, object] = entity.entity_id.split('.');
-      if (!domain || !object) continue;
-      for (const signature of SIGNATURES) {
-        if (signature.domain !== domain || !object.endsWith(`_${signature.suffix}`)) continue;
-        const stem = object.slice(0, -signature.suffix.length - 1);
-        if (!stem) continue;
-        (stems.get(stem) ?? stems.set(stem, new Set()).get(stem)!).add(signature.suffix);
-      }
+    const owned = entities.filter(entity => entity.device_id === device.id && entity.unique_id && !entity.disabled_by &&
+      (!entity.platform || entity.platform === 'mqtt'));
+    const roles = SIGNATURES.filter(({ domain, suffix }) =>
+      owned.some(entity => entity.entity_id.startsWith(domain + '.') && uniqueIdHasSuffix(entity.unique_id!, suffix)));
+    if (roles.length >= MIN_SIGNATURES) {
+      found.push({ deviceId: device.id, name: device.name_by_user || device.name || device.id, instance: device.id });
     }
-    const ranked = [...stems].map(([stem, suffixes]) => ({ stem, count: suffixes.size })).sort((a, b) => b.count - a.count);
-    if (!ranked.length || ranked[0].count < MIN_SIGNATURES || ranked[1]?.count === ranked[0].count) continue;
-    found.push({ deviceId: device.id, name: device.name_by_user || device.name || ranked[0].stem, instance: ranked[0].stem });
   }
   return found.sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -48,7 +40,8 @@ export function loadInstances(callWS: CallWS): Promise<FlowioInstance[]> {
     callWS<RegistryDevice[]>({ type: 'config/device_registry/list' }),
     callWS<RegistryEntity[]>({ type: 'config/entity_registry/list' })
   ]).then(([devices, entities]) => {
-    entry.list = detectInstances(devices, entities.filter(entity => !entity.platform || entity.platform === 'mqtt'));
+    setRegistryEntities(entities);
+    entry.list = detectInstances(devices, entities);
     entry.at = Date.now();
     return entry.list;
   }).finally(() => { entry.pending = undefined; });
@@ -82,7 +75,7 @@ export class InstanceController implements ReactiveController {
     const callWS = this.hass()?.callWS, config = this.config();
     if (!callWS || !config) return;
     const list = cachedInstances(callWS);
-    if (list) { config.instance = selectInstance(list, config.controller)?.instance ?? ''; return; }
+    if (list) { if (list.length) config.instance = selectInstance(list, config.controller)?.instance ?? ''; return; }
     void loadInstances(callWS).then(() => this.host.requestUpdate()).catch(() => undefined);
   }
 }

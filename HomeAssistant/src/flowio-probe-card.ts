@@ -1,3 +1,4 @@
+import { instanceEntityIds } from './instance-registry';
 import { EditorInstances, controllerField } from './instance';
 import { InstanceController } from './instance';
 import { LitElement, html, css, nothing } from 'lit';
@@ -150,8 +151,7 @@ class FlowioProbeCardEditor extends LitElement {
 
   private options(): { value: string; label: string }[] {
     if (!this.hass || !this.config) return [];
-    const stem = this.config.instance ? `${this.config.instance}_` : '';
-    const ids = Object.keys(this.hass.states).filter(id => id.startsWith(`sensor.${stem}`)).sort();
+    const ids = instanceEntityIds(this.config.instance ?? '', this.hass.states, ['sensor']);
     const prefix = probeNamePrefix(this.config, this.hass.states);
     return ids.map(id => ({ value: id, label: `${probeDisplayName(rawProbeName(id, this.hass!.states[id]), prefix)} · ${id}` }));
   }

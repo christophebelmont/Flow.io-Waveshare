@@ -1,3 +1,4 @@
+import { entityFor } from './instance-registry';
 import { normalizeController } from './entities';
 import { powerBindings, systemBindings } from './firmware-model';
 import { numericValue } from './gauge-model';
@@ -59,7 +60,7 @@ export function statusBindings(prefix: string, items: readonly StatusItem[]): { 
   return items.map(item => {
     const source = item === 'voltage' || item === 'current' ? power : system;
     const found = source.find(binding => binding.id.endsWith(item));
-    return { item, id: found ? found.id : `sensor.${prefix ? `${prefix}_` : ''}${item}`, label: LABELS[item] };
+    return { item, id: found ? found.id : entityFor(prefix, 'sensor', `${item}`), label: LABELS[item] };
   });
 }
 

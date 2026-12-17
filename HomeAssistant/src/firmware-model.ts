@@ -1,3 +1,4 @@
+import { entityFor } from './instance-registry';
 import type { Hass } from './model';
 
 export const CALCULATED_VALUES = ['v00', 'v01', 'v02', 'v03', 'v04'] as const;
@@ -57,32 +58,31 @@ const SYSTEM_ENTITIES = [
 ] as const;
 
 export function calculatedValueId(prefix: string, value: CalculatedValue) {
-  return `sensor.${prefix ? `${prefix}_` : ''}io_value_${value}`;
+  return entityFor(prefix, 'sensor', `io_value_${value}`);
 }
 
 export function deviceMetricId(prefix: string, slot: number, metric: DeviceMetric) {
-  return `sensor.${prefix ? `${prefix}_` : ''}data_${176 + slot * 32 + DEVICE_METRIC_DEFINITIONS[metric].id}`;
+  return entityFor(prefix, 'sensor', `data_${176 + slot * 32 + DEVICE_METRIC_DEFINITIONS[metric].id}`);
 }
 
 export function operationEntityId(prefix: string, operation: Operation) {
   const suffix = OPERATION_DEFINITIONS[operation].entity;
-  return `button.${prefix ? `${prefix}_` : ''}${suffix}`;
+  return entityFor(prefix, 'button', `${suffix}`);
 }
 
 export function systemEntityId(prefix: string, suffix: typeof SYSTEM_ENTITIES[number][0]) {
-  return `sensor.${prefix ? `${prefix}_` : ''}${suffix}`;
+  return entityFor(prefix, 'sensor', `${suffix}`);
 }
 
 export function overrideEntityIds(prefix: string) {
-  const stem = prefix ? `${prefix}_` : '';
   return {
-    target: `select.${stem}pdm_ovr_target`,
-    duration: `number.${stem}pdm_ovr_min`,
-    state: `sensor.${stem}pdm_ovr_state`,
-    active: `sensor.${stem}pdm_ovr_active`,
-    on: `button.${stem}pdm_ovr_on`,
-    off: `button.${stem}pdm_ovr_off`,
-    release: `button.${stem}pdm_ovr_release`
+    target: entityFor(prefix, 'select', 'pdm_ovr_target'),
+    duration: entityFor(prefix, 'number', 'pdm_ovr_min'),
+    state: entityFor(prefix, 'sensor', 'pdm_ovr_state'),
+    active: entityFor(prefix, 'sensor', 'pdm_ovr_active'),
+    on: entityFor(prefix, 'button', 'pdm_ovr_on'),
+    off: entityFor(prefix, 'button', 'pdm_ovr_off'),
+    release: entityFor(prefix, 'button', 'pdm_ovr_release')
   };
 }
 
@@ -108,10 +108,9 @@ export function systemBindings(prefix: string, groups: readonly string[]) {
 }
 
 export function powerBindings(prefix: string) {
-  const stem = prefix ? `${prefix}_` : '';
   return [
-    { id: `sensor.${stem}io_voltage`, label: 'Tension', unit: 'V' },
-    { id: `sensor.${stem}io_current`, label: 'Courant', unit: 'A' }
+    { id: entityFor(prefix, 'sensor', 'io_voltage'), label: 'Tension', unit: 'V' },
+    { id: entityFor(prefix, 'sensor', 'io_current'), label: 'Courant', unit: 'A' }
   ];
 }
 

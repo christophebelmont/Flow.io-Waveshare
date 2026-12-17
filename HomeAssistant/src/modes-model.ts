@@ -1,3 +1,4 @@
+import { entityFor } from './instance-registry';
 import type { Hass } from './model';
 
 export const MODE_ITEMS = [
@@ -54,7 +55,7 @@ export function visibleModes(selected: readonly Mode[], equipment: readonly stri
 
 export function modeId(prefix: string, mode: Mode) {
   const definition = MODES[mode];
-  return `${definition.domain}.${prefix ? `${prefix}_` : ''}${definition.suffix}`;
+  return entityFor(prefix, definition.domain, definition.suffix);
 }
 
 export function modeLabel(value: string) {

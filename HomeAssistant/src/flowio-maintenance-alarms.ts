@@ -1,3 +1,4 @@
+import { entityFor } from './instance-registry';
 import { LitElement, html, css, nothing } from 'lit';
 import { ensureHaElements } from './ha-controls';
 import type { Hass } from './model';
@@ -14,7 +15,7 @@ class FlowioMaintenanceAlarms extends LitElement {
   private uiError = '';
   private uiGeneration = 0;
 
-  private get entityId() { return `switch.${this.prefix ? this.prefix + '_' : ''}alm_enabled`; }
+  private get entityId() { return entityFor(this.prefix, 'switch', 'alm_enabled'); }
   private get enabled(): boolean | undefined {
     const value = this.hass?.states[this.entityId]?.state;
     return value === 'on' ? true : value === 'off' ? false : undefined;

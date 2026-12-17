@@ -2,7 +2,7 @@
 
 ## 2026.12.15 — portage dans le dépôt firmware
 
-- Détection automatique des instances Flow.io par le registre Home Assistant (plusieurs instances possibles, jamais mélangées) ; le préfixe `entity_prefix` et toute valeur par défaut sont supprimés. Sélecteur d’instance `controller` dans les éditeurs.
+- Détection automatique des instances Flow.io par le registre Home Assistant, entités retrouvées par `unique_id` (indépendamment de leur identifiant) (plusieurs instances possibles, jamais mélangées) ; le préfixe `entity_prefix` et toute valeur par défaut sont supprimés. Sélecteur d’instance `controller` dans les éditeurs.
 - Plus aucun accès MQTT direct : l’évaluation des alarmes passe par l’interrupteur natif `switch.<instance>_alm_enabled` (firmware).
 - Cartes Polytropic et AquaGem intégrées.
 - Version alignée sur celle du firmware ; construction et tests via `pio run -e homeassistant`.

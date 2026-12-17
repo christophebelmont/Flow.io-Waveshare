@@ -1,3 +1,4 @@
+import { entityFor } from './instance-registry';
 import { normalizeController } from './entities';
 import { numericValue } from './gauge-model';
 import { available, type EntityState } from './model';
@@ -74,26 +75,25 @@ export function treatmentPresentation(treatment: Treatment | undefined): Treatme
 }
 
 export function treatmentTiles(prefix: string, treatment: Treatment | undefined): TreatmentTile[] {
-  const stem = prefix ? `${prefix}_` : '';
   switch (treatment) {
     case 'chlorine_bromine':
       return [
-        { label: 'Auto ORP', entityId: `switch.${stem}pl_dis_auto`, toggle: true },
-        { label: 'Consigne', entityId: `number.${stem}pl_dis_setpoint`, unit: '' },
-        { label: 'Fenêtre', entityId: `number.${stem}pl_dis_window`, minutes: true }
+        { label: 'Auto ORP', entityId: entityFor(prefix, 'switch', 'pl_dis_auto'), toggle: true },
+        { label: 'Consigne', entityId: entityFor(prefix, 'number', 'pl_dis_setpoint'), unit: '' },
+        { label: 'Fenêtre', entityId: entityFor(prefix, 'number', 'pl_dis_window'), minutes: true }
       ];
     case 'electrolyzer':
       return [
-        { label: 'Contrôle', entityId: `select.${stem}pl_swg_ctrl` },
-        { label: 'Délai', entityId: `number.${stem}pl_swg_dly_elec`, unit: 'min' },
-        { label: 'Sécurité eau', entityId: `number.${stem}pl_swg_min_temp`, unit: '°C' }
+        { label: 'Contrôle', entityId: entityFor(prefix, 'select', 'pl_swg_ctrl') },
+        { label: 'Délai', entityId: entityFor(prefix, 'number', 'pl_swg_dly_elec'), unit: 'min' },
+        { label: 'Sécurité eau', entityId: entityFor(prefix, 'number', 'pl_swg_min_temp'), unit: '°C' }
       ];
     case 'oxygen':
       return [
-        { label: 'Volume bassin', entityId: `number.${stem}pl_o2_vol`, unit: 'm³' },
-        { label: 'Dose hebdo', entityId: `number.${stem}pl_o2_dose`, unit: 'ml' },
-        { label: 'Injections', entityId: `number.${stem}pl_o2_split`, unit: '' },
-        { label: 'En attente', entityId: `sensor.${stem}pl_o2_pending`, unit: 'ml' }
+        { label: 'Volume bassin', entityId: entityFor(prefix, 'number', 'pl_o2_vol'), unit: 'm³' },
+        { label: 'Dose hebdo', entityId: entityFor(prefix, 'number', 'pl_o2_dose'), unit: 'ml' },
+        { label: 'Injections', entityId: entityFor(prefix, 'number', 'pl_o2_split'), unit: '' },
+        { label: 'En attente', entityId: entityFor(prefix, 'sensor', 'pl_o2_pending'), unit: 'ml' }
       ];
     default:
       return [];

@@ -1,3 +1,4 @@
+import { entityFor } from './instance-registry';
 import { MEASUREMENTS, normalizeController, type Measurement } from './entities';
 import { available, type Hass } from './model';
 import { modeId } from './modes-model';
@@ -87,9 +88,8 @@ export function gaugeUnit(role: Measurement, entityUnit: unknown): string {
 }
 
 export function poolStatus(hass: Hass | undefined, prefix: string): PoolStatus {
-  const stem = prefix ? `${prefix}_` : '';
-  const count = hass?.states[`sensor.${stem}alm_active_count`];
-  const global = hass?.states[`binary_sensor.${stem}alm_any_active`];
+  const count = hass?.states[entityFor(prefix, 'sensor', 'alm_active_count')];
+  const global = hass?.states[entityFor(prefix, 'binary_sensor', 'alm_any_active')];
   const active = (available(count) && Number(count.state) > 0) || global?.state === 'on';
   if (active) return { tone: 'alert', label: 'Alarme en cours' };
   if (available(count) && Number(count.state) === 0 && global?.state !== 'on') {

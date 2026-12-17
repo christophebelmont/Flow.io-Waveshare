@@ -1,3 +1,4 @@
+import { entityFor, entityKey, instanceEntries } from './instance-registry';
 import { normalizeController } from './entities';
 import { commonEntityPrefix, entityName } from './names';
 import { available, type EntityState, type Hass } from './model';
@@ -56,24 +57,22 @@ export function normalizeAlarmDetailConfig(input: unknown): AlarmDetailConfig {
   };
 }
 
-export function alarmStem(prefix: string): string {
-  return prefix ? `${prefix}_` : '';
-}
-
 export function detectedAlarmIds(hass: Hass | undefined, prefix: string): string[] {
-  const start = `binary_sensor.${alarmStem(prefix)}alm_`;
-  return Object.keys(hass?.states ?? {})
-    .filter(id => id.startsWith(start) && id.endsWith('_active') && /^[0-9]+$/.test(id.slice(start.length, -7)))
+  return instanceEntries(prefix, hass?.states ?? {}, ['binary_sensor'])
+    .filter(({ key }) => ALARM_KEY.test(key))
+    .map(({ entityId }) => entityId)
     .sort((a, b) => Number(alarmId(a)) - Number(alarmId(b)));
 }
 
+const ALARM_KEY = /(?:^|[._])alm_([0-9]+)_active(?:_|$)/;
+
 export function alarmId(entityId: string): string {
-  const match = /_alm_([0-9]+)_active$/.exec(entityId);
+  const match = ALARM_KEY.exec(entityKey(entityId));
   return match ? match[1] : entityId;
 }
 
 export function alarmResetEntity(prefix: string, entityId: string): string {
-  return `button.${alarmStem(prefix)}alm_${alarmId(entityId)}_reset`;
+  return entityFor(prefix, 'button', `alm_${alarmId(entityId)}_reset`);
 }
 
 function booleanAttr(value: unknown): boolean | undefined {

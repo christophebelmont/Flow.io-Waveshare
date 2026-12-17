@@ -99,7 +99,7 @@ Dans une vue Sections, `grid_options: { columns: full }` fait occuper à la cart
 
 ## Instances Flow.io
 
-Les cartes détectent automatiquement les instances Flow.io dans le registre d’appareils et d’entités de Home Assistant : aucun préfixe à saisir. Avec une seule instance, elle est utilisée. Avec plusieurs, choisir l’appareil dans l’éditeur de la carte (champ `controller`, identifiant d’appareil Home Assistant) ; sans choix, la carte n’affiche rien plutôt que de mélanger deux instances. Les cartes n’utilisent que des services et entités Home Assistant natifs, jamais de commande MQTT directe. Les noms métier du firmware sont conservés ; aucun choix automatique d’une entité suffixée `_2`.
+Les cartes détectent automatiquement les instances Flow.io dans le registre d’appareils et d’entités de Home Assistant : aucun préfixe à saisir. Les entités sont retrouvées par leur identité firmware (`unique_id`), pas par leur identifiant : elles peuvent être renommées. Avec une seule instance, elle est utilisée. Avec plusieurs, choisir l’appareil dans l’éditeur de la carte (champ `controller`, identifiant d’appareil Home Assistant) ; sans choix, la carte n’affiche rien plutôt que de mélanger deux instances. Les cartes n’utilisent que des services et entités Home Assistant natifs, jamais de commande MQTT directe. Les noms métier du firmware sont conservés ; aucun choix automatique d’une entité suffixée `_2`.
 
 Les anciens champs `entities`, `features`, `show_tanks`, `treatment` et `measurements` au premier niveau de la synthèse sont rejetés. Recréer les anciennes configurations avec `display`. Pour les historiques, `measurements` reste au premier niveau.
 

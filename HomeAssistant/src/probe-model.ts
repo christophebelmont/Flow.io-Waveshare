@@ -1,3 +1,4 @@
+import { instanceEntityIds } from './instance-registry';
 import { normalizeController } from './entities';
 import type { EntityState } from './model';
 import { commonEntityPrefix, displayName, entityName } from './names';
@@ -58,8 +59,7 @@ export function normalizeProbeConfig(input: unknown): ProbeConfig {
 
 export function probeNamePrefix(config: ProbeConfig, states: Record<string, EntityState>): string {
   if (config.name_prefix) return config.name_prefix;
-  const stem = config.instance ? `${config.instance}_` : '';
-  const ids = Object.keys(states).filter(id => id.startsWith(`sensor.${stem}`));
+  const ids = instanceEntityIds(config.instance, states, ['sensor']);
   return commonEntityPrefix(ids, states);
 }
 

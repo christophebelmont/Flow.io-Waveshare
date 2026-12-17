@@ -1,3 +1,4 @@
+import { entityFor } from './instance-registry';
 export const DEFINITIONS = {
   water_temperature:['sensor','io_wat_tmp','Eau'], air_temperature:['sensor','io_air_tmp','Air'], ph:['sensor','io_ph','pH'], orp:['sensor','io_orp','ORP'], pressure:['sensor','io_psi','Pression'],
   ph_setpoint:['number','pl_ph_setpoint','Consigne pH'], orp_setpoint:['number','pl_dis_setpoint','Consigne désinfection (ORP)'],
@@ -14,10 +15,9 @@ export function normalizeController(value:unknown):string|undefined {
   return value.trim()||undefined;
 }
 export function entityId(prefix:string,role:Role,slots:TankSlots={ph:1,disinfection:2}):string {
-  const stem=prefix?prefix+'_':'';
-  if(role==='ph_tank'||role==='ph_tank_percent')return `sensor.${stem}data_${112+2*slots.ph+(role==='ph_tank_percent'?1:0)}`;
-  if(role==='disinfection_tank'||role==='disinfection_tank_percent')return `sensor.${stem}data_${112+2*slots.disinfection+(role==='disinfection_tank_percent'?1:0)}`;
-  const [domain,suffix]=DEFINITIONS[role];return `${domain}.${stem}${suffix}`;
+  if(role==='ph_tank'||role==='ph_tank_percent')return entityFor(prefix,'sensor',`data_${112+2*slots.ph+(role==='ph_tank_percent'?1:0)}`);
+  if(role==='disinfection_tank'||role==='disinfection_tank_percent')return entityFor(prefix,'sensor',`data_${112+2*slots.disinfection+(role==='disinfection_tank_percent'?1:0)}`);
+  const [domain,suffix]=DEFINITIONS[role];return entityFor(prefix,domain,suffix);
 }
 export function roleLabel(role:Role):string {return role==='ph_tank'?'Cuve pH · volume estimé':role==='ph_tank_percent'?'Cuve pH · remplissage estimé':role==='disinfection_tank'?'Cuve désinfectant · volume estimé':role==='disinfection_tank_percent'?'Cuve désinfectant · remplissage estimé':DEFINITIONS[role][2];}
 export function configObject(input:unknown):Record<string,unknown> {
