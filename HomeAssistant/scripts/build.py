@@ -228,10 +228,11 @@ def main():
     if publish_mode:
         tag = "v" + version
         if publish_mode == "beta":
-            number = os.environ.get("FLOWIO_HA_BETA", "1")
-            if not number.isascii() or not number.isdecimal() or number.startswith("0"):
+            # Numéro incrémenté automatiquement (v<version>.<N>) ; FLOWIO_HA_BETA=<N> force un numéro.
+            number = os.environ.get("FLOWIO_HA_BETA", "auto")
+            if number != "auto" and (not number.isascii() or not number.isdecimal() or number.startswith("0")):
                 raise RuntimeError("FLOWIO_HA_BETA must be a positive integer")
-            tag += "-beta." + number
+            tag += "." + number
         subprocess.run([sys.executable, str(ROOT / "scripts" / "draft-release.py"),
                         str(package), tag], cwd=ROOT, check=True)
     return 0

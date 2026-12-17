@@ -39,11 +39,11 @@ Après publication, vérifier le téléchargement via HACS et l'absence d'ancien
 
 Les empreintes détectent une altération ; elles ne sont pas une signature indépendante. Les versions de dépendances sont figées par le lockfile ; aucune identité binaire entre environnements n'est promise.
 
-## Bêta locale (PlatformIO)
+## Version de test locale (PlatformIO)
 
 ```
 pio run -e homeassistant -t package
-FLOWIO_HA_BETA=<N> pio run -e homeassistant -t beta
+pio run -e homeassistant -t beta
 ```
 
-La bêta `v<version>-beta.<N>` est **publiée directement** sur le dépôt courant (déduit de `gh`, aucun propriétaire en dur), prête pour HACS. Pour la garder en brouillon : `FLOWIO_HA_DRAFT=1`. La release stable (`-t release`) reste un brouillon à publier manuellement. Un tag ou une release existants ne sont jamais remplacés : incrémenter `N`.
+Le tag est `v<version>.<N>` (ex. `v2026.12.15.19`) : `N` est calculé automatiquement, plus grand numéro existant (releases, brouillons et tags, y compris les anciens `-beta.<N>`) plus 1. Pour forcer un numéro : `FLOWIO_HA_BETA=<N>`. La release est **publiée directement** sur le dépôt courant (déduit de `gh`, aucun propriétaire en dur), prête pour HACS ; `FLOWIO_HA_DRAFT=1` la garde en brouillon. La release stable (`-t release`) reste un brouillon à publier manuellement. Un tag ou une release existants ne sont jamais remplacés.

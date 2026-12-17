@@ -47,5 +47,5 @@ Fichier de reprise : à relire en entier au début de chaque session, à mettre 
 
 ## Journal
 - 2026-12-16 : redémarrage depuis `dev`, lot 0 en place.
-- 2026-12-17 : beta.17 installée : liste d'instances vide dans HA (détection par forme d'entity_id). Remplacée par la résolution par unique_id (comme l'ancienne branche). Éditeurs : liste des instances + pré-sélection de la première. Bêta publiée directement (`FLOWIO_HA_BETA=N`, `FLOWIO_HA_DRAFT=1` pour brouillon). Correctif build RemoteDisplay sur dev et cette branche.
+- 2026-12-17 : beta.17 installée : liste d'instances vide dans HA (détection par forme d'entity_id). Remplacée par la résolution par unique_id (comme l'ancienne branche). Éditeurs : liste des instances + pré-sélection de la première. Version de test publiée directement, tag `v<version>.<N>` avec N incrémenté automatiquement (`pio run -e homeassistant -t beta` ; `FLOWIO_HA_BETA=N` force, `FLOWIO_HA_DRAFT=1` brouillon). Correctif build RemoteDisplay sur dev et cette branche.
 - 2026-12-16 : lots 1 à 4 et doc faits ; consigne ajoutée : aucun nom d'instance (`flowio`, `flowiolab`…) en dur, ce ne sont que des exemples.

@@ -24,7 +24,10 @@ def main():
     package = Path(sys.argv[1]).resolve()
     tag = sys.argv[2]
     version = check_version()
-    beta = bool(re.fullmatch(re.escape("v" + version) + r"-beta\.[1-9][0-9]*", tag))
+    base = re.escape("v" + version)
+    auto = tag == "v" + version + ".auto"
+    # Test builds: v<version>.<N> (N incremented automatically) or the legacy v<version>-beta.<N>.
+    beta = auto or bool(re.fullmatch(base + r"(\.|-beta\.)[1-9][0-9]*", tag))
     if not beta and tag not in (version, "v" + version):
         raise SystemExit("Tag must match the shared version")
     meta = json.loads((package / "release-metadata.json").read_text(encoding="utf-8"))
@@ -44,13 +47,21 @@ def main():
     origin = git("remote", "get-url", "origin")
     repo = subprocess.check_output(["gh", "repo", "view", origin, "--json", "nameWithOwner",
                                     "--jq", ".nameWithOwner"], cwd=ROOT, text=True).strip()
-    # Refuse existing tags; never attach to an older source commit.
-    if git("ls-remote", "--tags", "origin", "refs/tags/" + tag):
-        raise SystemExit("Tag already exists; use the existing release process instead")
     # Query drafts too. Fail closed if GitHub cannot list releases.
     releases = json.loads(subprocess.check_output(
         ["gh", "api", "--paginate", "--slurp", "repos/" + repo + "/releases?per_page=100"],
         cwd=ROOT, text=True))
+    if auto:
+        # Next number = highest existing v<version>.<N> or v<version>-beta.<N> (releases, drafts and tags) + 1.
+        numbered = re.compile(base + r"(?:\.|-beta\.)([1-9][0-9]*)$")
+        names = [item["tag_name"] for page in releases for item in page]
+        names += [ref.split("refs/tags/")[-1] for ref in git("ls-remote", "--tags", "origin").splitlines()]
+        found = [int(m.group(1)) for name in names if (m := numbered.fullmatch(name))]
+        tag = "v" + version + "." + str((max(found) if found else 0) + 1)
+        print("Next test tag: " + tag)
+    # Refuse existing tags; never attach to an older source commit.
+    if git("ls-remote", "--tags", "origin", "refs/tags/" + tag):
+        raise SystemExit("Tag already exists; use the existing release process instead")
     matches = [item for page in releases for item in page
                if item["tag_name"] == tag]
     if matches:
