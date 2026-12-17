@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 test('carte équipements : puce de forçage sur l’équipement actuellement forcé', async ({ page }) => {
-  await page.goto('/demo/cards.html');
+  await page.goto('/demo/cards.html?design=standard');
   const card = page.locator('flowio-equipment-card');
   await expect(card.locator('.tile-slot')).toHaveCount(7);
   await expect(card.locator('.tile-forced')).toHaveCount(0);

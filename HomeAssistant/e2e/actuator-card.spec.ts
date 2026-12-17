@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 test('carte équipements du bassin : durées par actionneur et sans interrupteur', async ({ page }) => {
-  await page.goto('/demo/cards.html');
+  await page.goto('/demo/cards.html?design=standard');
   const card = page.locator('flowio-actuator-card');
   const rows = card.locator('.row:not(.head)');
   await expect(rows).toHaveCount(6);
@@ -23,7 +23,7 @@ test('carte équipements du bassin : durées par actionneur et sans interrupteur
 });
 
 test('carte équipements du bassin : clés de durée historiques tolérées', async ({ page }) => {
-  await page.goto('/demo/cards.html');
+  await page.goto('/demo/cards.html?design=standard');
   const card = page.locator('flowio-actuator-card');
   await expect(card.locator('.table')).toBeVisible();
   await page.evaluate(() => {
@@ -34,7 +34,7 @@ test('carte équipements du bassin : clés de durée historiques tolérées', as
 });
 
 test('carte équipements du bassin : remise à zéro par ligne et globale', async ({ page }) => {
-  await page.goto('/demo/cards.html');
+  await page.goto('/demo/cards.html?design=standard');
   const card = page.locator('flowio-actuator-card');
   await expect(card.locator('.table')).toBeVisible();
   await page.evaluate(() => {

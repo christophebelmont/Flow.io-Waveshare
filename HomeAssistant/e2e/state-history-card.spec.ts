@@ -4,7 +4,7 @@ test.use({ timezoneId: 'UTC' });
 
 test('carte historique des états : frise 24 h, marqueur horaire et couleurs', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-10-29T12:00:00Z') });
-  await page.goto('/demo/cards.html');
+  await page.goto('/demo/cards.html?design=standard');
   const card = page.locator('flowio-state-history-card');
   await expect(card.locator('h3.title')).toHaveText('Historique');
   await expect(card.locator('.day-badge')).toHaveCount(0);
@@ -36,7 +36,7 @@ test('carte historique des états : frise 24 h, marqueur horaire et couleurs', a
 
 test('carte historique des états : ordre et texte retiré devant les noms', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-10-29T12:00:00Z') });
-  await page.goto('/demo/cards.html');
+  await page.goto('/demo/cards.html?design=standard');
   const card = page.locator('flowio-state-history-card');
   await expect(card.locator('.board')).toBeVisible();
   await page.evaluate(() => {
@@ -50,7 +50,7 @@ test('carte historique des états : ordre et texte retiré devant les noms', asy
 
 test('carte historique des états : nom et couleur d’activation par entité', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-10-29T12:00:00Z') });
-  await page.goto('/demo/cards.html');
+  await page.goto('/demo/cards.html?design=standard');
   const card = page.locator('flowio-state-history-card');
   await expect(card.locator('.board')).toBeVisible();
   await page.evaluate(() => {

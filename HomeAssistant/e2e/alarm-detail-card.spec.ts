@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 test('carte gestion des alarmes : détail, condition, latch et acquittement', async ({ page }) => {
-  await page.goto('/demo/cards.html');
+  await page.goto('/demo/cards.html?design=standard');
   const card = page.locator('flowio-alarm-detail-card');
   const rows = card.locator('.row:not(.head)');
   await expect(rows).toHaveCount(7);
@@ -17,7 +17,7 @@ test('carte gestion des alarmes : détail, condition, latch et acquittement', as
 });
 
 test('carte gestion des alarmes : acquittement d’une alarme active', async ({ page }) => {
-  await page.goto('/demo/cards.html');
+  await page.goto('/demo/cards.html?design=standard');
   const card = page.locator('flowio-alarm-detail-card');
   await expect(card.locator('.table')).toBeVisible();
   await page.evaluate(() => {
