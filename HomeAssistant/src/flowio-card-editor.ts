@@ -32,7 +32,15 @@ export class FlowioCardEditor extends LitElement {
     catch (error) { this.error = error instanceof Error ? error.message : 'Configuration invalide'; }
   }
 
-  connectedCallback() { super.connectedCallback(); applyDesignStyles(this.renderRoot); }
+  /** La présélection d'instance (EditorInstances) émet la configuration interne : on la remet au format YAML (avec `type`). */
+  private readonly toYaml = (event: Event) => {
+    const detail = (event as CustomEvent<{ config?: Record<string, unknown> }>).detail;
+    if (!detail?.config || detail.config.type === 'custom:flowio-card') return;
+    try { const next = normalizeUnifiedConfig(detail.config); this.config = next; detail.config = serializeUnifiedConfig(next); } catch { /* configuration invalide : laissée telle quelle */ }
+  };
+
+  connectedCallback() { super.connectedCallback(); applyDesignStyles(this.renderRoot); this.addEventListener('config-changed', this.toYaml); }
+  disconnectedCallback() { this.removeEventListener('config-changed', this.toYaml); super.disconnectedCallback(); }
 
   private commit(config: UnifiedConfig) {
     this.config = config;
