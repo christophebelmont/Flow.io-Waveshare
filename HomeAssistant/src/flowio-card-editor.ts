@@ -159,38 +159,27 @@ export class FlowioCardEditor extends LitElement {
       { name: 'columns', selector: { select: { mode: 'dropdown', options: COLUMN_OPTIONS } } }
     ];
     const data = { ...config, columns: String(config.columns) };
-    return html`<div class=layout>
-      <div class=settings>
+    return html`<div class=settings>
         ${this.error ? html`<p role=alert>${this.error}</p>` : nothing}
         <ha-form .hass=${hass} .data=${data} .schema=${schema} .computeLabel=${(item: { name: string }) => GENERAL_LABELS[item.name] ?? item.name} @value-changed=${this.general}></ha-form>
         <h3>Sections</h3>
         ${config.sections.length ? html`<ul class=rows>${config.sections.map((section, index) => this.sectionRow(section, index))}</ul>` : html`<p class=hint>Aucune section : en ajouter une ci-dessous.</p>`}
         ${this.addGroups()}
-      </div>
-      <div class=preview><h3>Aperçu</h3>${this.preview()}</div>
-    </div>`;
-  }
-
-  private preview() {
-    const card = document.createElement('flowio-card') as HTMLElement & { hass?: Hass; setConfig?: (c: unknown) => void };
-    try { card.setConfig?.(serializeUnifiedConfig(this.config!)); } catch { return nothing; }
-    card.hass = this.hass;
-    return card;
+      </div>`;
   }
 
   static styles = css`
     :host{display:block}
-    .layout{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
-    @media(min-width:900px){.layout{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}.preview{position:sticky;top:0}}
     h3{margin:16px 0 8px;font-size:1rem}
     .rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
     .row{border:1px solid var(--divider-color);border-radius:10px;background:var(--card-background-color)}
     .row[data-enabled=false] .name{opacity:.55}
     .row-head{display:flex;align-items:center;gap:2px;padding:4px 6px}
-    .check{display:flex;padding:0 6px}.check input{width:18px;height:18px}
+    .check{flex:0 0 auto;display:flex;padding:0 6px}.check input{width:18px;height:18px}
     .name{flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding:8px 6px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+    .name span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     .name small{color:var(--secondary-text-color);margin-left:auto;white-space:nowrap}
-    .tool{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border:0;border-radius:50%;background:none;color:var(--secondary-text-color);cursor:pointer}
+    .tool{flex:0 0 36px;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border:0;border-radius:50%;background:none;color:var(--secondary-text-color);cursor:pointer}
     .tool:disabled{opacity:.3;cursor:default}
     .row-body{padding:4px 12px 12px;border-top:1px solid var(--divider-color)}
     .add details{border:1px solid var(--divider-color);border-radius:10px;margin-bottom:6px;padding:0 10px}

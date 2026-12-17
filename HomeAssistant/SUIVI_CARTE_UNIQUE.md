@@ -23,7 +23,7 @@ Objectif : une seule carte Flow.io remplace les 18 cartes actuelles. Les règles
 - Les trois sections Filtration, Polytropic et AquaGem gardent leurs visuels animés actuels.
 
 ### Éditeur
-- Deux zones : réglages à gauche, aperçu intégré à droite (empilés sur mobile). L'aperçu est intégré à l'éditeur (accord donné), en plus de celui de Home Assistant.
+- Réglages dans l'éditeur ; l'aperçu est celui de Home Assistant (l'aperçu intégré a été retiré : il faisait doublon).
 - Sections en liste ordonnée (monter / descendre, case d'affichage, suppression), ajout par groupes déroulants.
 - Un clic dans l'aperçu doit ouvrir les réglages de la section (prévu, non fait).
 - Éléments rangés par groupe, comme dans la carte « Flow.io Piscine ».
