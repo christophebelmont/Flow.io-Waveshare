@@ -75,7 +75,6 @@ class FlowioHeaderCard extends LitElement {
     const status = poolStatus(hass, config.instance);
     const description = statusDescription(hass, config.instance);
     return html`<ha-card class=${designClass(config)}>
-      ${config.design === 'flowio' ? html`<svg class=wave viewBox="0 0 1200 90" preserveAspectRatio=none aria-hidden=true><path d="M0,55 C150,90 350,10 600,45 C850,80 1050,20 1200,50 L1200,90 L0,90 Z"></path><path d="M0,70 C200,40 400,95 600,65 C800,35 1000,85 1200,60 L1200,90 L0,90 Z"></path></svg>` : nothing}
       <div class=body>
         ${config.status ? html`<div class=status data-tone=${status.tone}>
           <span class=eyebrow>${config.title}</span>
@@ -121,9 +120,6 @@ class FlowioHeaderCard extends LitElement {
     .gauge[data-tone=ph]{--flowio-accent:var(--flowio-ph)}
     .gauge[data-tone=orp]{--flowio-accent:var(--flowio-orp)}
     .gauge[data-tone=pressure]{--flowio-accent:var(--flowio-pressure)}
-    .wave{position:absolute;left:0;right:0;bottom:0;width:100%;height:64px;display:block;pointer-events:none}
-    .wave path{fill:rgba(255,255,255,.07)}
-    .wave path:last-child{fill:rgba(255,255,255,.10)}
     ha-card.flowio{background:linear-gradient(120deg,#0b3f6b,#0a3055 55%,#082a49);border:0;color:#fff}
     ha-card.flowio .eyebrow{color:#8fd3f4}
     ha-card.flowio .status-icon{color:#5fd0e0}
