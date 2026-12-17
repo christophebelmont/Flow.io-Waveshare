@@ -20,6 +20,7 @@ Fichier de reprise : à relire en entier au début de chaque session, à mettre 
 9. Réponses en français.
 10. Les noms d'instance (`flowio`, `flowiolab`…) ne sont que des exemples : jamais en dur dans le code ni les tests (tests : `unit_a`, `unit_b`).
 11. **Tests Playwright (e2e) toujours dans Docker** (image officielle `mcr.microsoft.com/playwright`, navigateurs inclus) : `pio run -e homeassistant -t e2e` (script `scripts/e2e_docker.py`), compte rendu dans `playwright.txt` (non versionné). Ne pas lancer Playwright directement sur l'hôte (système non pris en charge, ex. Debian 11).
+12. **Compilation et tests possibles sous Windows, Linux et macOS** (`pio run -e homeassistant -t …` identique partout) : pas de commande propre à un système (chemins, `rm`, `sh`, `/` en dur) dans `scripts/` ni `package.json` ; Playwright via Docker (`-t e2e`) reste le même sur les trois.
 
 ## Décisions techniques
 - Résolution par le registre HA, **par `unique_id`** (contrat firmware `deviceId_objectId[_nom]`, suffixe délimité par `_`), jamais par la forme de l'`entity_id` (renommable, nommé par HA). Module `src/instance-registry.ts` : `entityFor(instance, domaine, suffixe)` ('' si absente/désactivée/ambiguë ; `io_ph` ≠ `io_ph_pmp` par priorité à la fin d'identité), `instanceEntries` pour les listes (alarmes, historiques, éditeurs). Instance détectée = id d'appareil (`src/instance.ts`, ≥3 rôles firmware). Instance non enregistrée (tests/démo) : construction `domaine.préfixe_suffixe`.
