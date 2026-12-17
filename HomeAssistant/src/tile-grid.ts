@@ -1,11 +1,10 @@
 import { designClass, designField } from './design';
 import { withDesign } from './design';
-import { instanceEntityIds } from './instance-registry';
 import { EditorInstances, controllerField } from './instance';
 import { LitElement, html, css, nothing, type PropertyValues } from 'lit';
 import './order-list';
-import { normalizeController } from './entities';
-import type { Hass } from './model';
+import { entityId, normalizeController, type Role } from './entities';
+import { DISPLAY_OPTIONS, type Hass } from './model';
 import { commonEntityPrefix, displayName, entityName } from './names';
 import { mergeOrder, orderItems } from './order-list';
 
@@ -234,7 +233,8 @@ export abstract class FlowioTileGridEditor extends LitElement {
 
   private options(): { value: string; label: string }[] {
     if (!this.hass) return [];
-    const ids = instanceEntityIds(this.config?.instance ?? '', this.hass.states, ['switch']);
+    // Sorties d'équipements Flow.io uniquement (pas les modes, régulations ou interrupteurs de configuration).
+    const ids = [...DISPLAY_OPTIONS.equipment, 'electrolyzer'].map(role => entityId(this.config?.instance ?? '', role as Role)).filter(id => id in this.hass!.states);
     const prefix = this.config?.name_prefix || commonEntityPrefix(ids, this.hass.states);
     return ids.map(id => ({ value: id, label: `${displayName(entityName(id, this.hass!.states[id]), prefix)} · ${id}` }));
   }

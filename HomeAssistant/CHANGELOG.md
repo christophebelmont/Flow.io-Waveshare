@@ -2,6 +2,8 @@
 
 ## 2026.12.15 — portage dans le dépôt firmware
 
+- Carte Modes : trois boutons Auto / Manuel / Hiver via `select.<instance>_pl_operating_mode`. Éditeur Équipements limité aux sorties équipement.
+
 - Détection automatique des instances Flow.io par le registre Home Assistant, entités retrouvées par `unique_id` (indépendamment de leur identifiant) (plusieurs instances possibles, jamais mélangées) ; le préfixe `entity_prefix` et toute valeur par défaut sont supprimés. Sélecteur d’instance `controller` dans les éditeurs.
 - Plus aucun accès MQTT direct : l’évaluation des alarmes passe par l’interrupteur natif `switch.<instance>_alm_enabled` (firmware).
 - Champ `design` (`flowio` par défaut, ou `standard`) sur toutes les cartes, avec sélecteur dans chaque éditeur.

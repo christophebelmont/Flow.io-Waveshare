@@ -166,12 +166,12 @@ Carte encadrée contenant une grille de tuiles standard Home Assistant. Le nom, 
 
 ```yaml
 type: custom:flowio-modes-card
-title: Modes
-columns: 2
-entities: [switch.unit_a_pl_modes_auto, switch.unit_a_pl_modes_winter, switch.unit_a_pl_ph_auto_mode]
+title: Mode de fonctionnement
+controller: <instance Flow.io>
+design: flowio
 ```
 
-Même modèle que la carte Équipements : grille de tuiles standard, nom, colonnes, texte à retirer devant les noms et entités configurables, avec la liste « Ordre d’affichage » pour classer les modes. Cliquer sur l’icône bascule le mode ; cliquer ailleurs ouvre l’entité. Les modifications peuvent changer le pilotage automatique ; les sécurités restent dans Flow.io.
+Trois boutons : **Auto**, **Manuel** ou **Hiver**, lus et pilotés via le sélecteur natif `select.<instance>_pl_operating_mode`. Le mode actif est mis en évidence. Les sécurités restent dans Flow.io.
 
 ## Sondes
 
