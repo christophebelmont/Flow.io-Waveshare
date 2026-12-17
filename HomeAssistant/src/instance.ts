@@ -129,7 +129,7 @@ export class EditorInstances implements ReactiveController {
   constructor(
     private readonly host: EditorHost,
     private readonly hass: () => WithWS | undefined,
-    private readonly config: () => { controller?: string } | undefined
+    private readonly config: () => { controller?: string; instance?: string } | undefined
   ) { host.addController(this); }
 
   /** L'instance résolue est interne : elle ne doit pas être enregistrée dans le YAML de la carte. */
@@ -153,6 +153,8 @@ export class EditorInstances implements ReactiveController {
       return;
     }
     this.list = cached;
+    // Les listes de l'éditeur (entités, alarmes, équipements…) se filtrent sur l'instance choisie, comme la carte.
+    if (cached.length) config.instance = selectInstance(cached, config.controller)?.instance ?? '';
     if (this.preselected || config.controller || cached.length < 2) return;
     this.preselected = true;
     const { instance: _instance, ...rest } = config as Record<string, unknown>;

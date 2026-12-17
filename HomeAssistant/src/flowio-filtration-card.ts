@@ -1,3 +1,5 @@
+import './flowio-machine';
+import { entityFor } from './instance-registry';
 import { designClass, designField } from './design';
 import { EditorInstances, controllerField } from './instance';
 import { InstanceController } from './instance';
@@ -69,9 +71,12 @@ class FlowioFiltrationCard extends LitElement {
     const clock = this.clock();
     return html`<ha-card class=${designClass(this.config)}>
       <div class=body>
-        <div class=heading>
-          <h3>${config.title}</h3>
-          ${config.description ? html`<p>${config.description}</p>` : nothing}
+        <div class=top>
+          <div class=heading>
+            <h3>${config.title}</h3>
+            ${config.description ? html`<p>${config.description}</p>` : nothing}
+          </div>
+          <flowio-machine kind=pump label="Pompe de filtration" .running=${hass.states[entityFor(config.instance, 'switch', 'io_flt_pmp')]?.state === 'on'}></flowio-machine>
         </div>
         <div class=timeline>
           <div class=rail role=img aria-label=${window ? `Filtration prévue de ${window.startText} à ${window.endText}, durée ${plannedDuration(window.durationMinutes)}${window.overnight ? ', passage à minuit' : ''}` : 'Plage de filtration indisponible'}>
@@ -94,6 +99,8 @@ class FlowioFiltrationCard extends LitElement {
     :host{display:block;container-type:inline-size;color:var(--primary-text-color);font-family:var(--ha-font-family-body,inherit);--flowio-water:var(--flowio-water-color,var(--blue-color,var(--primary-color)));--flowio-orp:var(--flowio-orp-color,var(--cyan-color,var(--info-color,var(--primary-color))))}
     ha-card{overflow:hidden}
     .body{display:flex;flex-direction:column;gap:14px;padding:16px}
+    .top{display:flex;align-items:center;justify-content:space-between;gap:16px}
+    .top flowio-machine{flex:0 0 104px;width:104px}
     .heading h3{margin:0;font-size:calc(1.05rem * var(--flowio-font-scale, 1.32));font-weight:650;line-height:1.25}
     .heading p{margin:4px 0 0;font-size:calc(.8rem * var(--flowio-font-scale, 1.32));line-height:1.45;color:var(--secondary-text-color)}
     .timeline{margin-top:6px}

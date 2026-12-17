@@ -2,7 +2,7 @@
 export type Design = 'standard' | 'flowio';
 
 export function normalizeDesign(value: unknown): Design {
-  if (value === undefined) return 'standard';
+  if (value === undefined) return 'flowio';
   if (value !== 'standard' && value !== 'flowio') throw new Error('Design attendu : standard ou flowio');
   return value;
 }

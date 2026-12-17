@@ -66,7 +66,7 @@ export function normalizeHeaderConfig(input: unknown): HeaderConfig {
       supplied.some(value => typeof value !== 'string' || !(MEASUREMENTS as readonly string[]).includes(value))) {
     throw new Error('Choisir les mesures métier proposées');
   }
-  const design = raw.design ?? 'standard';
+  const design = raw.design ?? 'flowio';
   if (design !== 'standard' && design !== 'flowio') throw new Error('Design attendu : standard ou flowio');
   const scales: NonNullable<HeaderConfig['scales']> = {};
   if (raw.scales !== undefined) {

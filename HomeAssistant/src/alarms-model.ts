@@ -48,14 +48,21 @@ function normalizeAlarmsConfigBase(input: unknown): AlarmsConfig {
 }
 
 export function alarmEntries(hass: Hass | undefined, prefix: string): AlarmEntry[] {
-  return instanceEntries(prefix, hass?.states ?? {}, ['binary_sensor']).flatMap(({ entityId, key }) => {
+  const found = instanceEntries(prefix, hass?.states ?? {}, ['binary_sensor']).flatMap(({ entityId, key }) => {
     const match = /(?:^|[._])alm_([0-9]+)_active(?:_|$)/.exec(key);
     const state = hass?.states[entityId];
     if (!match || !state) return [];
     const id = match[1];
     const title = typeof state.attributes.friendly_name === 'string' ? state.attributes.friendly_name : `Alarme #${id}`;
     return [{ id, entityId, title, resetEntity: entityFor(prefix, 'button', `alm_${id}_reset`), active: state.state === 'on' }];
-  }).sort((a, b) => Number(a.id) - Number(b.id));
+  });
+  // Une alarme peut exister sous deux identités (ancienne et nouvelle) : on garde l'entité disponible, une seule par alarme.
+  const byId = new Map<string, AlarmEntry>();
+  for (const entry of found) {
+    const kept = byId.get(entry.id);
+    if (!kept || (!available(hass?.states[kept.entityId]) && available(hass?.states[entry.entityId]))) byId.set(entry.id, entry);
+  }
+  return [...byId.values()].sort((a, b) => Number(a.id) - Number(b.id));
 }
 
 export function alarmSummary(hass: Hass | undefined, prefix: string): AlarmSummary {

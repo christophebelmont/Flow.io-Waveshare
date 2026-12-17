@@ -7,7 +7,7 @@ import { mergeOrder } from './order-list';
 import { entityId, MEASUREMENTS, type Measurement } from './entities';
 import { available, type Hass } from './model';
 import { userScale, gaugeGeometry, numericValue } from './gauge-model';
-import { qualityFor, ringBandPath, ringMarker } from './gauge-quality';
+import { qualityFor, bandPath, arcMarker } from './gauge-quality';
 import { iconFor, toneFor } from './visual';
 import {
   gaugeLabel,
@@ -18,7 +18,7 @@ import {
   type HeaderConfig
 } from './header-model';
 
-const RING_CIRCUMFERENCE = 2 * Math.PI * 46;
+const RADIUS = 46, CIRCUMFERENCE = 2 * Math.PI * RADIUS, ARC_LENGTH = CIRCUMFERENCE * 0.75;
 const STATUS_ICONS = {
   ok: 'mdi:check-circle-outline',
   alert: 'mdi:alert-circle-outline',
@@ -51,16 +51,17 @@ class FlowioHeaderCard extends LitElement {
     const unit = gaugeUnit(role, state?.attributes.unit_of_measurement);
     const label = gaugeLabel(role);
     const text = value === undefined ? '—' : state!.state;
-    const geometry = scale ? gaugeGeometry(value, scale.min, scale.max, undefined, true) : undefined;
-    const dash = geometry && geometry.ratio > 0 ? `${geometry.progress} ${geometry.circumference}` : `0 ${RING_CIRCUMFERENCE}`;
-    const rotation = geometry ? geometry.start : -90;
+    const geometry = scale ? gaugeGeometry(value, scale.min, scale.max) : undefined;
+    const arc = `${ARC_LENGTH} ${CIRCUMFERENCE}`;
+    const rotate = `rotate(135 60 60)`;
     const quality = scale && value !== undefined && (role === 'ph' || role === 'orp') ? qualityFor(role, value, scale.min, scale.max) : undefined;
-    const marker = quality && scale ? ringMarker(value!, scale.min, scale.max) : undefined;
+    const marker = quality && scale ? arcMarker(value!, scale.min, scale.max) : undefined;
     return html`<button type=button class=gauge data-role=${role} data-tone=${toneFor(role)} data-quality=${quality?.tone ?? nothing} ?disabled=${!state} @click=${() => this.more(role)}>
       <span class=dial>
         <svg viewBox="0 0 120 120" role=img aria-label=${`${label} : ${text}${unit ? ` ${unit}` : ''}`}>
-          <circle class=track cx=60 cy=60 r=46 fill=none stroke-width=8></circle>
-          ${quality && scale ? quality.bands.map(b => svg`<path class=${`band-${b.tone}`} d=${ringBandPath(b.from, b.to, scale.min, scale.max)} fill=none stroke-width=8></path>`) : html`<circle class=progress cx=60 cy=60 r=46 fill=none stroke-width=8 stroke-linecap=round stroke-dasharray=${dash} transform=${`rotate(${rotation} 60 60)`}></circle>`}
+          <circle class=track cx=60 cy=60 r=46 fill=none stroke-width=8 stroke-linecap=round stroke-dasharray=${arc} transform=${rotate}></circle>
+          ${quality && scale ? quality.bands.map(b => svg`<path class=${`band-${b.tone}`} d=${bandPath(b.from, b.to, scale.min, scale.max, 46)} fill=none stroke-width=8></path>`)
+            : geometry && geometry.ratio > 0 ? svg`<circle class=progress cx=60 cy=60 r=46 fill=none stroke-width=8 stroke-linecap=round stroke-dasharray=${`${ARC_LENGTH * geometry.ratio} ${CIRCUMFERENCE}`} transform=${rotate}></circle>` : nothing}
           ${marker ? svg`<circle class=marker cx=${marker.x} cy=${marker.y} r=6 stroke-width=2.5></circle>` : nothing}
         </svg>
         <span class=reading><strong>${text}</strong>${unit ? html`<small>${unit}</small>` : nothing}</span>
@@ -162,11 +163,37 @@ class FlowioHeaderCardEditor extends LitElement {
     if (!this.config) return;
     try {
       const value = (event.detail?.value ?? {}) as Record<string, unknown>;
+      value.scales = this.customScales(value.scales as HeaderConfig['scales']);
       const selected = Array.isArray(value.measurements) ? value.measurements as Measurement[] : this.config.measurements;
       this.commit(normalizeHeaderConfig({ ...value, measurements: mergeOrder(this.config.measurements, selected) }));
     } catch (error) {
       this.error = error instanceof Error ? error.message : 'Configuration invalide';
     }
+  }
+
+  /** Échelle par défaut d'une jauge : attributs de l'entité, sinon firmware. */
+  private defaultScale(role: Measurement) {
+    return userScale(role, undefined, this.hass?.states[entityId(this.config!.instance, role)]?.attributes);
+  }
+
+  /** Minimum/maximum affichés dans l'éditeur : valeur saisie, sinon valeur par défaut. */
+  private shownScales(): Record<string, { min: number; max: number }> {
+    return Object.fromEntries(this.config!.measurements.map(role => {
+      const base = this.defaultScale(role), own = this.config!.scales?.[role];
+      return [role, { min: own?.min ?? base.min, max: own?.max ?? base.max }];
+    }));
+  }
+
+  /** On n'enregistre que les bornes différentes de la valeur par défaut. */
+  private customScales(scales: HeaderConfig['scales']): HeaderConfig['scales'] {
+    const result: NonNullable<HeaderConfig['scales']> = {};
+    for (const role of this.config!.measurements) {
+      const base = this.defaultScale(role), entry = scales?.[role], custom: { min?: number; max?: number } = {};
+      if (typeof entry?.min === 'number' && entry.min !== base.min) custom.min = entry.min;
+      if (typeof entry?.max === 'number' && entry.max !== base.max) custom.max = entry.max;
+      if (custom.min !== undefined || custom.max !== undefined) result[role] = custom;
+    }
+    return result;
   }
 
   private reorder(order: string[]) {
@@ -206,7 +233,7 @@ class FlowioHeaderCardEditor extends LitElement {
     };
     const computeLabel = (field: { name: string }) => labels[field.name] ?? field.name;
     const items = this.config.measurements.map(role => ({ value: role, label: gaugeLabel(role) }));
-    return html`${this.error ? html`<p role=alert>${this.error}</p>` : nothing}<ha-form .hass=${this.hass} .data=${this.config} .schema=${schema} .computeLabel=${computeLabel} @value-changed=${this.changed}></ha-form><flowio-order-list .items=${items} @order-changed=${(event: CustomEvent) => this.reorder(event.detail.order)}></flowio-order-list><ha-form .hass=${this.hass} .data=${this.config} .schema=${measurementSchema} .computeLabel=${computeLabel} @value-changed=${this.changed}></ha-form>`;
+    return html`${this.error ? html`<p role=alert>${this.error}</p>` : nothing}<ha-form .hass=${this.hass} .data=${this.config} .schema=${schema} .computeLabel=${computeLabel} @value-changed=${this.changed}></ha-form><flowio-order-list .items=${items} @order-changed=${(event: CustomEvent) => this.reorder(event.detail.order)}></flowio-order-list><ha-form .hass=${this.hass} .data=${{ ...this.config, scales: this.shownScales() }} .schema=${measurementSchema} .computeLabel=${computeLabel} @value-changed=${this.changed}></ha-form>`;
   }
 
   static styles = css`:host{display:block}p[role=alert]{color:var(--error-color)}`;

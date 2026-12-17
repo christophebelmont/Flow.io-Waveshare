@@ -4,7 +4,9 @@
 
 - Détection automatique des instances Flow.io par le registre Home Assistant, entités retrouvées par `unique_id` (indépendamment de leur identifiant) (plusieurs instances possibles, jamais mélangées) ; le préfixe `entity_prefix` et toute valeur par défaut sont supprimés. Sélecteur d’instance `controller` dans les éditeurs.
 - Plus aucun accès MQTT direct : l’évaluation des alarmes passe par l’interrupteur natif `switch.<instance>_alm_enabled` (firmware).
-- Champ `design` (`standard` ou `flowio`) sur toutes les cartes, avec sélecteur dans chaque éditeur.
+- Champ `design` (`flowio` par défaut, ou `standard`) sur toutes les cartes, avec sélecteur dans chaque éditeur.
+- Carte « Sonde » supprimée : la carte Sondes avec une seule entité la remplace.
+- Éditeurs : instance résolue, listes d’entités limitées à l’instance choisie ; alarmes sans doublon ; entête en arcs de 270° avec min/max par défaut affichés.
 - Jauges : échelles du firmware (eau 0–40 °C, air −10–45 °C, pH 6,4–8,4, ORP 350–900 mV, pression 0–1,8 bar) ; pH et ORP affichent les zones vert/orange/rouge du firmware (pH 6,8/7,0/7,6/7,8 ; ORP 500/620/760/820 mV), y compris dans l’entête.
 - L’éditeur n’enregistre plus l’instance interne ; une carte sans instance utilisable affiche un message (choisir l’instance, ou aucune détectée).
 - Cartes Polytropic et AquaGem intégrées.
@@ -18,7 +20,6 @@
 - Popups (tooltips) des graphiques ApexCharts : fond et texte forcés sur les variables du thème Home Assistant, pour rester lisibles en thème sombre même quand la détection du mode sombre échoue.
 - Carte Équipements : quand l'attribut booléen `forced` (`true`/`false`) de l'entité de l'actionneur est actif, le libellé multilingue « Forcé » s'affiche aligné à droite de la tuile, sur la même ligne et avec la même police et couleur que l'état, et le cadre de la tuile passe au rouge avec un double « serpent » (deux segments opposés) alternant une phase rapide (un tour en 0,5 s) et une phase lente (un tour en 1 s), avec transitions progressives.
 - Le test e2e du forçage cible explicitement le champ « Durée (minutes) », évitant l’ambiguïté avec le nouveau switch d’évaluation des alarmes.
-- Détails : [notes de release 0.3.5](docs/releases/v0.3.5.md).
 
 ## 0.3.4 — en préparation
 

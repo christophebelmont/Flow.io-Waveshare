@@ -59,10 +59,15 @@ function normalizeAlarmDetailConfigBase(input: unknown): AlarmDetailConfig {
 }
 
 export function detectedAlarmIds(hass: Hass | undefined, prefix: string): string[] {
-  return instanceEntries(prefix, hass?.states ?? {}, ['binary_sensor'])
-    .filter(({ key }) => ALARM_KEY.test(key))
-    .map(({ entityId }) => entityId)
-    .sort((a, b) => Number(alarmId(a)) - Number(alarmId(b)));
+  // Une alarme peut exister sous deux identités (ancienne et nouvelle) : une seule entité par alarme, de préférence disponible.
+  const byId = new Map<string, string>();
+  for (const { entityId, key } of instanceEntries(prefix, hass?.states ?? {}, ['binary_sensor'])) {
+    const match = ALARM_KEY.exec(key);
+    if (!match) continue;
+    const kept = byId.get(match[1]);
+    if (!kept || (!available(hass?.states[kept]) && available(hass?.states[entityId]))) byId.set(match[1], entityId);
+  }
+  return [...byId.values()].sort((a, b) => Number(alarmId(a)) - Number(alarmId(b)));
 }
 
 const ALARM_KEY = /(?:^|[._])alm_([0-9]+)_active(?:_|$)/;

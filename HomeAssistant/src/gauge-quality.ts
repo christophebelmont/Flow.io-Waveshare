@@ -29,11 +29,5 @@ export function bandPath(from:number,to:number,min:number,max:number,radius=50){
   return `M ${p0.x.toFixed(3)} ${p0.y.toFixed(3)} A ${radius} ${radius} 0 ${end-start>180?1:0} 1 ${p1.x.toFixed(3)} ${p1.y.toFixed(3)}`;
 }
 
-/** Arc d'une zone sur une jauge circulaire complète (départ à 12 h), rayon r dans un repère 120×120. */
-export function ringBandPath(from:number,to:number,min:number,max:number,radius=46){
-  if(![from,to,min,max,radius].every(Number.isFinite)||to<=from||max<=min)return '';
-  const a0=Math.min(1,Math.max(0,(from-min)/(max-min))),a1=Math.min(1,Math.max(0,(to-min)/(max-min)));if(a1<=a0||a1-a0>=1)return a1-a0>=1?`M 60 ${60-radius} A ${radius} ${radius} 0 1 1 59.99 ${60-radius}`:'';
-  const point=(f:number)=>{const r=(-90+360*f)*Math.PI/180;return{x:60+radius*Math.cos(r),y:60+radius*Math.sin(r)};},p0=point(a0),p1=point(a1);
-  return `M ${p0.x.toFixed(3)} ${p0.y.toFixed(3)} A ${radius} ${radius} 0 ${(a1-a0)*360>180?1:0} 1 ${p1.x.toFixed(3)} ${p1.y.toFixed(3)}`;
-}
-export function ringMarker(value:number,min:number,max:number,radius=46){const f=Math.min(1,Math.max(0,(value-min)/(max-min))),r=(-90+360*f)*Math.PI/180;return{x:60+radius*Math.cos(r),y:60+radius*Math.sin(r)};}
+/** Position du repère de valeur sur un arc de 270° (départ à 7 h 30), rayon r dans un repère 120×120. */
+export function arcMarker(value:number,min:number,max:number,radius=46){const f=Math.min(1,Math.max(0,(value-min)/(max-min))),r=(135+270*f)*Math.PI/180;return{x:60+radius*Math.cos(r),y:60+radius*Math.sin(r)};}

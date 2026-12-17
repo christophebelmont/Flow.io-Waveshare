@@ -45,8 +45,7 @@ Voir [installation et correspondance des entités](docs/POLYTROPIC-AQUAGEM.md).
 - `custom:flowio-treatment-card` : informations du traitement actif, adaptées au type configuré (chlore/brome, électrolyse, oxygène actif, désactivé).
 - `custom:flowio-equipment-card` : grille de tuiles pour les équipements sélectionnés (bascule par l’icône).
 - `custom:flowio-modes-card` : grille de tuiles pour les modes manuel, automatique et hivernage.
-- `custom:flowio-probes-card` : grille de sondes en barres ou jauges, nom/couleur/échelle configurables.
-- `custom:flowio-probe-card` : sonde unique en barre ou jauge, nom/couleur/échelle configurables.
+- `custom:flowio-probes-card` : grille de sondes (une ou plusieurs) en barres ou jauges, nom/couleur/échelle configurables.
 - `custom:flowio-alarms-card` : synthèse des alarmes surveillées et liste des alarmes actives.
 - `custom:flowio-status-card` : informations système du contrôleur (IP, mémoire, temps de fonctionnement, tension, courant).
 - `custom:flowio-override-card` : forçage d’un équipement en marche/arrêt pendant une durée choisie.
@@ -99,7 +98,7 @@ Dans une vue Sections, `grid_options: { columns: full }` fait occuper à la cart
 
 ## Design et échelles
 
-Toutes les cartes acceptent `design: standard` (thème Home Assistant, défaut) ou `design: flowio` (fond bleu Flow.io), au choix dans l’éditeur.
+Toutes les cartes acceptent `design: flowio` (fond bleu Flow.io, défaut) ou `design: standard` (thème Home Assistant), au choix dans l’éditeur.
 
 Les jauges utilisent les échelles du firmware : eau 0–40 °C, air −10–45 °C, pH 6,4–8,4, ORP 350–900 mV, pression 0–1,8 bar. Le pH et l’ORP affichent les zones du firmware : vert (pH 7,0–7,6 ; ORP 620–760 mV), orange (pH 6,8–7,0 et 7,6–7,8 ; ORP 500–620 et 760–820 mV), rouge au-delà. Ordre de priorité : valeurs saisies dans l’éditeur (Minimum / Maximum de chaque jauge : entête, carte principale, sondes), puis attributs `min`/`max` de l’entité, puis valeurs du firmware.
 
@@ -118,7 +117,7 @@ Pour compatibilité, l’ancien champ `display.treatment` n’empêche pas le ch
 ```yaml
 type: custom:flowio-header-card
 title: État du bassin
-design: standard
+design: flowio
 measurements: [water_temperature, orp, air_temperature]
 status: true
 grid_options:
@@ -194,22 +193,6 @@ items:
 ```
 
 `columns` règle le nombre de colonnes de la grille (1–6). `entities` liste les sondes affichées (l’éditeur propose les capteurs du préfixe, avec le préfixe d’équipement retiré). Le nom affiché retire le préfixe commun (par exemple « Flow.io Waveshare »), détecté automatiquement ou forcé via `name_prefix`. Chaque sonde peut être personnalisée via `items[<entité>]` : `name` (nom convivial), `color` (nom de modèle Flow.io ou code CSS), `min`/`max` (échelle) et `mode` (`line` = barre, ou `gauge` = jauge). Sans personnalisation, la couleur suit le modèle Flow.io, l’échelle reprend les bornes `min`/`max` de l’entité (barre ou jauge laissée vide si absentes), et le mode est `line`. La liste « Ordre d’affichage » (placée avant la liste de choix) permet de classer les sondes dans l’ordre d’apparition. Les anciens champs `colors` et `scales` restent acceptés et migrés. Une entité absente est signalée explicitement.
-
-## Sonde unique
-
-```yaml
-type: custom:flowio-probe-card
-entity: sensor.unit_a_io_ph
-name_prefix: ''
-item:
-  name: pH
-  color: '#8e24aa'
-  min: 6
-  max: 8.4
-  mode: gauge
-```
-
-Même modèle que la carte Sondes, pour une seule entité. Le titre de la carte est directement le nom (modifiable) de l’entité : le préfixe commun est retiré automatiquement (ou forcé via `name_prefix`), et le champ « Nom convivial » (`item.name`) le remplace. Vider ce champ (`item.name: ''`) masque le titre et l’espace qu’il occupe. L’éditeur propose la liste des capteurs du préfixe dans une liste déroulante (sélection unique), puis permet de régler le nom, la couleur, l’échelle `min`/`max` et le mode (`line` = barre, ou `gauge` = jauge). Sans personnalisation, la couleur suit le modèle Flow.io et l’échelle reprend les bornes `min`/`max` de l’entité (barre ou jauge laissée vide si absentes). Une entité absente est signalée explicitement.
 
 ## Alarmes
 

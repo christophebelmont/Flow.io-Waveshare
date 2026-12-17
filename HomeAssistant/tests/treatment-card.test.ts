@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { formatMinutes, normalizeTreatmentConfig as real_normalizeTreatmentConfig, treatmentPresentation, treatmentTileValue, treatmentTiles } from '../src/treatment-model';
 const normalizeTreatmentConfig = withInstance(real_normalizeTreatmentConfig);
 
-it('applique le préfixe fio par défaut et rejette les options invalides', () => {
+it('applique l’instance par défaut et rejette les options invalides', () => {
   expect(normalizeTreatmentConfig({}).instance).toBe('unit_a');
   expect(normalizeTreatmentConfig({ instance: 'piscine' }).instance).toBe('piscine');
   for (const input of [{ instance: 24 }, { grid_options: [] }]) {

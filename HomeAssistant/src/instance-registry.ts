@@ -65,7 +65,8 @@ export function instanceEntries(
       .filter(entity => domains.some(domain => entity.entity_id.startsWith(domain + '.')) && entity.entity_id in states)
       .map(entity => ({ entityId: entity.entity_id, key: entity.unique_id! }));
   }
-  const stems = domains.map(domain => `${domain}.${instance ? instance + '_' : ''}`);
+  if (!instance) return []; // instance non résolue : jamais toutes les entités de Home Assistant
+  const stems = domains.map(domain => `${domain}.${instance}_`);
   return Object.keys(states)
     .filter(id => stems.some(stem => id.startsWith(stem)))
     .map(id => ({ entityId: id, key: id }));

@@ -30,7 +30,7 @@ it('rejette les mesures et options invalides', () => {
 });
 
 it('choisit le design standard par défaut et accepte le design Flow.io', () => {
-  expect(normalizeHeaderConfig({}).design).toBe('standard');
+  expect(normalizeHeaderConfig({}).design).toBe('flowio');
   expect(normalizeHeaderConfig({ design: 'flowio' }).design).toBe('flowio');
   expect(() => normalizeHeaderConfig({ design: 'autre' })).toThrow();
 });
