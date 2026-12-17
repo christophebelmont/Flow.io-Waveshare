@@ -44,7 +44,7 @@ Voir [installation et correspondance des entités](docs/POLYTROPIC-AQUAGEM.md).
 - `custom:flowio-filtration-card` : plage de filtration calculée (frise, début, fin, durée prévue).
 - `custom:flowio-treatment-card` : informations du traitement actif, adaptées au type configuré (chlore/brome, électrolyse, oxygène actif, désactivé).
 - `custom:flowio-equipment-card` : grille de tuiles pour les équipements sélectionnés (bascule par l’icône).
-- `custom:flowio-modes-card` : grille de tuiles pour les modes manuel, automatique et hivernage.
+- `custom:flowio-modes-card` : trois boutons Auto / Manuel / Hiver (sélecteur natif `pl_operating_mode`).
 - `custom:flowio-probes-card` : grille de sondes (une ou plusieurs) en barres ou jauges, nom/couleur/échelle configurables.
 - `custom:flowio-alarms-card` : synthèse des alarmes surveillées et liste des alarmes actives.
 - `custom:flowio-status-card` : informations système du contrôleur (IP, mémoire, temps de fonctionnement, tension, courant).
@@ -59,6 +59,8 @@ Voir [installation et correspondance des entités](docs/POLYTROPIC-AQUAGEM.md).
 Les cartes reprennent le thème Home Assistant et les motifs visuels Flow.io déjà établis. Elles privilégient les composants natifs de l’instance, notamment `ha-switch`, `ha-button`, `ha-icon` et la carte native de titre ; aucun substitut de ces contrôles n’est inclus dans le bundle de production.
 
 ## Installation
+
+Guide complet en français (installation HACS/Marketplace, trouver les cartes, dépannage, compilation et releases) : [Guide utilisateur](docs/GUIDE_UTILISATEUR.md).
 
 Après publication d'une release vérifiée, ajouter `<propriétaire>/<dépôt>` aux dépôts personnalisés HACS, catégorie Dashboard. Le dépôt n'est pas ajouté automatiquement au catalogue HACS par défaut.
 
