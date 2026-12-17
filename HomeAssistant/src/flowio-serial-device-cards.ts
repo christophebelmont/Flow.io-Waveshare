@@ -367,9 +367,3 @@ if (!customElements.get('flowio-polytropic-card-editor'))
   customElements.define('flowio-polytropic-card-editor', FlowioPolytropicCardEditor);
 if (!customElements.get('flowio-aquagem-card-editor'))
   customElements.define('flowio-aquagem-card-editor', FlowioAquagemCardEditor);
-const registry = window as Window & { customCards?: Array<Record<string, unknown>> };
-registry.customCards ??= [];
-for (const entry of [
-  { type: 'flowio-polytropic-card', name: 'Flow.io PAC Polytropic', description: 'PAC, consigne et télémétrie RS485.', preview: true },
-  { type: 'flowio-aquagem-card', name: 'Flow.io AquaGem', description: 'Vitesse de filtration demandée et mesurée.', preview: true }
-]) if (!registry.customCards.some(card => card.type === entry.type)) registry.customCards.push(entry);

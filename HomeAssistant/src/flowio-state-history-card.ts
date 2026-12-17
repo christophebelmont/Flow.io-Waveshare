@@ -340,8 +340,3 @@ class FlowioStateHistoryEditor extends LitElement {
 
 if (!customElements.get('flowio-state-history-card')) customElements.define('flowio-state-history-card', FlowioStateHistoryCard);
 if (!customElements.get('flowio-state-history-card-editor')) customElements.define('flowio-state-history-card-editor', FlowioStateHistoryEditor);
-const registry = window as Window & { customCards?: Array<Record<string, unknown>> };
-registry.customCards ??= [];
-if (!registry.customCards.some(card => card.type === 'flowio-state-history-card')) {
-  registry.customCards.push({ type: 'flowio-state-history-card', name: 'Flow.io Historique des états', description: 'Frise des états booléens (interrupteurs et binaires) sur les 24 h du jour.', preview: true });
-}

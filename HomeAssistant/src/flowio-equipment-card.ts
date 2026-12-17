@@ -20,8 +20,3 @@ class FlowioEquipmentCardEditor extends FlowioTileGridEditor {
 
 if (!customElements.get('flowio-equipment-card')) customElements.define('flowio-equipment-card', FlowioEquipmentCard);
 if (!customElements.get('flowio-equipment-card-editor')) customElements.define('flowio-equipment-card-editor', FlowioEquipmentCardEditor);
-const registry = window as Window & { customCards?: Array<Record<string, unknown>> };
-registry.customCards ??= [];
-if (!registry.customCards.some(card => card.type === 'flowio-equipment-card')) {
-  registry.customCards.push({ type: 'flowio-equipment-card', name: 'Flow.io Équipements', description: 'Grille de tuiles pour les équipements.', preview: true });
-}

@@ -105,8 +105,3 @@ class FlowioModesCardEditor extends LitElement {
 
 if (!customElements.get('flowio-modes-card')) customElements.define('flowio-modes-card', FlowioModesCard);
 if (!customElements.get('flowio-modes-card-editor')) customElements.define('flowio-modes-card-editor', FlowioModesCardEditor);
-const registry = window as Window & { customCards?: Array<Record<string, unknown>> };
-registry.customCards ??= [];
-if (!registry.customCards.some(card => card.type === 'flowio-modes-card')) {
-  registry.customCards.push({ type: 'flowio-modes-card', name: 'Flow.io Modes', description: 'Mode de fonctionnement : Auto, Manuel ou Hiver.', preview: true });
-}

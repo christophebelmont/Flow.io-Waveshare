@@ -64,7 +64,7 @@ Le détail de chaque carte (options, exemples YAML) est dans le [README](../READ
 - **Instance Flow.io** : le contrôleur à afficher. Les listes d'entités de l'éditeur sont filtrées sur cette instance.
 - **Design** : *Flow.io* (par défaut, fond bleu et vague) ou *Standard* (thème Home Assistant).
 - **État du bassin** :
-  - *Forme des jauges* : demi-cercle (par défaut) ou barre ;
+  - *Forme des jauges* : demi-cercle (par défaut), 3/4 de cercle (`three_quarter`), barre (`bar`) ou valeurs seules (`value`) ;
   - *Échelles* : minimum et maximum modifiables (par défaut ceux de l'entité, sinon ceux du firmware) ;
   - *Couleurs des températures* : couleur au choix pour l'eau et l'air ;
   - pH, ORP et pression sont colorés par zones (vert, jaune, orange, rouge).

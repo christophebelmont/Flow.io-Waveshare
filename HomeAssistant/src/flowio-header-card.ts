@@ -71,20 +71,22 @@ class FlowioHeaderCard extends LitElement {
       ? (role === 'ph' || role === 'orp' ? qualityFor(role, value, scale.min, scale.max) : role === 'pressure' && unit === 'bar' ? pressureQuality(value, scale.min, scale.max) : undefined)
       : undefined;
     if (config.gauge_style === 'bar') return this.bar(role, { state, scale, value, unit, label, text, quality: quality0, userColor });
-    const arc = `${ARC_LENGTH} ${CIRCUMFERENCE}`;
-    const rotate = `rotate(180 60 60)`;
+    const tq = config.gauge_style === 'three_quarter', valueOnly = config.gauge_style === 'value';
+    const arcLength = tq ? CIRCUMFERENCE * 0.75 : ARC_LENGTH, start = tq ? 135 : START, span = tq ? 270 : SPAN;
+    const arc = `${arcLength} ${CIRCUMFERENCE}`;
+    const rotate = `rotate(${start} 60 60)`;
     const quality = quality0;
-    const marker = quality && scale ? arcMarker(value!, scale.min, scale.max, RADIUS, START, SPAN) : undefined;
+    const marker = quality && scale ? arcMarker(value!, scale.min, scale.max, RADIUS, start, span) : undefined;
     return html`<button type=button class=gauge style=${userColor ? `--flowio-accent:${userColor}` : nothing} data-role=${role} data-tone=${toneFor(role)} data-quality=${quality?.tone ?? nothing} ?disabled=${!state} @click=${() => this.more(role)}>
-      <span class=dial>
-        <svg viewBox="2 4 116 68" role=img aria-label=${`${label} : ${text}${unit ? ` ${unit}` : ''}`}>
+      ${valueOnly ? html`<span class=reading-only><strong>${text}</strong>${unit ? html`<small>${unit}</small>` : nothing}</span>` : html`<span class=${tq ? 'dial tq' : 'dial'}>
+        <svg viewBox=${tq ? '2 4 116 96' : '2 4 116 68'} role=img aria-label=${`${label} : ${text}${unit ? ` ${unit}` : ''}`}>
           <circle class=track cx=60 cy=60 r=46 fill=none stroke-width=8 stroke-linecap=round stroke-dasharray=${arc} transform=${rotate}></circle>
-          ${quality && scale ? quality.bands.map(b => svg`<path class=${`band-${b.tone}`} d=${bandPath(b.from, b.to, scale.min, scale.max, RADIUS, START, SPAN)} fill=none stroke-width=8></path>`)
-            : geometry && geometry.ratio > 0 ? svg`<circle class=progress cx=60 cy=60 r=46 fill=none stroke-width=8 stroke-linecap=round stroke-dasharray=${`${ARC_LENGTH * geometry.ratio} ${CIRCUMFERENCE}`} transform=${rotate}></circle>` : nothing}
+          ${quality && scale ? quality.bands.map(b => svg`<path class=${`band-${b.tone}`} d=${bandPath(b.from, b.to, scale.min, scale.max, RADIUS, start, span)} fill=none stroke-width=8></path>`)
+            : geometry && geometry.ratio > 0 ? svg`<circle class=progress cx=60 cy=60 r=46 fill=none stroke-width=8 stroke-linecap=round stroke-dasharray=${`${arcLength * geometry.ratio} ${CIRCUMFERENCE}`} transform=${rotate}></circle>` : nothing}
           ${marker ? svg`<circle class=marker cx=${marker.x} cy=${marker.y} r=6 stroke-width=2.5></circle>` : nothing}
         </svg>
         <span class=reading><strong>${text}</strong>${unit ? html`<small>${unit}</small>` : nothing}</span>
-      </span>
+      </span>`}
       <span class=caption><ha-icon .icon=${iconFor(role)} aria-hidden=true></ha-icon>${label}</span>
     </button>`;
   }
@@ -136,6 +138,11 @@ class FlowioHeaderCard extends LitElement {
     .gauge{display:flex;flex-direction:column;align-items:center;gap:4px;width:120px;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
     .gauge:disabled{cursor:default}
     .dial{position:relative;width:120px;height:70px}
+    .dial.tq{height:100px}.dial.tq .reading{justify-content:center;padding-bottom:0}
+    .reading-only{display:flex;align-items:baseline;justify-content:center;gap:3px;min-height:36px}
+    .reading-only strong{font-size:calc(1.5rem * var(--flowio-font-scale, 1.32));font-weight:600;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.03em;color:var(--flowio-accent,inherit)}
+    .reading-only small{font-size:calc(.7rem * var(--flowio-font-scale, 1.32));color:var(--secondary-text-color)}
+    ha-card.flowio .reading-only strong{color:#fff}ha-card.flowio .reading-only small{color:rgba(255,255,255,.75)}
     .dial svg{display:block;width:100%;height:100%}
     .track{stroke:var(--divider-color);opacity:.6}
     .progress{stroke:var(--flowio-accent);transition:stroke-dasharray .24s ease}
@@ -241,7 +248,7 @@ class FlowioHeaderCardEditor extends LitElement {
       { name: 'title', selector: { text: {} } },
       controllerField(this.instanceList.list),
       { name: 'design', selector: { select: { mode: 'dropdown', options: [{ value: 'standard', label: 'Standard' }, { value: 'flowio', label: 'Flow.io' }] } } },
-      { name: 'gauge_style', selector: { select: { mode: 'dropdown', options: [{ value: 'arc', label: 'Demi-cercle' }, { value: 'bar', label: 'Barre' }] } } },
+      { name: 'gauge_style', selector: { select: { mode: 'dropdown', options: [{ value: 'arc', label: 'Demi-cercle' }, { value: 'three_quarter', label: '3/4 de cercle' }, { value: 'bar', label: 'Barre' }, { value: 'value', label: 'Valeurs seules' }] } } },
       { name: 'status', selector: { boolean: {} } }
     ];
     const measurementSchema = [
@@ -276,8 +283,3 @@ class FlowioHeaderCardEditor extends LitElement {
 
 if (!customElements.get('flowio-header-card')) customElements.define('flowio-header-card', FlowioHeaderCard);
 if (!customElements.get('flowio-header-card-editor')) customElements.define('flowio-header-card-editor', FlowioHeaderCardEditor);
-const registry = window as Window & { customCards?: Array<Record<string, unknown>> };
-registry.customCards ??= [];
-if (!registry.customCards.some(card => card.type === 'flowio-header-card')) {
-  registry.customCards.push({ type: 'flowio-header-card', name: 'Flow.io État du bassin', description: 'État, description et jauges Eau · ORP · Air.', preview: true });
-}

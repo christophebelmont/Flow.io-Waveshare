@@ -77,8 +77,3 @@ class FlowioLinkCardEditor extends LitElement {
 
 if (!customElements.get('flowio-link-card')) customElements.define('flowio-link-card', FlowioLinkCard);
 if (!customElements.get('flowio-link-card-editor')) customElements.define('flowio-link-card-editor', FlowioLinkCardEditor);
-const registry = window as Window & { customCards?: Array<Record<string, unknown>> };
-registry.customCards ??= [];
-if (!registry.customCards.some(card => card.type === 'flowio-link-card')) {
-  registry.customCards.push({ type: 'flowio-link-card', name: 'Flow.io Lien', description: 'Logo Flow.io et lien vers l’interface web du contrôleur (nouvel onglet).', preview: true });
-}

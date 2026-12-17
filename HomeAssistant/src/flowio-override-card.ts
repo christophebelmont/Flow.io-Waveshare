@@ -166,8 +166,3 @@ class FlowioOverrideCardEditor extends LitElement {
 
 if (!customElements.get('flowio-override-card')) customElements.define('flowio-override-card', FlowioOverrideCard);
 if (!customElements.get('flowio-override-card-editor')) customElements.define('flowio-override-card-editor', FlowioOverrideCardEditor);
-const registry = window as Window & { customCards?: Array<Record<string, unknown>> };
-registry.customCards ??= [];
-if (!registry.customCards.some(card => card.type === 'flowio-override-card')) {
-  registry.customCards.push({ type: 'flowio-override-card', name: 'Flow.io Forçage', description: 'Forcer un équipement pendant une durée choisie.', preview: true });
-}

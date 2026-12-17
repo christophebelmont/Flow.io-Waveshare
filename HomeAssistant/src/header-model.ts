@@ -15,7 +15,7 @@ export interface HeaderConfig {
   status: boolean;
   design: HeaderDesign;
   /** Forme des jauges : demi-cercle (défaut) ou barre horizontale. */
-  gauge_style: 'arc' | 'bar';
+  gauge_style: 'arc' | 'three_quarter' | 'bar' | 'value';
   /** Minimum et/ou maximum d'affichage par jauge ; à défaut, attributs de l'entité puis échelle firmware. */
   scales?: Partial<Record<Measurement, { min?: number; max?: number }>>;
   /** Couleur personnalisée des jauges de température (nom de couleur HA ou #hex). */
@@ -23,7 +23,7 @@ export interface HeaderConfig {
   grid_options?: Record<string, unknown>;
 }
 
-const DEFAULT_MEASUREMENTS: readonly Measurement[] = ['water_temperature', 'orp', 'air_temperature'];
+const DEFAULT_MEASUREMENTS: readonly Measurement[] = ['water_temperature', 'air_temperature', 'ph', 'orp', 'pressure'];
 
 const GAUGE_LABELS: Record<Measurement, string> = {
   water_temperature: 'Eau',
@@ -72,8 +72,8 @@ export function normalizeHeaderConfig(input: unknown): HeaderConfig {
   }
   const design = raw.design ?? 'flowio';
   if (design !== 'standard' && design !== 'flowio') throw new Error('Design attendu : standard ou flowio');
-  const gauge_style = raw.gauge_style ?? 'arc';
-  if (gauge_style !== 'arc' && gauge_style !== 'bar') throw new Error('gauge_style attendu : arc ou bar');
+  const gauge_style = (raw.gauge_style ?? 'arc') as HeaderConfig['gauge_style'];
+  if (!['arc', 'three_quarter', 'bar', 'value'].includes(gauge_style)) throw new Error('gauge_style attendu : arc, three_quarter, bar ou value');
   const scales: NonNullable<HeaderConfig['scales']> = {};
   if (raw.scales !== undefined) {
     if (!raw.scales || typeof raw.scales !== 'object' || Array.isArray(raw.scales)) throw new Error('scales doit être un objet');

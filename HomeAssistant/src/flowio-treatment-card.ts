@@ -112,8 +112,3 @@ class FlowioTreatmentCardEditor extends LitElement {
 
 if (!customElements.get('flowio-treatment-card')) customElements.define('flowio-treatment-card', FlowioTreatmentCard);
 if (!customElements.get('flowio-treatment-card-editor')) customElements.define('flowio-treatment-card-editor', FlowioTreatmentCardEditor);
-const registry = window as Window & { customCards?: Array<Record<string, unknown>> };
-registry.customCards ??= [];
-if (!registry.customCards.some(card => card.type === 'flowio-treatment-card')) {
-  registry.customCards.push({ type: 'flowio-treatment-card', name: 'Flow.io Traitement', description: 'Informations du traitement actif selon le type configuré.', preview: true });
-}

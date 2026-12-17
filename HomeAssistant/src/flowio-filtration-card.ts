@@ -155,8 +155,3 @@ class FlowioFiltrationCardEditor extends LitElement {
 
 if (!customElements.get('flowio-filtration-card')) customElements.define('flowio-filtration-card', FlowioFiltrationCard);
 if (!customElements.get('flowio-filtration-card-editor')) customElements.define('flowio-filtration-card-editor', FlowioFiltrationCardEditor);
-const registry = window as Window & { customCards?: Array<Record<string, unknown>> };
-registry.customCards ??= [];
-if (!registry.customCards.some(card => card.type === 'flowio-filtration-card')) {
-  registry.customCards.push({ type: 'flowio-filtration-card', name: 'Flow.io Filtration', description: 'Plage de filtration calculée, début, fin et durée prévue.', preview: true });
-}

@@ -4,6 +4,8 @@
 
 - Nouvelle carte `flowio-link-card` (logo + lien `http://<IP>` dans un nouvel onglet). Carte État système : versions Flow.io, Nextion et Remote Display (ces deux dernières seulement si présentes).
 - Carte État du bassin : jauges en demi-cercle (défaut) ou en barres (`gauge_style`), barre colorée selon les seuils, couleurs personnalisables pour eau/air (`colors`), zones de pression du cadran Nextion (échelle 0–2,5 bar).
+- **Carte unique `flowio-card`** : une seule carte remplace les 18 cartes. Sections au choix (jauges, Pool, modes, état système, lien, filtration, traitement, équipements, actionneurs, surcharge, sondes, PAC Polytropic, AquaGem, alarmes, gestion des alarmes, historiques, graphique), ordre réglable, séparateurs, titre et icône par section, nombre de colonnes (0 = auto, 1 à 4). Les anciennes cartes ne sont plus proposées seules : leurs configurations YAML doivent être migrées vers `sections:`.
+- Jauges : nouvelles formes `three_quarter` (3/4 de cercle) et `value` (valeurs seules) ; pH et pression affichés par défaut.
 - Carte Modes : trois boutons Auto / Manuel / Hiver via `select.<instance>_pl_operating_mode`. Éditeur Équipements limité aux sorties équipement.
 
 - Détection automatique des instances Flow.io par le registre Home Assistant, entités retrouvées par `unique_id` (indépendamment de leur identifiant) (plusieurs instances possibles, jamais mélangées) ; le préfixe `entity_prefix` et toute valeur par défaut sont supprimés. Sélecteur d’instance `controller` dans les éditeurs.
