@@ -45,6 +45,7 @@ private:
         std::atomic<uint32_t> bits{0};
         std::atomic<uint32_t> rxMs{0};
         std::atomic<bool> hasValue{false};
+        std::atomic<bool> parseFailLogged{false};
     };
 
     const Entry* find_(Kind kind, uint8_t slot) const;

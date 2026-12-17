@@ -36,17 +36,26 @@ void IOMqttInputBridge::onMessage_(void* ctx, const MqttInboundMessage& message)
     uint32_t bits = 0;
     if (e->kind == Kind::Analog) {
         float v = 0.0f;
-        if (!ioMqttParseNumber(message.payload, e->config.key, v)) return;
+        if (!ioMqttParseNumber(message.payload, e->config.key, v)) {
+            if (!e->parseFailLogged.exchange(true))
+                LOGW("MQTT input a%02u: payload not understood (key='%s')", unsigned(e->slot), e->config.key);
+            return;
+        }
         static_assert(sizeof(bits) == sizeof(v), "float bits");
         memcpy(&bits, &v, sizeof(bits));
     } else {
         bool on = false;
-        if (!ioMqttParseState(message.payload, e->config, on)) return;
+        if (!ioMqttParseState(message.payload, e->config, on)) {
+            if (!e->parseFailLogged.exchange(true))
+                LOGW("MQTT input i%02u: payload not understood (key='%s')", unsigned(e->slot), e->config.key);
+            return;
+        }
         bits = on ? 1U : 0U;
     }
     e->bits.store(bits);
     e->rxMs.store(millis());
-    e->hasValue.store(true);
+    if (!e->hasValue.exchange(true))
+        LOGI("MQTT input %c%02u: first value received", e->kind == Kind::Analog ? 'a' : 'i', unsigned(e->slot));
 }
 
 void IOMqttInputBridge::bindAll_(const MqttService* service)
@@ -69,8 +78,8 @@ void IOMqttInputBridge::bindAll_(const MqttService* service)
         e.handler.ctx = &e;
         e.handler.onMessage = &IOMqttInputBridge::onMessage_;
         e.registered = service->registerInboundHandler(service->ctx, &e.handler);
-        if (!e.registered) LOGW("MQTT input %c%02u subscription failed",
-                                e.kind == Kind::Analog ? 'a' : 'i', unsigned(e.slot));
+        LOGI("MQTT input %c%02u subscribe '%s': %s", e.kind == Kind::Analog ? 'a' : 'i', unsigned(e.slot),
+             e.config.topic, e.registered ? "ok" : "FAILED");
     }
     bound_ = true;
 }
