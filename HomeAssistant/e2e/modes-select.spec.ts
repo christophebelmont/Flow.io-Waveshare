@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-for (const prefix of ['unit_a', 'piscine']) {
+for (const prefix of ['unit_a', 'unit_b']) {
   test(`sélecteurs synchronisés après annulation et états externes ${prefix}`, async ({ page }) => {
     await page.goto('/demo/');
     await expect(page.locator('flowio-pool-card h2')).toBeVisible();
