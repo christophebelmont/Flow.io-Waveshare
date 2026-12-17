@@ -1,7 +1,7 @@
 import { MEASUREMENTS,type Measurement } from './entities';
 export type VisualType='tile'|'arc'|'needle';export interface Scale{type:VisualType;min:number;max:number;}export type Visuals=Record<Measurement,Scale>;
 /** Échelles d'affichage du firmware (Value.h : défauts du registre) ; pression : bar, plage de service du capteur. */
-export const FIRMWARE_SCALES:Record<Measurement,{min:number;max:number}>={water_temperature:{min:0,max:40},air_temperature:{min:-10,max:45},ph:{min:6.4,max:8.4},orp:{min:350,max:900},pressure:{min:0,max:1.8}};
+export const FIRMWARE_SCALES:Record<Measurement,{min:number;max:number}>={water_temperature:{min:0,max:40},air_temperature:{min:-10,max:45},ph:{min:6.4,max:8.4},orp:{min:350,max:900},pressure:{min:0,max:2.5}};
 /** Zones de couleur du firmware (runtimeui.json) : critique bas < avertissement bas < bon < avertissement haut < critique haut. */
 export const FIRMWARE_BANDS:Partial<Record<Measurement,{criticalLowEnd:number;warningLowEnd:number;warningHighStart:number;criticalHighStart:number}>>={ph:{criticalLowEnd:6.8,warningLowEnd:7,warningHighStart:7.6,criticalHighStart:7.8},orp:{criticalLowEnd:500,warningLowEnd:620,warningHighStart:760,criticalHighStart:820}};
 const DEFAULTS:Visuals={water_temperature:{type:'tile',...FIRMWARE_SCALES.water_temperature},air_temperature:{type:'tile',...FIRMWARE_SCALES.air_temperature},ph:{type:'arc',...FIRMWARE_SCALES.ph},orp:{type:'arc',...FIRMWARE_SCALES.orp},pressure:{type:'needle',...FIRMWARE_SCALES.pressure}};
@@ -10,7 +10,7 @@ export function measurementOf(id:string):Measurement|undefined{const m=/(?:^|[._
 /** Échelle d'une mesure : attributs min/max de l'entité s'ils existent, sinon l'échelle du firmware pour les 5 mesures connues. */
 export function scaleFor(id:string,attributes?:Record<string,unknown>):{min:number;max:number}|undefined{const role=measurementOf(id);return attributeScale(attributes)??(role?FIRMWARE_SCALES[role]:undefined);}
 const LEGACY_MAX:Partial<Record<Measurement,number[]>>={ph:[14],orp:[1000],pressure:[3,19]};
-const LEGACY_RANGES:Partial<Record<Measurement,Array<[number,number]>>>={ph:[[6,8.4]],orp:[[400,1000]],pressure:[[0.15,1.8],[0,2.5]],air_temperature:[[-10,50]]};
+const LEGACY_RANGES:Partial<Record<Measurement,Array<[number,number]>>>={ph:[[6,8.4]],orp:[[400,1000]],pressure:[[0.15,1.8],[0,1.8]],air_temperature:[[-10,50]]};
 export function normalizeVisuals(input:unknown):Visuals{
 if(input!==undefined&&(!input||typeof input!=='object'||Array.isArray(input)))throw new Error('visuals doit être un objet');
 const raw=(input??{}) as Record<string,unknown>,result={} as Visuals;

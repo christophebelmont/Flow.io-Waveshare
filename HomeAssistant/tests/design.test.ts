@@ -31,7 +31,7 @@ import { effectiveScale, userScale } from '../src/gauge-model';
 it('échelle : réglage utilisateur > attributs de l’entité > firmware', () => {
   expect(effectiveScale('ph', { min: 6.4, max: 8.4 }, { min: 6.5, max: 8 })).toEqual({ min: 6.5, max: 8 });
   expect(effectiveScale('ph', { min: 6, max: 9 }, { min: 6.5, max: 8 })).toEqual({ min: 6, max: 9 });
-  expect(effectiveScale('pressure', undefined, {})).toEqual({ min: 0, max: 1.8 });
+  expect(effectiveScale('pressure', undefined, {})).toEqual({ min: 0, max: 2.5 });
   expect(userScale('orp', { max: 800 }, undefined)).toEqual({ min: 350, max: 800 });
   expect(userScale('orp', { max: 100 }, undefined)).toEqual({ min: 350, max: 900 });
   expect(normalizeHeaderConfig({ scales: { ph: { min: 6 } } }).scales).toEqual({ ph: { min: 6 } });

@@ -2,6 +2,7 @@
 
 ## 2026.12.15 — portage dans le dépôt firmware
 
+- Carte État du bassin : jauges en demi-cercle (défaut) ou en barres (`gauge_style`), barre colorée selon les seuils, couleurs personnalisables pour eau/air (`colors`), zones de pression du cadran Nextion (échelle 0–2,5 bar).
 - Carte Modes : trois boutons Auto / Manuel / Hiver via `select.<instance>_pl_operating_mode`. Éditeur Équipements limité aux sorties équipement.
 
 - Détection automatique des instances Flow.io par le registre Home Assistant, entités retrouvées par `unique_id` (indépendamment de leur identifiant) (plusieurs instances possibles, jamais mélangées) ; le préfixe `entity_prefix` et toute valeur par défaut sont supprimés. Sélecteur d’instance `controller` dans les éditeurs.

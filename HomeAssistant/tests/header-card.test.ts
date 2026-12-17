@@ -60,3 +60,18 @@ it('fournit libellés et unités de repli', () => {
   expect(gaugeUnit('orp', undefined)).toBe('mV');
   expect(gaugeUnit('ph', '')).toBe('');
 });
+
+it('couleur personnalisée des températures uniquement, valeurs sûres', async () => {
+  const { normalizeHeaderConfig } = await import('../src/header-model');
+  expect(normalizeHeaderConfig({ colors: { water_temperature: 'teal', air_temperature: '#ff8800' } }).colors).toEqual({ water_temperature: 'teal', air_temperature: '#ff8800' });
+  expect(normalizeHeaderConfig({ colors: { water_temperature: '' } }).colors).toBeUndefined();
+  expect(() => normalizeHeaderConfig({ colors: { ph: 'red' } })).toThrow();
+  expect(() => normalizeHeaderConfig({ colors: { water_temperature: 'red;x:y' } })).toThrow();
+});
+
+it('forme des jauges : demi-cercle par défaut, barre au choix', async () => {
+  const { normalizeHeaderConfig } = await import('../src/header-model');
+  expect(normalizeHeaderConfig({}).gauge_style).toBe('arc');
+  expect(normalizeHeaderConfig({ gauge_style: 'bar' }).gauge_style).toBe('bar');
+  expect(() => normalizeHeaderConfig({ gauge_style: 'rond' })).toThrow();
+});

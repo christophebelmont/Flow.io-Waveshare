@@ -14,8 +14,12 @@ export interface HeaderConfig {
   measurements: Measurement[];
   status: boolean;
   design: HeaderDesign;
+  /** Forme des jauges : demi-cercle (défaut) ou barre horizontale. */
+  gauge_style: 'arc' | 'bar';
   /** Minimum et/ou maximum d'affichage par jauge ; à défaut, attributs de l'entité puis échelle firmware. */
   scales?: Partial<Record<Measurement, { min?: number; max?: number }>>;
+  /** Couleur personnalisée des jauges de température (nom de couleur HA ou #hex). */
+  colors?: Partial<Record<'water_temperature' | 'air_temperature', string>>;
   grid_options?: Record<string, unknown>;
 }
 
@@ -68,6 +72,8 @@ export function normalizeHeaderConfig(input: unknown): HeaderConfig {
   }
   const design = raw.design ?? 'flowio';
   if (design !== 'standard' && design !== 'flowio') throw new Error('Design attendu : standard ou flowio');
+  const gauge_style = raw.gauge_style ?? 'arc';
+  if (gauge_style !== 'arc' && gauge_style !== 'bar') throw new Error('gauge_style attendu : arc ou bar');
   const scales: NonNullable<HeaderConfig['scales']> = {};
   if (raw.scales !== undefined) {
     if (!raw.scales || typeof raw.scales !== 'object' || Array.isArray(raw.scales)) throw new Error('scales doit être un objet');
@@ -83,6 +89,16 @@ export function normalizeHeaderConfig(input: unknown): HeaderConfig {
       if (entry.min !== undefined || entry.max !== undefined) scales[role as Measurement] = entry;
     }
   }
+  const colors: NonNullable<HeaderConfig['colors']> = {};
+  if (raw.colors !== undefined) {
+    if (!raw.colors || typeof raw.colors !== 'object' || Array.isArray(raw.colors)) throw new Error('colors doit être un objet');
+    for (const [role, value] of Object.entries(raw.colors as Record<string, unknown>)) {
+      if (role !== 'water_temperature' && role !== 'air_temperature') throw new Error('Couleur possible uniquement pour les températures eau et air');
+      if (value === undefined || value === null || value === '') continue;
+      if (typeof value !== 'string' || !/^(#[0-9a-f]{3,8}|[a-z][a-z-]*)$/i.test(value)) throw new Error('Couleur invalide');
+      colors[role] = value;
+    }
+  }
   const grid_options = raw.grid_options === undefined ? undefined : raw.grid_options;
   if (grid_options !== undefined && (!grid_options || typeof grid_options !== 'object' || Array.isArray(grid_options))) {
     throw new Error('grid_options doit être un objet');
@@ -94,7 +110,9 @@ export function normalizeHeaderConfig(input: unknown): HeaderConfig {
     measurements: [...new Set(supplied)] as Measurement[],
     status,
     design,
+    gauge_style,
     ...(Object.keys(scales).length ? { scales } : {}),
+    ...(Object.keys(colors).length ? { colors } : {}),
     ...(grid_options ? { grid_options: grid_options as Record<string, unknown> } : {})
   };
 }

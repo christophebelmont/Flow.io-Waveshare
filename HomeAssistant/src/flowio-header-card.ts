@@ -7,7 +7,7 @@ import { mergeOrder } from './order-list';
 import { entityId, MEASUREMENTS, type Measurement } from './entities';
 import { available, type Hass } from './model';
 import { userScale, gaugeGeometry, numericValue } from './gauge-model';
-import { qualityFor, bandPath, arcMarker } from './gauge-quality';
+import { qualityFor, pressureQuality, bandPath, arcMarker } from './gauge-quality';
 import { iconFor, toneFor } from './visual';
 import {
   gaugeLabel,
@@ -18,7 +18,7 @@ import {
   type HeaderConfig
 } from './header-model';
 
-const RADIUS = 46, CIRCUMFERENCE = 2 * Math.PI * RADIUS, ARC_LENGTH = CIRCUMFERENCE * 0.75;
+const RADIUS = 46, CIRCUMFERENCE = 2 * Math.PI * RADIUS, ARC_LENGTH = CIRCUMFERENCE / 2, START = 180, SPAN = 180;
 const STATUS_ICONS = {
   ok: 'mdi:check-circle-outline',
   alert: 'mdi:alert-circle-outline',
@@ -44,6 +44,19 @@ class FlowioHeaderCard extends LitElement {
     }
   }
 
+  private bar(role: Measurement, d: { state: { state: string } | undefined; scale: { min: number; max: number } | undefined; value: number | undefined; unit: string; label: string; text: string; quality: ReturnType<typeof qualityFor>; userColor: string | undefined }) {
+    const { scale, value, quality } = d;
+    const pct = (v: number) => scale ? Math.min(100, Math.max(0, (v - scale.min) / (scale.max - scale.min) * 100)) : 0;
+    const fmt = (v: number) => String(Math.round(v * 100) / 100).replace('.', ',');
+    return html`<button type=button class="gauge bar" data-role=${role} data-tone=${toneFor(role)} style=${d.userColor ? `--flowio-accent:${d.userColor}` : nothing} data-quality=${quality?.tone ?? nothing} ?disabled=${!d.state} @click=${() => this.more(role)}>
+      <span class=bar-head><span class=bar-label><ha-icon .icon=${iconFor(role)} aria-hidden=true></ha-icon>${d.label}</span><strong>${d.text}${d.unit ? html` <small>${d.unit}</small>` : nothing}</strong></span>
+      <span class=bar-track>
+        ${value !== undefined && scale ? html`<i class=${`fill${quality ? ` band-${quality.tone}` : ''}`} style=${`width:${pct(value)}%`}></i>` : nothing}
+      </span>
+      ${scale ? html`<span class=bar-scale><span>${fmt(scale.min)}</span><span>${fmt(scale.max)}</span></span>` : nothing}
+    </button>`;
+  }
+
   private ring(role: Measurement) {
     const config = this.config!, state = this.hass!.states[entityId(config.instance, role)];
     const scale = userScale(role, config.scales?.[role], state?.attributes);
@@ -52,15 +65,21 @@ class FlowioHeaderCard extends LitElement {
     const label = gaugeLabel(role);
     const text = value === undefined ? '—' : state!.state;
     const geometry = scale ? gaugeGeometry(value, scale.min, scale.max) : undefined;
+    const custom = role === 'water_temperature' || role === 'air_temperature' ? config.colors?.[role] : undefined;
+    const userColor = custom ? (custom.startsWith('#') ? custom : `var(--${custom}-color)`) : undefined;
+    const quality0 = scale && value !== undefined
+      ? (role === 'ph' || role === 'orp' ? qualityFor(role, value, scale.min, scale.max) : role === 'pressure' && unit === 'bar' ? pressureQuality(value, scale.min, scale.max) : undefined)
+      : undefined;
+    if (config.gauge_style === 'bar') return this.bar(role, { state, scale, value, unit, label, text, quality: quality0, userColor });
     const arc = `${ARC_LENGTH} ${CIRCUMFERENCE}`;
-    const rotate = `rotate(135 60 60)`;
-    const quality = scale && value !== undefined && (role === 'ph' || role === 'orp') ? qualityFor(role, value, scale.min, scale.max) : undefined;
-    const marker = quality && scale ? arcMarker(value!, scale.min, scale.max) : undefined;
-    return html`<button type=button class=gauge data-role=${role} data-tone=${toneFor(role)} data-quality=${quality?.tone ?? nothing} ?disabled=${!state} @click=${() => this.more(role)}>
+    const rotate = `rotate(180 60 60)`;
+    const quality = quality0;
+    const marker = quality && scale ? arcMarker(value!, scale.min, scale.max, RADIUS, START, SPAN) : undefined;
+    return html`<button type=button class=gauge style=${userColor ? `--flowio-accent:${userColor}` : nothing} data-role=${role} data-tone=${toneFor(role)} data-quality=${quality?.tone ?? nothing} ?disabled=${!state} @click=${() => this.more(role)}>
       <span class=dial>
-        <svg viewBox="0 0 120 120" role=img aria-label=${`${label} : ${text}${unit ? ` ${unit}` : ''}`}>
+        <svg viewBox="2 4 116 68" role=img aria-label=${`${label} : ${text}${unit ? ` ${unit}` : ''}`}>
           <circle class=track cx=60 cy=60 r=46 fill=none stroke-width=8 stroke-linecap=round stroke-dasharray=${arc} transform=${rotate}></circle>
-          ${quality && scale ? quality.bands.map(b => svg`<path class=${`band-${b.tone}`} d=${bandPath(b.from, b.to, scale.min, scale.max, 46)} fill=none stroke-width=8></path>`)
+          ${quality && scale ? quality.bands.map(b => svg`<path class=${`band-${b.tone}`} d=${bandPath(b.from, b.to, scale.min, scale.max, RADIUS, START, SPAN)} fill=none stroke-width=8></path>`)
             : geometry && geometry.ratio > 0 ? svg`<circle class=progress cx=60 cy=60 r=46 fill=none stroke-width=8 stroke-linecap=round stroke-dasharray=${`${ARC_LENGTH * geometry.ratio} ${CIRCUMFERENCE}`} transform=${rotate}></circle>` : nothing}
           ${marker ? svg`<circle class=marker cx=${marker.x} cy=${marker.y} r=6 stroke-width=2.5></circle>` : nothing}
         </svg>
@@ -103,15 +122,26 @@ class FlowioHeaderCard extends LitElement {
     .status-title{font-size:calc(1.35rem * var(--flowio-font-scale, 1.32));font-weight:600;line-height:1.2;overflow-wrap:anywhere}
     .status-description{margin:6px 0 0;font-size:calc(.82rem * var(--flowio-font-scale, 1.32));line-height:1.45;color:var(--secondary-text-color)}
     .gauges{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px 18px;margin-inline-start:auto}
+    .gauge.bar{width:100%;min-width:150px;flex:1 1 150px;align-items:stretch;gap:5px;text-align:start}
+    .bar-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:calc(.78rem * var(--flowio-font-scale, 1.32))}
+    .bar-label{display:flex;align-items:center;gap:4px;font-weight:600}.bar-label ha-icon{--mdc-icon-size:15px;color:var(--flowio-accent)}
+    .bar-head small{font-weight:400;opacity:.8}
+    .bar-track{position:relative;display:block;height:10px;border-radius:5px;background:var(--divider-color);overflow:visible}
+    .bar-track i{position:absolute;top:0;bottom:0;display:block;background:var(--flowio-accent)}
+    .bar-track i.fill{left:0;border-radius:5px}
+    .bar-track i.band-good{background:#22c55e}.bar-track i.band-watch{background:#facc15}.bar-track i.band-medium{background:#fb923c}.bar-track i.band-bad{background:#ef4444}
+    .bar-marker{position:absolute;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:#fff;border:2.5px solid #0a3055;box-sizing:border-box}
+    .bar-scale{display:flex;justify-content:space-between;font-size:calc(.64rem * var(--flowio-font-scale, 1.32));color:var(--secondary-text-color)}
+    ha-card.flowio .bar-scale{color:rgba(255,255,255,.7)}ha-card.flowio .bar-track{background:rgba(255,255,255,.16)}
     .gauge{display:flex;flex-direction:column;align-items:center;gap:4px;width:120px;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
     .gauge:disabled{cursor:default}
-    .dial{position:relative;width:109px;height:109px}
+    .dial{position:relative;width:120px;height:70px}
     .dial svg{display:block;width:100%;height:100%}
     .track{stroke:var(--divider-color);opacity:.6}
     .progress{stroke:var(--flowio-accent);transition:stroke-dasharray .24s ease}
-    .band-good{stroke:#22c55e}.band-medium{stroke:#fb923c}.band-bad{stroke:#ef4444}
+    .band-good{stroke:#22c55e}.band-medium{stroke:#fb923c}.band-bad{stroke:#ef4444}.band-watch{stroke:#facc15}
     .marker{fill:#fff;stroke:#0a3055}
-    .reading{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}
+    .reading{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:2px;pointer-events:none}
     .reading strong{font-size:calc(1.2rem * var(--flowio-font-scale, 1.32));font-weight:600;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
     .reading small{font-size:calc(.66rem * var(--flowio-font-scale, 1.32));color:var(--secondary-text-color)}
     .caption{display:flex;align-items:center;gap:4px;font-size:calc(.72rem * var(--flowio-font-scale, 1.32));color:var(--secondary-text-color)}
@@ -211,6 +241,7 @@ class FlowioHeaderCardEditor extends LitElement {
       { name: 'title', selector: { text: {} } },
       controllerField(this.instanceList.list),
       { name: 'design', selector: { select: { mode: 'dropdown', options: [{ value: 'standard', label: 'Standard' }, { value: 'flowio', label: 'Flow.io' }] } } },
+      { name: 'gauge_style', selector: { select: { mode: 'dropdown', options: [{ value: 'arc', label: 'Demi-cercle' }, { value: 'bar', label: 'Barre' }] } } },
       { name: 'status', selector: { boolean: {} } }
     ];
     const measurementSchema = [
@@ -218,15 +249,19 @@ class FlowioHeaderCardEditor extends LitElement {
       { name: 'scales', type: 'expandable', schema: this.config.measurements.map(role => ({ name: role, type: 'expandable', schema: [
         { name: 'min', selector: { number: { mode: 'box', step: 0.01 } } },
         { name: 'max', selector: { number: { mode: 'box', step: 0.01 } } }
-      ] })) }
+      ] })) },
+      { name: 'colors', type: 'expandable', schema: this.config.measurements.filter(role => role === 'water_temperature' || role === 'air_temperature').map(role => (
+        { name: role, selector: { ui_color: { include_state: false, include_none: false } } })) }
     ];
     const labels: Record<string, string> = {
       title: 'Libellé',
       controller: 'Instance Flow.io',
       design: 'Design',
+      gauge_style: 'Forme des jauges',
       status: 'Afficher l’état du bassin',
       measurements: 'Jauges affichées',
       scales: 'Échelles des jauges (vide = valeur de l’entité ou du firmware)',
+      colors: 'Couleurs des températures (vide = couleur par défaut)',
       min: 'Minimum',
       max: 'Maximum',
       water_temperature: 'Eau', air_temperature: 'Air', ph: 'pH', orp: 'ORP', pressure: 'Pression'

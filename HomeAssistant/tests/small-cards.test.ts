@@ -107,7 +107,7 @@ it('calcule les échelles et valeurs des sondes', () => {
   expect(probeScale(config, 'sensor.unit_a_data_112', state('12', {}))).toEqual({ min: 0, max: 50 });
   expect(probeScale(config, 'sensor.unit_a_data_130', state('82', { unit_of_measurement: '%' }))).toBeUndefined();
   expect(probeScale(config, 'sensor.unit_a_io_ph', state('7.2', {}))).toEqual({ min: 6.4, max: 8.4 });
-  expect(probeScale(config, 'sensor.unit_a_io_psi', state('0.9', { unit_of_measurement: 'bar' }))).toEqual({ min: 0, max: 1.8 });
+  expect(probeScale(config, 'sensor.unit_a_io_psi', state('0.9', { unit_of_measurement: 'bar' }))).toEqual({ min: 0, max: 2.5 });
   expect(probeScale(config, 'sensor.unit_a_unknown', state('1', {}))).toBeUndefined();
   expect(probeScale(config, 'sensor.unit_a_io_ph', state('7.2', { min: '6.5', max: '8.2' }))).toEqual({ min: 6.5, max: 8.2 });
   expect(probeScale(config, 'sensor.unit_a_data_9', state('7.2', { min: '6.5', max: '8.2' }))).toEqual({ min: 6.5, max: 8.2 });
