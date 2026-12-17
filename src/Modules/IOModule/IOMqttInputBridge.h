@@ -11,6 +11,7 @@
 #include <atomic>
 #include <stdint.h>
 
+#include "Modules/IOModule/IODrivers/Ads1115Driver.h" // Defines ADS1X15_GAIN_* used by IOModuleTypes defaults.
 #include "Core/Services/IMqtt.h"
 #include "Core/SystemLimits.h"
 #include "Modules/IOModule/IOModuleTypes.h"
