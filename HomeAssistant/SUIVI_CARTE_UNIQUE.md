@@ -44,6 +44,20 @@ Objectif : une seule carte Flow.io remplace les 18 cartes actuelles. Les règles
 ### État système
 - L'ordre des valeurs doit être réglable dans l'éditeur.
 
+## État au 17/12/2026 au soir (reprise demain)
+- Branche `feature/carte-unique`, dernier commit de code : `d0fb6704` (étape 1 par éléments). Version testée dans HA : release `v2026.12.15.28` (`016e6f2a`) pour l'éditeur de base ; l'étape 1 n'est pas encore essayée dans HA.
+- Rappel : après une mise à jour du bundle, faire **Ctrl+Maj+R** dans HA (cache du navigateur, qui avait fait croire à un défaut).
+- Décisions du 17/12 :
+  - une carte neuve ne contient que la section Lien ;
+  - pas de détection de Polytropic et AquaGem : toujours proposées, l'utilisateur les ajoute à la main ;
+  - l'aperçu intégré à l'éditeur est retiré (doublon avec celui de HA) ;
+  - la section monolithique « Piscine » est retirée : on compose élément par élément ;
+  - ordre des groupes d'ajout : Piscine, Entrées, Équipements (sorties) ;
+  - jauges : demi-cercle par défaut, pas de pastille de qualité (codes couleurs seuls) ;
+  - interrupteurs : toggle par défaut (dessin de référence), case à cocher, bouton, tuile, pastille d'état.
+- Pour la suite : éléments Traitement, Alarmes (une par alarme), Système (une valeur par élément, ordre réglable), Historique (un graphique par mesure ou état) ; les blocs composites (Filtration, Polytropic, AquaGem, historiques, graphique) restent des éléments entiers.
+- Entrées du firmware (`src/Core/Values/catalog.json`) : analogiques `a00` à `a23` (suffixes `io_orp`, `io_ph`, `io_psi`, `io_wat_tmp`, `io_air_tmp`…), numériques `i00` à `i15` (suffixes `data_160`…), valeurs calculées `v00` à `v04`. Sorties : suffixes `io_flt_pmp`, `io_ph_pmp`, `io_chl_pmp`, `io_chl_gen`, `io_wat_htr`, `io_robot`, `io_lights`, `io_fill_pmp`.
+
 ## Fait (commit `d39b270c`, branche poussée)
 - `src/unified-model.ts` : modèle, validation, sections, séparateurs, colonnes, configuration transmise aux cartes réutilisées.
 - `src/flowio-card.ts` : rendu de la carte unique.
@@ -61,6 +75,7 @@ Objectif : une seule carte Flow.io remplace les 18 cartes actuelles. Les règles
 - Limite actuelle : la commande d'une sortie est un simple marche/arrêt, sans le verrou et la confirmation de la carte Équipements.
 
 ## À faire
+0. Remplacer les cartes entières encore proposées (État du bassin, Modes, Équipements, Sondes, Traitement, Alarmes…) par des éléments, puis les retirer. Ajouter l'ajout en une fois de toutes les sorties et de toutes les entrées, et reprendre le verrou et la confirmation de commande des équipements.
 1. **Essayer l'éditeur dans Home Assistant** (non testé visuellement : la démo n'a pas les composants de formulaire de HA) et corriger ce qui ressort.
 2. Mode d'affichage **par élément** : jauges (valeur, barre, demi-cercle, 3/4 de cercle) et interrupteurs (cinq modes + segmenté). Aujourd'hui seule la forme des jauges de la section État du bassin existe, pour toute la section.
 3. **Ordre des valeurs** de la section État système.
