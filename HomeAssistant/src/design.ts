@@ -7,9 +7,16 @@ export function normalizeDesign(value: unknown): Design {
   return value;
 }
 
+/** `entity_prefix` (ancienne configuration) n'est plus géré : refus explicite plutôt que valeur ignorée. */
+export function rejectLegacyPrefix(input: unknown): void {
+  if (input && typeof input === 'object' && 'entity_prefix' in input) {
+    throw new Error('entity_prefix n’existe plus : choisir l’instance Flow.io (controller) dans l’éditeur de la carte');
+  }
+}
+
 /** Ajoute `design` au résultat d'un normaliseur de configuration (un seul endroit pour toutes les cartes). */
 export function withDesign<A extends unknown[], T extends object>(fn: (input: unknown, ...rest: A) => T) {
-  return (input: unknown, ...rest: A): T & { design: Design } => ({
+  return (input: unknown, ...rest: A): T & { design: Design } => (rejectLegacyPrefix(input), {
     ...fn(input, ...rest),
     design: normalizeDesign((input as { design?: unknown } | null | undefined)?.design)
   });

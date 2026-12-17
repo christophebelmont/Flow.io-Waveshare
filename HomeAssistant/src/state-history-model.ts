@@ -1,3 +1,4 @@
+import { entityKey } from './instance-registry';
 import { withDesign } from './design';
 import { instanceEntityIds } from './instance-registry';
 import { DEFINITIONS, normalizeController, type Role } from './entities';
@@ -100,10 +101,11 @@ export function stateHistoryIds(hass: Hass | undefined, prefix: string): string[
 export function stateIcon(id: string, state?: EntityState): string {
   const custom = state?.attributes.icon;
   if (typeof custom === 'string' && custom) return custom;
-  if (id.endsWith('_alm_any_active')) return 'mdi:shield-alert-outline';
-  if (/_alm_\d+_active$/.test(id)) return 'mdi:alert-outline';
+  const key = entityKey(id);
+  if (key.endsWith('_alm_any_active')) return 'mdi:shield-alert-outline';
+  if (/_alm_\d+_active$/.test(key)) return 'mdi:alert-outline';
   for (const [suffix, icon] of ICON_BY_SUFFIX) {
-    if (id.endsWith(`_${suffix}`) || id.endsWith(`.${suffix}`)) return icon;
+    if (key.endsWith(`_${suffix}`) || key.endsWith(`.${suffix}`)) return icon;
   }
   return id.startsWith('binary_sensor.') ? 'mdi:checkbox-marked-circle-outline' : 'mdi:toggle-switch';
 }

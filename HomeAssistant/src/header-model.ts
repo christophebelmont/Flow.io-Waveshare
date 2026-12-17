@@ -1,3 +1,4 @@
+import { rejectLegacyPrefix } from './design';
 import { entityFor } from './instance-registry';
 import { MEASUREMENTS, normalizeController, type Measurement } from './entities';
 import { available, type Hass } from './model';
@@ -54,6 +55,7 @@ export function normalizeHeaderConfig(input: unknown): HeaderConfig {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     throw new Error('Configuration objet attendue');
   }
+  rejectLegacyPrefix(input);
   const raw = input as Record<string, unknown>;
   const title = raw.title ?? 'État du bassin';
   if (typeof title !== 'string' || !title.trim()) throw new Error('Titre invalide');

@@ -37,3 +37,8 @@ it('échelle : réglage utilisateur > attributs de l’entité > firmware', () =
   expect(normalizeHeaderConfig({ scales: { ph: { min: 6 } } }).scales).toEqual({ ph: { min: 6 } });
   expect(() => normalizeHeaderConfig({ scales: { ph: { min: 8, max: 6 } } })).toThrow();
 });
+
+it('refuse explicitement l’ancien entity_prefix', () => {
+  expect(() => normalizeActuatorConfig({ entity_prefix: 'x' })).toThrow('entity_prefix');
+  expect(() => normalizeHeaderConfig({ entity_prefix: 'x' })).toThrow('entity_prefix');
+});
