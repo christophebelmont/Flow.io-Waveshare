@@ -30,27 +30,40 @@ export function detectInstances(devices: readonly RegistryDevice[], entities: re
   return found.sort((a, b) => a.name.localeCompare(b.name));
 }
 
-const cache = new WeakMap<CallWS, { at: number; list?: FlowioInstance[]; pending?: Promise<FlowioInstance[]> }>();
+// Le registre est global à la page : un seul cache, indépendant de l'identité de hass.callWS.
+const cache: { at: number; list?: FlowioInstance[]; pending?: Promise<FlowioInstance[]>; failedAt?: number } = { at: 0 };
+const RETRY_MS = 5_000;
 
 export function loadInstances(callWS: CallWS): Promise<FlowioInstance[]> {
-  const entry = cache.get(callWS) ?? {} as { at: number; list?: FlowioInstance[]; pending?: Promise<FlowioInstance[]> };
-  cache.set(callWS, entry as never);
-  if (entry.pending) return entry.pending;
-  entry.pending = Promise.all([
+  if (cache.pending) return cache.pending;
+  if (cache.failedAt && Date.now() - cache.failedAt < RETRY_MS) return Promise.resolve(cache.list ?? []);
+  cache.pending = Promise.all([
     callWS<RegistryDevice[]>({ type: 'config/device_registry/list' }),
     callWS<RegistryEntity[]>({ type: 'config/entity_registry/list' })
   ]).then(([devices, entities]) => {
     setRegistryEntities(entities);
-    entry.list = detectInstances(devices, entities);
-    entry.at = Date.now();
-    return entry.list;
-  }).finally(() => { entry.pending = undefined; });
-  return entry.pending;
+    cache.list = detectInstances(devices, entities);
+    cache.at = Date.now();
+    cache.failedAt = undefined;
+    if (!cache.list.length) {
+      console.warn('[Flow.io] Aucune instance détectée dans le registre Home Assistant', {
+        appareils: devices.length, entités: entities.length,
+        mqtt: entities.filter(entity => entity.platform === 'mqtt').length
+      });
+    }
+    return cache.list;
+  }).catch((error: unknown) => {
+    cache.failedAt = Date.now();
+    console.warn('[Flow.io] Lecture du registre Home Assistant impossible (droits administrateur requis)', error);
+    return cache.list ?? [];
+  }).finally(() => { cache.pending = undefined; });
+  return cache.pending;
 }
 
-export function cachedInstances(callWS: CallWS): FlowioInstance[] | undefined {
-  const entry = cache.get(callWS);
-  if (entry?.list && Date.now() - entry.at < CACHE_MS) return entry.list;
+export function cachedInstances(_callWS?: CallWS): FlowioInstance[] | undefined {
+  // Après un échec : pas de nouvelle lecture avant RETRY_MS (évite toute boucle de rendu).
+  if (cache.failedAt && Date.now() - cache.failedAt < RETRY_MS) return cache.list ?? [];
+  if (cache.list && Date.now() - cache.at < CACHE_MS) return cache.list;
   return undefined;
 }
 
