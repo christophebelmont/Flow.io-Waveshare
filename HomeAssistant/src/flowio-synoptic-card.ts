@@ -86,6 +86,7 @@ class FlowioSynopticCard extends LitElement {
     return svg`<g class=doser data-running=${running === true ? 'true' : 'false'} style=${`--dose:${color}`}>
       <g role=button tabindex=0 aria-label=${`Pompe ${label}`} @click=${() => this.more(pump)}>
         <rect class=doser-body x=${x - 24} y=190 width=48 height=58 rx=8></rect>
+        <text class=doser-label x=${x} y=184 text-anchor=middle>${label}</text>
         <path class=doser-arrow d=${`M${x} 196 l11 13 h-7 v8 h-8 v-8 h-7 z`}></path>
       </g>
       <g class=power data-state=${running === undefined ? 'unknown' : running ? 'on' : 'off'} role=button tabindex=0 aria-label=${`Pompe ${label} : ${running === undefined ? 'indisponible' : running ? 'marche' : 'arrêt'}`}
@@ -97,7 +98,8 @@ class FlowioSynopticCard extends LitElement {
       <g role=button tabindex=0 aria-label=${`Cuve ${label}`} @click=${() => this.more(tank)}>
         <rect class=tank x=${x - 34} y=310 width=68 height=70 rx=10></rect>
         <rect class=tank-fill x=${x - 34} y=${top} width=68 height=${380 - top} rx=10 style=${`fill:${color}`}></rect>
-        <text class=tank-text x=${x} y=352 text-anchor=middle>${percent === undefined ? '—' : `${Math.round(percent)}%`}</text>
+        <text class=tank-name x=${x} y=332 text-anchor=middle>${label}</text>
+        <text class=tank-text x=${x} y=358 text-anchor=middle>${percent === undefined ? '—' : `${Math.round(percent)}%`}</text>
       </g>
     </g>`;
   }
@@ -341,6 +343,8 @@ class FlowioSynopticCard extends LitElement {
     .valve-label{font-size:12px;font-weight:600;fill:rgba(255,255,255,.88);paint-order:stroke;stroke:rgba(5,25,50,.8);stroke-width:3px}
     .hose{fill:none;stroke:var(--dose);stroke-width:4;stroke-linecap:round;opacity:.85}
     .tank{fill:rgba(255,255,255,.08);stroke:rgba(255,255,255,.55);stroke-width:2.5}
+    .doser-label{font-size:15px;font-weight:700;fill:var(--dose)}
+    .tank-name{font-size:14px;font-weight:700;fill:#fff;paint-order:stroke;stroke:rgba(5,25,50,.7);stroke-width:3px}
     .tank-fill{opacity:.75}
     .tank-text{font-size:21px;font-weight:700;fill:#fff;paint-order:stroke;stroke:rgba(5,25,50,.7);stroke-width:3px}
     .pill-box{fill:rgba(255,255,255,.08);stroke:rgba(255,255,255,.4);stroke-width:2.5}
