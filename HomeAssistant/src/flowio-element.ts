@@ -1,4 +1,5 @@
 import { LitElement, html, svg, css, nothing, type TemplateResult } from 'lit';
+import { live } from 'lit/directives/live.js';
 import { designClass } from './design';
 import { InstanceController } from './instance';
 import { entityId, type Measurement } from './entities';
@@ -125,7 +126,7 @@ export class FlowioElement extends LitElement {
     const label = html`<span class=control-copy><span class=control-label>${name}</span><span class=control-state><i class=state-dot aria-hidden=true></i>${this.stateText(on, known)}</span></span>`;
     switch (config.display) {
       case 'checkbox':
-        return html`<label class=control data-on=${on ? 'true' : 'false'}><input type=checkbox .checked=${on} ?disabled=${!commandable} @change=${() => this.toggle()} aria-label=${name}><ha-icon .icon=${icon} aria-hidden=true></ha-icon>${label}</label>`;
+        return html`<label class=control data-on=${on ? 'true' : 'false'}><input type=checkbox .checked=${live(on)} ?disabled=${!commandable} @change=${() => this.toggle()} aria-label=${name}><ha-icon .icon=${icon} aria-hidden=true></ha-icon>${label}</label>`;
       case 'button':
         return html`<button type=button class="control action" data-on=${on ? 'true' : 'false'} ?disabled=${!commandable} @click=${() => this.toggle()}><ha-icon .icon=${icon} aria-hidden=true></ha-icon><span class=control-label>${name}</span></button>`;
       case 'tile':
@@ -168,10 +169,10 @@ export class FlowioElement extends LitElement {
     const set = (next: number) => { if (known && Number.isFinite(next)) void this.hass!.callService('number', 'set_value', { entity_id: this.entityKey, value: Math.min(max, Math.max(min, next)) }); };
     const display = value === undefined ? '—' : String(value).replace('.', ',');
     const control = this.config!.display === 'slider'
-      ? html`<input class=slider type=range min=${min} max=${max} step=${step} .value=${String(value ?? min)} ?disabled=${!known} aria-label=${name} @change=${(e: Event) => set(Number((e.target as HTMLInputElement).value))}><span class=value-text>${display}${unit ? ` ${unit}` : ''}</span>`
+      ? html`<input class=slider type=range min=${min} max=${max} step=${step} .value=${live(String(value ?? min))} ?disabled=${!known} aria-label=${name} @change=${(e: Event) => set(Number((e.target as HTMLInputElement).value))}><span class=value-text>${display}${unit ? ` ${unit}` : ''}</span>`
       : this.config!.display === 'stepper'
         ? html`<button type=button class=step aria-label="Diminuer" ?disabled=${!known} @click=${() => set((value ?? min) - step)}>−</button><span class=value-text>${display}${unit ? ` ${unit}` : ''}</span><button type=button class=step aria-label="Augmenter" ?disabled=${!known} @click=${() => set((value ?? min) + step)}>+</button>`
-        : html`<input class=field type=number min=${min} max=${max} step=${step} .value=${value === undefined ? '' : String(value)} ?disabled=${!known} aria-label=${name} @change=${(e: Event) => set(Number((e.target as HTMLInputElement).value))}>${unit ? html`<span class=value-text>${unit}</span>` : nothing}`;
+        : html`<input class=field type=number min=${min} max=${max} step=${step} .value=${live(value === undefined ? '' : String(value))} ?disabled=${!known} aria-label=${name} @change=${(e: Event) => set(Number((e.target as HTMLInputElement).value))}>${unit ? html`<span class=value-text>${unit}</span>` : nothing}`;
     return html`<div class=control-stack><span class=control-head><ha-icon .icon=${icon} aria-hidden=true></ha-icon><span class=control-label>${name}</span></span><div class=number-row>${control}</div></div>`;
   }
 
