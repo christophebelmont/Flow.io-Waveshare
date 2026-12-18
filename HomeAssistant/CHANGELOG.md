@@ -18,6 +18,7 @@
 - L’éditeur n’enregistre plus l’instance interne ; une carte sans instance utilisable affiche un message (choisir l’instance, ou aucune détectée).
 - Cartes Polytropic et AquaGem intégrées.
 - Carte PAC : présentation compacte (icônes d’état, cadran température réelle et consigne, blocs de températures, détails repliables).
+- Carte AquaGem : réglage de la vitesse par pas de 50 tr/min (option `speed_step`).
 - Version alignée sur celle du firmware ; construction et tests via `pio run -e homeassistant`.
 
 ## 0.3.5 — en préparation

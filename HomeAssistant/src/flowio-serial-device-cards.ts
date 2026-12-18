@@ -8,7 +8,7 @@ import type { Hass } from './model';
 import {
   compressorFrequencyId, compressorStatus, deviceMetricId, faultStatus,
   heaterStatus, nextTarget, operationMode, operationModeIndex, operationModeIcon, dialFraction, waterFlowId, waterFlowStatus, defrostId, defrostStatus, normalizeSerialDeviceConfig, numericMetric,
-  numericValue, powerEntity, powerState, reading, setpointEntity, targetAllowed, targetRange,
+  numericValue, powerEntity, powerState, reading, setpointEntity, targetAllowed, targetRange, withStep,
   waterTemperatureId, type SerialCardKind, type SerialDeviceCardConfig,
   type TargetRange
 } from './serial-device-model';
@@ -226,7 +226,7 @@ abstract class FlowioSerialDeviceCard extends LitElement {
     const prefix = config.instance, slot = config.device_slot;
     const observed = deviceMetricId(prefix, slot, 1);
     const target = numericValue(hass.states[setpointEntity(config)]);
-    const bounds = targetRange(hass.states[setpointEntity(config)]);
+    const bounds = withStep(targetRange(hass.states[setpointEntity(config)]), config.speed_step);
     const slider = this.sliderDraft ?? target;
     const canChange = !!bounds && target !== undefined && !this.busy;
     const presets = [
@@ -404,7 +404,8 @@ abstract class FlowioSerialCardEditor extends LitElement {
       ...(this.kind === 'aquagem' ? [
         { name: 'eco_rpm', selector: numberSelector(1, 65535) },
         { name: 'normal_rpm', selector: numberSelector(1, 65535) },
-        { name: 'boost_rpm', selector: numberSelector(1, 65535) }
+        { name: 'boost_rpm', selector: numberSelector(1, 65535) },
+        { name: 'speed_step', selector: numberSelector(1, 1000) }
       ] : [])
     ];
     const labels: Record<string, string> = {
@@ -415,7 +416,8 @@ abstract class FlowioSerialCardEditor extends LitElement {
       setpoint_entity: 'Entité number consigne',
       eco_rpm: 'Vitesse Éco (tr/min)',
       normal_rpm: 'Vitesse Normal (tr/min)',
-      boost_rpm: 'Vitesse Boost (tr/min)'
+      boost_rpm: 'Vitesse Boost (tr/min)',
+      speed_step: 'Pas de réglage de la vitesse (tr/min)'
     };
     return html`<p>Les commandes passent par Home Assistant. Les sécurités et les limites restent dans Flow.io.</p>
       ${this.error ? html`<p role="alert">${this.error}</p>` : nothing}

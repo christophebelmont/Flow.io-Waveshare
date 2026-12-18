@@ -14,6 +14,7 @@ The Home Assistant cards now live in `HomeAssistant/` of this repository. The ve
 - `flowio-modes-card`: three buttons, Auto / Manual / Winter, driven by `select.<instance>_pl_operating_mode`.
 - PAC Polytropic and AquaGem cards (RS485 devices), with animated pump/heat-pump artwork.
 - Heat pump card: compact layout (status icons, real-temperature and setpoint dial, temperature blocks, collapsible details).
+- AquaGem card: speed adjusts in 50 rpm steps (`speed_step` option).
 - Cards ported from the original project: header, filtration, treatment, equipment, probes, alarms, system status, override, graph, pool, history, state history, actuators and alarm management.
 
 ### Changes

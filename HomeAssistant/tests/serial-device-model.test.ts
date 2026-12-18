@@ -111,3 +111,16 @@ describe('cadran PAC', () => {
     expect(dialFraction(undefined, { min: 10, max: 40, step: 1 })).toBeUndefined();
   });
 });
+
+describe('pas de vitesse AquaGem', () => {
+  it('50 tr/min par défaut, configurable, imposé à la plage', async () => {
+    const { withStep } = await import('../src/serial-device-model');
+    expect(normalizeSerialDeviceConfig({}, 'aquagem').speed_step).toBe(50);
+    expect(normalizeSerialDeviceConfig({ speed_step: 100 }, 'aquagem').speed_step).toBe(100);
+    expect(() => normalizeSerialDeviceConfig({ speed_step: 0 }, 'aquagem')).toThrow();
+    const range = withStep({ min: 600, max: 3450, step: 1 }, 50)!;
+    expect(nextTarget(1800, 1, range)).toBe(1850);
+    expect(nextTarget(1800, -1, range)).toBe(1750);
+    expect(nextTarget(3430, 1, range)).toBe(3450);
+  });
+});

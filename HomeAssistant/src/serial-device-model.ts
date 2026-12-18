@@ -8,6 +8,8 @@ export interface SerialDeviceCardConfig {
   type: string; title: string; instance: string; controller?: string; device_slot: number;
   power_entity: string; setpoint_entity: string;
   eco_rpm: number; normal_rpm: number; boost_rpm: number;
+  /** Pas de réglage de la vitesse AquaGem (tr/min) pour − / + et le curseur. */
+  speed_step: number;
   /** Interrupteur marche/arrêt affiché dans l'en-tête (oui par défaut). */
   show_switch: boolean;
   grid_options?: Record<string, unknown>;
@@ -51,6 +53,7 @@ function normalizeSerialDeviceConfigBase(input: unknown, kind: SerialCardKind): 
     eco_rpm: int(raw.eco_rpm, 1200, 1, 65535),
     normal_rpm: int(raw.normal_rpm, 1800, 1, 65535),
     boost_rpm: int(raw.boost_rpm, 2700, 1, 65535),
+    speed_step: int(raw.speed_step, 50, 1, 1000),
     ...(grid_options === undefined ? {} : { grid_options: grid_options as Record<string, unknown> })
   };
 }
@@ -99,6 +102,10 @@ export function targetRange(state: EntityState | undefined): TargetRange | undef
     providedStep = Number(state.attributes.step);
   if (!Number.isFinite(min) || !Number.isFinite(max) || min >= max) return undefined;
   return { min, max, step: Number.isFinite(providedStep) && providedStep > 0 ? providedStep : 1 };
+}
+/** Plage de vitesse avec le pas imposé par la configuration (au lieu de celui de l'entité). */
+export function withStep(range: TargetRange | undefined, step: number): TargetRange | undefined {
+  return range && { ...range, step };
 }
 export function targetAllowed(range: TargetRange | undefined, value: number): boolean {
   return !!range && Number.isFinite(value) && value >= range.min && value <= range.max;
