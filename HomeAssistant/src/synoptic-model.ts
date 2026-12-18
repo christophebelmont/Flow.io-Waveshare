@@ -29,6 +29,8 @@ export interface SynopticConfig {
   show: Record<Accessory, boolean>;
   /** Entrée numérique du compteur d'eau (0 à 15, 1 par défaut). */
   meter_input: number;
+  /** Capteur de débit à afficher sur l'écran de la pompe, à la place du débit du compteur. */
+  flow_entity?: string;
 }
 
 export const showKey = (accessory: Accessory) => 'show_' + accessory;
@@ -37,6 +39,12 @@ function meterInput(value: unknown): number {
   if (value === undefined || value === '') return 1;
   if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > 15) throw new Error('meter_input doit être un entier de 0 à 15');
   return value;
+}
+
+function flowEntity(value: unknown): { flow_entity?: string } {
+  if (value === undefined || value === '') return {};
+  if (typeof value !== 'string' || !/^sensor\.[a-z0-9_]+$/.test(value)) throw new Error('flow_entity doit être un capteur (sensor.xxx)');
+  return { flow_entity: value };
 }
 
 function normalizeSynopticBase(input: unknown): SynopticConfig {
@@ -48,7 +56,7 @@ function normalizeSynopticBase(input: unknown): SynopticConfig {
     if (value !== undefined && typeof value !== 'boolean') throw new Error(showKey(accessory.key) + ' doit être vrai ou faux');
     show[accessory.key] = value === undefined ? accessory.on : value;
   }
-  return { type: 'custom:flowio-synoptic-card', instance: '', controller: normalizeController(raw.controller), show, meter_input: meterInput(raw.meter_input) };
+  return { type: 'custom:flowio-synoptic-card', instance: '', controller: normalizeController(raw.controller), show, meter_input: meterInput(raw.meter_input), ...flowEntity(raw.flow_entity) };
 }
 export const normalizeSynopticConfig = withDesign(normalizeSynopticBase);
 
