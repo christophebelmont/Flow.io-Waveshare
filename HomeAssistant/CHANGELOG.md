@@ -24,6 +24,7 @@
 - Élément en affichage « valeur » : tuile compacte (libellé à gauche, valeur à droite, une seule ligne).
 - Cartes PAC et AquaGem : plus de confirmation avant une commande (marche/arrêt, consigne, mode, vitesse).
 - Logo Flow.io : variantes claire et sombre (fond transparent, option « Selon le thème » par défaut) ; la carte Lien n'affiche plus que la vague.
+- Cartes supprimées : Piscine, État du bassin (entête), Modes, Équipements et Sondes ; leurs tests, captures et pages de démonstration sont retirés. README, exemples YAML et guide réécrits pour la carte unique.
 - Éditeur : les entrées, sorties, valeurs, choix et réglages se choisissent par le nom de leur entité dans le menu « Ajouter », et la liste des sections affiche ce nom.
 - Version alignée sur celle du firmware ; construction et tests via `pio run -e homeassistant`.
 

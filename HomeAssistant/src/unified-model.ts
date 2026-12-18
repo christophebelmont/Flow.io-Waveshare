@@ -22,16 +22,12 @@ export const GROUP_LABELS: Record<SectionGroup, { label: string; icon: string }>
 };
 
 export const SECTIONS = {
-  header: { tag: 'flowio-header-card', label: 'État du bassin (jauges)', group: 'pool', icon: 'mdi:gauge' },
-  modes: { tag: 'flowio-modes-card', label: 'Modes', group: 'pool', icon: 'mdi:cog-outline' },
   status: { tag: 'flowio-status-card', label: 'État système', group: 'system', icon: 'mdi:chip' },
   link: { tag: 'flowio-link-card', label: 'Lien', group: 'pool', icon: 'mdi:open-in-new' },
   filtration: { tag: 'flowio-filtration-card', label: 'Filtration', group: 'equipment', icon: 'mdi:pump' },
   treatment: { tag: 'flowio-treatment-card', label: 'Traitement', group: 'equipment', icon: 'mdi:flask-outline' },
-  equipment: { tag: 'flowio-equipment-card', label: 'Équipements', group: 'equipment', icon: 'mdi:tune-variant' },
   actuator: { tag: 'flowio-actuator-card', label: 'Actionneurs', group: 'equipment', icon: 'mdi:timer-outline' },
   override: { tag: 'flowio-override-card', label: 'Forçage', group: 'equipment', icon: 'mdi:hand-back-right-outline' },
-  probes: { tag: 'flowio-probes-card', label: 'Sondes', group: 'equipment', icon: 'mdi:thermometer' },
   polytropic: { tag: 'flowio-polytropic-card', label: 'PAC Polytropic', group: 'serial', icon: 'mdi:heat-pump-outline' },
   aquagem: { tag: 'flowio-aquagem-card', label: 'AquaGem', group: 'serial', icon: 'mdi:water-pump' },
   alarms: { tag: 'flowio-alarms-card', label: 'Alarmes', group: 'alarms', icon: 'mdi:bell-alert-outline' },
@@ -42,8 +38,6 @@ export const SECTIONS = {
 } as const satisfies Record<string, SectionDefinition>;
 
 export type SectionType = keyof typeof SECTIONS;
-/** Cartes entières remplacées par des éléments : toujours lues dans un YAML existant, mais plus proposées à l'ajout. */
-export const REPLACED_SECTIONS: readonly SectionType[] = ['header', 'modes', 'equipment', 'probes'];
 export const SECTION_TYPES = Object.keys(SECTIONS) as SectionType[];
 export const SEPARATOR_STYLES = ['solid', 'dashed', 'space'] as const;
 export type SeparatorStyle = typeof SEPARATOR_STYLES[number];

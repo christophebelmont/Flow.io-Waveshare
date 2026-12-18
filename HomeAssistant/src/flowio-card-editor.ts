@@ -3,7 +3,7 @@ import './flowio-card';
 import { designField, applyDesignStyles } from './design';
 import { EditorInstances, controllerField } from './instance';
 import {
-  GROUP_LABELS, SECTIONS, SECTION_TYPES, SEPARATOR_STYLES, REPLACED_SECTIONS, DISPLAYS, DISPLAY_LABELS, normalizeUnifiedConfig, sectionIcon, sectionLabel, childConfig, serializeUnifiedConfig, isCard, isElement,
+  GROUP_LABELS, SECTIONS, SECTION_TYPES, SEPARATOR_STYLES, DISPLAYS, DISPLAY_LABELS, normalizeUnifiedConfig, sectionIcon, sectionLabel, childConfig, serializeUnifiedConfig, isCard, isElement,
   type CardSection, type ElementSection, type SectionGroup, type SectionType, type UnifiedConfig, type UnifiedSection
 } from './unified-model';
 import { instanceEntities, type RegistryEntity } from './instance-registry';
@@ -211,7 +211,7 @@ export class FlowioCardEditor extends LitElement {
           @click=${() => this.add(this.sectionFor(kind, entity))}><ha-icon .icon=${icon} aria-hidden=true></ha-icon>${this.entityName(entity.entity_id)}</button>`)
           : html`<p class=hint>Aucune entité sur cette instance.</p>`}</div></details>`;
     };
-    const blocks = (group: SectionGroup) => SECTION_TYPES.filter(type => SECTIONS[type].group === group && !REPLACED_SECTIONS.includes(type)).map(type => choice(SECTIONS[type].label, SECTIONS[type].icon, () => ({ type, enabled: true, config: {} })));
+    const blocks = (group: SectionGroup) => SECTION_TYPES.filter(type => SECTIONS[type].group === group).map(type => choice(SECTIONS[type].label, SECTIONS[type].icon, () => ({ type, enabled: true, config: {} })));
     const details = (label: string, icon: string, content: unknown) => html`<details><summary><ha-icon .icon=${icon} aria-hidden=true></ha-icon>${label}</summary><div class=choices>${content}</div></details>`;
     const group = (id: SectionGroup, extra: unknown = nothing) => details(GROUP_LABELS[id].label, GROUP_LABELS[id].icon, html`${extra}${blocks(id)}`);
     return html`<div class=add>

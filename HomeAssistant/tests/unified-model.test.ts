@@ -22,8 +22,8 @@ describe('carte unique : modèle', () => {
   });
 
   it('impose instance et design à la carte réutilisée', () => {
-    const config = normalizeUnifiedConfig({ controller: 'dev1', design: 'standard', sections: [{ type: 'header', config: { gauge_style: 'bar', design: 'flowio', controller: 'x' } }] });
-    expect(childConfig(config, config.sections[0] as CardSection)).toEqual({ gauge_style: 'bar', design: 'standard', controller: 'dev1' });
+    const config = normalizeUnifiedConfig({ controller: 'dev1', design: 'standard', sections: [{ type: 'filtration', config: { title: 'F', design: 'flowio', controller: 'x' } }] });
+    expect(childConfig(config, config.sections[0] as CardSection)).toEqual({ title: 'F', design: 'standard', controller: 'dev1' });
   });
 
   it('la configuration sérialisée porte le type de carte', () => {

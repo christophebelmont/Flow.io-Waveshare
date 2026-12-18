@@ -35,29 +35,10 @@ HACS signale les nouvelles versions (numéro `année.mois.jour.N`, par exemple `
 
 1. Ouvrir un tableau de bord, puis **⋮ → Modifier le tableau de bord** (ou le crayon).
 2. **+ Ajouter une carte**.
-3. Taper **Flow.io** dans la recherche : toutes les cartes apparaissent avec un aperçu.
-4. Choisir la carte. Dans l'éditeur, sélectionner **Instance Flow.io** (pré-sélectionnée si vous n'avez qu'un contrôleur), puis régler les options et **Enregistrer**.
+3. Taper **Flow.io** dans la recherche : une seule carte est proposée, **Flow.io**.
+4. L'ajouter, puis composer son contenu dans l'éditeur (section suivante) et **Enregistrer**.
 
-### Les cartes disponibles
-
-| Carte (nom dans la liste) | Usage |
-|---|---|
-| Flow.io État du bassin | Bandeau d'état et jauges Eau, ORP, Air, pH, Pression |
-| Flow.io Piscine | Vue complète : mesures, équipements, modes, cuves, filtration |
-| Flow.io Filtration | Plage de filtration (frise), pompe animée quand elle tourne |
-| Flow.io Traitement | Chlore/brome, électrolyse, oxygène actif |
-| Flow.io Équipements | Tuiles des équipements (bascule par l'icône) |
-| Flow.io Lien | Logo Flow.io et lien `http://<IP>` vers l'interface web (nouvel onglet) |
-| Flow.io Modes | Trois boutons : Auto, Manuel, Hiver |
-| Flow.io Sondes | Sondes en barres ou jauges |
-| Flow.io Alarmes / Gestion des alarmes | Synthèse, détail et acquittement |
-| Flow.io État système | IP, mémoire, durée de fonctionnement, versions Flow.io / Nextion / Remote Display |
-| Flow.io Forçage | Marche/arrêt temporaire d'un équipement |
-| Flow.io Graphique / Historiques / Historique des états | Courbes et frises sur l'historique HA |
-| Flow.io Équipements du bassin | Durées de fonctionnement et remises à zéro |
-| Flow.io PAC Polytropic / AquaGem | Pompe à chaleur et pompe à vitesse variable (RS485) |
-
-Le détail de chaque carte (options, exemples YAML) est dans le [README](../README.md).
+Le détail des blocs (filtration, traitement, alarmes, historiques, PAC, AquaGem…) est dans le [README](../README.md).
 
 ## 4 bis. La carte unique « Flow.io »
 
@@ -97,26 +78,18 @@ sections:
   - type: alarms
 ```
 
-Les anciennes cartes séparées ne sont plus proposées : recréer la carte en ajoutant les éléments équivalents. Les cartes « État du bassin », « Modes », « Équipements » et « Sondes » sont remplacées par des éléments.
+Les anciennes cartes séparées ne sont plus proposées : recréer la carte en ajoutant les éléments équivalents. Les cartes « Piscine », « État du bassin », « Modes », « Équipements » et « Sondes » sont supprimées : leurs éléments se recomposent un à un.
 
 ## 5. Réglages communs
 
 - **Instance Flow.io** : le contrôleur à afficher. Les listes d'entités de l'éditeur sont filtrées sur cette instance.
 - **Design** : *Flow.io* (par défaut, fond bleu et vague) ou *Standard* (thème Home Assistant).
-- **État du bassin** :
+- **Jauges** (éléments Eau, Air, pH, ORP, Pression) :
   - *Forme des jauges* : demi-cercle (par défaut), 3/4 de cercle (`three_quarter`), barre (`bar`) ou valeurs seules (`value`) ;
   - *Échelles* : minimum et maximum modifiables (par défaut ceux de l'entité, sinon ceux du firmware) ;
   - *Couleurs des températures* : couleur au choix pour l'eau et l'air ;
   - pH, ORP et pression sont colorés par zones (vert, jaune, orange, rouge).
-- **YAML** : chaque carte peut aussi s'écrire à la main, par exemple :
-
-```yaml
-type: custom:flowio-header-card
-controller: <instance Flow.io>
-gauge_style: bar
-colors:
-  water_temperature: teal
-```
+- **YAML** : la carte peut aussi s'écrire à la main (voir l'exemple ci-dessus et `examples/pool.yaml`).
 
 ## 6. Si quelque chose ne s'affiche pas
 
@@ -156,12 +129,12 @@ Depuis la racine du dépôt firmware :
 
 - Node 24 minimum ; PlatformIO le télécharge au besoin.
 - Les tests e2e **doivent** tourner dans Docker (image officielle Playwright) : sinon les captures README diffèrent d'une machine à l'autre. Docker est requis.
-- Régénérer les captures README après un changement visuel : `FLOWIO_HA_UPDATE_SNAPSHOTS=1 pio run -e homeassistant -t e2e` (Windows PowerShell : `$env:FLOWIO_HA_UPDATE_SNAPSHOTS=1`), puis commiter les images de `HomeAssistant/docs/`.
+- Les captures du README (`HomeAssistant/docs/flowio-card*.png`) se régénèrent à la main depuis `demo/cards.html?c=2` ; elles ne sont plus testées.
 - Ne jamais commiter `playwright.txt`, `playwright.local.config.ts`, `node_modules`, `dist`, `test-results`.
 
 ### 7.3 Aperçu rapide
 
-`HomeAssistant/demo/index.html` (carte Piscine) et `demo/cards.html` (autres cartes, avec `?design=standard` ou `?g=bar`) servent à vérifier le rendu avec des données fictives (`npm run demo` dans `HomeAssistant`, puis `http://127.0.0.1:4173/demo/`).
+`HomeAssistant/demo/cards.html` (avec `?design=standard`, `?c=<colonnes>`) servent à vérifier le rendu avec des données fictives (`npm run demo` dans `HomeAssistant`, puis `http://127.0.0.1:4173/demo/`).
 
 ### 7.4 Commiter et publier une release
 

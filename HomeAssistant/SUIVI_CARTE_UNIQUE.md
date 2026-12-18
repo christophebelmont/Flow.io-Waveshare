@@ -123,3 +123,7 @@ Reste à faire / à signaler :
 - Liste « Valeurs » du menu Ajouter : tous les capteurs de l'instance (longue).
 - Version affichée en console codée à la main (`src/version.ts`, vérifiée par test), sans numéro de build.
 - Bundle de 1,1 Mo (anciennes cartes encore embarquées comme composants).
+
+## Suppression des anciennes cartes (18/12/2026)
+Supprimées : Piscine, État du bassin (entête), Modes, Équipements, Sondes, avec leurs 33+ tests e2e Playwright, la démo `demo/index.html`, les captures du README, `docs/DISPLAY.md` et `docs/INJECTIONS.md`, plus les modules devenus orphelins (jauge, horaires, panneau firmware, alarmes de maintenance, tuiles). Restent 12 tests e2e (dont un nouveau pour la carte unique) et 164 tests unitaires.
+À savoir : des modèles de données de la carte Piscine (`model.ts`, `header-model.ts`, `injection-model.ts`, `timing-model.ts`…) sont encore importés par des blocs conservés ; un nettoyage plus fin du code mort est possible. `docs/CHEMISTRY.md`, `DESIGN.md`, `TIMING.md` et `MAINTENANCE.md` sont à relire. Les images README des blocs restants (filtration, traitement, alarmes, état, forçage, graphiques, historiques) ne sont plus régénérables automatiquement.
