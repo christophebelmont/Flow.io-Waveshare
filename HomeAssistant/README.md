@@ -117,6 +117,16 @@ sections:
 
 Affiche le logo Flow.io suivi de `http://<adresse IP>` (capteur `wifi_ip` du firmware). Un clic ouvre l'interface web du contrôleur dans un nouvel onglet. Sans adresse IP valide, la carte indique « Adresse IP indisponible ».
 
+## État du bassin
+
+```yaml
+type: custom:flowio-card
+sections:
+  - type: pool_status
+```
+
+Bandeau identique à l'accueil de l'interface web, sans jauges : « État normal », « Alarme - <nom> » ou « État indisponible », puis la phrase du mode de fonctionnement (Auto, Manu ou Hiver) avec la plage de filtration calculée. Les jauges s'ajoutent séparément (`type: measure`).
+
 ## Synoptique piscine
 
 ![Synoptique piscine](docs/flowio-synoptic.png)

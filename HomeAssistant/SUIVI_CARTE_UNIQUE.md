@@ -134,3 +134,6 @@ Nouvel élément « Compteur d'eau » (tuile ou ligne). Menu Ajouter : les entr�
 Limites connues : pas de test automatique du synoptique au-delà du modèle (`tests/synoptic-model.test.ts`) ni e2e ; disposition fixe (pas de placement libre) ; « Total converti » (`data_65`) non diffusé vers HA par défaut (« Diffusion des données ») ; compteur et débit supposent les entrées i01 et i05 (réglables) ; quelques pixels bleus de l'ancienne hélice de la PAC peuvent dépasser de l'ouverture ; rendu vérifié sur la démo uniquement, hors firmware réel.
 Idées restantes : placement libre des accessoires, aiguille sur les cadrans, retour d'alerte plus détaillé.
 Fin de la liste : `tsc`, 174 tests unitaires et build verts ; branche fusionnée dans `dev` (voir l'historique git).
+
+## État du bassin (18/12/2026)
+Bloc `pool_status` (`src/flowio-pool-status-card.ts`, `src/pool-status-model.ts`) : oublié lors de la suppression de la carte d'entête. Textes repris de l'interface web (`pool.summary.*`, `pool.state.*` dans `fr.json`) ; sans jauges. L'ancien calcul (`poolStatus`, `statusDescription`) est retiré de `header-model.ts`.

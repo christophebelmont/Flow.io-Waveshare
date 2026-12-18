@@ -23,6 +23,7 @@ export const GROUP_LABELS: Record<SectionGroup, { label: string; icon: string }>
 
 export const SECTIONS = {
   status: { tag: 'flowio-status-card', label: 'État système', group: 'system', icon: 'mdi:chip' },
+  pool_status: { tag: 'flowio-pool-status-card', label: 'État du bassin', group: 'pool', icon: 'mdi:check-circle-outline' },
   synoptic: { tag: 'flowio-synoptic-card', label: 'Synoptique piscine', group: 'pool', icon: 'mdi:pool' },
   link: { tag: 'flowio-link-card', label: 'Lien', group: 'pool', icon: 'mdi:open-in-new' },
   filtration: { tag: 'flowio-filtration-card', label: 'Filtration', group: 'equipment', icon: 'mdi:pump' },
