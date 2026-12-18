@@ -17,7 +17,7 @@ const START = 135, SPAN = 270;
 const PIPE_Y = 268;
 /** Niveau des machines (pompe, PAC) : celui des cuves, sous le bord du bassin. */
 const GAP = 34, HEIGHT = 450;
-const MACH_Y = 345, PUMP_X = 436, PAC_X = 598;
+const MACH_Y = 345, PUMP_X = 436, PAC_X = 598, MODE_X = 510;
 
 /**
  * Synoptique de la piscine : le bassin et ses cadrans, la canalisation avec les doseurs, la pompe, la PAC et le compteur,
@@ -245,7 +245,7 @@ class FlowioSynopticCard extends LitElement {
           ${show.meter ? this.meter(742) : nothing}
           ${show.filling ? this.valve(742) : nothing}
           ${show.filtration ? svg`<g transform="translate(0 80)">${this.pumpScreen(PUMP_X, this.entity('filtration'), rpm === undefined ? '— tr/min' : `${Math.round(rpm)} tr/min`, flowText)}</g>` : nothing}
-          ${show.heater ? svg`<g transform="translate(0 80)">${this.modePlate(PAC_X, mode === 'MODE' ? '—' : mode, entityFor(instance, 'select', 'pl_operating_mode'))}</g>` : nothing}
+          ${show.heater ? svg`<g transform="translate(0 -3)">${this.modePlate(MODE_X, mode === 'MODE' ? '—' : mode, entityFor(instance, 'select', 'pl_operating_mode'))}</g>` : nothing}
           </g>
           ${show.air ? this.airChip() : nothing}
         </svg>
