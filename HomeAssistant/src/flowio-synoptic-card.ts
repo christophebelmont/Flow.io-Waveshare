@@ -140,16 +140,20 @@ class FlowioSynopticCard extends LitElement {
     </g>`;
   }
 
-  /** Canard en plastique jaune posé sur l'eau (les yeux clignent). */
+  /** Canard de bain jaune brillant posé sur l'eau (l'œil cligne). */
   private duck(x: number, y: number): TemplateResult {
-    return svg`<g transform=${`translate(${x} ${y})`}><g class=float style="animation-delay:-1s">
-      <ellipse class=ripple cx=0 cy=15 rx=26 ry=5></ellipse>
-      <ellipse class=duck-body cx=0 cy=6 rx=19 ry=11></ellipse>
-      <path class=duck-tail d="M-17 2 q-8 -6 -5 -12 q6 3 10 9 z"></path>
-      <path class=duck-wing d="M-6 4 q7 -6 15 0 q-7 8 -15 0 z"></path>
-      <circle class=duck-head cx=11 cy=-8 r=9.5></circle>
-      <path class=duck-beak d="M19 -8 q9 0 9 3 q-5 3 -10 1 z"></path>
-      <circle class=eye cx=14 cy=-11 r=1.9></circle>
+    return svg`<g transform=${`translate(${x} ${y}) scale(.72)`}><g class=float style="animation-delay:-1s">
+      <ellipse class=ripple cx=0 cy=17 rx=34 ry=6></ellipse>
+      <path class=duck-tail d="M-22 4 C-34 -2 -34 -16 -26 -18 C-26 -10 -20 -6 -14 -6 Z"></path>
+      <path class=duck-body d="M-27 6 C-27 -4 -14 -12 2 -12 C20 -12 29 -2 26 7 C24 15 8 18 -6 18 C-20 18 -27 14 -27 6 Z"></path>
+      <path class=duck-wing d="M-6 4 C2 -5 16 -3 18 5 C12 12 0 12 -6 4 Z"></path>
+      <circle class=duck-head cx=14 cy=-14 r=13></circle>
+      <path class=duck-beak d="M24 -14 C34 -16 38 -11 36 -8 C32 -6 26 -7 23 -9 Z"></path>
+      <path class=duck-beak-line d="M24 -11 C28 -10 32 -10 35 -10"></path>
+      <circle class=eye cx=19 cy=-18 r=2.4></circle>
+      <circle class=eye-shine cx=19.8 cy=-18.8 r=.8></circle>
+      <ellipse class=duck-shine cx=9 cy=-22 rx=4.5 ry=2.2 transform="rotate(-25 9 -22)"></ellipse>
+      <ellipse class=duck-shine-2 cx=-12 cy=2 rx=6 ry=2.2 transform="rotate(-20 -12 2)"></ellipse>
     </g></g>`;
   }
 
@@ -317,6 +321,8 @@ class FlowioSynopticCard extends LitElement {
       <div class=scene>
         <svg viewBox="0 0 800 450" role=group aria-label="Synoptique de la piscine">
           <defs>
+            <radialGradient id=duck-grad cx=.35 cy=.3 r=.9><stop offset=0 stop-color="#fff2a0"/><stop offset=.45 stop-color="#ffd23f"/><stop offset=1 stop-color="#e8a800"/></radialGradient>
+            <linearGradient id=beak-grad x1=0 y1=0 x2=0 y2=1><stop offset=0 stop-color="#ffa64d"/><stop offset=1 stop-color="#e86a10"/></linearGradient>
             <linearGradient id=ring-grad x1=0 y1=0 x2=0 y2=1><stop offset=0 stop-color="#ffb3d1"/><stop offset=.5 stop-color="#ff6aa5"/><stop offset=1 stop-color="#e0558f"/></linearGradient>
             <linearGradient id=water x1=0 y1=0 x2=1 y2=1><stop offset=0 stop-color="#2cc2f5"/><stop offset=1 stop-color="#0c76c0"/></linearGradient>
           </defs>
@@ -331,7 +337,7 @@ class FlowioSynopticCard extends LitElement {
             <ellipse class=pool-water cx=400 cy=104 rx=350 ry=64 fill=url(#water)></ellipse>
             <path class=pool-wave d="M120 110 q40 -14 80 0 t80 0 M520 98 q40 -14 80 0 t80 0 M300 142 q50 -14 100 0 t100 0"></path>
             <g class=thermo transform="translate(331 99) scale(.6)"><rect x=-6 y=0 width=12 height=44 rx=6></rect><circle cx=0 cy=50 r=13></circle></g>
-            ${this.duck(284, 62)}
+            ${this.duck(286, 66)}
             ${this.flamingo(486, 66)}
             <text class=pool-temp x=414 y=132 text-anchor=middle>${waterText}</text>
           </g>
@@ -413,9 +419,12 @@ class FlowioSynopticCard extends LitElement {
     .float{transform-origin:0 8px;animation:flowio-bob 2.8s ease-in-out infinite alternate}
     @keyframes flowio-bob{from{transform:translateY(-2px) rotate(-3.5deg)}to{transform:translateY(3px) rotate(3.5deg)}}
     .ripple{fill:none;stroke:rgba(255,255,255,.55);stroke-width:1.6}
-    .duck-body,.duck-head,.duck-tail{fill:#ffd23f;stroke:#e0a800;stroke-width:1.2}
-    .duck-wing{fill:#f5b800}
-    .duck-beak{fill:#ff8a1f}
+    .duck-body,.duck-head,.duck-tail{fill:url(#duck-grad);stroke:#d99a00;stroke-width:1.2}
+    .duck-beak-line{fill:none;stroke:#a8480a;stroke-width:.7}
+    .duck-shine{fill:#fff;opacity:.55}
+    .duck-shine-2{fill:#fff;opacity:.35}
+    .duck-wing{fill:#f7b500;stroke:#d99a00;stroke-width:.8}
+    .duck-beak{fill:url(#beak-grad);stroke:#c4570a;stroke-width:.9}
     .ring-out{fill:url(#ring-grad);stroke:#d94c86;stroke-width:1.4}
     .ring-in{fill:#157bc0;stroke:#e05f93;stroke-width:1.2}
     .ring-light{fill:none;stroke:rgba(255,255,255,.75);stroke-width:2.2;stroke-linecap:round}
