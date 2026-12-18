@@ -1369,7 +1369,7 @@
     "cfgmods_meta.iomodule.enum_sets.flowio_input_flow_unit.2.label": "l/h",
     "cfgmods_meta.iomodule.enum_sets.flowio_input_flow_unit.3.label": "m3/h",
     "cfgdocs.io.input.mqtt_topic.label": "Topic de retour MQTT",
-    "cfgdocs.io.input.mqtt_topic.help": "Topic MQTT (complet, sans préfixe Flow.io) publié par l'équipement externe. Utilisé lorsque le port primaire ou secondaire est « MQTT externe ». Les messages retained sont acceptés.",
+    "cfgdocs.io.input.mqtt_topic.help": "Topic MQTT (complet, sans préfixe Flow.io) publié par l'équipement externe. Utilisé lorsque le port primaire ou secondaire est « MQTT externe ». Les messages retained sont acceptés. 127 caractères maximum, sans + ni #.",
     "cfgdocs.io.input.mqtt_key.label": "Clé JSON du retour",
     "cfgdocs.io.input.mqtt_key.help": "Vide : le message est lu en texte brut. Sinon, nom de la clé JSON à lire (ex. temperature).",
     "cfgdocs.io.input.mqtt_timeout_s.label": "Expiration du retour (s)",

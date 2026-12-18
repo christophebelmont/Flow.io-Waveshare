@@ -19,7 +19,9 @@
 struct IOMqttInputConfig {
     static constexpr int32_t DefaultTimeoutS = 180;
     static constexpr int32_t MaxTimeoutS = 86400;
-    char topic[64] = {0};   // Feedback topic, absolute (no Flow.io prefix).
+    // 127 bytes: the longest topic the MQTT receive queue accepts (RxTopic).
+    static constexpr size_t TopicSize = 128;
+    char topic[TopicSize] = {0};   // Feedback topic, absolute (no Flow.io prefix).
     char key[24] = {0};     // JSON key; empty means the raw text payload.
     int32_t timeoutS = DefaultTimeoutS;
     char on[16] = "ON";     // Digital inputs only.

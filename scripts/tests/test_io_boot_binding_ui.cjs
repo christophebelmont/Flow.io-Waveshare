@@ -30,7 +30,7 @@ console.log('Boot binding configuration and diagnostics: OK');
 const { loadFunctions } = require('./app_function_test_support.cjs');
 const editor = vm.createContext({ nettoyerNomFlowCfg: (name) => name });
 loadFunctions(source, editor, [
-  'readConfigFieldValue', 'readConfigFieldValueStrict', 'buildPatchJsonFromFields'
+  'readConfigFieldValue', 'configMqttTopicError', 'readConfigFieldValueStrict', 'buildPatchJsonFromFields'
 ]);
 for (let slot = 0; slot < 16; ++slot) {
   const moduleName = `io/output/d${String(slot).padStart(2, '0')}`;

@@ -1376,7 +1376,7 @@
     "cfgmods_meta.iomodule.enum_sets.flowio_input_flow_unit.2.label": "l/h",
     "cfgmods_meta.iomodule.enum_sets.flowio_input_flow_unit.3.label": "m3/h",
     "cfgdocs.io.input.mqtt_topic.label": "MQTT feedback topic",
-    "cfgdocs.io.input.mqtt_topic.help": "Full MQTT topic (no Flow.io prefix) published by the external device. Used when the primary or secondary port is \"External MQTT\". Retained messages are accepted.",
+    "cfgdocs.io.input.mqtt_topic.help": "Full MQTT topic (no Flow.io prefix) published by the external device. Used when the primary or secondary port is \"External MQTT\". Retained messages are accepted. 127 characters maximum, without + or #.",
     "cfgdocs.io.input.mqtt_key.label": "Feedback JSON key",
     "cfgdocs.io.input.mqtt_key.help": "Empty: the message is read as plain text. Otherwise the JSON key to read (e.g. temperature).",
     "cfgdocs.io.input.mqtt_timeout_s.label": "Feedback expiry (s)",

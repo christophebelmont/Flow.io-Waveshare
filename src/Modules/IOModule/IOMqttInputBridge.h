@@ -16,6 +16,9 @@
 #include "Modules/IOModule/IOMqttInput.h"
 #include "Modules/IOModule/IOProviders/IOProviders.h"
 
+static_assert(IOMqttInputConfig::TopicSize <= Limits::Mqtt::Buffers::RxTopic,
+              "a configurable MQTT topic must fit the receive queue");
+
 class IOMqttInputBridge {
 public:
     enum class Kind : uint8_t { Analog, State };

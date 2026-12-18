@@ -287,6 +287,9 @@ int main()
     assert(!outputs.validateBindingConfig_(ConfigCandidate(mqttPatch.as<JsonObjectConst>())));
     // Payload parsing and expiry.
     float number = 0; bool state = false;
+    // Home Assistant weather stations publish 64-byte topics.
+    constexpr const char* longTopic = "homeassistant/sensor/AA8DDA77AF726FBE2B31BA2CD2B43ABD/temp/state";
+    assert(strlen(longTopic) == 64 && strlen(longTopic) < IOMqttInputConfig::TopicSize && ioMqttTopicValid(longTopic));
     assert(ioMqttParseNumber(" 21.5\n", "", number) && number == 21.5f);
     assert(!ioMqttParseNumber("abc", "", number) && !ioMqttParseNumber("nan", "", number));
     assert(ioMqttParseNumber(R"({"t":"7.2","x":1})", "t", number) && number == 7.2f);
