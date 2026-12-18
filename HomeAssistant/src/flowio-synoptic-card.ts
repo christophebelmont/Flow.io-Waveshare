@@ -387,7 +387,7 @@ class FlowioSynopticCard extends LitElement {
     .rotor-arm{stroke:#9fb2c7;stroke-width:2;fill:none}
     .roller{fill:var(--dose)}
     .rotor-hub{fill:#dbe6f2}
-    .rotor-spin{transform-box:fill-box;transform-origin:center}
+    .rotor-spin{transform-origin:0 0}
     .doser[data-running=true] .rotor-spin{animation:flowio-rotor 1.4s linear infinite}
     @keyframes flowio-rotor{to{transform:rotate(360deg)}}
     .drop{fill:var(--dose);animation:flowio-drop 1.1s linear infinite}
@@ -403,8 +403,8 @@ class FlowioSynopticCard extends LitElement {
     @keyframes flowio-blink{50%{opacity:.35}}
     .glass{fill:#fff;opacity:.2}
     .tick{stroke:rgba(255,255,255,.75);stroke-width:1.6}
-    .float{animation:flowio-bob 3.2s ease-in-out infinite alternate}
-    @keyframes flowio-bob{to{transform:translateY(2px)}}
+    .float{transform-origin:0 8px;animation:flowio-bob 2.8s ease-in-out infinite alternate}
+    @keyframes flowio-bob{from{transform:translateY(-2px) rotate(-3.5deg)}to{transform:translateY(3px) rotate(3.5deg)}}
     .ripple{fill:none;stroke:rgba(255,255,255,.55);stroke-width:1.6}
     .duck-body,.duck-head,.duck-tail{fill:#ffd23f;stroke:#e0a800;stroke-width:1.2}
     .duck-wing{fill:#f5b800}
@@ -415,8 +415,8 @@ class FlowioSynopticCard extends LitElement {
     .fl-tail{fill:#ff7eb0}
     .fl-head{fill:#ff7eb0}
     .fl-beak{fill:#2b2230}
-    .eye{fill:#14202f;transform-box:fill-box;transform-origin:center;animation:flowio-eye 4.5s infinite}
-    @keyframes flowio-eye{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.08)}}
+    .eye{fill:#14202f;transform-box:fill-box;transform-origin:center;animation:flowio-eye 3.4s infinite}
+    @keyframes flowio-eye{0%,88%,100%{transform:scaleY(1)}92%,95%{transform:scaleY(.05)}}
     .doser-label{font-size:15px;font-weight:700;fill:rgba(255,255,255,.92)}
     .power-disc{fill:#16283d;stroke:#8fa3ba;stroke-width:2}
     .power-icon{fill:none;stroke:#cbd5e1;stroke-width:2;stroke-linecap:round}
