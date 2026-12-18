@@ -79,29 +79,75 @@ class FlowioSynopticCard extends LitElement {
     </g>`;
   }
 
-  /** Pompe doseuse (interrupteur marche/arrêt) et cuve (pourcentage estimé par le firmware). */
+  /** Pompe doseuse péristaltique (tête transparente, rotor qui tourne à l'injection, bouton marche/arrêt) et bidon gradué. */
   private doser(x: number, pumpRole: Role, tankRole: Role, label: string, color: string): TemplateResult {
     const pump = this.entity(pumpRole), tank = this.entity(tankRole), running = this.on(pump), percent = this.number(tank);
-    const level = fraction(percent, 0, 100) ?? 0, top = 380 - 70 * level;
-    return svg`<g class=doser data-running=${running === true ? 'true' : 'false'} style=${`--dose:${color}`}>
+    const level = fraction(percent, 0, 100) ?? 0, low = percent !== undefined && percent < 20;
+    const BOTTOM = 380, HEIGHT = 61, top = BOTTOM - HEIGHT * level, id = `tank-${label.toLowerCase()}`;
+    const outline = `M${x - 30} 331 Q${x - 30} 322 ${x - 20} 319 L${x - 10} 313 V308 H${x + 10} V313 L${x + 20} 319 Q${x + 30} 322 ${x + 30} 331 V372 Q${x + 30} 380 ${x + 22} 380 H${x - 22} Q${x - 30} 380 ${x - 30} 372 Z`;
+    const wave = `M${x - 44} ${top} q11 -4 22 0 t22 0 t22 0 t22 0 t22 0 V392 H${x - 44} Z`;
+    return svg`<g class=doser data-running=${running === true ? 'true' : 'false'} data-low=${low ? 'true' : 'false'} style=${`--dose:${color}`}>
       <g role=button tabindex=0 aria-label=${`Pompe ${label}`} @click=${() => this.more(pump)}>
-        <rect class=doser-body x=${x - 24} y=190 width=48 height=58 rx=8></rect>
+        <rect class=doser-body x=${x - 24} y=190 width=48 height=60 rx=9></rect>
         <text class=doser-label x=${x} y=184 text-anchor=middle>${label}</text>
-        <path class=doser-arrow d=${`M${x} 196 l11 13 h-7 v8 h-8 v-8 h-7 z`}></path>
+        <circle class=doser-head cx=${x} cy=209 r=14></circle>
+        <g class=rotor transform=${`translate(${x} 209)`}>
+          <g class=rotor-spin>
+            <path class=rotor-arm d="M0 0 L0 -8 M0 0 L6.9 4 M0 0 L-6.9 4"></path>
+            <circle class=roller cx=0 cy=-8 r=2.6></circle><circle class=roller cx=6.9 cy=4 r=2.6></circle><circle class=roller cx=-6.9 cy=4 r=2.6></circle>
+          </g>
+          <circle class=rotor-hub r=2.4></circle>
+        </g>
+        <path class=doser-gloss d=${`M${x - 10} 199 a14 14 0 0 1 12 -3`}></path>
       </g>
       <g class=power data-state=${running === undefined ? 'unknown' : running ? 'on' : 'off'} role=button tabindex=0 aria-label=${`Pompe ${label} : ${running === undefined ? 'indisponible' : running ? 'marche' : 'arrêt'}`}
           @click=${(e: Event) => { e.stopPropagation(); this.toggle(pump); }} @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter') this.toggle(pump); }}>
-        <circle class=power-disc cx=${x} cy=231 r=10></circle>
-        <path class=power-icon d=${`M${x} 224.5 v6 M${x - 4.5} 226.5 a6 6 0 1 0 9 0`}></path>
+        <circle class=power-disc cx=${x} cy=236 r=9></circle>
+        <path class=power-icon d=${`M${x} 230 v5.5 M${x - 4} 232 a5.5 5.5 0 1 0 8 0`}></path>
       </g>
-      <path class=hose d=${`M${x} 248 V 312`}></path>
-      <g role=button tabindex=0 aria-label=${`Cuve ${label}`} @click=${() => this.more(tank)}>
-        <rect class=tank x=${x - 34} y=310 width=68 height=70 rx=10></rect>
-        <rect class=tank-fill x=${x - 34} y=${top} width=68 height=${380 - top} rx=10 style=${`fill:${color}`}></rect>
-        <text class=tank-name x=${x} y=332 text-anchor=middle>${label}</text>
-        <text class=tank-text x=${x} y=358 text-anchor=middle>${percent === undefined ? '—' : `${Math.round(percent)}%`}</text>
+      <path class=hose d=${`M${x} 250 V 298`}></path>
+      ${running === true ? svg`<circle class=drop cx=${x} cy=250 r=2.4></circle>` : nothing}
+      <g role=button tabindex=0 aria-label=${`Bidon ${label}`} @click=${() => this.more(tank)}>
+        <clipPath id=${id}><path d=${outline}></path></clipPath>
+        <rect class=cap x=${x - 12} y=297 width=24 height=11 rx=3></rect>
+        <path class=tank d=${outline}></path>
+        <g clip-path=${`url(#${id})`}>
+          <path class=liquid d=${wave}></path>
+          <rect class=glass x=${x - 25} y=322 width=5 height=52 rx=2.5></rect>
+          ${[0.25, 0.5, 0.75].map(mark => svg`<path class=tick d=${`M${x + 21} ${BOTTOM - HEIGHT * mark} h9`}></path>`)}
+        </g>
+        <path class=tank-outline d=${outline}></path>
+        <text class=tank-name x=${x} y=346 text-anchor=middle>${label}</text>
+        <text class=tank-text x=${x} y=368 text-anchor=middle>${percent === undefined ? '—' : `${Math.round(percent)}%`}</text>
       </g>
     </g>`;
+  }
+
+  /** Canard en plastique jaune posé sur l'eau (les yeux clignent). */
+  private duck(x: number, y: number): TemplateResult {
+    return svg`<g transform=${`translate(${x} ${y})`}><g class=float style="animation-delay:-1s">
+      <ellipse class=ripple cx=0 cy=15 rx=26 ry=5></ellipse>
+      <ellipse class=duck-body cx=0 cy=6 rx=19 ry=11></ellipse>
+      <path class=duck-tail d="M-17 2 q-8 -6 -5 -12 q6 3 10 9 z"></path>
+      <path class=duck-wing d="M-6 4 q7 -6 15 0 q-7 8 -15 0 z"></path>
+      <circle class=duck-head cx=11 cy=-8 r=9.5></circle>
+      <path class=duck-beak d="M19 -8 q9 0 9 3 q-5 3 -10 1 z"></path>
+      <circle class=eye cx=14 cy=-11 r=1.9></circle>
+    </g></g>`;
+  }
+
+  /** Bouée flamant rose (les yeux clignent). */
+  private flamingo(x: number, y: number): TemplateResult {
+    return svg`<g transform=${`translate(${x} ${y})`}><g class=float>
+      <ellipse class=ripple cx=0 cy=16 rx=38 ry=6></ellipse>
+      <ellipse class=ring-out cx=0 cy=8 rx=31 ry=11></ellipse>
+      <ellipse class=ring-in cx=0 cy=8 rx=18 ry=5.5></ellipse>
+      <path class=fl-neck d="M-20 5 C-34 -6 -24 -28 -10 -26 C-2 -25 0 -16 -7 -14"></path>
+      <path class=fl-tail d="M24 4 l11 -9 l-2 12 z"></path>
+      <circle class=fl-head cx=-9 cy=-27 r=5.5></circle>
+      <path class=fl-beak d="M-13 -25 q-9 1 -9 7 q8 -2 11 -5 z"></path>
+      <circle class=eye cx=-8 cy=-28 r=1.5></circle>
+    </g></g>`;
   }
 
   /** Plaque « MODE » posée au-dessus de la PAC, comme sur l'écran Nextion. */
@@ -259,8 +305,10 @@ class FlowioSynopticCard extends LitElement {
             <ellipse class=pool-rim cx=400 cy=104 rx=372 ry=84></ellipse>
             <ellipse class=pool-water cx=400 cy=104 rx=350 ry=64 fill=url(#water)></ellipse>
             <path class=pool-wave d="M120 110 q40 -14 80 0 t80 0 M520 98 q40 -14 80 0 t80 0 M300 142 q50 -14 100 0 t100 0"></path>
-            <g class=thermo transform="translate(312 66)"><rect x=-6 y=0 width=12 height=44 rx=6></rect><circle cx=0 cy=50 r=13></circle></g>
-            <text class=pool-temp x=424 y=128 text-anchor=middle>${waterText}</text>
+            <g class=thermo transform="translate(312 74)"><rect x=-6 y=0 width=12 height=44 rx=6></rect><circle cx=0 cy=50 r=13></circle></g>
+            ${this.duck(284, 62)}
+            ${this.flamingo(480, 52)}
+            <text class=pool-temp x=424 y=136 text-anchor=middle>${waterText}</text>
           </g>
           ${show.ph ? this.gauge(185, 108, 150, 'ph', 'pH') : nothing}
           ${show.orp ? this.gauge(615, 108, 150, 'orp', 'ORP') : nothing}
@@ -312,10 +360,41 @@ class FlowioSynopticCard extends LitElement {
     .pipe-flow{fill:none;stroke:#7fe0ff;stroke-width:4;stroke-linecap:round;stroke-dasharray:14 18;opacity:0}
     .pipe-flow[data-running=true]{opacity:.9;animation:flow 1s linear infinite}
     @keyframes flow{to{stroke-dashoffset:-32}}
-    .doser-body{fill:#22405f;stroke:var(--dose);stroke-width:3}
-    .doser-arrow{fill:var(--dose);opacity:.45}
-    .doser[data-running=true] .doser-arrow{opacity:1;animation:pulse 1s ease-in-out infinite}
-    @keyframes pulse{50%{opacity:.35}}
+    .doser-body{fill:#1d3550;stroke:var(--dose);stroke-width:3}
+    .doser-head{fill:rgba(190,225,255,.16);stroke:#b8cde2;stroke-width:2}
+    .doser-gloss{fill:none;stroke:rgba(255,255,255,.7);stroke-width:2;stroke-linecap:round}
+    .rotor-arm{stroke:#9fb2c7;stroke-width:2;fill:none}
+    .roller{fill:var(--dose)}
+    .rotor-hub{fill:#dbe6f2}
+    .rotor-spin{transform-box:fill-box;transform-origin:center}
+    .doser[data-running=true] .rotor-spin{animation:flowio-rotor 1.4s linear infinite}
+    @keyframes flowio-rotor{to{transform:rotate(360deg)}}
+    .drop{fill:var(--dose);animation:flowio-drop 1.1s linear infinite}
+    @keyframes flowio-drop{0%{transform:translateY(0);opacity:1}100%{transform:translateY(44px);opacity:.2}}
+    .cap{fill:var(--dose);stroke:rgba(0,0,0,.3);stroke-width:1.5}
+    .tank{fill:rgba(255,255,255,.07)}
+    .tank-outline{fill:none;stroke:rgba(255,255,255,.65);stroke-width:2.5;stroke-linejoin:round}
+    .liquid{fill:var(--dose);opacity:.85;animation:flowio-wave 3s ease-in-out infinite alternate}
+    @keyframes flowio-wave{to{transform:translateX(-11px)}}
+    .doser[data-low=true] .liquid{fill:#ef4444}
+    .doser[data-low=true] .tank-text{animation:flowio-blink 1s ease-in-out infinite}
+    @keyframes flowio-blink{50%{opacity:.35}}
+    .glass{fill:#fff;opacity:.2}
+    .tick{stroke:rgba(255,255,255,.75);stroke-width:1.6}
+    .float{animation:flowio-bob 3.2s ease-in-out infinite alternate}
+    @keyframes flowio-bob{to{transform:translateY(2px)}}
+    .ripple{fill:none;stroke:rgba(255,255,255,.55);stroke-width:1.6}
+    .duck-body,.duck-head,.duck-tail{fill:#ffd23f;stroke:#e0a800;stroke-width:1.2}
+    .duck-wing{fill:#f5b800}
+    .duck-beak{fill:#ff8a1f}
+    .ring-out{fill:#ff7eb0;stroke:#e0558f;stroke-width:1.5}
+    .ring-in{fill:#1b86c9;stroke:#e0558f;stroke-width:1}
+    .fl-neck{fill:none;stroke:#ff7eb0;stroke-width:6;stroke-linecap:round}
+    .fl-tail{fill:#ff7eb0}
+    .fl-head{fill:#ff7eb0}
+    .fl-beak{fill:#2b2230}
+    .eye{fill:#14202f;transform-box:fill-box;transform-origin:center;animation:flowio-eye 4.5s infinite}
+    @keyframes flowio-eye{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.08)}}
     .doser-label{font-size:15px;font-weight:700;fill:rgba(255,255,255,.92)}
     .power-disc{fill:#16283d;stroke:#8fa3ba;stroke-width:2}
     .power-icon{fill:none;stroke:#cbd5e1;stroke-width:2;stroke-linecap:round}
@@ -340,10 +419,8 @@ class FlowioSynopticCard extends LitElement {
     .valve[data-state=open] .valve-body{fill:#0f5132}
     .valve-label{font-size:12px;font-weight:600;fill:rgba(255,255,255,.88);paint-order:stroke;stroke:rgba(5,25,50,.8);stroke-width:3px}
     .hose{fill:none;stroke:var(--dose);stroke-width:4;stroke-linecap:round;opacity:.85}
-    .tank{fill:rgba(255,255,255,.08);stroke:rgba(255,255,255,.55);stroke-width:2.5}
     .doser-label{font-size:15px;font-weight:700;fill:var(--dose)}
     .tank-name{font-size:14px;font-weight:700;fill:#fff;paint-order:stroke;stroke:rgba(5,25,50,.7);stroke-width:3px}
-    .tank-fill{opacity:.75}
     .tank-text{font-size:21px;font-weight:700;fill:#fff;paint-order:stroke;stroke:rgba(5,25,50,.7);stroke-width:3px}
     .pill-box{fill:rgba(255,255,255,.08);stroke:rgba(255,255,255,.4);stroke-width:2.5}
     .pill[data-state=on] .pill-box{stroke:#34d399}
@@ -371,7 +448,7 @@ class FlowioSynopticCard extends LitElement {
     .action[data-tone=ok] ha-icon{color:#34d399}.action[data-tone=alert]{border-color:#ef4444;background:rgba(239,68,68,.16)}.action[data-tone=alert] ha-icon{color:#ef4444}
     .action:disabled,.action[aria-disabled=true]{opacity:.5;cursor:default}
     @container(max-width:420px){.actions{grid-template-columns:repeat(2,1fr)}}
-    @media(prefers-reduced-motion:reduce){.pipe-flow,.doser-arrow{animation:none!important}}
+    @media(prefers-reduced-motion:reduce){.pipe-flow,.rotor-spin,.liquid,.float,.eye,.drop{animation:none!important}}
   `;
 }
 
