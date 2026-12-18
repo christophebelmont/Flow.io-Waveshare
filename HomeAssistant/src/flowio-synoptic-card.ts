@@ -252,8 +252,8 @@ class FlowioSynopticCard extends LitElement {
             <path class=pipe d=${`M118 ${PIPE_Y} H 322 V ${LINE_Y} H 673 V ${PIPE_Y} H ${show.meter ? 692 : 760}`}></path>
             <path class=pipe-flow data-running=${filtrationOn ? 'true' : 'false'} d=${`M118 ${PIPE_Y} H 322 V ${LINE_Y} H 673 V ${PIPE_Y} H ${show.meter ? 692 : 760}`}></path>
           </g>
-          ${show.pressure ? this.riser(70, 190, filtrationOn) : nothing}
-          ${show.meter ? this.riser(742, 212, filtrationOn) : nothing}
+          ${show.pressure ? this.riser(70, 210, filtrationOn) : nothing}
+          ${show.meter ? this.riser(742, 216, filtrationOn) : nothing}
           ${show.pressure ? this.gauge(70, PIPE_Y - 6, 120, 'pressure', 'Pression') : nothing}
           ${show.ph_dosing ? this.doser(172, 'ph_pump', 'ph_tank_percent', 'pH', '#3b9cff') : nothing}
           ${show.orp_dosing ? this.doser(252, 'disinfection_pump', 'disinfection_tank_percent', 'ORP', '#f5a623') : nothing}
