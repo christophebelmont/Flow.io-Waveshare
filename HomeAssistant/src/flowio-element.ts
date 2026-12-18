@@ -91,7 +91,7 @@ export class FlowioElement extends LitElement {
     const button = (content: TemplateResult, klass = 'gauge') => html`<button type=button class=${klass} data-tone=${common['data-tone']} data-quality=${common['data-quality'] || nothing} ?disabled=${!state} @click=${() => this.moreInfo()}>${content}</button>`;
     const caption = html`<span class=caption><ha-icon .icon=${icon} aria-hidden=true></ha-icon>${label}</span>`;
     if (config.display === 'value') {
-      return button(html`<span class=reading-only><strong>${text}</strong>${unit ? html`<small>${unit}</small>` : nothing}</span>${caption}`);
+      return button(html`${caption}<span class=reading-only><strong>${text}</strong>${unit ? html`<small>${unit}</small>` : nothing}</span>`, 'gauge value');
     }
     if (config.display === 'bar') {
       const pct = (v: number) => scale ? Math.min(100, Math.max(0, (v - scale.min) / (scale.max - scale.min) * 100)) : 0;
@@ -181,7 +181,7 @@ export class FlowioElement extends LitElement {
     if (!config) return nothing;
     if (config.kind === 'logo') return html`<ha-card class=logo-card style=${`background:${LOGO_FLOWIO_BANNER_BACKGROUND}`}><img src=${LOGO_FLOWIO_BANNER} alt="Flow.io, The Open Platform for the Connected Pool"></ha-card>`;
     const missing = config.kind !== 'measure' && !config.entity;
-    return html`<ha-card class=${designClass(config)}><div class=body>${missing
+    return html`<ha-card class=${designClass(config)}><div class=${config.display === 'value' && (config.kind === 'measure' || config.kind === 'sensor') ? 'body compact' : 'body'}>${missing
       ? html`<p class=missing>Choisir l’entité dans l’éditeur.</p>`
       : config.kind === 'measure' || config.kind === 'sensor' ? this.gauge()
       : config.kind === 'value' ? this.valueControl() : config.kind === 'select' ? this.selectControl() : config.kind === 'number' ? this.numberControl() : this.control()}</div></ha-card>`;
@@ -195,6 +195,10 @@ export class FlowioElement extends LitElement {
     .missing{margin:0;color:var(--secondary-text-color)}
     button{font:inherit;color:inherit;cursor:pointer}button:disabled{cursor:default}
     .gauge{display:flex;flex-direction:column;align-items:center;gap:4px;width:120px;padding:0;border:0;background:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+    .body.compact{padding:7px 14px}
+    .gauge.value{width:100%;flex-direction:row;justify-content:space-between;align-items:center;gap:10px;text-align:start}
+    .gauge.value .reading-only{min-height:0;flex:0 0 auto}
+    .gauge.value .caption{min-width:0;flex:1;font-size:calc(.78rem * var(--flowio-font-scale, 1.32))}
     .gauge.bar{width:100%;align-items:stretch;gap:5px;text-align:start}
     .gauge[data-tone=water]{--flowio-accent:var(--flowio-water)}.gauge[data-tone=air]{--flowio-accent:var(--flowio-air)}.gauge[data-tone=ph]{--flowio-accent:var(--flowio-ph)}.gauge[data-tone=orp]{--flowio-accent:var(--flowio-orp)}.gauge[data-tone=pressure]{--flowio-accent:var(--flowio-pressure)}
     .dial{position:relative;width:120px;height:70px}.dial.tq{height:100px}.dial.tq .reading{justify-content:center;padding-bottom:0}
