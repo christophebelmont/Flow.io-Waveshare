@@ -18,7 +18,7 @@ power_entity: switch.unit_a_io_wat_htr
 setpoint_entity: number.unit_a_pd7_setpoint
 ~~~
 
-La carte affiche, d'après la table Modbus RS485 Polytropic : le **mode de fonctionnement** (registre 1000, bits 0 à 3 : Standby, Auto, Cooling ou Heating avec Smart, Boost ou Eco), la **circulation d'eau** (mot 0, bit 3), le **dégivrage** (mot 3, bit 15), la consigne, les températures compresseur sortie et entrée, entrée et sortie d'eau, échangeur, extérieure et IPM, la **vitesse brute du ventilateur 1** en tr/min (jamais en %), la tension (V), le courant (A) et le **code défaut compresseur** (EA01 à EA19). L'interrupteur marche/arrêt de l'en-tête est une option (`show_switch`, affiché par défaut). Le statut « En chauffe » requiert une fréquence compresseur positive et l'interrupteur chauffage ON. À défaut de télémétrie, la carte affiche « Marche demandée » et ne prétend jamais confirmer un démarrage physique.
+La carte affiche, d'après la table Modbus RS485 Polytropic : le **mode de fonctionnement** (registre 1000, bits 0 à 3 : Standby, Auto, Cooling ou Heating avec Smart, Boost ou Eco), la **circulation d'eau** (mot 0, bit 3), le **dégivrage** (mot 3, bit 15), la consigne, les températures compresseur sortie et entrée, entrée et sortie d'eau, échangeur, extérieure et IPM, la **vitesse brute du ventilateur 1** en tr/min (jamais en %), la tension (V), le courant (A) et le **code défaut compresseur** (EA01 à EA19). L'interrupteur marche/arrêt de l'en-tête est une option (`show_switch`, affiché par défaut) ; l'état de la PAC s'affiche à côté. Le **mode de fonctionnement** se choisit dans une liste déroulante alimentée par `select.<instance>_pd7_mode` (libellés configurés dans le firmware, confirmation avant l'envoi, le premier mode, Standby, arrête la PAC). Présentation compacte : rangée d'icônes d'état (mode, circulation d'eau, ventilateur avec sa vitesse brute, compresseur, dégivrage), cadran (centre : température réelle de l'eau = entrée d'eau ; arc et pastille orange : consigne, avec − et +) et blocs Eau, Extérieur, Compresseur (avec IPM), Échangeur et Électrique (tension, courant, code défaut). Le statut « En chauffe » requiert une fréquence compresseur positive et l'interrupteur chauffage ON. À défaut de télémétrie, la carte affiche « Marche demandée » et ne prétend jamais confirmer un démarrage physique.
 
 ## Pompe de filtration AquaGem
 
@@ -68,3 +68,7 @@ La température bassin vient de `sensor.unit_a_io_wat_tmp`. Les entités `number
 ## Développement et intégration
 
 Les deux cartes sont enregistrées par `src/index.ts`. Le bundle HACS est construit ensuite via `npm ci`, `npm test`, `npm run build` et les tests Chromium de la CI. Aucun changement du firmware ESP32-S3 n'est nécessaire. Après validation de la branche et essai réel Home Assistant, fusionner via PR ; la publication de la distribution HACS reste une étape distincte.
+
+## Pas de la vitesse AquaGem
+
+Les boutons − / + et le curseur règlent la vitesse par pas de **50 tr/min** par défaut ; l'option `speed_step` (1 à 1000) modifie ce pas.

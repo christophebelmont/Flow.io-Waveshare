@@ -6,10 +6,10 @@ import { LitElement, html, css, nothing, svg } from 'lit';
 import { ensureHaElements } from './ha-controls';
 import type { Hass } from './model';
 import {
-  compressorFrequencyId, compressorStatus, deviceMetricId, faultStatus,
-  heaterStatus, nextTarget, operationMode, operationModeIndex, operationModeIcon, dialFraction, waterFlowId, waterFlowStatus, defrostId, defrostStatus, normalizeSerialDeviceConfig, numericMetric,
+  compressorFrequencyId, deviceMetricId, faultStatus,
+  heaterStatus, nextTarget, operationMode, operationModeIndex, operationModeIcon, dialFraction, waterFlowId, defrostId, normalizeSerialDeviceConfig, numericMetric,
   numericValue, powerEntity, powerState, reading, setpointEntity, targetAllowed, targetRange, withStep, modeEntity, modeOptions, isStandbyMode,
-  waterTemperatureId, type EntityStates, type SerialCardKind, type SerialDeviceCardConfig,
+  type EntityStates, type SerialCardKind, type SerialDeviceCardConfig,
   type TargetRange
 } from './serial-device-model';
 
@@ -185,7 +185,7 @@ abstract class FlowioSerialDeviceCard extends LitElement {
     const bounds = targetRange(hass.states[setpointEntity(config)]);
     const metric = (offset: number) => deviceMetricId(prefix, slot, offset);
     const water = numericMetric(hass.states, prefix, slot, 19);
-    const flag = (id: string) => hass.states[id] ? hass.states[id].state === 'on' : undefined;
+    const flag = (id: string) => powerState(hass.states, id);
     const hz = numericValue(hass.states[compressorFrequencyId(prefix, slot)]);
     const fan = numericMetric(hass.states, prefix, slot, 29);
     const modeIndex = operationModeIndex(hass.states, prefix, slot);
@@ -329,9 +329,7 @@ abstract class FlowioSerialDeviceCard extends LitElement {
     .tile-text{min-width:0;display:flex;flex-direction:column;gap:5px}
     .tile-label,.target-label{color:var(--secondary-text-color);font-size:calc(.7rem * var(--flowio-font-scale,1.32));line-height:1.3}
     .tile-text strong{font-size:calc(.98rem * var(--flowio-font-scale,1.32));font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-    .target-box{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
     .target-controls{display:flex;gap:6px;align-items:center;max-width:100%}
-    .target-value{font:inherit;color:inherit;white-space:nowrap;padding:4px;border:0;background:transparent;font-size:calc(.9rem * var(--flowio-font-scale,1.32));font-weight:700;cursor:pointer}
     ha-button{--ha-button-border-radius:10px}
     .indicators{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
     .indicator{display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 2px;border:1px solid var(--divider-color);border-radius:12px;background:transparent;color:var(--disabled-text-color,#9aa0a6);font:inherit;cursor:pointer;min-width:0}

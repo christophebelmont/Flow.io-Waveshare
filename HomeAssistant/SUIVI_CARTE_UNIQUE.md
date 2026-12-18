@@ -111,3 +111,15 @@ La carte PAC reprend l'esprit de l'écran réel mais avec nos représentations :
 ### PAC Polytropic
 - **Choisir le mode de fonctionnement** : FAIT. Liste déroulante alimentée par `select.<instance>_pd7_mode` (options = libellés configurés dans le firmware, état = mode courant ; commande `pooldevice.mode`). Confirmation avant envoi ; le premier mode (Standby) arrête la PAC. La liste n'apparaît que si l'entité existe.
 - PAC (18/12) : bloc « Électrique » (tension, courant, code défaut) ; IPM dans le bloc Compresseur ; vitesse brute du ventilateur 1 affichée dans l'icône du ventilateur ; « Détails techniques » supprimé.
+
+## Audit du 18/12/2026
+Vérifié : `tsc`, 167 tests, build ; aucune référence au propriétaire du dépôt, à `fio`, à une instance codée en dur ni à du MQTT direct ; `binary_sensor` pour les métriques booléennes confirmé dans le firmware (`syncDataSensors`, `pl_on` = `True`).
+Corrigé : code mort de la carte PAC (imports et CSS), circulation d'eau / dégivrage « indisponible » au lieu de « inactif », README (la carte unique n'y figurait pas), doc PAC (mode, présentation, pas de vitesse).
+Reste à faire / à signaler :
+- Aucun test automatique de `flowio-card`, `flowio-element` ni de l'éditeur (seul le modèle est testé) ; pas de e2e de la carte unique ni de la carte PAC.
+- Captures du README et exemples YAML (`examples/`, `demo/index.html`) toujours basés sur les anciennes cartes.
+- Commande d'une sortie sans confirmation (la PAC et l'AquaGem en demandent une) : à harmoniser.
+- Voyant « Compresseur » de la PAC : gris tant que la fréquence (métrique étendue 34) n'est pas diffusée vers HA.
+- Liste « Valeurs » du menu Ajouter : tous les capteurs de l'instance (longue).
+- Version affichée en console codée à la main (`src/version.ts`, vérifiée par test), sans numéro de build.
+- Bundle de 1,1 Mo (anciennes cartes encore embarquées comme composants).

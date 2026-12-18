@@ -12,6 +12,12 @@ Cartes de supervision et de pilotage pour les entités Home Assistant du firmwar
 
 ## Cartes
 
+### Carte unique « Flow.io » (`custom:flowio-card`)
+
+Une seule carte remplace toutes les autres dans le sélecteur de cartes de Home Assistant. L'éditeur permet d'y ajouter, dans l'ordre voulu, des éléments individuels (jauges, entrées, sorties, valeurs, choix, réglages), des blocs (filtration, traitement, PAC Polytropic, AquaGem, alarmes, historiques, graphique…) et des séparateurs, avec un titre et une icône par section et un nombre de colonnes réglable. Voir le guide utilisateur (`docs/GUIDE_UTILISATEUR.md`, section « La carte unique »).
+
+Les cartes décrites plus bas (`custom:flowio-*-card`) restent utilisables dans le YAML, mais ne sont plus proposées dans le sélecteur ; il n'y a pas de migration automatique des configurations existantes vers `sections:`.
+
 ### Nouvelles cartes : PAC Polytropic et AquaGem (branche de développement)
 
 ![Maquette illustrative des cartes PAC Polytropic et pompe AquaGem — thème sombre](docs/polytropic-aquagem-preview.svg)
