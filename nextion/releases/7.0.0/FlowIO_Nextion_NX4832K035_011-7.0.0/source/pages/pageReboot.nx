@@ -1,5 +1,6 @@
 on pageReboot.loadend:
-  // Page picture 0059 is already loaded; now paint native live text on it.
+  // Picture 0059 holds the frame only; the rows below it are the page colour.
+  pic 0,0,@pic(picture-0059)
   // Initialize EVERY visit, including a return after Cancel.
   tmCountDown.en=0
   tmHold.en=0

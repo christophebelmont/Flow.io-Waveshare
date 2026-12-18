@@ -1,19 +1,21 @@
 """Drive pageCalib in the native simulator: exact frames, states and navigation.
 
-Run inside the pinned nxwright environment: python test_nextion_calibration_runtime.py [SOURCE]
+Covers the common 5/7-inch HMI and the 3.5-inch one, which must emit the same
+requests. Run inside the pinned nxwright environment.
 """
 from pathlib import Path
-import sys
 
 from nxwright.mcp_server.headless import HeadlessSimulation
 
 ROOT = Path(__file__).resolve().parents[2]
-SOURCE = ROOT / "nextion/releases/7.0.0/FlowIO_Nextion_NX8048P050_011-7.0.0/source"
+RELEASE = ROOT / "nextion/releases/7.0.0"
+SOURCE = RELEASE / "FlowIO_Nextion_NX8048P050_011-7.0.0/source"
+SOURCE_35 = RELEASE / "FlowIO_Nextion_NX4832K035_011-7.0.0/source"
 
 
 class Screen:
-    def __init__(self, source):
-        self.sim = HeadlessSimulation(source, page="pageCfgMenu")
+    def __init__(self, source, page):
+        self.sim = HeadlessSimulation(source, page=page)
         self.seen = 0
 
     def tap(self, x, y):
@@ -42,8 +44,8 @@ class Screen:
         return self.sim.values([name])[name]
 
 
-def main():
-    s = Screen(Path(sys.argv[1]) if len(sys.argv) > 1 else SOURCE)
+def check_large():
+    s = Screen(SOURCE, "pageCfgMenu")
     try:
         s.frames()
         s.tap(600, 45)
@@ -90,9 +92,68 @@ def main():
         s.tap(600, 45)
         s.tap(40, 30)
         assert s.page() in ("pageHome", "pageHomeAnim")
-        print("pageCalib runtime: ok")
     finally:
         s.sim.stop()
+
+
+def check_small():
+    s = Screen(SOURCE_35, "pageHomeSwtch")
+    try:
+        s.frames()
+        s.tap(395, 290)
+        assert s.page() == "pageCalib" and s.frames() == "23 02 50 14"
+        s.sim.wait(1500)
+        assert s.frames() == ""  # no request before a probe is chosen
+        s.tap(80, 90)
+        assert s.frames() == "23 03 60 17 00"
+        s.reply(vaState="00001")
+        s.tap(388, 294)
+        assert s.frames() == ""  # Apply inert
+        s.tap(180, 106)
+        assert s.frames() == "23 03 60 17 08"
+        s.reply(tM1="7,08", vaState="00102")
+        s.tap(316, 106)  # the "Réf." label opens the keypad too
+        for key in ((197, 74), (276, 281), (276, 281), (197, 281), (197, 281)):
+            s.tap(*key)
+        assert s.value("tPad.txt") == "7,00"
+        s.tap(434, 281)
+        assert s.frames() == "23 07 60 17 20 37 2C 30 30"
+        s.reply(bR1="7,00", vaState="00303")
+        s.tap(260, 106)
+        assert s.frames() == "23 03 60 17 08"  # remeasure point 1
+        s.tap(180, 154)
+        assert s.frames() == "23 03 60 17 10"
+        s.tap(400, 106)
+        s.tap(355, 281)
+        assert s.value("vaView.val") == 1 and s.frames() == ""  # cancel sends nothing
+        s.reply(vaState="03110")
+        s.tap(388, 294)
+        assert s.frames() == "23 03 60 17 18"
+        s.reply(vaState="03110")
+        s.sim.wait(6000)
+        assert s.value("vaCode.val") == 40 and s.value("vaFlags.val") == 15
+        s.tap(388, 294)
+        assert s.frames() == ""  # link lost
+        s.tap(88, 294)
+        s.tap(320, 200)
+        assert s.frames() == "23 03 60 17 04"  # air temperature
+        s.reply(vaState="40005")
+        s.tap(180, 154)
+        assert s.frames() == ""  # no second point
+        s.tap(88, 294)
+        s.tap(88, 294)
+        assert s.page() == "pageHomeSwtch"
+        s.tap(395, 290)
+        s.tap(28, 294)
+        assert s.page() == "pageHome"
+    finally:
+        s.sim.stop()
+
+
+def main():
+    check_large()
+    check_small()
+    print("pageCalib runtime: ok")
 
 
 if __name__ == "__main__":

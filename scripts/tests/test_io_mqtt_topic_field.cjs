@@ -1,0 +1,21 @@
+// A refused MQTT topic must be explained before anything is sent to Flow.io.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { loadFunctions } = require('./app_function_test_support.cjs');
+const source = fs.readFileSync(path.join(__dirname, '../../data/webinterface/app.js'), 'utf8');
+const header = fs.readFileSync(path.join(__dirname, '../../src/Modules/IOModule/IOMqttInput.h'), 'utf8');
+const max = Number(source.match(/ioMqttTopicMaxBytes = (\d+);/)[1]);
+assert.equal(max, Number(header.match(/TopicSize = (\d+);/)[1]) - 1);
+const context = vm.createContext({ tr: (_key, text) => text, TextEncoder, ioMqttTopicMaxBytes: max });
+loadFunctions(source, context, ['configMqttTopicError']);
+const error = (value, module = 'io/input/a05', key = 'mqtt_topic') => context.configMqttTopicError({ value, dataset: { key, module } });
+assert.equal(error('homeassistant/sensor/AA8DDA77AF726FBE2B31BA2CD2B43ABD/temp/state'), '');
+assert.equal(error(''), '');
+assert.equal(error('a'.repeat(127)), '');
+assert.match(error('a'.repeat(128)), /128.*127/);
+assert.match(error('\u00e9'.repeat(64)), /128/);
+for (const bad of ['a/+/b', 'a/#', '$SYS/x']) assert.notEqual(error(bad), '');
+assert.equal(error('a/#', 'pooldevice/pd0'), '');
+console.log('io mqtt topic field: ok');

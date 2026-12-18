@@ -16,12 +16,13 @@ SRC = ROOT / "nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0/source"
 app = tomllib.loads((SRC / "app.toml").read_text(encoding="utf-8"))
 program = (SRC / "program.nx").read_text(encoding="utf-8")
 pictures = app["pictures"]
-expected = [f"picture-{i:04d}" for i in range(64)]
+# 64..69: pageCalib artwork, appended after the protected legacy slots.
+expected = [f"picture-{i:04d}" for i in range(70)]
 assert pictures == expected, "Nextion picture order changed"
 found = sorted(p.stem for p in (SRC / "pictures").glob("picture-*.png"))
 # Historical nxwright trees stored only the initial 24 pictures and
 # generated the remaining sprites at build time. HMI-master synchronization
-# decodes the complete 64-picture table from the official HMI. Both layouts
+# decodes the complete picture table from the official HMI. Both layouts
 # are accepted during transition, while picture IDs/order remain fixed.
 assert found in (expected[:24], expected), "Nextion picture table incomplete or reordered"
 renderer = ROOT / "nextion/scripts/render_nx_switches.py"
@@ -63,7 +64,7 @@ assert '"picture-0031"' in sw and '"picture-0032"' in sw
 # used by the RTC/LED/keyboard and other native pages cannot shift.
 assert not (SRC / "pages/pageSetTime.nx").exists()
 assert not (SRC / "pages/pageSetTime.page.toml").exists()
-assert len(app["pages"]) == 8 and "pageSetTime" not in app["pages"]
+assert len(app["pages"]) == 9 and "pageSetTime" not in app["pages"]
 reserved = (SRC / "pictures/picture-0005.png").read_bytes()
 assert hashlib.sha256(reserved).hexdigest() == (
     "24010cbe13677c3e1aaafabdadf2865e3665ebdd37510c2d9f16e86446826eac"

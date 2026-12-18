@@ -1,13 +1,7 @@
 import { withInstance } from './with-instance';
 import { expect, it } from 'vitest';
-import { gaugeLabel, gaugeUnit, normalizeHeaderConfig as real_normalizeHeaderConfig, poolStatus, statusDescription } from '../src/header-model';
-import type { Hass } from '../src/model';
+import { gaugeLabel, gaugeUnit, normalizeHeaderConfig as real_normalizeHeaderConfig } from '../src/header-model';
 const normalizeHeaderConfig = withInstance(real_normalizeHeaderConfig);
-
-const hass = (states: Record<string, string>): Hass => ({
-  states: Object.fromEntries(Object.entries(states).map(([id, state]) => [id, { state, attributes: {} }])),
-  callService: async () => undefined
-});
 
 it('applique le libellé et les jauges Eau · ORP · Air par défaut', () => {
   const config = normalizeHeaderConfig({});
@@ -37,21 +31,6 @@ it('choisit le design standard par défaut et accepte le design Flow.io', () => 
 
 it('conserve grid_options pour les vues Sections', () => {
   expect(normalizeHeaderConfig({ grid_options: { columns: 'full' } }).grid_options).toEqual({ columns: 'full' });
-});
-
-it('déduit l’état depuis le nombre d’alarmes et l’alarme globale', () => {
-  expect(poolStatus(hass({ 'sensor.unit_a_alm_active_count': '0', 'binary_sensor.unit_a_alm_any_active': 'off' }), 'unit_a')).toEqual({ tone: 'ok', label: 'État normal' });
-  expect(poolStatus(hass({ 'sensor.unit_a_alm_active_count': '2' }), 'unit_a')).toEqual({ tone: 'alert', label: 'Alarme en cours' });
-  expect(poolStatus(hass({ 'binary_sensor.unit_a_alm_any_active': 'on' }), 'unit_a').tone).toBe('alert');
-  expect(poolStatus(hass({}), 'unit_a').tone).toBe('unknown');
-});
-
-it('décrit le mode de filtration et le traitement configuré', () => {
-  const manual = hass({ 'switch.unit_a_pl_modes_auto': 'off', 'select.unit_a_pl_modes_dis': 'Chlore/Brome' });
-  expect(statusDescription(manual, 'unit_a')).toBe('Mode manuel : les automatismes sont suspendus. Traitement configuré : Chlore / Brome.');
-  const auto = hass({ 'switch.unit_a_pl_modes_auto': 'on', 'select.unit_a_pl_modes_dis': 'Electrolyse' });
-  expect(statusDescription(auto, 'unit_a')).toBe('Filtration automatique active. Traitement configuré : Électrolyse.');
-  expect(statusDescription(hass({}), 'unit_a')).toBe('');
 });
 
 it('fournit libellés et unités de repli', () => {

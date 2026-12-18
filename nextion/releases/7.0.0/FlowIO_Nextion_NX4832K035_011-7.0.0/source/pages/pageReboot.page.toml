@@ -5,9 +5,7 @@ x = 0
 y = 0
 w = 480
 h = 320
-sta = 2
 bco = "#001021"
-pic = "picture-0059"
 
 [[component]]
 name = "t0"

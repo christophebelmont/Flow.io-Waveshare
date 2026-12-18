@@ -1,11 +1,12 @@
 #pragma once
 #include <stdint.h>
 
-/** Probe calibration page of the common 5/7-inch HMI (UART and UDP). */
+/** Probe calibration page of the 3.5-inch and common 5/7-inch HMIs (UART and UDP). */
 namespace HmiCalibrationProtocol {
 // Logical PAGE code. Native page 11 would otherwise read as the Alarm page (11).
 inline constexpr uint8_t Page = 20;
-inline constexpr uint8_t NativePage = 11;
+inline constexpr uint8_t NativePage = 11;   // 5/7-inch HMI
+inline constexpr uint8_t NativePage35 = 8;  // 3.5-inch HMI
 
 enum Sensor : uint8_t { Ph, Orp, Pressure, WaterTemp, AirTemp, SensorCount };
 // Reference operations carry the typed number as text after the packed byte.

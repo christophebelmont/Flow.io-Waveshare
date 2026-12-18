@@ -16525,12 +16525,30 @@
       return ok;
     }
 
+    // Same rules as ioMqttTopicValid() and IOMqttInputConfig::TopicSize.
+    const ioMqttTopicMaxBytes = 127;
+    function configMqttTopicError(inputEl) {
+      if (inputEl.dataset.key !== 'mqtt_topic' || !/^io\/input\//.test(inputEl.dataset.module || '')) return '';
+      const topic = String(inputEl.value || '');
+      const bytes = new TextEncoder().encode(topic).length;
+      if (bytes > ioMqttTopicMaxBytes) {
+        return tr('io.mqttTopic.tooLong', 'topic trop long : {count} caractères, {max} maximum')
+          .replace('{count}', String(bytes)).replace('{max}', String(ioMqttTopicMaxBytes));
+      }
+      if (/[+#]/.test(topic) || topic.startsWith('$')) {
+        return tr('io.mqttTopic.invalid', 'topic refusé : pas de + ni de #, et pas de $ au début');
+      }
+      return '';
+    }
+
     function validateConfigFieldValue(inputEl, options) {
       const opts = options || {};
       if (!inputEl) return true;
       if (inputEl.dataset.validationError) return setConfigFieldValidationState(inputEl, false, inputEl.dataset.validationError);
       const kind = String(inputEl.dataset.kind || '').trim();
       const displayFormat = String(inputEl.dataset.format || '').trim();
+      const topicError = configMqttTopicError(inputEl);
+      if (topicError) return setConfigFieldValidationState(inputEl, false, topicError);
       if ((kind !== 'int' && kind !== 'float') || displayFormat !== 'hex') {
         return setConfigFieldValidationState(inputEl, true, '');
       }
@@ -16545,6 +16563,11 @@
     function readConfigFieldValueStrict(inputEl) {
       if (!inputEl) return null;
       if (inputEl.dataset.validationError) throw new Error(inputEl.dataset.validationError);
+      const topicError = configMqttTopicError(inputEl);
+      if (topicError) {
+        validateConfigFieldValue(inputEl);
+        throw new Error(String(inputEl.dataset.label || inputEl.dataset.key) + ' : ' + topicError);
+      }
       const kind = String(inputEl.dataset.kind || '').trim();
       const displayFormat = String(inputEl.dataset.format || '').trim();
       if ((kind === 'int' || kind === 'float') && displayFormat === 'hex') {

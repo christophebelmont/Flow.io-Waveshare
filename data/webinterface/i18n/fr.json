@@ -692,6 +692,8 @@
     "calibration.check.ok": "OK",
     "calibration.check.spanWeak": "L'écart entre références est faible ({value}). Élargissez les points pour une meilleure précision.",
     "calibration.check.spanOk": "Écart entre références correct ({value}).",
+    "io.mqttTopic.tooLong": "topic trop long : {count} caractères, {max} maximum",
+    "io.mqttTopic.invalid": "topic refusé : pas de + ni de #, et pas de $ au début",
     "calibration.check.c0Invalid": "La pente C0 calculée est nulle ou de signe inversé. Vérifiez l'ordre des points et les valeurs saisies.",
     "calibration.check.c0Ok": "La pente C0 calculée est cohérente.",
     "calibration.check.offsetHigh": "Décalage important ({value}). Vérifiez la référence.",

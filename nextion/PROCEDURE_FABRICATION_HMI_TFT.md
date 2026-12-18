@@ -37,16 +37,15 @@ python nextion/scripts/hmi_fabricate.py \
   --design design --new-page NOUVELLE --edited-page MODIFIEE --output sortie
 ```
 
-Cette commande, pour le HMI 800 × 480 :
+Cette commande, pour les deux HMI :
 
 - reconstruit le HMI, le réextrait et vérifie que l'aller-retour est sans perte ;
 - refuse tout changement hors des pages déclarées, dans les sources comme dans les pixels affichés ;
-- compile les TFT 5″ et 7″, puis contrôle leur intégrité, leur modèle et la limite de 6 Mio.
-
-Pour le 3,5″, utiliser `pio run -e nextion -t no-publish`.
+- compile le TFT 3,5″, ou les TFT 5″ et 7″, puis contrôle leur intégrité, leur modèle et la limite de 6 Mio.
 
 Ensuite :
 
+- **surveiller la taille du TFT** : Flow.io le charge en entier en PSRAM et garde 400 Kio libres. Un TFT plus gros que le précédent peut être refusé (« Nextion PSRAM insufficient »). Éviter les images plein écran, réutiliser les images existantes et les boutons dessinés par l'écran ;
 - simuler la page avec ses vraies trames et regarder les captures (exemple : `scripts/test_nextion_calibration_runtime.py`) ;
 - si le C++ change, lancer les tests du module partagé et compiler Flow.io **et** le RemoteDisplay ;
 - exécuter `python nextion/scripts/test_nextion_pillow_compat.py`.

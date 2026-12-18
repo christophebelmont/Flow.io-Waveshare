@@ -13,7 +13,8 @@ ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0/source"
 app = tomllib.loads((SRC / "app.toml").read_text(encoding="utf-8"))
 pages = app["pages"]
-assert len(pages) == 8, "review page inventory before asset cleanup"
+assert len(pages) == 9, "review page inventory before asset cleanup"
+assert pages[-1] == "pageCalib", "calibration must stay native page 8"
 assert "pageSetTime" not in pages, "obsolete date/time page is still registered"
 assert not (SRC / "pages/pageSetTime.page.toml").exists()
 assert not (SRC / "pages/pageSetTime.nx").exists()
@@ -37,7 +38,7 @@ while True:
     reachable = updated
 
 assert {"pageHome", "pageCfgMenu", "pageAlarms", "pageHomeSwtch",
-        "pageKeyBoard", "pageKeyPad", "pageReboot"} <= reachable, (
+        "pageKeyBoard", "pageKeyPad", "pageReboot", "pageCalib"} <= reachable, (
     f"lost access to an existing user page: {reachable}"
 )
 disconnected = sorted(set(pages) - reachable - {"globals"})
