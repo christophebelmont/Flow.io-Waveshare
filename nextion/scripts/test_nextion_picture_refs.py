@@ -16,8 +16,8 @@ SRC = ROOT / "nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0/source"
 app = tomllib.loads((SRC / "app.toml").read_text(encoding="utf-8"))
 program = (SRC / "program.nx").read_text(encoding="utf-8")
 pictures = app["pictures"]
-# 64..81: pageCalib artwork, appended after the protected legacy slots.
-expected = [f"picture-{i:04d}" for i in range(82)]
+# 64..69: pageCalib artwork, appended after the protected legacy slots.
+expected = [f"picture-{i:04d}" for i in range(70)]
 assert pictures == expected, "Nextion picture order changed"
 found = sorted(p.stem for p in (SRC / "pictures").glob("picture-*.png"))
 # Historical nxwright trees stored only the initial 24 pictures and

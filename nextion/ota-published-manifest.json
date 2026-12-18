@@ -1,6 +1,6 @@
 {
   "schema": "flowio.firmware-manifest.v2",
-  "generated_at": "2026-12-18T16:43:11+01:00",
+  "generated_at": "2026-12-18T16:59:57+01:00",
   "release": "2026.11.30",
   "artifacts": {
     "nextion": [
@@ -21,13 +21,13 @@
         "title": "FlowIO_Nextion_NX4832K035_011",
         "label": "FlowIO_Nextion_NX4832K035_011",
         "version": "7.0.0",
-        "build_date": "2026-12-18T16:43:11+01:00",
+        "build_date": "2026-12-18T16:59:57+01:00",
         "target": "nextion",
         "path": "FlowIO_Nextion_NX4832K035_011-7.0.0.tft",
         "kind": "nextion-tft",
         "route": "/fwupdate/nextion",
-        "size": 5109476,
-        "sha256": "ae94c285cfa1ad68ede7537ce2c5491918cba8ef170957d00109b18ff406c54b",
+        "size": 3762176,
+        "sha256": "2134c0f5aac5862d27d51c1cb53de318e5fe702daf119eb2681600952a3142d8",
         "display_compatibility": "NX4832K035_011"
       },
       {

@@ -45,6 +45,7 @@ Cette commande, pour les deux HMI :
 
 Ensuite :
 
+- **surveiller la taille du TFT** : Flow.io le charge en entier en PSRAM et garde 400 Kio libres. Un TFT plus gros que le précédent peut être refusé (« Nextion PSRAM insufficient »). Éviter les images plein écran, réutiliser les images existantes et les boutons dessinés par l'écran ;
 - simuler la page avec ses vraies trames et regarder les captures (exemple : `scripts/test_nextion_calibration_runtime.py`) ;
 - si le C++ change, lancer les tests du module partagé et compiler Flow.io **et** le RemoteDisplay ;
 - exécuter `python nextion/scripts/test_nextion_pillow_compat.py`.

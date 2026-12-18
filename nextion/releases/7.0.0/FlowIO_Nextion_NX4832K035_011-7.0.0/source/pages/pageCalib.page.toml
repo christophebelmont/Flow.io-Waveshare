@@ -8,96 +8,207 @@ h = 320
 bco = "#001021"
 
 [[component]]
-name = "pBg"
-type = "picture"
+name = "tHeadL"
+type = "text"
 x = 0
 y = 0
-w = 480
-h = 320
-pic = "picture-0064"
-
-[[component]]
-name = "tName"
-type = "text"
-x = 176
-y = 3
-w = 290
-h = 28
+w = 62
+h = 36
 sta = 0
 font = "Segoe24_MenuItems"
-picc = "picture-0067"
-pco = "#9cbed6"
-xcen = 2
+picc = "picture-0042"
+pco = "#ffffff"
 txt = ""
-txt_maxl = 24
+txt_maxl = 1
+
+[[component]]
+name = "tHead"
+type = "text"
+x = 62
+y = 0
+w = 418
+h = 36
+sta = 0
+font = "Segoe24_MenuItems"
+picc = "picture-0042"
+pco = "#ffffff"
+xcen = 0
+txt = ""
+txt_maxl = 40
 
 [[component]]
 name = "hHome"
-type = "hotspot"
+type = "button"
 x = 0
 y = 268
 w = 56
 h = 52
+sta = 2
+style = 0
+font = "Segoe24_MenuItems"
+pic = "picture-0047"
+pic2 = "picture-0048"
+pco = "#ffffff"
+pco2 = "#39c7f7"
+txt = ""
+txt_maxl = 1
 
 [[component]]
 name = "hBack"
-type = "hotspot"
+type = "button"
 x = 60
 y = 268
 w = 56
 h = 52
+sta = 2
+style = 0
+font = "Segoe24_MenuItems"
+pic = "picture-0049"
+pic2 = "picture-0050"
+pco = "#ffffff"
+pco2 = "#39c7f7"
+txt = ""
+txt_maxl = 1
 
 [[component]]
 name = "hS0"
-type = "hotspot"
+type = "button"
 x = 5
 y = 40
 w = 153
 h = 102
+style = 1
+borderc = "#21beef"
+font = "Segoe24_MenuItems"
+bco = "#082031"
+bco2 = "#298ed6"
+pco = "#ffffff"
+txt = "pH\r\n2 points"
+txt_maxl = 24
+isbr = 1
 
 [[component]]
 name = "hS1"
-type = "hotspot"
+type = "button"
 x = 163
 y = 40
 w = 153
 h = 102
+style = 1
+borderc = "#21beef"
+font = "Segoe24_MenuItems"
+bco = "#082031"
+bco2 = "#298ed6"
+pco = "#ffffff"
+txt = "ORP\r\n2 points"
+txt_maxl = 24
+isbr = 1
 
 [[component]]
 name = "hS2"
-type = "hotspot"
+type = "button"
 x = 321
 y = 40
 w = 153
 h = 102
+style = 1
+borderc = "#21beef"
+font = "Segoe24_MenuItems"
+bco = "#082031"
+bco2 = "#298ed6"
+pco = "#ffffff"
+txt = "Pression\r\n2 points"
+txt_maxl = 24
+isbr = 1
 
 [[component]]
 name = "hS3"
-type = "hotspot"
+type = "button"
 x = 84
 y = 150
 w = 153
 h = 102
+style = 1
+borderc = "#21beef"
+font = "Segoe24_MenuItems"
+bco = "#082031"
+bco2 = "#298ed6"
+pco = "#ffffff"
+txt = "Temp. eau\r\n1 point"
+txt_maxl = 24
+isbr = 1
 
 [[component]]
 name = "hS4"
-type = "hotspot"
+type = "button"
 x = 242
 y = 150
 w = 153
 h = 102
+style = 1
+borderc = "#21beef"
+font = "Segoe24_MenuItems"
+bco = "#082031"
+bco2 = "#298ed6"
+pco = "#ffffff"
+txt = "Temp. air\r\n1 point"
+txt_maxl = 24
+isbr = 1
+
+[[component]]
+name = "tWarn"
+type = "text"
+x = 122
+y = 267
+w = 356
+h = 53
+font = "Segoe24_MenuItems"
+bco = "#001021"
+pco = "#ff9e29"
+txt = "pH/ORP : arrêtez le dosage\r\navant de sortir la sonde"
+txt_maxl = 80
+isbr = 1
+
+[[component]]
+name = "tLiveBg"
+type = "text"
+x = 5
+y = 38
+w = 470
+h = 42
+style = 1
+borderc = "#10658c"
+borderw = 1
+bco = "#081829"
+pco = "#ffffff"
+xcen = 0
+txt = ""
+txt_maxl = 1
+
+[[component]]
+name = "tLiveL"
+type = "text"
+x = 12
+y = 43
+w = 66
+h = 32
+font = "Segoe24_MenuItems"
+bco = "#081829"
+pco = "#9cbed6"
+xcen = 0
+txt = "Direct"
+txt_maxl = 8
 
 [[component]]
 name = "tLive"
 type = "text"
 vscope = 1
-x = 92
-y = 42
-w = 150
+x = 82
+y = 43
+w = 160
 h = 32
-sta = 0
 font = "SegoeUI_28_B"
-picc = "picture-0067"
+bco = "#081829"
 pco = "#ffffff"
 xcen = 0
 txt = ""
@@ -109,10 +220,9 @@ type = "text"
 vscope = 1
 x = 244
 y = 48
-w = 222
-h = 20
-sta = 0
-picc = "picture-0067"
+w = 224
+h = 22
+bco = "#081829"
 pco = "#9cbed6"
 xcen = 2
 txt = ""
@@ -125,9 +235,8 @@ x = 4
 y = 91
 w = 75
 h = 30
-sta = 0
 font = "Segoe24_MenuItems"
-picc = "picture-0067"
+bco = "#001021"
 pco = "#ffffff"
 xcen = 0
 txt = ""
@@ -140,14 +249,14 @@ x = 80
 y = 84
 w = 205
 h = 44
-sta = 2
-style = 0
+style = 1
+borderc = "#21beef"
 font = "Segoe24_MenuItems"
-pic = "picture-0072"
-pic2 = "picture-0073"
+bco = "#084984"
+bco2 = "#298ed6"
 pco = "#ffffff"
-txt = ""
-txt_maxl = 1
+txt = "Mesurer"
+txt_maxl = 7
 
 [[component]]
 name = "tM1"
@@ -157,9 +266,10 @@ x = 80
 y = 84
 w = 150
 h = 44
-sta = 2
+style = 1
+borderc = "#21beef"
 font = "SegoeUI_28_B"
-pic = "picture-0080"
+bco = "#081829"
 pco = "#ffffff"
 txt = ""
 txt_maxl = 12
@@ -174,9 +284,10 @@ h = 44
 sta = 2
 style = 0
 font = "Segoe24_MenuItems"
-pic = "picture-0078"
-pic2 = "picture-0079"
+pic = "picture-0066"
+pic2 = "picture-0066"
 pco = "#ffffff"
+pco2 = "#39c7f7"
 txt = ""
 txt_maxl = 1
 
@@ -190,9 +301,10 @@ h = 44
 sta = 2
 style = 0
 font = "Segoe24_MenuItems"
-pic = "picture-0071"
-pic2 = "picture-0071"
+pic = "picture-0068"
+pic2 = "picture-0068"
 pco = "#ffffff"
+pco2 = "#39c7f7"
 txt = ""
 txt_maxl = 1
 
@@ -207,9 +319,10 @@ h = 44
 sta = 2
 style = 0
 font = "SegoeUI_28_B"
-pic = "picture-0075"
-pic2 = "picture-0077"
+pic = "picture-0067"
+pic2 = "picture-0067"
 pco = "#ffffff"
+pco2 = "#39c7f7"
 txt = ""
 txt_maxl = 12
 
@@ -220,9 +333,8 @@ x = 4
 y = 139
 w = 75
 h = 30
-sta = 0
 font = "Segoe24_MenuItems"
-picc = "picture-0067"
+bco = "#001021"
 pco = "#ffffff"
 xcen = 0
 txt = ""
@@ -235,14 +347,14 @@ x = 80
 y = 132
 w = 205
 h = 44
-sta = 2
-style = 0
+style = 1
+borderc = "#21beef"
 font = "Segoe24_MenuItems"
-pic = "picture-0072"
-pic2 = "picture-0073"
+bco = "#084984"
+bco2 = "#298ed6"
 pco = "#ffffff"
-txt = ""
-txt_maxl = 1
+txt = "Mesurer"
+txt_maxl = 7
 
 [[component]]
 name = "tM2"
@@ -252,9 +364,10 @@ x = 80
 y = 132
 w = 150
 h = 44
-sta = 2
+style = 1
+borderc = "#21beef"
 font = "SegoeUI_28_B"
-pic = "picture-0080"
+bco = "#081829"
 pco = "#ffffff"
 txt = ""
 txt_maxl = 12
@@ -269,9 +382,10 @@ h = 44
 sta = 2
 style = 0
 font = "Segoe24_MenuItems"
-pic = "picture-0078"
-pic2 = "picture-0079"
+pic = "picture-0066"
+pic2 = "picture-0066"
 pco = "#ffffff"
+pco2 = "#39c7f7"
 txt = ""
 txt_maxl = 1
 
@@ -285,9 +399,10 @@ h = 44
 sta = 2
 style = 0
 font = "Segoe24_MenuItems"
-pic = "picture-0071"
-pic2 = "picture-0071"
+pic = "picture-0068"
+pic2 = "picture-0068"
 pco = "#ffffff"
+pco2 = "#39c7f7"
 txt = ""
 txt_maxl = 1
 
@@ -302,28 +417,63 @@ h = 44
 sta = 2
 style = 0
 font = "SegoeUI_28_B"
-pic = "picture-0075"
-pic2 = "picture-0077"
+pic = "picture-0067"
+pic2 = "picture-0067"
 pco = "#ffffff"
+pco2 = "#39c7f7"
 txt = ""
 txt_maxl = 12
 
 [[component]]
 name = "pRes"
-type = "picture"
+type = "text"
 x = 5
 y = 181
 w = 470
 h = 78
-pic = "picture-0074"
+style = 1
+borderc = "#4adb6b"
+bco = "#081829"
+pco = "#ffffff"
+xcen = 0
+txt = ""
+txt_maxl = 1
+
+[[component]]
+name = "pWarn"
+type = "text"
+x = 5
+y = 181
+w = 470
+h = 78
+style = 1
+borderc = "#ff9e29"
+bco = "#081829"
+pco = "#ffffff"
+xcen = 0
+txt = ""
+txt_maxl = 1
+
+[[component]]
+name = "tNewL"
+type = "text"
+x = 14
+y = 187
+w = 92
+h = 30
+font = "Segoe24_MenuItems"
+bco = "#081829"
+pco = "#9cbed6"
+xcen = 0
+txt = "Nouveaux"
 
 [[component]]
 name = "tNew"
 type = "text"
 vscope = 1
-x = 100
-y = 186
-w = 366
+x = 108
+y = 187
+w = 360
 h = 30
 font = "Segoe24_MenuItems"
 bco = "#081829"
@@ -335,10 +485,10 @@ txt_maxl = 31
 [[component]]
 name = "tRes"
 type = "text"
-x = 16
+x = 14
 y = 220
-w = 450
-h = 32
+w = 454
+h = 34
 font = "Segoe24_MenuItems"
 bco = "#081829"
 pco = "#ffffff"
@@ -349,13 +499,12 @@ txt_maxl = 60
 [[component]]
 name = "tMsg"
 type = "text"
-x = 8
+x = 5
 y = 181
-w = 466
+w = 470
 h = 78
-sta = 0
 font = "Segoe24_MenuItems"
-picc = "picture-0067"
+bco = "#001021"
 pco = "#ffffff"
 xcen = 0
 txt = ""
@@ -364,35 +513,59 @@ isbr = 1
 
 [[component]]
 name = "hReset"
-type = "hotspot"
+type = "button"
 x = 126
 y = 269
-w = 164
+w = 170
 h = 50
+style = 1
+borderc = "#21beef"
+font = "Segoe24_MenuItems"
+bco = "#084984"
+bco2 = "#298ed6"
+pco = "#ffffff"
+txt = "Recommencer"
+txt_maxl = 11
+
+[[component]]
+name = "tApply"
+type = "text"
+x = 304
+y = 269
+w = 170
+h = 50
+style = 1
+borderc = "#4a5d63"
+font = "Segoe24_MenuItems"
+bco = "#101818"
+pco = "#8c969c"
+txt = "Appliquer"
 
 [[component]]
 name = "bApply"
 type = "button"
-x = 300
+x = 304
 y = 269
-w = 176
+w = 170
 h = 50
-sta = 2
-style = 0
+style = 1
+borderc = "#4adb6b"
 font = "Segoe24_MenuItems"
-pic = "picture-0065"
-pic2 = "picture-0066"
+bco = "#086918"
+bco2 = "#298ed6"
 pco = "#ffffff"
-txt = ""
-txt_maxl = 1
+txt = "Appliquer"
+txt_maxl = 9
 
 [[component]]
 name = "tPad"
 type = "text"
-x = 10
-y = 53
-w = 136
-h = 48
+x = 5
+y = 48
+w = 146
+h = 58
+style = 1
+borderc = "#21beef"
 font = "SegoeUI_28_B"
 bco = "#081829"
 pco = "#ffffff"
@@ -406,9 +579,8 @@ x = 5
 y = 120
 w = 146
 h = 70
-sta = 0
 font = "Segoe24_MenuItems"
-picc = "picture-0070"
+bco = "#001021"
 pco = "#ff9e29"
 txt = ""
 txt_maxl = 40
@@ -416,131 +588,260 @@ isbr = 1
 
 [[component]]
 name = "k7"
-type = "hotspot"
+type = "button"
 x = 160
 y = 42
 w = 74
 h = 64
+style = 1
+borderc = "#21beef"
+font = "SegoeUI_28_B"
+bco = "#082031"
+bco2 = "#298ed6"
+pco = "#ffffff"
+txt = "7"
+txt_maxl = 1
 
 [[component]]
 name = "k8"
-type = "hotspot"
+type = "button"
 x = 239
 y = 42
 w = 74
 h = 64
+style = 1
+borderc = "#21beef"
+font = "SegoeUI_28_B"
+bco = "#082031"
+bco2 = "#298ed6"
+pco = "#ffffff"
+txt = "8"
+txt_maxl = 1
 
 [[component]]
 name = "k9"
-type = "hotspot"
+type = "button"
 x = 318
 y = 42
 w = 74
 h = 64
+style = 1
+borderc = "#21beef"
+font = "SegoeUI_28_B"
+bco = "#082031"
+bco2 = "#298ed6"
+pco = "#ffffff"
+txt = "9"
+txt_maxl = 1
 
 [[component]]
 name = "kDel"
-type = "hotspot"
+type = "button"
 x = 397
 y = 42
 w = 74
 h = 64
+sta = 2
+style = 0
+font = "Segoe24_MenuItems"
+pic = "picture-0065"
+pic2 = "picture-0065"
+pco = "#ffffff"
+pco2 = "#39c7f7"
+txt = ""
+txt_maxl = 1
 
 [[component]]
 name = "k4"
-type = "hotspot"
+type = "button"
 x = 160
 y = 111
 w = 74
 h = 64
+style = 1
+borderc = "#21beef"
+font = "SegoeUI_28_B"
+bco = "#082031"
+bco2 = "#298ed6"
+pco = "#ffffff"
+txt = "4"
+txt_maxl = 1
 
 [[component]]
 name = "k5"
-type = "hotspot"
+type = "button"
 x = 239
 y = 111
 w = 74
 h = 64
+style = 1
+borderc = "#21beef"
+font = "SegoeUI_28_B"
+bco = "#082031"
+bco2 = "#298ed6"
+pco = "#ffffff"
+txt = "5"
+txt_maxl = 1
 
 [[component]]
 name = "k6"
-type = "hotspot"
+type = "button"
 x = 318
 y = 111
 w = 74
 h = 64
+style = 1
+borderc = "#21beef"
+font = "SegoeUI_28_B"
+bco = "#082031"
+bco2 = "#298ed6"
+pco = "#ffffff"
+txt = "6"
+txt_maxl = 1
 
 [[component]]
 name = "kClr"
-type = "hotspot"
+type = "button"
 x = 397
 y = 111
 w = 74
 h = 64
+style = 1
+borderc = "#21beef"
+font = "SegoeUI_28_B"
+bco = "#084984"
+bco2 = "#298ed6"
+pco = "#ffffff"
+txt = "C"
+txt_maxl = 1
 
 [[component]]
 name = "k1"
-type = "hotspot"
+type = "button"
 x = 160
 y = 180
 w = 74
 h = 64
+style = 1
+borderc = "#21beef"
+font = "SegoeUI_28_B"
+bco = "#082031"
+bco2 = "#298ed6"
+pco = "#ffffff"
+txt = "1"
+txt_maxl = 1
 
 [[component]]
 name = "k2"
-type = "hotspot"
+type = "button"
 x = 239
 y = 180
 w = 74
 h = 64
+style = 1
+borderc = "#21beef"
+font = "SegoeUI_28_B"
+bco = "#082031"
+bco2 = "#298ed6"
+pco = "#ffffff"
+txt = "2"
+txt_maxl = 1
 
 [[component]]
 name = "k3"
-type = "hotspot"
+type = "button"
 x = 318
 y = 180
 w = 74
 h = 64
+style = 1
+borderc = "#21beef"
+font = "SegoeUI_28_B"
+bco = "#082031"
+bco2 = "#298ed6"
+pco = "#ffffff"
+txt = "3"
+txt_maxl = 1
 
 [[component]]
 name = "kNeg"
-type = "hotspot"
+type = "button"
 x = 397
 y = 180
 w = 74
 h = 64
+style = 1
+borderc = "#21beef"
+font = "SegoeUI_28_B"
+bco = "#084984"
+bco2 = "#298ed6"
+pco = "#ffffff"
+txt = "+/-"
+txt_maxl = 3
 
 [[component]]
 name = "k0"
-type = "hotspot"
+type = "button"
 x = 160
 y = 249
 w = 74
 h = 64
+style = 1
+borderc = "#21beef"
+font = "SegoeUI_28_B"
+bco = "#082031"
+bco2 = "#298ed6"
+pco = "#ffffff"
+txt = "0"
+txt_maxl = 1
 
 [[component]]
 name = "kDot"
-type = "hotspot"
+type = "button"
 x = 239
 y = 249
 w = 74
 h = 64
+style = 1
+borderc = "#21beef"
+font = "SegoeUI_28_B"
+bco = "#082031"
+bco2 = "#298ed6"
+pco = "#ffffff"
+txt = ","
+txt_maxl = 1
 
 [[component]]
 name = "kEsc"
-type = "hotspot"
+type = "button"
 x = 318
 y = 249
 w = 74
 h = 64
+style = 1
+borderc = "#21beef"
+font = "Segoe24_MenuItems"
+bco = "#084984"
+bco2 = "#298ed6"
+pco = "#ffffff"
+txt = "Retour"
+txt_maxl = 6
 
 [[component]]
 name = "kOk"
-type = "hotspot"
+type = "button"
 x = 397
 y = 249
 w = 74
 h = 64
+style = 1
+borderc = "#4adb6b"
+font = "SegoeUI_28_B"
+bco = "#086918"
+bco2 = "#298ed6"
+pco = "#ffffff"
+txt = "OK"
+txt_maxl = 2
 
 [[component]]
 name = "vaState"
@@ -622,6 +923,16 @@ txt_maxl = 1
 name = "bView"
 type = "button"
 x = 4
+y = 0
+w = 2
+h = 2
+txt = ""
+txt_maxl = 1
+
+[[component]]
+name = "bKey"
+type = "button"
+x = 6
 y = 0
 w = 2
 h = 2

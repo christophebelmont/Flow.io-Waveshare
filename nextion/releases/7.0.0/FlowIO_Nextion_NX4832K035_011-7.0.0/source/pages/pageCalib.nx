@@ -1,8 +1,5 @@
 on pageCalib.load:
   // Page logique 20 (0x14), commune au 5/7 pouces ; page native 8.
-  vis bRender,0
-  vis bSend,0
-  vis bView,0
   printh 23 02 50 14
   vaView.val=0
   click bView,1
@@ -108,109 +105,46 @@ on bApply.up:
   }
 
 on k7.up:
-  if(tPad.txt=="0")
-  {
-    tPad.txt=""
-  }
-  strlen tPad.txt,sys0
-  if(sys0<7)
-  {
-    tPad.txt+="7"
-  }
+  vaS.txt="7"
+  click bKey,1
 
 on k8.up:
-  if(tPad.txt=="0")
-  {
-    tPad.txt=""
-  }
-  strlen tPad.txt,sys0
-  if(sys0<7)
-  {
-    tPad.txt+="8"
-  }
+  vaS.txt="8"
+  click bKey,1
 
 on k9.up:
-  if(tPad.txt=="0")
-  {
-    tPad.txt=""
-  }
-  strlen tPad.txt,sys0
-  if(sys0<7)
-  {
-    tPad.txt+="9"
-  }
+  vaS.txt="9"
+  click bKey,1
 
 on kDel.up:
   tPad.txt-=1
 
 on k4.up:
-  if(tPad.txt=="0")
-  {
-    tPad.txt=""
-  }
-  strlen tPad.txt,sys0
-  if(sys0<7)
-  {
-    tPad.txt+="4"
-  }
+  vaS.txt="4"
+  click bKey,1
 
 on k5.up:
-  if(tPad.txt=="0")
-  {
-    tPad.txt=""
-  }
-  strlen tPad.txt,sys0
-  if(sys0<7)
-  {
-    tPad.txt+="5"
-  }
+  vaS.txt="5"
+  click bKey,1
 
 on k6.up:
-  if(tPad.txt=="0")
-  {
-    tPad.txt=""
-  }
-  strlen tPad.txt,sys0
-  if(sys0<7)
-  {
-    tPad.txt+="6"
-  }
+  vaS.txt="6"
+  click bKey,1
 
 on kClr.up:
   tPad.txt=""
 
 on k1.up:
-  if(tPad.txt=="0")
-  {
-    tPad.txt=""
-  }
-  strlen tPad.txt,sys0
-  if(sys0<7)
-  {
-    tPad.txt+="1"
-  }
+  vaS.txt="1"
+  click bKey,1
 
 on k2.up:
-  if(tPad.txt=="0")
-  {
-    tPad.txt=""
-  }
-  strlen tPad.txt,sys0
-  if(sys0<7)
-  {
-    tPad.txt+="2"
-  }
+  vaS.txt="2"
+  click bKey,1
 
 on k3.up:
-  if(tPad.txt=="0")
-  {
-    tPad.txt=""
-  }
-  strlen tPad.txt,sys0
-  if(sys0<7)
-  {
-    tPad.txt+="3"
-  }
+  vaS.txt="3"
+  click bKey,1
 
 on kNeg.up:
   strlen tPad.txt,sys0
@@ -226,15 +160,8 @@ on kNeg.up:
   }
 
 on k0.up:
-  if(tPad.txt=="0")
-  {
-    tPad.txt=""
-  }
-  strlen tPad.txt,sys0
-  if(sys0<7)
-  {
-    tPad.txt+="0"
-  }
+  vaS.txt="0"
+  click bKey,1
 
 on kDot.up:
   // Une seule virgule, jamais en premier.
@@ -342,10 +269,10 @@ on bRender.down:
     sys0=sys0%2
     if(sys0==1)
     {
-      bR2.pic=@pic(picture-0076)
+      bR2.pic=@pic(picture-0069)
     }else
     {
-      bR2.pic=@pic(picture-0075)
+      bR2.pic=@pic(picture-0067)
     }
     vis bL2,1
     vis bR2,1
@@ -371,30 +298,34 @@ on bRender.down:
   sys0=sys0%2
   if(sys0==1)
   {
-    bR1.pic=@pic(picture-0076)
+    bR1.pic=@pic(picture-0069)
   }else
   {
-    bR1.pic=@pic(picture-0075)
+    bR1.pic=@pic(picture-0067)
   }
   vis bL1,1
   vis bR1,1
   if(vaFlags.val>=16)
   {
-    bApply.pic=@pic(picture-0066)
+    vis tApply,0
+    vis bApply,1
   }else
   {
-    bApply.pic=@pic(picture-0065)
+    vis bApply,0
+    vis tApply,1
   }
   if(vaCode.val>=10&&vaCode.val<20)
   {
     vis tMsg,0
     if(vaCode.val==10)
     {
-      pRes.pic=@pic(picture-0074)
+      vis pWarn,0
+      vis pRes,1
       tRes.pco=20042
     }else
     {
-      pRes.pic=@pic(picture-0081)
+      vis pRes,0
+      vis pWarn,1
       tRes.pco=64741
     }
     if(vaCode.val==10)
@@ -413,12 +344,14 @@ on bRender.down:
     {
       tRes.txt="Pente inversée : vérifiez les points."
     }
-    vis pRes,1
+    vis tNewL,1
     vis tNew,1
     vis tRes,1
   }else
   {
     vis pRes,0
+    vis pWarn,0
+    vis tNewL,0
     vis tNew,0
     vis tRes,0
     if(vaCode.val==0)
@@ -495,94 +428,49 @@ on bSend.down:
 
 on bView.down:
   // Vues : 0 choix de la sonde, 1 mesure, 2 clavier. Sans transparence sur
-  // cet ecran : tout masquer, changer le fond, puis afficher la vue.
+  // cet ecran : tout masquer, puis afficher la vue.
   tmPoll.en=0
-  vis hS0,0
-  vis hS1,0
-  vis hS2,0
-  vis hS3,0
-  vis hS4,0
-  vis tName,0
-  vis tLive,0
-  vis tCur,0
-  vis tP1,0
-  vis hReset,0
-  vis bApply,0
-  vis bM1,0
-  vis tM1,0
-  vis bU1,0
-  vis bL1,0
-  vis bR1,0
-  vis tP2,0
-  vis bM2,0
-  vis tM2,0
-  vis bU2,0
-  vis bL2,0
-  vis bR2,0
-  vis pRes,0
-  vis tNew,0
-  vis tRes,0
-  vis tMsg,0
-  vis tPad,0
-  vis tPadErr,0
-  vis k7,0
-  vis k8,0
-  vis k9,0
-  vis kDel,0
-  vis k4,0
-  vis k5,0
-  vis k6,0
-  vis kClr,0
-  vis k1,0
-  vis k2,0
-  vis k3,0
-  vis kNeg,0
-  vis k0,0
-  vis kDot,0
-  vis kEsc,0
-  vis kOk,0
-  vis hHome,0
-  vis hBack,0
+  vis 255,0
+  vis tHeadL,1
+  vis tHead,1
   if(vaView.val==0)
   {
-    pBg.pic=@pic(picture-0064)
-    vis hS0,1
-    vis hS1,1
-    vis hS2,1
-    vis hS3,1
-    vis hS4,1
+    tHead.txt="Étalonnage des sondes"
     vis hHome,1
     vis hBack,1
+    for(sys1=hS0.id;sys1<=tWarn.id;sys1++)
+    {
+      vis sys1,1
+    }
   }
   if(vaView.val==1)
   {
-    pBg.pic=@pic(picture-0067)
     if(vaSel.val==0)
     {
-      tName.txt="pH - 2 points"
+      tHead.txt="Étalonnage pH - 2 points"
     }
     if(vaSel.val==1)
     {
-      tName.txt="ORP - 2 points"
+      tHead.txt="Étalonnage ORP - 2 points"
     }
     if(vaSel.val==2)
     {
-      tName.txt="Pression - 2 points"
+      tHead.txt="Étalonnage Pression - 2 points"
     }
     if(vaSel.val==3)
     {
-      tName.txt="Temp. eau - 1 point"
+      tHead.txt="Étalonnage Temp. eau - 1 point"
     }
     if(vaSel.val==4)
     {
-      tName.txt="Temp. air - 1 point"
+      tHead.txt="Étalonnage Temp. air - 1 point"
     }
-    vis tName,1
+    vis tLiveBg,1
+    vis tLiveL,1
     vis tLive,1
     vis tCur,1
     vis tP1,1
     vis hReset,1
-    vis bApply,1
     vis hHome,1
     vis hBack,1
     vis bL1,1
@@ -592,24 +480,23 @@ on bView.down:
   }
   if(vaView.val==2)
   {
-    pBg.pic=@pic(picture-0070)
+    tHead.txt="Référence du point "
+    covx vaPoint.val,vaS.txt,0,0
+    tHead.txt+=vaS.txt
     tPadErr.txt="Valeur de\rréférence"
-    vis tPad,1
-    vis tPadErr,1
-    vis k7,1
-    vis k8,1
-    vis k9,1
-    vis kDel,1
-    vis k4,1
-    vis k5,1
-    vis k6,1
-    vis kClr,1
-    vis k1,1
-    vis k2,1
-    vis k3,1
-    vis kNeg,1
-    vis k0,1
-    vis kDot,1
-    vis kEsc,1
-    vis kOk,1
+    for(sys1=tPad.id;sys1<=kOk.id;sys1++)
+    {
+      vis sys1,1
+    }
+  }
+
+on bKey.down:
+  if(tPad.txt=="0")
+  {
+    tPad.txt=""
+  }
+  strlen tPad.txt,sys0
+  if(sys0<7)
+  {
+    tPad.txt+=vaS.txt
   }
