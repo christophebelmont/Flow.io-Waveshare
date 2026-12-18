@@ -168,7 +168,7 @@ class FlowioSynopticCard extends LitElement {
     </g>`;
   }
 
-  /** Tuyau métallique et translucide : parois en couches, reflet en haut à gauche, eau qui coule dans l'âme quand `running`. */
+  /** Tuyau métallique et translucide : parois en couches, eau qui coule dans l'âme quand `running`. */
   private tube(d: string, running: boolean, flow = true): TemplateResult {
     return svg`<g class=tube>
       <path class=tube-shell d=${d}></path>
@@ -176,7 +176,6 @@ class FlowioSynopticCard extends LitElement {
       <path class=tube-glass d=${d}></path>
       <path class=tube-core d=${d}></path>
       ${flow ? svg`<path class=pipe-flow data-running=${running ? 'true' : 'false'} d=${d}></path>` : nothing}
-      <path class=tube-shine transform="translate(-3.2 -3.2)" d=${d}></path>
     </g>`;
   }
 
@@ -310,7 +309,6 @@ class FlowioSynopticCard extends LitElement {
     .tube-wall{stroke:#6f86a1;stroke-width:21}
     .tube-glass{stroke:#b8cde2;stroke-width:15;opacity:.9}
     .tube-core{stroke:#0e2540;stroke-width:9;opacity:.85}
-    .tube-shine{stroke:#fff;stroke-width:2.8;opacity:.7}
     .pipe-flow{fill:none;stroke:#7fe0ff;stroke-width:4;stroke-linecap:round;stroke-dasharray:14 18;opacity:0}
     .pipe-flow[data-running=true]{opacity:.9;animation:flow 1s linear infinite}
     @keyframes flow{to{stroke-dashoffset:-32}}
