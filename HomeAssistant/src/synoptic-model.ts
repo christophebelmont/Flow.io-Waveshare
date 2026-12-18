@@ -27,9 +27,17 @@ export interface SynopticConfig {
   controller?: string;
   /** Accessoires affichés. */
   show: Record<Accessory, boolean>;
+  /** Entrée numérique du compteur d'eau (0 à 15, 1 par défaut). */
+  meter_input: number;
 }
 
 export const showKey = (accessory: Accessory) => 'show_' + accessory;
+
+function meterInput(value: unknown): number {
+  if (value === undefined || value === '') return 1;
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > 15) throw new Error('meter_input doit être un entier de 0 à 15');
+  return value;
+}
 
 function normalizeSynopticBase(input: unknown): SynopticConfig {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Configuration objet attendue');
@@ -40,7 +48,7 @@ function normalizeSynopticBase(input: unknown): SynopticConfig {
     if (value !== undefined && typeof value !== 'boolean') throw new Error(showKey(accessory.key) + ' doit être vrai ou faux');
     show[accessory.key] = value === undefined ? accessory.on : value;
   }
-  return { type: 'custom:flowio-synoptic-card', instance: '', controller: normalizeController(raw.controller), show };
+  return { type: 'custom:flowio-synoptic-card', instance: '', controller: normalizeController(raw.controller), show, meter_input: meterInput(raw.meter_input) };
 }
 export const normalizeSynopticConfig = withDesign(normalizeSynopticBase);
 
@@ -70,8 +78,9 @@ export function visibleButtons(config: SynopticConfig): Array<'lights' | 'alerts
 
 /** Forme enregistrée en YAML : cases `show_*` à plat (seules les valeurs différentes du défaut sont écrites). */
 export function serializeSynopticConfig(config: SynopticConfig): Record<string, unknown> {
-  const { show, ...rest } = config;
+  const { show, meter_input, ...rest } = config;
   const flat: Record<string, unknown> = { ...rest };
+  if (meter_input !== 1) flat.meter_input = meter_input;
   for (const accessory of ACCESSORIES) if (show[accessory.key] !== accessory.on) flat[showKey(accessory.key)] = show[accessory.key];
   return flat;
 }
