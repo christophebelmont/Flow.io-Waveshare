@@ -16,7 +16,8 @@ import { deviceMetricId } from './serial-device-model';
 const START = 135, SPAN = 270;
 const PIPE_Y = 268;
 /** Niveau des machines (pompe, PAC) : celui des cuves, sous le bord du bassin. */
-const MACH_Y = 345, PUMP_X = 432, PAC_X = 590;
+const GAP = 34, HEIGHT = 450;
+const MACH_Y = 345, PUMP_X = 436, PAC_X = 598;
 
 /**
  * Synoptique de la piscine : le bassin et ses cadrans, la canalisation avec les doseurs, la pompe, la PAC et le compteur,
@@ -196,7 +197,7 @@ class FlowioSynopticCard extends LitElement {
   /** Machine animée (hélice qui tourne), posée sur la canalisation en pourcentages du dessin ; `power` rend cliquable le bouton dessiné sur la machine. */
   private machine(kind: 'pump' | 'heatpump', x: number, width: number, running: boolean, label: string, power?: string, screen?: string, screenTarget?: string) {
     const on = power ? this.on(power) : undefined;
-    return html`<div class=machine-slot style=${`left:${(x / 800 * 100).toFixed(2)}%;top:${(MACH_Y / 412 * 100).toFixed(2)}%;width:${(width / 800 * 100).toFixed(2)}%`}>
+    return html`<div class=machine-slot style=${`left:${(x / 800 * 100).toFixed(2)}%;top:${((MACH_Y + GAP) / HEIGHT * 100).toFixed(2)}%;width:${(width / 800 * 100).toFixed(2)}%`}>
       <flowio-machine class=machine kind=${kind} label=${label} .running=${running}></flowio-machine>
       ${screen ? html`<button type=button class=machine-screen aria-label=${`Consigne : ${screen}`} @click=${() => this.more(screenTarget!)}>${screen}</button>` : nothing}
       ${power ? html`<button type=button class=hotspot data-state=${on === undefined ? 'unknown' : on ? 'on' : 'off'} aria-label=${`${label} : ${on === undefined ? 'indisponible' : on ? 'marche, arrêter' : 'arrêt, démarrer'}`} @click=${() => this.toggle(power)}></button>` : nothing}
@@ -219,7 +220,7 @@ class FlowioSynopticCard extends LitElement {
     const waterText = water === undefined ? '—' : waterState!.state + gaugeUnit('water_temperature', waterState!.attributes.unit_of_measurement);
     return html`<ha-card class=${designClass(config)}><div class=body>
       <div class=scene>
-        <svg viewBox="0 0 800 412" role=group aria-label="Synoptique de la piscine">
+        <svg viewBox="0 0 800 450" role=group aria-label="Synoptique de la piscine">
           <defs>
             <linearGradient id=water x1=0 y1=0 x2=1 y2=1><stop offset=0 stop-color="#2cc2f5"/><stop offset=1 stop-color="#0c76c0"/></linearGradient>
           </defs>
@@ -233,17 +234,19 @@ class FlowioSynopticCard extends LitElement {
           </g>
           ${show.ph ? this.gauge(185, 108, 150, 'ph', 'pH') : nothing}
           ${show.orp ? this.gauge(615, 108, 150, 'orp', 'ORP') : nothing}
+          <g class=lower transform=${`translate(0 ${GAP})`}>
           <g class=pipes>
-            <path class=pipe d=${`M118 ${PIPE_Y} H 350 V ${MACH_Y} H 665 V ${PIPE_Y} H ${show.meter ? 672 : 760}`}></path>
-            <path class=pipe-flow data-running=${filtrationOn ? 'true' : 'false'} d=${`M118 ${PIPE_Y} H 350 V ${MACH_Y} H 665 V ${PIPE_Y} H ${show.meter ? 672 : 760}`}></path>
+            <path class=pipe d=${`M118 ${PIPE_Y} H 322 V ${MACH_Y} H 673 V ${PIPE_Y} H ${show.meter ? 692 : 760}`}></path>
+            <path class=pipe-flow data-running=${filtrationOn ? 'true' : 'false'} d=${`M118 ${PIPE_Y} H 322 V ${MACH_Y} H 673 V ${PIPE_Y} H ${show.meter ? 692 : 760}`}></path>
           </g>
           ${show.pressure ? this.gauge(70, PIPE_Y - 6, 120, 'pressure', 'Pression') : nothing}
-          ${show.ph_dosing ? this.doser(205, 'ph_pump', 'ph_tank_percent', 'pH', '#3b9cff') : nothing}
-          ${show.orp_dosing ? this.doser(300, 'disinfection_pump', 'disinfection_tank_percent', 'ORP', '#f5a623') : nothing}
-          ${show.meter ? this.meter(722) : nothing}
-          ${show.filling ? this.valve(722) : nothing}
+          ${show.ph_dosing ? this.doser(172, 'ph_pump', 'ph_tank_percent', 'pH', '#3b9cff') : nothing}
+          ${show.orp_dosing ? this.doser(252, 'disinfection_pump', 'disinfection_tank_percent', 'ORP', '#f5a623') : nothing}
+          ${show.meter ? this.meter(742) : nothing}
+          ${show.filling ? this.valve(742) : nothing}
           ${show.filtration ? svg`<g transform="translate(0 80)">${this.pumpScreen(PUMP_X, this.entity('filtration'), rpm === undefined ? '— tr/min' : `${Math.round(rpm)} tr/min`, flowText)}</g>` : nothing}
           ${show.heater ? svg`<g transform="translate(0 80)">${this.modePlate(PAC_X, mode === 'MODE' ? '—' : mode, entityFor(instance, 'select', 'pl_operating_mode'))}</g>` : nothing}
+          </g>
           ${show.air ? this.airChip() : nothing}
         </svg>
         ${show.filtration ? this.machine('pump', PUMP_X, 150, filtrationOn, 'Pompe de filtration') : nothing}
@@ -257,7 +260,7 @@ class FlowioSynopticCard extends LitElement {
     :host{display:block;container-type:inline-size;color:var(--primary-text-color);font-family:var(--ha-font-family-body,inherit)}
     ha-card{overflow:hidden}
     .body{padding:10px 12px 12px;display:flex;flex-direction:column;gap:10px}
-    .scene{position:relative;width:100%;aspect-ratio:800/412}
+    .scene{position:relative;width:100%;aspect-ratio:800/450}
     svg{display:block;width:100%;height:100%;overflow:visible}
     text{fill:currentColor;font-family:inherit}
     [role=button]{cursor:pointer;outline:none}
