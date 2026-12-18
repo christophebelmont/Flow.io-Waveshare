@@ -64,6 +64,18 @@ export function powerEntity(c: SerialDeviceCardConfig): string {
 export function setpointEntity(c: SerialDeviceCardConfig): string {
   return c.setpoint_entity || entityFor(c.instance, 'number', 'pd' + c.device_slot + '_setpoint');
 }
+/** Sélecteur de mode de fonctionnement publié par Flow.io (options = libellés configurés dans le firmware). */
+export function modeEntity(c: SerialDeviceCardConfig): string {
+  return entityFor(c.instance, 'select', 'pd' + c.device_slot + '_mode');
+}
+export function modeOptions(state: EntityState | undefined): string[] {
+  const options = state?.attributes.options;
+  return Array.isArray(options) ? options.filter((o): o is string => typeof o === 'string') : [];
+}
+/** Le premier mode est l'arrêt (Standby) : sa sélection arrête la PAC. */
+export function isStandbyMode(options: string[], selected: string): boolean {
+  return options.length > 0 && options[0] === selected;
+}
 export function dataSensorId(prefix: string, id: number): string {
   return entityFor(prefix, 'sensor', 'data_' + id);
 }

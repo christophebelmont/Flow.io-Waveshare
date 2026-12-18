@@ -8,7 +8,7 @@ import type { Hass } from './model';
 import {
   compressorFrequencyId, compressorStatus, deviceMetricId, faultStatus,
   heaterStatus, nextTarget, operationMode, operationModeIndex, operationModeIcon, dialFraction, waterFlowId, waterFlowStatus, defrostId, defrostStatus, normalizeSerialDeviceConfig, numericMetric,
-  numericValue, powerEntity, powerState, reading, setpointEntity, targetAllowed, targetRange, withStep,
+  numericValue, powerEntity, powerState, reading, setpointEntity, targetAllowed, targetRange, withStep, modeEntity, modeOptions, isStandbyMode,
   waterTemperatureId, type SerialCardKind, type SerialDeviceCardConfig,
   type TargetRange
 } from './serial-device-model';
@@ -101,6 +101,26 @@ abstract class FlowioSerialDeviceCard extends LitElement {
     }
   }
 
+  private async changeMode(event: Event) {
+    const config = this.config, hass = this.hass, select = event.target as HTMLSelectElement;
+    if (!config || !hass || this.busy) return;
+    const entity = modeEntity(config), options = modeOptions(hass.states[entity]), chosen = select.value;
+    select.value = hass.states[entity]?.state ?? '';
+    if (!options.includes(chosen) || chosen === hass.states[entity]?.state) return;
+    const question = isStandbyMode(options, chosen) ?
+      'Arrêter ' + config.title + ' (' + chosen + ') ?' : 'Passer ' + config.title + ' en « ' + chosen + ' » ?';
+    if (!window.confirm(question + ' Flow.io conserve ses interverrouillages et sécurités.')) return;
+    this.busy = true; this.error = ''; this.notice = '';
+    try {
+      await hass.callService('select', 'select_option', { entity_id: entity, option: chosen });
+      this.notice = 'Mode envoyé ; attendre le retour d’état de Flow.io.';
+    } catch {
+      this.error = 'Changement de mode refusé ou impossible. Vérifier Flow.io.';
+    } finally {
+      this.busy = false;
+    }
+  }
+
   private adjust(direction: -1 | 1, bounds: TargetRange | undefined, value: number | undefined) {
     if (!bounds || value === undefined) return;
     const next = nextTarget(value, direction, bounds);
@@ -167,11 +187,16 @@ abstract class FlowioSerialDeviceCard extends LitElement {
     const hz = numericValue(hass.states[compressorFrequencyId(prefix, slot)]);
     const fan = numericMetric(hass.states, prefix, slot, 29);
     const modeIndex = operationModeIndex(hass.states, prefix, slot);
+    const modes = modeOptions(hass.states[modeEntity(config)]);
     const START = 135, SPAN = 270, R = 48;
     const targetFraction = dialFraction(target, bounds), waterFraction = dialFraction(water, bounds);
     const marker = waterFraction === undefined ? undefined : (START + SPAN * waterFraction) * Math.PI / 180;
     return html`
-      <div class="status-line"><span class="status" data-active=${status === 'En chauffe'}>${status}</span></div>
+      <div class="status-line"><span class="status" data-active=${status === 'En chauffe'}>${status}</span>
+        ${modes.length ? html`<select class="mode-select" aria-label="Mode de fonctionnement" ?disabled=${this.busy}
+          .value=${hass.states[modeEntity(config)].state} @change=${this.changeMode}>
+          ${modes.map(mode => html`<option value=${mode} ?selected=${mode === hass.states[modeEntity(config)].state}>${mode}</option>`)}
+        </select>` : nothing}</div>
       <div class="indicators">
         ${this.indicator(operationMode(hass.states, prefix, slot), operationModeIcon(modeIndex), modeIndex === undefined ? undefined : modeIndex > 0, metric(27))}
         ${this.indicator('Circulation d’eau', 'mdi:waves-arrow-right', flag(waterFlowId(prefix, slot)), waterFlowId(prefix, slot))}
@@ -298,7 +323,8 @@ abstract class FlowioSerialDeviceCard extends LitElement {
     .heading h3{margin:0;font-size:calc(1.03rem * var(--flowio-font-scale,1.32));line-height:1.28;overflow-wrap:anywhere}
     .heading p{margin:4px 0 0;color:var(--secondary-text-color);font-size:calc(.72rem * var(--flowio-font-scale,1.32));line-height:1.3}
     .body{padding:12px 14px;display:flex;flex-direction:column;gap:10px}
-    .status-line{display:flex}
+    .status-line{display:flex;align-items:center;justify-content:space-between;gap:8px}
+    .mode-select{min-width:0;max-width:60%;padding:6px 8px;border:1px solid var(--divider-color);border-radius:10px;background:var(--ha-card-background,var(--card-background-color));color:inherit;font:inherit;font-size:calc(.78rem * var(--flowio-font-scale,1.32))}
     .status{border-radius:999px;padding:5px 12px;background:var(--secondary-background-color);color:var(--secondary-text-color);font-weight:650;font-size:calc(.72rem * var(--flowio-font-scale,1.32))}
     .status[data-active=true]{color:var(--success-color,#2e7d32);background:color-mix(in srgb,var(--success-color,#2e7d32) 13%,transparent)}
     .readings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--divider-color);border-radius:10px;overflow:hidden}
