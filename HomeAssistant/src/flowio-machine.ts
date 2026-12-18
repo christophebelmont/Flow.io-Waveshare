@@ -1,10 +1,10 @@
 import { LitElement, html, css } from 'lit';
 import { PUMP_BODY, PUMP_FAN, PAC_BODY, PAC_FAN } from './machine-art';
 
-/** Disposition de la turbine/du ventilateur dans l'image du corps (en pixels de l'image d'origine). */
+/** Disposition de la turbine/du ventilateur dans l'image du corps (pixels de l'image d'origine) ; `origin*` : moyeu de l'hélice, centre de rotation (mesuré sur l'image, en % de l'hélice). */
 const LAYOUT = {
-  pump: { body: PUMP_BODY, fan: PUMP_FAN, left: 51, top: 18 },
-  heatpump: { body: PAC_BODY, fan: PAC_FAN, left: 29, top: 20.5 }
+  pump: { body: PUMP_BODY, fan: PUMP_FAN, left: 51.02, top: 17.8, originX: 49.8, originY: 50.1 },
+  heatpump: { body: PAC_BODY, fan: PAC_FAN, left: 28.05, top: 20.4, originX: 51.4, originY: 48.6 }
 } as const;
 
 /**
@@ -23,7 +23,7 @@ export class FlowioMachine extends LitElement {
     return html`<div class=machine role=img aria-label=${`${this.label}${this.running ? ' : en marche' : ''}`} style=${`aspect-ratio:${body.width}/${body.height}`}>
       <img class=body src=${body.src} alt="" draggable=false>
       <img class=fan src=${fan.src} alt="" draggable=false
-        style=${`left:${percent(art.left, body.width)};top:${percent(art.top, body.height)};width:${percent(fan.width, body.width)}`}>
+        style=${`left:${percent(art.left, body.width)};top:${percent(art.top, body.height)};width:${percent(fan.width, body.width)};transform-origin:${art.originX}% ${art.originY}%`}>
     </div>`;
   }
 
