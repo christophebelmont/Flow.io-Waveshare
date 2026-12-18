@@ -365,9 +365,9 @@ class FlowioSynopticCard extends LitElement {
     .hotspot{position:absolute;left:71.5%;top:55%;width:24%;aspect-ratio:1;padding:0;border:2px solid transparent;border-radius:50%;background:transparent;cursor:pointer;pointer-events:auto}
     .hotspot[data-state=on]{border-color:#34d399;box-shadow:0 0 8px #34d399}
     .hotspot:focus-visible{outline:2px solid var(--primary-color)}
-    .actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
-    .action{display:flex;align-items:center;justify-content:center;gap:8px;padding:12px 10px;border:1px solid var(--divider-color);border-radius:16px;background:rgba(255,255,255,.06);color:inherit;font:inherit;font-weight:600;text-decoration:none;cursor:pointer}
-    .action ha-icon{--mdc-icon-size:24px;color:var(--primary-color)}
+        .actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(110px,100%),1fr));gap:clamp(8px,1.2cqw,20px)}
+        .action{display:flex;align-items:center;justify-content:center;gap:.5em;padding:.75em .6em;border:1px solid var(--divider-color);border-radius:1em;background:rgba(255,255,255,.06);color:inherit;font:inherit;font-size:clamp(14px,2.1cqw,44px);font-weight:600;text-decoration:none;cursor:pointer}
+    .action ha-icon{--mdc-icon-size:1.6em;color:var(--primary-color)}
     .action[data-on=true]{border-color:#facc15;background:rgba(250,204,21,.14)}
     .action[data-on=true] ha-icon{color:#facc15}
     .action[data-tone=ok] ha-icon{color:#34d399}.action[data-tone=alert]{border-color:#ef4444;background:rgba(239,68,68,.16)}.action[data-tone=alert] ha-icon{color:#ef4444}
