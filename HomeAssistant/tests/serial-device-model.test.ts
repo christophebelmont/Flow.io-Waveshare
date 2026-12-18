@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compressorFrequencyId, compressorStatus, dataSensorId, deviceMetricId, faultStatus, heaterStatus, nextTarget, normalizeSerialDeviceConfig, numericMetric, numericValue, powerEntity, powerState, reading, setpointEntity, targetAllowed, targetRange, waterTemperatureId, type EntityStates } from '../src/serial-device-model';
+import { defrostStatus, defrostId, operationMode, waterFlowStatus, waterFlowId, compressorFrequencyId, compressorStatus, dataSensorId, deviceMetricId, faultStatus, heaterStatus, nextTarget, normalizeSerialDeviceConfig, numericMetric, numericValue, powerEntity, powerState, reading, setpointEntity, targetAllowed, targetRange, waterTemperatureId, type EntityStates } from '../src/serial-device-model';
 
 describe('Flow.io Polytropic / AquaGem cards', () => {
   it('configures separate default slots, switches and writable number entities', () => {
@@ -65,10 +65,71 @@ describe('Flow.io Polytropic / AquaGem cards', () => {
     expect(heaterStatus(states,c)).toBe('À l’arrêt');
     expect(powerState(states,powerEntity(c))).toBe(false);
   });
+  it('lit le mode de fonctionnement, la circulation d\'eau et les codes défaut EAxx', () => {
+    const states: EntityStates = {};
+    expect(operationMode(states, 'unit_a', 7)).toBe('Indisponible');
+    states[deviceMetricId('unit_a', 7, 27)] = { state: '17', attributes: {} };
+    expect(operationMode(states, 'unit_a', 7)).toBe('Auto (heat & cool)');
+    states[deviceMetricId('unit_a', 7, 27)].state = '23';
+    expect(operationMode(states, 'unit_a', 7)).toBe('Heating + Eco');
+    states[deviceMetricId('unit_a', 7, 27)].state = '16';
+    expect(operationMode(states, 'unit_a', 7)).toBe('Standby');
+    expect(waterFlowStatus(states, 'unit_a', 7)).toBe('Indisponible');
+    states[waterFlowId('unit_a', 7)] = { state: 'on', attributes: {} };
+    expect(waterFlowStatus(states, 'unit_a', 7)).toBe('Oui');
+    states[defrostId('unit_a', 7)] = { state: 'off', attributes: {} };
+    expect(defrostStatus(states, 'unit_a', 7)).toBe('Non');
+    states[deviceMetricId('unit_a', 7, 26)] = { state: '7', attributes: {} };
+    expect(faultStatus(states, 'unit_a', 7)).toBe('EA07');
+    states[deviceMetricId('unit_a', 7, 26)].state = '400';
+    expect(faultStatus(states, 'unit_a', 7)).toBe('Code 400');
+  });
+  it('affiche l\'interrupteur par défaut, option désactivable', () => {
+    expect(normalizeSerialDeviceConfig({}, 'polytropic').show_switch).toBe(true);
+    expect(normalizeSerialDeviceConfig({ show_switch: false }, 'polytropic').show_switch).toBe(false);
+    expect(() => normalizeSerialDeviceConfig({ show_switch: 'non' }, 'polytropic')).toThrow();
+  });
   it('refuses malformed slots, ranges and card types', () => {
     expect(() => normalizeSerialDeviceConfig({device_slot:16},'polytropic')).toThrow();
     expect(() => normalizeSerialDeviceConfig({boost_rpm:-1},'aquagem')).toThrow();
     expect(() => normalizeSerialDeviceConfig({type:'custom:flowio-aquagem-card'},'polytropic')).toThrow();
     expect(() => deviceMetricId('unit_a',-1,29)).toThrow();
+  });
+});
+
+describe('cadran PAC', () => {
+  it('icône de mode et position dans la plage', async () => {
+    const { operationModeIcon, dialFraction } = await import('../src/serial-device-model');
+    expect(operationModeIcon(undefined)).toBe('mdi:power-sleep');
+    expect(operationModeIcon(0)).toBe('mdi:power-sleep');
+    expect(operationModeIcon(1)).toBe('mdi:autorenew');
+    expect(operationModeIcon(2)).toBe('mdi:brain');
+    expect(operationModeIcon(6)).toBe('mdi:rocket-launch-outline');
+    expect(operationModeIcon(7)).toBe('mdi:leaf');
+    expect(dialFraction(28, { min: 10, max: 40, step: 1 })).toBeCloseTo(0.6);
+    expect(dialFraction(50, { min: 10, max: 40, step: 1 })).toBe(1);
+    expect(dialFraction(undefined, { min: 10, max: 40, step: 1 })).toBeUndefined();
+  });
+});
+
+describe('pas de vitesse AquaGem', () => {
+  it('50 tr/min par défaut, configurable, imposé à la plage', async () => {
+    const { withStep } = await import('../src/serial-device-model');
+    expect(normalizeSerialDeviceConfig({}, 'aquagem').speed_step).toBe(50);
+    expect(normalizeSerialDeviceConfig({ speed_step: 100 }, 'aquagem').speed_step).toBe(100);
+    expect(() => normalizeSerialDeviceConfig({ speed_step: 0 }, 'aquagem')).toThrow();
+    const range = withStep({ min: 600, max: 3450, step: 1 }, 50)!;
+    expect(nextTarget(1800, 1, range)).toBe(1850);
+    expect(nextTarget(1800, -1, range)).toBe(1750);
+    expect(nextTarget(3430, 1, range)).toBe(3450);
+  });
+});
+
+describe('mode de fonctionnement PAC', () => {
+  it('options lues sur l’entité select', async () => {
+    const { modeOptions } = await import('../src/serial-device-model');
+    const state = { state: 'Heating Smart', attributes: { options: ['Standby', 'Auto', 'Heating Smart', 3] } };
+    expect(modeOptions(state)).toEqual(['Standby', 'Auto', 'Heating Smart']);
+    expect(modeOptions(undefined)).toEqual([]);
   });
 });

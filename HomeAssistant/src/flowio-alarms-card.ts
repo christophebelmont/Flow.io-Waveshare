@@ -102,8 +102,3 @@ class FlowioAlarmsCardEditor extends LitElement {
 
 if (!customElements.get('flowio-alarms-card')) customElements.define('flowio-alarms-card', FlowioAlarmsCard);
 if (!customElements.get('flowio-alarms-card-editor')) customElements.define('flowio-alarms-card-editor', FlowioAlarmsCardEditor);
-const registry = window as Window & { customCards?: Array<Record<string, unknown>> };
-registry.customCards ??= [];
-if (!registry.customCards.some(card => card.type === 'flowio-alarms-card')) {
-  registry.customCards.push({ type: 'flowio-alarms-card', name: 'Flow.io Alarmes', description: 'Synthèse des alarmes surveillées.', preview: true });
-}

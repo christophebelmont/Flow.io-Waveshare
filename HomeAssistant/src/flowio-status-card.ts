@@ -128,8 +128,3 @@ class FlowioStatusCardEditor extends LitElement {
 
 if (!customElements.get('flowio-status-card')) customElements.define('flowio-status-card', FlowioStatusCard);
 if (!customElements.get('flowio-status-card-editor')) customElements.define('flowio-status-card-editor', FlowioStatusCardEditor);
-const registry = window as Window & { customCards?: Array<Record<string, unknown>> };
-registry.customCards ??= [];
-if (!registry.customCards.some(card => card.type === 'flowio-status-card')) {
-  registry.customCards.push({ type: 'flowio-status-card', name: 'Flow.io État système', description: 'Réseau, mémoire et fonctionnement du contrôleur.', preview: true });
-}

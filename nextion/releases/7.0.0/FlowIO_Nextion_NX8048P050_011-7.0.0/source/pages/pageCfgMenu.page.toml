@@ -583,3 +583,19 @@ pco2 = "#0071a5"
 xcen = 2
 txt = "R "
 txt_maxl = 2
+
+[[component]]
+name = "bCalib"
+type = "button"
+x = 565
+y = 10
+w = 70
+h = 70
+sta = 2
+style = 0
+font = "Home_Icons_40_C"
+pic = "picture-0033"
+pic2 = "picture-0034"
+pco = "#c6c3c6"
+txt = ""
+txt_maxl = 1

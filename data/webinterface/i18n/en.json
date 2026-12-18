@@ -692,7 +692,7 @@
     "calibration.check.ok": "OK",
     "calibration.check.spanWeak": "Reference span is low ({value}). Increase spacing for better precision.",
     "calibration.check.spanOk": "Reference span is acceptable ({value}).",
-    "calibration.check.c0Invalid": "Computed C0 slope is negative or zero. Check point order and entered values.",
+    "calibration.check.c0Invalid": "Computed C0 slope is zero or has the opposite sign. Check point order and entered values.",
     "calibration.check.c0Ok": "Computed C0 slope looks consistent.",
     "calibration.check.offsetHigh": "Large offset ({value}). Verify the reference.",
     "calibration.check.offsetOk": "Measured offset is compatible with 1-point calibration.",

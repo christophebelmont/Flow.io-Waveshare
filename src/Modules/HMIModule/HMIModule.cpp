@@ -2425,6 +2425,14 @@ void HMIModule::handleDriverEvent_(const HmiEvent& e)
             (void)executeForceRequest_(e.value);
             return;
         }
+        if (e.command == HmiCommandId::CalibrationStatus) {
+            publishCalibration_(e.value, false);
+            return;
+        }
+        if (e.command == HmiCommandId::CalibrationRequest) {
+            executeCalibrationRequest_(e.value, e.text);
+            return;
+        }
         if (e.command == HmiCommandId::HomeAnimCapabilities) {
             // Anim Home announces opt-in after PAGE=HOME. Origin does not.
             animTelemetryEnabled_ = (e.value == 1U);
@@ -2941,6 +2949,180 @@ bool HMIModule::executeForceRequest_(uint8_t packed)
     return ok;
 }
 
+bool HMIModule::resolveCalibrationTarget_(uint8_t sensor, CalibrationTarget& out) const
+{
+    const IoId ids[] = {phIoId_, orpIoId_, psiIoId_, waterTempIoId_, airTempIoId_};
+    if (sensor >= HmiCalibrationProtocol::SensorCount || !ioSvc_ || !ioSvc_->meta ||
+        !cfgSvc_ || !cfgSvc_->visitValues) return false;
+    out = CalibrationTarget{};
+    out.ioId = ids[sensor];
+    IoEndpointMeta meta{};
+    if (out.ioId < IO_ID_AI_BASE || ioSvc_->meta(ioSvc_->ctx, out.ioId, &meta) != IO_OK ||
+        meta.kind != IO_KIND_ANALOG_IN || meta.sourceValue != 0xFFFFU) return false; // Internal values ignore C0/C1.
+    const bool secondary = meta.bindingResolution.selection == IOBindingSelection::Secondary;
+    // Coefficients follow the port selected at boot, never a pending wiring change.
+    if (meta.bindingResolution.selection == IOBindingSelection::None || meta.bindingPort !=
+        (secondary ? meta.bindingConfig.secondaryPort : meta.bindingConfig.primaryPort)) return false;
+    out.precision = meta.precision;
+    const unsigned slot = unsigned(out.ioId - IO_ID_AI_BASE);
+    snprintf(out.module, sizeof(out.module), "io/input/a%02u", slot);
+    if (secondary) {
+        snprintf(out.c0Key, sizeof(out.c0Key), "secondary_c0");
+        snprintf(out.c1Key, sizeof(out.c1Key), "secondary_c1");
+    } else {
+        snprintf(out.c0Key, sizeof(out.c0Key), "a%02u_c0", slot);
+        snprintf(out.c1Key, sizeof(out.c1Key), "a%02u_c1", slot);
+    }
+    const auto read = [this, &out](const char* key, float& value) {
+        struct Capture { float value = 0; bool found = false; } capture;
+        (void)cfgSvc_->visitValues(cfgSvc_->ctx, out.module, key, [](void* ctx, const char*, const ConfigReadValue& v) {
+            if (v.type != ConfigReadValue::Type::Real) return;
+            auto* c = static_cast<Capture*>(ctx);
+            c->value = float(v.real);
+            c->found = isfinite(c->value);
+        }, &capture);
+        value = capture.value;
+        return capture.found;
+    };
+    return read(out.c0Key, out.active.c0) && read(out.c1Key, out.active.c1) && fabsf(out.active.c0) >= 1e-12f;
+}
+
+bool HMIModule::readCalibrationSample_(const CalibrationTarget& target, float& value) const
+{
+    uint32_t sampledAtMs = 0;
+    if (!ioSvc_->readAnalog || ioSvc_->readAnalog(ioSvc_->ctx, target.ioId, &value, &sampledAtMs, nullptr) != IO_OK ||
+        !isfinite(value)) return false;
+    return !calibrationSettling_ || int32_t(sampledAtMs - calibrationAppliedAtMs_) > 500;
+}
+
+void HMIModule::publishCalibrationText_(HmiHomeTextField field, const char* text, bool force)
+{
+    const uint8_t index = uint8_t(field) - uint8_t(HmiHomeTextField::CalibrationLive);
+    if (index >= sizeof(calibrationSent_) / sizeof(calibrationSent_[0])) return;
+    if (!force && strcmp(calibrationSent_[index], text) == 0) return;
+    if (driver_->publishHomeText(field, text)) snprintf(calibrationSent_[index], sizeof(calibrationSent_[index]), "%s", text);
+}
+
+void HMIModule::publishCalibration_(uint8_t sensor, bool force)
+{
+    using namespace HmiCalibrationProtocol;
+    if (!driver_ || !driverReady_ || sensor >= SensorCount) return;
+    if (calibration_.sensor() != sensor) { // Controller restarted, or first poll.
+        calibration_.reset(sensor);
+        calibrationNotice_ = 0;
+        force = true;
+    }
+    // UDP texts are not acknowledged: repeat everything periodically.
+    if (calibrationPolls_++ % 4U == 0U) force = true;
+
+    static constexpr const char* units[] = {"pH", "mV", "bar", "°C", "°C"};
+    const auto number = [](char* out, size_t len, float value, int decimals) {
+        snprintf(out, len, "%.*f", decimals, double(value));
+        for (char* c = out; *c; ++c) if (*c == '.') *c = ',';
+    };
+    const auto pair = [&number](char (&out)[32], HmiCalibrationSession::Coefficients c) {
+        char c0[14]{}, c1[14]{};
+        number(c0, sizeof(c0), c.c0, 4);
+        number(c1, sizeof(c1), c.c1, 4);
+        snprintf(out, sizeof(out), "C0 %s  C1 %s", c0, c1);
+    };
+
+    CalibrationTarget target{};
+    const bool supported = resolveCalibrationTarget_(sensor, target);
+    const int decimals = target.precision < 0 ? 0 : (target.precision > 4 ? 4 : int(target.precision));
+    float sample = 0;
+    const bool live = supported && readCalibrationSample_(target, sample);
+    if (live) {
+        calibrationSettling_ = false;
+        if (calibrationNotice_ == NoValue) calibrationNotice_ = 0;
+    }
+    const auto result = supported ? calibration_.compute(target.active) : HmiCalibrationSession::Result{};
+
+    char text[32]{};
+    char value[16]{};
+    if (live) {
+        number(value, sizeof(value), sample, decimals);
+        snprintf(text, sizeof(text), "%s %s", value, units[sensor]);
+    } else snprintf(text, sizeof(text), "--");
+    publishCalibrationText_(HmiHomeTextField::CalibrationLive, text, force);
+    if (supported) pair(text, target.active); else text[0] = 0;
+    publishCalibrationText_(HmiHomeTextField::CalibrationCurrent, text, force);
+
+    uint8_t flags = 0;
+    for (uint8_t p = 0; p < (twoPoints(sensor) ? 2U : 1U); ++p) {
+        text[0] = 0;
+        if (calibration_.hasMeasure(p)) { number(text, sizeof(text), calibration_.shown(p), decimals); flags |= uint8_t(HasMeasure1 << (2U * p)); }
+        publishCalibrationText_(p ? HmiHomeTextField::CalibrationMeasure2 : HmiHomeTextField::CalibrationMeasure1, text, force);
+        text[0] = 0;
+        if (calibration_.hasReference(p)) {
+            // Keep a typed reference finer than the displayed sensor precision.
+            number(text, sizeof(text), calibration_.reference(p), decimals < 2 ? 2 : decimals);
+            flags |= uint8_t(HasReference1 << (2U * p));
+        }
+        publishCalibrationText_(p ? HmiHomeTextField::CalibrationReference2 : HmiHomeTextField::CalibrationReference1, text, force);
+    }
+    if (result.valid) { pair(text, result.value); flags |= CanApply; } else text[0] = 0;
+    publishCalibrationText_(HmiHomeTextField::CalibrationNew, text, force);
+
+    const uint8_t message = !supported ? uint8_t(Unsupported) : calibrationNotice_ ? calibrationNotice_ :
+        !live && !calibration_.hasMeasure(0) ? uint8_t(calibrationSettling_ ? Reading : NoValue) : result.message;
+    snprintf(text, sizeof(text), "%u%02u%02u", unsigned(sensor), unsigned(flags), unsigned(message));
+    // Always answered: its absence tells the page that the link is down.
+    publishCalibrationText_(HmiHomeTextField::CalibrationState, text, true);
+}
+
+bool HMIModule::applyCalibration_(const CalibrationTarget& target, HmiCalibrationSession::Coefficients value)
+{
+    char json[160]{};
+    const int n = snprintf(json, sizeof(json), "{\"%s\":{\"%s\":%.9g,\"%s\":%.9g}}", target.module,
+                           target.c0Key, double(value.c0), target.c1Key, double(value.c1));
+    if (n <= 0 || size_t(n) >= sizeof(json) || !cfgSvc_->applyJson || !cfgSvc_->applyJson(cfgSvc_->ctx, json)) return false;
+    // Report success only from the values actually held by the configuration.
+    CalibrationTarget stored{};
+    return resolveCalibrationTarget_(calibration_.sensor(), stored) && strcmp(stored.c0Key, target.c0Key) == 0 &&
+        fabsf(stored.active.c0 - value.c0) <= fabsf(value.c0) * 1e-5f &&
+        fabsf(stored.active.c1 - value.c1) <= fabsf(value.c1) * 1e-5f + 1e-6f;
+}
+
+void HMIModule::executeCalibrationRequest_(uint8_t packed, const char* text)
+{
+    using namespace HmiCalibrationProtocol;
+    uint8_t operation = 0, sensor = 0;
+    if (!decode(packed, operation, sensor)) return;
+    if (operation == Reset || calibration_.sensor() != sensor) {
+        // A stale action for another probe only resynchronizes the page.
+        calibration_.reset(sensor);
+        calibrationNotice_ = 0;
+        publishCalibration_(sensor, true);
+        return;
+    }
+    CalibrationTarget target{};
+    if (resolveCalibrationTarget_(sensor, target)) {
+        calibrationNotice_ = 0;
+        float value = 0;
+        if (operation == Measure1 || operation == Measure2) {
+            if (!readCalibrationSample_(target, value) ||
+                !calibration_.measure(operation - Measure1, value, target.active)) calibrationNotice_ = calibrationSettling_ ? 0 : NoValue;
+        } else if (operation == Reference1 || operation == Reference2) {
+            if (HmiCalibrationSession::parse(text, value)) (void)calibration_.reference(operation - Reference1, value);
+        } else if (operation == Apply) {
+            const auto result = calibration_.compute(target.active);
+            if (result.valid) {
+                const bool ok = applyCalibration_(target, result.value);
+                LOGI("HMI calibration sensor=%u %s c0=%.6f->%.6f c1=%.6f->%.6f ok=%u", unsigned(sensor), target.module,
+                     double(target.active.c0), double(result.value.c0), double(target.active.c1), double(result.value.c1), unsigned(ok));
+                if (ok) {
+                    calibration_.reset(sensor);
+                    calibrationSettling_ = true;
+                    calibrationAppliedAtMs_ = millis();
+                }
+                calibrationNotice_ = ok ? Applied : ApplyFailed;
+            }
+        }
+    }
+    publishCalibration_(sensor, true);
+}
+
 bool HMIModule::executeHmiCommand_(HmiCommandId command, uint8_t value)
 {
     bool current = false;
@@ -3034,6 +3216,8 @@ bool HMIModule::executeHmiCommand_(HmiCommandId command, uint8_t value)
         case HmiCommandId::HomeAnimCapabilities:
         case HmiCommandId::HomeForceStatus:
         case HmiCommandId::HomeForceRequest:
+        case HmiCommandId::CalibrationStatus:
+        case HmiCommandId::CalibrationRequest:
             return true;
 
         case HmiCommandId::HomeHeaterToggle:

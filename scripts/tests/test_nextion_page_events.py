@@ -39,6 +39,15 @@ class NextionPageEventTests(unittest.TestCase):
                            cwd=ROOT, check=True, timeout=60)
             subprocess.run([str(binary)], cwd=ROOT, check=True, timeout=60)
 
+    def test_calibration_logic(self):
+        with tempfile.TemporaryDirectory(prefix="flow-hmi-calibration-") as directory:
+            binary = Path(directory) / "test"
+            subprocess.run(["c++", "-std=c++17", "-Wall", "-Wextra", "-Werror", "-Isrc",
+                            "-fsanitize=address,undefined",
+                            "test/host/hmi_calibration.cpp", "-o", str(binary)],
+                           cwd=ROOT, check=True, timeout=60)
+            subprocess.run([str(binary)], cwd=ROOT, check=True, timeout=60)
+
     def test_shared_presentation_policy(self):
         with tempfile.TemporaryDirectory(prefix="flow-nextion-policy-") as directory:
             binary = Path(directory) / "test"

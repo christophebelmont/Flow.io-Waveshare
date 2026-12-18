@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """HMI is the single Nextion project of record.
 
-Official six-phase procedure: nextion/PROCEDURE_FABRICATION_HMI_TFT.md.
+Official procedure: nextion/PROCEDURE_FABRICATION_HMI_TFT.md.
 Use prepare, wallpaper, design/plan-review/finish-design, fabricate/runtime,
 verify-tft, then prepare-update or publish-release. User approval of a changed background and actual visual/runtime review of
 the final HMI remain mandatory; exact HMI approval is then automatic. Experimental

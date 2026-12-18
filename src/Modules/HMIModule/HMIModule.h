@@ -14,6 +14,7 @@
 #include "Core/EventBus/EventBus.h"
 #include "Core/Services/Services.h"
 #include "Domain/Pool/PoolIds.h"
+#include "Modules/HMIModule/HmiCalibrationSession.h"
 #include "Modules/HMIModule/ConfigMenuModel.h"
 #include "Modules/HMIModule/HmiBootTransport.h"
 #include "Modules/HMIModule/Drivers/HmiDriverTypes.h"
@@ -151,6 +152,12 @@ private:
     uint8_t forceSelectedRole_ = 0xFFU, forceSelectedSlot_ = 0xFFU;
     uint32_t forceReplyAtMs_ = 0;
     char forceReply_[32]{};
+    HmiCalibrationSession calibration_{};
+    uint8_t calibrationNotice_ = 0;      // Applied/failed/no-value until the next action
+    uint32_t calibrationAppliedAtMs_ = 0;
+    bool calibrationSettling_ = false;   // Ignore samples computed with the old coefficients
+    uint8_t calibrationPolls_ = 0;
+    char calibrationSent_[8][32]{};
     // Opt-in via Home action 0x12: Origin never receives unknown Anim fields.
     bool animTelemetryEnabled_ = false;
     bool menuSessionActive_ = false;
@@ -289,6 +296,20 @@ private:
     uint8_t resolveForceDevice_(uint8_t role) const;
     void publishForceStatus_(uint8_t role);
     bool executeForceRequest_(uint8_t packed);
+    struct CalibrationTarget {
+        IoId ioId = IO_ID_INVALID;
+        int32_t precision = 0;
+        char module[16]{};
+        char c0Key[16]{};
+        char c1Key[16]{};
+        HmiCalibrationSession::Coefficients active{};
+    };
+    bool resolveCalibrationTarget_(uint8_t sensor, CalibrationTarget& out) const;
+    bool readCalibrationSample_(const CalibrationTarget& target, float& value) const;
+    void publishCalibrationText_(HmiHomeTextField field, const char* text, bool force);
+    void publishCalibration_(uint8_t sensor, bool force);
+    void executeCalibrationRequest_(uint8_t packed, const char* text);
+    bool applyCalibration_(const CalibrationTarget& target, HmiCalibrationSession::Coefficients value);
     bool resolveTreatmentDevice_(uint8_t& slot, bool& electrolysis) const;
     bool readPoolOperatingConfiguration_(PoolOperatingConfiguration& config) const;
     bool readPidSetpoints_(float& phSetpoint, float& orpSetpoint) const;

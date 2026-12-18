@@ -38,6 +38,8 @@ export interface Hass {
   states: Record<string, EntityState>;
   callService(domain: string, service: string, data: Record<string, unknown>): Promise<unknown>;
   callWS?<T>(message: Record<string, unknown>): Promise<T>;
+  /** Thème actif de Home Assistant (darkMode : thème sombre). */
+  themes?: { darkMode?: boolean };
 }
 
 export const DISPLAY_OPTIONS = {

@@ -17,7 +17,7 @@ Le workflow **Publish HACS prerelease (manual)** peut publier une beta depuis `m
 
 Le nom du bundle correspond à hacs.json et à l'asset de release. Le téléchargement réel via HACS doit être contrôlé lors de la première installation. Une préversion peut nécessiter d'activer les versions beta dans HACS ; un brouillon n'est pas une release installable publique.
 
-Cartes disponibles : `custom:flowio-pool-card` et `custom:flowio-history-card`. Les exemples et le README utilisent les entités métier du firmware par préfixe. Vérifier la présence des entités et les slots avant toute commande.
+Carte disponible : `custom:flowio-card`. Les exemples et le README utilisent les entités métier du firmware par préfixe. Vérifier la présence des entités et les slots avant toute commande.
 
 ## Installation manuelle
 

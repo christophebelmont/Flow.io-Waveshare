@@ -342,7 +342,7 @@ on tV5.down:
     pageKeyPad.tName.txt+=" "
     printh 23 02 50 0B
     page pageKeyPad
-  }else if(vaEditType0.val==3) // BOOLEAN
+  }else if(vaEditType5.val==3) // BOOLEAN
   {
     printh 23 02 52 05
   }
@@ -455,3 +455,6 @@ on bR4.up:
 
 on bR5.up:
   printh 23 02 55 05
+
+on bCalib.up:
+  page pageCalib

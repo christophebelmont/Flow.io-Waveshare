@@ -12926,15 +12926,28 @@
       return data.data;
     }
 
-    function calibrationExtractCoeffKeys(moduleData, moduleName) {
+    // C0/C1 belong to the physical port selected at boot: the primary and the
+    // secondary port of one analog input have their own coefficients.
+    function calibrationExtractCoeffKeys(moduleData, moduleName, bindingSelection) {
       const source = (moduleData && typeof moduleData === 'object' && !Array.isArray(moduleData)) ? moduleData : {};
-      const keys = Object.keys(source);
-      const c0Key = keys.find((key) => /_c0$/i.test(String(key || ''))) || '';
-      const c1Key = keys.find((key) => /_c1$/i.test(String(key || ''))) || '';
+      const secondary = bindingSelection === 'secondary';
+      const find = (suffix) => Object.keys(source).find((key) => {
+        const name = String(key || '').toLowerCase();
+        return secondary ? name === 'secondary_' + suffix : (name.endsWith('_' + suffix) && !name.startsWith('secondary_'));
+      }) || '';
+      const c0Key = find('c0');
+      const c1Key = find('c1');
       if (!c0Key || !c1Key) {
         throw new Error(tr('calibration.err.coeffNotFound', 'coefficients C0/C1 introuvables dans {module}').replace('{module}', moduleName));
       }
       return { c0Key, c1Key };
+    }
+
+    async function calibrationFetchBindingSelection(ioId) {
+      const topology = await fetchIoTopology(true);
+      const rows = Array.isArray(topology && topology.io_slots) ? topology.io_slots : [];
+      const row = rows.find((item) => Number(item && item.io_id) === Number(ioId));
+      return row && row.binding_selection ? String(row.binding_selection) : '';
     }
 
     function calibrationSyncSelectionUi() {
@@ -12980,7 +12993,8 @@
           throw new Error(tr('calibration.err.unknownAnalogIo', 'IO analogique inconnue (id={id})').replace('{id}', String(ioId)));
         }
         const ioCfg = await calibrationFetchFlowModule(ioModule);
-        const coeffKeys = calibrationExtractCoeffKeys(ioCfg, ioModule);
+        const bindingSelection = await calibrationFetchBindingSelection(ioId);
+        const coeffKeys = calibrationExtractCoeffKeys(ioCfg, ioModule, bindingSelection);
         const c0 = calibrationParseNumberLoose(ioCfg[coeffKeys.c0Key]);
         const c1 = calibrationParseNumberLoose(ioCfg[coeffKeys.c1Key]);
         if (!Number.isFinite(c0) || !Number.isFinite(c1)) {
@@ -13169,11 +13183,13 @@
             });
           }
         }
-        if (model.newC0 <= 0) {
+        // External differential pH probes have a negative slope: only a sign
+        // change (or a null slope) reveals swapped points.
+        if (model.newC0 * model.oldC0 <= 0) {
           checks.push({
             tone: 'warn',
             label: tr('calibration.check.warn', 'Alerte'),
-            text: tr('calibration.check.c0Invalid', 'La pente C0 calculée est négative ou nulle. Vérifiez l\'ordre des points et les valeurs saisies.')
+            text: tr('calibration.check.c0Invalid', 'La pente C0 calculée est nulle ou de signe inversé. Vérifiez l\'ordre des points et les valeurs saisies.')
           });
         } else {
           checks.push({

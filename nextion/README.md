@@ -1,6 +1,6 @@
 # Ressources Nextion Flow.io
 
-La [procédure officielle de fabrication HMI/TFT](PROCEDURE_FABRICATION_HMI_TFT.md) est l'unique référence opérationnelle : sélection et extraction, validation du fond, conception native, fabrication et validation graphique, contrôles TFT/OTA, publication. L'assistant guide le propriétaire aux étapes qui exigent son intervention.
+La [procédure officielle de fabrication HMI/TFT](PROCEDURE_FABRICATION_HMI_TFT.md) est l'unique référence opérationnelle, en trois étapes : maquette, fabrication, publication.
 
 ## Modèles et fichiers
 
@@ -23,7 +23,7 @@ Nommage : `FlowIO_Nextion_<MODELE>-<VERSION>.HMI`, `.tft` ; captures natives par
 
 ## Utilisation
 
-Appliquer les six phases de la [procédure officielle](PROCEDURE_FABRICATION_HMI_TFT.md), sans reconstruire le fond approuvé. Avant tout commit Nextion, exécuter le contrôle obligatoire `python nextion/scripts/test_nextion_pillow_compat.py` ; résoudre les avertissements de dépréciation au lieu de les masquer.
+Appliquer les trois étapes de la [procédure officielle](PROCEDURE_FABRICATION_HMI_TFT.md). Avant tout commit Nextion, exécuter le contrôle obligatoire `python nextion/scripts/test_nextion_pillow_compat.py` ; résoudre les avertissements de dépréciation au lieu de les masquer.
 
 Après publication d'une mise à jour et confirmation du commit distant, exécuter à la racine du projet :
 

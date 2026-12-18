@@ -1,21 +1,36 @@
-type: custom:flowio-pool-card
-title: Supervision
-display:
-  measurements: [water_temperature, ph, orp, pressure]
-  setpoints: [ph_setpoint, orp_setpoint]
-  equipment: [filtration, ph_pump, disinfection_pump, lighting, robot]
-  tanks: [ph_tank, ph_tank_percent, disinfection_tank, disinfection_tank_percent]
-  information: [treatment_type, alarm_active, alarm_count, diagnostics]
-  timing: [filtration_schedule, filtration_runtime, ph_runtime, disinfection_runtime]
-tank_slots:
-  ph: 1
-  disinfection: 2
-runtime_slots:
-  filtration: 0
-  ph: 1
-  disinfection: 2
-# Les bornes visuals sont seulement des échelles graphiques, à adapter aux unités.
-visuals:
-  ph: {type: arc, min: 0, max: 14}
-  orp: {type: arc, min: 0, max: 1000}
-  pressure: {type: needle, min: 0, max: 3}
+# Carte unique Flow.io : éléments et blocs dans l'ordre voulu.
+# L'instance Flow.io (champ controller) est détectée automatiquement ; ne la renseigner qu'avec plusieurs contrôleurs.
+type: custom:flowio-card
+title: Piscine
+design: flowio
+columns: 2
+sections:
+  - type: logo
+  - type: measure
+    role: water_temperature
+  - type: measure
+    role: ph
+  - type: measure
+    role: orp
+    display: three_quarter
+  - type: measure
+    role: pressure
+    display: bar
+  - type: separator
+    title: Équipements
+  - type: switch
+    entity: switch.<instance>_io_flt_pmp
+  - type: switch
+    entity: switch.<instance>_io_ph_pmp
+    display: tile
+  - type: filtration
+  - type: treatment
+  - type: polytropic
+    config:
+      device_slot: 7
+  - type: separator
+    style: dashed
+  - type: alarms
+  - type: graph
+    config:
+      entities: [sensor.<instance>_io_wat_tmp, sensor.<instance>_io_ph]

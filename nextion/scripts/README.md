@@ -1,5 +1,7 @@
 # Outils de fabrication Nextion
 
+`hmi_fabricate.py` : reconstruit un HMI 800 × 480 modifié, refuse tout changement hors des pages déclarées et compile les TFT 5″ et 7″. `test_nextion_calibration_runtime.py` : simule la page `pageCalib` avec ses trames exactes.
+
 La [procédure officielle](../PROCEDURE_FABRICATION_HMI_TFT.md) définit les commandes, entrées, preuves, validations et conditions de publication. Lancer les commandes à la racine du dépôt avec l'environnement NXWright épinglé. Les deux HMI et trois cibles TFT sont décrits dans le [README Nextion](../README.md).
 
 | Phase | Entrée opérationnelle |

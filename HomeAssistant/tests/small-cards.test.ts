@@ -1,13 +1,11 @@
 import { withInstance } from './with-instance';
 import { expect, it } from 'vitest';
 import type { Hass } from '../src/model';
-import { normalizeTileGridConfig as real_normalizeTileGridConfig } from '../src/tile-grid';
 import { commonEntityPrefix, commonNamePrefix, displayName, entityName } from '../src/names';
 import { normalizeProbesConfig as real_normalizeProbesConfig, probeDisplayName, probeIds, probeLabel, probeMode, probeScale, probeTone, probeValue, resolveProbeColor } from '../src/probes-model';
 import { formatUptime, normalizeStatusConfig as real_normalizeStatusConfig, statusBindings, statusValue } from '../src/status-model';
 import { normalizeOverrideConfig as real_normalizeOverrideConfig, overrideAvailable, overrideForced, overrideRemainingMinutes } from '../src/override-model';
 import { alarmEntries, alarmSummary, normalizeAlarmsConfig as real_normalizeAlarmsConfig } from '../src/alarms-model';
-const normalizeTileGridConfig = withInstance(real_normalizeTileGridConfig);
 const normalizeProbesConfig = withInstance(real_normalizeProbesConfig);
 const normalizeStatusConfig = withInstance(real_normalizeStatusConfig);
 const normalizeOverrideConfig = withInstance(real_normalizeOverrideConfig);
@@ -15,22 +13,6 @@ const normalizeAlarmsConfig = withInstance(real_normalizeAlarmsConfig);
 
 const state = (value: string, attributes: Record<string, unknown> = {}) => ({ state: value, attributes });
 const hass = (states: Record<string, ReturnType<typeof state>>): Hass => ({ states, callService: async () => undefined });
-
-it('configure une grille de tuiles (nom, colonnes, entités, préfixe)', () => {
-  const config = normalizeTileGridConfig({}, 'custom:test', 'Équipements');
-  expect(config.title).toBe('Équipements');
-  expect(config.columns).toBe(2);
-  expect(config.entities).toEqual([]);
-  expect(config.name_prefix).toBe('');
-  const custom = normalizeTileGridConfig({ title: 'Relais', columns: 3, name_prefix: 'Flow.io Waveshare ', entities: ['switch.a', 'switch.a', 'switch.b'] }, 'custom:test', 'X');
-  expect(custom.title).toBe('Relais');
-  expect(custom.columns).toBe(3);
-  expect(custom.name_prefix).toBe('Flow.io Waveshare ');
-  expect(custom.entities).toEqual(['switch.a', 'switch.b']);
-  for (const input of [{ columns: 0 }, { columns: 7 }, { columns: 1.5 }, { entities: 'switch.a' }, { entities: [''] }, { title: '' }, { name_prefix: 3 }, { grid_options: [] }]) {
-    expect(() => normalizeTileGridConfig(input, 'custom:test', 'X')).toThrow();
-  }
-});
 
 it('détecte le préfixe majoritaire malgré des noms hétérogènes', () => {
   const states = {

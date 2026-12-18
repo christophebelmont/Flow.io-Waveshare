@@ -67,6 +67,15 @@ enum class HmiHomeTextField : uint8_t {
     PacSetpointC = 16,
     WaterCounterIndex = 17,  // Mode-1 calibrated total in whole litres
     ForceStatus = 18, // Opt-in via HomeForceStatus on the new common HMI.
+    // Sent only in reply to CalibrationStatus/CalibrationRequest.
+    CalibrationLive = 19,
+    CalibrationCurrent = 20,
+    CalibrationMeasure1 = 21,
+    CalibrationReference1 = 22,
+    CalibrationMeasure2 = 23,
+    CalibrationReference2 = 24,
+    CalibrationNew = 25,
+    CalibrationState = 26,
 };
 
 enum class HmiHomeGaugeField : uint8_t {
