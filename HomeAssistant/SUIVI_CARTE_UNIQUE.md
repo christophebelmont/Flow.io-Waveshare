@@ -106,3 +106,9 @@ Utilisateurs HA non administrateurs, alarmes en double pour `flowiolab`, test na
 
 ### Présentation compacte (18/12/2026)
 La carte PAC reprend l'esprit de l'écran réel mais avec nos représentations : rangée d'icônes d'état (mode, circulation d'eau, ventilateur, compresseur, dégivrage, allumées ou grisées), cadran 3/4 (centre = température réelle de l'eau = entrée d'eau ; arc = consigne ; pastille orange = consigne avec − et +), quatre blocs (eau entrée/sortie, extérieur, compresseur sortie/entrée, échangeur), détails techniques repliés (IPM, ventilateur 1, tension, courant, code défaut). Interrupteur optionnel dans l'en-tête.
+
+## Liste de modifications en attente (18/12/2026)
+### PAC Polytropic
+- **Choisir le mode de fonctionnement** depuis la carte (aujourd'hui affiché seulement) : 0 Standby, 1 Auto (heat & cool), 2 Cooling + Smart, 3 Cooling + Boost, 4 Cooling + Eco, 5 Heating + Smart, 6 Heating + Boost, 7 Heating + Eco.
+  - Entité d'écriture probable : `select.<instance>_pd7_mode` (à confirmer ; lecture actuelle via la métrique 27, registre 1000 bits 0 à 3).
+  - À trancher : liste déroulante ou boutons ; confirmation avant envoi ; mode Standby = arrêt ou simple veille ; ce que fait l'interrupteur marche/arrêt par rapport au mode.
