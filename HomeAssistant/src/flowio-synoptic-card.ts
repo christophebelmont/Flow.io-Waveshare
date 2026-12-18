@@ -108,9 +108,9 @@ class FlowioSynopticCard extends LitElement {
   private modePlate(x: number, mode: string, target: string): TemplateResult {
     return svg`<g class=mode-plate role=button tabindex=0 aria-label=${`Mode : ${mode}`} @click=${() => this.more(target)}>
       <rect class=mode-frame x=${x - 72} y=182 width=144 height=28 rx=6></rect>
-      <path class=mode-label-bg d=${`M${x - 70} 184 h42 l-8 24 h-36 z`}></path>
-      <text class=mode-label x=${x - 46} y=201 text-anchor=middle>MODE</text>
-      <text class=mode-value x=${x + 18} y=202 text-anchor=middle>${mode}</text>
+      <rect class=mode-label-bg x=${x - 66} y=187 width=48 height=18 rx=4></rect>
+      <text class=mode-label x=${x - 42} y=200 text-anchor=middle>MODE</text>
+      <text class=mode-value x=${x + 22} y=202 text-anchor=middle>${mode}</text>
       <circle class=mode-dot cx=${x + 62} cy=196 r=3></circle>
     </g>`;
   }
