@@ -247,8 +247,3 @@ class FlowioActuatorCardEditor extends LitElement {
 
 if (!customElements.get('flowio-actuator-card')) customElements.define('flowio-actuator-card', FlowioActuatorCard);
 if (!customElements.get('flowio-actuator-card-editor')) customElements.define('flowio-actuator-card-editor', FlowioActuatorCardEditor);
-const registry = window as Window & { customCards?: Array<Record<string, unknown>> };
-registry.customCards ??= [];
-if (!registry.customCards.some(card => card.type === 'flowio-actuator-card')) {
-  registry.customCards.push({ type: 'flowio-actuator-card', name: 'Flow.io Équipements du bassin', description: 'Durées de fonctionnement (jour/semaine/mois/total) et remise à zéro par actionneur.', preview: true });
-}

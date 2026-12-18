@@ -8,8 +8,20 @@ The Home Assistant cards now live in `HomeAssistant/` of this repository. The ve
 
 ### New cards
 - `flowio-link-card`: Flow.io logo with an `http://<IP>` link to the controller web interface, opened in a new tab (IP taken from the firmware `wifi_ip` sensor).
+- **Single `flowio-card`** replaces the 18 cards: selectable, orderable sections (gauges, pool, modes, system status, link, filtration, treatment, equipment, actuators, override, probes, Polytropic, AquaGem, alarms, alarm management, histories, graph), separators, per-section title and icon, number of columns (0 = auto, 1-4). The previous cards are no longer offered on their own: YAML configurations must be migrated to `sections:`.
+- Individual elements in the single card: measurements, analog and digital inputs, outputs, values, choices, settings, Flow.io logo; bulk add of all outputs, inputs and alarms. New **Water meter** element (total and flow of input i01).
+- New **Pool synoptic** block: pool drawing with pH, ORP, water temperature, pressure, dosers and tanks, filtration pump, heat pump and water meter (each accessory can be toggled), plus Lights, Alerts, Robot and Settings buttons.
+- Gauges: new shapes `three_quarter` and `value` (values only); pH and pressure are shown by default.
 - `flowio-modes-card`: three buttons, Auto / Manual / Winter, driven by `select.<instance>_pl_operating_mode`.
 - PAC Polytropic and AquaGem cards (RS485 devices), with animated pump/heat-pump artwork.
+- Heat pump card: compact layout (status icons, real-temperature and setpoint dial, temperature blocks, collapsible details).
+- AquaGem card: speed adjusts in 50 rpm steps (`speed_step` option).
+- Heat pump card: operating mode selectable from a dropdown (with confirmation; Standby = stop).
+- Element in "value" display: compact one-line tile (label left, value right).
+- Heat pump and AquaGem cards: no confirmation prompt before commands (on/off, setpoint, mode, speed).
+- Flow.io logo: light and dark variants (transparent background, theme-based by default); the link card now shows the wave only.
+- Removed cards: Pool, Header, Modes, Equipment and Probes; their tests, screenshots and demo page are gone. README, YAML examples and guide rewritten for the single card.
+- Editor: inputs, outputs, values, choices and settings are picked by entity name in the "Add" menu, and the section list shows that name.
 - Cards ported from the original project: header, filtration, treatment, equipment, probes, alarms, system status, override, graph, pool, history, state history, actuators and alarm management.
 
 ### Changes

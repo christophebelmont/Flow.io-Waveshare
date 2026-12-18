@@ -33,6 +33,9 @@ export function setDeviceVersions(devices: readonly { id: string; sw_version?: s
 /** Version du logiciel Flow.io de l'instance (sw_version de l'appareil), undefined si inconnue. */
 export function softwareVersion(instance: string): string | undefined { return versions.get(instance); }
 
+/** Entités enregistrées (MQTT, activées) d'une instance : vide si l'instance est inconnue. */
+export function instanceEntities(instance: string): readonly RegistryEntity[] { return byDevice.get(instance) ?? []; }
+
 export function isRegisteredInstance(instance: string): boolean {
   return byDevice.has(instance);
 }

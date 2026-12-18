@@ -222,8 +222,3 @@ class FlowioAlarmDetailCardEditor extends LitElement {
 
 if (!customElements.get('flowio-alarm-detail-card')) customElements.define('flowio-alarm-detail-card', FlowioAlarmDetailCard);
 if (!customElements.get('flowio-alarm-detail-card-editor')) customElements.define('flowio-alarm-detail-card-editor', FlowioAlarmDetailCardEditor);
-const registry = window as Window & { customCards?: Array<Record<string, unknown>> };
-registry.customCards ??= [];
-if (!registry.customCards.some(card => card.type === 'flowio-alarm-detail-card')) {
-  registry.customCards.push({ type: 'flowio-alarm-detail-card', name: 'Flow.io Gestion des alarmes', description: 'Détail des alarmes (déclenchement, condition, latch) et acquittement.', preview: true });
-}

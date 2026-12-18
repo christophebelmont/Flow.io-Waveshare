@@ -6,5 +6,5 @@ export default defineConfig({
   reporter: [['list'], ['html', { open: 'never' }]],
   snapshotPathTemplate: 'docs/{arg}{ext}',
   use: { baseURL: 'http://127.0.0.1:4173', browserName: 'chromium', trace: 'retain-on-failure', screenshot: 'only-on-failure' },
-  webServer: { command: 'npm run demo', url: 'http://127.0.0.1:4173/demo/', reuseExistingServer: !process.env.CI }
+  webServer: { command: 'npm run demo', url: 'http://127.0.0.1:4173/demo/cards.html', reuseExistingServer: !process.env.CI }
 });

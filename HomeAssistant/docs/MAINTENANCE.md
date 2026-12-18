@@ -13,7 +13,7 @@ La section Alarmes pilote l’interrupteur natif `switch.<instance>_alm_enabled`
 
 ## Forçage temporaire
 
-Voir [DISPLAY.md](DISPLAY.md) : entités `select.<instance>_pdm_ovr_target`, `number.<instance>_pdm_ovr_min`, `sensor.<instance>_pdm_ovr_state` et `button.<instance>_pdm_ovr_{on,off,release}`.
+Le forçage utilise les entités communes `select.<instance>_pdm_ovr_target`, `number.<instance>_pdm_ovr_min`, `sensor.<instance>_pdm_ovr_state` et `button.<instance>_pdm_ovr_{on,off,release}`.
 
 ## Prérequis
 

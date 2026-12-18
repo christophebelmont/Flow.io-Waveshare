@@ -351,8 +351,3 @@ class FlowioGraphCardEditor extends LitElement {
 
 if (!customElements.get('flowio-graph-card')) customElements.define('flowio-graph-card', FlowioGraphCard);
 if (!customElements.get('flowio-graph-card-editor')) customElements.define('flowio-graph-card-editor', FlowioGraphCardEditor);
-const registry = window as Window & { customCards?: Array<Record<string, unknown>> };
-registry.customCards ??= [];
-if (!registry.customCards.some(card => card.type === 'flowio-graph-card')) {
-  registry.customCards.push({ type: 'flowio-graph-card', name: 'Flow.io Graphique', description: 'Un graphique ApexCharts, courbe ou barres, entités et couleurs au choix.', preview: true });
-}

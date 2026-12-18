@@ -30,3 +30,7 @@ export function normalizeMeasurements(value:unknown,defaults:readonly Measuremen
   if(!Array.isArray(value)||value.some(item=>!MEASUREMENTS.includes(item)))throw new Error('Choisir les mesures métier proposées');
   return [...new Set(value)] as Measurement[];
 }
+
+/** Compteur d'eau (entrée i01) : total converti (valeur 65) et débit converti (valeur 81). */
+/** Compteur d'eau : total converti (ids 64+n) ou débit converti (80+n) de l'entrée numérique n (1 par défaut, comme le firmware). */
+export function meterEntity(prefix:string,kind:'total'|'flow',input=1):string {return entityFor(prefix,'sensor','data_'+((kind==='total'?64:80)+input));}

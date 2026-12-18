@@ -13,7 +13,7 @@ it('applique le libellé et les jauges Eau · ORP · Air par défaut', () => {
   const config = normalizeHeaderConfig({});
   expect(config.title).toBe('État du bassin');
   expect(config.instance).toBe('unit_a');
-  expect(config.measurements).toEqual(['water_temperature', 'orp', 'air_temperature']);
+  expect(config.measurements).toEqual(['water_temperature', 'air_temperature', 'ph', 'orp', 'pressure']);
   expect(config.status).toBe(true);
 });
 
@@ -73,5 +73,7 @@ it('forme des jauges : demi-cercle par défaut, barre au choix', async () => {
   const { normalizeHeaderConfig } = await import('../src/header-model');
   expect(normalizeHeaderConfig({}).gauge_style).toBe('arc');
   expect(normalizeHeaderConfig({ gauge_style: 'bar' }).gauge_style).toBe('bar');
+  expect(normalizeHeaderConfig({ gauge_style: 'three_quarter' }).gauge_style).toBe('three_quarter');
+  expect(normalizeHeaderConfig({ gauge_style: 'value' }).gauge_style).toBe('value');
   expect(() => normalizeHeaderConfig({ gauge_style: 'rond' })).toThrow();
 });
