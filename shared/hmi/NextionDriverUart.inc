@@ -759,6 +759,17 @@ bool NextionDriver::parseCustomFrame_(const uint8_t* frame, uint8_t len, HmiEven
                     if (payloadLen != 2U) return false;
                     out.command = HmiCommandId::HomeForceRequest;
                     return true;
+                case HOME_ACTION_CALIBRATION_STATUS:
+                    if (payloadLen != 2U) return false;
+                    out.command = HmiCommandId::CalibrationStatus;
+                    return true;
+                case HOME_ACTION_CALIBRATION_REQUEST: {
+                    if (payloadLen < 2U || payloadLen - 2U >= sizeof(out.text)) return false;
+                    out.command = HmiCommandId::CalibrationRequest;
+                    memcpy(out.text, payload + 2, payloadLen - 2U);
+                    out.text[payloadLen - 2U] = '\0';
+                    return true;
+                }
                 case HOME_ACTION_FILLING_TOGGLE:
                     out.command = HmiCommandId::HomeFillingToggle;
                     return true;
@@ -891,6 +902,14 @@ const char* NextionDriver::homeTextObjectName_(HmiHomeTextField field) const
         case HmiHomeTextField::PressureBar: return NextionObject::AnimPressure;
         case HmiHomeTextField::WaterTotalM3: return NextionObject::AnimTotal;
         case HmiHomeTextField::ForceStatus: return "globals.vaForceStatus";
+        case HmiHomeTextField::CalibrationLive: return "pageCalib.tLive";
+        case HmiHomeTextField::CalibrationCurrent: return "pageCalib.tCur";
+        case HmiHomeTextField::CalibrationMeasure1: return "pageCalib.tM1";
+        case HmiHomeTextField::CalibrationReference1: return "pageCalib.bR1";
+        case HmiHomeTextField::CalibrationMeasure2: return "pageCalib.tM2";
+        case HmiHomeTextField::CalibrationReference2: return "pageCalib.bR2";
+        case HmiHomeTextField::CalibrationNew: return "pageCalib.tNew";
+        case HmiHomeTextField::CalibrationState: return "pageCalib.vaState";
         case HmiHomeTextField::WaterCounterIndex: return NextionObject::AnimIndex;
         case HmiHomeTextField::TankPhPercent: return NextionObject::AnimPhLevel;
         case HmiHomeTextField::TankTreatmentPercent: return NextionObject::AnimTreatmentLevel;

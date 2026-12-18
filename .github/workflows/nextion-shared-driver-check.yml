@@ -24,6 +24,8 @@ on:
       - 'test/host/nextion_tft_upload.cpp'
       - 'test/host/nextion_presentation_uart.cpp'
       - 'scripts/tests/test_nextion_page_events.py'
+      - 'scripts/tests/test_calibration_binding.cjs'
+      - 'test/host/hmi_calibration.cpp'
       - 'NextionRemoteDisplay/scripts/tests/test_remote_pull_contract.py'
       - 'test/host/nextion_upload_stubs/**'
       - 'scripts/tests/simulate_nextion_ota_failure_matrix.mjs'
@@ -67,5 +69,6 @@ jobs:
           python NextionRemoteDisplay/scripts/tests/test_nextion_udp_menu_compat.py
           python NextionRemoteDisplay/scripts/tests/test_remote_pull_contract.py
           python scripts/tests/test_nextion_page_events.py
+          node scripts/tests/test_calibration_binding.cjs
           python nextion/scripts/test_nextion_pillow_compat.py
 

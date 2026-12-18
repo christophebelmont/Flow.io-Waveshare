@@ -43,3 +43,5 @@ static constexpr uint8_t HOME_ACTION_ANIM_CAPABILITIES = 18;
 static constexpr uint8_t HOME_ACTION_FILLING_TOGGLE = 19;
 static constexpr uint8_t HOME_ACTION_FORCE_STATUS = 20;
 static constexpr uint8_t HOME_ACTION_FORCE_REQUEST = 21;
+static constexpr uint8_t HOME_ACTION_CALIBRATION_STATUS = 22;
+static constexpr uint8_t HOME_ACTION_CALIBRATION_REQUEST = 23;

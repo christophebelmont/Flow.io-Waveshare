@@ -128,6 +128,19 @@ int main() {
         for(int i=1;i<=5;++i) { assert(dequeue(ring,head,tail,item)); assert(item==i); }
         assert(!dequeue(ring,head,tail,item));
     }
+    {
+        // A calibration reference typed on a remote screen crosses UDP unchanged.
+        HmiEvent sent{}, received{};
+        sent.type = HmiEventType::Command;
+        sent.command = HmiCommandId::CalibrationRequest;
+        sent.value = 0x20;
+        snprintf(sent.text, sizeof(sent.text), "-1234,56");
+        HmiUdpEventPayload payload{};
+        hmiUdpEventToPayload(sent, payload);
+        hmiUdpPayloadToEvent(payload, received);
+        assert(received.type == sent.type && received.command == sent.command && received.value == 0x20);
+        assert(strcmp(received.text, "-1234,56") == 0);
+    }
     FakeUdp udp;
     size_t length=0;
     assert(buildAck(buffer,sizeof(buffer),length,1,123));

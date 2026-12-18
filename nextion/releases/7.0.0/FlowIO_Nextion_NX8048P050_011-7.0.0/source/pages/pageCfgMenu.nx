@@ -455,3 +455,6 @@ on bR4.up:
 
 on bR5.up:
   printh 23 02 55 05
+
+on bCalib.up:
+  page pageCalib

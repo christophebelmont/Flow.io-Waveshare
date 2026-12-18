@@ -1,4 +1,5 @@
 #pragma once
+#include "HmiCalibrationProtocol.h"
 /** Shared Nextion Origin/Anim policy: no ESP32, UART or UDP dependencies.
  * Flow.io owns the skin selection; the remote only consumes HomeStateBits.
  * Only combined 800x480 TFTs expose the marker; old TFTs stay Origin.
@@ -41,6 +42,9 @@ inline bool needsSwitch(bool dualHomeAvailable, bool preferredAnim, bool activeA
 // menu PAGE=10 must continue to mean Config.
 inline uint8_t logicalPageFromNativeReport(
     uint8_t nativePageId, bool dualHomeAvailable, uint8_t logicalHomePageId) {
+    // Last native page of the dual-Home HMI; 11 is the logical Alarm code.
+    if (dualHomeAvailable && nativePageId == HmiCalibrationProtocol::NativePage)
+        return HmiCalibrationProtocol::Page;
     return (dualHomeAvailable &&
             (nativePageId == NativeOriginPage || nativePageId == NativeAnimPage)) ?
            logicalHomePageId : nativePageId;

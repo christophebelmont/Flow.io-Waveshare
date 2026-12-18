@@ -25,6 +25,8 @@ enum class HmiCommandId : uint8_t {
     HomeFillingToggle = 19,    // Anim water-pipe valve, action 0x13; safety enforced by PoolLogic
     HomeForceStatus = 20,
     HomeForceRequest = 21,
+    CalibrationStatus = 22,    // Probe calibration page: read-only poll
+    CalibrationRequest = 23,   // HmiCalibrationProtocol operation, optional reference text
 };
 
 static_assert((uint8_t)HmiCommandId::HomeOperatingModeSet == 2, "UDP command 2 changed");

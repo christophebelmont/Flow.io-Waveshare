@@ -1,3 +1,4 @@
+#include "../../shared/hmi/HmiCalibrationProtocol.h"
 #include "../../shared/hmi/HmiForceProtocol.h"
 #include "Modules/HMIModule/Drivers/NextionDriver.h"
 
@@ -245,8 +246,39 @@ void test_heater_action()
     assert(capability.command == HmiCommandId::HomeAnimCapabilities && capability.value == 1);
 }
 
+void test_calibration_page()
+{
+    Fixture f;
+    assert(f.page(10).type == HmiEventType::ConfigEnter);
+    // Opened from the configuration menu: never mistaken for the alarm page.
+    const HmiEvent exit = f.page(HmiCalibrationProtocol::Page);
+    assert(exit.type == HmiEventType::ConfigExit && exit.pageId == HmiCalibrationProtocol::Page);
+    assert(!f.driver.isConfigPage() && !f.driver.isAlarmPage() && !f.driver.isHomePage());
+    assert(NextionHomeSkin::logicalPageFromNativeReport(11, true, 0) == HmiCalibrationProtocol::Page);
+    assert(NextionHomeSkin::logicalPageFromNativeReport(11, false, 0) == 11);
+
+    const auto status = f.receive({'#', 3, 0x60, 0x16, 4});
+    assert(status.command == HmiCommandId::CalibrationStatus && status.value == 4);
+    const auto measure = f.receive({'#', 3, 0x60, 0x17, 8});
+    assert(measure.command == HmiCommandId::CalibrationRequest && measure.value == 8 && !measure.text[0]);
+    // Exact bytes emitted by the native page for reference "7,00" of point 1.
+    const auto reference = f.receive({'#', 7, 0x60, 0x17, 0x20, '7', ',', '0', '0'});
+    uint8_t operation = 0, sensor = 0;
+    assert(HmiCalibrationProtocol::decode(reference.value, operation, sensor));
+    assert(operation == HmiCalibrationProtocol::Reference1 && sensor == HmiCalibrationProtocol::Ph);
+    assert(std::string(reference.text) == "7,00");
+
+    f.serial.transmitted.clear();
+    assert(f.driver.publishHomeText(HmiHomeTextField::CalibrationState, "00102"));
+    assert(f.sent("pageCalib.vaState.txt=\"00102\""));
+    assert(f.driver.publishHomeText(HmiHomeTextField::CalibrationReference2, "4,01"));
+    assert(f.sent("pageCalib.bR2.txt=\"4,01\""));
+    assert(f.page(10).type == HmiEventType::ConfigEnter);
+}
+
 int main()
 {
+    test_calibration_page();
     test_heater_action();
     test_config_pagination_and_alarm_controls();
     test_ota_restores_home_by_name_and_other_pages_by_id();

@@ -19,10 +19,17 @@
 
 namespace {
 constexpr uint32_t kForceEventLifetimeMs = 3000U;
-bool isForceEvent(const HmiEvent& event)
+bool isStatusPoll(const HmiEvent& event)
 {
     return event.type == HmiEventType::Command &&
-        (event.command == HmiCommandId::HomeForceStatus || event.command == HmiCommandId::HomeForceRequest);
+        (event.command == HmiCommandId::HomeForceStatus || event.command == HmiCommandId::CalibrationStatus);
+}
+// Force and calibration actions are bound to what the user sees now:
+// they expire instead of being replayed after a reconnection.
+bool isForceEvent(const HmiEvent& event)
+{
+    return isStatusPoll(event) || (event.type == HmiEventType::Command &&
+        (event.command == HmiCommandId::HomeForceRequest || event.command == HmiCommandId::CalibrationRequest));
 }
 }
 
@@ -1070,7 +1077,7 @@ void FlowConnectDisplayUdpClientModule::pollNextion_()
         if (isForceEvent(event)) {
             // Status is refreshed periodically. Do not fill the reliable queue
             // when offline or busy; a force request is never queued offline.
-            if (!linked_ || (event.command == HmiCommandId::HomeForceStatus &&
+            if (!linked_ || (isStatusPoll(event) &&
                 (reliable_.len || eventHead_ != eventTail_))) {
                 ++drained;
                 continue;
@@ -1534,7 +1541,7 @@ void FlowConnectDisplayUdpClientModule::logEvent_(const char* prefix, const HmiE
         return;
     }
     if (event.type == HmiEventType::Command) {
-        if (event.command == HmiCommandId::HomeForceStatus) return;
+        if (isStatusPoll(event)) return;
         LOGI("%s command=%s value=%u",
              prefix ? prefix : "HMI", commandName_(event.command), (unsigned)event.value);
         return;
@@ -1720,6 +1727,8 @@ const char* FlowConnectDisplayUdpClientModule::commandName_(HmiCommandId command
         case HmiCommandId::HomeHeaterToggle: return "HomeHeaterToggle";
         case HmiCommandId::HomeForceStatus: return "HomeForceStatus";
         case HmiCommandId::HomeForceRequest: return "HomeForceRequest";
+        case HmiCommandId::CalibrationStatus: return "CalibrationStatus";
+        case HmiCommandId::CalibrationRequest: return "CalibrationRequest";
         case HmiCommandId::HomeFillingToggle: return "HomeFillingToggle";
         case HmiCommandId::HomeAnimCapabilities: return "HomeAnimCapabilities";
         default: return "?";
