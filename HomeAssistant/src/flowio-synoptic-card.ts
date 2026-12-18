@@ -245,7 +245,7 @@ class FlowioSynopticCard extends LitElement {
           ${show.meter ? this.meter(742) : nothing}
           ${show.filling ? this.valve(742) : nothing}
           ${show.filtration ? svg`<g transform="translate(0 80)">${this.pumpScreen(PUMP_X, this.entity('filtration'), rpm === undefined ? '— tr/min' : `${Math.round(rpm)} tr/min`, flowText)}</g>` : nothing}
-          ${show.heater ? svg`<g transform="translate(0 -3)">${this.modePlate(MODE_X, mode === 'MODE' ? '—' : mode, entityFor(instance, 'select', 'pl_operating_mode'))}</g>` : nothing}
+          ${show.heater ? svg`<g transform=${`translate(${MODE_X} 205) scale(1.2) translate(${-MODE_X} -196)`}>${this.modePlate(MODE_X, mode === 'MODE' ? '—' : mode, entityFor(instance, 'select', 'pl_operating_mode'))}</g>` : nothing}
           </g>
           ${show.air ? this.airChip() : nothing}
         </svg>
