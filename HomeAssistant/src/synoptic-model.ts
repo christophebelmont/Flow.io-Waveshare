@@ -3,6 +3,7 @@ import { normalizeController } from './entities';
 
 /** Accessoires du synoptique : clé, libellé et affichage par défaut (le compteur d'eau est facultatif). */
 export const ACCESSORIES = [
+  { key: 'air', label: 'Température extérieure (coin)', on: true },
   { key: 'ph', label: 'Cadran pH', on: true },
   { key: 'orp', label: 'Cadran ORP', on: true },
   { key: 'pressure', label: 'Cadran de pression', on: true },
@@ -11,6 +12,7 @@ export const ACCESSORIES = [
   { key: 'filtration', label: 'Pompe de filtration', on: true },
   { key: 'heater', label: 'PAC / chauffage', on: true },
   { key: 'meter', label: 'Compteur d’eau', on: false },
+  { key: 'filling', label: 'Vanne de remplissage (sous le compteur)', on: false },
   { key: 'lights', label: 'Bouton Éclairage', on: true },
   { key: 'alerts', label: 'Bouton Alertes', on: true },
   { key: 'robot', label: 'Bouton Robot', on: true },

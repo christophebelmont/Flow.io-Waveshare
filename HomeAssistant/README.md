@@ -129,7 +129,7 @@ sections:
     show_heater: false    # masquer la PAC
 ```
 
-Dessin du bassin : température d'eau, cadrans pH / ORP / pression, doseurs et niveaux de cuves, pompe de filtration (hélice animée, clic = marche/arrêt), PAC, compteur d'eau, puis boutons Éclairage, Alertes, Robot et Réglages (interface web du contrôleur). Chaque accessoire s'active avec `show_ph`, `show_orp`, `show_pressure`, `show_ph_dosing`, `show_orp_dosing`, `show_filtration`, `show_heater`, `show_meter`, `show_lights`, `show_alerts`, `show_robot`, `show_settings`. Le compteur d'eau lit les valeurs « Total converti » et « Débit converti », à diffuser vers Home Assistant (« Diffusion des données »).
+Dessin du bassin : température d'eau, cadrans pH / ORP / pression, doseurs et niveaux de cuves, pompe de filtration (hélice animée, clic = marche/arrêt), PAC, compteur d'eau, puis boutons Éclairage, Alertes, Robot et Réglages (interface web du contrôleur). Chaque accessoire s'active avec `show_ph`, `show_orp`, `show_pressure`, `show_ph_dosing`, `show_orp_dosing`, `show_filtration`, `show_heater`, `show_meter`, `show_filling` (vanne de remplissage, désactivée par défaut), `show_air`, `show_lights`, `show_alerts`, `show_robot`, `show_settings`. Le compteur d'eau lit les valeurs « Total converti » et « Débit converti », à diffuser vers Home Assistant (« Diffusion des données »).
 
 ## Alarmes
 

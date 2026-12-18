@@ -10,6 +10,7 @@ import { entityFor } from './instance-registry';
 import { available, type Hass } from './model';
 import { ACCESSORIES, fraction, meterDigits, normalizeSynopticConfig, showKey, visibleButtons, type SynopticConfig } from './synoptic-model';
 import { webAddress } from './link-model';
+import { deviceMetricId } from './serial-device-model';
 
 const START = 135, SPAN = 270;
 const PIPE_Y = 268;
@@ -69,22 +70,46 @@ class FlowioSynopticCard extends LitElement {
     </g>`;
   }
 
-  /** Pompe doseuse et cuve (pourcentage estimé par le firmware). */
+  /** Pompe doseuse (interrupteur marche/arrêt) et cuve (pourcentage estimé par le firmware). */
   private doser(x: number, pumpRole: Role, tankRole: Role, label: string, color: string): TemplateResult {
     const pump = this.entity(pumpRole), tank = this.entity(tankRole), running = this.on(pump), percent = this.number(tank);
     const level = fraction(percent, 0, 100) ?? 0, top = 380 - 70 * level;
     return svg`<g class=doser data-running=${running === true ? 'true' : 'false'} style=${`--dose:${color}`}>
       <g role=button tabindex=0 aria-label=${`Pompe ${label}`} @click=${() => this.more(pump)}>
-        <rect class=doser-body x=${x - 24} y=208 width=48 height=44 rx=8></rect>
-        <path class=doser-arrow d=${`M${x} 216 l11 14 h-7 v10 h-8 v-10 h-7 z`}></path>
-        <text class=doser-label x=${x} y=198 text-anchor=middle>${label}</text>
+        <rect class=doser-body x=${x - 24} y=190 width=48 height=58 rx=8></rect>
+        <path class=doser-arrow d=${`M${x} 196 l11 13 h-7 v8 h-8 v-8 h-7 z`}></path>
       </g>
-      <path class=hose d=${`M${x} 252 V ${PIPE_Y - 6} M${x} 252 C ${x} 300 ${x} 296 ${x} 312`}></path>
+      <g class=power data-state=${running === undefined ? 'unknown' : running ? 'on' : 'off'} role=button tabindex=0 aria-label=${`Pompe ${label} : ${running === undefined ? 'indisponible' : running ? 'marche' : 'arrêt'}`}
+          @click=${(e: Event) => { e.stopPropagation(); this.toggle(pump); }} @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter') this.toggle(pump); }}>
+        <circle class=power-disc cx=${x} cy=231 r=10></circle>
+        <path class=power-icon d=${`M${x} 224.5 v6 M${x - 4.5} 226.5 a6 6 0 1 0 9 0`}></path>
+      </g>
+      <path class=hose d=${`M${x} 248 V 312`}></path>
       <g role=button tabindex=0 aria-label=${`Cuve ${label}`} @click=${() => this.more(tank)}>
         <rect class=tank x=${x - 34} y=310 width=68 height=70 rx=10></rect>
         <rect class=tank-fill x=${x - 34} y=${top} width=68 height=${380 - top} rx=10 style=${`fill:${color}`}></rect>
         <text class=tank-text x=${x} y=352 text-anchor=middle>${percent === undefined ? '—' : `${Math.round(percent)}%`}</text>
       </g>
+    </g>`;
+  }
+
+  /** Petit écran posé au-dessus d'une machine : deux valeurs côte à côte. */
+  private screen(x: number, left: string, right: string, target: string, label: string): TemplateResult {
+    return svg`<g class=screen role=button tabindex=0 aria-label=${label} @click=${() => this.more(target)}>
+      <rect class=screen-box x=${x - 76} y=182 width=152 height=28 rx=6></rect>
+      <text class=screen-left x=${x - 70} y=201>${left}</text>
+      <text class=screen-right x=${x + 70} y=201.5 text-anchor=end>${right}</text>
+    </g>`;
+  }
+
+  /** Température extérieure, dans le coin supérieur droit. */
+  private airChip(): TemplateResult {
+    const id = this.entity('air_temperature'), state = this.state(id), value = this.number(id);
+    const unit = gaugeUnit('air_temperature', state?.attributes.unit_of_measurement);
+    return svg`<g class=air role=button tabindex=0 aria-label=${`Température extérieure : ${value ?? 'indisponible'}`} @click=${() => this.more(id)}>
+      <rect class=air-box x=672 y=2 width=126 height=34 rx=17></rect>
+      <text class=air-label x=690 y=24>Ext.</text>
+      <text class=air-value x=788 y=26 text-anchor=end>${value === undefined ? '—' : state!.state + unit}</text>
     </g>`;
   }
 
@@ -110,6 +135,19 @@ class FlowioSynopticCard extends LitElement {
       <rect class=meter-window x=${cx - 40} y=${PIPE_Y - 16} width=80 height=26 rx=4></rect>
       <text class=meter-digits x=${cx} y=${PIPE_Y + 4} text-anchor=middle>${meterDigits(total)}</text>
       <text class=meter-flow x=${cx} y=${PIPE_Y + 30} text-anchor=middle>${flowText}</text>
+    </g>`;
+  }
+
+  /** Vanne de remplissage (sortie « Remplissage ») sous le compteur d'eau : clic = ouvrir / fermer. */
+  private valve(cx: number): TemplateResult {
+    const id = this.entity('filling'), open = this.on(id);
+    return svg`<g class=valve data-state=${open === undefined ? 'unknown' : open ? 'open' : 'closed'} role=button tabindex=0 aria-label=${`Vanne de remplissage : ${open === undefined ? 'indisponible' : open ? 'ouverte' : 'fermée'}`}
+        @click=${() => this.toggle(id)} @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter') this.toggle(id); }}>
+      <path class=pipe-v d=${`M${cx} 316 V 392`}></path>
+      <path class=valve-body d=${`M${cx - 16} 336 L${cx + 16} 356 V336 L${cx - 16} 356 Z`}></path>
+      <path class=valve-stem d=${`M${cx} 346 V 328`}></path>
+      <rect class=valve-handle x=${cx - 13} y=322 width=26 height=7 rx=3></rect>
+      <text class=valve-label x=${cx} y=378 text-anchor=middle>Remplissage</text>
     </g>`;
   }
 
@@ -143,6 +181,12 @@ class FlowioSynopticCard extends LitElement {
     const show = config.show, water = this.number(this.entity('water_temperature')), waterState = this.state(this.entity('water_temperature'));
     const filtrationOn = this.on(this.entity('filtration')) === true, heaterOn = this.on(this.entity('heater')) === true;
     const buttons = visibleButtons(config);
+    const instance = config.instance, setpointId = entityFor(instance, 'number', 'pd7_setpoint'), setpoint = this.number(setpointId);
+    const modeState = this.state(entityFor(instance, 'select', 'pl_operating_mode'));
+    const mode = modeState && available(modeState) ? modeState.state.toUpperCase() : 'MODE';
+    const rpm = this.number(deviceMetricId(instance, 0, 1));
+    const flowState = this.state(meterEntity(instance, 'flow'));
+    const flowText = flowState && available(flowState) ? `${flowState.state} ${flowState.attributes.unit_of_measurement ?? ''}`.trim() : '—';
     const waterText = water === undefined ? '—' : waterState!.state + gaugeUnit('water_temperature', waterState!.attributes.unit_of_measurement);
     return html`<ha-card class=${designClass(config)}><div class=body>
       <div class=scene>
@@ -169,6 +213,10 @@ class FlowioSynopticCard extends LitElement {
           ${show.filtration ? this.pill(420, this.entity('filtration'), 'Filtration') : nothing}
           ${show.heater ? this.pill(580, this.entity('heater'), 'Chauffage') : nothing}
           ${show.meter ? this.meter(722) : nothing}
+          ${show.filling ? this.valve(722) : nothing}
+          ${show.filtration ? this.screen(420, rpm === undefined ? '— tr/min' : `${Math.round(rpm)} tr/min`, flowText, this.entity('filtration'), 'Vitesse et débit de la pompe') : nothing}
+          ${show.heater ? this.screen(580, mode, setpoint === undefined ? '—' : `${setpoint}°C`, setpointId, 'Mode et consigne de la PAC') : nothing}
+          ${show.air ? this.airChip() : nothing}
         </svg>
         ${show.filtration ? this.machine('pump', 420, 150, filtrationOn, 'Pompe de filtration') : nothing}
         ${show.heater ? this.machine('heatpump', 580, 130, heaterOn, 'Pompe à chaleur') : nothing}
@@ -207,6 +255,23 @@ class FlowioSynopticCard extends LitElement {
     .doser[data-running=true] .doser-arrow{opacity:1;animation:pulse 1s ease-in-out infinite}
     @keyframes pulse{50%{opacity:.35}}
     .doser-label{font-size:15px;font-weight:700;fill:rgba(255,255,255,.92)}
+    .power-disc{fill:#16283d;stroke:#8fa3ba;stroke-width:2}
+    .power-icon{fill:none;stroke:#cbd5e1;stroke-width:2;stroke-linecap:round}
+    .power[data-state=on] .power-disc{fill:#0f5132;stroke:#34d399}
+    .power[data-state=on] .power-icon{stroke:#7dffc0}
+    .screen-box{fill:#06121f;stroke:rgba(143,163,186,.8);stroke-width:2}
+    .screen-left{font-size:12px;font-weight:700;fill:#f5a623;letter-spacing:.5px}
+    .screen-right{font-size:14px;font-weight:700;fill:#e8f6ff}
+    .air-box{fill:rgba(6,28,56,.85);stroke:rgba(110,200,255,.7);stroke-width:2}
+    .air-label{font-size:13px;font-weight:600;fill:rgba(255,255,255,.75)}
+    .air-value{font-size:20px;font-weight:700;fill:#fff}
+    .pipe-v{fill:none;stroke:#8fa3ba;stroke-width:14;stroke-linecap:round}
+    .valve-body{fill:#1d3550;stroke:#cbd5e1;stroke-width:3;stroke-linejoin:round}
+    .valve-stem{stroke:#cbd5e1;stroke-width:3}
+    .valve-handle{fill:#ef4444}
+    .valve[data-state=open] .valve-handle{fill:#34d399}
+    .valve[data-state=open] .valve-body{fill:#0f5132}
+    .valve-label{font-size:12px;font-weight:600;fill:rgba(255,255,255,.88);paint-order:stroke;stroke:rgba(5,25,50,.8);stroke-width:3px}
     .hose{fill:none;stroke:var(--dose);stroke-width:4;stroke-linecap:round;opacity:.85}
     .tank{fill:rgba(255,255,255,.08);stroke:rgba(255,255,255,.55);stroke-width:2.5}
     .tank-fill{opacity:.75}

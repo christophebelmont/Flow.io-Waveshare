@@ -4,7 +4,7 @@ import { ACCESSORIES, fraction, meterDigits, normalizeSynopticConfig, showKey, v
 describe('synoptique piscine', () => {
   it('tous les accessoires sont affichés par défaut, sauf le compteur d’eau', () => {
     const config = normalizeSynopticConfig({});
-    for (const accessory of ACCESSORIES) expect(config.show[accessory.key]).toBe(accessory.key !== 'meter');
+    for (const accessory of ACCESSORIES) expect(config.show[accessory.key]).toBe(accessory.key !== 'meter' && accessory.key !== 'filling');
     expect(config.design).toBe('flowio');
     expect(config.type).toBe('custom:flowio-synoptic-card');
   });
