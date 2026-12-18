@@ -15,6 +15,8 @@ import { deviceMetricId } from './serial-device-model';
 
 const START = 135, SPAN = 270;
 const PIPE_Y = 268;
+/** Niveau des machines (pompe, PAC) : celui des cuves, sous le bord du bassin. */
+const MACH_Y = 345, PUMP_X = 432, PAC_X = 590;
 
 /**
  * Synoptique de la piscine : le bassin et ses cadrans, la canalisation avec les doseurs, la pompe, la PAC et le compteur,
@@ -97,11 +99,11 @@ class FlowioSynopticCard extends LitElement {
   /** Plaque « MODE » posée au-dessus de la PAC, comme sur l'écran Nextion. */
   private modePlate(x: number, mode: string, target: string): TemplateResult {
     return svg`<g class=mode-plate role=button tabindex=0 aria-label=${`Mode : ${mode}`} @click=${() => this.more(target)}>
-      <rect class=mode-frame x=${x - 76} y=182 width=152 height=28 rx=6></rect>
-      <path class=mode-label-bg d=${`M${x - 74} 184 h44 l-8 24 h-36 z`}></path>
-      <text class=mode-label x=${x - 62} y=201>MODE</text>
+      <rect class=mode-frame x=${x - 72} y=182 width=144 height=28 rx=6></rect>
+      <path class=mode-label-bg d=${`M${x - 70} 184 h42 l-8 24 h-36 z`}></path>
+      <text class=mode-label x=${x - 58} y=201>MODE</text>
       <text class=mode-value x=${x + 8} y=202 text-anchor=middle>${mode}</text>
-      <circle class=mode-dot cx=${x + 66} cy=196 r=3></circle>
+      <circle class=mode-dot cx=${x + 62} cy=196 r=3></circle>
     </g>`;
   }
 
@@ -109,15 +111,15 @@ class FlowioSynopticCard extends LitElement {
   private pumpScreen(x: number, id: string, rpm: string, flow: string): TemplateResult {
     const on = this.on(id);
     return svg`<g class=pump-screen data-state=${on === undefined ? 'unknown' : on ? 'on' : 'off'}>
-      <rect class=screen-box x=${x - 76} y=176 width=152 height=40 rx=7></rect>
+      <rect class=screen-box x=${x - 72} y=176 width=144 height=40 rx=7></rect>
       <g class=power role=button tabindex=0 aria-label=${`Filtration : ${on === undefined ? 'indisponible' : on ? 'marche' : 'arrêt'}`}
           @click=${() => this.toggle(id)} @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter') this.toggle(id); }}>
         <circle class=power-disc cx=${x - 54} cy=196 r=14></circle>
         <path class=power-icon d=${`M${x - 54} 187 v8 M${x - 60.5} 190 a9 9 0 1 0 13 0`}></path>
       </g>
       <g role=button tabindex=0 aria-label="Vitesse et débit de la pompe" @click=${() => this.more(id)}>
-        <text class=screen-right x=${x + 70} y=192 text-anchor=end>${rpm}</text>
-        <text class=screen-right x=${x + 70} y=209 text-anchor=end>${flow}</text>
+        <text class=screen-right x=${x + 66} y=192 text-anchor=end>${rpm}</text>
+        <text class=screen-right x=${x + 66} y=209 text-anchor=end>${flow}</text>
       </g>
     </g>`;
   }
@@ -194,7 +196,7 @@ class FlowioSynopticCard extends LitElement {
   /** Machine animée (hélice qui tourne), posée sur la canalisation en pourcentages du dessin ; `power` rend cliquable le bouton dessiné sur la machine. */
   private machine(kind: 'pump' | 'heatpump', x: number, width: number, running: boolean, label: string, power?: string, screen?: string, screenTarget?: string) {
     const on = power ? this.on(power) : undefined;
-    return html`<div class=machine-slot style=${`left:${(x / 800 * 100).toFixed(2)}%;top:${(PIPE_Y / 412 * 100).toFixed(2)}%;width:${(width / 800 * 100).toFixed(2)}%`}>
+    return html`<div class=machine-slot style=${`left:${(x / 800 * 100).toFixed(2)}%;top:${(MACH_Y / 412 * 100).toFixed(2)}%;width:${(width / 800 * 100).toFixed(2)}%`}>
       <flowio-machine class=machine kind=${kind} label=${label} .running=${running}></flowio-machine>
       ${screen ? html`<button type=button class=machine-screen aria-label=${`Consigne : ${screen}`} @click=${() => this.more(screenTarget!)}>${screen}</button>` : nothing}
       ${power ? html`<button type=button class=hotspot data-state=${on === undefined ? 'unknown' : on ? 'on' : 'off'} aria-label=${`${label} : ${on === undefined ? 'indisponible' : on ? 'marche, arrêter' : 'arrêt, démarrer'}`} @click=${() => this.toggle(power)}></button>` : nothing}
@@ -232,20 +234,20 @@ class FlowioSynopticCard extends LitElement {
           ${show.ph ? this.gauge(185, 108, 150, 'ph', 'pH') : nothing}
           ${show.orp ? this.gauge(615, 108, 150, 'orp', 'ORP') : nothing}
           <g class=pipes>
-            <path class=pipe d=${`M118 ${PIPE_Y} H ${show.meter ? 672 : 760}`}></path>
-            <path class=pipe-flow data-running=${filtrationOn ? 'true' : 'false'} d=${`M118 ${PIPE_Y} H ${show.meter ? 672 : 760}`}></path>
+            <path class=pipe d=${`M118 ${PIPE_Y} H 350 V ${MACH_Y} H 665 V ${PIPE_Y} H ${show.meter ? 672 : 760}`}></path>
+            <path class=pipe-flow data-running=${filtrationOn ? 'true' : 'false'} d=${`M118 ${PIPE_Y} H 350 V ${MACH_Y} H 665 V ${PIPE_Y} H ${show.meter ? 672 : 760}`}></path>
           </g>
           ${show.pressure ? this.gauge(70, PIPE_Y - 6, 120, 'pressure', 'Pression') : nothing}
           ${show.ph_dosing ? this.doser(205, 'ph_pump', 'ph_tank_percent', 'pH', '#3b9cff') : nothing}
           ${show.orp_dosing ? this.doser(300, 'disinfection_pump', 'disinfection_tank_percent', 'ORP', '#f5a623') : nothing}
           ${show.meter ? this.meter(722) : nothing}
           ${show.filling ? this.valve(722) : nothing}
-          ${show.filtration ? this.pumpScreen(420, this.entity('filtration'), rpm === undefined ? '— tr/min' : `${Math.round(rpm)} tr/min`, flowText) : nothing}
-          ${show.heater ? this.modePlate(580, mode === 'MODE' ? '—' : mode, entityFor(instance, 'select', 'pl_operating_mode')) : nothing}
+          ${show.filtration ? svg`<g transform="translate(0 80)">${this.pumpScreen(PUMP_X, this.entity('filtration'), rpm === undefined ? '— tr/min' : `${Math.round(rpm)} tr/min`, flowText)}</g>` : nothing}
+          ${show.heater ? svg`<g transform="translate(0 80)">${this.modePlate(PAC_X, mode === 'MODE' ? '—' : mode, entityFor(instance, 'select', 'pl_operating_mode'))}</g>` : nothing}
           ${show.air ? this.airChip() : nothing}
         </svg>
-        ${show.filtration ? this.machine('pump', 420, 150, filtrationOn, 'Pompe de filtration') : nothing}
-        ${show.heater ? this.machine('heatpump', 580, 130, heaterOn, 'Pompe à chaleur', this.entity('heater'), setpoint === undefined ? '—' : `${setpoint}°`, setpointId) : nothing}
+        ${show.filtration ? this.machine('pump', PUMP_X, 150, filtrationOn, 'Pompe de filtration') : nothing}
+        ${show.heater ? this.machine('heatpump', PAC_X, 130, heaterOn, 'Pompe à chaleur', this.entity('heater'), setpoint === undefined ? '—' : `${setpoint}°`, setpointId) : nothing}
       </div>
       ${buttons.length ? html`<div class=actions>${buttons.map(button => this.button(button))}</div>` : nothing}
     </div></ha-card>`;
