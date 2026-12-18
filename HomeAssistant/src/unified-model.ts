@@ -64,17 +64,17 @@ export interface SeparatorSection {
 }
 
 /** Éléments individuels (un par mesure, entrée ou sortie), affichés par le composant `flowio-element`. */
-export const ELEMENT_KINDS = ['measure', 'sensor', 'switch', 'binary'] as const;
+export const ELEMENT_KINDS = ['measure', 'sensor', 'switch', 'binary', 'logo'] as const;
 export type ElementKind = typeof ELEMENT_KINDS[number];
 export const GAUGE_DISPLAYS = ['arc', 'three_quarter', 'bar', 'value'] as const;
 export const SWITCH_DISPLAYS = ['toggle', 'checkbox', 'button', 'tile', 'status'] as const;
 export const BINARY_DISPLAYS = ['status', 'checkbox'] as const;
 export const DISPLAYS: Record<ElementKind, readonly string[]> = {
-  measure: GAUGE_DISPLAYS, sensor: GAUGE_DISPLAYS, switch: SWITCH_DISPLAYS, binary: BINARY_DISPLAYS
+  measure: GAUGE_DISPLAYS, sensor: GAUGE_DISPLAYS, switch: SWITCH_DISPLAYS, binary: BINARY_DISPLAYS, logo: ['banner']
 };
 export const DISPLAY_LABELS: Record<string, string> = {
   arc: 'Demi-cercle', three_quarter: '3/4 de cercle', bar: 'Barre', value: 'Valeur seule',
-  toggle: 'Interrupteur', checkbox: 'Case à cocher', button: 'Bouton', tile: 'Tuile', status: 'Pastille d’état'
+  banner: 'Logo avec signature', toggle: 'Interrupteur', checkbox: 'Case à cocher', button: 'Bouton', tile: 'Tuile', status: 'Pastille d’état'
 };
 
 export interface ElementSection {
@@ -108,7 +108,8 @@ export interface UnifiedConfig {
   sections: UnifiedSection[];
 }
 
-export const DEFAULT_SECTIONS: readonly SectionType[] = ['link'];
+/** Une carte neuve ne contient que le logo Flow.io. */
+export const DEFAULT_SECTIONS: readonly { type: SectionType | 'logo' }[] = [{ type: 'logo' }];
 
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const text = (value: unknown, field: string): string | undefined => {
@@ -146,7 +147,7 @@ export function normalizeUnifiedConfig(input: unknown): UnifiedConfig {
   const columns = raw.columns === undefined ? 0 : raw.columns;
   if (typeof columns !== 'number' || !Number.isInteger(columns) || columns < 0 || columns > 4) throw new Error('columns attendu : 0 (auto) à 4');
   if (raw.sections !== undefined && !Array.isArray(raw.sections)) throw new Error('sections doit être une liste');
-  const sections = (raw.sections ?? DEFAULT_SECTIONS.map(type => ({ type }))) as unknown[];
+  const sections = (raw.sections ?? DEFAULT_SECTIONS.map(section => ({ ...section }))) as unknown[];
   const controller = text(raw.controller, 'controller');
   return {
     title: typeof raw.title === 'string' ? raw.title : 'Flow.io',
@@ -164,7 +165,7 @@ export function childConfig(config: UnifiedConfig, section: CardSection): Record
   return child;
 }
 
-const ELEMENT_ICONS: Record<ElementKind, string> = { measure: 'mdi:gauge', sensor: 'mdi:gauge-low', switch: 'mdi:toggle-switch-outline', binary: 'mdi:checkbox-marked-circle-outline' };
+const ELEMENT_ICONS: Record<ElementKind, string> = { measure: 'mdi:gauge', sensor: 'mdi:gauge-low', switch: 'mdi:toggle-switch-outline', binary: 'mdi:checkbox-marked-circle-outline', logo: 'mdi:image-outline' };
 const MEASURE_ICONS: Record<Measurement, string> = { water_temperature: 'mdi:pool-thermometer', air_temperature: 'mdi:thermometer', ph: 'mdi:flask-outline', orp: 'mdi:water-check-outline', pressure: 'mdi:gauge' };
 /** Configuration transmise à `flowio-element` : l'instance et le design viennent toujours de la carte unique. */
 export function elementConfig(config: UnifiedConfig, section: ElementSection): Record<string, unknown> {
@@ -180,7 +181,7 @@ export function sectionIcon(section: UnifiedSection): string {
 const MEASURE_LABELS: Record<Measurement, string> = { water_temperature: 'Eau', air_temperature: 'Air', ph: 'pH', orp: 'ORP', pressure: 'Pression' };
 export function sectionLabel(section: UnifiedSection): string {
   if (section.type === 'separator') return 'Séparateur';
-  if (isElement(section)) return section.role ? MEASURE_LABELS[section.role] : ({ sensor: 'Entrée analogique', switch: 'Sortie', binary: 'Entrée numérique' } as Record<string, string>)[section.type];
+  if (isElement(section)) return section.role ? MEASURE_LABELS[section.role] : ({ sensor: 'Entrée analogique', switch: 'Sortie', binary: 'Entrée numérique', logo: 'Logo Flow.io' } as Record<string, string>)[section.type];
   return SECTIONS[section.type].label;
 }
 

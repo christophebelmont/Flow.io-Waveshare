@@ -127,6 +127,7 @@ export class FlowioCardEditor extends LitElement {
 
   private sectionOptions(section: UnifiedSection, index: number) {
     const element = isElement(section);
+    if (section.type === 'logo') return html`<p class=hint>Logo Flow.io : aucun réglage.</p>`;
     const entityFilter = section.type === 'sensor' ? ['sensor'] : section.type === 'switch' ? ['switch'] : ['binary_sensor'];
     const schema = [
       { name: 'title', selector: { text: {} } },
@@ -156,7 +157,7 @@ export class FlowioCardEditor extends LitElement {
     const details = (group: SectionGroup | 'inputs', label: string, icon: string, content: unknown) => html`<details><summary><ha-icon .icon=${icon} aria-hidden=true></ha-icon>${label}</summary><div class=choices>${content}</div></details>`;
     return html`<div class=add>
       <h3>Ajouter</h3>
-      ${details('pool', GROUP_LABELS.pool.label, GROUP_LABELS.pool.icon, html`${measures.map(([label, role]) => choice(label, sectionIcon(element('measure', { role })), () => element('measure', { role })))}${blocks('pool')}`)}
+      ${details('pool', GROUP_LABELS.pool.label, GROUP_LABELS.pool.icon, html`${choice('Logo Flow.io', 'mdi:image-outline', () => element('logo'))}${measures.map(([label, role]) => choice(label, sectionIcon(element('measure', { role })), () => element('measure', { role })))}${blocks('pool')}`)}
       ${details('inputs', 'Entrées', 'mdi:import', html`${choice('Entrée analogique', 'mdi:gauge-low', () => element('sensor'))}${choice('Entrée numérique', 'mdi:checkbox-marked-circle-outline', () => element('binary'))}`)}
       ${details('equipment', GROUP_LABELS.equipment.label, GROUP_LABELS.equipment.icon, html`${choice('Sortie', 'mdi:toggle-switch-outline', () => element('switch'))}${blocks('equipment')}`)}
       ${(['serial', 'alarms', 'history'] as SectionGroup[]).map(group => details(group, GROUP_LABELS[group].label, GROUP_LABELS[group].icon, blocks(group)))}
