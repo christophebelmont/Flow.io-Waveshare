@@ -27,7 +27,9 @@ const MACH_Y = 345, PUMP_X = 436, PAC_X = 598, MODE_X = 510;
  */
 class FlowioSynopticCard extends LitElement {
   readonly instanceResolver = new InstanceController(this, () => this.hass, () => this.config);
-  static properties = { hass: { attribute: false }, config: { state: true } };
+  static properties = { hass: { attribute: false }, config: { state: true }, awaiting: { state: true } };
+  /** Commandes envoyées dont le firmware n'a pas encore confirmé le nouvel état (id → état attendu). */
+  private awaiting = new Map<string, boolean>();
   declare hass?: Hass;
   private config?: SynopticConfig;
 
@@ -52,11 +54,23 @@ class FlowioSynopticCard extends LitElement {
   private toggle(id: string) {
     const current = this.on(id);
     if (current === undefined) return;
+    this.awaiting = new Map(this.awaiting).set(id, !current);
+    window.setTimeout(() => this.settle(id), 12000);
     this.hass!.callService('switch', current ? 'turn_off' : 'turn_on', { entity_id: id }).catch((error: unknown) => {
+      this.settle(id);
       const message = error instanceof Error ? error.message : String(error);
       this.dispatchEvent(new CustomEvent('hass-notification', { detail: { message: `Commande refusée (${id}) : ${message}` }, bubbles: true, composed: true }));
     });
   }
+  private settle(id: string) {
+    if (!this.awaiting.has(id)) return;
+    const next = new Map(this.awaiting); next.delete(id); this.awaiting = next;
+  }
+  /** Le firmware a confirmé l'état attendu : fin de l'attente. */
+  protected willUpdate() {
+    for (const [id, expected] of this.awaiting) if (this.on(id) === expected) this.settle(id);
+  }
+  private pending(id: string): string { return this.awaiting.has(id) ? 'true' : 'false'; }
   private entity(role: Role): string { return entityId(this.config!.instance, role); }
 
   /** Cadran de 270° (zones de qualité du firmware pour le pH et l'ORP, zones Nextion pour la pression). */
@@ -69,7 +83,9 @@ class FlowioSynopticCard extends LitElement {
     const k = size / 120;
     return svg`<g class=gauge transform=${`translate(${cx - size / 2} ${cy - size / 2}) scale(${k})`} role=button tabindex=0 aria-label=${`${label} : ${value ?? 'indisponible'}`}
         @click=${() => this.more(id)} @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter') this.more(id); }}>
-      <circle class=gauge-plate cx=60 cy=60 r=58></circle>
+      <circle class=gauge-rim cx=60 cy=60 r=59></circle>
+      <circle class=gauge-plate cx=60 cy=60 r=55></circle>
+      <path class=gauge-gloss d="M16 48 A46 46 0 0 1 60 14"></path>
       <path class=gauge-track d=${bandPath(scale.min, scale.max, scale.min, scale.max, 46, START, SPAN)}></path>
       ${quality?.bands.map(band => svg`<path class=${`band band-${band.tone}`} d=${bandPath(band.from, band.to, scale.min, scale.max, 46, START, SPAN)}></path>`) ?? nothing}
       ${marker ? svg`<circle class=gauge-marker cx=${marker.x} cy=${marker.y} r=5.5></circle>` : nothing}
@@ -100,7 +116,7 @@ class FlowioSynopticCard extends LitElement {
         </g>
         <path class=doser-gloss d=${`M${x - 10} 199 a14 14 0 0 1 12 -3`}></path>
       </g>
-      <g class=power data-state=${running === undefined ? 'unknown' : running ? 'on' : 'off'} role=button tabindex=0 aria-label=${`Pompe ${label} : ${running === undefined ? 'indisponible' : running ? 'marche' : 'arrêt'}`}
+      <g class=power data-pending=${this.pending(pump)} data-state=${running === undefined ? 'unknown' : running ? 'on' : 'off'} role=button tabindex=0 aria-label=${`Pompe ${label} : ${running === undefined ? 'indisponible' : running ? 'marche' : 'arrêt'}`}
           @click=${(e: Event) => { e.stopPropagation(); this.toggle(pump); }} @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter') this.toggle(pump); }}>
         <circle class=power-disc cx=${x} cy=236 r=9></circle>
         <path class=power-icon d=${`M${x} 230 v5.5 M${x - 4} 232 a5.5 5.5 0 1 0 8 0`}></path>
@@ -108,6 +124,7 @@ class FlowioSynopticCard extends LitElement {
       <path class=hose d=${`M${x} 250 V 298`}></path>
       ${running === true ? svg`<circle class=drop cx=${x} cy=250 r=2.4></circle>` : nothing}
       <g role=button tabindex=0 aria-label=${`Bidon ${label}`} @click=${() => this.more(tank)}>
+        <ellipse class=shadow cx=${x} cy=382 rx=34 ry=4.5></ellipse>
         <clipPath id=${id}><path d=${outline}></path></clipPath>
         <rect class=cap x=${x - 12} y=297 width=24 height=11 rx=3></rect>
         <path class=tank d=${outline}></path>
@@ -166,7 +183,7 @@ class FlowioSynopticCard extends LitElement {
     const on = this.on(id), readings = rpm !== undefined && flow !== undefined;
     return svg`<g class=pump-screen data-state=${on === undefined ? 'unknown' : on ? 'on' : 'off'}>
       <rect class=screen-box x=${x - 72} y=176 width=${readings ? 144 : 44} height=40 rx=7></rect>
-      <g class=power role=button tabindex=0 aria-label=${`Filtration : ${on === undefined ? 'indisponible' : on ? 'marche' : 'arrêt'}`}
+      <g class=power data-pending=${this.pending(id)} role=button tabindex=0 aria-label=${`Filtration : ${on === undefined ? 'indisponible' : on ? 'marche' : 'arrêt'}`}
           @click=${() => this.toggle(id)} @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter') this.toggle(id); }}>
         <circle class=power-disc cx=${x - 54} cy=196 r=14></circle>
         <path class=power-icon d=${`M${x - 54} 187 v8 M${x - 60.5} 190 a9 9 0 1 0 13 0`}></path>
@@ -234,7 +251,7 @@ class FlowioSynopticCard extends LitElement {
   /** Vanne de remplissage (sortie « Remplissage ») sous le compteur d'eau : clic = ouvrir / fermer. */
   private valve(cx: number): TemplateResult {
     const id = this.entity('filling'), open = this.on(id);
-    return svg`<g class=valve data-state=${open === undefined ? 'unknown' : open ? 'open' : 'closed'} role=button tabindex=0 aria-label=${`Vanne de remplissage : ${open === undefined ? 'indisponible' : open ? 'ouverte' : 'fermée'}`}
+    return svg`<g class=valve data-pending=${this.pending(id)} data-state=${open === undefined ? 'unknown' : open ? 'open' : 'closed'} role=button tabindex=0 aria-label=${`Vanne de remplissage : ${open === undefined ? 'indisponible' : open ? 'ouverte' : 'fermée'}`}
         @click=${() => this.toggle(id)} @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter') this.toggle(id); }}>
       ${this.tube(`M${cx} 316 V 392`, false, false)}
       <path class=valve-body d=${`M${cx - 16} 336 L${cx + 16} 356 V336 L${cx - 16} 356 Z`}></path>
@@ -258,7 +275,7 @@ class FlowioSynopticCard extends LitElement {
         <ha-icon icon=${active ? 'mdi:alert-outline' : 'mdi:check-circle-outline'} aria-hidden=true></ha-icon>Alertes${active && count ? ` · ${count}` : ''}</button>`;
     }
     const id = this.entity(kind === 'lights' ? 'lighting' : 'robot'), on = this.on(id);
-    return html`<button type=button class=action data-on=${on === true ? 'true' : 'false'} ?disabled=${on === undefined} @click=${() => this.toggle(id)}>
+    return html`<button type=button class=action data-pending=${this.pending(id)} data-on=${on === true ? 'true' : 'false'} ?disabled=${on === undefined} @click=${() => this.toggle(id)}>
       <ha-icon icon=${kind === 'lights' ? 'mdi:lightbulb-outline' : 'mdi:robot-vacuum'} aria-hidden=true></ha-icon>${kind === 'lights' ? 'Éclairage' : 'Robot'}</button>`;
   }
 
@@ -271,7 +288,7 @@ class FlowioSynopticCard extends LitElement {
     return html`<div class=machine-slot style=${`left:${((x - width / 2) / 800 * 100).toFixed(3)}%;top:${((centre + GAP - height / 2) / HEIGHT * 100).toFixed(3)}%;width:${(width / 800 * 100).toFixed(3)}%`}>
       <flowio-machine class=machine kind=${kind} label=${label} .running=${running}></flowio-machine>
       ${screen ? html`<button type=button class=machine-screen aria-label=${`Consigne : ${screen}`} @click=${() => this.more(screenTarget!)}>${screen}</button>` : nothing}
-      ${power ? html`<button type=button class=hotspot data-state=${on === undefined ? 'unknown' : on ? 'on' : 'off'} aria-label=${`${label} : ${on === undefined ? 'indisponible' : on ? 'marche, arrêter' : 'arrêt, démarrer'}`} @click=${() => this.toggle(power)}></button>` : nothing}
+      ${power ? html`<button type=button class=hotspot data-pending=${this.pending(power)} data-state=${on === undefined ? 'unknown' : on ? 'on' : 'off'} aria-label=${`${label} : ${on === undefined ? 'indisponible' : on ? 'marche, arrêter' : 'arrêt, démarrer'}`} @click=${() => this.toggle(power)}></button>` : nothing}
     </div>`;
   }
 
@@ -303,6 +320,7 @@ class FlowioSynopticCard extends LitElement {
           </g>
           <g class=pool>
             <ellipse class=pool-rim cx=400 cy=104 rx=372 ry=84></ellipse>
+            <ellipse class=pool-tiles cx=400 cy=104 rx=372 ry=84></ellipse>
             <ellipse class=pool-water cx=400 cy=104 rx=350 ry=64 fill=url(#water)></ellipse>
             <path class=pool-wave d="M120 110 q40 -14 80 0 t80 0 M520 98 q40 -14 80 0 t80 0 M300 142 q50 -14 100 0 t100 0"></path>
             <g class=thermo transform="translate(331 99) scale(.6)"><rect x=-6 y=0 width=12 height=44 rx=6></rect><circle cx=0 cy=50 r=13></circle></g>
@@ -341,10 +359,13 @@ class FlowioSynopticCard extends LitElement {
     [role=button]{cursor:pointer;outline:none}
     [role=button]:focus-visible{outline:2px solid var(--primary-color);outline-offset:2px}
     .pool-rim{fill:#2c4a69;stroke:#8fa6bf;stroke-width:8}
+    .pool-tiles{fill:none;stroke:rgba(20,40,70,.55);stroke-width:7.5;stroke-dasharray:2 22}
     .pool-wave{fill:none;stroke:rgba(255,255,255,.5);stroke-width:3;stroke-linecap:round}
     .pool-temp{font-size:40px;font-weight:700;fill:#fff;paint-order:stroke;stroke:rgba(5,40,80,.45);stroke-width:4px}
     .thermo rect,.thermo circle{fill:#ff6b5e;stroke:#fff;stroke-width:3.5}
-    .gauge-plate{fill:rgba(6,28,56,.9);stroke:rgba(110,200,255,.7);stroke-width:3}
+    .gauge-rim{fill:#8da4bd;stroke:#dbe7f3;stroke-width:1.5}
+    .gauge-gloss{fill:none;stroke:rgba(255,255,255,.28);stroke-width:5;stroke-linecap:round}
+    .gauge-plate{fill:rgba(6,28,56,.96);stroke:#2b4b6e;stroke-width:2}
     .gauge-track{fill:none;stroke:rgba(255,255,255,.16);stroke-width:9;stroke-linecap:butt}
     .band{fill:none;stroke-width:9}
     .band-good{stroke:#22c55e}.band-medium{stroke:#fb923c}.band-bad{stroke:#ef4444}.band-watch{stroke:#facc15}.band-outside{stroke:#94a3b8}
@@ -372,6 +393,7 @@ class FlowioSynopticCard extends LitElement {
     .drop{fill:var(--dose);animation:flowio-drop 1.1s linear infinite}
     @keyframes flowio-drop{0%{transform:translateY(0);opacity:1}100%{transform:translateY(44px);opacity:.2}}
     .cap{fill:var(--dose);stroke:rgba(0,0,0,.3);stroke-width:1.5}
+    .shadow{fill:rgba(0,0,0,.35)}
     .tank{fill:rgba(255,255,255,.07)}
     .tank-outline{fill:none;stroke:rgba(255,255,255,.65);stroke-width:2.5;stroke-linejoin:round}
     .liquid{fill:var(--dose);opacity:.85;animation:flowio-wave 3s ease-in-out infinite alternate}
@@ -436,6 +458,7 @@ class FlowioSynopticCard extends LitElement {
     .meter-red{fill:#dc2626}
     .meter-flow{font-size:13px;font-weight:600;fill:rgba(255,255,255,.88)}
     .machine-slot{position:absolute;pointer-events:none}
+    .machine-slot::after{content:'';position:absolute;left:8%;right:8%;bottom:-3%;height:10%;border-radius:50%;background:radial-gradient(ellipse at center,rgba(0,0,0,.45),transparent 70%);z-index:-1}
     .machine{max-width:none}
     .hotspot{position:absolute;left:71.5%;top:55%;width:24%;aspect-ratio:1;padding:0;border:2px solid transparent;border-radius:50%;background:transparent;cursor:pointer;pointer-events:auto}
     .hotspot[data-state=on]{border-color:#34d399;box-shadow:0 0 8px #34d399}
@@ -443,12 +466,14 @@ class FlowioSynopticCard extends LitElement {
         .actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(110px,100%),1fr));gap:clamp(8px,1.2cqw,20px)}
         .action{display:flex;align-items:center;justify-content:center;gap:.5em;padding:.75em .6em;border:1px solid var(--divider-color);border-radius:1em;background:rgba(255,255,255,.06);color:inherit;font:inherit;font-size:clamp(14px,2.1cqw,44px);font-weight:600;text-decoration:none;cursor:pointer}
     .action ha-icon{--mdc-icon-size:1.6em;color:var(--primary-color)}
+    [data-pending=true]{animation:flowio-pending .8s ease-in-out infinite}
+    @keyframes flowio-pending{50%{opacity:.45}}
     .action[data-on=true]{border-color:#facc15;background:rgba(250,204,21,.14)}
     .action[data-on=true] ha-icon{color:#facc15}
     .action[data-tone=ok] ha-icon{color:#34d399}.action[data-tone=alert]{border-color:#ef4444;background:rgba(239,68,68,.16)}.action[data-tone=alert] ha-icon{color:#ef4444}
     .action:disabled,.action[aria-disabled=true]{opacity:.5;cursor:default}
     @container(max-width:420px){.actions{grid-template-columns:repeat(2,1fr)}}
-    @media(prefers-reduced-motion:reduce){.pipe-flow,.rotor-spin,.liquid,.float,.eye,.drop{animation:none!important}}
+    @media(prefers-reduced-motion:reduce){.pipe-flow,.rotor-spin,.liquid,.float,.eye,.drop,[data-pending=true]{animation:none!important}}
   `;
 }
 
