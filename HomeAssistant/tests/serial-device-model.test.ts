@@ -96,3 +96,18 @@ describe('Flow.io Polytropic / AquaGem cards', () => {
     expect(() => deviceMetricId('unit_a',-1,29)).toThrow();
   });
 });
+
+describe('cadran PAC', () => {
+  it('icône de mode et position dans la plage', async () => {
+    const { operationModeIcon, dialFraction } = await import('../src/serial-device-model');
+    expect(operationModeIcon(undefined)).toBe('mdi:power-sleep');
+    expect(operationModeIcon(0)).toBe('mdi:power-sleep');
+    expect(operationModeIcon(1)).toBe('mdi:autorenew');
+    expect(operationModeIcon(2)).toBe('mdi:brain');
+    expect(operationModeIcon(6)).toBe('mdi:rocket-launch-outline');
+    expect(operationModeIcon(7)).toBe('mdi:leaf');
+    expect(dialFraction(28, { min: 10, max: 40, step: 1 })).toBeCloseTo(0.6);
+    expect(dialFraction(50, { min: 10, max: 40, step: 1 })).toBe(1);
+    expect(dialFraction(undefined, { min: 10, max: 40, step: 1 })).toBeUndefined();
+  });
+});

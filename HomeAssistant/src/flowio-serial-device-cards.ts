@@ -2,12 +2,12 @@ import './flowio-machine';
 import { designClass, designField } from './design';
 import { EditorInstances, controllerField } from './instance';
 import { InstanceController } from './instance';
-import { LitElement, html, css, nothing } from 'lit';
+import { LitElement, html, css, nothing, svg } from 'lit';
 import { ensureHaElements } from './ha-controls';
 import type { Hass } from './model';
 import {
   compressorFrequencyId, compressorStatus, deviceMetricId, faultStatus,
-  heaterStatus, nextTarget, operationMode, waterFlowId, waterFlowStatus, defrostId, defrostStatus, normalizeSerialDeviceConfig, numericMetric,
+  heaterStatus, nextTarget, operationMode, operationModeIndex, operationModeIcon, dialFraction, waterFlowId, waterFlowStatus, defrostId, defrostStatus, normalizeSerialDeviceConfig, numericMetric,
   numericValue, powerEntity, powerState, reading, setpointEntity, targetAllowed, targetRange,
   waterTemperatureId, type SerialCardKind, type SerialDeviceCardConfig,
   type TargetRange
@@ -134,43 +134,91 @@ abstract class FlowioSerialDeviceCard extends LitElement {
     return hz === undefined || hz > 0;
   }
 
+  /** Arc de cercle SVG (angles en degrés, 0° = droite, sens horaire). */
+  private arc(radius: number, start: number, sweep: number): string {
+    const point = (angle: number) => [60 + radius * Math.cos(angle * Math.PI / 180), 60 + radius * Math.sin(angle * Math.PI / 180)];
+    const [x1, y1] = point(start), [x2, y2] = point(start + sweep);
+    return 'M' + x1.toFixed(2) + ' ' + y1.toFixed(2) + ' A' + radius + ' ' + radius + ' 0 ' + (sweep > 180 ? 1 : 0) + ' 1 ' + x2.toFixed(2) + ' ' + y2.toFixed(2);
+  }
+  private indicator(label: string, icon: string, active: boolean | undefined, entityId?: string) {
+    return html`<button type="button" class="indicator" data-state=${active === undefined ? 'unknown' : active ? 'on' : 'off'}
+      title=${label} aria-label=${label + ' : ' + (active === undefined ? 'indisponible' : active ? 'actif' : 'inactif')}
+      ?disabled=${!entityId || !this.hass?.states[entityId]} @click=${() => entityId && this.more(entityId)}>
+      <ha-icon .icon=${icon} aria-hidden="true"></ha-icon><span>${label}</span></button>`;
+  }
+  private block(icon: string, label: string, lines: Array<[string, number, string]>) {
+    const prefix = this.config!.instance, slot = this.config!.device_slot;
+    return html`<div class="block"><div class="block-head"><ha-icon .icon=${icon} aria-hidden="true"></ha-icon><span>${label}</span></div>
+      ${lines.map(([arrow, offset, name]) => this.blockLine(arrow, name, reading(numericMetric(this.hass!.states, prefix, slot, offset), '°C', 0), deviceMetricId(prefix, slot, offset)))}</div>`;
+  }
+  private blockLine(arrow: string, name: string, value: string, entityId: string) {
+    return html`<button type="button" class="block-line" ?disabled=${!this.hass?.states[entityId]} @click=${() => this.more(entityId)}>
+      <span class="arrow" aria-hidden="true">${arrow}</span><span class="block-name">${name}</span><strong>${this.shown(value, entityId)}</strong></button>`;
+  }
+
   private heater(config: SerialDeviceCardConfig, hass: Hass) {
     const prefix = config.instance, slot = config.device_slot;
     const target = numericValue(hass.states[setpointEntity(config)]);
     const bounds = targetRange(hass.states[setpointEntity(config)]);
     const status = heaterStatus(hass.states, config);
     const metric = (offset: number) => deviceMetricId(prefix, slot, offset);
-    const temperature = (label: string, offset: number) => this.infoRow(label, reading(numericMetric(hass.states, prefix, slot, offset), '°C'), metric(offset));
+    const water = numericMetric(hass.states, prefix, slot, 19);
+    const flag = (id: string) => hass.states[id] ? hass.states[id].state === 'on' : undefined;
+    const hz = numericValue(hass.states[compressorFrequencyId(prefix, slot)]);
+    const fan = numericMetric(hass.states, prefix, slot, 29);
+    const modeIndex = operationModeIndex(hass.states, prefix, slot);
+    const START = 135, SPAN = 270, R = 48;
+    const targetFraction = dialFraction(target, bounds), waterFraction = dialFraction(water, bounds);
+    const marker = waterFraction === undefined ? undefined : (START + SPAN * waterFraction) * Math.PI / 180;
     return html`
       <div class="status-line"><span class="status" data-active=${status === 'En chauffe'}>${status}</span></div>
-      <div class="readings">
-        ${this.readingTile('Mode de fonctionnement', operationMode(hass.states, prefix, slot), 'mdi:cog-outline', metric(27))}
-        ${this.readingTile('Circulation d’eau', waterFlowStatus(hass.states, prefix, slot), 'mdi:waves-arrow-right', waterFlowId(prefix, slot))}
-        ${this.readingTile('Dégivrage', defrostStatus(hass.states, prefix, slot), 'mdi:snowflake-melt', defrostId(prefix, slot))}
-        <div class="target-box"><div class="target-label">Consigne</div>
+      <div class="indicators">
+        ${this.indicator(operationMode(hass.states, prefix, slot), operationModeIcon(modeIndex), modeIndex === undefined ? undefined : modeIndex > 0, metric(27))}
+        ${this.indicator('Circulation d’eau', 'mdi:waves-arrow-right', flag(waterFlowId(prefix, slot)), waterFlowId(prefix, slot))}
+        ${this.indicator('Ventilateur', 'mdi:fan', fan === undefined ? undefined : fan > 0, metric(29))}
+        ${this.indicator('Compresseur', 'mdi:engine-outline', hz === undefined ? undefined : hz > 0, compressorFrequencyId(prefix, slot))}
+        ${this.indicator('Dégivrage', 'mdi:snowflake-melt', flag(defrostId(prefix, slot)), defrostId(prefix, slot))}
+      </div>
+      <div class="dial">
+        <div class="dial-face">
+          <svg viewBox="6 6 108 98" role="img" aria-label=${'Température de l’eau ' + reading(water, '°C') + ', consigne ' + reading(target, '°C')}>
+            <defs><linearGradient id="dial-heat" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#f6c343"/><stop offset="1" stop-color="#f26a1b"/></linearGradient></defs>
+            <path class="dial-track" d=${this.arc(R, START, SPAN)} />
+            ${targetFraction ? svg`<path class="dial-fill" stroke="url(#dial-heat)" d=${this.arc(R, START, Math.max(1, SPAN * targetFraction))} />` : nothing}
+            ${marker === undefined ? nothing : svg`<circle class="dial-marker" cx=${60 + R * Math.cos(marker)} cy=${60 + R * Math.sin(marker)} r="5.5"/>`}
+          </svg>
+          <button type="button" class="dial-center" ?disabled=${!hass.states[metric(19)]} @click=${() => this.more(metric(19))}>
+            <span class="dial-label">Eau</span><strong>${reading(water, '°C')}</strong>
+          </button>
+        </div>
+        <div class="dial-target">
+          <span class="target-label">Consigne</span>
           <div class="target-controls">
             <ha-button appearance="outlined" .disabled=${this.busy || !bounds || target === undefined || target <= bounds.min}
               .accessibleLabel=${'Diminuer la consigne'} @click=${() => this.adjust(-1, bounds, target)}>−</ha-button>
-            <button type="button" class="target-value" ?disabled=${!hass.states[setpointEntity(config)]}
-              @click=${() => this.more(setpointEntity(config))}>${reading(target, '°C')}</button>
+            <button type="button" class="target-pill" ?disabled=${!hass.states[setpointEntity(config)]}
+              @click=${() => this.more(setpointEntity(config))}><ha-icon icon="mdi:thermometer" aria-hidden="true"></ha-icon>${reading(target, '°C', 1)}</button>
             <ha-button appearance="outlined" .disabled=${this.busy || !bounds || target === undefined || target >= bounds.max}
               .accessibleLabel=${'Augmenter la consigne'} @click=${() => this.adjust(1, bounds, target)}>+</ha-button>
           </div>
         </div>
       </div>
-      <div class="details">
-        ${temperature('Compresseur · sortie', 17)}
-        ${temperature('Compresseur · entrée', 18)}
-        ${temperature('Entrée eau', 19)}
-        ${temperature('Sortie eau', 20)}
-        ${temperature('Échangeur (coil)', 21)}
-        ${temperature('Température extérieure', 22)}
-        ${temperature('IPM', 23)}
-        ${this.infoRow('Ventilateur 1 · vitesse (brute)', reading(numericMetric(hass.states, prefix, slot, 29), 'tr/min', 0), metric(29))}
-        ${this.infoRow('Tension', reading(numericMetric(hass.states, prefix, slot, 24), 'V', 0), metric(24))}
-        ${this.infoRow('Courant', reading(numericMetric(hass.states, prefix, slot, 25), 'A'), metric(25))}
-        ${this.infoRow('Code défaut compresseur', faultStatus(hass.states, prefix, slot), metric(26))}
+      <div class="blocks">
+        ${this.block('mdi:water-thermometer', 'Eau', [['→', 19, 'Entrée'], ['←', 20, 'Sortie']])}
+        ${this.block('mdi:weather-partly-cloudy', 'Extérieur', [['', 22, 'Air']])}
+        ${this.block('mdi:engine-outline', 'Compresseur', [['→', 17, 'Sortie'], ['←', 18, 'Entrée']])}
+        ${this.block('mdi:snowflake-melt', 'Échangeur', [['', 21, 'Coil']])}
       </div>
+      <details class="more-details">
+        <summary>Détails techniques</summary>
+        <div class="details">
+          ${this.infoRow('IPM', reading(numericMetric(hass.states, prefix, slot, 23), '°C'), metric(23))}
+          ${this.infoRow('Ventilateur 1 · vitesse (brute)', reading(fan, 'tr/min', 0), metric(29))}
+          ${this.infoRow('Tension', reading(numericMetric(hass.states, prefix, slot, 24), 'V', 0), metric(24))}
+          ${this.infoRow('Courant', reading(numericMetric(hass.states, prefix, slot, 25), 'A'), metric(25))}
+          ${this.infoRow('Code défaut compresseur', faultStatus(hass.states, prefix, slot), metric(26))}
+        </div>
+      </details>
     `;
   }
 
@@ -244,12 +292,12 @@ abstract class FlowioSerialDeviceCard extends LitElement {
   static styles = css`
     :host{display:block;container-type:inline-size;color:var(--primary-text-color);font-family:var(--ha-font-family-body,inherit)}
     ha-card{overflow:hidden;border-radius:var(--ha-card-border-radius,18px)}
-    .header{display:flex;align-items:center;gap:12px;padding:15px 16px;border-bottom:1px solid var(--divider-color);background:linear-gradient(125deg,color-mix(in srgb,var(--primary-color) 10%,var(--ha-card-background,var(--card-background-color))),var(--ha-card-background,var(--card-background-color)))}
-    flowio-machine{flex:0 0 84px;width:84px}
+    .header{display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid var(--divider-color);background:linear-gradient(125deg,color-mix(in srgb,var(--primary-color) 10%,var(--ha-card-background,var(--card-background-color))),var(--ha-card-background,var(--card-background-color)))}
+    flowio-machine{flex:0 0 64px;width:64px}
     .heading{min-width:0;flex:1}
     .heading h3{margin:0;font-size:calc(1.03rem * var(--flowio-font-scale,1.32));line-height:1.28;overflow-wrap:anywhere}
     .heading p{margin:4px 0 0;color:var(--secondary-text-color);font-size:calc(.72rem * var(--flowio-font-scale,1.32));line-height:1.3}
-    .body{padding:16px;display:flex;flex-direction:column;gap:16px}
+    .body{padding:12px 14px;display:flex;flex-direction:column;gap:10px}
     .status-line{display:flex}
     .status{border-radius:999px;padding:5px 12px;background:var(--secondary-background-color);color:var(--secondary-text-color);font-weight:650;font-size:calc(.72rem * var(--flowio-font-scale,1.32))}
     .status[data-active=true]{color:var(--success-color,#2e7d32);background:color-mix(in srgb,var(--success-color,#2e7d32) 13%,transparent)}
@@ -265,6 +313,35 @@ abstract class FlowioSerialDeviceCard extends LitElement {
     .target-controls{display:flex;gap:6px;align-items:center;max-width:100%}
     .target-value{font:inherit;color:inherit;white-space:nowrap;padding:4px;border:0;background:transparent;font-size:calc(.9rem * var(--flowio-font-scale,1.32));font-weight:700;cursor:pointer}
     ha-button{--ha-button-border-radius:10px}
+    .indicators{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+    .indicator{display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 2px;border:1px solid var(--divider-color);border-radius:12px;background:transparent;color:var(--disabled-text-color,#9aa0a6);font:inherit;cursor:pointer;min-width:0}
+    .indicator span{display:none;font-size:calc(.56rem * var(--flowio-font-scale,1.32));line-height:1.2;text-align:center;overflow-wrap:anywhere}
+    .indicator ha-icon{--mdc-icon-size:20px}
+    .indicator[data-state=on]{color:var(--primary-color);border-color:var(--primary-color);background:color-mix(in srgb,var(--primary-color) 10%,transparent)}
+    .indicator:disabled{cursor:default}
+    .dial{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 18px}
+    .dial-face{position:relative;width:min(100%,150px)}
+    .dial-face svg{display:block;width:100%;height:auto}
+    .dial-track,.dial-fill{fill:none;stroke-width:9;stroke-linecap:round}
+    .dial-track{stroke:var(--divider-color)}
+    .dial-marker{fill:var(--ha-card-background,var(--card-background-color,#1c1c1c));stroke:var(--primary-text-color,#fff);stroke-width:2}
+    .dial-center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer}
+    .dial-center strong{font-size:calc(1.15rem * var(--flowio-font-scale,1.32));font-variant-numeric:tabular-nums}
+    .dial-label{color:var(--secondary-text-color);font-size:calc(.7rem * var(--flowio-font-scale,1.32))}
+    .dial-target{display:flex;flex-direction:column;align-items:center;gap:6px}
+    .target-pill{display:inline-flex;align-items:center;gap:4px;padding:6px 12px;border:0;border-radius:999px;background:#f26a1b;color:#fff;font:inherit;font-weight:700;font-size:calc(.95rem * var(--flowio-font-scale,1.32));cursor:pointer}
+    .target-pill ha-icon{--mdc-icon-size:18px}
+    .target-pill:disabled{opacity:.5;cursor:default}
+    .blocks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+    .block{display:flex;flex-direction:column;gap:0;padding:7px 9px;border:1px solid var(--divider-color);border-radius:12px;min-width:0}
+    .block-head{display:flex;align-items:center;gap:6px;color:var(--secondary-text-color);font-size:calc(.7rem * var(--flowio-font-scale,1.32));margin-bottom:2px}
+    .block-head ha-icon{color:var(--primary-color);--mdc-icon-size:18px}
+    .block-line{display:flex;align-items:center;gap:6px;padding:1px 0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+    .block-line:disabled{cursor:default}
+    .block-name{flex:1;color:var(--secondary-text-color);font-size:calc(.72rem * var(--flowio-font-scale,1.32))}
+    .block-line strong{font-size:calc(.9rem * var(--flowio-font-scale,1.32));font-variant-numeric:tabular-nums}
+    .arrow{width:1em;color:var(--primary-color);font-weight:700}
+    .more-details summary{cursor:pointer;color:var(--secondary-text-color);font-size:calc(.78rem * var(--flowio-font-scale,1.32));padding:4px 0 8px}
     .details{border:1px solid var(--divider-color);border-radius:12px;padding:2px 12px}
     .info-row{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:10px 0;width:100%;border:0;border-bottom:1px solid var(--divider-color);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
     .info-row:last-child{border:0}
@@ -285,6 +362,7 @@ abstract class FlowioSerialDeviceCard extends LitElement {
     .preset:disabled{opacity:.45;cursor:default}
     .error,.notice{margin:0;font-size:calc(.76rem * var(--flowio-font-scale,1.32));line-height:1.4}
     .error{color:var(--error-color)}.notice{color:var(--secondary-text-color)}
+    @container(min-width:480px){.indicator span{display:block}}
     @container(max-width:370px){.readings{grid-template-columns:minmax(0,1fr)}.presets{gap:4px}.body{padding:12px}.header{padding:12px}}
     @media(prefers-reduced-motion:reduce){*{transition:none!important}}
   `;

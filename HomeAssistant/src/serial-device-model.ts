@@ -137,6 +137,22 @@ export function operationMode(states: EntityStates, prefix: string, slot: number
   if (word === undefined || !Number.isInteger(word) || word < 0) return 'Indisponible';
   return OPERATION_MODES[word & 0x0f] ?? 'Mode ' + (word & 0x0f);
 }
+/** Index du mode (bits 0 à 3 du registre 1000), undefined si la valeur n'est pas diffusée. */
+export function operationModeIndex(states: EntityStates, prefix: string, slot: number): number | undefined {
+  const word = numericMetric(states, prefix, slot, 27);
+  return word === undefined || !Number.isInteger(word) || word < 0 ? undefined : word & 0x0f;
+}
+/** Icône du mode : veille, auto, puis Smart / Boost / Eco (chaud ou froid). */
+export function operationModeIcon(index: number | undefined): string {
+  if (index === undefined || index === 0) return 'mdi:power-sleep';
+  if (index === 1) return 'mdi:autorenew';
+  return ['mdi:brain', 'mdi:rocket-launch-outline', 'mdi:leaf'][(index - 2) % 3];
+}
+/** Position (0 à 1) d'une valeur dans la plage de la consigne. */
+export function dialFraction(value: number | undefined, range: TargetRange | undefined): number | undefined {
+  if (value === undefined || !range) return undefined;
+  return Math.max(0, Math.min(1, (value - range.min) / (range.max - range.min)));
+}
 /** Interrupteur de débit d'eau (mot 0, bit 3) : métrique booléenne 10. */
 export function waterFlowId(prefix: string, slot: number): string {
   return entityFor(prefix, 'binary_sensor', 'data_' + (176 + slot * 32 + 10));

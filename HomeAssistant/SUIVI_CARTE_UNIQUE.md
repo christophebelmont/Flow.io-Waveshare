@@ -103,3 +103,6 @@ Objectif : une seule carte Flow.io remplace les 18 cartes actuelles. Les règles
 
 ## Hors sujet restant (anciens points)
 Utilisateurs HA non administrateurs, alarmes en double pour `flowiolab`, test natif `test_ha_alarm_discovery.py`, captures du README, sensor « Version Flow.io », suppression de la branche `feature/io-mqtt-externe`.
+
+### Présentation compacte (18/12/2026)
+La carte PAC reprend l'esprit de l'écran réel mais avec nos représentations : rangée d'icônes d'état (mode, circulation d'eau, ventilateur, compresseur, dégivrage, allumées ou grisées), cadran 3/4 (centre = température réelle de l'eau = entrée d'eau ; arc = consigne ; pastille orange = consigne avec − et +), quatre blocs (eau entrée/sortie, extérieur, compresseur sortie/entrée, échangeur), détails techniques repliés (IPM, ventilateur 1, tension, courant, code défaut). Interrupteur optionnel dans l'en-tête.

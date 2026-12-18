@@ -13,6 +13,7 @@ The Home Assistant cards now live in `HomeAssistant/` of this repository. The ve
 - Gauges: new shapes `three_quarter` and `value` (values only); pH and pressure are shown by default.
 - `flowio-modes-card`: three buttons, Auto / Manual / Winter, driven by `select.<instance>_pl_operating_mode`.
 - PAC Polytropic and AquaGem cards (RS485 devices), with animated pump/heat-pump artwork.
+- Heat pump card: compact layout (status icons, real-temperature and setpoint dial, temperature blocks, collapsible details).
 - Cards ported from the original project: header, filtration, treatment, equipment, probes, alarms, system status, override, graph, pool, history, state history, actuators and alarm management.
 
 ### Changes
