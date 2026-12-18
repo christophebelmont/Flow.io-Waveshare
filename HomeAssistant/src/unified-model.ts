@@ -2,7 +2,7 @@
 import { normalizeDesign, rejectLegacyPrefix, type Design } from './design';
 import { MEASUREMENTS, type Measurement } from './entities';
 
-export type SectionGroup = 'pool' | 'equipment' | 'serial' | 'alarms' | 'history';
+export type SectionGroup = 'pool' | 'equipment' | 'serial' | 'alarms' | 'system' | 'history';
 
 export interface SectionDefinition {
   /** Élément personnalisé de la carte réutilisée par la section. */
@@ -17,13 +17,14 @@ export const GROUP_LABELS: Record<SectionGroup, { label: string; icon: string }>
   equipment: { label: 'Équipements', icon: 'mdi:tune-variant' },
   serial: { label: 'Appareils RS485', icon: 'mdi:serial-port' },
   alarms: { label: 'Alarmes', icon: 'mdi:bell-alert-outline' },
+  system: { label: 'Système', icon: 'mdi:chip' },
   history: { label: 'Historique', icon: 'mdi:chart-line' }
 };
 
 export const SECTIONS = {
   header: { tag: 'flowio-header-card', label: 'État du bassin (jauges)', group: 'pool', icon: 'mdi:gauge' },
   modes: { tag: 'flowio-modes-card', label: 'Modes', group: 'pool', icon: 'mdi:cog-outline' },
-  status: { tag: 'flowio-status-card', label: 'État système', group: 'pool', icon: 'mdi:chip' },
+  status: { tag: 'flowio-status-card', label: 'État système', group: 'system', icon: 'mdi:chip' },
   link: { tag: 'flowio-link-card', label: 'Lien', group: 'pool', icon: 'mdi:open-in-new' },
   filtration: { tag: 'flowio-filtration-card', label: 'Filtration', group: 'equipment', icon: 'mdi:pump' },
   treatment: { tag: 'flowio-treatment-card', label: 'Traitement', group: 'equipment', icon: 'mdi:flask-outline' },
@@ -41,6 +42,8 @@ export const SECTIONS = {
 } as const satisfies Record<string, SectionDefinition>;
 
 export type SectionType = keyof typeof SECTIONS;
+/** Cartes entières remplacées par des éléments : toujours lues dans un YAML existant, mais plus proposées à l'ajout. */
+export const REPLACED_SECTIONS: readonly SectionType[] = ['header', 'modes', 'equipment', 'probes'];
 export const SECTION_TYPES = Object.keys(SECTIONS) as SectionType[];
 export const SEPARATOR_STYLES = ['solid', 'dashed', 'space'] as const;
 export type SeparatorStyle = typeof SEPARATOR_STYLES[number];
@@ -64,17 +67,20 @@ export interface SeparatorSection {
 }
 
 /** Éléments individuels (un par mesure, entrée ou sortie), affichés par le composant `flowio-element`. */
-export const ELEMENT_KINDS = ['measure', 'sensor', 'switch', 'binary', 'logo'] as const;
+export const ELEMENT_KINDS = ['measure', 'sensor', 'switch', 'binary', 'value', 'select', 'number', 'logo'] as const;
 export type ElementKind = typeof ELEMENT_KINDS[number];
 export const GAUGE_DISPLAYS = ['arc', 'three_quarter', 'bar', 'value'] as const;
 export const SWITCH_DISPLAYS = ['toggle', 'checkbox', 'button', 'tile', 'status'] as const;
 export const BINARY_DISPLAYS = ['status', 'checkbox'] as const;
+export const VALUE_DISPLAYS = ['row', 'tile', 'text'] as const;
+export const SELECT_DISPLAYS = ['dropdown', 'segmented'] as const;
+export const NUMBER_DISPLAYS = ['box', 'slider', 'stepper'] as const;
 export const DISPLAYS: Record<ElementKind, readonly string[]> = {
-  measure: GAUGE_DISPLAYS, sensor: GAUGE_DISPLAYS, switch: SWITCH_DISPLAYS, binary: BINARY_DISPLAYS, logo: ['banner']
+  measure: GAUGE_DISPLAYS, sensor: GAUGE_DISPLAYS, switch: SWITCH_DISPLAYS, binary: BINARY_DISPLAYS, value: VALUE_DISPLAYS, select: SELECT_DISPLAYS, number: NUMBER_DISPLAYS, logo: ['banner']
 };
 export const DISPLAY_LABELS: Record<string, string> = {
   arc: 'Demi-cercle', three_quarter: '3/4 de cercle', bar: 'Barre', value: 'Valeur seule',
-  banner: 'Logo avec signature', toggle: 'Interrupteur', checkbox: 'Case à cocher', button: 'Bouton', tile: 'Tuile', status: 'Pastille d’état'
+  banner: 'Logo avec signature', row: 'Ligne (nom et valeur)', text: 'Texte seul', dropdown: 'Liste déroulante', segmented: 'Boutons', box: 'Champ de saisie', slider: 'Curseur', stepper: 'Boutons + et −', toggle: 'Interrupteur', checkbox: 'Case à cocher', button: 'Bouton', tile: 'Tuile', status: 'Pastille d’état'
 };
 
 export interface ElementSection {
@@ -165,7 +171,7 @@ export function childConfig(config: UnifiedConfig, section: CardSection): Record
   return child;
 }
 
-const ELEMENT_ICONS: Record<ElementKind, string> = { measure: 'mdi:gauge', sensor: 'mdi:gauge-low', switch: 'mdi:toggle-switch-outline', binary: 'mdi:checkbox-marked-circle-outline', logo: 'mdi:image-outline' };
+const ELEMENT_ICONS: Record<ElementKind, string> = { measure: 'mdi:gauge', sensor: 'mdi:gauge-low', switch: 'mdi:toggle-switch-outline', binary: 'mdi:checkbox-marked-circle-outline', value: 'mdi:text-box-outline', select: 'mdi:form-select', number: 'mdi:numeric', logo: 'mdi:image-outline' };
 const MEASURE_ICONS: Record<Measurement, string> = { water_temperature: 'mdi:pool-thermometer', air_temperature: 'mdi:thermometer', ph: 'mdi:flask-outline', orp: 'mdi:water-check-outline', pressure: 'mdi:gauge' };
 /** Configuration transmise à `flowio-element` : l'instance et le design viennent toujours de la carte unique. */
 export function elementConfig(config: UnifiedConfig, section: ElementSection): Record<string, unknown> {
@@ -181,7 +187,7 @@ export function sectionIcon(section: UnifiedSection): string {
 const MEASURE_LABELS: Record<Measurement, string> = { water_temperature: 'Eau', air_temperature: 'Air', ph: 'pH', orp: 'ORP', pressure: 'Pression' };
 export function sectionLabel(section: UnifiedSection): string {
   if (section.type === 'separator') return 'Séparateur';
-  if (isElement(section)) return section.role ? MEASURE_LABELS[section.role] : ({ sensor: 'Entrée analogique', switch: 'Sortie', binary: 'Entrée numérique', logo: 'Logo Flow.io' } as Record<string, string>)[section.type];
+  if (isElement(section)) return section.role ? MEASURE_LABELS[section.role] : ({ sensor: 'Entrée analogique', switch: 'Sortie', binary: 'Entrée numérique', value: 'Valeur', select: 'Choix (liste)', number: 'Réglage (nombre)', logo: 'Logo Flow.io' } as Record<string, string>)[section.type];
   return SECTIONS[section.type].label;
 }
 

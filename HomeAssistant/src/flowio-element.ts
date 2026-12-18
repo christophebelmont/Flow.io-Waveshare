@@ -138,6 +138,43 @@ export class FlowioElement extends LitElement {
     }
   }
 
+  private reading(): { text: string; unit: string; known: boolean } {
+    const state = this.hass?.states[this.entityKey], known = !!state && available(state);
+    const unit = typeof state?.attributes.unit_of_measurement === 'string' ? state.attributes.unit_of_measurement : '';
+    return { text: known ? state!.state : '—', unit, known };
+  }
+
+  private valueControl(): TemplateResult {
+    const { text, unit, known } = this.reading(), name = this.name(), icon = this.icon(), shown = `${text}${unit && known ? ` ${unit}` : ''}`;
+    if (this.config!.display === 'text') return html`<button type=button class="plain" ?disabled=${!this.hass?.states[this.entityKey]} @click=${() => this.moreInfo()}><span class=control-label>${name}</span> <span class=value-text>${shown}</span></button>`;
+    if (this.config!.display === 'tile') return html`<button type=button class="control tile" ?disabled=${!this.hass?.states[this.entityKey]} @click=${() => this.moreInfo()}><span class=icon-plate><ha-icon .icon=${icon} aria-hidden=true></ha-icon></span><span class=control-copy><span class=control-label>${name}</span><span class=value-big>${shown}</span></span></button>`;
+    return html`<button type=button class="control row" ?disabled=${!this.hass?.states[this.entityKey]} @click=${() => this.moreInfo()}><ha-icon .icon=${icon} aria-hidden=true></ha-icon><span class=control-label>${name}</span><span class=value-text>${shown}</span></button>`;
+  }
+
+  private selectControl(): TemplateResult {
+    const state = this.hass?.states[this.entityKey], known = !!state && available(state), name = this.name(), icon = this.icon();
+    const options = Array.isArray(state?.attributes.options) ? (state!.attributes.options as unknown[]).map(String) : [];
+    const choose = (option: string) => { if (known && option !== state!.state) void this.hass!.callService('select', 'select_option', { entity_id: this.entityKey, option }); };
+    return html`<div class=control-stack><span class=control-head><ha-icon .icon=${icon} aria-hidden=true></ha-icon><span class=control-label>${name}</span></span>
+      ${this.config!.display === 'segmented'
+        ? html`<div class=segments role=group aria-label=${name}>${options.map(option => html`<button type=button class=${option === state?.state ? 'segment on' : 'segment'} aria-pressed=${option === state?.state ? 'true' : 'false'} ?disabled=${!known} @click=${() => choose(option)}>${option}</button>`)}</div>`
+        : html`<select class=field aria-label=${name} ?disabled=${!known} @change=${(e: Event) => choose((e.target as HTMLSelectElement).value)}>${known ? nothing : html`<option>—</option>`}${options.map(option => html`<option value=${option} ?selected=${option === state?.state}>${option}</option>`)}</select>`}</div>`;
+  }
+
+  private numberControl(): TemplateResult {
+    const state = this.hass?.states[this.entityKey], known = !!state && available(state), name = this.name(), icon = this.icon();
+    const value = numericValue(known ? state!.state : undefined), min = numericValue(state?.attributes.min) ?? 0, max = numericValue(state?.attributes.max) ?? 100, step = numericValue(state?.attributes.step) ?? 1;
+    const unit = typeof state?.attributes.unit_of_measurement === 'string' ? state.attributes.unit_of_measurement : '';
+    const set = (next: number) => { if (known && Number.isFinite(next)) void this.hass!.callService('number', 'set_value', { entity_id: this.entityKey, value: Math.min(max, Math.max(min, next)) }); };
+    const display = value === undefined ? '—' : String(value).replace('.', ',');
+    const control = this.config!.display === 'slider'
+      ? html`<input class=slider type=range min=${min} max=${max} step=${step} .value=${String(value ?? min)} ?disabled=${!known} aria-label=${name} @change=${(e: Event) => set(Number((e.target as HTMLInputElement).value))}><span class=value-text>${display}${unit ? ` ${unit}` : ''}</span>`
+      : this.config!.display === 'stepper'
+        ? html`<button type=button class=step aria-label="Diminuer" ?disabled=${!known} @click=${() => set((value ?? min) - step)}>−</button><span class=value-text>${display}${unit ? ` ${unit}` : ''}</span><button type=button class=step aria-label="Augmenter" ?disabled=${!known} @click=${() => set((value ?? min) + step)}>+</button>`
+        : html`<input class=field type=number min=${min} max=${max} step=${step} .value=${value === undefined ? '' : String(value)} ?disabled=${!known} aria-label=${name} @change=${(e: Event) => set(Number((e.target as HTMLInputElement).value))}>${unit ? html`<span class=value-text>${unit}</span>` : nothing}`;
+    return html`<div class=control-stack><span class=control-head><ha-icon .icon=${icon} aria-hidden=true></ha-icon><span class=control-label>${name}</span></span><div class=number-row>${control}</div></div>`;
+  }
+
   render() {
     const config = this.config;
     if (!config) return nothing;
@@ -145,7 +182,8 @@ export class FlowioElement extends LitElement {
     const missing = config.kind !== 'measure' && !config.entity;
     return html`<ha-card class=${designClass(config)}><div class=body>${missing
       ? html`<p class=missing>Choisir l’entité dans l’éditeur.</p>`
-      : config.kind === 'measure' || config.kind === 'sensor' ? this.gauge() : this.control()}</div></ha-card>`;
+      : config.kind === 'measure' || config.kind === 'sensor' ? this.gauge()
+      : config.kind === 'value' ? this.valueControl() : config.kind === 'select' ? this.selectControl() : config.kind === 'number' ? this.numberControl() : this.control()}</div></ha-card>`;
   }
 
   static styles = css`
@@ -196,6 +234,19 @@ export class FlowioElement extends LitElement {
     .control.tile{padding:12px;border:1px solid var(--divider-color);border-radius:16px}
     .control.tile[data-on=true]{border-color:var(--primary-color)}
     .control.status{gap:8px}
+    .plain{border:0;background:none;padding:0;text-align:left}.value-text{font-weight:600;font-variant-numeric:tabular-nums}
+    .value-big{font-size:calc(1.05rem * var(--flowio-font-scale, 1.32));font-weight:600;font-variant-numeric:tabular-nums}
+    .control.row{padding:4px 0;border:0;background:none;text-align:left}.control.row .control-label{flex:1}.control.row ha-icon{--mdc-icon-size:20px;color:var(--secondary-text-color)}
+    .control-stack{display:flex;flex-direction:column;gap:8px;width:100%;min-width:0}
+    .control-head{display:flex;align-items:center;gap:8px}.control-head ha-icon{--mdc-icon-size:20px;color:var(--secondary-text-color)}
+    .field{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--divider-color);border-radius:10px;background:var(--secondary-background-color);color:inherit;font:inherit}
+    .segments{display:flex;flex-wrap:wrap;gap:6px}
+    .segment{flex:1 1 auto;padding:8px 12px;border:1px solid var(--divider-color);border-radius:10px;background:none}
+    .segment.on{background:var(--primary-color);border-color:var(--primary-color);color:var(--text-primary-color,#fff)}
+    .number-row{display:flex;align-items:center;gap:10px}.slider{flex:1;min-width:0}
+    .step{width:40px;height:40px;border:1px solid var(--divider-color);border-radius:50%;background:none;font-size:1.3rem;line-height:1}
+    ha-card.flowio .field{background:rgba(255,255,255,.1);color:#fff;border-color:rgba(255,255,255,.25)}ha-card.flowio .field option{color:#000}
+    ha-card.flowio .segment,ha-card.flowio .step{border-color:rgba(255,255,255,.3)}ha-card.flowio .control-head ha-icon,ha-card.flowio .control.row ha-icon{color:rgba(255,255,255,.8)}
     ha-card.flowio .track{stroke:rgba(255,255,255,.16);opacity:1}
     ha-card.flowio .bar-track{background:rgba(255,255,255,.16)}
     ha-card.flowio .bar-scale{color:rgba(255,255,255,.7)}

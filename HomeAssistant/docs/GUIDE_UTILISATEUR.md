@@ -59,6 +59,46 @@ HACS signale les nouvelles versions (numéro `année.mois.jour.N`, par exemple `
 
 Le détail de chaque carte (options, exemples YAML) est dans le [README](../README.md).
 
+## 4 bis. La carte unique « Flow.io »
+
+Une seule carte remplace les cartes séparées. On la compose **élément par élément** dans l'éditeur visuel.
+
+**Réglages généraux** : titre, instance Flow.io (détectée automatiquement), design (Flow.io ou standard), nombre de colonnes (automatique, ou 1 à 4).
+
+**Ajouter des éléments** (groupes déroulants, une carte neuve ne contient que le logo Flow.io) :
+- **Piscine** : logo, mesures Eau, Air, pH, ORP, Pression (jauge en demi-cercle par défaut, ou 3/4 de cercle, barre, valeur seule ; les zones de couleur indiquent la qualité), lien.
+- **Entrées** : une entrée analogique (jauge) ou numérique (pastille d'état, case à cocher) ; boutons « Toutes les entrées analogiques / numériques » pour tout ajouter d'un coup.
+- **Équipements** : une sortie (interrupteur, case à cocher, bouton, tuile ou pastille d'état), un choix (liste ou boutons, par exemple le mode de traitement), un réglage (champ, curseur ou boutons + et −, par exemple une consigne), « Toutes les sorties », puis les blocs Filtration, Traitement, Actionneurs et Surcharge.
+- **Appareils RS485** : PAC Polytropic et AquaGem (toujours proposées : à ajouter à la main).
+- **Alarmes** : « Toutes les alarmes », synthèse et gestion des alarmes.
+- **Système** : une valeur (ligne, tuile ou texte), état système.
+- **Historique** : historique, historique des états, graphique.
+- **Séparateur** : une ligne, avec titre et icône facultatifs, entre deux éléments.
+
+Chaque élément a son **nom**, son **icône** (sélecteur d'icônes de Home Assistant), son **mode d'affichage** et son **entité**. Les éléments se déplacent avec les flèches, se masquent avec la case ou se suppriment.
+
+Exemple de YAML :
+
+```yaml
+type: custom:flowio-card
+title: Piscine
+design: flowio
+columns: 2
+sections:
+  - type: logo
+  - type: measure
+    role: ph
+    display: three_quarter
+  - type: switch
+    entity: switch.mon_flowio_io_flt_pmp
+    display: toggle
+  - type: separator
+    title: Alarmes
+  - type: alarms
+```
+
+Les anciennes cartes séparées ne sont plus proposées : recréer la carte en ajoutant les éléments équivalents. Les cartes « État du bassin », « Modes », « Équipements » et « Sondes » sont remplacées par des éléments.
+
 ## 5. Réglages communs
 
 - **Instance Flow.io** : le contrôleur à afficher. Les listes d'entités de l'éditeur sont filtrées sur cette instance.

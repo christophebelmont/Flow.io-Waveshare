@@ -40,4 +40,10 @@ describe('carte unique : modèle', () => {
     expect(() => normalizeUnifiedConfig({ sections: [{ type: 'switch', display: 'arc' }] })).toThrow();
     expect(serializeUnifiedConfig(config).sections[0]).toEqual({ type: 'measure', display: 'arc', role: 'pressure' });
   });
+
+  it('valide les éléments valeur, choix et réglage', () => {
+    const config = normalizeUnifiedConfig({ sections: [{ type: 'value', entity: 'sensor.a' }, { type: 'select', entity: 'select.m', display: 'segmented' }, { type: 'number', entity: 'number.c', display: 'slider' }, { type: 'logo' }] });
+    expect(config.sections.map(s => (s as { display: string }).display)).toEqual(['row', 'segmented', 'slider', 'banner']);
+    expect(() => normalizeUnifiedConfig({ sections: [{ type: 'number', display: 'toggle' }] })).toThrow();
+  });
 });

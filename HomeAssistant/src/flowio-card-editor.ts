@@ -3,9 +3,10 @@ import './flowio-card';
 import { designField, applyDesignStyles } from './design';
 import { EditorInstances, controllerField } from './instance';
 import {
-  GROUP_LABELS, SECTIONS, SECTION_TYPES, SEPARATOR_STYLES, DISPLAYS, DISPLAY_LABELS, normalizeUnifiedConfig, sectionIcon, sectionLabel, childConfig, serializeUnifiedConfig, isCard, isElement,
+  GROUP_LABELS, SECTIONS, SECTION_TYPES, SEPARATOR_STYLES, REPLACED_SECTIONS, DISPLAYS, DISPLAY_LABELS, normalizeUnifiedConfig, sectionIcon, sectionLabel, childConfig, serializeUnifiedConfig, isCard, isElement,
   type CardSection, type ElementSection, type SectionGroup, type SectionType, type UnifiedConfig, type UnifiedSection
 } from './unified-model';
+import { instanceEntities } from './instance-registry';
 import type { Hass } from './model';
 
 type ConfigEditor = HTMLElement & { hass?: Hass; setConfig?: (config: unknown) => void };
@@ -128,12 +129,13 @@ export class FlowioCardEditor extends LitElement {
   private sectionOptions(section: UnifiedSection, index: number) {
     const element = isElement(section);
     if (section.type === 'logo') return html`<p class=hint>Logo Flow.io : aucun réglage.</p>`;
-    const entityFilter = section.type === 'sensor' ? ['sensor'] : section.type === 'switch' ? ['switch'] : ['binary_sensor'];
+    const entityDomains: Record<string, string[] | undefined> = { sensor: ['sensor'], switch: ['switch'], binary: ['binary_sensor'], select: ['select'], number: ['number'] };
+    const entityFilter = entityDomains[section.type];
     const schema = [
       { name: 'title', selector: { text: {} } },
       { name: 'icon', selector: { icon: {} } },
       ...(element ? [{ name: 'display', selector: { select: { mode: 'dropdown', options: DISPLAYS[section.type].map(value => ({ value, label: DISPLAY_LABELS[value] })) } } }] : []),
-      ...(element && section.type !== 'measure' ? [{ name: 'entity', selector: { entity: { filter: [{ domain: entityFilter, ...(this.config?.controller ? { device_id: this.config.controller } : {}) }] } } }] : []),
+      ...(element && section.type !== 'measure' ? [{ name: 'entity', selector: { entity: { filter: [{ ...(entityFilter ? { domain: entityFilter } : {}), ...(this.config?.controller ? { device_id: this.config.controller } : {}) }] } } }] : []),
       ...(section.type === 'separator' ? [{ name: 'style', selector: { select: { mode: 'dropdown', options: SEPARATOR_STYLES.map(value => ({ value, label: STYLE_LABELS[value] })) } } }] : [])
     ];
     const labels: Record<string, string> = { title: element ? 'Nom affiché' : section.type === 'separator' ? 'Titre du séparateur' : 'Titre (affiché au-dessus de la section)', icon: 'Icône', style: 'Style', display: 'Affichage', entity: 'Entité' };
@@ -149,18 +151,46 @@ export class FlowioCardEditor extends LitElement {
     return html`${form}<div class=card-options>${this.cardEditor(index, section) ?? nothing}</div>`;
   }
 
+  /** Ajoute d'un coup les éléments de l'instance qui correspondent (sorties, entrées, alarmes…). */
+  private addMany(sections: ElementSection[]) {
+    if (!sections.length) { this.error = 'Aucune entité correspondante trouvée sur cette instance.'; return; }
+    this.error = undefined;
+    const config = this.config!;
+    this.open = undefined;
+    this.commit({ ...config, sections: [...config.sections, ...sections] });
+  }
+
+  private bulk(kind: 'outputs' | 'analog' | 'digital' | 'alarms'): ElementSection[] {
+    const instance = this.config?.controller || this.instanceList.list?.[0]?.deviceId || '';
+    const matching = (domains: string[], pattern: RegExp) => instanceEntities(instance)
+      .filter(entity => domains.some(domain => entity.entity_id.startsWith(domain + '.')) && pattern.test(entity.unique_id ?? ''))
+      .sort((a, b) => a.entity_id.localeCompare(b.entity_id));
+    const make = (type: ElementSection['type'], entity: string): ElementSection => ({ type, enabled: true, display: DISPLAYS[type][0], entity });
+    switch (kind) {
+      case 'outputs': return matching(['switch'], /(^|_)io_[a-z0-9_]+$/).map(entity => make('switch', entity.entity_id));
+      case 'analog': return matching(['sensor'], /(^|_)io_(?!value_v)[a-z0-9_]+$/).map(entity => make('sensor', entity.entity_id));
+      case 'digital': return matching(['binary_sensor', 'sensor'], /(^|_)data_1[67]\d$/).map(entity => make(entity.entity_id.startsWith('binary_sensor.') ? 'binary' : 'value', entity.entity_id));
+      default: return matching(['binary_sensor'], /(^|_)alm_(?!any_active)[a-z0-9_]+$/).map(entity => make('binary', entity.entity_id));
+    }
+  }
+
   private addGroups() {
     const element = (type: ElementSection['type'], extra: Partial<ElementSection> = {}): ElementSection => ({ type, enabled: true, display: DISPLAYS[type][0], ...extra });
     const measures: Array<[string, ElementSection['role']]> = [['Eau', 'water_temperature'], ['Air', 'air_temperature'], ['pH', 'ph'], ['ORP', 'orp'], ['Pression', 'pressure']];
     const choice = (label: string, icon: string, make: () => UnifiedSection) => html`<button type=button class=choice @click=${() => this.add(make())}><ha-icon .icon=${icon} aria-hidden=true></ha-icon>${label}</button>`;
-    const blocks = (group: SectionGroup) => SECTION_TYPES.filter(type => SECTIONS[type].group === group).map(type => choice(SECTIONS[type].label, SECTIONS[type].icon, () => ({ type, enabled: true, config: {} })));
-    const details = (group: SectionGroup | 'inputs', label: string, icon: string, content: unknown) => html`<details><summary><ha-icon .icon=${icon} aria-hidden=true></ha-icon>${label}</summary><div class=choices>${content}</div></details>`;
+    const many = (label: string, icon: string, kind: 'outputs' | 'analog' | 'digital' | 'alarms') => html`<button type=button class="choice many" @click=${() => this.addMany(this.bulk(kind))}><ha-icon .icon=${icon} aria-hidden=true></ha-icon>${label}</button>`;
+    const blocks = (group: SectionGroup) => SECTION_TYPES.filter(type => SECTIONS[type].group === group && !REPLACED_SECTIONS.includes(type)).map(type => choice(SECTIONS[type].label, SECTIONS[type].icon, () => ({ type, enabled: true, config: {} })));
+    const details = (label: string, icon: string, content: unknown) => html`<details><summary><ha-icon .icon=${icon} aria-hidden=true></ha-icon>${label}</summary><div class=choices>${content}</div></details>`;
+    const group = (id: SectionGroup, extra: unknown = nothing) => details(GROUP_LABELS[id].label, GROUP_LABELS[id].icon, html`${extra}${blocks(id)}`);
     return html`<div class=add>
       <h3>Ajouter</h3>
-      ${details('pool', GROUP_LABELS.pool.label, GROUP_LABELS.pool.icon, html`${choice('Logo Flow.io', 'mdi:image-outline', () => element('logo'))}${measures.map(([label, role]) => choice(label, sectionIcon(element('measure', { role })), () => element('measure', { role })))}${blocks('pool')}`)}
-      ${details('inputs', 'Entrées', 'mdi:import', html`${choice('Entrée analogique', 'mdi:gauge-low', () => element('sensor'))}${choice('Entrée numérique', 'mdi:checkbox-marked-circle-outline', () => element('binary'))}`)}
-      ${details('equipment', GROUP_LABELS.equipment.label, GROUP_LABELS.equipment.icon, html`${choice('Sortie', 'mdi:toggle-switch-outline', () => element('switch'))}${blocks('equipment')}`)}
-      ${(['serial', 'alarms', 'history'] as SectionGroup[]).map(group => details(group, GROUP_LABELS[group].label, GROUP_LABELS[group].icon, blocks(group)))}
+      ${group('pool', html`${choice('Logo Flow.io', 'mdi:image-outline', () => element('logo'))}${measures.map(([label, role]) => choice(label, sectionIcon(element('measure', { role })), () => element('measure', { role })))}`)}
+      ${details('Entrées', 'mdi:import', html`${choice('Entrée analogique', 'mdi:gauge-low', () => element('sensor'))}${choice('Entrée numérique', 'mdi:checkbox-marked-circle-outline', () => element('binary'))}${many('Toutes les entrées analogiques', 'mdi:playlist-plus', 'analog')}${many('Toutes les entrées numériques', 'mdi:playlist-plus', 'digital')}`)}
+      ${group('equipment', html`${choice('Sortie', 'mdi:toggle-switch-outline', () => element('switch'))}${choice('Choix (liste)', 'mdi:form-select', () => element('select'))}${choice('Réglage (nombre)', 'mdi:numeric', () => element('number'))}${many('Toutes les sorties', 'mdi:playlist-plus', 'outputs')}`)}
+      ${group('serial')}
+      ${group('alarms', many('Toutes les alarmes', 'mdi:playlist-plus', 'alarms'))}
+      ${group('system', choice('Valeur', 'mdi:text-box-outline', () => element('value')))}
+      ${group('history')}
       <button type=button class=choice @click=${() => this.add({ type: 'separator', enabled: true, style: 'solid' })}><ha-icon icon=mdi:minus aria-hidden=true></ha-icon>Séparateur</button>
     </div>`;
   }

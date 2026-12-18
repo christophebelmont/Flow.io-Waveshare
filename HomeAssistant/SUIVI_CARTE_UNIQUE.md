@@ -74,6 +74,14 @@ Objectif : une seule carte Flow.io remplace les 18 cartes actuelles. Les règles
 - La section monolithique « Piscine » est retirée. Les autres cartes entières (État du bassin, Modes, Équipements, Sondes, Traitement…) restent proposées en attendant leur remplacement par des éléments.
 - Limite actuelle : la commande d'une sortie est un simple marche/arrêt, sans le verrou et la confirmation de la carte Équipements.
 
+## Étape 2 (18/12/2026 matin, travail autonome, non testée dans HA)
+- Élément **Logo Flow.io** (image fournie, recadrée avec marges égales, fond `#0d1117`) : proposé dans Piscine, et contenu d'une carte neuve à la place du lien.
+- Nouveaux éléments : **valeur** (ligne, tuile, texte), **choix** (liste déroulante, boutons : `select.select_option`), **réglage** (champ, curseur, boutons + et − : `number.set_value`).
+- Boutons **« Toutes les sorties / entrées analogiques / entrées numériques / alarmes »** : ajoutent d'un coup les éléments de l'instance (reconnus par l'`unique_id` du registre HA : `io_*` pour les sorties et entrées analogiques, `data_160` à `data_179` pour les entrées numériques, `alm_*` pour les alarmes). À vérifier sur ton installation : les motifs sont déduits du firmware, pas essayés dans HA.
+- Groupe **Système** ajouté. Cartes entières **remplacées par des éléments** et plus proposées à l'ajout : État du bassin, Modes, Équipements, Sondes (leurs types restent lus dans un YAML existant). Restent proposées : Filtration, Traitement, Actionneurs, Surcharge, Polytropic, AquaGem, Alarmes, Gestion des alarmes, État système, Lien, Historique, Historique des états, Graphique.
+- Guide utilisateur : section « 4 bis » sur la carte unique, avec exemple YAML.
+- Limites connues : commande des sorties en simple marche/arrêt (pas de verrou ni de confirmation) ; les noms par défaut viennent du `friendly_name` de HA (préfixe « Flow.io Waveshare » compris : renommer dans l'élément) ; pas d'ordre réglable dans État système (point 3) ; pas d'e2e pour `flowio-card` ; code des anciennes cartes pas encore nettoyé ; ajout en une fois sans détection de doublons.
+
 ## À faire
 0. Remplacer les cartes entières encore proposées (État du bassin, Modes, Équipements, Sondes, Traitement, Alarmes…) par des éléments, puis les retirer. Ajouter l'ajout en une fois de toutes les sorties et de toutes les entrées, et reprendre le verrou et la confirmation de commande des équipements.
 1. **Essayer l'éditeur dans Home Assistant** (non testé visuellement : la démo n'a pas les composants de formulaire de HA) et corriger ce qui ressort.
