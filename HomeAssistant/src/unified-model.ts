@@ -72,15 +72,16 @@ export type ElementKind = typeof ELEMENT_KINDS[number];
 export const GAUGE_DISPLAYS = ['arc', 'three_quarter', 'bar', 'value'] as const;
 export const SWITCH_DISPLAYS = ['toggle', 'checkbox', 'button', 'tile', 'status'] as const;
 export const BINARY_DISPLAYS = ['status', 'checkbox'] as const;
+export const LOGO_DISPLAYS = ['auto', 'light', 'dark'] as const;
 export const VALUE_DISPLAYS = ['row', 'tile', 'text'] as const;
 export const SELECT_DISPLAYS = ['dropdown', 'segmented'] as const;
 export const NUMBER_DISPLAYS = ['box', 'slider', 'stepper'] as const;
 export const DISPLAYS: Record<ElementKind, readonly string[]> = {
-  measure: GAUGE_DISPLAYS, sensor: GAUGE_DISPLAYS, switch: SWITCH_DISPLAYS, binary: BINARY_DISPLAYS, value: VALUE_DISPLAYS, select: SELECT_DISPLAYS, number: NUMBER_DISPLAYS, logo: ['banner']
+  measure: GAUGE_DISPLAYS, sensor: GAUGE_DISPLAYS, switch: SWITCH_DISPLAYS, binary: BINARY_DISPLAYS, value: VALUE_DISPLAYS, select: SELECT_DISPLAYS, number: NUMBER_DISPLAYS, logo: LOGO_DISPLAYS
 };
 export const DISPLAY_LABELS: Record<string, string> = {
   arc: 'Demi-cercle', three_quarter: '3/4 de cercle', bar: 'Barre', value: 'Valeur seule',
-  banner: 'Logo avec signature', row: 'Ligne (nom et valeur)', text: 'Texte seul', dropdown: 'Liste déroulante', segmented: 'Boutons', box: 'Champ de saisie', slider: 'Curseur', stepper: 'Boutons + et −', toggle: 'Interrupteur', checkbox: 'Case à cocher', button: 'Bouton', tile: 'Tuile', status: 'Pastille d’état'
+  auto: 'Selon le thème', light: 'Logo clair (texte foncé)', dark: 'Logo sombre (texte clair)', row: 'Ligne (nom et valeur)', text: 'Texte seul', dropdown: 'Liste déroulante', segmented: 'Boutons', box: 'Champ de saisie', slider: 'Curseur', stepper: 'Boutons + et −', toggle: 'Interrupteur', checkbox: 'Case à cocher', button: 'Bouton', tile: 'Tuile', status: 'Pastille d’état'
 };
 
 export interface ElementSection {

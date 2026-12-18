@@ -130,12 +130,10 @@ export class FlowioCardEditor extends LitElement {
 
   private sectionOptions(section: UnifiedSection, index: number) {
     const element = isElement(section);
-    if (section.type === 'logo') return html`<p class=hint>Logo Flow.io : aucun réglage.</p>`;
     const entityDomains: Record<string, string[] | undefined> = { sensor: ['sensor'], switch: ['switch'], binary: ['binary_sensor'], select: ['select'], number: ['number'] };
     const entityFilter = entityDomains[section.type];
     const schema = [
-      { name: 'title', selector: { text: {} } },
-      { name: 'icon', selector: { icon: {} } },
+      ...(section.type === 'logo' ? [] : [{ name: 'title', selector: { text: {} } }, { name: 'icon', selector: { icon: {} } }]),
       ...(element ? [{ name: 'display', selector: { select: { mode: 'dropdown', options: DISPLAYS[section.type].map(value => ({ value, label: DISPLAY_LABELS[value] })) } } }] : []),
       ...(element && section.type !== 'measure' ? [{ name: 'entity', selector: { entity: { filter: [{ ...(entityFilter ? { domain: entityFilter } : {}), ...(this.config?.controller ? { device_id: this.config.controller } : {}) }] } } }] : []),
       ...(section.type === 'separator' ? [{ name: 'style', selector: { select: { mode: 'dropdown', options: SEPARATOR_STYLES.map(value => ({ value, label: STYLE_LABELS[value] })) } } }] : [])

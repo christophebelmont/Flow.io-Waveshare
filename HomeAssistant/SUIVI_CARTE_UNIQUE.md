@@ -118,7 +118,7 @@ Corrigé : code mort de la carte PAC (imports et CSS), circulation d'eau / dégi
 Reste à faire / à signaler :
 - Aucun test automatique de `flowio-card`, `flowio-element` ni de l'éditeur (seul le modèle est testé) ; pas de e2e de la carte unique ni de la carte PAC.
 - Captures du README et exemples YAML (`examples/`, `demo/index.html`) toujours basés sur les anciennes cartes.
-- Commande d'une sortie sans confirmation (la PAC et l'AquaGem en demandent une) : à harmoniser.
+- Confirmations : retirées partout dans les cartes PAC et AquaGem (18/12), comme pour les sorties.
 - Voyant « Compresseur » de la PAC : gris tant que la fréquence (métrique étendue 34) n'est pas diffusée vers HA.
 - Liste « Valeurs » du menu Ajouter : tous les capteurs de l'instance (longue).
 - Version affichée en console codée à la main (`src/version.ts`, vérifiée par test), sans numéro de build.

@@ -43,7 +43,7 @@ describe('carte unique : modèle', () => {
 
   it('valide les éléments valeur, choix et réglage', () => {
     const config = normalizeUnifiedConfig({ sections: [{ type: 'value', entity: 'sensor.a' }, { type: 'select', entity: 'select.m', display: 'segmented' }, { type: 'number', entity: 'number.c', display: 'slider' }, { type: 'logo' }] });
-    expect(config.sections.map(s => (s as { display: string }).display)).toEqual(['row', 'segmented', 'slider', 'banner']);
+    expect(config.sections.map(s => (s as { display: string }).display)).toEqual(['row', 'segmented', 'slider', 'auto']);
     expect(() => normalizeUnifiedConfig({ sections: [{ type: 'number', display: 'toggle' }] })).toThrow();
   });
 });

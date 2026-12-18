@@ -20,8 +20,10 @@
 - Carte PAC : présentation compacte (icônes d’état, cadran température réelle et consigne, blocs de températures, détails repliables).
 - Carte AquaGem : réglage de la vitesse par pas de 50 tr/min (option `speed_step`).
 - Les cartes affichent leur version dans la console du navigateur au chargement (aide au diagnostic du cache).
-- Carte PAC : choix du mode de fonctionnement par liste déroulante (avec confirmation ; Standby = arrêt).
+- Carte PAC : choix du mode de fonctionnement par liste déroulante (Standby = arrêt).
 - Élément en affichage « valeur » : tuile compacte (libellé à gauche, valeur à droite, une seule ligne).
+- Cartes PAC et AquaGem : plus de confirmation avant une commande (marche/arrêt, consigne, mode, vitesse).
+- Logo Flow.io : variantes claire et sombre (fond transparent, option « Selon le thème » par défaut) ; la carte Lien n'affiche plus que la vague.
 - Éditeur : les entrées, sorties, valeurs, choix et réglages se choisissent par le nom de leur entité dans le menu « Ajouter », et la liste des sections affiche ce nom.
 - Version alignée sur celle du firmware ; construction et tests via `pio run -e homeassistant`.
 

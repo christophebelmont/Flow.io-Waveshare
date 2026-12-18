@@ -9,7 +9,7 @@ import { qualityFor, pressureQuality, bandPath, arcMarker } from './gauge-qualit
 import { iconFor, toneFor } from './visual';
 import { gaugeLabel, gaugeUnit } from './header-model';
 import type { ElementKind } from './unified-model';
-import { LOGO_FLOWIO_BANNER, LOGO_FLOWIO_BANNER_BACKGROUND } from './logo-art';
+import { LOGO_FLOWIO_BANNER_DARK, LOGO_FLOWIO_BANNER_LIGHT } from './logo-art';
 
 export interface ElementConfig {
   kind: ElementKind;
@@ -179,7 +179,10 @@ export class FlowioElement extends LitElement {
   render() {
     const config = this.config;
     if (!config) return nothing;
-    if (config.kind === 'logo') return html`<ha-card class=logo-card style=${`background:${LOGO_FLOWIO_BANNER_BACKGROUND}`}><img src=${LOGO_FLOWIO_BANNER} alt="Flow.io, The Open Platform for the Connected Pool"></ha-card>`;
+    if (config.kind === 'logo') {
+      const dark = config.display === 'dark' || (config.display !== 'light' && this.hass?.themes?.darkMode === true);
+      return html`<ha-card class=logo-card><img src=${dark ? LOGO_FLOWIO_BANNER_DARK : LOGO_FLOWIO_BANNER_LIGHT} alt="Flow.io, The Open Platform for the Connected Pool"></ha-card>`;
+    }
     const missing = config.kind !== 'measure' && !config.entity;
     return html`<ha-card class=${designClass(config)}><div class=${config.display === 'value' && (config.kind === 'measure' || config.kind === 'sensor') ? 'body compact' : 'body'}>${missing
       ? html`<p class=missing>Choisir l’entité dans l’éditeur.</p>`
@@ -191,7 +194,7 @@ export class FlowioElement extends LitElement {
     :host{display:block;color:var(--primary-text-color);font-family:var(--ha-font-family-body,inherit);--flowio-water:var(--flowio-water-color,var(--blue-color,var(--primary-color)));--flowio-air:var(--flowio-air-color,var(--amber-color,var(--accent-color,var(--primary-color))));--flowio-ph:var(--flowio-ph-color,var(--purple-color,var(--accent-color,var(--primary-color))));--flowio-orp:var(--flowio-orp-color,var(--cyan-color,var(--info-color,var(--primary-color))));--flowio-pressure:var(--flowio-pressure-color,var(--orange-color,var(--accent-color,var(--primary-color))))}
     ha-card{position:relative;overflow:hidden}
     .body{display:flex;justify-content:center;padding:14px 12px}
-    .logo-card{border:0}.logo-card img{display:block;width:100%;height:auto}
+    .logo-card{border:0;background:transparent;box-shadow:none}.logo-card img{display:block;width:100%;max-width:420px;height:auto;margin:0 auto;padding:6px 12px;box-sizing:border-box}
     .missing{margin:0;color:var(--secondary-text-color)}
     button{font:inherit;color:inherit;cursor:pointer}button:disabled{cursor:default}
     .gauge{display:flex;flex-direction:column;align-items:center;gap:4px;width:120px;padding:0;border:0;background:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}

@@ -72,10 +72,6 @@ export function modeOptions(state: EntityState | undefined): string[] {
   const options = state?.attributes.options;
   return Array.isArray(options) ? options.filter((o): o is string => typeof o === 'string') : [];
 }
-/** Le premier mode est l'arrêt (Standby) : sa sélection arrête la PAC. */
-export function isStandbyMode(options: string[], selected: string): boolean {
-  return options.length > 0 && options[0] === selected;
-}
 export function dataSensorId(prefix: string, id: number): string {
   return entityFor(prefix, 'sensor', 'data_' + id);
 }

@@ -18,7 +18,7 @@ power_entity: switch.unit_a_io_wat_htr
 setpoint_entity: number.unit_a_pd7_setpoint
 ~~~
 
-La carte affiche, d'après la table Modbus RS485 Polytropic : le **mode de fonctionnement** (registre 1000, bits 0 à 3 : Standby, Auto, Cooling ou Heating avec Smart, Boost ou Eco), la **circulation d'eau** (mot 0, bit 3), le **dégivrage** (mot 3, bit 15), la consigne, les températures compresseur sortie et entrée, entrée et sortie d'eau, échangeur, extérieure et IPM, la **vitesse brute du ventilateur 1** en tr/min (jamais en %), la tension (V), le courant (A) et le **code défaut compresseur** (EA01 à EA19). L'interrupteur marche/arrêt de l'en-tête est une option (`show_switch`, affiché par défaut) ; l'état de la PAC s'affiche à côté. Le **mode de fonctionnement** se choisit dans une liste déroulante alimentée par `select.<instance>_pd7_mode` (libellés configurés dans le firmware, confirmation avant l'envoi, le premier mode, Standby, arrête la PAC). Présentation compacte : rangée d'icônes d'état (mode, circulation d'eau, ventilateur avec sa vitesse brute, compresseur, dégivrage), cadran (centre : température réelle de l'eau = entrée d'eau ; arc et pastille orange : consigne, avec − et +) et blocs Eau, Extérieur, Compresseur (avec IPM), Échangeur et Électrique (tension, courant, code défaut). Le statut « En chauffe » requiert une fréquence compresseur positive et l'interrupteur chauffage ON. À défaut de télémétrie, la carte affiche « Marche demandée » et ne prétend jamais confirmer un démarrage physique.
+La carte affiche, d'après la table Modbus RS485 Polytropic : le **mode de fonctionnement** (registre 1000, bits 0 à 3 : Standby, Auto, Cooling ou Heating avec Smart, Boost ou Eco), la **circulation d'eau** (mot 0, bit 3), le **dégivrage** (mot 3, bit 15), la consigne, les températures compresseur sortie et entrée, entrée et sortie d'eau, échangeur, extérieure et IPM, la **vitesse brute du ventilateur 1** en tr/min (jamais en %), la tension (V), le courant (A) et le **code défaut compresseur** (EA01 à EA19). L'interrupteur marche/arrêt de l'en-tête est une option (`show_switch`, affiché par défaut) ; l'état de la PAC s'affiche à côté. Le **mode de fonctionnement** se choisit dans une liste déroulante alimentée par `select.<instance>_pd7_mode` (libellés configurés dans le firmware, sans confirmation, le premier mode, Standby, arrête la PAC). Présentation compacte : rangée d'icônes d'état (mode, circulation d'eau, ventilateur avec sa vitesse brute, compresseur, dégivrage), cadran (centre : température réelle de l'eau = entrée d'eau ; arc et pastille orange : consigne, avec − et +) et blocs Eau, Extérieur, Compresseur (avec IPM), Échangeur et Électrique (tension, courant, code défaut). Le statut « En chauffe » requiert une fréquence compresseur positive et l'interrupteur chauffage ON. À défaut de télémétrie, la carte affiche « Marche demandée » et ne prétend jamais confirmer un démarrage physique.
 
 ## Pompe de filtration AquaGem
 
@@ -59,8 +59,8 @@ La température bassin vient de `sensor.unit_a_io_wat_tmp`. Les entités `number
 
 ## Commandes et sécurités
 
-- Marche/arrêt : `switch.turn_on` / `switch.turn_off` après confirmation.
-- Consignes : `number.set_value` après confirmation, avec bornes min/max imposées par l'entité HA.
+- Marche/arrêt : `switch.turn_on` / `switch.turn_off`, sans confirmation.
+- Consignes : `number.set_value` sans confirmation, avec bornes min/max imposées par l'entité HA.
 - Les commandes sont désactivées en l'absence d'entité, de lecture de consigne ou de limites numériques.
 - Une mesure `unknown`, `unavailable` ou non numérique apparaît comme **Indisponible**, jamais comme zéro.
 - L'appel de service réussi n'atteste pas l'application physique. Les sécurités, interlocks, modes, le séquenceur RS485 et les délais AquaGem restent gérés par Flow.io.

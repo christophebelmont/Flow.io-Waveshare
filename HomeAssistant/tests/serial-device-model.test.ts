@@ -126,13 +126,10 @@ describe('pas de vitesse AquaGem', () => {
 });
 
 describe('mode de fonctionnement PAC', () => {
-  it('options lues sur l’entité select, Standby = premier mode', async () => {
-    const { modeOptions, isStandbyMode } = await import('../src/serial-device-model');
+  it('options lues sur l’entité select', async () => {
+    const { modeOptions } = await import('../src/serial-device-model');
     const state = { state: 'Heating Smart', attributes: { options: ['Standby', 'Auto', 'Heating Smart', 3] } };
     expect(modeOptions(state)).toEqual(['Standby', 'Auto', 'Heating Smart']);
     expect(modeOptions(undefined)).toEqual([]);
-    expect(isStandbyMode(['Standby', 'Auto'], 'Standby')).toBe(true);
-    expect(isStandbyMode(['Standby', 'Auto'], 'Auto')).toBe(false);
-    expect(isStandbyMode([], 'Standby')).toBe(false);
   });
 });

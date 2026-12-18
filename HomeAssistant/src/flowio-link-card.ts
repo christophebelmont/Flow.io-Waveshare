@@ -2,7 +2,7 @@ import { LitElement, html, css, nothing } from 'lit';
 import { designClass, designField } from './design';
 import { EditorInstances, InstanceController, controllerField } from './instance';
 import { entityFor } from './instance-registry';
-import { LOGO_FLOWIO } from './logo-art';
+import { LOGO_FLOWIO_WAVE } from './logo-art';
 import { normalizeLinkConfig, webAddress, type LinkConfig } from './link-model';
 import type { Hass } from './model';
 
@@ -25,8 +25,8 @@ class FlowioLinkCard extends LitElement {
     const url = state && !['unknown', 'unavailable', ''].includes(state.state) ? webAddress(state.state) : undefined;
     return html`<ha-card class=${designClass(this.config)}><div class=body>
       ${url
-        ? html`<a class=link href=${url} target=_blank rel="noopener noreferrer"><span class=logo><img src=${LOGO_FLOWIO} alt="Flow.io"></span><span class=address>${url}</span><ha-icon icon="mdi:open-in-new" aria-hidden=true></ha-icon></a>`
-        : html`<div class=link data-empty=true><span class=logo><img src=${LOGO_FLOWIO} alt="Flow.io"></span><span class=address>Adresse IP indisponible</span></div>`}
+        ? html`<a class=link href=${url} target=_blank rel="noopener noreferrer"><span class=logo><img src=${LOGO_FLOWIO_WAVE} alt="Flow.io"></span><span class=address>${url}</span><ha-icon icon="mdi:open-in-new" aria-hidden=true></ha-icon></a>`
+        : html`<div class=link data-empty=true><span class=logo><img src=${LOGO_FLOWIO_WAVE} alt="Flow.io"></span><span class=address>Adresse IP indisponible</span></div>`}
     </div></ha-card>`;
   }
 
@@ -36,8 +36,8 @@ class FlowioLinkCard extends LitElement {
     .body{padding:12px 16px}
     .link{display:flex;align-items:center;gap:14px;color:inherit;text-decoration:none}
     a.link:hover .address{text-decoration:underline}
-    .logo{display:flex;flex-shrink:0;padding:6px 12px;border-radius:12px;background:#fff}
-    .logo img{display:block;height:28px;width:auto}
+    .logo{display:flex;flex-shrink:0;padding:2px 4px}
+    .logo img{display:block;height:34px;width:auto}
     .address{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:calc(.95rem * var(--flowio-font-scale, 1.32))}
     .link[data-empty=true]{opacity:.7}
     .link ha-icon{--mdc-icon-size:20px;color:var(--secondary-text-color)}

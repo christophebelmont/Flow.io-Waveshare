@@ -8,7 +8,7 @@ import type { Hass } from './model';
 import {
   compressorFrequencyId, deviceMetricId, faultStatus,
   heaterStatus, nextTarget, operationMode, operationModeIndex, operationModeIcon, dialFraction, waterFlowId, defrostId, normalizeSerialDeviceConfig, numericMetric,
-  numericValue, powerEntity, powerState, reading, setpointEntity, targetAllowed, targetRange, withStep, modeEntity, modeOptions, isStandbyMode,
+  numericValue, powerEntity, powerState, reading, setpointEntity, targetAllowed, targetRange, withStep, modeEntity, modeOptions,
   type EntityStates, type SerialCardKind, type SerialDeviceCardConfig,
   type TargetRange
 } from './serial-device-model';
@@ -61,9 +61,6 @@ abstract class FlowioSerialDeviceCard extends LitElement {
     // No optimistic ON indication: wait for actual HA/Flow.io feedback.
     (event.target as HTMLInputElement).checked = wasOn === true;
     if (wasOn === undefined) return;
-    const verb = wasOn ? 'Arrêter' : 'Démarrer';
-    if (!window.confirm(verb + ' ' + config.title +
-        ' ? Flow.io conserve ses interverrouillages et sécurités.')) return;
     this.busy = true; this.error = ''; this.notice = '';
     try {
       await hass.callService('switch', wasOn ? 'turn_off' : 'turn_on', {
@@ -86,11 +83,6 @@ abstract class FlowioSerialDeviceCard extends LitElement {
       this.sliderDraft = undefined;
       return;
     }
-    const unit = this.kind === 'polytropic' ? '°C' : 'tr/min';
-    if (!window.confirm('Demander ' + reading(value, unit) + ' à ' + config.title + ' ?')) {
-      this.sliderDraft = undefined;
-      return;
-    }
     this.busy = true; this.error = ''; this.notice = '';
     try {
       await hass.callService('number', 'set_value', {
@@ -110,9 +102,6 @@ abstract class FlowioSerialDeviceCard extends LitElement {
     const entity = modeEntity(config), options = modeOptions(hass.states[entity]), chosen = select.value;
     select.value = hass.states[entity]?.state ?? '';
     if (!options.includes(chosen) || chosen === hass.states[entity]?.state) return;
-    const question = isStandbyMode(options, chosen) ?
-      'Arrêter ' + config.title + ' (' + chosen + ') ?' : 'Passer ' + config.title + ' en « ' + chosen + ' » ?';
-    if (!window.confirm(question + ' Flow.io conserve ses interverrouillages et sécurités.')) return;
     this.busy = true; this.error = ''; this.notice = '';
     try {
       await hass.callService('select', 'select_option', { entity_id: entity, option: chosen });
