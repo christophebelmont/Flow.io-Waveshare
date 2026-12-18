@@ -17,6 +17,21 @@ const START = 135, SPAN = 270;
 const PIPE_Y = 268;
 /** Niveau des machines (pompe, PAC) : celui des cuves, sous le bord du bassin. */
 const GAP = 34, HEIGHT = 450;
+/** Polyligne à angles droits dont les coins sont arrondis (rayon limité à la moitié des segments voisins). */
+function roundedPath(points: Array<[number, number]>, radius: number): string {
+  let d = `M${points[0][0]} ${points[0][1]}`;
+  for (let i = 1; i < points.length - 1; i++) {
+    const [px, py] = points[i - 1], [x, y] = points[i], [nx, ny] = points[i + 1];
+    const before = Math.hypot(x - px, y - py), after = Math.hypot(nx - x, ny - y);
+    const r = Math.min(radius, before / 2, after / 2);
+    const ax = x + (px - x) / before * r, ay = y + (py - y) / before * r;
+    const bx = x + (nx - x) / after * r, by = y + (ny - y) / after * r;
+    d += ` L${ax} ${ay} Q${x} ${y} ${bx} ${by}`;
+  }
+  const [lx, ly] = points[points.length - 1];
+  return d + ` L${lx} ${ly}`;
+}
+
 /** Hauteur du dessin : on retranche le vide quand rien n'est affiché sous la canalisation. */
 function sceneHeight(show: Record<string, boolean>): number {
   if (show.ph_dosing || show.orp_dosing || show.filtration || show.heater || show.filling) return HEIGHT;
@@ -258,11 +273,14 @@ class FlowioSynopticCard extends LitElement {
     </g>`;
   }
 
-  /** Tuyau vertical entre un appareil de la canalisation et le bassin (ils finissent sous le bord du bassin, dessiné par-dessus). */
-  private riser(x: number, fromY: number, toY: number, running: boolean, toPool: boolean): TemplateResult {
-    const d = toPool ? `M${x} ${fromY} V ${toY}` : `M${x} ${toY} V ${fromY}`;
-    return this.tube(d, running);
+  /** Parcours de l'eau : du bassin (à gauche) vers la canalisation, les machines, puis retour au bassin (à droite), coins arrondis. */
+  private circuit(machines: boolean): string {
+    const points: Array<[number, number]> = [[70, 104], [70, PIPE_Y]];
+    if (machines) points.push([322, PIPE_Y], [322, LINE_Y], [673, LINE_Y], [673, PIPE_Y]);
+    points.push([742, PIPE_Y], [742, 96]);
+    return roundedPath(points, 18);
   }
+
 
   /** Vanne de remplissage (sortie « Remplissage ») sous le compteur d'eau : clic = ouvrir / fermer. */
   private valve(cx: number): TemplateResult {
@@ -334,8 +352,7 @@ class FlowioSynopticCard extends LitElement {
           </defs>
           ${show.logo ? svg`<image class=logo href=${dark ? LOGO_FLOWIO_BANNER_DARK : LOGO_FLOWIO_BANNER_LIGHT} x=6 y=0 width=132 height=40 preserveAspectRatio="xMinYMin meet"><title>Flow.io</title></image>` : nothing}
           <g transform=${`translate(0 ${GAP})`}>
-            ${this.riser(70, show.pressure ? 210 : PIPE_Y, 104, filtrationOn, false)}
-            ${this.riser(742, show.meter ? 216 : PIPE_Y, 96, filtrationOn, true)}
+            ${this.tube(this.circuit(show.filtration || show.heater), filtrationOn)}
           </g>
           <g class=pool>
             <ellipse class=pool-rim cx=400 cy=104 rx=372 ry=84></ellipse>
@@ -350,7 +367,6 @@ class FlowioSynopticCard extends LitElement {
           ${show.ph ? this.gauge(185, 108, 150, 'ph', 'pH') : nothing}
           ${show.orp ? this.gauge(615, 108, 150, 'orp', 'ORP') : nothing}
           <g class=lower transform=${`translate(0 ${GAP})`}>
-          ${this.tube(`M${show.pressure ? 118 : 70} ${PIPE_Y}${show.filtration || show.heater ? ` H 322 V ${LINE_Y} H 673 V ${PIPE_Y}` : ''} H ${show.meter ? 692 : 742}`, filtrationOn)}
           ${show.pressure ? this.gauge(70, PIPE_Y - 6, 120, 'pressure', 'Pression') : nothing}
           ${show.ph_dosing ? this.doser(172, 'ph_pump', 'ph_tank_percent', 'pH', '#3b9cff') : nothing}
           ${show.orp_dosing ? this.doser(252, 'disinfection_pump', 'disinfection_tank_percent', 'ORP', '#f5a623') : nothing}
