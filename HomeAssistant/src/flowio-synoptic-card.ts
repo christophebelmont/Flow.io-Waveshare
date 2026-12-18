@@ -305,10 +305,10 @@ class FlowioSynopticCard extends LitElement {
             <ellipse class=pool-rim cx=400 cy=104 rx=372 ry=84></ellipse>
             <ellipse class=pool-water cx=400 cy=104 rx=350 ry=64 fill=url(#water)></ellipse>
             <path class=pool-wave d="M120 110 q40 -14 80 0 t80 0 M520 98 q40 -14 80 0 t80 0 M300 142 q50 -14 100 0 t100 0"></path>
-            <g class=thermo transform="translate(322 90) scale(.6)"><rect x=-6 y=0 width=12 height=44 rx=6></rect><circle cx=0 cy=50 r=13></circle></g>
+            <g class=thermo transform="translate(331 99) scale(.6)"><rect x=-6 y=0 width=12 height=44 rx=6></rect><circle cx=0 cy=50 r=13></circle></g>
             ${this.duck(284, 62)}
             ${this.flamingo(480, 52)}
-            <text class=pool-temp x=424 y=136 text-anchor=middle>${waterText}</text>
+            <text class=pool-temp x=414 y=132 text-anchor=middle>${waterText}</text>
           </g>
           ${show.ph ? this.gauge(185, 108, 150, 'ph', 'pH') : nothing}
           ${show.orp ? this.gauge(615, 108, 150, 'orp', 'ORP') : nothing}
@@ -342,7 +342,7 @@ class FlowioSynopticCard extends LitElement {
     [role=button]:focus-visible{outline:2px solid var(--primary-color);outline-offset:2px}
     .pool-rim{fill:#2c4a69;stroke:#8fa6bf;stroke-width:8}
     .pool-wave{fill:none;stroke:rgba(255,255,255,.5);stroke-width:3;stroke-linecap:round}
-    .pool-temp{font-size:52px;font-weight:700;fill:#fff;paint-order:stroke;stroke:rgba(5,40,80,.45);stroke-width:4px}
+    .pool-temp{font-size:40px;font-weight:700;fill:#fff;paint-order:stroke;stroke:rgba(5,40,80,.45);stroke-width:4px}
     .thermo rect,.thermo circle{fill:#ff6b5e;stroke:#fff;stroke-width:3.5}
     .gauge-plate{fill:rgba(6,28,56,.9);stroke:rgba(110,200,255,.7);stroke-width:3}
     .gauge-track{fill:none;stroke:rgba(255,255,255,.16);stroke-width:9;stroke-linecap:butt}
