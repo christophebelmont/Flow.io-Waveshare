@@ -17,6 +17,8 @@ const START = 135, SPAN = 270;
 const PIPE_Y = 268;
 /** Niveau des machines (pompe, PAC) : celui des cuves, sous le bord du bassin. */
 const GAP = 34, HEIGHT = 450;
+/** Axe des raccords de la pompe (entrée et sortie), mesuré sur l'image : 7,5 unités au-dessus du centre de la machine. */
+const LINE_Y = 337.5;
 const MACH_Y = 345, PUMP_X = 436, PAC_X = 598, MODE_X = 510;
 
 /**
@@ -205,7 +207,9 @@ class FlowioSynopticCard extends LitElement {
   private machine(kind: 'pump' | 'heatpump', x: number, width: number, running: boolean, label: string, power?: string, screen?: string, screenTarget?: string) {
     const on = power ? this.on(power) : undefined;
     const height = width * (kind === 'pump' ? 92 : 104) / 146;
-    return html`<div class=machine-slot style=${`left:${((x - width / 2) / 800 * 100).toFixed(3)}%;top:${((MACH_Y + GAP - height / 2) / HEIGHT * 100).toFixed(3)}%;width:${(width / 800 * 100).toFixed(3)}%`}>
+    /* Les raccords de la pompe sont à 39 / 92 de sa hauteur, ceux de la PAC à mi-hauteur : on aligne les deux sur LINE_Y. */
+    const centre = kind === 'pump' ? LINE_Y + height * (0.5 - 39 / 92) : LINE_Y + height * (0.5 - 51.5 / 104);
+    return html`<div class=machine-slot style=${`left:${((x - width / 2) / 800 * 100).toFixed(3)}%;top:${((centre + GAP - height / 2) / HEIGHT * 100).toFixed(3)}%;width:${(width / 800 * 100).toFixed(3)}%`}>
       <flowio-machine class=machine kind=${kind} label=${label} .running=${running}></flowio-machine>
       ${screen ? html`<button type=button class=machine-screen aria-label=${`Consigne : ${screen}`} @click=${() => this.more(screenTarget!)}>${screen}</button>` : nothing}
       ${power ? html`<button type=button class=hotspot data-state=${on === undefined ? 'unknown' : on ? 'on' : 'off'} aria-label=${`${label} : ${on === undefined ? 'indisponible' : on ? 'marche, arrêter' : 'arrêt, démarrer'}`} @click=${() => this.toggle(power)}></button>` : nothing}
@@ -245,8 +249,8 @@ class FlowioSynopticCard extends LitElement {
           ${show.orp ? this.gauge(615, 108, 150, 'orp', 'ORP') : nothing}
           <g class=lower transform=${`translate(0 ${GAP})`}>
           <g class=pipes>
-            <path class=pipe d=${`M118 ${PIPE_Y} H 322 V ${MACH_Y} H 673 V ${PIPE_Y} H ${show.meter ? 692 : 760}`}></path>
-            <path class=pipe-flow data-running=${filtrationOn ? 'true' : 'false'} d=${`M118 ${PIPE_Y} H 322 V ${MACH_Y} H 673 V ${PIPE_Y} H ${show.meter ? 692 : 760}`}></path>
+            <path class=pipe d=${`M118 ${PIPE_Y} H 322 V ${LINE_Y} H 673 V ${PIPE_Y} H ${show.meter ? 692 : 760}`}></path>
+            <path class=pipe-flow data-running=${filtrationOn ? 'true' : 'false'} d=${`M118 ${PIPE_Y} H 322 V ${LINE_Y} H 673 V ${PIPE_Y} H ${show.meter ? 692 : 760}`}></path>
           </g>
           ${show.pressure ? this.riser(70, 190, filtrationOn) : nothing}
           ${show.meter ? this.riser(742, 212, filtrationOn) : nothing}
