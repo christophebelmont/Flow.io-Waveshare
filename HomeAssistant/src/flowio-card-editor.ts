@@ -170,7 +170,7 @@ export class FlowioCardEditor extends LitElement {
     switch (kind) {
       case 'outputs': return matching(['switch'], /(^|_)io_[a-z0-9_]+$/);
       case 'analog': return matching(['sensor'], /(^|_)io_(?!value_v)[a-z0-9_]+$/);
-      case 'digital': return matching(['binary_sensor', 'sensor'], /(^|_)data_1[67]\d$/);
+      case 'digital': return matching(['binary_sensor', 'sensor'], /(^|_)data_(16\d|17[0-5])$/);
       case 'alarms': return matching(['binary_sensor'], /(^|_)alm_(?!any_active)[a-z0-9_]+$/);
       case 'values': return matching(['sensor']);
       case 'selects': return matching(['select']);
@@ -209,7 +209,7 @@ export class FlowioCardEditor extends LitElement {
       return html`<details class=picker><summary><ha-icon .icon=${icon} aria-hidden=true></ha-icon>${label} <small>${entities.length}</small></summary>
         <div class=choices>${entities.length ? entities.map(entity => html`<button type=button class=choice ?disabled=${used.has(entity.entity_id)} title=${entity.entity_id}
           @click=${() => this.add(this.sectionFor(kind, entity))}><ha-icon .icon=${icon} aria-hidden=true></ha-icon>${this.entityName(entity.entity_id)}</button>`)
-          : html`<p class=hint>Aucune entité sur cette instance.</p>`}</div></details>`;
+          : html`<p class=hint>${kind === 'digital' || kind === 'analog' ? 'Aucune entité trouvée. Les entrées ne sont visibles dans Home Assistant que si leur diffusion est activée dans Flow.io (page « Diffusion des données »).' : 'Aucune entité sur cette instance.'}</p>`}</div></details>`;
     };
     const blocks = (group: SectionGroup) => SECTION_TYPES.filter(type => SECTIONS[type].group === group).map(type => choice(SECTIONS[type].label, SECTIONS[type].icon, () => ({ type, enabled: true, config: {} })));
     const details = (label: string, icon: string, content: unknown) => html`<details><summary><ha-icon .icon=${icon} aria-hidden=true></ha-icon>${label}</summary><div class=choices>${content}</div></details>`;
