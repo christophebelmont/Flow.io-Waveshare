@@ -110,3 +110,4 @@ La carte PAC reprend l'esprit de l'écran réel mais avec nos représentations :
 ## Liste de modifications en attente (18/12/2026)
 ### PAC Polytropic
 - **Choisir le mode de fonctionnement** : FAIT. Liste déroulante alimentée par `select.<instance>_pd7_mode` (options = libellés configurés dans le firmware, état = mode courant ; commande `pooldevice.mode`). Confirmation avant envoi ; le premier mode (Standby) arrête la PAC. La liste n'apparaît que si l'entité existe.
+- PAC (18/12) : bloc « Électrique » (tension, courant, code défaut) ; IPM dans le bloc Compresseur ; vitesse brute du ventilateur 1 affichée dans l'icône du ventilateur ; « Détails techniques » supprimé.

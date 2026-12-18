@@ -9,9 +9,12 @@ import {
   compressorFrequencyId, compressorStatus, deviceMetricId, faultStatus,
   heaterStatus, nextTarget, operationMode, operationModeIndex, operationModeIcon, dialFraction, waterFlowId, waterFlowStatus, defrostId, defrostStatus, normalizeSerialDeviceConfig, numericMetric,
   numericValue, powerEntity, powerState, reading, setpointEntity, targetAllowed, targetRange, withStep, modeEntity, modeOptions, isStandbyMode,
-  waterTemperatureId, type SerialCardKind, type SerialDeviceCardConfig,
+  waterTemperatureId, type EntityStates, type SerialCardKind, type SerialDeviceCardConfig,
   type TargetRange
 } from './serial-device-model';
+
+/** Ligne d'un bloc : valeur numérique (°C par défaut) ou texte calculé (ex. code défaut). */
+interface BlockLine { arrow?: string; offset: number; name: string; unit?: string; decimals?: number; text?: (states: EntityStates, prefix: string, slot: number) => string }
 
 /** Pure HA frontend controls; Flow.io keeps all RS485 sequencing and safety. */
 abstract class FlowioSerialDeviceCard extends LitElement {
@@ -138,12 +141,6 @@ abstract class FlowioSerialDeviceCard extends LitElement {
       <span class="tile-text"><span class="tile-label">${label}</span><strong>${this.shown(value, entityId)}</strong></span>
     </button>`;
   }
-  private infoRow(label: string, value: string, entityId: string) {
-    return html`<button type="button" class="info-row" ?disabled=${!this.hass?.states[entityId]}
-      @click=${() => this.more(entityId)}>
-      <span>${label}</span><strong>${this.shown(value, entityId)}</strong>
-    </button>`;
-  }
 
 
   /** Le ventilateur de la PAC tourne quand le compresseur tourne (ou si sa fréquence n'est pas diffusée) ; la pompe tourne quand elle est en marche. */
@@ -160,16 +157,22 @@ abstract class FlowioSerialDeviceCard extends LitElement {
     const [x1, y1] = point(start), [x2, y2] = point(start + sweep);
     return 'M' + x1.toFixed(2) + ' ' + y1.toFixed(2) + ' A' + radius + ' ' + radius + ' 0 ' + (sweep > 180 ? 1 : 0) + ' 1 ' + x2.toFixed(2) + ' ' + y2.toFixed(2);
   }
-  private indicator(label: string, icon: string, active: boolean | undefined, entityId?: string) {
+  private indicator(label: string, icon: string, active: boolean | undefined, entityId?: string, detail?: string) {
     return html`<button type="button" class="indicator" data-state=${active === undefined ? 'unknown' : active ? 'on' : 'off'}
-      title=${label} aria-label=${label + ' : ' + (active === undefined ? 'indisponible' : active ? 'actif' : 'inactif')}
+      title=${label + (detail ? ' : ' + detail : '')}
+      aria-label=${label + (detail ? ' ' + detail : '') + ' : ' + (active === undefined ? 'indisponible' : active ? 'actif' : 'inactif')}
       ?disabled=${!entityId || !this.hass?.states[entityId]} @click=${() => entityId && this.more(entityId)}>
-      <ha-icon .icon=${icon} aria-hidden="true"></ha-icon><span>${label}</span></button>`;
+      <ha-icon .icon=${icon} aria-hidden="true"></ha-icon>${detail ? html`<em>${detail}</em>` : nothing}<span>${label}</span></button>`;
   }
-  private block(icon: string, label: string, lines: Array<[string, number, string]>) {
+  private block(icon: string, label: string, lines: BlockLine[], wide = false) {
     const prefix = this.config!.instance, slot = this.config!.device_slot;
-    return html`<div class="block"><div class="block-head"><ha-icon .icon=${icon} aria-hidden="true"></ha-icon><span>${label}</span></div>
-      ${lines.map(([arrow, offset, name]) => this.blockLine(arrow, name, reading(numericMetric(this.hass!.states, prefix, slot, offset), '°C', 0), deviceMetricId(prefix, slot, offset)))}</div>`;
+    return html`<div class="block" data-wide=${wide}><div class="block-head"><ha-icon .icon=${icon} aria-hidden="true"></ha-icon><span>${label}</span></div>
+      <div class="block-lines">${lines.map(line => {
+        const { states } = this.hass!;
+        const value = line.text ? line.text(states, prefix, slot) :
+          reading(numericMetric(states, prefix, slot, line.offset), line.unit ?? '°C', line.decimals ?? 0);
+        return this.blockLine(line.arrow ?? '', line.name, value, deviceMetricId(prefix, slot, line.offset));
+      })}</div></div>`;
   }
   private blockLine(arrow: string, name: string, value: string, entityId: string) {
     return html`<button type="button" class="block-line" ?disabled=${!this.hass?.states[entityId]} @click=${() => this.more(entityId)}>
@@ -199,7 +202,7 @@ abstract class FlowioSerialDeviceCard extends LitElement {
       <div class="indicators">
         ${this.indicator(hass.states[modeEntity(config)]?.state ?? operationMode(hass.states, prefix, slot), operationModeIcon(modeIndex), modeIndex === undefined ? undefined : modeIndex > 0, metric(27))}
         ${this.indicator('Circulation d’eau', 'mdi:waves-arrow-right', flag(waterFlowId(prefix, slot)), waterFlowId(prefix, slot))}
-        ${this.indicator('Ventilateur', 'mdi:fan', fan === undefined ? undefined : fan > 0, metric(29))}
+        ${this.indicator('Ventilateur 1', 'mdi:fan', fan === undefined ? undefined : fan > 0, metric(29), fan === undefined ? undefined : reading(fan, '', 0))}
         ${this.indicator('Compresseur', 'mdi:engine-outline', hz === undefined ? undefined : hz > 0, compressorFrequencyId(prefix, slot))}
         ${this.indicator('Dégivrage', 'mdi:snowflake-melt', flag(defrostId(prefix, slot)), defrostId(prefix, slot))}
       </div>
@@ -228,21 +231,12 @@ abstract class FlowioSerialDeviceCard extends LitElement {
         </div>
       </div>
       <div class="blocks">
-        ${this.block('mdi:water-thermometer', 'Eau', [['→', 19, 'Entrée'], ['←', 20, 'Sortie']])}
-        ${this.block('mdi:weather-partly-cloudy', 'Extérieur', [['', 22, 'Air']])}
-        ${this.block('mdi:engine-outline', 'Compresseur', [['→', 17, 'Sortie'], ['←', 18, 'Entrée']])}
-        ${this.block('mdi:snowflake-melt', 'Échangeur', [['', 21, 'Coil']])}
+        ${this.block('mdi:water-thermometer', 'Eau', [{ arrow: '→', offset: 19, name: 'Entrée' }, { arrow: '←', offset: 20, name: 'Sortie' }])}
+        ${this.block('mdi:weather-partly-cloudy', 'Extérieur', [{ offset: 22, name: 'Air' }])}
+        ${this.block('mdi:engine-outline', 'Compresseur', [{ arrow: '→', offset: 17, name: 'Sortie' }, { arrow: '←', offset: 18, name: 'Entrée' }, { offset: 23, name: 'IPM' }])}
+        ${this.block('mdi:snowflake-melt', 'Échangeur', [{ offset: 21, name: 'Coil' }])}
+        ${this.block('mdi:flash-outline', 'Électrique', [{ offset: 24, name: 'Tension', unit: 'V' }, { offset: 25, name: 'Courant', unit: 'A', decimals: 1 }, { offset: 26, name: 'Défaut', text: faultStatus }], true)}
       </div>
-      <details class="more-details">
-        <summary>Détails techniques</summary>
-        <div class="details">
-          ${this.infoRow('IPM', reading(numericMetric(hass.states, prefix, slot, 23), '°C'), metric(23))}
-          ${this.infoRow('Ventilateur 1 · vitesse (brute)', reading(fan, 'tr/min', 0), metric(29))}
-          ${this.infoRow('Tension', reading(numericMetric(hass.states, prefix, slot, 24), 'V', 0), metric(24))}
-          ${this.infoRow('Courant', reading(numericMetric(hass.states, prefix, slot, 25), 'A'), metric(25))}
-          ${this.infoRow('Code défaut compresseur', faultStatus(hass.states, prefix, slot), metric(26))}
-        </div>
-      </details>
     `;
   }
 
@@ -330,7 +324,7 @@ abstract class FlowioSerialDeviceCard extends LitElement {
     .readings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--divider-color);border-radius:10px;overflow:hidden}
     .reading-tile,.target-box{min-width:0;display:flex;align-items:center;gap:11px;padding:12px;background:var(--ha-card-background,var(--card-background-color));font:inherit;color:inherit;text-align:left;border:0}
     .reading-tile:not(:disabled){cursor:pointer}
-    .reading-tile:not(:disabled):hover,.info-row:not(:disabled):hover{color:var(--primary-color)}
+    .reading-tile:not(:disabled):hover{color:var(--primary-color)}
     .reading-tile ha-icon{flex-shrink:0;color:var(--primary-color);--mdc-icon-size:21px}
     .tile-text{min-width:0;display:flex;flex-direction:column;gap:5px}
     .tile-label,.target-label{color:var(--secondary-text-color);font-size:calc(.7rem * var(--flowio-font-scale,1.32));line-height:1.3}
@@ -358,6 +352,13 @@ abstract class FlowioSerialDeviceCard extends LitElement {
     .target-pill{display:inline-flex;align-items:center;gap:4px;padding:6px 12px;border:0;border-radius:999px;background:#f26a1b;color:#fff;font:inherit;font-weight:700;font-size:calc(.95rem * var(--flowio-font-scale,1.32));cursor:pointer}
     .target-pill ha-icon{--mdc-icon-size:18px}
     .target-pill:disabled{opacity:.5;cursor:default}
+    .block-lines{display:flex;flex-direction:column}
+    .block-line{width:100%}
+    .block-line strong{white-space:nowrap}
+    .block[data-wide=true]{grid-column:1/-1}
+    .block[data-wide=true] .block-line{flex-direction:column;align-items:flex-start;gap:0}
+    .block[data-wide=true] .block-lines{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 10px}
+    .indicator em{font-style:normal;font-size:calc(.68rem * var(--flowio-font-scale,1.32));font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
     .blocks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
     .block{display:flex;flex-direction:column;gap:0;padding:7px 9px;border:1px solid var(--divider-color);border-radius:12px;min-width:0}
     .block-head{display:flex;align-items:center;gap:6px;color:var(--secondary-text-color);font-size:calc(.7rem * var(--flowio-font-scale,1.32));margin-bottom:2px}
@@ -367,12 +368,6 @@ abstract class FlowioSerialDeviceCard extends LitElement {
     .block-name{flex:1;color:var(--secondary-text-color);font-size:calc(.72rem * var(--flowio-font-scale,1.32))}
     .block-line strong{font-size:calc(.9rem * var(--flowio-font-scale,1.32));font-variant-numeric:tabular-nums}
     .arrow{width:1em;color:var(--primary-color);font-weight:700}
-    .more-details summary{cursor:pointer;color:var(--secondary-text-color);font-size:calc(.78rem * var(--flowio-font-scale,1.32));padding:4px 0 8px}
-    .details{border:1px solid var(--divider-color);border-radius:12px;padding:2px 12px}
-    .info-row{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:10px 0;width:100%;border:0;border-bottom:1px solid var(--divider-color);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
-    .info-row:last-child{border:0}
-    .info-row strong{font-size:calc(.82rem * var(--flowio-font-scale,1.32));font-variant-numeric:tabular-nums;text-align:right}
-    .info-row span{color:var(--secondary-text-color);font-size:calc(.8rem * var(--flowio-font-scale,1.32))}
     .speed-panel{padding:14px;border:1px solid var(--divider-color);border-radius:13px}
     .speed-heading,.speed-limits{display:flex;justify-content:space-between;gap:10px;align-items:center}
     .speed-heading strong{font-variant-numeric:tabular-nums}
