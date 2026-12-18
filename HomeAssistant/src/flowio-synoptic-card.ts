@@ -161,8 +161,8 @@ class FlowioSynopticCard extends LitElement {
     return svg`<g class=meter role=button tabindex=0 aria-label="Compteur d’eau" @click=${open}>
       <circle class=meter-body cx=${cx} cy=${PIPE_Y - 4} r=52></circle>
       <text class=meter-title x=${cx} y=${PIPE_Y - 26} text-anchor=middle>Compteur d’eau</text>
-      <rect class=meter-window x=${cx - 46} y=${PIPE_Y - 16} width=92 height=24 rx=3></rect>
-      <text class=meter-digits x=${cx - 43} y=${PIPE_Y + 2}>${digits.slice(0, 6)}<tspan class=meter-red>${digits.slice(6)}</tspan></text>
+      <rect class=meter-window x=${cx - 46} y=${PIPE_Y - 14} width=92 height=26 rx=3></rect>
+      <text class=meter-digits x=${cx} y=${PIPE_Y + 5} text-anchor=middle>${digits.slice(0, 6)}<tspan class=meter-red>${digits.slice(6)}</tspan></text>
     </g>`;
   }
 
