@@ -50,6 +50,13 @@ export function fraction(value: number | undefined, min: number, max: number): n
   return Math.min(1, Math.max(0, (value - min) / (max - min)));
 }
 
+/** Total du compteur en litres : le firmware publie des litres (ou des m³ si l'unité affichée l'indique). */
+export function meterLitres(total: number | undefined, unit?: string): number | undefined {
+  if (total === undefined || !Number.isFinite(total) || total < 0) return undefined;
+  const normalized = (unit ?? '').trim().toLowerCase().replace('³', '3');
+  return Math.round(normalized === 'm3' ? total * 1000 : total);
+}
+
 /** Chiffres du compteur : partie entière du total, complétée par des zéros (7 chiffres). */
 export function meterDigits(total: number | undefined, digits = 7): string {
   if (total === undefined || !Number.isFinite(total) || total < 0) return '-'.repeat(digits);

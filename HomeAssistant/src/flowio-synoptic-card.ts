@@ -8,7 +8,7 @@ import { gaugeUnit } from './header-model';
 import { EditorInstances, InstanceController, controllerField } from './instance';
 import { entityFor } from './instance-registry';
 import { available, type Hass } from './model';
-import { ACCESSORIES, fraction, meterDigits, normalizeSynopticConfig, showKey, visibleButtons, type SynopticConfig } from './synoptic-model';
+import { ACCESSORIES, fraction, meterDigits, meterLitres, normalizeSynopticConfig, showKey, visibleButtons, type SynopticConfig } from './synoptic-model';
 import { LOGO_FLOWIO_BANNER_DARK, LOGO_FLOWIO_BANNER_LIGHT } from './logo-art';
 import { webAddress } from './link-model';
 import { deviceMetricId } from './serial-device-model';
@@ -94,12 +94,31 @@ class FlowioSynopticCard extends LitElement {
     </g>`;
   }
 
-  /** Petit écran posé au-dessus d'une machine : deux valeurs côte à côte. */
-  private screen(x: number, left: string, right: string, target: string, label: string): TemplateResult {
-    return svg`<g class=screen role=button tabindex=0 aria-label=${label} @click=${() => this.more(target)}>
-      <rect class=screen-box x=${x - 76} y=182 width=152 height=28 rx=6></rect>
-      <text class=screen-left x=${x - 70} y=201>${left}</text>
-      <text class=screen-right x=${x + 70} y=201.5 text-anchor=end>${right}</text>
+  /** Plaque « MODE » posée au-dessus de la PAC, comme sur l'écran Nextion. */
+  private modePlate(x: number, mode: string, target: string): TemplateResult {
+    return svg`<g class=mode-plate role=button tabindex=0 aria-label=${`Mode : ${mode}`} @click=${() => this.more(target)}>
+      <rect class=mode-frame x=${x - 76} y=182 width=152 height=28 rx=6></rect>
+      <path class=mode-label-bg d=${`M${x - 74} 184 h44 l-8 24 h-36 z`}></path>
+      <text class=mode-label x=${x - 62} y=201>MODE</text>
+      <text class=mode-value x=${x + 8} y=202 text-anchor=middle>${mode}</text>
+      <circle class=mode-dot cx=${x + 66} cy=196 r=3></circle>
+    </g>`;
+  }
+
+  /** Écran du carter de la pompe : bouton marche/arrêt, vitesse et débit. */
+  private pumpScreen(x: number, id: string, rpm: string, flow: string): TemplateResult {
+    const on = this.on(id);
+    return svg`<g class=pump-screen data-state=${on === undefined ? 'unknown' : on ? 'on' : 'off'}>
+      <rect class=screen-box x=${x - 76} y=176 width=152 height=40 rx=7></rect>
+      <g class=power role=button tabindex=0 aria-label=${`Filtration : ${on === undefined ? 'indisponible' : on ? 'marche' : 'arrêt'}`}
+          @click=${() => this.toggle(id)} @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter') this.toggle(id); }}>
+        <circle class=power-disc cx=${x - 54} cy=196 r=14></circle>
+        <path class=power-icon d=${`M${x - 54} 187 v8 M${x - 60.5} 190 a9 9 0 1 0 13 0`}></path>
+      </g>
+      <g role=button tabindex=0 aria-label="Vitesse et débit de la pompe" @click=${() => this.more(id)}>
+        <text class=screen-right x=${x + 70} y=192 text-anchor=end>${rpm}</text>
+        <text class=screen-right x=${x + 70} y=209 text-anchor=end>${flow}</text>
+      </g>
     </g>`;
   }
 
@@ -127,14 +146,16 @@ class FlowioSynopticCard extends LitElement {
   }
 
   private meter(cx: number): TemplateResult {
-    const instance = this.config!.instance, total = this.number(meterEntity(instance, 'total')), flowId = meterEntity(instance, 'flow');
+    const instance = this.config!.instance, totalState = this.state(meterEntity(instance, 'total')), flowId = meterEntity(instance, 'flow');
+    const litres = meterLitres(totalState && available(totalState) ? numericValue(totalState.state) : undefined, String(totalState?.attributes.unit_of_measurement ?? ''));
+    const digits = meterDigits(litres, 9);
     const flow = this.state(flowId), flowText = flow && available(flow) ? `${flow.state} ${flow.attributes.unit_of_measurement ?? ''}`.trim() : '—';
-    const open = () => this.more(this.state(meterEntity(instance, 'total')) ? meterEntity(instance, 'total') : flowId);
+    const open = () => this.more(totalState ? meterEntity(instance, 'total') : flowId);
     return svg`<g class=meter role=button tabindex=0 aria-label="Compteur d’eau" @click=${open}>
       <circle class=meter-body cx=${cx} cy=${PIPE_Y - 4} r=52></circle>
       <text class=meter-title x=${cx} y=${PIPE_Y - 26} text-anchor=middle>Compteur d’eau</text>
-      <rect class=meter-window x=${cx - 40} y=${PIPE_Y - 16} width=80 height=26 rx=4></rect>
-      <text class=meter-digits x=${cx} y=${PIPE_Y + 4} text-anchor=middle>${meterDigits(total)}</text>
+      <rect class=meter-window x=${cx - 46} y=${PIPE_Y - 16} width=92 height=24 rx=3></rect>
+      <text class=meter-digits x=${cx - 43} y=${PIPE_Y + 2}>${digits.slice(0, 6)}<tspan class=meter-red>${digits.slice(6)}</tspan></text>
       <text class=meter-flow x=${cx} y=${PIPE_Y + 30} text-anchor=middle>${flowText}</text>
     </g>`;
   }
@@ -170,10 +191,14 @@ class FlowioSynopticCard extends LitElement {
       <ha-icon icon=${kind === 'lights' ? 'mdi:lightbulb-outline' : 'mdi:robot-vacuum'} aria-hidden=true></ha-icon>${kind === 'lights' ? 'Éclairage' : 'Robot'}</button>`;
   }
 
-  /** Machine animée (hélice qui tourne), posée sur la canalisation en pourcentages du dessin (800 × 480). */
-  private machine(kind: 'pump' | 'heatpump', x: number, width: number, running: boolean, label: string) {
-    return html`<flowio-machine class=machine kind=${kind} label=${label} .running=${running}
-      style=${`left:${(x / 800 * 100).toFixed(2)}%;top:${(PIPE_Y / 412 * 100).toFixed(2)}%;width:${(width / 800 * 100).toFixed(2)}%`}></flowio-machine>`;
+  /** Machine animée (hélice qui tourne), posée sur la canalisation en pourcentages du dessin ; `power` rend cliquable le bouton dessiné sur la machine. */
+  private machine(kind: 'pump' | 'heatpump', x: number, width: number, running: boolean, label: string, power?: string, screen?: string, screenTarget?: string) {
+    const on = power ? this.on(power) : undefined;
+    return html`<div class=machine-slot style=${`left:${(x / 800 * 100).toFixed(2)}%;top:${(PIPE_Y / 412 * 100).toFixed(2)}%;width:${(width / 800 * 100).toFixed(2)}%`}>
+      <flowio-machine class=machine kind=${kind} label=${label} .running=${running}></flowio-machine>
+      ${screen ? html`<button type=button class=machine-screen aria-label=${`Consigne : ${screen}`} @click=${() => this.more(screenTarget!)}>${screen}</button>` : nothing}
+      ${power ? html`<button type=button class=hotspot data-state=${on === undefined ? 'unknown' : on ? 'on' : 'off'} aria-label=${`${label} : ${on === undefined ? 'indisponible' : on ? 'marche, arrêter' : 'arrêt, démarrer'}`} @click=${() => this.toggle(power)}></button>` : nothing}
+    </div>`;
   }
 
   render() {
@@ -213,16 +238,14 @@ class FlowioSynopticCard extends LitElement {
           ${show.pressure ? this.gauge(70, PIPE_Y - 6, 120, 'pressure', 'Pression') : nothing}
           ${show.ph_dosing ? this.doser(205, 'ph_pump', 'ph_tank_percent', 'pH', '#3b9cff') : nothing}
           ${show.orp_dosing ? this.doser(300, 'disinfection_pump', 'disinfection_tank_percent', 'ORP', '#f5a623') : nothing}
-          ${show.filtration ? this.pill(420, this.entity('filtration'), 'Filtration') : nothing}
-          ${show.heater ? this.pill(580, this.entity('heater'), 'Chauffage') : nothing}
           ${show.meter ? this.meter(722) : nothing}
           ${show.filling ? this.valve(722) : nothing}
-          ${show.filtration ? this.screen(420, rpm === undefined ? '— tr/min' : `${Math.round(rpm)} tr/min`, flowText, this.entity('filtration'), 'Vitesse et débit de la pompe') : nothing}
-          ${show.heater ? this.screen(580, mode, setpoint === undefined ? '—' : `${setpoint}°C`, setpointId, 'Mode et consigne de la PAC') : nothing}
+          ${show.filtration ? this.pumpScreen(420, this.entity('filtration'), rpm === undefined ? '— tr/min' : `${Math.round(rpm)} tr/min`, flowText) : nothing}
+          ${show.heater ? this.modePlate(580, mode === 'MODE' ? '—' : mode, entityFor(instance, 'select', 'pl_operating_mode')) : nothing}
           ${show.air ? this.airChip() : nothing}
         </svg>
         ${show.filtration ? this.machine('pump', 420, 150, filtrationOn, 'Pompe de filtration') : nothing}
-        ${show.heater ? this.machine('heatpump', 580, 130, heaterOn, 'Pompe à chaleur') : nothing}
+        ${show.heater ? this.machine('heatpump', 580, 130, heaterOn, 'Pompe à chaleur', this.entity('heater'), setpoint === undefined ? '—' : `${setpoint}°`, setpointId) : nothing}
       </div>
       ${buttons.length ? html`<div class=actions>${buttons.map(button => this.button(button))}</div>` : nothing}
     </div></ha-card>`;
@@ -263,6 +286,12 @@ class FlowioSynopticCard extends LitElement {
     .power[data-state=on] .power-disc{fill:#0f5132;stroke:#34d399}
     .power[data-state=on] .power-icon{stroke:#7dffc0}
     .screen-box{fill:#06121f;stroke:rgba(143,163,186,.8);stroke-width:2}
+    .mode-frame{fill:#06121f;stroke:rgba(143,163,186,.85);stroke-width:2.5}
+    .mode-label-bg{fill:#2b3440}
+    .mode-label{font-size:11px;font-weight:700;fill:#d5dde8}
+    .mode-value{font-size:15px;font-weight:800;fill:#f5a623;letter-spacing:.5px}
+    .mode-dot{fill:#f5a623}
+    .machine-screen{position:absolute;left:73%;top:19%;width:21%;height:26%;padding:0;border:0;background:transparent;color:#8fe6ff;font:700 clamp(9px,2.4cqw,13px)/1 inherit;cursor:pointer;pointer-events:auto}
     .screen-left{font-size:12px;font-weight:700;fill:#f5a623;letter-spacing:.5px}
     .screen-right{font-size:14px;font-weight:700;fill:#e8f6ff}
     .air-box{fill:rgba(6,28,56,.85);stroke:rgba(110,200,255,.7);stroke-width:2}
@@ -288,10 +317,15 @@ class FlowioSynopticCard extends LitElement {
     .pill[data-state=on] .pill-state{fill:#34d399}
     .meter-body{fill:#1d3550;stroke:rgba(255,255,255,.55);stroke-width:3}
     .meter-title{font-size:12px;font-weight:700;fill:rgba(255,255,255,.9)}
-    .meter-window{fill:#06121f;stroke:rgba(255,255,255,.4)}
-    .meter-digits{font-size:19px;font-weight:700;font-family:ui-monospace,monospace;letter-spacing:2px;fill:#e8f6ff}
+    .meter-window{fill:#fff;stroke:rgba(255,255,255,.4)}
+    .meter-digits{font-size:14.5px;font-weight:700;font-family:ui-monospace,monospace;fill:#111827}
+    .meter-red{fill:#dc2626}
     .meter-flow{font-size:13px;font-weight:600;fill:rgba(255,255,255,.88)}
-    .machine{position:absolute;transform:translate(-50%,-50%);max-width:none;pointer-events:none}
+    .machine-slot{position:absolute;transform:translate(-50%,-50%);pointer-events:none}
+    .machine{max-width:none}
+    .hotspot{position:absolute;left:71.5%;top:55%;width:24%;aspect-ratio:1;padding:0;border:2px solid transparent;border-radius:50%;background:transparent;cursor:pointer;pointer-events:auto}
+    .hotspot[data-state=on]{border-color:#34d399;box-shadow:0 0 8px #34d399}
+    .hotspot:focus-visible{outline:2px solid var(--primary-color)}
     .actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
     .action{display:flex;align-items:center;justify-content:center;gap:8px;padding:12px 10px;border:1px solid var(--divider-color);border-radius:16px;background:rgba(255,255,255,.06);color:inherit;font:inherit;font-weight:600;text-decoration:none;cursor:pointer}
     .action ha-icon{--mdc-icon-size:24px;color:var(--primary-color)}

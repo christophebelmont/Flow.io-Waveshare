@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACCESSORIES, fraction, meterDigits, normalizeSynopticConfig, showKey, visibleButtons } from '../src/synoptic-model';
+import { ACCESSORIES, fraction, meterDigits, meterLitres, normalizeSynopticConfig, showKey, visibleButtons } from '../src/synoptic-model';
 
 describe('synoptique piscine', () => {
   it('tous les accessoires sont affichés par défaut, sauf le compteur d’eau', () => {
@@ -24,6 +24,15 @@ describe('synoptique piscine', () => {
     expect(fraction(1, 6.4, 8.4)).toBe(0);
     expect(fraction(undefined, 0, 1)).toBeUndefined();
     expect(fraction(1, 2, 2)).toBeUndefined();
+  });
+
+  it('convertit le total du compteur en litres', () => {
+    expect(meterLitres(123456.789, 'L')).toBe(123457);
+    expect(meterLitres(123.456, 'm³')).toBe(123456);
+    expect(meterLitres(42, '')).toBe(42);
+    expect(meterLitres(undefined)).toBeUndefined();
+    expect(meterDigits(123456789, 9)).toBe('123456789');
+    expect(meterDigits(5, 9)).toBe('000000005');
   });
 
   it('compose les chiffres du compteur et les boutons visibles', () => {
