@@ -193,3 +193,6 @@ on bClockUpdate.down:
   sys0=rtc0%100
   covx sys0,vaClockTmp.txt,2,0
   tDate.txt+=vaClockTmp.txt
+
+on bCalib.up:
+  page pageCalib

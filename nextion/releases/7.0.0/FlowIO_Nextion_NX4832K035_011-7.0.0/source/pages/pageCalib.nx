@@ -1,0 +1,615 @@
+on pageCalib.load:
+  // Page logique 20 (0x14), commune au 5/7 pouces ; page native 8.
+  vis bRender,0
+  vis bSend,0
+  vis bView,0
+  printh 23 02 50 14
+  vaView.val=0
+  click bView,1
+
+on hHome.up:
+  page pageHome
+
+on hBack.up:
+  if(vaView.val==1)
+  {
+    vaView.val=0
+    click bView,1
+  }else
+  {
+    page pageHomeSwtch
+  }
+
+on hS0.up:
+  vaSel.val=0
+  vaReq.val=0
+  vaView.val=1
+  click bSend,1
+  click bView,1
+
+on hS1.up:
+  vaSel.val=1
+  vaReq.val=0
+  vaView.val=1
+  click bSend,1
+  click bView,1
+
+on hS2.up:
+  vaSel.val=2
+  vaReq.val=0
+  vaView.val=1
+  click bSend,1
+  click bView,1
+
+on hS3.up:
+  vaSel.val=3
+  vaReq.val=0
+  vaView.val=1
+  click bSend,1
+  click bView,1
+
+on hS4.up:
+  vaSel.val=4
+  vaReq.val=0
+  vaView.val=1
+  click bSend,1
+  click bView,1
+
+on bM1.up:
+  vaReq.val=1
+  click bSend,1
+
+on bU1.up:
+  vaReq.val=1
+  click bSend,1
+
+on bL1.up:
+  vaPoint.val=1
+  tPad.txt=bR1.txt
+  vaView.val=2
+  click bView,1
+
+on bR1.up:
+  vaPoint.val=1
+  tPad.txt=bR1.txt
+  vaView.val=2
+  click bView,1
+
+on bM2.up:
+  vaReq.val=2
+  click bSend,1
+
+on bU2.up:
+  vaReq.val=2
+  click bSend,1
+
+on bL2.up:
+  vaPoint.val=2
+  tPad.txt=bR2.txt
+  vaView.val=2
+  click bView,1
+
+on bR2.up:
+  vaPoint.val=2
+  tPad.txt=bR2.txt
+  vaView.val=2
+  click bView,1
+
+on hReset.up:
+  vaReq.val=0
+  click bSend,1
+  click bRender,1
+
+on bApply.up:
+  if(vaFlags.val>=16)
+  {
+    vaReq.val=3
+    click bSend,1
+  }
+
+on k7.up:
+  if(tPad.txt=="0")
+  {
+    tPad.txt=""
+  }
+  strlen tPad.txt,sys0
+  if(sys0<7)
+  {
+    tPad.txt+="7"
+  }
+
+on k8.up:
+  if(tPad.txt=="0")
+  {
+    tPad.txt=""
+  }
+  strlen tPad.txt,sys0
+  if(sys0<7)
+  {
+    tPad.txt+="8"
+  }
+
+on k9.up:
+  if(tPad.txt=="0")
+  {
+    tPad.txt=""
+  }
+  strlen tPad.txt,sys0
+  if(sys0<7)
+  {
+    tPad.txt+="9"
+  }
+
+on kDel.up:
+  tPad.txt-=1
+
+on k4.up:
+  if(tPad.txt=="0")
+  {
+    tPad.txt=""
+  }
+  strlen tPad.txt,sys0
+  if(sys0<7)
+  {
+    tPad.txt+="4"
+  }
+
+on k5.up:
+  if(tPad.txt=="0")
+  {
+    tPad.txt=""
+  }
+  strlen tPad.txt,sys0
+  if(sys0<7)
+  {
+    tPad.txt+="5"
+  }
+
+on k6.up:
+  if(tPad.txt=="0")
+  {
+    tPad.txt=""
+  }
+  strlen tPad.txt,sys0
+  if(sys0<7)
+  {
+    tPad.txt+="6"
+  }
+
+on kClr.up:
+  tPad.txt=""
+
+on k1.up:
+  if(tPad.txt=="0")
+  {
+    tPad.txt=""
+  }
+  strlen tPad.txt,sys0
+  if(sys0<7)
+  {
+    tPad.txt+="1"
+  }
+
+on k2.up:
+  if(tPad.txt=="0")
+  {
+    tPad.txt=""
+  }
+  strlen tPad.txt,sys0
+  if(sys0<7)
+  {
+    tPad.txt+="2"
+  }
+
+on k3.up:
+  if(tPad.txt=="0")
+  {
+    tPad.txt=""
+  }
+  strlen tPad.txt,sys0
+  if(sys0<7)
+  {
+    tPad.txt+="3"
+  }
+
+on kNeg.up:
+  strlen tPad.txt,sys0
+  substr tPad.txt,vaS.txt,0,1
+  if(vaS.txt=="-")
+  {
+    vaS.txt=tPad.txt
+    substr vaS.txt,tPad.txt,1,7
+  }else if(sys0<7)
+  {
+    vaS.txt="-"+tPad.txt
+    tPad.txt=vaS.txt
+  }
+
+on k0.up:
+  if(tPad.txt=="0")
+  {
+    tPad.txt=""
+  }
+  strlen tPad.txt,sys0
+  if(sys0<7)
+  {
+    tPad.txt+="0"
+  }
+
+on kDot.up:
+  // Une seule virgule, jamais en premier.
+  strlen tPad.txt,sys0
+  sys2=0
+  for(sys1=0;sys1<sys0;sys1++)
+  {
+    substr tPad.txt,vaS.txt,sys1,1
+    if(vaS.txt==",")
+    {
+      sys2=1
+    }
+  }
+  if(tPad.txt==""||tPad.txt=="-")
+  {
+    sys2=1
+  }
+  if(sys2==0&&sys0<6)
+  {
+    tPad.txt+=","
+  }
+
+on kEsc.up:
+  vaView.val=1
+  click bView,1
+
+on kOk.up:
+  if(tPad.txt==""||tPad.txt=="-")
+  {
+    tPadErr.txt="Saisissez\rune valeur"
+  }else
+  {
+    // Reference : operation 4 ou 5, suivie du texte saisi.
+    btlen tPad.txt,sys0
+    sys1=sys0+3
+    sys2=vaPoint.val+3
+    sys2*=8
+    sys2+=vaSel.val
+    vaPrev.txt=""
+    printh 23
+    prints sys1,1
+    printh 60 17
+    prints sys2,1
+    prints tPad.txt,sys0
+    vaView.val=1
+    click bView,1
+  }
+
+on tmPoll.timer:
+  if(vaState.txt=="")
+  {
+    vaMiss.val+=1
+    if(vaMiss.val==6)
+    {
+      // Liaison perdue : plus rien ne peut etre applique.
+      vaPrev.txt=""
+      vaFlags.val=vaFlags.val%16
+      vaCode.val=40
+      click bRender,1
+    }
+  }else
+  {
+    vaMiss.val=0
+    if(vaState.txt!=vaPrev.txt)
+    {
+      // Etat : sonde (1 chiffre), drapeaux (2), message (2).
+      substr vaState.txt,vaS.txt,0,1
+      covx vaS.txt,sys1,0,0
+      if(sys1==vaSel.val)
+      {
+        vaPrev.txt=vaState.txt
+        substr vaState.txt,vaS.txt,1,2
+        covx vaS.txt,vaFlags.val,0,0
+        substr vaState.txt,vaS.txt,3,2
+        covx vaS.txt,vaCode.val,0,0
+        click bRender,1
+      }
+    }
+    vaState.txt=""
+  }
+  printh 23 03 60 16
+  prints vaSel.val,1
+
+on bRender.down:
+  // Le point 2 n'existe que pour pH, ORP et pression.
+  if(vaSel.val<3)
+  {
+    tP1.txt="Point 1"
+    tP2.txt="Point 2"
+    sys0=vaFlags.val/4
+    sys0=sys0%2
+    vis tP2,1
+    if(sys0==1)
+    {
+      vis bM2,0
+      vis tM2,1
+      vis bU2,1
+    }else
+    {
+      vis tM2,0
+      vis bU2,0
+      vis bM2,1
+    }
+    sys0=vaFlags.val/8
+    sys0=sys0%2
+    if(sys0==1)
+    {
+      bR2.pic=@pic(picture-0076)
+    }else
+    {
+      bR2.pic=@pic(picture-0075)
+    }
+    vis bL2,1
+    vis bR2,1
+  }else
+  {
+    tP1.txt="Point"
+  }
+  sys0=vaFlags.val/1
+  sys0=sys0%2
+  vis tP1,1
+  if(sys0==1)
+  {
+    vis bM1,0
+    vis tM1,1
+    vis bU1,1
+  }else
+  {
+    vis tM1,0
+    vis bU1,0
+    vis bM1,1
+  }
+  sys0=vaFlags.val/2
+  sys0=sys0%2
+  if(sys0==1)
+  {
+    bR1.pic=@pic(picture-0076)
+  }else
+  {
+    bR1.pic=@pic(picture-0075)
+  }
+  vis bL1,1
+  vis bR1,1
+  if(vaFlags.val>=16)
+  {
+    bApply.pic=@pic(picture-0066)
+  }else
+  {
+    bApply.pic=@pic(picture-0065)
+  }
+  if(vaCode.val>=10&&vaCode.val<20)
+  {
+    vis tMsg,0
+    if(vaCode.val==10)
+    {
+      pRes.pic=@pic(picture-0074)
+      tRes.pco=20042
+    }else
+    {
+      pRes.pic=@pic(picture-0081)
+      tRes.pco=64741
+    }
+    if(vaCode.val==10)
+    {
+      tRes.txt="Calcul correct : touchez Appliquer."
+    }
+    if(vaCode.val==11)
+    {
+      tRes.txt="Écart faible entre les références."
+    }
+    if(vaCode.val==12)
+    {
+      tRes.txt="Décalage important : vérifiez la réf."
+    }
+    if(vaCode.val==13)
+    {
+      tRes.txt="Pente inversée : vérifiez les points."
+    }
+    vis pRes,1
+    vis tNew,1
+    vis tRes,1
+  }else
+  {
+    vis pRes,0
+    vis tNew,0
+    vis tRes,0
+    if(vaCode.val==0)
+    {
+      tMsg.txt="Lecture de la sonde..."
+    }
+    if(vaCode.val==1)
+    {
+      tMsg.txt="Point 1 : sonde en condition connue.\rMesure stable ? Touchez Mesurer."
+    }
+    if(vaCode.val==2)
+    {
+      tMsg.txt="Saisissez la référence du point 1."
+    }
+    if(vaCode.val==3)
+    {
+      tMsg.txt="Point 2 : sonde en condition connue.\rMesure stable ? Touchez Mesurer."
+    }
+    if(vaCode.val==4)
+    {
+      tMsg.txt="Saisissez la référence du point 2."
+    }
+    if(vaCode.val==5)
+    {
+      tMsg.txt="Mesure stable ? Touchez Mesurer,\rpuis saisissez la référence."
+    }
+    if(vaCode.val==20)
+    {
+      tMsg.txt="Mesure indisponible.\rVérifiez la sonde et son câblage."
+    }
+    if(vaCode.val==21)
+    {
+      tMsg.txt="Sonde non configurée\rou non étalonnable."
+    }
+    if(vaCode.val==22)
+    {
+      tMsg.txt="Points trop proches. Changez de\rcondition et remesurez."
+    }
+    if(vaCode.val==30)
+    {
+      tMsg.txt="Étalonnage appliqué et enregistré."
+    }
+    if(vaCode.val==31)
+    {
+      tMsg.txt="Enregistrement refusé par Flow.io."
+    }
+    if(vaCode.val==40)
+    {
+      tMsg.txt="Attente de Flow.io..."
+    }
+    vis tMsg,1
+  }
+
+on bSend.down:
+  // Demande : operation*8 + sonde. 0=choisir/effacer, 1-2=mesurer, 3=appliquer.
+  vaPrev.txt=""
+  vaState.txt=""
+  if(vaReq.val==0)
+  {
+    tLive.txt="--"
+    tCur.txt=""
+    tM1.txt=""
+    tM2.txt=""
+    bR1.txt=""
+    bR2.txt=""
+    tNew.txt=""
+    vaFlags.val=0
+    vaCode.val=0
+  }
+  sys0=vaReq.val*8
+  sys0+=vaSel.val
+  printh 23 03 60 17
+  prints sys0,1
+
+on bView.down:
+  // Vues : 0 choix de la sonde, 1 mesure, 2 clavier. Sans transparence sur
+  // cet ecran : tout masquer, changer le fond, puis afficher la vue.
+  tmPoll.en=0
+  vis hS0,0
+  vis hS1,0
+  vis hS2,0
+  vis hS3,0
+  vis hS4,0
+  vis tName,0
+  vis tLive,0
+  vis tCur,0
+  vis tP1,0
+  vis hReset,0
+  vis bApply,0
+  vis bM1,0
+  vis tM1,0
+  vis bU1,0
+  vis bL1,0
+  vis bR1,0
+  vis tP2,0
+  vis bM2,0
+  vis tM2,0
+  vis bU2,0
+  vis bL2,0
+  vis bR2,0
+  vis pRes,0
+  vis tNew,0
+  vis tRes,0
+  vis tMsg,0
+  vis tPad,0
+  vis tPadErr,0
+  vis k7,0
+  vis k8,0
+  vis k9,0
+  vis kDel,0
+  vis k4,0
+  vis k5,0
+  vis k6,0
+  vis kClr,0
+  vis k1,0
+  vis k2,0
+  vis k3,0
+  vis kNeg,0
+  vis k0,0
+  vis kDot,0
+  vis kEsc,0
+  vis kOk,0
+  vis hHome,0
+  vis hBack,0
+  if(vaView.val==0)
+  {
+    pBg.pic=@pic(picture-0064)
+    vis hS0,1
+    vis hS1,1
+    vis hS2,1
+    vis hS3,1
+    vis hS4,1
+    vis hHome,1
+    vis hBack,1
+  }
+  if(vaView.val==1)
+  {
+    pBg.pic=@pic(picture-0067)
+    if(vaSel.val==0)
+    {
+      tName.txt="pH - 2 points"
+    }
+    if(vaSel.val==1)
+    {
+      tName.txt="ORP - 2 points"
+    }
+    if(vaSel.val==2)
+    {
+      tName.txt="Pression - 2 points"
+    }
+    if(vaSel.val==3)
+    {
+      tName.txt="Temp. eau - 1 point"
+    }
+    if(vaSel.val==4)
+    {
+      tName.txt="Temp. air - 1 point"
+    }
+    vis tName,1
+    vis tLive,1
+    vis tCur,1
+    vis tP1,1
+    vis hReset,1
+    vis bApply,1
+    vis hHome,1
+    vis hBack,1
+    vis bL1,1
+    click bRender,1
+    vaMiss.val=0
+    tmPoll.en=1
+  }
+  if(vaView.val==2)
+  {
+    pBg.pic=@pic(picture-0070)
+    tPadErr.txt="Valeur de\rréférence"
+    vis tPad,1
+    vis tPadErr,1
+    vis k7,1
+    vis k8,1
+    vis k9,1
+    vis kDel,1
+    vis k4,1
+    vis k5,1
+    vis k6,1
+    vis kClr,1
+    vis k1,1
+    vis k2,1
+    vis k3,1
+    vis kNeg,1
+    vis k0,1
+    vis kDot,1
+    vis kEsc,1
+    vis kOk,1
+  }

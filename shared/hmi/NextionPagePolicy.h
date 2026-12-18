@@ -1,5 +1,6 @@
 #pragma once
 
+#include "HmiCalibrationProtocol.h"
 #include "HmiDisplayIdentity.h"
 #include <string.h>
 
@@ -47,6 +48,7 @@ inline uint8_t nativePage35V7(uint8_t physicalPage, const HmiDisplayIdentity& id
         case 3U: return 13U; // pageKeyBoard
         case 5U: return 10U; // pageCfgMenu
         case 7U: return 11U; // pageAlarms
+        case HmiCalibrationProtocol::NativePage35: return HmiCalibrationProtocol::Page;
         default: return physicalPage; // Functions (4), Reboot (6)
     }
 }

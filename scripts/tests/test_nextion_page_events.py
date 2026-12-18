@@ -61,7 +61,8 @@ class NextionPageEventTests(unittest.TestCase):
         with source.open("rb") as stream:
             pages = tomllib.load(stream)["pages"]
         self.assertEqual(pages, ["globals", "pageHome", "pageKeyPad", "pageKeyBoard",
-                                 "pageHomeSwtch", "pageCfgMenu", "pageReboot", "pageAlarms"])
+                                 "pageHomeSwtch", "pageCfgMenu", "pageReboot", "pageAlarms",
+                                 "pageCalib"])
 
     def test_pagination_and_encoding_on_both_uart_drivers(self):
         for source, include in (("src", "include"),

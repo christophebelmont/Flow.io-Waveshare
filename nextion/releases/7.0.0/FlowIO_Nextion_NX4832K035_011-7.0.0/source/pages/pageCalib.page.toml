@@ -1,0 +1,629 @@
+[page]
+name = "pageCalib"
+type = "page"
+x = 0
+y = 0
+w = 480
+h = 320
+bco = "#001021"
+
+[[component]]
+name = "pBg"
+type = "picture"
+x = 0
+y = 0
+w = 480
+h = 320
+pic = "picture-0064"
+
+[[component]]
+name = "tName"
+type = "text"
+x = 176
+y = 3
+w = 290
+h = 28
+sta = 0
+font = "Segoe24_MenuItems"
+picc = "picture-0067"
+pco = "#9cbed6"
+xcen = 2
+txt = ""
+txt_maxl = 24
+
+[[component]]
+name = "hHome"
+type = "hotspot"
+x = 0
+y = 268
+w = 56
+h = 52
+
+[[component]]
+name = "hBack"
+type = "hotspot"
+x = 60
+y = 268
+w = 56
+h = 52
+
+[[component]]
+name = "hS0"
+type = "hotspot"
+x = 5
+y = 40
+w = 153
+h = 102
+
+[[component]]
+name = "hS1"
+type = "hotspot"
+x = 163
+y = 40
+w = 153
+h = 102
+
+[[component]]
+name = "hS2"
+type = "hotspot"
+x = 321
+y = 40
+w = 153
+h = 102
+
+[[component]]
+name = "hS3"
+type = "hotspot"
+x = 84
+y = 150
+w = 153
+h = 102
+
+[[component]]
+name = "hS4"
+type = "hotspot"
+x = 242
+y = 150
+w = 153
+h = 102
+
+[[component]]
+name = "tLive"
+type = "text"
+vscope = 1
+x = 92
+y = 42
+w = 150
+h = 32
+sta = 0
+font = "SegoeUI_28_B"
+picc = "picture-0067"
+pco = "#ffffff"
+xcen = 0
+txt = ""
+txt_maxl = 14
+
+[[component]]
+name = "tCur"
+type = "text"
+vscope = 1
+x = 244
+y = 48
+w = 222
+h = 20
+sta = 0
+picc = "picture-0067"
+pco = "#9cbed6"
+xcen = 2
+txt = ""
+txt_maxl = 31
+
+[[component]]
+name = "tP1"
+type = "text"
+x = 4
+y = 91
+w = 75
+h = 30
+sta = 0
+font = "Segoe24_MenuItems"
+picc = "picture-0067"
+pco = "#ffffff"
+xcen = 0
+txt = ""
+txt_maxl = 8
+
+[[component]]
+name = "bM1"
+type = "button"
+x = 80
+y = 84
+w = 205
+h = 44
+sta = 2
+style = 0
+font = "Segoe24_MenuItems"
+pic = "picture-0072"
+pic2 = "picture-0073"
+pco = "#ffffff"
+txt = ""
+txt_maxl = 1
+
+[[component]]
+name = "tM1"
+type = "text"
+vscope = 1
+x = 80
+y = 84
+w = 150
+h = 44
+sta = 2
+font = "SegoeUI_28_B"
+pic = "picture-0080"
+pco = "#ffffff"
+txt = ""
+txt_maxl = 12
+
+[[component]]
+name = "bU1"
+type = "button"
+x = 235
+y = 84
+w = 50
+h = 44
+sta = 2
+style = 0
+font = "Segoe24_MenuItems"
+pic = "picture-0078"
+pic2 = "picture-0079"
+pco = "#ffffff"
+txt = ""
+txt_maxl = 1
+
+[[component]]
+name = "bL1"
+type = "button"
+x = 295
+y = 84
+w = 42
+h = 44
+sta = 2
+style = 0
+font = "Segoe24_MenuItems"
+pic = "picture-0071"
+pic2 = "picture-0071"
+pco = "#ffffff"
+txt = ""
+txt_maxl = 1
+
+[[component]]
+name = "bR1"
+type = "button"
+vscope = 1
+x = 337
+y = 84
+w = 138
+h = 44
+sta = 2
+style = 0
+font = "SegoeUI_28_B"
+pic = "picture-0075"
+pic2 = "picture-0077"
+pco = "#ffffff"
+txt = ""
+txt_maxl = 12
+
+[[component]]
+name = "tP2"
+type = "text"
+x = 4
+y = 139
+w = 75
+h = 30
+sta = 0
+font = "Segoe24_MenuItems"
+picc = "picture-0067"
+pco = "#ffffff"
+xcen = 0
+txt = ""
+txt_maxl = 8
+
+[[component]]
+name = "bM2"
+type = "button"
+x = 80
+y = 132
+w = 205
+h = 44
+sta = 2
+style = 0
+font = "Segoe24_MenuItems"
+pic = "picture-0072"
+pic2 = "picture-0073"
+pco = "#ffffff"
+txt = ""
+txt_maxl = 1
+
+[[component]]
+name = "tM2"
+type = "text"
+vscope = 1
+x = 80
+y = 132
+w = 150
+h = 44
+sta = 2
+font = "SegoeUI_28_B"
+pic = "picture-0080"
+pco = "#ffffff"
+txt = ""
+txt_maxl = 12
+
+[[component]]
+name = "bU2"
+type = "button"
+x = 235
+y = 132
+w = 50
+h = 44
+sta = 2
+style = 0
+font = "Segoe24_MenuItems"
+pic = "picture-0078"
+pic2 = "picture-0079"
+pco = "#ffffff"
+txt = ""
+txt_maxl = 1
+
+[[component]]
+name = "bL2"
+type = "button"
+x = 295
+y = 132
+w = 42
+h = 44
+sta = 2
+style = 0
+font = "Segoe24_MenuItems"
+pic = "picture-0071"
+pic2 = "picture-0071"
+pco = "#ffffff"
+txt = ""
+txt_maxl = 1
+
+[[component]]
+name = "bR2"
+type = "button"
+vscope = 1
+x = 337
+y = 132
+w = 138
+h = 44
+sta = 2
+style = 0
+font = "SegoeUI_28_B"
+pic = "picture-0075"
+pic2 = "picture-0077"
+pco = "#ffffff"
+txt = ""
+txt_maxl = 12
+
+[[component]]
+name = "pRes"
+type = "picture"
+x = 5
+y = 181
+w = 470
+h = 78
+pic = "picture-0074"
+
+[[component]]
+name = "tNew"
+type = "text"
+vscope = 1
+x = 100
+y = 186
+w = 366
+h = 30
+font = "Segoe24_MenuItems"
+bco = "#081829"
+pco = "#ffffff"
+xcen = 2
+txt = ""
+txt_maxl = 31
+
+[[component]]
+name = "tRes"
+type = "text"
+x = 16
+y = 220
+w = 450
+h = 32
+font = "Segoe24_MenuItems"
+bco = "#081829"
+pco = "#ffffff"
+xcen = 0
+txt = ""
+txt_maxl = 60
+
+[[component]]
+name = "tMsg"
+type = "text"
+x = 8
+y = 181
+w = 466
+h = 78
+sta = 0
+font = "Segoe24_MenuItems"
+picc = "picture-0067"
+pco = "#ffffff"
+xcen = 0
+txt = ""
+txt_maxl = 110
+isbr = 1
+
+[[component]]
+name = "hReset"
+type = "hotspot"
+x = 126
+y = 269
+w = 164
+h = 50
+
+[[component]]
+name = "bApply"
+type = "button"
+x = 300
+y = 269
+w = 176
+h = 50
+sta = 2
+style = 0
+font = "Segoe24_MenuItems"
+pic = "picture-0065"
+pic2 = "picture-0066"
+pco = "#ffffff"
+txt = ""
+txt_maxl = 1
+
+[[component]]
+name = "tPad"
+type = "text"
+x = 10
+y = 53
+w = 136
+h = 48
+font = "SegoeUI_28_B"
+bco = "#081829"
+pco = "#ffffff"
+txt = ""
+txt_maxl = 8
+
+[[component]]
+name = "tPadErr"
+type = "text"
+x = 5
+y = 120
+w = 146
+h = 70
+sta = 0
+font = "Segoe24_MenuItems"
+picc = "picture-0070"
+pco = "#ff9e29"
+txt = ""
+txt_maxl = 40
+isbr = 1
+
+[[component]]
+name = "k7"
+type = "hotspot"
+x = 160
+y = 42
+w = 74
+h = 64
+
+[[component]]
+name = "k8"
+type = "hotspot"
+x = 239
+y = 42
+w = 74
+h = 64
+
+[[component]]
+name = "k9"
+type = "hotspot"
+x = 318
+y = 42
+w = 74
+h = 64
+
+[[component]]
+name = "kDel"
+type = "hotspot"
+x = 397
+y = 42
+w = 74
+h = 64
+
+[[component]]
+name = "k4"
+type = "hotspot"
+x = 160
+y = 111
+w = 74
+h = 64
+
+[[component]]
+name = "k5"
+type = "hotspot"
+x = 239
+y = 111
+w = 74
+h = 64
+
+[[component]]
+name = "k6"
+type = "hotspot"
+x = 318
+y = 111
+w = 74
+h = 64
+
+[[component]]
+name = "kClr"
+type = "hotspot"
+x = 397
+y = 111
+w = 74
+h = 64
+
+[[component]]
+name = "k1"
+type = "hotspot"
+x = 160
+y = 180
+w = 74
+h = 64
+
+[[component]]
+name = "k2"
+type = "hotspot"
+x = 239
+y = 180
+w = 74
+h = 64
+
+[[component]]
+name = "k3"
+type = "hotspot"
+x = 318
+y = 180
+w = 74
+h = 64
+
+[[component]]
+name = "kNeg"
+type = "hotspot"
+x = 397
+y = 180
+w = 74
+h = 64
+
+[[component]]
+name = "k0"
+type = "hotspot"
+x = 160
+y = 249
+w = 74
+h = 64
+
+[[component]]
+name = "kDot"
+type = "hotspot"
+x = 239
+y = 249
+w = 74
+h = 64
+
+[[component]]
+name = "kEsc"
+type = "hotspot"
+x = 318
+y = 249
+w = 74
+h = 64
+
+[[component]]
+name = "kOk"
+type = "hotspot"
+x = 397
+y = 249
+w = 74
+h = 64
+
+[[component]]
+name = "vaState"
+type = "variable"
+vscope = 1
+sta = 1
+txt = ""
+txt_maxl = 8
+
+[[component]]
+name = "vaPrev"
+type = "variable"
+sta = 1
+txt = ""
+txt_maxl = 8
+
+[[component]]
+name = "vaS"
+type = "variable"
+sta = 1
+txt = ""
+txt_maxl = 8
+
+[[component]]
+name = "vaSel"
+type = "variable"
+
+[[component]]
+name = "vaFlags"
+type = "variable"
+
+[[component]]
+name = "vaCode"
+type = "variable"
+
+[[component]]
+name = "vaMiss"
+type = "variable"
+
+[[component]]
+name = "vaPoint"
+type = "variable"
+
+[[component]]
+name = "vaReq"
+type = "variable"
+
+[[component]]
+name = "vaView"
+type = "variable"
+
+[[component]]
+name = "tmPoll"
+type = "timer"
+tim = 700
+en = 0
+
+[[component]]
+name = "bRender"
+type = "button"
+x = 0
+y = 0
+w = 2
+h = 2
+txt = ""
+txt_maxl = 1
+
+[[component]]
+name = "bSend"
+type = "button"
+x = 2
+y = 0
+w = 2
+h = 2
+txt = ""
+txt_maxl = 1
+
+[[component]]
+name = "bView"
+type = "button"
+x = 4
+y = 0
+w = 2
+h = 2
+txt = ""
+txt_maxl = 1

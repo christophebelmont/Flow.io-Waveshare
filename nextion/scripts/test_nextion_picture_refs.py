@@ -16,12 +16,13 @@ SRC = ROOT / "nextion/releases/7.0.0/FlowIO_Nextion_NX4832K035_011-7.0.0/source"
 app = tomllib.loads((SRC / "app.toml").read_text(encoding="utf-8"))
 program = (SRC / "program.nx").read_text(encoding="utf-8")
 pictures = app["pictures"]
-expected = [f"picture-{i:04d}" for i in range(64)]
+# 64..81: pageCalib artwork, appended after the protected legacy slots.
+expected = [f"picture-{i:04d}" for i in range(82)]
 assert pictures == expected, "Nextion picture order changed"
 found = sorted(p.stem for p in (SRC / "pictures").glob("picture-*.png"))
 # Historical nxwright trees stored only the initial 24 pictures and
 # generated the remaining sprites at build time. HMI-master synchronization
-# decodes the complete 64-picture table from the official HMI. Both layouts
+# decodes the complete picture table from the official HMI. Both layouts
 # are accepted during transition, while picture IDs/order remain fixed.
 assert found in (expected[:24], expected), "Nextion picture table incomplete or reordered"
 renderer = ROOT / "nextion/scripts/render_nx_switches.py"

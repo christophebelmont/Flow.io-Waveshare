@@ -348,6 +348,15 @@ void checkNativeMotionWake(bool earlyWakeReport, bool fromHome) {
     assert(f.driver.pollEvent(event) && event.type == HmiEventType::DisplayWake);
     assert(f.sent("page pageHome"));
 }
+// A native report of the calibration page must never read as Alarms or Config.
+void checkCalibrationPage(const char* model, uint8_t physical) {
+    Fixture f(model, "7.0.0", true, strncmp(model, "NX8048", 6) == 0);
+    f.serial.received.insert(f.serial.received.end(), {0x66,physical,0xFF,0xFF,0xFF});
+    HmiEvent event{};
+    bool seen = false;
+    while (f.driver.pollEvent(event)) seen |= event.type == HmiEventType::Page && event.pageId == 20;
+    assert(seen && !f.driver.isAlarmPage() && !f.driver.isConfigPage() && !f.driver.isHomePage());
+}
 // The combined 800x480 TFT starts in Origin after power loss; PAGE=0 is
 // the same logical frame for both Home skins. Replay actual HMI load order.
 void checkDualHomeRecovery(const char* model) {
@@ -421,6 +430,9 @@ void checkDualHomeRecovery(const char* model) {
     assert(f.driver.isConfigPage());
 }
 int main() {
+    checkCalibrationPage("NX4832K035_011", 8);
+    checkCalibrationPage("NX8048P050_011", 11);
+    checkCalibrationPage("NX8048P070_011", 11);
     checkDualHomeRecovery("NX8048P050_011");
     checkDualHomeRecovery("NX8048P070_011");
     checkSmallDisplayNativePageReports();

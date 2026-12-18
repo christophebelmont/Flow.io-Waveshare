@@ -365,3 +365,17 @@ txt_maxl = 20
 name = "vaPrevWifi"
 type = "variable"
 val = -1
+
+[[component]]
+name = "bCalib"
+type = "button"
+x = 318
+y = 268
+w = 154
+h = 46
+sta = 2
+style = 0
+pic = "picture-0068"
+pic2 = "picture-0069"
+txt = ""
+txt_maxl = 1

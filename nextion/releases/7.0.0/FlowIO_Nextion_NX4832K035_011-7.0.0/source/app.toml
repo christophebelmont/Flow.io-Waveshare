@@ -13,6 +13,7 @@ pages = [
     "pageCfgMenu",
     "pageReboot",
     "pageAlarms",
+    "pageCalib",
 ]
 pictures = [
     "picture-0000",
@@ -79,6 +80,24 @@ pictures = [
     "picture-0061",
     "picture-0062",
     "picture-0063",
+    "picture-0064",
+    "picture-0065",
+    "picture-0066",
+    "picture-0067",
+    "picture-0068",
+    "picture-0069",
+    "picture-0070",
+    "picture-0071",
+    "picture-0072",
+    "picture-0073",
+    "picture-0074",
+    "picture-0075",
+    "picture-0076",
+    "picture-0077",
+    "picture-0078",
+    "picture-0079",
+    "picture-0080",
+    "picture-0081",
 ]
 fonts = [
     "SegoeUI_16",

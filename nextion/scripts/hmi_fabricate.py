@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rebuild an 800x480 HMI from an edited extraction, prove its scope, compile its TFTs.
+"""Rebuild an HMI from an edited extraction, prove its scope, compile its TFTs.
 
 The published HMI stays the reference: it is extracted again here and every
 page, font or picture that was not declared must be identical, in source and in
@@ -22,8 +22,11 @@ import tempfile
 from hmi_reference_preview import compare, inventory, render
 from nextion_tft_selection import validate_tft
 
-MODEL = "NX8048P050_011"
-TARGETS = {"NX8048P050_011": "NX8048P050", "NX8048P070_011": "NX8048P070"}
+# The 5-inch master also serves the 7-inch screen, compiled separately.
+TARGETS = {
+    "NX4832K035_011": {"NX4832K035_011": "NX4832K035"},
+    "NX8048P050_011": {"NX8048P050_011": "NX8048P050", "NX8048P070_011": "NX8048P070"},
+}
 
 
 def check_scope(before: Path, after: Path, new: set[str], edited: set[str]) -> None:
@@ -56,6 +59,9 @@ def main() -> None:
     parser.add_argument("--new-page", action="append", default=[])
     parser.add_argument("--edited-page", action="append", default=[])
     args = parser.parse_args()
+    master_model = next((m for m in TARGETS if m in args.master.name), None)
+    if master_model is None:
+        parser.error(f"unknown master HMI: {args.master.name}")
     nx = Path(sys.executable).with_name("nxwright" + Path(sys.executable).suffix)
     run = lambda *command: subprocess.run([str(c) for c in command], check=True, stdout=subprocess.DEVNULL)
     args.output.mkdir(parents=True)  # Never mix two fabrications.
@@ -74,18 +80,18 @@ def main() -> None:
         compare(source, tmp / "roundtrip")
         check_scope(tmp / "before", source, set(args.new_page), set(args.edited_page))
 
-        render(tmp / "before", tmp / "before-png", MODEL)
-        render(source, args.output / "previews", MODEL)
+        render(tmp / "before", tmp / "before-png", master_model)
+        render(source, args.output / "previews", master_model)
         for png in sorted((tmp / "before-png").glob("*.png")):
-            page = png.stem.removeprefix(MODEL + "-")
+            page = png.stem.removeprefix(master_model + "-").removesuffix("-allON")
             if page not in args.edited_page and png.read_bytes() != (args.output / "previews" / png.name).read_bytes():
                 raise SystemExit(f"{page}: rendered pixels changed")
 
-        for model, screen in TARGETS.items():
+        for model, screen in TARGETS[master_model].items():
             work = tmp / model
             shutil.copytree(source, work)
             run(nx, "device", work, "--screen", screen)
-            tft = args.output / args.master.name.replace(MODEL, model).replace(".HMI", ".tft")
+            tft = args.output / args.master.name.replace(master_model, model).replace(".HMI", ".tft")
             run(sys.executable, Path(__file__).with_name("nxwright_p_gauge_compat.py"), "compile", work, tft,
                 "--firmware", args.master.with_name(tft.name))
             run(nx, "tft-read", tft)
