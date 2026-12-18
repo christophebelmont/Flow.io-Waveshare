@@ -19,6 +19,7 @@
 - Cartes Polytropic et AquaGem intégrées.
 - Carte PAC : présentation compacte (icônes d’état, cadran température réelle et consigne, blocs de températures, détails repliables).
 - Carte AquaGem : réglage de la vitesse par pas de 50 tr/min (option `speed_step`).
+- Les cartes affichent leur version dans la console du navigateur au chargement (aide au diagnostic du cache).
 - Version alignée sur celle du firmware ; construction et tests via `pio run -e homeassistant`.
 
 ## 0.3.5 — en préparation
