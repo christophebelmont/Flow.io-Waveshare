@@ -17,6 +17,7 @@ The Home Assistant cards now live in `HomeAssistant/` of this repository. The ve
 - AquaGem card: speed adjusts in 50 rpm steps (`speed_step` option).
 - Heat pump card: operating mode selectable from a dropdown (with confirmation; Standby = stop).
 - Element in "value" display: compact one-line tile (label left, value right).
+- Editor: inputs, outputs, values, choices and settings are picked by entity name in the "Add" menu, and the section list shows that name.
 - Cards ported from the original project: header, filtration, treatment, equipment, probes, alarms, system status, override, graph, pool, history, state history, actuators and alarm management.
 
 ### Changes

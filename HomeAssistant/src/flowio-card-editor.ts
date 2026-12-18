@@ -6,9 +6,10 @@ import {
   GROUP_LABELS, SECTIONS, SECTION_TYPES, SEPARATOR_STYLES, REPLACED_SECTIONS, DISPLAYS, DISPLAY_LABELS, normalizeUnifiedConfig, sectionIcon, sectionLabel, childConfig, serializeUnifiedConfig, isCard, isElement,
   type CardSection, type ElementSection, type SectionGroup, type SectionType, type UnifiedConfig, type UnifiedSection
 } from './unified-model';
-import { instanceEntities } from './instance-registry';
+import { instanceEntities, type RegistryEntity } from './instance-registry';
 import type { Hass } from './model';
 
+type EntityKind = 'outputs' | 'analog' | 'digital' | 'alarms' | 'values' | 'selects' | 'numbers';
 type ConfigEditor = HTMLElement & { hass?: Hass; setConfig?: (config: unknown) => void };
 
 const GENERAL_LABELS: Record<string, string> = { title: 'Titre', controller: 'Instance Flow.io', design: 'Design', columns: 'Nombre de colonnes' };
@@ -111,12 +112,13 @@ export class FlowioCardEditor extends LitElement {
   }
 
   private sectionRow(section: UnifiedSection, index: number) {
-    const expanded = this.open === index, label = sectionLabel(section);
+    const expanded = this.open === index, kindLabel = sectionLabel(section),
+      label = isElement(section) && section.entity && !section.role ? this.entityName(section.entity) : kindLabel;
     return html`<li class=${expanded ? 'row open' : 'row'} data-enabled=${section.enabled ? 'true' : 'false'}>
       <div class=row-head>
         <label class=check><input type=checkbox .checked=${section.enabled} @change=${(e: Event) => this.patchSection(index, { enabled: (e.target as HTMLInputElement).checked })} aria-label=${`Afficher ${label}`}></label>
         <button type=button class=name @click=${() => { this.open = expanded ? undefined : index; }} aria-expanded=${expanded}>
-          <ha-icon .icon=${sectionIcon(section)} aria-hidden=true></ha-icon><span>${section.title || label}</span>${section.title ? html`<small>${label}</small>` : nothing}
+          <ha-icon .icon=${sectionIcon(section)} aria-hidden=true></ha-icon><span>${section.title || label}</span>${section.title || label !== kindLabel ? html`<small>${kindLabel}</small>` : nothing}
         </button>
         <button type=button class=tool title="Monter" aria-label="Monter" ?disabled=${index === 0} @click=${() => this.move(index, -1)}><ha-icon icon=mdi:arrow-up aria-hidden=true></ha-icon></button>
         <button type=button class=tool title="Descendre" aria-label="Descendre" ?disabled=${index === this.config!.sections.length - 1} @click=${() => this.move(index, 1)}><ha-icon icon=mdi:arrow-down aria-hidden=true></ha-icon></button>
@@ -160,36 +162,68 @@ export class FlowioCardEditor extends LitElement {
     this.commit({ ...config, sections: [...config.sections, ...sections] });
   }
 
-  private bulk(kind: 'outputs' | 'analog' | 'digital' | 'alarms'): ElementSection[] {
-    const instance = this.config?.controller || this.instanceList.list?.[0]?.deviceId || '';
-    const matching = (domains: string[], pattern: RegExp) => instanceEntities(instance)
-      .filter(entity => domains.some(domain => entity.entity_id.startsWith(domain + '.')) && pattern.test(entity.unique_id ?? ''))
+  private get instance(): string { return this.config?.controller || this.instanceList.list?.[0]?.deviceId || ''; }
+
+  /** Entités de l'instance d'une famille, triées par identifiant (sorties, entrées, alarmes, valeurs, choix, réglages). */
+  private entitiesOf(kind: EntityKind): RegistryEntity[] {
+    const matching = (domains: string[], pattern?: RegExp) => instanceEntities(this.instance)
+      .filter(entity => domains.some(domain => entity.entity_id.startsWith(domain + '.')) && (!pattern || pattern.test(entity.unique_id ?? '')))
       .sort((a, b) => a.entity_id.localeCompare(b.entity_id));
-    const make = (type: ElementSection['type'], entity: string): ElementSection => ({ type, enabled: true, display: DISPLAYS[type][0], entity });
     switch (kind) {
-      case 'outputs': return matching(['switch'], /(^|_)io_[a-z0-9_]+$/).map(entity => make('switch', entity.entity_id));
-      case 'analog': return matching(['sensor'], /(^|_)io_(?!value_v)[a-z0-9_]+$/).map(entity => make('sensor', entity.entity_id));
-      case 'digital': return matching(['binary_sensor', 'sensor'], /(^|_)data_1[67]\d$/).map(entity => make(entity.entity_id.startsWith('binary_sensor.') ? 'binary' : 'value', entity.entity_id));
-      default: return matching(['binary_sensor'], /(^|_)alm_(?!any_active)[a-z0-9_]+$/).map(entity => make('binary', entity.entity_id));
+      case 'outputs': return matching(['switch'], /(^|_)io_[a-z0-9_]+$/);
+      case 'analog': return matching(['sensor'], /(^|_)io_(?!value_v)[a-z0-9_]+$/);
+      case 'digital': return matching(['binary_sensor', 'sensor'], /(^|_)data_1[67]\d$/);
+      case 'alarms': return matching(['binary_sensor'], /(^|_)alm_(?!any_active)[a-z0-9_]+$/);
+      case 'values': return matching(['sensor']);
+      case 'selects': return matching(['select']);
+      default: return matching(['number']);
     }
+  }
+
+  private sectionFor(kind: EntityKind, entity: RegistryEntity): ElementSection {
+    const binary = entity.entity_id.startsWith('binary_sensor.');
+    const types: Record<EntityKind, ElementSection['type']> = {
+      outputs: 'switch', analog: 'sensor', digital: binary ? 'binary' : 'value', alarms: 'binary',
+      values: 'value', selects: 'select', numbers: 'number'
+    };
+    const type = types[kind];
+    return { type, enabled: true, display: DISPLAYS[type][0], entity: entity.entity_id };
+  }
+
+  private bulk(kind: EntityKind): ElementSection[] {
+    return this.entitiesOf(kind).map(entity => this.sectionFor(kind, entity));
+  }
+
+  /** Nom affiché d'une entité : nom HA (friendly_name), à défaut son identifiant. */
+  private entityName(entityId: string): string {
+    const name = this.hass?.states[entityId]?.attributes?.friendly_name;
+    return typeof name === 'string' && name.trim() ? name.trim() : entityId;
   }
 
   private addGroups() {
     const element = (type: ElementSection['type'], extra: Partial<ElementSection> = {}): ElementSection => ({ type, enabled: true, display: DISPLAYS[type][0], ...extra });
     const measures: Array<[string, ElementSection['role']]> = [['Eau', 'water_temperature'], ['Air', 'air_temperature'], ['pH', 'ph'], ['ORP', 'orp'], ['Pression', 'pressure']];
     const choice = (label: string, icon: string, make: () => UnifiedSection) => html`<button type=button class=choice @click=${() => this.add(make())}><ha-icon .icon=${icon} aria-hidden=true></ha-icon>${label}</button>`;
-    const many = (label: string, icon: string, kind: 'outputs' | 'analog' | 'digital' | 'alarms') => html`<button type=button class="choice many" @click=${() => this.addMany(this.bulk(kind))}><ha-icon .icon=${icon} aria-hidden=true></ha-icon>${label}</button>`;
+    const many = (label: string, icon: string, kind: EntityKind) => html`<button type=button class="choice many" @click=${() => this.addMany(this.bulk(kind))}><ha-icon .icon=${icon} aria-hidden=true></ha-icon>${label}</button>`;
+    const used = new Set(this.config!.sections.flatMap(section => isElement(section) && section.entity ? [section.entity] : []));
+    const pick = (label: string, icon: string, kind: EntityKind) => {
+      const entities = this.entitiesOf(kind);
+      return html`<details class=picker><summary><ha-icon .icon=${icon} aria-hidden=true></ha-icon>${label} <small>${entities.length}</small></summary>
+        <div class=choices>${entities.length ? entities.map(entity => html`<button type=button class=choice ?disabled=${used.has(entity.entity_id)} title=${entity.entity_id}
+          @click=${() => this.add(this.sectionFor(kind, entity))}><ha-icon .icon=${icon} aria-hidden=true></ha-icon>${this.entityName(entity.entity_id)}</button>`)
+          : html`<p class=hint>Aucune entité sur cette instance.</p>`}</div></details>`;
+    };
     const blocks = (group: SectionGroup) => SECTION_TYPES.filter(type => SECTIONS[type].group === group && !REPLACED_SECTIONS.includes(type)).map(type => choice(SECTIONS[type].label, SECTIONS[type].icon, () => ({ type, enabled: true, config: {} })));
     const details = (label: string, icon: string, content: unknown) => html`<details><summary><ha-icon .icon=${icon} aria-hidden=true></ha-icon>${label}</summary><div class=choices>${content}</div></details>`;
     const group = (id: SectionGroup, extra: unknown = nothing) => details(GROUP_LABELS[id].label, GROUP_LABELS[id].icon, html`${extra}${blocks(id)}`);
     return html`<div class=add>
       <h3>Ajouter</h3>
       ${group('pool', html`${choice('Logo Flow.io', 'mdi:image-outline', () => element('logo'))}${measures.map(([label, role]) => choice(label, sectionIcon(element('measure', { role })), () => element('measure', { role })))}`)}
-      ${details('Entrées', 'mdi:import', html`${choice('Entrée analogique', 'mdi:gauge-low', () => element('sensor'))}${choice('Entrée numérique', 'mdi:checkbox-marked-circle-outline', () => element('binary'))}${many('Toutes les entrées analogiques', 'mdi:playlist-plus', 'analog')}${many('Toutes les entrées numériques', 'mdi:playlist-plus', 'digital')}`)}
-      ${group('equipment', html`${choice('Sortie', 'mdi:toggle-switch-outline', () => element('switch'))}${choice('Choix (liste)', 'mdi:form-select', () => element('select'))}${choice('Réglage (nombre)', 'mdi:numeric', () => element('number'))}${many('Toutes les sorties', 'mdi:playlist-plus', 'outputs')}`)}
+      ${details('Entrées', 'mdi:import', html`${pick('Entrées analogiques', 'mdi:gauge-low', 'analog')}${pick('Entrées numériques', 'mdi:checkbox-marked-circle-outline', 'digital')}${many('Toutes les entrées analogiques', 'mdi:playlist-plus', 'analog')}${many('Toutes les entrées numériques', 'mdi:playlist-plus', 'digital')}`)}
+      ${group('equipment', html`${pick('Sorties', 'mdi:toggle-switch-outline', 'outputs')}${pick('Choix (liste)', 'mdi:form-select', 'selects')}${pick('Réglages (nombre)', 'mdi:numeric', 'numbers')}${many('Toutes les sorties', 'mdi:playlist-plus', 'outputs')}`)}
       ${group('serial')}
       ${group('alarms', many('Toutes les alarmes', 'mdi:playlist-plus', 'alarms'))}
-      ${group('system', choice('Valeur', 'mdi:text-box-outline', () => element('value')))}
+      ${group('system', pick('Valeurs', 'mdi:text-box-outline', 'values'))}
       ${group('history')}
       <button type=button class=choice @click=${() => this.add({ type: 'separator', enabled: true, style: 'solid' })}><ha-icon icon=mdi:minus aria-hidden=true></ha-icon>Séparateur</button>
     </div>`;
@@ -232,6 +266,8 @@ export class FlowioCardEditor extends LitElement {
     .add summary{cursor:pointer;display:flex;align-items:center;gap:8px;padding:10px 0}
     .choices{display:flex;flex-wrap:wrap;gap:6px;padding:0 0 10px}
     .choice{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--divider-color);border-radius:999px;background:none;color:inherit;font:inherit;cursor:pointer}
+    .choice:disabled{opacity:.4;cursor:default}
+    .picker{flex:1 0 100%}.picker summary small{opacity:.7}.picker .choices{padding-left:12px}
     p[role=alert]{color:var(--error-color)}.hint{color:var(--secondary-text-color)}
   `;
 }

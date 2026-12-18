@@ -67,7 +67,7 @@ Une seule carte remplace les cartes séparées. On la compose **élément par é
 
 **Ajouter des éléments** (groupes déroulants, une carte neuve ne contient que le logo Flow.io) :
 - **Piscine** : logo, mesures Eau, Air, pH, ORP, Pression (jauge en demi-cercle par défaut, ou 3/4 de cercle, barre, valeur seule ; les zones de couleur indiquent la qualité), lien.
-- **Entrées** : une entrée analogique (jauge) ou numérique (pastille d'état, case à cocher) ; boutons « Toutes les entrées analogiques / numériques » pour tout ajouter d'un coup.
+- **Entrées** : une entrée analogique (jauge) ou numérique (pastille d’état, case à cocher), choisie directement par son nom dans la liste ; boutons « Toutes les entrées analogiques / numériques » pour tout ajouter d'un coup.
 - **Équipements** : une sortie (interrupteur, case à cocher, bouton, tuile ou pastille d'état), un choix (liste ou boutons, par exemple le mode de traitement), un réglage (champ, curseur ou boutons + et −, par exemple une consigne), « Toutes les sorties », puis les blocs Filtration, Traitement, Actionneurs et forçage.
 - **Appareils RS485** : PAC Polytropic et AquaGem (toujours proposées : à ajouter à la main).
 - **Alarmes** : « Toutes les alarmes », synthèse et gestion des alarmes.

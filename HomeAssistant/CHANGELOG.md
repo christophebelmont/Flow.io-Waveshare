@@ -22,6 +22,7 @@
 - Les cartes affichent leur version dans la console du navigateur au chargement (aide au diagnostic du cache).
 - Carte PAC : choix du mode de fonctionnement par liste déroulante (avec confirmation ; Standby = arrêt).
 - Élément en affichage « valeur » : tuile compacte (libellé à gauche, valeur à droite, une seule ligne).
+- Éditeur : les entrées, sorties, valeurs, choix et réglages se choisissent par le nom de leur entité dans le menu « Ajouter », et la liste des sections affiche ce nom.
 - Version alignée sur celle du firmware ; construction et tests via `pio run -e homeassistant`.
 
 ## 0.3.5 — en préparation
