@@ -166,10 +166,22 @@ class FlowioSynopticCard extends LitElement {
     </g>`;
   }
 
+  /** Tuyau métallique et translucide : parois en couches, reflet en haut à gauche, eau qui coule dans l'âme quand `running`. */
+  private tube(d: string, running: boolean, flow = true): TemplateResult {
+    return svg`<g class=tube>
+      <path class=tube-shell d=${d}></path>
+      <path class=tube-wall d=${d}></path>
+      <path class=tube-glass d=${d}></path>
+      <path class=tube-core d=${d}></path>
+      ${flow ? svg`<path class=pipe-flow data-running=${running ? 'true' : 'false'} d=${d}></path>` : nothing}
+      <path class=tube-shine transform="translate(-3.2 -3.2)" d=${d}></path>
+    </g>`;
+  }
+
   /** Tuyau vertical entre un appareil de la canalisation et le bassin (le bord du bassin est à y ≈ 112 dans le repère du groupe). */
   private riser(x: number, fromY: number, running: boolean): TemplateResult {
     const d = `M${x} ${fromY} V 112`;
-    return svg`<g class=riser><path class=pipe-v d=${d}></path><path class=pipe-flow data-running=${running ? 'true' : 'false'} d=${d}></path></g>`;
+    return this.tube(d, running);
   }
 
   /** Vanne de remplissage (sortie « Remplissage ») sous le compteur d'eau : clic = ouvrir / fermer. */
@@ -177,7 +189,7 @@ class FlowioSynopticCard extends LitElement {
     const id = this.entity('filling'), open = this.on(id);
     return svg`<g class=valve data-state=${open === undefined ? 'unknown' : open ? 'open' : 'closed'} role=button tabindex=0 aria-label=${`Vanne de remplissage : ${open === undefined ? 'indisponible' : open ? 'ouverte' : 'fermée'}`}
         @click=${() => this.toggle(id)} @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter') this.toggle(id); }}>
-      <path class=pipe-v d=${`M${cx} 316 V 392`}></path>
+      ${this.tube(`M${cx} 316 V 392`, false, false)}
       <path class=valve-body d=${`M${cx - 16} 336 L${cx + 16} 356 V336 L${cx - 16} 356 Z`}></path>
       <path class=valve-stem d=${`M${cx} 346 V 328`}></path>
       <rect class=valve-handle x=${cx - 13} y=322 width=26 height=7 rx=3></rect>
@@ -248,10 +260,7 @@ class FlowioSynopticCard extends LitElement {
           ${show.ph ? this.gauge(185, 108, 150, 'ph', 'pH') : nothing}
           ${show.orp ? this.gauge(615, 108, 150, 'orp', 'ORP') : nothing}
           <g class=lower transform=${`translate(0 ${GAP})`}>
-          <g class=pipes>
-            <path class=pipe d=${`M118 ${PIPE_Y} H 322 V ${LINE_Y} H 673 V ${PIPE_Y} H ${show.meter ? 692 : 760}`}></path>
-            <path class=pipe-flow data-running=${filtrationOn ? 'true' : 'false'} d=${`M118 ${PIPE_Y} H 322 V ${LINE_Y} H 673 V ${PIPE_Y} H ${show.meter ? 692 : 760}`}></path>
-          </g>
+          ${this.tube(`M118 ${PIPE_Y} H 322 V ${LINE_Y} H 673 V ${PIPE_Y} H ${show.meter ? 692 : 760}`, filtrationOn)}
           ${show.pressure ? this.riser(70, 210, filtrationOn) : nothing}
           ${show.meter ? this.riser(742, 216, filtrationOn) : nothing}
           ${show.pressure ? this.gauge(70, PIPE_Y - 6, 120, 'pressure', 'Pression') : nothing}
@@ -292,8 +301,13 @@ class FlowioSynopticCard extends LitElement {
     .gauge-value{font-size:27px;font-weight:700;fill:#fff}
     .gauge-unit{font-size:11px;fill:rgba(255,255,255,.75)}
     .gauge-label{font-size:15px;font-weight:600;fill:rgba(255,255,255,.9)}
-    .pipe{fill:none;stroke:#8fa3ba;stroke-width:16;stroke-linecap:round}
-    .pipe-flow{fill:none;stroke:#7fe0ff;stroke-width:6;stroke-linecap:round;stroke-dasharray:14 18;opacity:0}
+    .tube path{fill:none;stroke-linecap:round;stroke-linejoin:round}
+    .tube-shell{stroke:#14202f;stroke-width:24}
+    .tube-wall{stroke:#6f86a1;stroke-width:21}
+    .tube-glass{stroke:#b8cde2;stroke-width:15;opacity:.9}
+    .tube-core{stroke:#0e2540;stroke-width:9;opacity:.85}
+    .tube-shine{stroke:#fff;stroke-width:2.8;opacity:.7}
+    .pipe-flow{fill:none;stroke:#7fe0ff;stroke-width:4;stroke-linecap:round;stroke-dasharray:14 18;opacity:0}
     .pipe-flow[data-running=true]{opacity:.9;animation:flow 1s linear infinite}
     @keyframes flow{to{stroke-dashoffset:-32}}
     .doser-body{fill:#22405f;stroke:var(--dose);stroke-width:3}
@@ -317,7 +331,6 @@ class FlowioSynopticCard extends LitElement {
     .air-box{fill:rgba(6,28,56,.85);stroke:rgba(110,200,255,.7);stroke-width:2}
     .air-label{font-size:13px;font-weight:600;fill:rgba(255,255,255,.75)}
     .air-value{font-size:20px;font-weight:700;fill:#fff}
-    .pipe-v{fill:none;stroke:#8fa3ba;stroke-width:14;stroke-linecap:round}
     .valve-body{fill:#1d3550;stroke:#cbd5e1;stroke-width:3;stroke-linejoin:round}
     .valve-stem{stroke:#cbd5e1;stroke-width:3}
     .valve-handle{fill:#ef4444}
