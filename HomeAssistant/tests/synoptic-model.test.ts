@@ -61,4 +61,14 @@ describe('synoptique piscine', () => {
     expect(flowLitresPerMinute(1, 'gpm')).toBeUndefined();
     expect(flowLitresPerMinute(undefined, 'l/min')).toBeUndefined();
   });
+
+  it('entrées du compteur (i01) et du débitmètre (i05) par défaut, réglables', () => {
+    const config = normalizeSynopticConfig({});
+    expect(config.meter_input).toBe(1);
+    expect(config.flow_input).toBe(5);
+    expect(normalizeSynopticConfig({ flow_input: 3 }).flow_input).toBe(3);
+    expect(() => normalizeSynopticConfig({ flow_input: 16 })).toThrow();
+    expect(serializeSynopticConfig(config).flow_input).toBeUndefined();
+    expect(serializeSynopticConfig(normalizeSynopticConfig({ flow_input: 3 })).flow_input).toBe(3);
+  });
 });

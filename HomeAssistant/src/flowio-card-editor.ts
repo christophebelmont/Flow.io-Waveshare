@@ -14,8 +14,9 @@ type EntityKind = 'outputs' | 'analog' | 'digital' | 'alarms' | 'values' | 'sele
 const OUTPUT_SUFFIXES = ['io_flt_pmp', 'io_ph_pmp', 'io_chl_pmp', 'io_chl_gen', 'io_wat_htr', 'io_robot', 'io_lights', 'io_fill_pmp'] as const;
 const ANALOG_SUFFIXES = ['io_orp', 'io_ph', 'io_psi', 'io_spare', 'io_wat_tmp', 'io_air_tmp', 'io_current', 'io_voltage',
   ...Array.from({ length: 16 }, (_, index) => 'io_a' + String(index + 8).padStart(2, '0'))] as const;
-/** Entrées numériques i00 à i15 : valeurs 160 à 175. */
-const DIGITAL_SUFFIXES = Array.from({ length: 16 }, (_, index) => 'data_' + (160 + index)) as readonly string[];
+/** Entrées numériques i00 à i15 : état (160 à 175), impulsions (32 à 47), fréquence (48 à 63), total converti (64 à 79) et débit converti (80 à 95). */
+const DIGITAL_SUFFIXES = [...Array.from({ length: 64 }, (_, index) => 'data_' + (32 + index)),
+  ...Array.from({ length: 16 }, (_, index) => 'data_' + (160 + index))] as readonly string[];
 
 type ConfigEditor = HTMLElement & { hass?: Hass; setConfig?: (config: unknown) => void };
 

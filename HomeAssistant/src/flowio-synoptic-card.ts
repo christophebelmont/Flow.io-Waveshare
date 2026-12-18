@@ -179,8 +179,8 @@ class FlowioSynopticCard extends LitElement {
   }
 
   /** Tuyau vertical entre un appareil de la canalisation et le bassin (ils finissent sous le bord du bassin, dessiné par-dessus). */
-  private riser(x: number, fromY: number, toY: number, running: boolean): TemplateResult {
-    const d = `M${x} ${fromY} V ${toY}`;
+  private riser(x: number, fromY: number, toY: number, running: boolean, toPool: boolean): TemplateResult {
+    const d = toPool ? `M${x} ${fromY} V ${toY}` : `M${x} ${toY} V ${fromY}`;
     return this.tube(d, running);
   }
 
@@ -239,7 +239,7 @@ class FlowioSynopticCard extends LitElement {
     const modeState = this.state(entityFor(instance, 'select', 'pl_operating_mode'));
     const mode = modeState && available(modeState) ? modeState.state.toUpperCase() : 'MODE';
     const rpm = this.number(deviceMetricId(instance, 0, 1));
-    const flowState = this.state(config.flow_entity || meterEntity(instance, 'flow', config.meter_input));
+    const flowState = this.state(config.flow_entity || meterEntity(instance, 'flow', config.flow_input));
     const flowValue = flowLitresPerMinute(flowState && available(flowState) ? numericValue(flowState.state) : undefined, String(flowState?.attributes.unit_of_measurement ?? ''));
     const flowText = flowValue === undefined ? undefined : `${flowValue} l/min`;
     const waterText = water === undefined ? '—' : waterState!.state + gaugeUnit('water_temperature', waterState!.attributes.unit_of_measurement);
@@ -251,8 +251,8 @@ class FlowioSynopticCard extends LitElement {
           </defs>
           ${show.logo ? svg`<image class=logo href=${dark ? LOGO_FLOWIO_BANNER_DARK : LOGO_FLOWIO_BANNER_LIGHT} x=6 y=0 width=132 height=40 preserveAspectRatio="xMinYMin meet"><title>Flow.io</title></image>` : nothing}
           <g transform=${`translate(0 ${GAP})`}>
-            ${show.pressure ? this.riser(70, 210, 104, filtrationOn) : nothing}
-            ${show.meter ? this.riser(742, 216, 96, filtrationOn) : nothing}
+            ${show.pressure ? this.riser(70, 210, 104, filtrationOn, false) : nothing}
+            ${show.meter ? this.riser(742, 216, 96, filtrationOn, true) : nothing}
           </g>
           <g class=pool>
             <ellipse class=pool-rim cx=400 cy=104 rx=372 ry=84></ellipse>
@@ -395,9 +395,9 @@ class FlowioSynopticCardEditor extends LitElement {
 
   render() {
     if (!this.config || !this.hass) return nothing;
-    const schema = [controllerField(this.instanceList.list), designField, { name: 'meter_input', selector: { number: { min: 0, max: 15, mode: 'box' } } }, { name: 'flow_entity', selector: { entity: { domain: 'sensor' } } }, ...ACCESSORIES.map(accessory => ({ name: showKey(accessory.key), selector: { boolean: {} } }))];
-    const labels: Record<string, string> = { controller: 'Instance Flow.io', design: 'Design', meter_input: 'Entrée numérique du compteur d’eau (0 à 15)', flow_entity: 'Capteur de débit (optionnel, remplace le débit du compteur)', ...Object.fromEntries(ACCESSORIES.map(accessory => [showKey(accessory.key), accessory.label])) };
-    const data = { controller: this.config.controller ?? '', meter_input: this.config.meter_input, flow_entity: this.config.flow_entity ?? '', ...Object.fromEntries(ACCESSORIES.map(accessory => [showKey(accessory.key), this.config!.show[accessory.key]])), design: (this.config as { design?: string }).design };
+    const schema = [controllerField(this.instanceList.list), designField, { name: 'meter_input', selector: { number: { min: 0, max: 15, mode: 'box' } } }, { name: 'flow_input', selector: { number: { min: 0, max: 15, mode: 'box' } } }, { name: 'flow_entity', selector: { entity: { domain: 'sensor' } } }, ...ACCESSORIES.map(accessory => ({ name: showKey(accessory.key), selector: { boolean: {} } }))];
+    const labels: Record<string, string> = { controller: 'Instance Flow.io', design: 'Design', meter_input: 'Entrée numérique du compteur d’eau (0 à 15)', flow_input: 'Entrée numérique du débitmètre (0 à 15)', flow_entity: 'Capteur de débit (optionnel, remplace celui de l’entrée)', ...Object.fromEntries(ACCESSORIES.map(accessory => [showKey(accessory.key), accessory.label])) };
+    const data = { controller: this.config.controller ?? '', meter_input: this.config.meter_input, flow_input: this.config.flow_input, flow_entity: this.config.flow_entity ?? '', ...Object.fromEntries(ACCESSORIES.map(accessory => [showKey(accessory.key), this.config!.show[accessory.key]])), design: (this.config as { design?: string }).design };
     return html`${this.error ? html`<p role=alert>${this.error}</p>` : nothing}<p>Schéma de la piscine : choisir les accessoires à afficher. Les valeurs viennent des entités de l’instance Flow.io ; un accessoire dont l’entité est absente reste grisé.</p>
       <ha-form .hass=${this.hass} .data=${data} .schema=${schema} .computeLabel=${(item: { name: string }) => labels[item.name] ?? item.name} @value-changed=${this.changed}></ha-form>`;
   }
