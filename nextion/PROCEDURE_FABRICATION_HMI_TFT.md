@@ -55,7 +55,8 @@ Ensuite :
 
 - Commiter ensemble le HMI, ses sources extraites, `editor-sync.json` et les aperçus des pages touchées.
 - Indiquer ce qu'il faut mettre à jour : TFT, Flow.io, SPIFFS, RemoteDisplay, et dans quel ordre.
-- Après accord pour l'OTA, publier les TFT puis, à la racine du projet :
+- Après accord pour l'OTA, commiter **ensemble** les TFT et `nextion/ota-published-manifest.json` (date, taille et SHA-256). Sans lui, `pio run` et `-t manifest` échouent. Contrôler avec `python scripts/tests/test_nextion_canonical_export.py` avant de pousser.
+- Ensuite, à la racine du projet, régénérer le manifeste local `binary/manifest.json` :
 
 ```bash
 git pull --ff-only
