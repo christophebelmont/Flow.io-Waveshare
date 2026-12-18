@@ -47,3 +47,8 @@ describe('carte unique : modèle', () => {
     expect(() => normalizeUnifiedConfig({ sections: [{ type: 'number', display: 'toggle' }] })).toThrow();
   });
 });
+
+it('une entrée analogique s’affiche en valeur seule par défaut, une mesure en demi-cercle', () => {
+  const config = normalizeUnifiedConfig({ sections: [{ type: 'sensor', entity: 'sensor.a04' }, { type: 'measure', role: 'ph' }] });
+  expect(config.sections.map(section => (section as { display: string }).display)).toEqual(['value', 'arc']);
+});
