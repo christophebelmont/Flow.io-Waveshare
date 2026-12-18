@@ -23,6 +23,7 @@ export const GROUP_LABELS: Record<SectionGroup, { label: string; icon: string }>
 
 export const SECTIONS = {
   status: { tag: 'flowio-status-card', label: 'État système', group: 'system', icon: 'mdi:chip' },
+  synoptic: { tag: 'flowio-synoptic-card', label: 'Synoptique piscine', group: 'pool', icon: 'mdi:pool' },
   link: { tag: 'flowio-link-card', label: 'Lien', group: 'pool', icon: 'mdi:open-in-new' },
   filtration: { tag: 'flowio-filtration-card', label: 'Filtration', group: 'equipment', icon: 'mdi:pump' },
   treatment: { tag: 'flowio-treatment-card', label: 'Traitement', group: 'equipment', icon: 'mdi:flask-outline' },
@@ -61,19 +62,20 @@ export interface SeparatorSection {
 }
 
 /** Éléments individuels (un par mesure, entrée ou sortie), affichés par le composant `flowio-element`. */
-export const ELEMENT_KINDS = ['measure', 'sensor', 'switch', 'binary', 'value', 'select', 'number', 'logo'] as const;
+export const ELEMENT_KINDS = ['measure', 'sensor', 'switch', 'binary', 'value', 'select', 'number', 'meter', 'logo'] as const;
 export type ElementKind = typeof ELEMENT_KINDS[number];
 export const GAUGE_DISPLAYS = ['arc', 'three_quarter', 'bar', 'value'] as const;
 /** Entrées : la valeur seule est l'affichage par défaut (le premier de la liste). */
 export const INPUT_DISPLAYS = ['value', 'arc', 'three_quarter', 'bar'] as const;
 export const SWITCH_DISPLAYS = ['toggle', 'checkbox', 'button', 'tile', 'status'] as const;
 export const BINARY_DISPLAYS = ['status', 'checkbox'] as const;
+export const METER_DISPLAYS = ['tile', 'row'] as const;
 export const LOGO_DISPLAYS = ['auto', 'light', 'dark'] as const;
 export const VALUE_DISPLAYS = ['row', 'tile', 'text'] as const;
 export const SELECT_DISPLAYS = ['dropdown', 'segmented'] as const;
 export const NUMBER_DISPLAYS = ['box', 'slider', 'stepper'] as const;
 export const DISPLAYS: Record<ElementKind, readonly string[]> = {
-  measure: GAUGE_DISPLAYS, sensor: INPUT_DISPLAYS, switch: SWITCH_DISPLAYS, binary: BINARY_DISPLAYS, value: VALUE_DISPLAYS, select: SELECT_DISPLAYS, number: NUMBER_DISPLAYS, logo: LOGO_DISPLAYS
+  measure: GAUGE_DISPLAYS, sensor: INPUT_DISPLAYS, switch: SWITCH_DISPLAYS, binary: BINARY_DISPLAYS, value: VALUE_DISPLAYS, select: SELECT_DISPLAYS, number: NUMBER_DISPLAYS, meter: METER_DISPLAYS, logo: LOGO_DISPLAYS
 };
 export const DISPLAY_LABELS: Record<string, string> = {
   arc: 'Demi-cercle', three_quarter: '3/4 de cercle', bar: 'Barre', value: 'Valeur seule',
@@ -168,7 +170,7 @@ export function childConfig(config: UnifiedConfig, section: CardSection): Record
   return child;
 }
 
-const ELEMENT_ICONS: Record<ElementKind, string> = { measure: 'mdi:gauge', sensor: 'mdi:gauge-low', switch: 'mdi:toggle-switch-outline', binary: 'mdi:checkbox-marked-circle-outline', value: 'mdi:text-box-outline', select: 'mdi:form-select', number: 'mdi:numeric', logo: 'mdi:image-outline' };
+const ELEMENT_ICONS: Record<ElementKind, string> = { measure: 'mdi:gauge', sensor: 'mdi:gauge-low', switch: 'mdi:toggle-switch-outline', binary: 'mdi:checkbox-marked-circle-outline', value: 'mdi:text-box-outline', select: 'mdi:form-select', meter: 'mdi:counter', number: 'mdi:numeric', logo: 'mdi:image-outline' };
 const MEASURE_ICONS: Record<Measurement, string> = { water_temperature: 'mdi:pool-thermometer', air_temperature: 'mdi:thermometer', ph: 'mdi:flask-outline', orp: 'mdi:water-check-outline', pressure: 'mdi:gauge' };
 /** Configuration transmise à `flowio-element` : l'instance et le design viennent toujours de la carte unique. */
 export function elementConfig(config: UnifiedConfig, section: ElementSection): Record<string, unknown> {
@@ -184,7 +186,7 @@ export function sectionIcon(section: UnifiedSection): string {
 const MEASURE_LABELS: Record<Measurement, string> = { water_temperature: 'Eau', air_temperature: 'Air', ph: 'pH', orp: 'ORP', pressure: 'Pression' };
 export function sectionLabel(section: UnifiedSection): string {
   if (section.type === 'separator') return 'Séparateur';
-  if (isElement(section)) return section.role ? MEASURE_LABELS[section.role] : ({ sensor: 'Entrée analogique', switch: 'Sortie', binary: 'Entrée numérique', value: 'Valeur', select: 'Choix (liste)', number: 'Réglage (nombre)', logo: 'Logo Flow.io' } as Record<string, string>)[section.type];
+  if (isElement(section)) return section.role ? MEASURE_LABELS[section.role] : ({ sensor: 'Entrée analogique', switch: 'Sortie', binary: 'Entrée numérique', value: 'Valeur', select: 'Choix (liste)', number: 'Réglage (nombre)', meter: 'Compteur d’eau', logo: 'Logo Flow.io' } as Record<string, string>)[section.type];
   return SECTIONS[section.type].label;
 }
 

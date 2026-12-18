@@ -52,3 +52,9 @@ it('une entrée analogique s’affiche en valeur seule par défaut, une mesure e
   const config = normalizeUnifiedConfig({ sections: [{ type: 'sensor', entity: 'sensor.a04' }, { type: 'measure', role: 'ph' }] });
   expect(config.sections.map(section => (section as { display: string }).display)).toEqual(['value', 'arc']);
 });
+
+it('le compteur d’eau est un élément sans entité, en tuile par défaut', () => {
+  const config = normalizeUnifiedConfig({ sections: [{ type: 'meter' }, { type: 'meter', display: 'row' }] });
+  expect(config.sections.map(section => (section as { display: string }).display)).toEqual(['tile', 'row']);
+  expect(() => normalizeUnifiedConfig({ sections: [{ type: 'meter', display: 'arc' }] })).toThrow();
+});

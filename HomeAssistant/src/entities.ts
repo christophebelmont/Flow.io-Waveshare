@@ -30,3 +30,6 @@ export function normalizeMeasurements(value:unknown,defaults:readonly Measuremen
   if(!Array.isArray(value)||value.some(item=>!MEASUREMENTS.includes(item)))throw new Error('Choisir les mesures métier proposées');
   return [...new Set(value)] as Measurement[];
 }
+
+/** Compteur d'eau (entrée i01) : total converti (valeur 65) et débit converti (valeur 81). */
+export function meterEntity(prefix:string,kind:'total'|'flow'):string {return entityFor(prefix,'sensor',kind==='total'?'data_65':'data_81');}

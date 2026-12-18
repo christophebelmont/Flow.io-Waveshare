@@ -142,7 +142,7 @@ export class FlowioCardEditor extends LitElement {
     const schema = [
       ...(section.type === 'logo' ? [] : [{ name: 'title', selector: { text: {} } }, { name: 'icon', selector: { icon: {} } }]),
       ...(element ? [{ name: 'display', selector: { select: { mode: 'dropdown', options: DISPLAYS[section.type].map(value => ({ value, label: DISPLAY_LABELS[value] })) } } }] : []),
-      ...(element && section.type !== 'measure' ? [{ name: 'entity', selector: { entity: { filter: [{ ...(entityFilter ? { domain: entityFilter } : {}), ...(this.config?.controller ? { device_id: this.config.controller } : {}) }] } } }] : []),
+      ...(element && section.type !== 'measure' && section.type !== 'meter' ? [{ name: 'entity', selector: { entity: { filter: [{ ...(entityFilter ? { domain: entityFilter } : {}), ...(this.config?.controller ? { device_id: this.config.controller } : {}) }] } } }] : []),
       ...(section.type === 'separator' ? [{ name: 'style', selector: { select: { mode: 'dropdown', options: SEPARATOR_STYLES.map(value => ({ value, label: STYLE_LABELS[value] })) } } }] : [])
     ];
     const labels: Record<string, string> = { title: element ? 'Nom affiché' : section.type === 'separator' ? 'Titre du séparateur' : 'Titre (affiché au-dessus de la section)', icon: 'Icône', style: 'Style', display: 'Affichage', entity: 'Entité' };
@@ -225,7 +225,7 @@ export class FlowioCardEditor extends LitElement {
     return html`<div class=add>
       <h3>Ajouter</h3>
       ${group('pool', html`${choice('Logo Flow.io', 'mdi:image-outline', () => element('logo'))}${measures.map(([label, role]) => choice(label, sectionIcon(element('measure', { role })), () => element('measure', { role })))}`)}
-      ${details('Entrées', 'mdi:import', html`${pick('Entrées analogiques', 'mdi:gauge-low', 'analog')}${pick('Entrées numériques', 'mdi:checkbox-marked-circle-outline', 'digital')}${many('Toutes les entrées analogiques', 'mdi:playlist-plus', 'analog')}${many('Toutes les entrées numériques', 'mdi:playlist-plus', 'digital')}`)}
+      ${details('Entrées', 'mdi:import', html`${pick('Entrées analogiques', 'mdi:gauge-low', 'analog')}${pick('Entrées numériques', 'mdi:checkbox-marked-circle-outline', 'digital')}${choice('Compteur d’eau', 'mdi:counter', () => element('meter'))}${many('Toutes les entrées analogiques', 'mdi:playlist-plus', 'analog')}${many('Toutes les entrées numériques', 'mdi:playlist-plus', 'digital')}`)}
       ${group('equipment', html`${pick('Sorties', 'mdi:toggle-switch-outline', 'outputs')}${pick('Choix (liste)', 'mdi:form-select', 'selects')}${pick('Réglages (nombre)', 'mdi:numeric', 'numbers')}${many('Toutes les sorties', 'mdi:playlist-plus', 'outputs')}`)}
       ${group('serial')}
       ${group('alarms', many('Toutes les alarmes', 'mdi:playlist-plus', 'alarms'))}

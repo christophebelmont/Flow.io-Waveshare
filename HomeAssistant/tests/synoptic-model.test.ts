@@ -1,0 +1,35 @@
+import { describe, expect, it } from 'vitest';
+import { ACCESSORIES, fraction, meterDigits, normalizeSynopticConfig, showKey, visibleButtons } from '../src/synoptic-model';
+
+describe('synoptique piscine', () => {
+  it('tous les accessoires sont affichés par défaut, sauf le compteur d’eau', () => {
+    const config = normalizeSynopticConfig({});
+    for (const accessory of ACCESSORIES) expect(config.show[accessory.key]).toBe(accessory.key !== 'meter');
+    expect(config.design).toBe('flowio');
+    expect(config.type).toBe('custom:flowio-synoptic-card');
+  });
+
+  it('lit les pastilles show_* et refuse les valeurs invalides', () => {
+    const config = normalizeSynopticConfig({ show_meter: true, show_heater: false, controller: 'dev1' });
+    expect(config.show.meter).toBe(true);
+    expect(config.show.heater).toBe(false);
+    expect(config.controller).toBe('dev1');
+    expect(() => normalizeSynopticConfig({ [showKey('ph')]: 'oui' })).toThrow();
+    expect(() => normalizeSynopticConfig([])).toThrow();
+  });
+
+  it('borne la position d’une valeur dans sa plage', () => {
+    expect(fraction(7.4, 6.4, 8.4)).toBeCloseTo(0.5);
+    expect(fraction(9, 6.4, 8.4)).toBe(1);
+    expect(fraction(1, 6.4, 8.4)).toBe(0);
+    expect(fraction(undefined, 0, 1)).toBeUndefined();
+    expect(fraction(1, 2, 2)).toBeUndefined();
+  });
+
+  it('compose les chiffres du compteur et les boutons visibles', () => {
+    expect(meterDigits(123456.7)).toBe('0123456');
+    expect(meterDigits(undefined)).toBe('-------');
+    expect(meterDigits(12345678)).toBe('2345678');
+    expect(visibleButtons(normalizeSynopticConfig({ show_robot: false, show_alerts: false }))).toEqual(['lights', 'settings']);
+  });
+});

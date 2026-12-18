@@ -1,0 +1,272 @@
+import './flowio-machine';
+import { LitElement, html, css, nothing, svg, type TemplateResult } from 'lit';
+import { designClass, designField } from './design';
+import { entityId, meterEntity, type Measurement, type Role } from './entities';
+import { arcMarker, bandPath, pressureQuality, qualityFor, type GaugeQuality } from './gauge-quality';
+import { numericValue, userScale } from './gauge-model';
+import { gaugeUnit } from './header-model';
+import { EditorInstances, InstanceController, controllerField } from './instance';
+import { entityFor } from './instance-registry';
+import { available, type Hass } from './model';
+import { ACCESSORIES, fraction, meterDigits, normalizeSynopticConfig, showKey, visibleButtons, type SynopticConfig } from './synoptic-model';
+import { webAddress } from './link-model';
+
+const START = 135, SPAN = 270;
+const PIPE_Y = 268;
+
+/**
+ * Synoptique de la piscine : le bassin et ses cadrans, la canalisation avec les doseurs, la pompe, la PAC et le compteur,
+ * puis une rangée de boutons. Les valeurs viennent des entités de l'instance ; les accessoires s'activent un à un.
+ */
+class FlowioSynopticCard extends LitElement {
+  readonly instanceResolver = new InstanceController(this, () => this.hass, () => this.config);
+  static properties = { hass: { attribute: false }, config: { state: true } };
+  declare hass?: Hass;
+  private config?: SynopticConfig;
+
+  static getConfigElement() { return document.createElement('flowio-synoptic-card-editor'); }
+  static getStubConfig() { return normalizeSynopticConfig({}); }
+  setConfig(input: unknown) { this.config = normalizeSynopticConfig(input); }
+  getCardSize() { return 7; }
+  getGridOptions() { return { columns: 12, min_columns: 6 }; }
+
+  private state(id: string) { return this.hass?.states[id]; }
+  private number(id: string): number | undefined {
+    const state = this.state(id);
+    return state && available(state) ? numericValue(state.state) : undefined;
+  }
+  private on(id: string): boolean | undefined {
+    const state = this.state(id);
+    return state && available(state) ? state.state === 'on' : undefined;
+  }
+  private more(id: string) {
+    if (this.state(id)) this.dispatchEvent(new CustomEvent('hass-more-info', { detail: { entityId: id }, bubbles: true, composed: true }));
+  }
+  private toggle(id: string) {
+    const current = this.on(id);
+    if (current === undefined) return;
+    void this.hass!.callService('switch', current ? 'turn_off' : 'turn_on', { entity_id: id });
+  }
+  private entity(role: Role): string { return entityId(this.config!.instance, role); }
+
+  /** Cadran de 270° (zones de qualité du firmware pour le pH et l'ORP, zones Nextion pour la pression). */
+  private gauge(cx: number, cy: number, size: number, role: Measurement, label: string): TemplateResult {
+    const id = this.entity(role), state = this.state(id), value = this.number(id), scale = userScale(role, undefined, state?.attributes);
+    const quality: GaugeQuality | undefined = value === undefined ? undefined
+      : role === 'pressure' ? pressureQuality(value, scale.min, scale.max) : qualityFor(role, value, scale.min, scale.max);
+    const unit = role === 'ph' ? '' : gaugeUnit(role, state?.attributes.unit_of_measurement);
+    const marker = value === undefined ? undefined : arcMarker(value, scale.min, scale.max, 50, START, SPAN);
+    const k = size / 120;
+    return svg`<g class=gauge transform=${`translate(${cx - size / 2} ${cy - size / 2}) scale(${k})`} role=button tabindex=0 aria-label=${`${label} : ${value ?? 'indisponible'}`}
+        @click=${() => this.more(id)} @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter') this.more(id); }}>
+      <circle class=gauge-plate cx=60 cy=60 r=58></circle>
+      <path class=gauge-track d=${bandPath(scale.min, scale.max, scale.min, scale.max, 46, START, SPAN)}></path>
+      ${quality?.bands.map(band => svg`<path class=${`band band-${band.tone}`} d=${bandPath(band.from, band.to, scale.min, scale.max, 46, START, SPAN)}></path>`) ?? nothing}
+      ${marker ? svg`<circle class=gauge-marker cx=${marker.x} cy=${marker.y} r=5.5></circle>` : nothing}
+      <text class=gauge-value x=60 y=66 text-anchor=middle>${value === undefined ? '—' : state!.state}</text>
+      ${unit ? svg`<text class=gauge-unit x=60 y=82 text-anchor=middle>${unit}</text>` : nothing}
+      <text class=gauge-label x=60 y=108 text-anchor=middle>${label}</text>
+    </g>`;
+  }
+
+  /** Pompe doseuse et cuve (pourcentage estimé par le firmware). */
+  private doser(x: number, pumpRole: Role, tankRole: Role, label: string, color: string): TemplateResult {
+    const pump = this.entity(pumpRole), tank = this.entity(tankRole), running = this.on(pump), percent = this.number(tank);
+    const level = fraction(percent, 0, 100) ?? 0, top = 380 - 70 * level;
+    return svg`<g class=doser data-running=${running === true ? 'true' : 'false'} style=${`--dose:${color}`}>
+      <g role=button tabindex=0 aria-label=${`Pompe ${label}`} @click=${() => this.more(pump)}>
+        <rect class=doser-body x=${x - 24} y=208 width=48 height=44 rx=8></rect>
+        <path class=doser-arrow d=${`M${x} 216 l11 14 h-7 v10 h-8 v-10 h-7 z`}></path>
+        <text class=doser-label x=${x} y=198 text-anchor=middle>${label}</text>
+      </g>
+      <path class=hose d=${`M${x} 252 V ${PIPE_Y - 6} M${x} 252 C ${x} 300 ${x} 296 ${x} 312`}></path>
+      <g role=button tabindex=0 aria-label=${`Cuve ${label}`} @click=${() => this.more(tank)}>
+        <rect class=tank x=${x - 34} y=310 width=68 height=70 rx=10></rect>
+        <rect class=tank-fill x=${x - 34} y=${top} width=68 height=${380 - top} rx=10 style=${`fill:${color}`}></rect>
+        <text class=tank-text x=${x} y=352 text-anchor=middle>${percent === undefined ? '—' : `${Math.round(percent)}%`}</text>
+      </g>
+    </g>`;
+  }
+
+  /** Pastille d'état d'un équipement commandable (LED, nom, ON/OFF). */
+  private pill(x: number, id: string, label: string): TemplateResult {
+    const on = this.on(id);
+    return svg`<g class=pill data-state=${on === undefined ? 'unknown' : on ? 'on' : 'off'} role=button tabindex=0 aria-label=${`${label} : ${on === undefined ? 'indisponible' : on ? 'marche' : 'arrêt'}`}
+        @click=${() => this.toggle(id)} @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter') this.toggle(id); }}>
+      <rect class=pill-box x=${x - 78} y=330 width=156 height=44 rx=22></rect>
+      <circle class=led cx=${x - 52} cy=352 r=8></circle>
+      <text class=pill-label x=${x + 8} y=358 text-anchor=middle>${label}</text>
+      <text class=pill-state x=${x} y=398 text-anchor=middle>${on === undefined ? '—' : on ? 'ON' : 'OFF'}</text>
+    </g>`;
+  }
+
+  private meter(cx: number): TemplateResult {
+    const instance = this.config!.instance, total = this.number(meterEntity(instance, 'total')), flowId = meterEntity(instance, 'flow');
+    const flow = this.state(flowId), flowText = flow && available(flow) ? `${flow.state} ${flow.attributes.unit_of_measurement ?? ''}`.trim() : '—';
+    const open = () => this.more(this.state(meterEntity(instance, 'total')) ? meterEntity(instance, 'total') : flowId);
+    return svg`<g class=meter role=button tabindex=0 aria-label="Compteur d’eau" @click=${open}>
+      <circle class=meter-body cx=${cx} cy=${PIPE_Y - 4} r=52></circle>
+      <text class=meter-title x=${cx} y=${PIPE_Y - 26} text-anchor=middle>Compteur d’eau</text>
+      <rect class=meter-window x=${cx - 40} y=${PIPE_Y - 16} width=80 height=26 rx=4></rect>
+      <text class=meter-digits x=${cx} y=${PIPE_Y + 4} text-anchor=middle>${meterDigits(total)}</text>
+      <text class=meter-flow x=${cx} y=${PIPE_Y + 30} text-anchor=middle>${flowText}</text>
+    </g>`;
+  }
+
+  private button(kind: 'lights' | 'alerts' | 'robot' | 'settings'): TemplateResult {
+    const hass = this.hass!;
+    if (kind === 'settings') {
+      const ip = hass.states[entityFor(this.config!.instance, 'sensor', 'wifi_ip')], address = ip && available(ip) ? webAddress(ip.state) : undefined;
+      return address
+        ? html`<a class=action href=${address} target=_blank rel="noopener noreferrer"><ha-icon icon="mdi:cog-outline" aria-hidden=true></ha-icon>Réglages</a>`
+        : html`<span class=action aria-disabled=true><ha-icon icon="mdi:cog-outline" aria-hidden=true></ha-icon>Réglages</span>`;
+    }
+    if (kind === 'alerts') {
+      const id = this.entity('alarm_active'), active = this.on(id), count = this.number(this.entity('alarm_count'));
+      return html`<button type=button class=action data-tone=${active === undefined ? 'unknown' : active ? 'alert' : 'ok'} @click=${() => this.more(id)}>
+        <ha-icon icon=${active ? 'mdi:alert-outline' : 'mdi:check-circle-outline'} aria-hidden=true></ha-icon>Alertes${active && count ? ` · ${count}` : ''}</button>`;
+    }
+    const id = this.entity(kind === 'lights' ? 'lighting' : 'robot'), on = this.on(id);
+    return html`<button type=button class=action data-on=${on === true ? 'true' : 'false'} ?disabled=${on === undefined} @click=${() => this.toggle(id)}>
+      <ha-icon icon=${kind === 'lights' ? 'mdi:lightbulb-outline' : 'mdi:robot-vacuum'} aria-hidden=true></ha-icon>${kind === 'lights' ? 'Éclairage' : 'Robot'}</button>`;
+  }
+
+  /** Machine animée (hélice qui tourne), posée sur la canalisation en pourcentages du dessin (800 × 480). */
+  private machine(kind: 'pump' | 'heatpump', x: number, width: number, running: boolean, label: string) {
+    return html`<flowio-machine class=machine kind=${kind} label=${label} .running=${running}
+      style=${`left:${(x / 800 * 100).toFixed(2)}%;top:${(PIPE_Y / 412 * 100).toFixed(2)}%;width:${(width / 800 * 100).toFixed(2)}%`}></flowio-machine>`;
+  }
+
+  render() {
+    const config = this.config, hass = this.hass;
+    if (!config || !hass) return html`<ha-card><div class=body>En attente de Home Assistant…</div></ha-card>`;
+    const show = config.show, water = this.number(this.entity('water_temperature')), waterState = this.state(this.entity('water_temperature'));
+    const filtrationOn = this.on(this.entity('filtration')) === true, heaterOn = this.on(this.entity('heater')) === true;
+    const buttons = visibleButtons(config);
+    const waterText = water === undefined ? '—' : waterState!.state + gaugeUnit('water_temperature', waterState!.attributes.unit_of_measurement);
+    return html`<ha-card class=${designClass(config)}><div class=body>
+      <div class=scene>
+        <svg viewBox="0 0 800 412" role=group aria-label="Synoptique de la piscine">
+          <defs>
+            <linearGradient id=water x1=0 y1=0 x2=1 y2=1><stop offset=0 stop-color="#2cc2f5"/><stop offset=1 stop-color="#0c76c0"/></linearGradient>
+          </defs>
+          <g class=pool>
+            <ellipse class=pool-rim cx=400 cy=104 rx=372 ry=84></ellipse>
+            <ellipse class=pool-water cx=400 cy=104 rx=350 ry=64 fill=url(#water)></ellipse>
+            <path class=pool-wave d="M120 110 q40 -14 80 0 t80 0 M520 98 q40 -14 80 0 t80 0 M300 142 q50 -14 100 0 t100 0"></path>
+            <g class=thermo transform="translate(312 66)"><rect x=-6 y=0 width=12 height=44 rx=6></rect><circle cx=0 cy=50 r=13></circle></g>
+            <text class=pool-temp x=424 y=128 text-anchor=middle>${waterText}</text>
+          </g>
+          ${show.ph ? this.gauge(185, 108, 150, 'ph', 'pH') : nothing}
+          ${show.orp ? this.gauge(615, 108, 150, 'orp', 'ORP') : nothing}
+          <g class=pipes>
+            <path class=pipe d=${`M118 ${PIPE_Y} H ${show.meter ? 672 : 760}`}></path>
+            <path class=pipe-flow data-running=${filtrationOn ? 'true' : 'false'} d=${`M118 ${PIPE_Y} H ${show.meter ? 672 : 760}`}></path>
+          </g>
+          ${show.pressure ? this.gauge(70, PIPE_Y - 6, 120, 'pressure', 'Pression') : nothing}
+          ${show.ph_dosing ? this.doser(205, 'ph_pump', 'ph_tank_percent', 'pH', '#3b9cff') : nothing}
+          ${show.orp_dosing ? this.doser(300, 'disinfection_pump', 'disinfection_tank_percent', 'ORP', '#f5a623') : nothing}
+          ${show.filtration ? this.pill(420, this.entity('filtration'), 'Filtration') : nothing}
+          ${show.heater ? this.pill(580, this.entity('heater'), 'Chauffage') : nothing}
+          ${show.meter ? this.meter(722) : nothing}
+        </svg>
+        ${show.filtration ? this.machine('pump', 420, 150, filtrationOn, 'Pompe de filtration') : nothing}
+        ${show.heater ? this.machine('heatpump', 580, 130, heaterOn, 'Pompe à chaleur') : nothing}
+      </div>
+      ${buttons.length ? html`<div class=actions>${buttons.map(button => this.button(button))}</div>` : nothing}
+    </div></ha-card>`;
+  }
+
+  static styles = css`
+    :host{display:block;container-type:inline-size;color:var(--primary-text-color);font-family:var(--ha-font-family-body,inherit)}
+    ha-card{overflow:hidden}
+    .body{padding:10px 12px 12px;display:flex;flex-direction:column;gap:10px}
+    .scene{position:relative;width:100%;aspect-ratio:800/412}
+    svg{display:block;width:100%;height:100%;overflow:visible}
+    text{fill:currentColor;font-family:inherit}
+    [role=button]{cursor:pointer;outline:none}
+    [role=button]:focus-visible{outline:2px solid var(--primary-color);outline-offset:2px}
+    .pool-rim{fill:rgba(255,255,255,.14);stroke:rgba(255,255,255,.55);stroke-width:8}
+    .pool-wave{fill:none;stroke:rgba(255,255,255,.5);stroke-width:3;stroke-linecap:round}
+    .pool-temp{font-size:52px;font-weight:700;fill:#fff;paint-order:stroke;stroke:rgba(5,40,80,.45);stroke-width:4px}
+    .thermo rect,.thermo circle{fill:#ff6b5e;stroke:#fff;stroke-width:3}
+    .gauge-plate{fill:rgba(6,28,56,.9);stroke:rgba(110,200,255,.7);stroke-width:3}
+    .gauge-track{fill:none;stroke:rgba(255,255,255,.16);stroke-width:9;stroke-linecap:butt}
+    .band{fill:none;stroke-width:9}
+    .band-good{stroke:#22c55e}.band-medium{stroke:#fb923c}.band-bad{stroke:#ef4444}.band-watch{stroke:#facc15}.band-outside{stroke:#94a3b8}
+    .gauge-marker{fill:#fff;stroke:#0a3055;stroke-width:2}
+    .gauge-value{font-size:27px;font-weight:700;fill:#fff}
+    .gauge-unit{font-size:11px;fill:rgba(255,255,255,.75)}
+    .gauge-label{font-size:15px;font-weight:600;fill:rgba(255,255,255,.9)}
+    .pipe{fill:none;stroke:#8fa3ba;stroke-width:16;stroke-linecap:round}
+    .pipe-flow{fill:none;stroke:#7fe0ff;stroke-width:6;stroke-linecap:round;stroke-dasharray:14 18;opacity:0}
+    .pipe-flow[data-running=true]{opacity:.9;animation:flow 1s linear infinite}
+    @keyframes flow{to{stroke-dashoffset:-32}}
+    .doser-body{fill:#22405f;stroke:var(--dose);stroke-width:3}
+    .doser-arrow{fill:var(--dose);opacity:.45}
+    .doser[data-running=true] .doser-arrow{opacity:1;animation:pulse 1s ease-in-out infinite}
+    @keyframes pulse{50%{opacity:.35}}
+    .doser-label{font-size:15px;font-weight:700;fill:rgba(255,255,255,.92)}
+    .hose{fill:none;stroke:var(--dose);stroke-width:4;stroke-linecap:round;opacity:.85}
+    .tank{fill:rgba(255,255,255,.08);stroke:rgba(255,255,255,.55);stroke-width:2.5}
+    .tank-fill{opacity:.75}
+    .tank-text{font-size:21px;font-weight:700;fill:#fff;paint-order:stroke;stroke:rgba(5,25,50,.7);stroke-width:3px}
+    .pill-box{fill:rgba(255,255,255,.08);stroke:rgba(255,255,255,.4);stroke-width:2.5}
+    .pill[data-state=on] .pill-box{stroke:#34d399}
+    .led{fill:#6b7280}
+    .pill[data-state=on] .led{fill:#34d399;filter:drop-shadow(0 0 5px #34d399)}
+    .pill-label{font-size:19px;font-weight:700}
+    .pill-state{font-size:19px;font-weight:700;fill:rgba(255,255,255,.85)}
+    .pill[data-state=on] .pill-state{fill:#34d399}
+    .meter-body{fill:#1d3550;stroke:rgba(255,255,255,.55);stroke-width:3}
+    .meter-title{font-size:12px;font-weight:700;fill:rgba(255,255,255,.9)}
+    .meter-window{fill:#06121f;stroke:rgba(255,255,255,.4)}
+    .meter-digits{font-size:19px;font-weight:700;font-family:ui-monospace,monospace;letter-spacing:2px;fill:#e8f6ff}
+    .meter-flow{font-size:13px;font-weight:600;fill:rgba(255,255,255,.88)}
+    .machine{position:absolute;transform:translate(-50%,-50%);max-width:none;pointer-events:none}
+    .actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
+    .action{display:flex;align-items:center;justify-content:center;gap:8px;padding:12px 10px;border:1px solid var(--divider-color);border-radius:16px;background:rgba(255,255,255,.06);color:inherit;font:inherit;font-weight:600;text-decoration:none;cursor:pointer}
+    .action ha-icon{--mdc-icon-size:24px;color:var(--primary-color)}
+    .action[data-on=true]{border-color:#facc15;background:rgba(250,204,21,.14)}
+    .action[data-on=true] ha-icon{color:#facc15}
+    .action[data-tone=ok] ha-icon{color:#34d399}.action[data-tone=alert]{border-color:#ef4444;background:rgba(239,68,68,.16)}.action[data-tone=alert] ha-icon{color:#ef4444}
+    .action:disabled,.action[aria-disabled=true]{opacity:.5;cursor:default}
+    @container(max-width:420px){.actions{grid-template-columns:repeat(2,1fr)}}
+    @media(prefers-reduced-motion:reduce){.pipe-flow,.doser-arrow{animation:none!important}}
+  `;
+}
+
+class FlowioSynopticCardEditor extends LitElement {
+  readonly instanceList = new EditorInstances(this, () => this.hass, () => this.config);
+  static properties = { hass: { attribute: false }, config: { state: true }, error: { state: true } };
+  declare hass?: Hass;
+  private config?: SynopticConfig;
+  private error = '';
+
+  setConfig(input: unknown) { this.config = normalizeSynopticConfig(input); this.error = ''; }
+
+  private changed(event: CustomEvent) {
+    event.stopPropagation();
+    try {
+      const config = normalizeSynopticConfig({ ...(event.detail?.value ?? {}) });
+      this.config = config; this.error = '';
+      this.dispatchEvent(new CustomEvent('config-changed', { detail: { config }, bubbles: true, composed: true }));
+    } catch (error) {
+      this.error = error instanceof Error ? error.message : 'Configuration invalide';
+    }
+  }
+
+  render() {
+    if (!this.config || !this.hass) return nothing;
+    const schema = [controllerField(this.instanceList.list), designField, ...ACCESSORIES.map(accessory => ({ name: showKey(accessory.key), selector: { boolean: {} } }))];
+    const labels: Record<string, string> = { controller: 'Instance Flow.io', design: 'Design', ...Object.fromEntries(ACCESSORIES.map(accessory => [showKey(accessory.key), accessory.label])) };
+    const data = { controller: this.config.controller ?? '', ...Object.fromEntries(ACCESSORIES.map(accessory => [showKey(accessory.key), this.config!.show[accessory.key]])), design: (this.config as { design?: string }).design };
+    return html`${this.error ? html`<p role=alert>${this.error}</p>` : nothing}<p>Schéma de la piscine : choisir les accessoires à afficher. Les valeurs viennent des entités de l’instance Flow.io ; un accessoire dont l’entité est absente reste grisé.</p>
+      <ha-form .hass=${this.hass} .data=${data} .schema=${schema} .computeLabel=${(item: { name: string }) => labels[item.name] ?? item.name} @value-changed=${this.changed}></ha-form>`;
+  }
+
+  static styles = css`:host{display:block}p[role=alert]{color:var(--error-color)}p{color:var(--secondary-text-color)}`;
+}
+
+if (!customElements.get('flowio-synoptic-card')) customElements.define('flowio-synoptic-card', FlowioSynopticCard);
+if (!customElements.get('flowio-synoptic-card-editor')) customElements.define('flowio-synoptic-card-editor', FlowioSynopticCardEditor);

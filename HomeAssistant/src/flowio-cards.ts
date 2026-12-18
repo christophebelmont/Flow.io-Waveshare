@@ -2,6 +2,7 @@
 import './flowio-filtration-card';
 import './flowio-treatment-card';
 import './flowio-link-card';
+import './flowio-synoptic-card';
 import './flowio-alarms-card';
 import './flowio-status-card';
 import './flowio-override-card';

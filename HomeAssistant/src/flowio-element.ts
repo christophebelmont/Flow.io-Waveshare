@@ -2,7 +2,7 @@ import { LitElement, html, svg, css, nothing, type TemplateResult } from 'lit';
 import { live } from 'lit/directives/live.js';
 import { designClass } from './design';
 import { InstanceController } from './instance';
-import { entityId, type Measurement } from './entities';
+import { entityId, meterEntity, type Measurement } from './entities';
 import { available, type Hass } from './model';
 import { attributeScale, gaugeGeometry, numericValue, userScale } from './gauge-model';
 import { qualityFor, pressureQuality, bandPath, arcMarker } from './gauge-quality';
@@ -31,7 +31,7 @@ const RADIUS = 46, CIRCUMFERENCE = 2 * Math.PI * RADIUS;
  * avec le mode d'affichage choisi (jauge en demi-cercle, 3/4 de cercle, barre, valeur ; interrupteur, case à cocher, bouton, tuile, pastille).
  */
 export class FlowioElement extends LitElement {
-  readonly instanceResolver = new InstanceController(this, () => this.hass, () => this.config?.kind === 'measure' ? this.config : undefined);
+  readonly instanceResolver = new InstanceController(this, () => this.hass, () => this.config?.kind === 'measure' || this.config?.kind === 'meter' ? this.config : undefined);
   static properties = { hass: { attribute: false }, config: { state: true } };
   declare hass?: Hass;
   declare config?: ElementConfig;
@@ -45,6 +45,7 @@ export class FlowioElement extends LitElement {
   private get entityKey(): string {
     const config = this.config;
     if (!config) return '';
+    if (config.kind === 'meter') return meterEntity(config.instance, 'total');
     return config.kind === 'measure' && config.role ? entityId(config.instance, config.role) : config.entity ?? '';
   }
 
@@ -64,6 +65,7 @@ export class FlowioElement extends LitElement {
     const config = this.config!, state = this.hass?.states[this.entityKey];
     if (config.name) return config.name;
     if (config.kind === 'measure' && config.role) return gaugeLabel(config.role);
+    if (config.kind === 'meter') return 'Compteur d’eau';
     const friendly = state?.attributes.friendly_name;
     return typeof friendly === 'string' && friendly ? friendly : config.entity ?? 'Choisir l’entité';
   }
@@ -72,6 +74,7 @@ export class FlowioElement extends LitElement {
     const config = this.config!, state = this.hass?.states[this.entityKey];
     if (config.icon) return config.icon;
     if (config.kind === 'measure' && config.role) return iconFor(config.role);
+    if (config.kind === 'meter') return 'mdi:counter';
     const icon = state?.attributes.icon;
     return typeof icon === 'string' && icon ? icon : config.kind === 'switch' ? 'mdi:toggle-switch-outline' : config.kind === 'binary' ? 'mdi:checkbox-marked-circle-outline' : 'mdi:gauge-low';
   }
@@ -152,6 +155,20 @@ export class FlowioElement extends LitElement {
     return html`<button type=button class="control row" ?disabled=${!this.hass?.states[this.entityKey]} @click=${() => this.moreInfo()}><ha-icon .icon=${icon} aria-hidden=true></ha-icon><span class=control-label>${name}</span><span class=value-text>${shown}</span></button>`;
   }
 
+  /** Compteur d'eau : total converti et débit converti, repérés par leur identité firmware. */
+  private meterControl(): TemplateResult {
+    const read = (kind: 'total' | 'flow') => {
+      const id = meterEntity(this.config!.instance, kind), state = this.hass?.states[id];
+      const unit = typeof state?.attributes.unit_of_measurement === 'string' ? state.attributes.unit_of_measurement : '';
+      return { id, known: !!state && available(state), text: state && available(state) ? state.state : '—', unit };
+    };
+    const total = read('total'), flow = read('flow'), name = this.name(), icon = this.icon();
+    const totalText = `${total.text}${total.unit && total.known ? ` ${total.unit}` : ''}`, flowText = `${flow.text}${flow.unit && flow.known ? ` ${flow.unit}` : ''}`;
+    const open = () => { const id = total.known ? total.id : flow.id; if (this.hass?.states[id]) this.dispatchEvent(new CustomEvent('hass-more-info', { detail: { entityId: id }, bubbles: true, composed: true })); };
+    if (this.config!.display === 'row') return html`<button type=button class="control row" @click=${open}><ha-icon .icon=${icon} aria-hidden=true></ha-icon><span class=control-label>${name}</span><span class=value-text>${totalText} · ${flowText}</span></button>`;
+    return html`<button type=button class="control tile" @click=${open}><span class=icon-plate><ha-icon .icon=${icon} aria-hidden=true></ha-icon></span><span class=control-copy><span class=control-label>${name}</span><span class=value-big>${totalText}</span><span class=control-label>Débit : ${flowText}</span></span></button>`;
+  }
+
   private selectControl(): TemplateResult {
     const state = this.hass?.states[this.entityKey], known = !!state && available(state), name = this.name(), icon = this.icon();
     const options = Array.isArray(state?.attributes.options) ? (state!.attributes.options as unknown[]).map(String) : [];
@@ -183,11 +200,11 @@ export class FlowioElement extends LitElement {
       const dark = config.display === 'dark' || (config.display !== 'light' && this.hass?.themes?.darkMode === true);
       return html`<ha-card class=logo-card><img src=${dark ? LOGO_FLOWIO_BANNER_DARK : LOGO_FLOWIO_BANNER_LIGHT} alt="Flow.io, The Open Platform for the Connected Pool"></ha-card>`;
     }
-    const missing = config.kind !== 'measure' && !config.entity;
+    const missing = config.kind !== 'measure' && config.kind !== 'meter' && !config.entity;
     return html`<ha-card class=${designClass(config)}><div class=${config.display === 'value' && (config.kind === 'measure' || config.kind === 'sensor') ? 'body compact' : 'body'}>${missing
       ? html`<p class=missing>Choisir l’entité dans l’éditeur.</p>`
       : config.kind === 'measure' || config.kind === 'sensor' ? this.gauge()
-      : config.kind === 'value' ? this.valueControl() : config.kind === 'select' ? this.selectControl() : config.kind === 'number' ? this.numberControl() : this.control()}</div></ha-card>`;
+      : config.kind === 'value' ? this.valueControl() : config.kind === 'select' ? this.selectControl() : config.kind === 'number' ? this.numberControl() : config.kind === 'meter' ? this.meterControl() : this.control()}</div></ha-card>`;
   }
 
   static styles = css`

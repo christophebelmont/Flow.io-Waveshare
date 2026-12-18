@@ -1,0 +1,59 @@
+import { withDesign } from './design';
+import { normalizeController } from './entities';
+
+/** Accessoires du synoptique : clé, libellé et affichage par défaut (le compteur d'eau est facultatif). */
+export const ACCESSORIES = [
+  { key: 'ph', label: 'Cadran pH', on: true },
+  { key: 'orp', label: 'Cadran ORP', on: true },
+  { key: 'pressure', label: 'Cadran de pression', on: true },
+  { key: 'ph_dosing', label: 'Pompe pH et cuve', on: true },
+  { key: 'orp_dosing', label: 'Pompe désinfectant et cuve', on: true },
+  { key: 'filtration', label: 'Pompe de filtration', on: true },
+  { key: 'heater', label: 'PAC / chauffage', on: true },
+  { key: 'meter', label: 'Compteur d’eau', on: false },
+  { key: 'lights', label: 'Bouton Éclairage', on: true },
+  { key: 'alerts', label: 'Bouton Alertes', on: true },
+  { key: 'robot', label: 'Bouton Robot', on: true },
+  { key: 'settings', label: 'Bouton Réglages (interface web)', on: true }
+] as const;
+export type Accessory = typeof ACCESSORIES[number]['key'];
+
+export interface SynopticConfig {
+  type: string;
+  instance: string;
+  controller?: string;
+  /** Accessoires affichés. */
+  show: Record<Accessory, boolean>;
+}
+
+export const showKey = (accessory: Accessory) => 'show_' + accessory;
+
+function normalizeSynopticBase(input: unknown): SynopticConfig {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Configuration objet attendue');
+  const raw = input as Record<string, unknown>;
+  const show = {} as Record<Accessory, boolean>;
+  for (const accessory of ACCESSORIES) {
+    const value = raw[showKey(accessory.key)];
+    if (value !== undefined && typeof value !== 'boolean') throw new Error(showKey(accessory.key) + ' doit être vrai ou faux');
+    show[accessory.key] = value === undefined ? accessory.on : value;
+  }
+  return { type: 'custom:flowio-synoptic-card', instance: '', controller: normalizeController(raw.controller), show };
+}
+export const normalizeSynopticConfig = withDesign(normalizeSynopticBase);
+
+/** Position d'une valeur dans une plage, bornée à 0–1. */
+export function fraction(value: number | undefined, min: number, max: number): number | undefined {
+  if (value === undefined || !Number.isFinite(value) || !(max > min)) return undefined;
+  return Math.min(1, Math.max(0, (value - min) / (max - min)));
+}
+
+/** Chiffres du compteur : partie entière du total, complétée par des zéros (7 chiffres). */
+export function meterDigits(total: number | undefined, digits = 7): string {
+  if (total === undefined || !Number.isFinite(total) || total < 0) return '-'.repeat(digits);
+  return String(Math.floor(total)).padStart(digits, '0').slice(-digits);
+}
+
+/** Boutons de la rangée du bas, dans l'ordre d'affichage, limités à ceux qui sont activés. */
+export function visibleButtons(config: SynopticConfig): Array<'lights' | 'alerts' | 'robot' | 'settings'> {
+  return (['lights', 'alerts', 'robot', 'settings'] as const).filter(button => config.show[button]);
+}

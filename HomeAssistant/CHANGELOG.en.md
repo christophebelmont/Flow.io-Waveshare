@@ -9,7 +9,8 @@ The Home Assistant cards now live in `HomeAssistant/` of this repository. The ve
 ### New cards
 - `flowio-link-card`: Flow.io logo with an `http://<IP>` link to the controller web interface, opened in a new tab (IP taken from the firmware `wifi_ip` sensor).
 - **Single `flowio-card`** replaces the 18 cards: selectable, orderable sections (gauges, pool, modes, system status, link, filtration, treatment, equipment, actuators, override, probes, Polytropic, AquaGem, alarms, alarm management, histories, graph), separators, per-section title and icon, number of columns (0 = auto, 1-4). The previous cards are no longer offered on their own: YAML configurations must be migrated to `sections:`.
-- Individual elements in the single card: measurements, analog and digital inputs, outputs, values, choices, settings, Flow.io logo; bulk add of all outputs, inputs and alarms.
+- Individual elements in the single card: measurements, analog and digital inputs, outputs, values, choices, settings, Flow.io logo; bulk add of all outputs, inputs and alarms. New **Water meter** element (total and flow of input i01).
+- New **Pool synoptic** block: pool drawing with pH, ORP, water temperature, pressure, dosers and tanks, filtration pump, heat pump and water meter (each accessory can be toggled), plus Lights, Alerts, Robot and Settings buttons.
 - Gauges: new shapes `three_quarter` and `value` (values only); pH and pressure are shown by default.
 - `flowio-modes-card`: three buttons, Auto / Manual / Winter, driven by `select.<instance>_pl_operating_mode`.
 - PAC Polytropic and AquaGem cards (RS485 devices), with animated pump/heat-pump artwork.

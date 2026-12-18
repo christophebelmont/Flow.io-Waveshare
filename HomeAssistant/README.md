@@ -117,6 +117,20 @@ sections:
 
 Affiche le logo Flow.io suivi de `http://<adresse IP>` (capteur `wifi_ip` du firmware). Un clic ouvre l'interface web du contrôleur dans un nouvel onglet. Sans adresse IP valide, la carte indique « Adresse IP indisponible ».
 
+## Synoptique piscine
+
+![Synoptique piscine](docs/flowio-synoptic.png)
+
+```yaml
+type: custom:flowio-card
+sections:
+  - type: synoptic
+    show_meter: true      # compteur d'eau (désactivé par défaut)
+    show_heater: false    # masquer la PAC
+```
+
+Dessin du bassin : température d'eau, cadrans pH / ORP / pression, doseurs et niveaux de cuves, pompe de filtration (hélice animée, clic = marche/arrêt), PAC, compteur d'eau, puis boutons Éclairage, Alertes, Robot et Réglages (interface web du contrôleur). Chaque accessoire s'active avec `show_ph`, `show_orp`, `show_pressure`, `show_ph_dosing`, `show_orp_dosing`, `show_filtration`, `show_heater`, `show_meter`, `show_lights`, `show_alerts`, `show_robot`, `show_settings`. Le compteur d'eau lit les valeurs « Total converti » et « Débit converti », à diffuser vers Home Assistant (« Diffusion des données »).
+
 ## Alarmes
 
 ![Carte Flow.io — Alarmes](docs/flowio-alarms-card.png)
