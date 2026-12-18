@@ -152,14 +152,12 @@ class FlowioSynopticCard extends LitElement {
     const instance = this.config!.instance, totalState = this.state(meterEntity(instance, 'total')), flowId = meterEntity(instance, 'flow');
     const litres = meterLitres(totalState && available(totalState) ? numericValue(totalState.state) : undefined, String(totalState?.attributes.unit_of_measurement ?? ''));
     const digits = meterDigits(litres, 9);
-    const flow = this.state(flowId), flowText = flow && available(flow) ? `${flow.state} ${flow.attributes.unit_of_measurement ?? ''}`.trim() : '—';
-    const open = () => this.more(totalState ? meterEntity(instance, 'total') : flowId);
+    const open = () => this.more(meterEntity(instance, 'total'));
     return svg`<g class=meter role=button tabindex=0 aria-label="Compteur d’eau" @click=${open}>
       <circle class=meter-body cx=${cx} cy=${PIPE_Y - 4} r=52></circle>
       <text class=meter-title x=${cx} y=${PIPE_Y - 26} text-anchor=middle>Compteur d’eau</text>
       <rect class=meter-window x=${cx - 46} y=${PIPE_Y - 16} width=92 height=24 rx=3></rect>
       <text class=meter-digits x=${cx - 43} y=${PIPE_Y + 2}>${digits.slice(0, 6)}<tspan class=meter-red>${digits.slice(6)}</tspan></text>
-      <text class=meter-flow x=${cx} y=${PIPE_Y + 30} text-anchor=middle>${flowText}</text>
     </g>`;
   }
 
