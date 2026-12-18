@@ -64,7 +64,7 @@ assert '"picture-0031"' in sw and '"picture-0032"' in sw
 # used by the RTC/LED/keyboard and other native pages cannot shift.
 assert not (SRC / "pages/pageSetTime.nx").exists()
 assert not (SRC / "pages/pageSetTime.page.toml").exists()
-assert len(app["pages"]) == 8 and "pageSetTime" not in app["pages"]
+assert len(app["pages"]) == 9 and "pageSetTime" not in app["pages"]
 reserved = (SRC / "pictures/picture-0005.png").read_bytes()
 assert hashlib.sha256(reserved).hexdigest() == (
     "24010cbe13677c3e1aaafabdadf2865e3665ebdd37510c2d9f16e86446826eac"
