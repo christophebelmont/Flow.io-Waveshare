@@ -84,7 +84,7 @@ Objectif : une seule carte Flow.io remplace les 18 cartes actuelles. Les règles
 
 ## Carte PAC Polytropic (18/12/2026, d'après la table Modbus RS485 fournie)
 - Interrupteur marche/arrêt **optionnel** (`show_switch`, affiché par défaut), réglable dans l'éditeur de la carte.
-- Affiché : mode de fonctionnement (registre 1000, bits 0 à 3 : Standby, Auto, Cooling/Heating + Smart/Boost/Eco), circulation d'eau (bit 3 du mot 0), consigne ±, températures (compresseur sortie et entrée, entrée et sortie d'eau, échangeur, extérieure, IPM), ventilateur 1 seul (vitesse brute tr/min), tension, courant, code défaut EA01 à EA19.
+- Affiché : mode de fonctionnement (registre 1000, bits 0 à 3 : Standby, Auto, Cooling/Heating + Smart/Boost/Eco), circulation d'eau (bit 3 du mot 0), dégivrage (bit 15 du mot 3), consigne ±, températures (compresseur sortie et entrée, entrée et sortie d'eau, échangeur, extérieure, IPM), ventilateur 1 seul (vitesse brute tr/min), tension, courant, code défaut EA01 à EA19.
 - Retirés de l'affichage : température du bassin, fréquence compresseur en ligne (reste utilisée pour l'état « En chauffe » et le ventilateur animé).
 - Hypothèses à vérifier sur ton installation : le mode est lu dans la métrique 27 (mot de commande = registre 1000) ; la circulation d'eau est le `binary_sensor` de la métrique 10 (`data_186` pour le slot 7), « Non diffusée vers HA » s'affiche si le firmware ne la publie pas.
 

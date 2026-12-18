@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { operationMode, waterFlowStatus, waterFlowId, compressorFrequencyId, compressorStatus, dataSensorId, deviceMetricId, faultStatus, heaterStatus, nextTarget, normalizeSerialDeviceConfig, numericMetric, numericValue, powerEntity, powerState, reading, setpointEntity, targetAllowed, targetRange, waterTemperatureId, type EntityStates } from '../src/serial-device-model';
+import { defrostStatus, defrostId, operationMode, waterFlowStatus, waterFlowId, compressorFrequencyId, compressorStatus, dataSensorId, deviceMetricId, faultStatus, heaterStatus, nextTarget, normalizeSerialDeviceConfig, numericMetric, numericValue, powerEntity, powerState, reading, setpointEntity, targetAllowed, targetRange, waterTemperatureId, type EntityStates } from '../src/serial-device-model';
 
 describe('Flow.io Polytropic / AquaGem cards', () => {
   it('configures separate default slots, switches and writable number entities', () => {
@@ -77,6 +77,8 @@ describe('Flow.io Polytropic / AquaGem cards', () => {
     expect(waterFlowStatus(states, 'unit_a', 7)).toBe('Indisponible');
     states[waterFlowId('unit_a', 7)] = { state: 'on', attributes: {} };
     expect(waterFlowStatus(states, 'unit_a', 7)).toBe('Oui');
+    states[defrostId('unit_a', 7)] = { state: 'off', attributes: {} };
+    expect(defrostStatus(states, 'unit_a', 7)).toBe('Non');
     states[deviceMetricId('unit_a', 7, 26)] = { state: '7', attributes: {} };
     expect(faultStatus(states, 'unit_a', 7)).toBe('EA07');
     states[deviceMetricId('unit_a', 7, 26)].state = '400';

@@ -18,7 +18,7 @@ power_entity: switch.unit_a_io_wat_htr
 setpoint_entity: number.unit_a_pd7_setpoint
 ~~~
 
-La carte affiche, d'après la table Modbus RS485 Polytropic : le **mode de fonctionnement** (registre 1000, bits 0 à 3 : Standby, Auto, Cooling ou Heating avec Smart, Boost ou Eco), la **circulation d'eau** (mot 0, bit 3), la consigne, les températures compresseur sortie et entrée, entrée et sortie d'eau, échangeur, extérieure et IPM, la **vitesse brute du ventilateur 1** en tr/min (jamais en %), la tension (V), le courant (A) et le **code défaut compresseur** (EA01 à EA19). L'interrupteur marche/arrêt de l'en-tête est une option (`show_switch`, affiché par défaut). Le statut « En chauffe » requiert une fréquence compresseur positive et l'interrupteur chauffage ON. À défaut de télémétrie, la carte affiche « Marche demandée » et ne prétend jamais confirmer un démarrage physique.
+La carte affiche, d'après la table Modbus RS485 Polytropic : le **mode de fonctionnement** (registre 1000, bits 0 à 3 : Standby, Auto, Cooling ou Heating avec Smart, Boost ou Eco), la **circulation d'eau** (mot 0, bit 3), le **dégivrage** (mot 3, bit 15), la consigne, les températures compresseur sortie et entrée, entrée et sortie d'eau, échangeur, extérieure et IPM, la **vitesse brute du ventilateur 1** en tr/min (jamais en %), la tension (V), le courant (A) et le **code défaut compresseur** (EA01 à EA19). L'interrupteur marche/arrêt de l'en-tête est une option (`show_switch`, affiché par défaut). Le statut « En chauffe » requiert une fréquence compresseur positive et l'interrupteur chauffage ON. À défaut de télémétrie, la carte affiche « Marche demandée » et ne prétend jamais confirmer un démarrage physique.
 
 ## Pompe de filtration AquaGem
 
@@ -51,6 +51,7 @@ Pour l’instance détectée (`unit_a` dans cet exemple), les métriques de base
 | Tension (24, V) / Courant (25, A) | `sensor.unit_a_data_424` / `sensor.unit_a_data_425` | — |
 | Mot de commande (27 = registre 1000, mode dans les bits 0 à 3) | `sensor.unit_a_data_427` | — |
 | Circulation d'eau (10, booléen) | `binary_sensor.unit_a_data_186` | — |
+| Dégivrage (16, booléen) | `binary_sensor.unit_a_data_192` | — |
 | Vitesse observée (1) | — | `sensor.unit_a_data_177` |
 | Fréquence compresseur (métrique étendue) | `sensor.unit_a_data_746` | — |
 

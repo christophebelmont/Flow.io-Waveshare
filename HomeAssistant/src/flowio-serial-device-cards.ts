@@ -7,7 +7,7 @@ import { ensureHaElements } from './ha-controls';
 import type { Hass } from './model';
 import {
   compressorFrequencyId, compressorStatus, deviceMetricId, faultStatus,
-  heaterStatus, nextTarget, operationMode, waterFlowId, waterFlowStatus, normalizeSerialDeviceConfig, numericMetric,
+  heaterStatus, nextTarget, operationMode, waterFlowId, waterFlowStatus, defrostId, defrostStatus, normalizeSerialDeviceConfig, numericMetric,
   numericValue, powerEntity, powerState, reading, setpointEntity, targetAllowed, targetRange,
   waterTemperatureId, type SerialCardKind, type SerialDeviceCardConfig,
   type TargetRange
@@ -146,6 +146,7 @@ abstract class FlowioSerialDeviceCard extends LitElement {
       <div class="readings">
         ${this.readingTile('Mode de fonctionnement', operationMode(hass.states, prefix, slot), 'mdi:cog-outline', metric(27))}
         ${this.readingTile('Circulation d’eau', waterFlowStatus(hass.states, prefix, slot), 'mdi:waves-arrow-right', waterFlowId(prefix, slot))}
+        ${this.readingTile('Dégivrage', defrostStatus(hass.states, prefix, slot), 'mdi:snowflake-melt', defrostId(prefix, slot))}
         <div class="target-box"><div class="target-label">Consigne</div>
           <div class="target-controls">
             <ha-button appearance="outlined" .disabled=${this.busy || !bounds || target === undefined || target <= bounds.min}

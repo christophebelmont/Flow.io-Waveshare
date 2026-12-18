@@ -142,7 +142,16 @@ export function waterFlowId(prefix: string, slot: number): string {
   return entityFor(prefix, 'binary_sensor', 'data_' + (176 + slot * 32 + 10));
 }
 export function waterFlowStatus(states: EntityStates, prefix: string, slot: number): string {
-  const state = states[waterFlowId(prefix, slot)]?.state;
+  return yesNo(states[waterFlowId(prefix, slot)]?.state);
+}
+/** Dégivrage en cours (mot 3, bit 15) : métrique booléenne 16. */
+export function defrostId(prefix: string, slot: number): string {
+  return entityFor(prefix, 'binary_sensor', 'data_' + (176 + slot * 32 + 16));
+}
+export function defrostStatus(states: EntityStates, prefix: string, slot: number): string {
+  return yesNo(states[defrostId(prefix, slot)]?.state);
+}
+function yesNo(state: string | undefined): string {
   return state === 'on' ? 'Oui' : state === 'off' ? 'Non' : 'Indisponible';
 }
 export const normalizeSerialDeviceConfig = withDesign(normalizeSerialDeviceConfigBase);
