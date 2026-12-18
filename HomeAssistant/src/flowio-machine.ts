@@ -1,10 +1,10 @@
 import { LitElement, html, css, svg } from 'lit';
-import { PUMP_BODY, PUMP_FAN, PAC_BODY, PAC_FAN } from './machine-art';
+import { PUMP_BODY, PAC_BODY } from './machine-art';
 
 /** Disposition de la turbine/du ventilateur dans l'image du corps (pixels de l'image d'origine) ; `origin*` : moyeu de l'hélice, centre de rotation (mesuré sur l'image, en % de l'hélice). */
 const LAYOUT = {
-  pump: { body: PUMP_BODY, fan: PUMP_FAN, left: 50.93, top: 17.85, size: 48, originX: 50, originY: 50, vector: true },
-  heatpump: { body: PAC_BODY, fan: PAC_FAN, left: 27.45, top: 18.04, size: 67, originX: 50, originY: 50, vector: true }
+  pump: { body: PUMP_BODY, left: 50.93, top: 17.85, size: 48, originX: 50, originY: 50 },
+  heatpump: { body: PAC_BODY, left: 27.45, top: 18.04, size: 67, originX: 50, originY: 50 }
 } as const;
 
 /**
@@ -18,12 +18,11 @@ export class FlowioMachine extends LitElement {
   label = '';
 
   render() {
-    const art = LAYOUT[this.kind] ?? LAYOUT.pump, { body, fan } = art;
+    const art = LAYOUT[this.kind] ?? LAYOUT.pump, { body } = art;
     const percent = (value: number, total: number) => `${(value / total * 100).toFixed(2)}%`;
     return html`<div class=machine role=img aria-label=${`${this.label}${this.running ? ' : en marche' : ''}`} style=${`aspect-ratio:${body.width}/${body.height}`}>
       <img class=body src=${body.src} alt="" draggable=false>
-      ${art.vector ? this.vectorFan(art, body.width, body.height, 'size' in art ? art.size : fan.width, percent) : html`<img class=fan src=${fan.src} alt="" draggable=false
-        style=${`left:${percent(art.left, body.width)};top:${percent(art.top, body.height)};width:${percent(fan.width, body.width)};transform-origin:${art.originX}% ${art.originY}%`}>`}
+      ${this.vectorFan(art, body.width, body.height, art.size, percent)}
     </div>`;
   }
 
