@@ -3,6 +3,7 @@ import { normalizeController } from './entities';
 
 /** Accessoires du synoptique : clé, libellé et affichage par défaut (le compteur d'eau est facultatif). */
 export const ACCESSORIES = [
+  { key: 'logo', label: 'Logo Flow.io (coin supérieur gauche)', on: true },
   { key: 'air', label: 'Température extérieure (coin)', on: true },
   { key: 'ph', label: 'Cadran pH', on: true },
   { key: 'orp', label: 'Cadran ORP', on: true },

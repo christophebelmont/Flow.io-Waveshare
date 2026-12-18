@@ -9,6 +9,7 @@ import { EditorInstances, InstanceController, controllerField } from './instance
 import { entityFor } from './instance-registry';
 import { available, type Hass } from './model';
 import { ACCESSORIES, fraction, meterDigits, normalizeSynopticConfig, showKey, visibleButtons, type SynopticConfig } from './synoptic-model';
+import { LOGO_FLOWIO_BANNER_DARK, LOGO_FLOWIO_BANNER_LIGHT } from './logo-art';
 import { webAddress } from './link-model';
 import { deviceMetricId } from './serial-device-model';
 
@@ -181,6 +182,7 @@ class FlowioSynopticCard extends LitElement {
     const show = config.show, water = this.number(this.entity('water_temperature')), waterState = this.state(this.entity('water_temperature'));
     const filtrationOn = this.on(this.entity('filtration')) === true, heaterOn = this.on(this.entity('heater')) === true;
     const buttons = visibleButtons(config);
+    const dark = (config as { design?: string }).design !== 'standard' || hass.themes?.darkMode === true;
     const instance = config.instance, setpointId = entityFor(instance, 'number', 'pd7_setpoint'), setpoint = this.number(setpointId);
     const modeState = this.state(entityFor(instance, 'select', 'pl_operating_mode'));
     const mode = modeState && available(modeState) ? modeState.state.toUpperCase() : 'MODE';
@@ -194,6 +196,7 @@ class FlowioSynopticCard extends LitElement {
           <defs>
             <linearGradient id=water x1=0 y1=0 x2=1 y2=1><stop offset=0 stop-color="#2cc2f5"/><stop offset=1 stop-color="#0c76c0"/></linearGradient>
           </defs>
+          ${show.logo ? svg`<image class=logo href=${dark ? LOGO_FLOWIO_BANNER_DARK : LOGO_FLOWIO_BANNER_LIGHT} x=6 y=0 width=132 height=40 preserveAspectRatio="xMinYMin meet"><title>Flow.io</title></image>` : nothing}
           <g class=pool>
             <ellipse class=pool-rim cx=400 cy=104 rx=372 ry=84></ellipse>
             <ellipse class=pool-water cx=400 cy=104 rx=350 ry=64 fill=url(#water)></ellipse>
