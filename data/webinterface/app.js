@@ -13183,11 +13183,13 @@
             });
           }
         }
-        if (model.newC0 <= 0) {
+        // External differential pH probes have a negative slope: only a sign
+        // change (or a null slope) reveals swapped points.
+        if (model.newC0 * model.oldC0 <= 0) {
           checks.push({
             tone: 'warn',
             label: tr('calibration.check.warn', 'Alerte'),
-            text: tr('calibration.check.c0Invalid', 'La pente C0 calculée est négative ou nulle. Vérifiez l\'ordre des points et les valeurs saisies.')
+            text: tr('calibration.check.c0Invalid', 'La pente C0 calculée est nulle ou de signe inversé. Vérifiez l\'ordre des points et les valeurs saisies.')
           });
         } else {
           checks.push({
