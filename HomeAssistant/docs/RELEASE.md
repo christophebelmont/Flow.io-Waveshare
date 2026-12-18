@@ -42,8 +42,9 @@ Les empreintes détectent une altération ; elles ne sont pas une signature ind�
 ## Publier une release (PlatformIO)
 
 ```
-pio run -e homeassistant -t package
 pio run -e homeassistant -t release
 ```
+
+Cette seule commande lance les tests, compile, prépare le paquet, puis publie. Aucun fichier suivi par git ne doit être modifié. `-t package` reste utile pour préparer le paquet en local sans le publier.
 
 Le tag est `v<version>.<N>` (ex. `v2026.12.15.19`) : `N` est calculé automatiquement, plus grand numéro existant (releases, brouillons et tags, y compris les anciens `-beta.<N>`) plus 1. Pour forcer un numéro : `FLOWIO_HA_RELEASE=<N>`. La release est **publiée directement** sur le dépôt courant (déduit de `gh`, aucun propriétaire en dur), prête pour HACS ; `FLOWIO_HA_DRAFT=1` la garde en brouillon. Un tag ou une release existants ne sont jamais remplacés.
