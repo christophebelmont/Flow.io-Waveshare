@@ -109,19 +109,19 @@ class FlowioSynopticCard extends LitElement {
   }
 
   /** Écran du carter de la pompe : bouton marche/arrêt, vitesse et débit. */
-  private pumpScreen(x: number, id: string, rpm: string, flow: string): TemplateResult {
-    const on = this.on(id);
+  private pumpScreen(x: number, id: string, rpm?: string, flow?: string): TemplateResult {
+    const on = this.on(id), readings = rpm !== undefined && flow !== undefined;
     return svg`<g class=pump-screen data-state=${on === undefined ? 'unknown' : on ? 'on' : 'off'}>
-      <rect class=screen-box x=${x - 72} y=176 width=144 height=40 rx=7></rect>
+      <rect class=screen-box x=${x - 72} y=176 width=${readings ? 144 : 44} height=40 rx=7></rect>
       <g class=power role=button tabindex=0 aria-label=${`Filtration : ${on === undefined ? 'indisponible' : on ? 'marche' : 'arrêt'}`}
           @click=${() => this.toggle(id)} @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter') this.toggle(id); }}>
         <circle class=power-disc cx=${x - 54} cy=196 r=14></circle>
         <path class=power-icon d=${`M${x - 54} 187 v8 M${x - 60.5} 190 a9 9 0 1 0 13 0`}></path>
       </g>
-      <g role=button tabindex=0 aria-label="Vitesse et débit de la pompe" @click=${() => this.more(id)}>
+      ${readings ? svg`      <g role=button tabindex=0 aria-label="Vitesse et débit de la pompe" @click=${() => this.more(id)}>
         <text class=screen-right x=${x + 66} y=192 text-anchor=end>${rpm}</text>
         <text class=screen-right x=${x + 66} y=209 text-anchor=end>${flow}</text>
-      </g>
+      </g>` : nothing}
     </g>`;
   }
 
@@ -214,7 +214,7 @@ class FlowioSynopticCard extends LitElement {
     const mode = modeState && available(modeState) ? modeState.state.toUpperCase() : 'MODE';
     const rpm = this.number(deviceMetricId(instance, 0, 1));
     const flowState = this.state(meterEntity(instance, 'flow'));
-    const flowText = flowState && available(flowState) ? `${flowState.state} ${flowState.attributes.unit_of_measurement ?? ''}`.trim() : '—';
+    const flowText = flowState && available(flowState) ? `${flowState.state} ${flowState.attributes.unit_of_measurement ?? ''}`.trim() : undefined;
     const waterText = water === undefined ? '—' : waterState!.state + gaugeUnit('water_temperature', waterState!.attributes.unit_of_measurement);
     return html`<ha-card class=${designClass(config)}><div class=body>
       <div class=scene>
@@ -242,7 +242,7 @@ class FlowioSynopticCard extends LitElement {
           ${show.orp_dosing ? this.doser(252, 'disinfection_pump', 'disinfection_tank_percent', 'ORP', '#f5a623') : nothing}
           ${show.meter ? this.meter(742) : nothing}
           ${show.filling ? this.valve(742) : nothing}
-          ${show.filtration ? svg`<g transform="translate(0 80)">${this.pumpScreen(PUMP_X, this.entity('filtration'), rpm === undefined ? '— tr/min' : `${Math.round(rpm)} tr/min`, flowText)}</g>` : nothing}
+          ${show.filtration ? svg`<g transform="translate(0 80)">${this.pumpScreen(PUMP_X, this.entity('filtration'), rpm === undefined || flowText === undefined ? undefined : `${Math.round(rpm)} tr/min`, rpm === undefined ? undefined : flowText)}</g>` : nothing}
           ${show.heater ? svg`<g transform=${`translate(${MODE_X} 205) scale(1.2) translate(${-MODE_X} -196)`}>${this.modePlate(MODE_X, mode === 'MODE' ? '—' : mode, entityFor(instance, 'select', 'pl_operating_mode'))}</g>` : nothing}
           </g>
           ${show.air ? this.airChip() : nothing}
