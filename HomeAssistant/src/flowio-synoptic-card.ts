@@ -406,7 +406,7 @@ class FlowioSynopticCard extends LitElement {
     .mode-label{font-size:10.5px;font-weight:700;fill:#d5dde8}
     .mode-value{font-size:14px;font-weight:800;fill:#f5a623;letter-spacing:.5px}
     .mode-dot{fill:#f5a623}
-    .machine-screen{position:absolute;left:73%;top:19%;width:21%;height:26%;padding:0;border:0;background:transparent;color:#8fe6ff;font:700 clamp(9px,2.4cqw,13px)/1 inherit;cursor:pointer;pointer-events:auto}
+    .machine-screen{position:absolute;left:73%;top:19%;width:21%;height:26%;display:flex;align-items:center;justify-content:center;padding:0;border:0;background:transparent;color:#8fe6ff;font-family:inherit;font-weight:700;font-size:max(9px,1.85cqw);line-height:1;cursor:pointer;pointer-events:auto;text-shadow:0 0 6px rgba(120,220,255,.6)}
     .screen-left{font-size:12px;font-weight:700;fill:#f5a623;letter-spacing:.5px}
     .screen-right{font-size:14px;font-weight:700;fill:#e8f6ff}
     .air-box{fill:rgba(6,28,56,.85);stroke:rgba(110,200,255,.7);stroke-width:2}
