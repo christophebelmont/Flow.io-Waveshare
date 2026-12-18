@@ -8,6 +8,8 @@ export interface SerialDeviceCardConfig {
   type: string; title: string; instance: string; controller?: string; device_slot: number;
   power_entity: string; setpoint_entity: string;
   eco_rpm: number; normal_rpm: number; boost_rpm: number;
+  /** Interrupteur marche/arrêt affiché dans l'en-tête (oui par défaut). */
+  show_switch: boolean;
   grid_options?: Record<string, unknown>;
 }
 function object(input: unknown): Record<string, unknown> {
@@ -18,6 +20,10 @@ function label(value: unknown, fallback: string): string {
   if (value === undefined) return fallback;
   if (typeof value !== 'string') throw Error('Champ texte invalide');
   return value.trim();
+}
+function bool(value: unknown): boolean {
+  if (typeof value !== 'boolean') throw Error('Vrai ou faux attendu');
+  return value;
 }
 function int(value: unknown, fallback: number, min: number, max: number): number {
   const n = value === undefined ? fallback : value;
@@ -41,6 +47,7 @@ function normalizeSerialDeviceConfigBase(input: unknown, kind: SerialCardKind): 
     type, title, instance: '', ...(controller ? { controller } : {}), device_slot,
     power_entity: label(raw.power_entity, ''),
     setpoint_entity: label(raw.setpoint_entity, ''),
+    show_switch: raw.show_switch === undefined ? true : bool(raw.show_switch),
     eco_rpm: int(raw.eco_rpm, 1200, 1, 65535),
     normal_rpm: int(raw.normal_rpm, 1800, 1, 65535),
     boost_rpm: int(raw.boost_rpm, 2700, 1, 65535),
@@ -115,8 +122,27 @@ export function heaterStatus(states: EntityStates, c: SerialDeviceCardConfig): s
   const hz = numericValue(states[compressorFrequencyId(c.instance, c.device_slot)]);
   return hz === undefined ? 'Marche demandée' : hz > 0 ? 'En chauffe' : 'En veille';
 }
+/** Code défaut compresseur (registre 523) : 1 à 19 → EA01 à EA19, 0 → Aucun. */
 export function faultStatus(states: EntityStates, prefix: string, slot: number): string {
   const fault = numericMetric(states, prefix, slot, 26);
-  return fault === undefined ? 'Indisponible' : fault === 0 ? 'Aucun' : 'Code ' + fault;
+  if (fault === undefined) return 'Indisponible';
+  if (fault === 0) return 'Aucun';
+  return Number.isInteger(fault) && fault >= 1 && fault <= 19 ? 'EA' + String(fault).padStart(2, '0') : 'Code ' + fault;
+}
+/** Mode de fonctionnement Polytropic : registre 1000, bits 0 à 3. */
+export const OPERATION_MODES = ['Standby', 'Auto (heat & cool)', 'Cooling + Smart', 'Cooling + Boost', 'Cooling + Eco', 'Heating + Smart', 'Heating + Boost', 'Heating + Eco'] as const;
+/** Mot de commande (métrique 27 = registre 1000) : le mode est dans les 4 bits de poids faible. */
+export function operationMode(states: EntityStates, prefix: string, slot: number): string {
+  const word = numericMetric(states, prefix, slot, 27);
+  if (word === undefined || !Number.isInteger(word) || word < 0) return 'Indisponible';
+  return OPERATION_MODES[word & 0x0f] ?? 'Mode ' + (word & 0x0f);
+}
+/** Interrupteur de débit d'eau (mot 0, bit 3) : métrique booléenne 10. */
+export function waterFlowId(prefix: string, slot: number): string {
+  return entityFor(prefix, 'binary_sensor', 'data_' + (176 + slot * 32 + 10));
+}
+export function waterFlowStatus(states: EntityStates, prefix: string, slot: number): string {
+  const state = states[waterFlowId(prefix, slot)]?.state;
+  return state === 'on' ? 'Oui' : state === 'off' ? 'Non' : 'Indisponible';
 }
 export const normalizeSerialDeviceConfig = withDesign(normalizeSerialDeviceConfigBase);

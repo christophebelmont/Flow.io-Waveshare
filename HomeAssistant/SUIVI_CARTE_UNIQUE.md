@@ -82,6 +82,12 @@ Objectif : une seule carte Flow.io remplace les 18 cartes actuelles. Les règles
 - Guide utilisateur : section « 4 bis » sur la carte unique, avec exemple YAML.
 - Limites connues : commande des sorties en simple marche/arrêt (pas de verrou ni de confirmation) ; les noms par défaut viennent du `friendly_name` de HA (préfixe « Flow.io Waveshare » compris : renommer dans l'élément) ; pas d'ordre réglable dans État système (point 3) ; pas d'e2e pour `flowio-card` ; code des anciennes cartes pas encore nettoyé ; ajout en une fois sans détection de doublons.
 
+## Carte PAC Polytropic (18/12/2026, d'après la table Modbus RS485 fournie)
+- Interrupteur marche/arrêt **optionnel** (`show_switch`, affiché par défaut), réglable dans l'éditeur de la carte.
+- Affiché : mode de fonctionnement (registre 1000, bits 0 à 3 : Standby, Auto, Cooling/Heating + Smart/Boost/Eco), circulation d'eau (bit 3 du mot 0), consigne ±, températures (compresseur sortie et entrée, entrée et sortie d'eau, échangeur, extérieure, IPM), ventilateur 1 seul (vitesse brute tr/min), tension, courant, code défaut EA01 à EA19.
+- Retirés de l'affichage : température du bassin, fréquence compresseur en ligne (reste utilisée pour l'état « En chauffe » et le ventilateur animé).
+- Hypothèses à vérifier sur ton installation : le mode est lu dans la métrique 27 (mot de commande = registre 1000) ; la circulation d'eau est le `binary_sensor` de la métrique 10 (`data_186` pour le slot 7), « Non diffusée vers HA » s'affiche si le firmware ne la publie pas.
+
 ## À faire
 0. Remplacer les cartes entières encore proposées (État du bassin, Modes, Équipements, Sondes, Traitement, Alarmes…) par des éléments, puis les retirer. Ajouter l'ajout en une fois de toutes les sorties et de toutes les entrées, et reprendre le verrou et la confirmation de commande des équipements.
 1. **Essayer l'éditeur dans Home Assistant** (non testé visuellement : la démo n'a pas les composants de formulaire de HA) et corriger ce qui ressort.

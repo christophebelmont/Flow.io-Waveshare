@@ -7,7 +7,7 @@ import { ensureHaElements } from './ha-controls';
 import type { Hass } from './model';
 import {
   compressorFrequencyId, compressorStatus, deviceMetricId, faultStatus,
-  heaterStatus, nextTarget, normalizeSerialDeviceConfig, numericMetric,
+  heaterStatus, nextTarget, operationMode, waterFlowId, waterFlowStatus, normalizeSerialDeviceConfig, numericMetric,
   numericValue, powerEntity, powerState, reading, setpointEntity, targetAllowed, targetRange,
   waterTemperatureId, type SerialCardKind, type SerialDeviceCardConfig,
   type TargetRange
@@ -138,18 +138,14 @@ abstract class FlowioSerialDeviceCard extends LitElement {
     const prefix = config.instance, slot = config.device_slot;
     const target = numericValue(hass.states[setpointEntity(config)]);
     const bounds = targetRange(hass.states[setpointEntity(config)]);
-    const water = waterTemperatureId(prefix);
-    const fan = deviceMetricId(prefix, slot, 29);
-    const ambient = deviceMetricId(prefix, slot, 22);
-    const inlet = deviceMetricId(prefix, slot, 19);
-    const outlet = deviceMetricId(prefix, slot, 20);
-    const compressor = compressorFrequencyId(prefix, slot);
-    const fault = deviceMetricId(prefix, slot, 26);
     const status = heaterStatus(hass.states, config);
+    const metric = (offset: number) => deviceMetricId(prefix, slot, offset);
+    const temperature = (label: string, offset: number) => this.infoRow(label, reading(numericMetric(hass.states, prefix, slot, offset), '°C'), metric(offset));
     return html`
       <div class="status-line"><span class="status" data-active=${status === 'En chauffe'}>${status}</span></div>
       <div class="readings">
-        ${this.readingTile('Température du bassin', reading(numericValue(hass.states[water]), '°C'), 'mdi:waves', water)}
+        ${this.readingTile('Mode de fonctionnement', operationMode(hass.states, prefix, slot), 'mdi:cog-outline', metric(27))}
+        ${this.readingTile('Circulation d’eau', waterFlowStatus(hass.states, prefix, slot), 'mdi:waves-arrow-right', waterFlowId(prefix, slot))}
         <div class="target-box"><div class="target-label">Consigne</div>
           <div class="target-controls">
             <ha-button appearance="outlined" .disabled=${this.busy || !bounds || target === undefined || target <= bounds.min}
@@ -160,14 +156,19 @@ abstract class FlowioSerialDeviceCard extends LitElement {
               .accessibleLabel=${'Augmenter la consigne'} @click=${() => this.adjust(1, bounds, target)}>+</ha-button>
           </div>
         </div>
-        ${this.readingTile('Fan1 · vitesse brute', reading(numericMetric(hass.states, prefix, slot, 29), 'tr/min', 0), 'mdi:fan', fan)}
-        ${this.readingTile('Température extérieure', reading(numericMetric(hass.states, prefix, slot, 22), '°C'), 'mdi:thermometer', ambient)}
       </div>
       <div class="details">
-        ${this.infoRow('Entrée eau', reading(numericMetric(hass.states, prefix, slot, 19), '°C'), inlet)}
-        ${this.infoRow('Sortie eau', reading(numericMetric(hass.states, prefix, slot, 20), '°C'), outlet)}
-        ${this.infoRow('Compresseur', compressorStatus(hass.states, prefix, slot), compressor)}
-        ${this.infoRow('Défaut compresseur', faultStatus(hass.states, prefix, slot), fault)}
+        ${temperature('Compresseur · sortie', 17)}
+        ${temperature('Compresseur · entrée', 18)}
+        ${temperature('Entrée eau', 19)}
+        ${temperature('Sortie eau', 20)}
+        ${temperature('Échangeur (coil)', 21)}
+        ${temperature('Température extérieure', 22)}
+        ${temperature('IPM', 23)}
+        ${this.infoRow('Ventilateur 1 · vitesse (brute)', reading(numericMetric(hass.states, prefix, slot, 29), 'tr/min', 0), metric(29))}
+        ${this.infoRow('Tension', reading(numericMetric(hass.states, prefix, slot, 24), 'V', 0), metric(24))}
+        ${this.infoRow('Courant', reading(numericMetric(hass.states, prefix, slot, 25), 'A'), metric(25))}
+        ${this.infoRow('Code défaut compresseur', faultStatus(hass.states, prefix, slot), metric(26))}
       </div>
     `;
   }
@@ -228,8 +229,8 @@ abstract class FlowioSerialDeviceCard extends LitElement {
       <div class="header">
         <flowio-machine kind=${heat ? 'heatpump' : 'pump'} label=${heat ? 'Pompe à chaleur' : 'Pompe de filtration'} .running=${this.machineRunning(on, heat)}></flowio-machine>
         <div class="heading"><h3>${config.title}</h3><p>${heat ? 'Pompe à chaleur' : 'Pompe de filtration à vitesse variable'}</p></div>
-        <ha-switch .checked=${on === true} .disabled=${this.busy || on === undefined}
-          aria-label="Marche / arrêt" @change=${this.togglePower}></ha-switch>
+        ${config.show_switch ? html`<ha-switch .checked=${on === true} .disabled=${this.busy || on === undefined}
+          aria-label="Marche / arrêt" @change=${this.togglePower}></ha-switch>` : nothing}
       </div>
       <div class="body">
         ${heat ? this.heater(config, hass) : this.pump(config, hass)}
@@ -318,6 +319,7 @@ abstract class FlowioSerialCardEditor extends LitElement {
       { name: 'title', selector: { text: {} } },
       controllerField(this.instanceList.list), designField,
       { name: 'device_slot', selector: numberSelector(0, 15) },
+      { name: 'show_switch', selector: { boolean: {} } },
       { name: 'power_entity', selector: { text: {} } },
       { name: 'setpoint_entity', selector: { text: {} } },
       ...(this.kind === 'aquagem' ? [
@@ -329,6 +331,7 @@ abstract class FlowioSerialCardEditor extends LitElement {
     const labels: Record<string, string> = {
       title: 'Titre', controller: 'Instance Flow.io', design: 'Design',
       device_slot: 'Slot PoolDevice (0 à 15)',
+      show_switch: 'Afficher l’interrupteur marche / arrêt',
       power_entity: 'Entité switch marche/arrêt',
       setpoint_entity: 'Entité number consigne',
       eco_rpm: 'Vitesse Éco (tr/min)',

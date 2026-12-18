@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compressorFrequencyId, compressorStatus, dataSensorId, deviceMetricId, faultStatus, heaterStatus, nextTarget, normalizeSerialDeviceConfig, numericMetric, numericValue, powerEntity, powerState, reading, setpointEntity, targetAllowed, targetRange, waterTemperatureId, type EntityStates } from '../src/serial-device-model';
+import { operationMode, waterFlowStatus, waterFlowId, compressorFrequencyId, compressorStatus, dataSensorId, deviceMetricId, faultStatus, heaterStatus, nextTarget, normalizeSerialDeviceConfig, numericMetric, numericValue, powerEntity, powerState, reading, setpointEntity, targetAllowed, targetRange, waterTemperatureId, type EntityStates } from '../src/serial-device-model';
 
 describe('Flow.io Polytropic / AquaGem cards', () => {
   it('configures separate default slots, switches and writable number entities', () => {
@@ -64,6 +64,28 @@ describe('Flow.io Polytropic / AquaGem cards', () => {
     states[powerEntity(c)].state='off';
     expect(heaterStatus(states,c)).toBe('À l’arrêt');
     expect(powerState(states,powerEntity(c))).toBe(false);
+  });
+  it('lit le mode de fonctionnement, la circulation d\'eau et les codes défaut EAxx', () => {
+    const states: EntityStates = {};
+    expect(operationMode(states, 'unit_a', 7)).toBe('Indisponible');
+    states[deviceMetricId('unit_a', 7, 27)] = { state: '17', attributes: {} };
+    expect(operationMode(states, 'unit_a', 7)).toBe('Auto (heat & cool)');
+    states[deviceMetricId('unit_a', 7, 27)].state = '23';
+    expect(operationMode(states, 'unit_a', 7)).toBe('Heating + Eco');
+    states[deviceMetricId('unit_a', 7, 27)].state = '16';
+    expect(operationMode(states, 'unit_a', 7)).toBe('Standby');
+    expect(waterFlowStatus(states, 'unit_a', 7)).toBe('Indisponible');
+    states[waterFlowId('unit_a', 7)] = { state: 'on', attributes: {} };
+    expect(waterFlowStatus(states, 'unit_a', 7)).toBe('Oui');
+    states[deviceMetricId('unit_a', 7, 26)] = { state: '7', attributes: {} };
+    expect(faultStatus(states, 'unit_a', 7)).toBe('EA07');
+    states[deviceMetricId('unit_a', 7, 26)].state = '400';
+    expect(faultStatus(states, 'unit_a', 7)).toBe('Code 400');
+  });
+  it('affiche l\'interrupteur par défaut, option désactivable', () => {
+    expect(normalizeSerialDeviceConfig({}, 'polytropic').show_switch).toBe(true);
+    expect(normalizeSerialDeviceConfig({ show_switch: false }, 'polytropic').show_switch).toBe(false);
+    expect(() => normalizeSerialDeviceConfig({ show_switch: 'non' }, 'polytropic')).toThrow();
   });
   it('refuses malformed slots, ranges and card types', () => {
     expect(() => normalizeSerialDeviceConfig({device_slot:16},'polytropic')).toThrow();

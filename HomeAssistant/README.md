@@ -35,7 +35,7 @@ boost_rpm: 2700
 
 Les deux cartes spécialisées RS485 (PAC Polytropic et pompe AquaGem) reprennent la présentation Flow.io. Elles lisent les entités Home Assistant déjà exposées par Flow.io, sans nouvelle charge réseau :
 
-- `custom:flowio-polytropic-card` : PAC Polytropic, Fan1 en tr/min, température extérieure, températures de l'eau, consigne et état compresseur.
+- `custom:flowio-polytropic-card` : PAC Polytropic : mode de fonctionnement, circulation d'eau, consigne, températures, ventilateur 1, tension, courant et code défaut EAxx ; interrupteur marche/arrêt optionnel.
 - `custom:flowio-aquagem-card` : pompe AquaGem à vitesse variable, vitesses demandée et mesurée, curseur et préréglages Éco / Normal / Boost.
 
 Voir [installation et correspondance des entités](docs/POLYTROPIC-AQUAGEM.md).
