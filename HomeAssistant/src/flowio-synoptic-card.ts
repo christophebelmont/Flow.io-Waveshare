@@ -153,17 +153,23 @@ class FlowioSynopticCard extends LitElement {
     </g></g>`;
   }
 
-  /** Bouée flamant rose (les yeux clignent). */
+  /** Bouée flamant rose gonflable : anneau brillant, cou en S, bec à bout noir ; l'œil cligne. */
   private flamingo(x: number, y: number): TemplateResult {
     return svg`<g transform=${`translate(${x} ${y})`}><g class=float>
-      <ellipse class=ripple cx=0 cy=16 rx=38 ry=6></ellipse>
-      <ellipse class=ring-out cx=0 cy=8 rx=31 ry=11></ellipse>
-      <ellipse class=ring-in cx=0 cy=8 rx=18 ry=5.5></ellipse>
-      <path class=fl-neck d="M-20 5 C-34 -6 -24 -28 -10 -26 C-2 -25 0 -16 -7 -14"></path>
-      <path class=fl-tail d="M24 4 l11 -9 l-2 12 z"></path>
-      <circle class=fl-head cx=-9 cy=-27 r=5.5></circle>
-      <path class=fl-beak d="M-13 -25 q-9 1 -9 7 q8 -2 11 -5 z"></path>
-      <circle class=eye cx=-8 cy=-28 r=1.5></circle>
+      <ellipse class=ripple cx=0 cy=17 rx=42 ry=6></ellipse>
+      <path class=fl-tail d="M27 2 C34 -6 40 -4 43 -9 C43 -1 41 6 31 9 Z"></path>
+      <path class=fl-tail-2 d="M29 4 C35 0 40 2 43 -1"></path>
+      <ellipse class=ring-out cx=0 cy=8 rx=34 ry=12></ellipse>
+      <ellipse class=ring-in cx=0 cy=7 rx=20 ry=6></ellipse>
+      <path class=ring-light d="M-30 3 A33 10 0 0 1 -8 -2"></path>
+      <path class=ring-seam d="M-14 18 q-8 -2 -14 -8 M14 18 q8 -2 14 -8"></path>
+      <path class=fl-neck-out d="M-22 4 C-42 -6 -38 -36 -19 -37 C-6 -38 -3 -26 -10 -21"></path>
+      <path class=fl-neck-in d="M-22 4 C-42 -6 -38 -36 -19 -37 C-6 -38 -3 -26 -10 -21"></path>
+      <circle class=fl-head cx=-10 cy=-22 r=6.5></circle>
+      <path class=fl-beak d="M-14.5 -24 C-24 -23 -25 -14 -21 -10 C-19 -15 -14 -17 -11 -17 Z"></path>
+      <path class=fl-beak-tip d="M-23.6 -14.5 C-21 -17 -18.5 -17 -17.2 -16.5 C-19 -14 -21 -11 -21 -10 C-22.5 -11.2 -23.3 -13 -23.6 -14.5 Z"></path>
+      <circle class=eye cx=-8.5 cy=-24.5 r=1.9></circle>
+      <circle class=eye-shine cx=-8 cy=-25 r=.6></circle>
     </g></g>`;
   }
 
@@ -311,6 +317,7 @@ class FlowioSynopticCard extends LitElement {
       <div class=scene>
         <svg viewBox="0 0 800 450" role=group aria-label="Synoptique de la piscine">
           <defs>
+            <linearGradient id=ring-grad x1=0 y1=0 x2=0 y2=1><stop offset=0 stop-color="#ffb3d1"/><stop offset=.5 stop-color="#ff6aa5"/><stop offset=1 stop-color="#e0558f"/></linearGradient>
             <linearGradient id=water x1=0 y1=0 x2=1 y2=1><stop offset=0 stop-color="#2cc2f5"/><stop offset=1 stop-color="#0c76c0"/></linearGradient>
           </defs>
           ${show.logo ? svg`<image class=logo href=${dark ? LOGO_FLOWIO_BANNER_DARK : LOGO_FLOWIO_BANNER_LIGHT} x=6 y=0 width=132 height=40 preserveAspectRatio="xMinYMin meet"><title>Flow.io</title></image>` : nothing}
@@ -325,7 +332,7 @@ class FlowioSynopticCard extends LitElement {
             <path class=pool-wave d="M120 110 q40 -14 80 0 t80 0 M520 98 q40 -14 80 0 t80 0 M300 142 q50 -14 100 0 t100 0"></path>
             <g class=thermo transform="translate(331 99) scale(.6)"><rect x=-6 y=0 width=12 height=44 rx=6></rect><circle cx=0 cy=50 r=13></circle></g>
             ${this.duck(284, 62)}
-            ${this.flamingo(480, 52)}
+            ${this.flamingo(486, 66)}
             <text class=pool-temp x=414 y=132 text-anchor=middle>${waterText}</text>
           </g>
           ${show.ph ? this.gauge(185, 108, 150, 'ph', 'pH') : nothing}
@@ -409,12 +416,18 @@ class FlowioSynopticCard extends LitElement {
     .duck-body,.duck-head,.duck-tail{fill:#ffd23f;stroke:#e0a800;stroke-width:1.2}
     .duck-wing{fill:#f5b800}
     .duck-beak{fill:#ff8a1f}
-    .ring-out{fill:#ff7eb0;stroke:#e0558f;stroke-width:1.5}
-    .ring-in{fill:#1b86c9;stroke:#e0558f;stroke-width:1}
-    .fl-neck{fill:none;stroke:#ff7eb0;stroke-width:6;stroke-linecap:round}
-    .fl-tail{fill:#ff7eb0}
-    .fl-head{fill:#ff7eb0}
-    .fl-beak{fill:#2b2230}
+    .ring-out{fill:url(#ring-grad);stroke:#d94c86;stroke-width:1.4}
+    .ring-in{fill:#157bc0;stroke:#e05f93;stroke-width:1.2}
+    .ring-light{fill:none;stroke:rgba(255,255,255,.75);stroke-width:2.2;stroke-linecap:round}
+    .ring-seam{fill:none;stroke:rgba(190,50,110,.5);stroke-width:1.1;stroke-linecap:round}
+    .fl-neck-out{fill:none;stroke:#e0558f;stroke-width:9;stroke-linecap:round}
+    .fl-neck-in{fill:none;stroke:#ff8fbc;stroke-width:5.4;stroke-linecap:round}
+    .fl-tail{fill:#ff8fbc;stroke:#e0558f;stroke-width:1}
+    .fl-tail-2{fill:none;stroke:#e0558f;stroke-width:1}
+    .fl-head{fill:#ff8fbc;stroke:#e0558f;stroke-width:1.2}
+    .fl-beak{fill:#ffc9dc;stroke:#e0558f;stroke-width:.8}
+    .fl-beak-tip{fill:#2b2230}
+    .eye-shine{fill:#fff}
     .eye{fill:#14202f;transform-box:fill-box;transform-origin:center;animation:flowio-eye 3.4s infinite}
     @keyframes flowio-eye{0%,88%,100%{transform:scaleY(1)}92%,95%{transform:scaleY(.05)}}
     .doser-label{font-size:15px;font-weight:700;fill:rgba(255,255,255,.92)}
