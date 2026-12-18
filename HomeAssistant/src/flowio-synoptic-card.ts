@@ -8,7 +8,7 @@ import { gaugeUnit } from './header-model';
 import { EditorInstances, InstanceController, controllerField } from './instance';
 import { entityFor } from './instance-registry';
 import { available, type Hass } from './model';
-import { ACCESSORIES, fraction, meterDigits, meterLitres, normalizeSynopticConfig, showKey, visibleButtons, type SynopticConfig } from './synoptic-model';
+import { ACCESSORIES, fraction, meterDigits, meterLitres, normalizeSynopticConfig, serializeSynopticConfig, showKey, visibleButtons, type SynopticConfig } from './synoptic-model';
 import { LOGO_FLOWIO_BANNER_DARK, LOGO_FLOWIO_BANNER_LIGHT } from './logo-art';
 import { webAddress } from './link-model';
 import { deviceMetricId } from './serial-device-model';
@@ -355,7 +355,7 @@ class FlowioSynopticCardEditor extends LitElement {
     try {
       const config = normalizeSynopticConfig({ ...(event.detail?.value ?? {}) });
       this.config = config; this.error = '';
-      this.dispatchEvent(new CustomEvent('config-changed', { detail: { config }, bubbles: true, composed: true }));
+      this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: serializeSynopticConfig(config) }, bubbles: true, composed: true }));
     } catch (error) {
       this.error = error instanceof Error ? error.message : 'Configuration invalide';
     }

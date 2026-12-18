@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACCESSORIES, fraction, meterDigits, meterLitres, normalizeSynopticConfig, showKey, visibleButtons } from '../src/synoptic-model';
+import { ACCESSORIES, fraction, meterDigits, meterLitres, normalizeSynopticConfig, serializeSynopticConfig, showKey, visibleButtons } from '../src/synoptic-model';
 
 describe('synoptique piscine', () => {
   it('tous les accessoires sont affichés par défaut, sauf le compteur d’eau', () => {
@@ -40,5 +40,15 @@ describe('synoptique piscine', () => {
     expect(meterDigits(undefined)).toBe('-------');
     expect(meterDigits(12345678)).toBe('2345678');
     expect(visibleButtons(normalizeSynopticConfig({ show_robot: false, show_alerts: false }))).toEqual(['lights', 'settings']);
+  });
+
+  it('sérialise à plat et relit la même configuration', () => {
+    const config = normalizeSynopticConfig({ show_ph: false, show_meter: true });
+    const flat = serializeSynopticConfig(config);
+    expect(flat.show).toBeUndefined();
+    expect(flat.show_ph).toBe(false);
+    expect(flat.show_meter).toBe(true);
+    expect(flat.show_orp).toBeUndefined();
+    expect(normalizeSynopticConfig(flat).show).toEqual(config.show);
   });
 });

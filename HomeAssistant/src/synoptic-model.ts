@@ -67,3 +67,11 @@ export function meterDigits(total: number | undefined, digits = 7): string {
 export function visibleButtons(config: SynopticConfig): Array<'lights' | 'alerts' | 'robot' | 'settings'> {
   return (['lights', 'alerts', 'robot', 'settings'] as const).filter(button => config.show[button]);
 }
+
+/** Forme enregistrée en YAML : cases `show_*` à plat (seules les valeurs différentes du défaut sont écrites). */
+export function serializeSynopticConfig(config: SynopticConfig): Record<string, unknown> {
+  const { show, ...rest } = config;
+  const flat: Record<string, unknown> = { ...rest };
+  for (const accessory of ACCESSORIES) if (show[accessory.key] !== accessory.on) flat[showKey(accessory.key)] = show[accessory.key];
+  return flat;
+}
