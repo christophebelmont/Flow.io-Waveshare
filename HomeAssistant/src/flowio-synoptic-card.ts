@@ -178,9 +178,9 @@ class FlowioSynopticCard extends LitElement {
     </g>`;
   }
 
-  /** Tuyau vertical entre un appareil de la canalisation et le bassin (le bord du bassin est à y ≈ 112 dans le repère du groupe). */
-  private riser(x: number, fromY: number, running: boolean): TemplateResult {
-    const d = `M${x} ${fromY} V 112`;
+  /** Tuyau vertical entre un appareil de la canalisation et le bassin (ils finissent sous le bord du bassin, dessiné par-dessus). */
+  private riser(x: number, fromY: number, toY: number, running: boolean): TemplateResult {
+    const d = `M${x} ${fromY} V ${toY}`;
     return this.tube(d, running);
   }
 
@@ -250,6 +250,10 @@ class FlowioSynopticCard extends LitElement {
             <linearGradient id=water x1=0 y1=0 x2=1 y2=1><stop offset=0 stop-color="#2cc2f5"/><stop offset=1 stop-color="#0c76c0"/></linearGradient>
           </defs>
           ${show.logo ? svg`<image class=logo href=${dark ? LOGO_FLOWIO_BANNER_DARK : LOGO_FLOWIO_BANNER_LIGHT} x=6 y=0 width=132 height=40 preserveAspectRatio="xMinYMin meet"><title>Flow.io</title></image>` : nothing}
+          <g transform=${`translate(0 ${GAP})`}>
+            ${show.pressure ? this.riser(70, 210, 104, filtrationOn) : nothing}
+            ${show.meter ? this.riser(742, 216, 96, filtrationOn) : nothing}
+          </g>
           <g class=pool>
             <ellipse class=pool-rim cx=400 cy=104 rx=372 ry=84></ellipse>
             <ellipse class=pool-water cx=400 cy=104 rx=350 ry=64 fill=url(#water)></ellipse>
@@ -261,8 +265,6 @@ class FlowioSynopticCard extends LitElement {
           ${show.orp ? this.gauge(615, 108, 150, 'orp', 'ORP') : nothing}
           <g class=lower transform=${`translate(0 ${GAP})`}>
           ${this.tube(`M118 ${PIPE_Y} H 322 V ${LINE_Y} H 673 V ${PIPE_Y} H ${show.meter ? 692 : 760}`, filtrationOn)}
-          ${show.pressure ? this.riser(70, 210, filtrationOn) : nothing}
-          ${show.meter ? this.riser(742, 216, filtrationOn) : nothing}
           ${show.pressure ? this.gauge(70, PIPE_Y - 6, 120, 'pressure', 'Pression') : nothing}
           ${show.ph_dosing ? this.doser(172, 'ph_pump', 'ph_tank_percent', 'pH', '#3b9cff') : nothing}
           ${show.orp_dosing ? this.doser(252, 'disinfection_pump', 'disinfection_tank_percent', 'ORP', '#f5a623') : nothing}
@@ -289,7 +291,7 @@ class FlowioSynopticCard extends LitElement {
     text{fill:currentColor;font-family:inherit}
     [role=button]{cursor:pointer;outline:none}
     [role=button]:focus-visible{outline:2px solid var(--primary-color);outline-offset:2px}
-    .pool-rim{fill:rgba(255,255,255,.14);stroke:rgba(255,255,255,.55);stroke-width:8}
+    .pool-rim{fill:#2c4a69;stroke:#8fa6bf;stroke-width:8}
     .pool-wave{fill:none;stroke:rgba(255,255,255,.5);stroke-width:3;stroke-linecap:round}
     .pool-temp{font-size:52px;font-weight:700;fill:#fff;paint-order:stroke;stroke:rgba(5,40,80,.45);stroke-width:4px}
     .thermo rect,.thermo circle{fill:#ff6b5e;stroke:#fff;stroke-width:3}
