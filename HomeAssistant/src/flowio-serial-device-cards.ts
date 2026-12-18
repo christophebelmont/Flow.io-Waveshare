@@ -307,6 +307,8 @@ abstract class FlowioSerialDeviceCard extends LitElement {
     .heading p{margin:4px 0 0;color:var(--secondary-text-color);font-size:calc(.72rem * var(--flowio-font-scale,1.32));line-height:1.3}
     .body{padding:12px 14px;display:flex;flex-direction:column;gap:10px}
     .status-line{display:flex;justify-content:flex-end}
+    .mode-select option{background:var(--card-background-color,#fff);color:var(--primary-text-color,#000)}
+    ha-card.flowio .mode-select option{background:#0a3055;color:#fff}
     .mode-select{min-width:0;width:100%;padding:6px 8px;border:1px solid var(--divider-color);border-radius:10px;background:var(--ha-card-background,var(--card-background-color));color:inherit;font:inherit;font-size:calc(.78rem * var(--flowio-font-scale,1.32))}
     .status{border-radius:999px;padding:5px 12px;background:var(--secondary-background-color);color:var(--secondary-text-color);font-weight:650;font-size:calc(.72rem * var(--flowio-font-scale,1.32))}
     .status[data-active=true]{color:var(--success-color,#2e7d32);background:color-mix(in srgb,var(--success-color,#2e7d32) 13%,transparent)}

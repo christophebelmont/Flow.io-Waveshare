@@ -28,6 +28,7 @@
 - Éditeur : la liste des entrées numériques ne reprend plus par erreur les métriques de la pompe de filtration (identifiants 176 et suivants) ; elle se limite aux entrées i00 à i15 et indique comment activer leur diffusion.
 - Éditeur : entrées analogiques, numériques et sorties repérées par leurs identifiants firmware exacts (tolère un nom ajouté à l’identifiant unique).
 - Entrées analogiques : l’affichage par défaut est la valeur seule (les mesures Eau, Air, pH, ORP et Pression gardent le demi-cercle). Une entrée enregistrée sans affichage précisé passe donc en valeur seule.
+- Listes déroulantes : le texte des options est lisible en thème sombre (il restait noir sur fond sombre).
 - Éditeur : les entrées, sorties, valeurs, choix et réglages se choisissent par le nom de leur entité dans le menu « Ajouter », et la liste des sections affiche ce nom.
 - Version alignée sur celle du firmware ; construction et tests via `pio run -e homeassistant`.
 

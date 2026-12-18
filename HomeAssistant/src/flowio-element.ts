@@ -247,13 +247,14 @@ export class FlowioElement extends LitElement {
     .control.row{padding:4px 0;border:0;background:none;text-align:left}.control.row .control-label{flex:1}.control.row ha-icon{--mdc-icon-size:20px;color:var(--secondary-text-color)}
     .control-stack{display:flex;flex-direction:column;gap:8px;width:100%;min-width:0}
     .control-head{display:flex;align-items:center;gap:8px}.control-head ha-icon{--mdc-icon-size:20px;color:var(--secondary-text-color)}
+    .field option{background:var(--card-background-color,#fff);color:var(--primary-text-color,#000)}
     .field{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--divider-color);border-radius:10px;background:var(--secondary-background-color);color:inherit;font:inherit}
     .segments{display:flex;flex-wrap:wrap;gap:6px}
     .segment{flex:1 1 auto;padding:8px 12px;border:1px solid var(--divider-color);border-radius:10px;background:none}
     .segment.on{background:var(--primary-color);border-color:var(--primary-color);color:var(--text-primary-color,#fff)}
     .number-row{display:flex;align-items:center;gap:10px}.slider{flex:1;min-width:0}
     .step{width:40px;height:40px;border:1px solid var(--divider-color);border-radius:50%;background:none;font-size:1.3rem;line-height:1}
-    ha-card.flowio .field{background:rgba(255,255,255,.1);color:#fff;border-color:rgba(255,255,255,.25)}ha-card.flowio .field option{color:#000}
+    ha-card.flowio .field{background:rgba(255,255,255,.1);color:#fff;border-color:rgba(255,255,255,.25)}ha-card.flowio .field option{background:#0a3055;color:#fff}
     ha-card.flowio .segment,ha-card.flowio .step{border-color:rgba(255,255,255,.3)}ha-card.flowio .control-head ha-icon,ha-card.flowio .control.row ha-icon{color:rgba(255,255,255,.8)}
     ha-card.flowio .track{stroke:rgba(255,255,255,.16);opacity:1}
     ha-card.flowio .bar-track{background:rgba(255,255,255,.16)}
