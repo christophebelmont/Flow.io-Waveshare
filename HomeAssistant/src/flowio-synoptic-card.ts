@@ -17,6 +17,12 @@ const START = 135, SPAN = 270;
 const PIPE_Y = 268;
 /** Niveau des machines (pompe, PAC) : celui des cuves, sous le bord du bassin. */
 const GAP = 34, HEIGHT = 450;
+/** Hauteur du dessin : on retranche le vide quand rien n'est affiché sous la canalisation. */
+function sceneHeight(show: Record<string, boolean>): number {
+  if (show.ph_dosing || show.orp_dosing || show.filtration || show.heater || show.filling) return HEIGHT;
+  if (show.pressure || show.meter) return 350;
+  return 322;
+}
 /** Axe des raccords de la pompe (entrée et sortie), mesuré sur l'image : 7,5 unités au-dessus du centre de la machine. */
 const LINE_Y = 337.5;
 const MACH_Y = 345, PUMP_X = 436, PAC_X = 598, MODE_X = 510;
@@ -295,7 +301,7 @@ class FlowioSynopticCard extends LitElement {
     const height = width * (kind === 'pump' ? 92 : 104) / 146;
     /* Les raccords de la pompe sont à 39 / 92 de sa hauteur, ceux de la PAC à mi-hauteur : on aligne les deux sur LINE_Y. */
     const centre = kind === 'pump' ? LINE_Y + height * (0.5 - 39 / 92) : LINE_Y + height * (0.5 - 51.5 / 104);
-    return html`<div class=machine-slot style=${`left:${((x - width / 2) / 800 * 100).toFixed(3)}%;top:${((centre + GAP - height / 2) / HEIGHT * 100).toFixed(3)}%;width:${(width / 800 * 100).toFixed(3)}%`}>
+    return html`<div class=machine-slot style=${`left:${((x - width / 2) / 800 * 100).toFixed(3)}%;top:${((centre + GAP - height / 2) / sceneHeight(this.config!.show) * 100).toFixed(3)}%;width:${(width / 800 * 100).toFixed(3)}%`}>
       <flowio-machine class=machine kind=${kind} label=${label} .running=${running}></flowio-machine>
       ${screen ? html`<button type=button class=machine-screen aria-label=${`Consigne : ${screen}`} @click=${() => this.more(screenTarget!)}>${screen}</button>` : nothing}
       ${power ? html`<button type=button class=hotspot data-pending=${this.pending(power)} data-state=${on === undefined ? 'unknown' : on ? 'on' : 'off'} aria-label=${`${label} : ${on === undefined ? 'indisponible' : on ? 'marche, arrêter' : 'arrêt, démarrer'}`} @click=${() => this.toggle(power)}></button>` : nothing}
@@ -318,8 +324,8 @@ class FlowioSynopticCard extends LitElement {
     const flowText = flowValue === undefined ? undefined : `${flowValue} l/min`;
     const waterText = water === undefined ? '—' : waterState!.state + gaugeUnit('water_temperature', waterState!.attributes.unit_of_measurement);
     return html`<ha-card class=${designClass(config)}><div class=body>
-      <div class=scene>
-        <svg viewBox="0 0 800 450" role=group aria-label="Synoptique de la piscine">
+      <div class=scene style=${`aspect-ratio:800/${sceneHeight(show)}`}>
+        <svg viewBox=${`0 0 800 ${sceneHeight(show)}`} role=group aria-label="Synoptique de la piscine">
           <defs>
             <radialGradient id=duck-grad cx=.35 cy=.3 r=.9><stop offset=0 stop-color="#fff2a0"/><stop offset=.45 stop-color="#ffd23f"/><stop offset=1 stop-color="#e8a800"/></radialGradient>
             <linearGradient id=beak-grad x1=0 y1=0 x2=0 y2=1><stop offset=0 stop-color="#ffa64d"/><stop offset=1 stop-color="#e86a10"/></linearGradient>
@@ -328,8 +334,8 @@ class FlowioSynopticCard extends LitElement {
           </defs>
           ${show.logo ? svg`<image class=logo href=${dark ? LOGO_FLOWIO_BANNER_DARK : LOGO_FLOWIO_BANNER_LIGHT} x=6 y=0 width=132 height=40 preserveAspectRatio="xMinYMin meet"><title>Flow.io</title></image>` : nothing}
           <g transform=${`translate(0 ${GAP})`}>
-            ${show.pressure ? this.riser(70, 210, 104, filtrationOn, false) : nothing}
-            ${show.meter ? this.riser(742, 216, 96, filtrationOn, true) : nothing}
+            ${this.riser(70, show.pressure ? 210 : PIPE_Y, 104, filtrationOn, false)}
+            ${this.riser(742, show.meter ? 216 : PIPE_Y, 96, filtrationOn, true)}
           </g>
           <g class=pool>
             <ellipse class=pool-rim cx=400 cy=104 rx=372 ry=84></ellipse>
@@ -344,7 +350,7 @@ class FlowioSynopticCard extends LitElement {
           ${show.ph ? this.gauge(185, 108, 150, 'ph', 'pH') : nothing}
           ${show.orp ? this.gauge(615, 108, 150, 'orp', 'ORP') : nothing}
           <g class=lower transform=${`translate(0 ${GAP})`}>
-          ${this.tube(`M118 ${PIPE_Y} H 322 V ${LINE_Y} H 673 V ${PIPE_Y} H ${show.meter ? 692 : 760}`, filtrationOn)}
+          ${this.tube(`M${show.pressure ? 118 : 70} ${PIPE_Y}${show.filtration || show.heater ? ` H 322 V ${LINE_Y} H 673 V ${PIPE_Y}` : ''} H ${show.meter ? 692 : 742}`, filtrationOn)}
           ${show.pressure ? this.gauge(70, PIPE_Y - 6, 120, 'pressure', 'Pression') : nothing}
           ${show.ph_dosing ? this.doser(172, 'ph_pump', 'ph_tank_percent', 'pH', '#3b9cff') : nothing}
           ${show.orp_dosing ? this.doser(252, 'disinfection_pump', 'disinfection_tank_percent', 'ORP', '#f5a623') : nothing}
@@ -494,7 +500,7 @@ class FlowioSynopticCard extends LitElement {
     .action[data-on=true] ha-icon{color:#facc15}
     .action[data-tone=ok] ha-icon{color:#34d399}.action[data-tone=alert]{border-color:#ef4444;background:rgba(239,68,68,.16)}.action[data-tone=alert] ha-icon{color:#ef4444}
     .action:disabled,.action[aria-disabled=true]{opacity:.5;cursor:default}
-    @container(max-width:420px){.actions{grid-template-columns:repeat(2,1fr)}}
+    @container(max-width:560px){.actions{grid-template-columns:repeat(2,1fr)}}
     @media(prefers-reduced-motion:reduce){.pipe-flow,.rotor-spin,.liquid,.float,.eye,.drop,[data-pending=true]{animation:none!important}}
   `;
 }
