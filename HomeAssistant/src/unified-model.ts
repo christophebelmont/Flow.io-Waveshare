@@ -30,7 +30,7 @@ export const SECTIONS = {
   treatment: { tag: 'flowio-treatment-card', label: 'Traitement', group: 'equipment', icon: 'mdi:flask-outline' },
   equipment: { tag: 'flowio-equipment-card', label: 'Équipements', group: 'equipment', icon: 'mdi:tune-variant' },
   actuator: { tag: 'flowio-actuator-card', label: 'Actionneurs', group: 'equipment', icon: 'mdi:timer-outline' },
-  override: { tag: 'flowio-override-card', label: 'Surcharge', group: 'equipment', icon: 'mdi:hand-back-right-outline' },
+  override: { tag: 'flowio-override-card', label: 'Forçage', group: 'equipment', icon: 'mdi:hand-back-right-outline' },
   probes: { tag: 'flowio-probes-card', label: 'Sondes', group: 'equipment', icon: 'mdi:thermometer' },
   polytropic: { tag: 'flowio-polytropic-card', label: 'PAC Polytropic', group: 'serial', icon: 'mdi:heat-pump-outline' },
   aquagem: { tag: 'flowio-aquagem-card', label: 'AquaGem', group: 'serial', icon: 'mdi:water-pump' },
