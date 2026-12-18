@@ -164,6 +164,12 @@ class FlowioSynopticCard extends LitElement {
     </g>`;
   }
 
+  /** Tuyau vertical entre un appareil de la canalisation et le bassin (le bord du bassin est à y ≈ 112 dans le repère du groupe). */
+  private riser(x: number, fromY: number, running: boolean): TemplateResult {
+    const d = `M${x} ${fromY} V 112`;
+    return svg`<g class=riser><path class=pipe-v d=${d}></path><path class=pipe-flow data-running=${running ? 'true' : 'false'} d=${d}></path></g>`;
+  }
+
   /** Vanne de remplissage (sortie « Remplissage ») sous le compteur d'eau : clic = ouvrir / fermer. */
   private valve(cx: number): TemplateResult {
     const id = this.entity('filling'), open = this.on(id);
@@ -242,6 +248,8 @@ class FlowioSynopticCard extends LitElement {
             <path class=pipe d=${`M118 ${PIPE_Y} H 322 V ${MACH_Y} H 673 V ${PIPE_Y} H ${show.meter ? 692 : 760}`}></path>
             <path class=pipe-flow data-running=${filtrationOn ? 'true' : 'false'} d=${`M118 ${PIPE_Y} H 322 V ${MACH_Y} H 673 V ${PIPE_Y} H ${show.meter ? 692 : 760}`}></path>
           </g>
+          ${show.pressure ? this.riser(70, 190, filtrationOn) : nothing}
+          ${show.meter ? this.riser(742, 212, filtrationOn) : nothing}
           ${show.pressure ? this.gauge(70, PIPE_Y - 6, 120, 'pressure', 'Pression') : nothing}
           ${show.ph_dosing ? this.doser(172, 'ph_pump', 'ph_tank_percent', 'pH', '#3b9cff') : nothing}
           ${show.orp_dosing ? this.doser(252, 'disinfection_pump', 'disinfection_tank_percent', 'ORP', '#f5a623') : nothing}
