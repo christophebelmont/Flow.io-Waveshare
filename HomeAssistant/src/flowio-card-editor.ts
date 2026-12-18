@@ -6,10 +6,17 @@ import {
   GROUP_LABELS, SECTIONS, SECTION_TYPES, SEPARATOR_STYLES, DISPLAYS, DISPLAY_LABELS, normalizeUnifiedConfig, sectionIcon, sectionLabel, childConfig, serializeUnifiedConfig, isCard, isElement,
   type CardSection, type ElementSection, type SectionGroup, type SectionType, type UnifiedConfig, type UnifiedSection
 } from './unified-model';
-import { instanceEntities, type RegistryEntity } from './instance-registry';
+import { instanceEntities, uniqueIdHasSuffix, type RegistryEntity } from './instance-registry';
 import type { Hass } from './model';
 
 type EntityKind = 'outputs' | 'analog' | 'digital' | 'alarms' | 'values' | 'selects' | 'numbers';
+/** Identités firmware (catalogue des valeurs et sorties du contrôleur). */
+const OUTPUT_SUFFIXES = ['io_flt_pmp', 'io_ph_pmp', 'io_chl_pmp', 'io_chl_gen', 'io_wat_htr', 'io_robot', 'io_lights', 'io_fill_pmp'] as const;
+const ANALOG_SUFFIXES = ['io_orp', 'io_ph', 'io_psi', 'io_spare', 'io_wat_tmp', 'io_air_tmp', 'io_current', 'io_voltage',
+  ...Array.from({ length: 16 }, (_, index) => 'io_a' + String(index + 8).padStart(2, '0'))] as const;
+/** Entrées numériques i00 à i15 : valeurs 160 à 175. */
+const DIGITAL_SUFFIXES = Array.from({ length: 16 }, (_, index) => 'data_' + (160 + index)) as readonly string[];
+
 type ConfigEditor = HTMLElement & { hass?: Hass; setConfig?: (config: unknown) => void };
 
 const GENERAL_LABELS: Record<string, string> = { title: 'Titre', controller: 'Instance Flow.io', design: 'Design', columns: 'Nombre de colonnes' };
@@ -164,14 +171,15 @@ export class FlowioCardEditor extends LitElement {
 
   /** Entités de l'instance d'une famille, triées par identifiant (sorties, entrées, alarmes, valeurs, choix, réglages). */
   private entitiesOf(kind: EntityKind): RegistryEntity[] {
-    const matching = (domains: string[], pattern?: RegExp) => instanceEntities(this.instance)
-      .filter(entity => domains.some(domain => entity.entity_id.startsWith(domain + '.')) && (!pattern || pattern.test(entity.unique_id ?? '')))
+    const matching = (domains: string[], accepts?: (uniqueId: string) => boolean) => instanceEntities(this.instance)
+      .filter(entity => domains.some(domain => entity.entity_id.startsWith(domain + '.')) && (!accepts || accepts(entity.unique_id ?? '')))
       .sort((a, b) => a.entity_id.localeCompare(b.entity_id));
+    const anyOf = (suffixes: readonly string[]) => (uniqueId: string) => suffixes.some(suffix => uniqueIdHasSuffix(uniqueId, suffix));
     switch (kind) {
-      case 'outputs': return matching(['switch'], /(^|_)io_[a-z0-9_]+$/);
-      case 'analog': return matching(['sensor'], /(^|_)io_(?!value_v)[a-z0-9_]+$/);
-      case 'digital': return matching(['binary_sensor', 'sensor'], /(^|_)data_(16\d|17[0-5])$/);
-      case 'alarms': return matching(['binary_sensor'], /(^|_)alm_(?!any_active)[a-z0-9_]+$/);
+      case 'outputs': return matching(['switch'], anyOf(OUTPUT_SUFFIXES));
+      case 'analog': return matching(['sensor'], anyOf(ANALOG_SUFFIXES));
+      case 'digital': return matching(['binary_sensor', 'sensor'], anyOf(DIGITAL_SUFFIXES));
+      case 'alarms': return matching(['binary_sensor'], uniqueId => /(^|_)alm_(?!any_active)[a-z0-9_]+/.test(uniqueId));
       case 'values': return matching(['sensor']);
       case 'selects': return matching(['select']);
       default: return matching(['number']);

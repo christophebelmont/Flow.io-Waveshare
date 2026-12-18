@@ -26,6 +26,7 @@
 - Logo Flow.io : variantes claire et sombre (fond transparent, option « Selon le thème » par défaut) ; la carte Lien n'affiche plus que la vague.
 - Cartes supprimées : Piscine, État du bassin (entête), Modes, Équipements et Sondes ; leurs tests, captures et pages de démonstration sont retirés. README, exemples YAML et guide réécrits pour la carte unique.
 - Éditeur : la liste des entrées numériques ne reprend plus par erreur les métriques de la pompe de filtration (identifiants 176 et suivants) ; elle se limite aux entrées i00 à i15 et indique comment activer leur diffusion.
+- Éditeur : entrées analogiques, numériques et sorties repérées par leurs identifiants firmware exacts (tolère un nom ajouté à l’identifiant unique).
 - Éditeur : les entrées, sorties, valeurs, choix et réglages se choisissent par le nom de leur entité dans le menu « Ajouter », et la liste des sections affiche ce nom.
 - Version alignée sur celle du firmware ; construction et tests via `pio run -e homeassistant`.
 
