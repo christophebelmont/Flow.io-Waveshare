@@ -8,7 +8,7 @@ import { gaugeUnit } from './header-model';
 import { EditorInstances, InstanceController, controllerField } from './instance';
 import { entityFor } from './instance-registry';
 import { available, type Hass } from './model';
-import { ACCESSORIES, fraction, meterDigits, meterLitres, normalizeSynopticConfig, serializeSynopticConfig, showKey, visibleButtons, type SynopticConfig } from './synoptic-model';
+import { ACCESSORIES, fraction, flowLitresPerMinute, meterDigits, meterLitres, normalizeSynopticConfig, serializeSynopticConfig, showKey, visibleButtons, type SynopticConfig } from './synoptic-model';
 import { LOGO_FLOWIO_BANNER_DARK, LOGO_FLOWIO_BANNER_LIGHT } from './logo-art';
 import { webAddress } from './link-model';
 import { deviceMetricId } from './serial-device-model';
@@ -198,7 +198,8 @@ class FlowioSynopticCard extends LitElement {
   /** Machine animée (hélice qui tourne), posée sur la canalisation en pourcentages du dessin ; `power` rend cliquable le bouton dessiné sur la machine. */
   private machine(kind: 'pump' | 'heatpump', x: number, width: number, running: boolean, label: string, power?: string, screen?: string, screenTarget?: string) {
     const on = power ? this.on(power) : undefined;
-    return html`<div class=machine-slot style=${`left:${(x / 800 * 100).toFixed(2)}%;top:${((MACH_Y + GAP) / HEIGHT * 100).toFixed(2)}%;width:${(width / 800 * 100).toFixed(2)}%`}>
+    const height = width * (kind === 'pump' ? 92 : 104) / 146;
+    return html`<div class=machine-slot style=${`left:${((x - width / 2) / 800 * 100).toFixed(3)}%;top:${((MACH_Y + GAP - height / 2) / HEIGHT * 100).toFixed(3)}%;width:${(width / 800 * 100).toFixed(3)}%`}>
       <flowio-machine class=machine kind=${kind} label=${label} .running=${running}></flowio-machine>
       ${screen ? html`<button type=button class=machine-screen aria-label=${`Consigne : ${screen}`} @click=${() => this.more(screenTarget!)}>${screen}</button>` : nothing}
       ${power ? html`<button type=button class=hotspot data-state=${on === undefined ? 'unknown' : on ? 'on' : 'off'} aria-label=${`${label} : ${on === undefined ? 'indisponible' : on ? 'marche, arrêter' : 'arrêt, démarrer'}`} @click=${() => this.toggle(power)}></button>` : nothing}
@@ -217,7 +218,8 @@ class FlowioSynopticCard extends LitElement {
     const mode = modeState && available(modeState) ? modeState.state.toUpperCase() : 'MODE';
     const rpm = this.number(deviceMetricId(instance, 0, 1));
     const flowState = this.state(config.flow_entity || meterEntity(instance, 'flow', config.meter_input));
-    const flowText = flowState && available(flowState) ? `${flowState.state} ${flowState.attributes.unit_of_measurement ?? ''}`.trim() : undefined;
+    const flowValue = flowLitresPerMinute(flowState && available(flowState) ? numericValue(flowState.state) : undefined, String(flowState?.attributes.unit_of_measurement ?? ''));
+    const flowText = flowValue === undefined ? undefined : `${flowValue} l/min`;
     const waterText = water === undefined ? '—' : waterState!.state + gaugeUnit('water_temperature', waterState!.attributes.unit_of_measurement);
     return html`<ha-card class=${designClass(config)}><div class=body>
       <div class=scene>
@@ -327,7 +329,7 @@ class FlowioSynopticCard extends LitElement {
     .meter-digits{font-size:14.5px;font-weight:700;font-family:ui-monospace,monospace;fill:#111827}
     .meter-red{fill:#dc2626}
     .meter-flow{font-size:13px;font-weight:600;fill:rgba(255,255,255,.88)}
-    .machine-slot{position:absolute;transform:translate(-50%,-50%);pointer-events:none}
+    .machine-slot{position:absolute;pointer-events:none}
     .machine{max-width:none}
     .hotspot{position:absolute;left:71.5%;top:55%;width:24%;aspect-ratio:1;padding:0;border:2px solid transparent;border-radius:50%;background:transparent;cursor:pointer;pointer-events:auto}
     .hotspot[data-state=on]{border-color:#34d399;box-shadow:0 0 8px #34d399}

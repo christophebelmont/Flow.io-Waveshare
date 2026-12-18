@@ -3,8 +3,8 @@ import { PUMP_BODY, PUMP_FAN, PAC_BODY, PAC_FAN } from './machine-art';
 
 /** Disposition de la turbine/du ventilateur dans l'image du corps (en pixels de l'image d'origine). */
 const LAYOUT = {
-  pump: { body: PUMP_BODY, fan: PUMP_FAN, left: 51, top: 17 },
-  heatpump: { body: PAC_BODY, fan: PAC_FAN, left: 26, top: 21 }
+  pump: { body: PUMP_BODY, fan: PUMP_FAN, left: 51, top: 18 },
+  heatpump: { body: PAC_BODY, fan: PAC_FAN, left: 29, top: 20.5 }
 } as const;
 
 /**

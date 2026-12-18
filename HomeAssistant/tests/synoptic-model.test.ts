@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACCESSORIES, fraction, meterDigits, meterLitres, normalizeSynopticConfig, serializeSynopticConfig, showKey, visibleButtons } from '../src/synoptic-model';
+import { ACCESSORIES, fraction, meterDigits, meterLitres, flowLitresPerMinute, normalizeSynopticConfig, serializeSynopticConfig, showKey, visibleButtons } from '../src/synoptic-model';
 
 describe('synoptique piscine', () => {
   it('tous les accessoires sont affichés par défaut, sauf le compteur d’eau', () => {
@@ -50,5 +50,15 @@ describe('synoptique piscine', () => {
     expect(flat.show_meter).toBe(true);
     expect(flat.show_orp).toBeUndefined();
     expect(normalizeSynopticConfig(flat).show).toEqual(config.show);
+  });
+
+  it('convertit le débit en l/min comme le Nextion', () => {
+    expect(flowLitresPerMinute(3, 'm³/h')).toBe(50);
+    expect(flowLitresPerMinute(0.18, 'm3/h')).toBe(3);
+    expect(flowLitresPerMinute(0.18)).toBe(3);
+    expect(flowLitresPerMinute(120, 'l/h')).toBe(2);
+    expect(flowLitresPerMinute(42, 'l/min')).toBe(42);
+    expect(flowLitresPerMinute(1, 'gpm')).toBeUndefined();
+    expect(flowLitresPerMinute(undefined, 'l/min')).toBeUndefined();
   });
 });

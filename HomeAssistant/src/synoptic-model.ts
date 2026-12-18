@@ -92,3 +92,15 @@ export function serializeSynopticConfig(config: SynopticConfig): Record<string, 
   for (const accessory of ACCESSORIES) if (show[accessory.key] !== accessory.on) flat[showKey(accessory.key)] = show[accessory.key];
   return flat;
 }
+
+/**
+ * Débit en l/min, comme l'écran Nextion (qui convertit le m³/h du firmware en litres par minute entiers).
+ * Sans unité publiée, la valeur est supposée en m³/h, l'unité du débit converti Flow.io. Unité inconnue : undefined.
+ */
+export function flowLitresPerMinute(value: number | undefined, unit?: string): number | undefined {
+  if (value === undefined || !Number.isFinite(value) || value < 0) return undefined;
+  const normalized = (unit ?? '').trim().toLowerCase().replace('³', '3').replace(/\s+/g, '');
+  const perMinute: Record<string, number> = { '': 1000 / 60, 'm3/h': 1000 / 60, 'l/h': 1 / 60, 'm3/min': 1000, 'l/min': 1 };
+  const factor = perMinute[normalized];
+  return factor === undefined ? undefined : Math.round(value * factor);
+}
