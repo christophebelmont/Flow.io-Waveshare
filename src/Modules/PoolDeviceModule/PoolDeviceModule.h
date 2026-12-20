@@ -154,6 +154,10 @@ private:
         char haModeCommand[1024]{};
         char haModeOptions[512]{};
         char haTelemetrySuffix[32]{};
+        char haPowerSuffix[24]{};
+        char haPowerName[64]{};
+        char haEnergySuffix[24]{};
+        char haEnergyName[64]{};
         bool retryExpiredCommand = false;
         bool driverReady = false;
         PoolDeviceTarget desired{};

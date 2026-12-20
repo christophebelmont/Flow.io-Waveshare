@@ -46,6 +46,11 @@ class PoolActuatorTests(unittest.TestCase):
     def test_pump_reconciliation(self):
         self.compile_and_run("pump_reconciliation.cpp", [DRIVER, CODEC])
 
+    def test_inverpro_pump(self):
+        self.compile_and_run("inverpro_pump.cpp", [
+            "src/Modules/PoolDeviceModule/Drivers/PoolDriverConfig.cpp", DRIVER, CODEC],
+            [ROOT / ".pio/libdeps/Flowio-waveshare-esp32-s3/ArduinoJson/src"])
+
     def test_bus_arbitration_cancellation_and_retries(self):
         self.compile_and_run("rs485_scheduler.cpp", [
             "src/Modules/IOModule/IOScheduler/Rs485TransactionScheduler.cpp", "src/Core/Log.cpp", CODEC])

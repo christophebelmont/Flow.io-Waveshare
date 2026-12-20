@@ -17,7 +17,13 @@ inline const char* poolSetpointUnitSymbol(PoolSetpointUnit unit)
     }
     return "";
 }
-enum class PoolSerialModel : uint8_t { Custom, AquaGem, Polytropic };
+// Persisted as a number in the driver configuration: append only.
+enum class PoolSerialModel : uint8_t { Custom, AquaGem, Polytropic, InverProV1, InverProV15 };
+/** Aquagem InverPro pumps: standard Modbus, capacity in %, same registers in both protocol versions. */
+constexpr bool poolSerialInverPro(PoolSerialModel model)
+{
+    return model == PoolSerialModel::InverProV1 || model == PoolSerialModel::InverProV15;
+}
 enum class PoolSerialControl : uint8_t { SeparateRun, SetpointOrStop };
 enum class PoolRunningSource : uint8_t { StatusMask, FeedbackThreshold, DeviceStatus };
 enum class PoolRegisterValueType : uint8_t { Unsigned16, Signed16 };
@@ -149,3 +155,9 @@ struct PoolDriverConfig {
     PoolFlowPoint flowPoints[POOL_MAX_SPEED_STEPS]{};
     PoolSerialConfig serial{};
 };
+/** Variable-speed pumps whose requested speed is owned by the persistent `requested_rpm` setting. */
+inline bool poolPersistsRequestedSpeed(const PoolDriverConfig& c)
+{
+    return c.capabilities.unit == PoolSetpointUnit::Rpm ||
+        (c.capabilities.kind == PoolControlKind::Rs485 && poolSerialInverPro(c.serial.model));
+}

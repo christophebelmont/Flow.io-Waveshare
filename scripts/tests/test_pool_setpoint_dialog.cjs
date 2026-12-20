@@ -82,17 +82,19 @@ const server = http.createServer((req,res)=>{
         return JSON.parse(view.input.value);
       };
       const pump=selectModel('1');
+      const inverPro=['3','4'].map(selectModel);
       const pac=selectModel('2');
       const restored=buildPoolDriverEditor(JSON.stringify(pac));document.body.appendChild(restored.element);
       const legacy=buildPoolDriverEditor('{"kind":3,"serial":{"address":170,"protocol":1}}');
       document.body.appendChild(legacy.element);
-      return {pending,missingModel,pump,pac,labels:Array.from(view.element.querySelectorAll('label')).map(x=>x.firstChild.textContent),
+      return {pending,missingModel,pump,pac,inverPro,labels:Array.from(view.element.querySelectorAll('label')).map(x=>x.firstChild.textContent),
         restored:restored.element.querySelector('select[required]').value,
         legacyRequiresSelection:!!legacy.input.dataset.validationError};
     },editor);
     assert.equal(result.pending.kind,3);assert.equal(result.pending.serial.model,0);
     assert.equal(result.missingModel,true);
     assert.deepEqual(result.pump,{kind:3,mirror:true,serial:{model:1}});
+    assert.deepEqual(result.inverPro,[3,4].map(model=>({kind:3,mirror:true,serial:{model}})));
     assert.deepEqual(result.pac,{kind:3,mirror:true,serial:{model:2}});
     assert.equal(result.restored,'2');assert.equal(result.legacyRequiresSelection,false);
     assert.equal(result.labels.length,4); // ON/OFF, command, grace period, model; no protocol/register controls

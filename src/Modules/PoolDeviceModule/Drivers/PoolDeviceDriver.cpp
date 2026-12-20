@@ -95,10 +95,11 @@ bool validatePoolDriverConfig(const PoolDriverConfig& c)
             std::isfinite(p.maximum * c.analogGain + c.analogOffset);
     if (p.kind != PoolControlKind::Rs485) return true;
     const auto& s = c.serial;
-    if (uint8_t(s.model) > uint8_t(PoolSerialModel::Polytropic)) return false;
-    if (s.runningSource == PoolRunningSource::DeviceStatus && s.protocol != RegisterWireProtocol::AquaGem) return false;
+    if (uint8_t(s.model) > uint8_t(PoolSerialModel::InverProV15)) return false;
+    if (s.runningSource == PoolRunningSource::DeviceStatus && s.protocol != RegisterWireProtocol::AquaGem &&
+        !poolSerialInverPro(s.model)) return false;
     const bool telemetry = s.telemetryProfile != PoolTelemetryProfile::None;
-    if (uint8_t(s.telemetryProfile) > uint8_t(PoolTelemetryProfile::HeatPumpPoly) ||
+    if (uint8_t(s.telemetryProfile) > uint8_t(PoolTelemetryProfile::InverProV15) ||
         (telemetry && (s.protocol != RegisterWireProtocol::ModbusRtu ||
                       s.telemetryStaleMs > 600000 ||
                       uint64_t(s.telemetryStaleMs) < uint64_t(2 * POOL_TELEMETRY_BLOCKS) * s.pollMs + s.timeoutMs))) return false;
@@ -185,6 +186,8 @@ bool SerialDeviceDriver::begin(const PoolDriverConfig& config, const IOServiceV2
     aquaGemFirstRead_ = false;
     aquaGemWriteReadyAtMs_ = 0;
     commandConfirmed_ = false;
+    telemetryMap_ = poolTelemetryMap(config_.serial.telemetryProfile);
+    telemetryBlock_ = telemetryMap_.firstPolledBlock;
     return true;
 }
 
@@ -376,8 +379,11 @@ bool SerialDeviceDriver::submit_(Operation op, uint32_t now)
 {
     const auto& c = config_.serial;
     const PoolRegisterOperation* wire = nullptr;
+    if (op == Operation::Telemetry && !telemetryMap_.polled()) return false;
+    const PoolTelemetryBlock telemetryBlock = op == Operation::Telemetry ?
+        telemetryMap_.blocks[telemetryBlock_] : PoolTelemetryBlock{};
     const PoolRegisterOperation telemetryRead{
-        kHeatPumpPolyBlocks[telemetryBlock_].address, MODBUS_FC_READ_HOLDING_REGISTERS, RegisterOperation::Read};
+        telemetryBlock.address, MODBUS_FC_READ_HOLDING_REGISTERS, RegisterOperation::Read};
     const PoolRegisterOperation limitRead{58, MODBUS_FC_READ_HOLDING_REGISTERS, RegisterOperation::Read};
     switch (op) {
         case Operation::Setpoint: wire = &c.setpoint; break;
@@ -392,7 +398,8 @@ bool SerialDeviceDriver::submit_(Operation op, uint32_t now)
     r.ownerId = owner_; r.slaveAddress = c.address; r.line = c.line; r.protocol = c.protocol;
     r.function = wire->function; r.operation = wire->operation; r.registerAddress = wire->address;
     r.responseLayout = wire->responseLayout;
-    if (op == Operation::Telemetry) r.registerCount = kHeatPumpPolyBlocks[telemetryBlock_].count;
+    if (op == Operation::Telemetry) r.registerCount = telemetryBlock.count;
+    else if (op == Operation::Feedback && poolSerialInverPro(c.model)) r.registerCount = kInverProBlocks[0].count;
     r.responseTimeoutMs = c.timeoutMs;
     r.retries = wire->operation == RegisterOperation::Read || !c.hasFeedback ? c.retries : 0;
     r.transactionBudgetMs = 3000U + c.timeoutMs * (1U + r.retries) + c.line.lateResponseGuardMs * r.retries;
@@ -477,6 +484,10 @@ bool SerialDeviceDriver::observedTargetReached_() const
     const auto& serial = config_.serial;
     // A combined stop register reports a stopped speed, not the prepared target.
     if (!state_.applied.running && serial.control == PoolSerialControl::SetpointOrStop) return true;
+    // InverPro: the write is acknowledged and the status bit confirms rotation.
+    // The measured capacity legitimately differs for up to 25 minutes while the
+    // pump primes itself (up to 120 %), or when it limits its own speed.
+    if (poolSerialInverPro(serial.model)) return true;
     // Compare with the normalized wire target, within the feedback register's
     // resolution. An acknowledgement or an old startup RPM is not convergence.
     // AquaGem reports the physical RPM, not a separate register containing
@@ -551,7 +562,7 @@ void SerialDeviceDriver::consume_(const ModbusResponse& r, uint32_t now)
          (unsigned)r.aquaGem.rpm, (unsigned)r.aquaGem.status);
     if (operation_ == Operation::Telemetry) {
         auto& t = state_.telemetry;
-        const auto& block = kHeatPumpPolyBlocks[telemetryBlock_];
+        const auto& block = telemetryMap_.blocks[telemetryBlock_];
         t.error = r.result;
         if (r.result == MODBUS_RESULT_OK && r.registerCount == block.count) {
             for (uint8_t i = 0; i < block.count; ++i) t.raw[block.offset + i] = r.values[i];
@@ -561,7 +572,7 @@ void SerialDeviceDriver::consume_(const ModbusResponse& r, uint32_t now)
             t.validBlocks &= uint8_t(~(1U << telemetryBlock_));
             if (r.result == MODBUS_RESULT_OK) t.error = MODBUS_RESULT_PROTOCOL_ERROR;
         }
-        telemetryBlock_ = uint8_t((telemetryBlock_ + 1) % POOL_TELEMETRY_BLOCKS);
+        if (++telemetryBlock_ >= telemetryMap_.blockCount) telemetryBlock_ = telemetryMap_.firstPolledBlock;
         state_.changedAtMs = now;
         return;
     }
@@ -636,10 +647,24 @@ void SerialDeviceDriver::consume_(const ModbusResponse& r, uint32_t now)
             statusAt_ = now; statusValid_ = true; break;
         case Operation::Feedback: {
             const auto& c = config_.serial;
-            const int32_t raw = poolRegisterNumber(r.values[0], c.feedbackType == PoolRegisterValueType::Signed16);
+            const bool inverPro = poolSerialInverPro(c.model);
+            if (inverPro && r.registerCount != kInverProBlocks[0].count) {
+                statusValid_ = levelValid_ = false;
+                failed_(MODBUS_RESULT_PROTOCOL_ERROR, now);
+                return;
+            }
+            const int32_t raw = poolRegisterNumber(r.values[inverPro ? POOL_INVERPRO_CAPACITY : 0],
+                                                   c.feedbackType == PoolRegisterValueType::Signed16);
             state_.observed.setpoint = raw * c.feedbackUnitsPerRaw + c.feedbackOffset;
             levelAt_ = now; levelValid_ = true;
-            if (c.runningSource == PoolRunningSource::DeviceStatus) {
+            if (inverPro) {
+                state_.observed.running = (r.values[POOL_INVERPRO_STATUS] & 1U) != 0;
+                state_.deviceFaults = r.values[POOL_INVERPRO_FAULTS];
+                auto& t = state_.telemetry;
+                for (uint8_t i = 0; i < kInverProBlocks[0].count; ++i) t.raw[kInverProBlocks[0].offset + i] = r.values[i];
+                t.readAtMs[0] = now; t.validBlocks |= 1U;
+                statusAt_ = now; statusValid_ = true;
+            } else if (c.runningSource == PoolRunningSource::DeviceStatus) {
                 if (!r.aquaGem.valid) { statusValid_ = levelValid_ = false; failed_(MODBUS_RESULT_PROTOCOL_ERROR, now); return; }
                 state_.observed.running = (r.aquaGem.status & 1) != 0;
                 state_.deviceFaults = r.aquaGem.faults;
@@ -840,10 +865,10 @@ void SerialDeviceDriver::tick(uint32_t now, bool enabled)
     if (!config_.serial.hasFeedback && !deliveryExpired_ && uint32_t(now - state_.observedAtMs) >= config_.serial.pollMs) {
         // Explicit idempotent register writes refresh devices without readback.
         submit_(Operation::Run, now);
-    } else if ((config_.serial.hasFeedback || config_.serial.telemetryProfile != PoolTelemetryProfile::None) &&
+    } else if ((config_.serial.hasFeedback || telemetryMap_.polled()) &&
                due(now, nextPollAt_)) {
         const bool feedbackOnly = config_.serial.runningSource != PoolRunningSource::StatusMask;
-        const bool telemetry = config_.serial.telemetryProfile != PoolTelemetryProfile::None &&
+        const bool telemetry = telemetryMap_.polled() &&
             (!config_.serial.hasFeedback || pollTelemetry_);
         const Operation next = telemetry ? Operation::Telemetry :
             (feedbackOnly || pollLevel_ ? Operation::Feedback : Operation::Status);

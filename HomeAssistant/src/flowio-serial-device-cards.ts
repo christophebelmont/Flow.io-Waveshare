@@ -8,7 +8,7 @@ import type { Hass } from './model';
 import {
   compressorFrequencyId, deviceMetricId, faultStatus,
   heaterStatus, nextTarget, operationMode, operationModeIndex, operationModeIcon, dialFraction, waterFlowId, defrostId, normalizeSerialDeviceConfig, numericMetric,
-  numericValue, powerEntity, powerState, reading, setpointEntity, targetAllowed, targetRange, withStep, modeEntity, modeOptions,
+  numericValue, powerEntity, powerState, reading, setpointEntity, targetAllowed, targetRange, withStep, speedUnit, pumpPowerId, modeEntity, modeOptions,
   type EntityStates, type SerialCardKind, type SerialDeviceCardConfig,
   type TargetRange
 } from './serial-device-model';
@@ -232,26 +232,30 @@ abstract class FlowioSerialDeviceCard extends LitElement {
   private pump(config: SerialDeviceCardConfig, hass: Hass) {
     const prefix = config.instance, slot = config.device_slot;
     const observed = deviceMetricId(prefix, slot, 1);
-    const target = numericValue(hass.states[setpointEntity(config)]);
-    const bounds = withStep(targetRange(hass.states[setpointEntity(config)]), config.speed_step);
+    const setpoint = hass.states[setpointEntity(config)];
+    const target = numericValue(setpoint), unit = speedUnit(setpoint), percent = unit === '%';
+    const range = targetRange(setpoint);
+    const bounds = percent ? range : withStep(range, config.speed_step);
+    const power = pumpPowerId(config);
     const slider = this.sliderDraft ?? target;
     const canChange = !!bounds && target !== undefined && !this.busy;
     const presets = [
-      { label: 'Éco', speed: config.eco_rpm, icon: 'mdi:leaf' },
-      { label: 'Normal', speed: config.normal_rpm, icon: 'mdi:waves' },
-      { label: 'Boost', speed: config.boost_rpm, icon: 'mdi:rocket-launch-outline' }
+      { label: 'Éco', speed: percent ? config.eco_percent : config.eco_rpm, icon: 'mdi:leaf' },
+      { label: 'Normal', speed: percent ? config.normal_percent : config.normal_rpm, icon: 'mdi:waves' },
+      { label: 'Boost', speed: percent ? config.boost_percent : config.boost_rpm, icon: 'mdi:rocket-launch-outline' }
     ];
     return html`
       <div class="readings">
-        ${this.readingTile('Vitesse réelle', reading(numericMetric(hass.states, prefix, slot, 1), 'tr/min', 0), 'mdi:speedometer', observed)}
-        ${this.readingTile('Vitesse demandée', reading(target, 'tr/min', 0), 'mdi:target', setpointEntity(config))}
+        ${this.readingTile('Vitesse réelle', reading(numericMetric(hass.states, prefix, slot, 1), unit, 0), 'mdi:speedometer', observed)}
+        ${this.readingTile('Vitesse demandée', reading(target, unit, 0), 'mdi:target', setpointEntity(config))}
+        ${hass.states[power] ? this.readingTile('Puissance', reading(numericValue(hass.states[power]), 'W', 0), 'mdi:flash', power) : nothing}
       </div>
       <div class="speed-panel">
-        <div class="speed-heading"><span>Vitesse</span><strong>${reading(slider, 'tr/min', 0)}</strong></div>
+        <div class="speed-heading"><span>Vitesse</span><strong>${reading(slider, unit, 0)}</strong></div>
         <div class="speed-input">
           <ha-button appearance="outlined" .disabled=${!canChange || target! <= bounds!.min}
             .accessibleLabel=${'Diminuer la vitesse'} @click=${() => this.adjust(-1, bounds, target)}>−</ha-button>
-          <input type="range" aria-label="Vitesse AquaGem (consigne)"
+          <input type="range" aria-label="Vitesse de la pompe (consigne)"
             min=${bounds?.min ?? 0} max=${bounds?.max ?? 1} step=${bounds?.step ?? 1}
             .value=${String(slider ?? bounds?.min ?? 0)} ?disabled=${!canChange}
             @input=${(event: Event) => { this.sliderDraft = Number((event.target as HTMLInputElement).value); }}
@@ -260,8 +264,8 @@ abstract class FlowioSerialDeviceCard extends LitElement {
             .accessibleLabel=${'Augmenter la vitesse'} @click=${() => this.adjust(1, bounds, target)}>+</ha-button>
         </div>
         <div class="speed-limits">
-          <span>${bounds ? reading(bounds.min, 'tr/min', 0) : '—'}</span>
-          <span>${bounds ? reading(bounds.max, 'tr/min', 0) : '—'}</span>
+          <span>${bounds ? reading(bounds.min, unit, 0) : '—'}</span>
+          <span>${bounds ? reading(bounds.max, unit, 0) : '—'}</span>
         </div>
       </div>
       <div class="presets" aria-label="Vitesses prédéfinies">
@@ -270,7 +274,7 @@ abstract class FlowioSerialDeviceCard extends LitElement {
           ?disabled=${this.busy || !targetAllowed(bounds, preset.speed)}
           @click=${() => { void this.changeTarget(preset.speed); }}>
           <ha-icon .icon=${preset.icon} aria-hidden="true"></ha-icon>
-          <strong>${preset.label}</strong><span>${reading(preset.speed, 'tr/min', 0)}</span>
+          <strong>${preset.label}</strong><span>${reading(preset.speed, unit, 0)}</span>
         </button>`)}
       </div>
     `;
@@ -313,6 +317,7 @@ abstract class FlowioSerialDeviceCard extends LitElement {
     .status{border-radius:999px;padding:5px 12px;background:var(--secondary-background-color);color:var(--secondary-text-color);font-weight:650;font-size:calc(.72rem * var(--flowio-font-scale,1.32))}
     .status[data-active=true]{color:var(--success-color,#2e7d32);background:color-mix(in srgb,var(--success-color,#2e7d32) 13%,transparent)}
     .readings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--divider-color);border-radius:10px;overflow:hidden}
+    .readings > .reading-tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
     .reading-tile,.target-box{min-width:0;display:flex;align-items:center;gap:11px;padding:12px;background:var(--ha-card-background,var(--card-background-color));font:inherit;color:inherit;text-align:left;border:0}
     .reading-tile:not(:disabled){cursor:pointer}
     .reading-tile:not(:disabled):hover{color:var(--primary-color)}
@@ -415,7 +420,10 @@ abstract class FlowioSerialCardEditor extends LitElement {
         { name: 'eco_rpm', selector: numberSelector(1, 65535) },
         { name: 'normal_rpm', selector: numberSelector(1, 65535) },
         { name: 'boost_rpm', selector: numberSelector(1, 65535) },
-        { name: 'speed_step', selector: numberSelector(1, 1000) }
+        { name: 'speed_step', selector: numberSelector(1, 1000) },
+        { name: 'eco_percent', selector: numberSelector(1, 100) },
+        { name: 'normal_percent', selector: numberSelector(1, 100) },
+        { name: 'boost_percent', selector: numberSelector(1, 100) }
       ] : [])
     ];
     const labels: Record<string, string> = {
@@ -427,7 +435,10 @@ abstract class FlowioSerialCardEditor extends LitElement {
       eco_rpm: 'Vitesse Éco (tr/min)',
       normal_rpm: 'Vitesse Normal (tr/min)',
       boost_rpm: 'Vitesse Boost (tr/min)',
-      speed_step: 'Pas de réglage de la vitesse (tr/min)'
+      speed_step: 'Pas de réglage de la vitesse (tr/min)',
+      eco_percent: 'Vitesse Éco (pompe en %)',
+      normal_percent: 'Vitesse Normal (pompe en %)',
+      boost_percent: 'Vitesse Boost (pompe en %)'
     };
     return html`<p>Les commandes passent par Home Assistant. Les sécurités et les limites restent dans Flow.io.</p>
       ${this.error ? html`<p role="alert">${this.error}</p>` : nothing}

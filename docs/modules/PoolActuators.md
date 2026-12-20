@@ -125,9 +125,11 @@ Les vitesses sont strictement croissantes. Une consigne doit correspondre exacte
 ### Modèles RS485 intégrés
 
 Le formulaire expose uniquement **Modèle d’équipement** pour le protocole :
-**AquaGem** ou **Polytropic IVS/IVN/IVP/IVR (>2018)**. Les dépendances métier restent indépendantes.
+**AquaGem**, **Polytropic IVS/IVN/IVP/IVR (>2018)**, **Aquagem InverPro IP30S (V1)** ou
+**Aquagem InverPro IP30S (V1.5)**. Les dépendances métier restent indépendantes.
 La configuration persistée est `{"kind":3,"serial":{"model":1}}` pour AquaGem,
-`{"kind":3,"serial":{"model":2}}` pour Polytropic. Le firmware résout les paramètres
+`{"kind":3,"serial":{"model":2}}` pour Polytropic, `"model":3` pour InverPro V1 et
+`"model":4` pour InverPro V1.5. Le firmware résout les paramètres
 avec `PoolSerialProfiles.h`. Les surcharges de paramètres série d'un modèle sont refusées.
 Un modèle absent de l'ancien format n'est jamais déduit de l'adresse ou d'un libellé :
 les anciennes configurations restent lisibles au démarrage, mais leur édition Web exige
@@ -149,13 +151,58 @@ ont été remplacés par ces configurations compactes.
 - Deux requêtes du pilote sont espacées d'au moins 500 ms ; silence de 50 ms après réponse.
   Les réessais du transport respectent une garde de 500 ms après échec.
 
+**Aquagem InverPro IP30S** (modèles 3 et 4), Modbus RTU standard, d'après le
+[protocole du fabricant](https://www.welldana.dk/media/wysiwyg/attachments/Manualer/RS485_Modbus_protocol_Aquagreen_ENG_2023_.pdf),
+les trames relevées sur une IP30S et, pour la V1.5, le projet
+[ha-aquagem-isaver](https://github.com/jptstar/ha-aquagem-isaver) validé sur une DM15 :
+
+- Adresse `0xAA`, 9600 bauds, 8N1, silence de 50 ms, délai de réponse de 1000 ms, interrogation chaque seconde.
+- Écriture `10`, registre 3001 : **0** = arrêt, 30 à 100 = vitesse en %, par pas de 5 (une valeur
+  intermédiaire est arrondie au pas le plus proche). Consigne initiale : 100 %.
+- Lecture `03`, registres 2001 à 2004 : défauts (16 bits), état (bit 0 = marche), vitesse réelle en %, puissance en W.
+- V1.5 seulement : registres 2007 à 2009, énergie (kWh × 1000), code de mode, version du logiciel.
+  L'énergie tient sur 16 bits : elle ne peut pas dépasser 65,535 kWh avant de repartir.
+
+| Bit de 2001 | V1 | V1.5 |
+|---|---|---|
+| 0 | tension continue | non documenté |
+| 1 | mesure du courant secteur | communication |
+| 2 | perte de phase | **manque d'eau** |
+| 3 | variateur | horloge |
+| 4 | sonde du radiateur | mémoire de l'afficheur |
+| 5 | surchauffe du radiateur | carte électronique |
+| 6 | surintensité en sortie | surcharge du moteur |
+| 7 | tension d'entrée | protection PFC |
+| 8 | **manque d'eau** | tension continue |
+| 9 | communication avec l'afficheur | mesure du courant secteur |
+| 10 | mémoire de l'afficheur | perte de phase |
+| 11 | horloge | variateur |
+| 12 | mémoire de la carte principale | sonde du radiateur |
+| 13 | mesure du courant moteur | surchauffe du radiateur |
+| 14 | surcharge du moteur | surintensité en sortie |
+| 15 | protection PFC | tension d'entrée |
+
+Choisir la version : lire 2007 à 2009 (`AA 03 07 D7 00 03 AD 5C`). Une réponse `AA 03 06 …` avec un code de
+mode 10, 15, 19, 23 ou 28 désigne la V1.5 ; une exception `AA 83 …` désigne la V1. Le pilotage est identique :
+un mauvais choix ne fausse que le libellé des défauts et laisse l'énergie vide.
+
+La commande est confirmée par l'acquittement **et** l'état de marche, pas par la vitesse : pendant
+l'amorçage, la pompe tourne à sa propre vitesse, jusqu'à 120 % et 25 minutes. Pour la même raison, la vitesse
+mesurée n'est jamais adoptée comme consigne. Après une coupure RS485 d'environ une minute, la pompe
+reprend sa vitesse locale ; Flow.io affiche alors la vitesse réelle et n'impose pas à nouveau l'ancienne
+consigne de lui-même.
+
+Les défauts, la puissance et l'énergie figurent dans `telemetry` (MQTT et page web). Home Assistant reçoit
+aussi la puissance et, en V1.5, l'énergie. Ces mesures n'ont pas d'identité dans le catalogue de données,
+dont la banque d'équipement est pleine : elles ne sont donc pas disponibles dans l'historique Flow.io.
+
 La vitesse demandée est persistée dans le ConfigStore, par équipement :
 `pdm/pdN.requested_rpm` (clé NVS `actN_rpm`). Les commandes de vitesse passent
 par cette configuration avant de modifier la cible du pilote ; un échec
 d'enregistrement rejette la nouvelle consigne. Un arrêt conserve cette vitesse,
 et les lectures de RPM ne la remplacent jamais. Au premier démarrage après mise
 à jour, sans consigne enregistrée, la valeur du profil est utilisée (2900 RPM
-pour AquaGem). Une valeur enregistrée incompatible avec le nouveau pilote est
+pour AquaGem, 100 % pour InverPro). Une valeur enregistrée incompatible avec le nouveau pilote est
 signalée dans le journal et remplacée par la valeur initiale de ce pilote.
 
 Au reboot, la vitesse est restaurée avant l'envoi de la cible ; la décision de

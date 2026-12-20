@@ -133,3 +133,17 @@ describe('mode de fonctionnement PAC', () => {
     expect(modeOptions(undefined)).toEqual([]);
   });
 });
+
+describe('pompe en % (InverPro IP30S)', () => {
+  it('suit l\'unité de l\'entité et garde tr/min pour AquaGem', async () => {
+    const { speedUnit, pumpPowerId } = await import('../src/serial-device-model');
+    expect(speedUnit({ state: '60', attributes: { unit_of_measurement: '%' } })).toBe('%');
+    expect(speedUnit({ state: '1800', attributes: { unit_of_measurement: 'rpm' } })).toBe('tr/min');
+    expect(speedUnit(undefined)).toBe('tr/min');
+    const c = { ...normalizeSerialDeviceConfig({}, 'aquagem'), instance: 'unit_a' };
+    expect(pumpPowerId(c)).toBe('sensor.unit_a_pd0_power');
+    expect([c.eco_percent, c.normal_percent, c.boost_percent]).toEqual([40, 60, 100]);
+    expect([c.eco_rpm, c.normal_rpm, c.boost_rpm, c.speed_step]).toEqual([1200, 1800, 2700, 50]);
+    expect(() => normalizeSerialDeviceConfig({ eco_percent: 101 }, 'aquagem')).toThrow();
+  });
+});

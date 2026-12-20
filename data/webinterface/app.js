@@ -10297,7 +10297,7 @@
         const telemetryRows = [];
         if (target.telemetry) {
           const details = document.createElement('details');
-          const summary = document.createElement('summary'); summary.textContent = tr('pool.telemetry.title', 'Mesures PAC');
+          const summary = document.createElement('summary'); summary.textContent = tr('pool.telemetry.title', 'Mesures détaillées');
           details.appendChild(summary);
           Object.keys(target.telemetry).forEach(key => {
             const row = document.createElement('div');
@@ -17167,7 +17167,8 @@
           model.className = 'control-input';
           model.required = true;
           const options = [['', tr('pool.driver.chooseModel', 'Choisir un modèle')],
-            [1, 'AquaGem'], [2, 'Polytropic IVS/IVN/IVP/IVR (>2018)']];
+            [1, 'AquaGem'], [2, 'Polytropic IVS/IVN/IVP/IVR (>2018)'],
+            [3, 'Aquagem InverPro IP30S (V1)'], [4, 'Aquagem InverPro IP30S (V1.5)']];
           options.forEach(([value, label]) => {
             const option = document.createElement('option');
             option.value = String(value); option.textContent = label; model.appendChild(option);

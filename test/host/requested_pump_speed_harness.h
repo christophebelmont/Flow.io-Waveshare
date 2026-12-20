@@ -69,6 +69,7 @@ public:
         uint32_t revision=0;
         PoolInterlockState interlockState=PoolInterlockState::Ready;
         struct { bool cancel(ActuatorOverrideReason) { return true; } } overrideTimer;
+        struct { struct Mqtt { void requestStop() {} }; Mqtt* mqtt() { return nullptr; } } driver;
     } slots_[POOL_DEVICE_MAX];
     ConfigVariable<float,0> cfgRequestedRpmVar_[POOL_DEVICE_MAX]{};
     ConfigVariable<char,0> cfgDriverVar_[POOL_DEVICE_MAX]{};

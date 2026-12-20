@@ -393,10 +393,13 @@ bool PoolDeviceModule::validateSpeedConfiguration_(const ConfigCandidate& candid
         float rpm;
         if (!candidate.read(cfgRequestedRpmVar_[i], s.requestedRpm, rpm) || rpm < 0 || rpm > 65535)
             return false;
+        // The output form sends every field. A stored speed left untouched is not a
+        // new request: after a model change, the next boot replaces it if needed.
+        if (rpm == s.requestedRpm) continue;
         if (!driver) driver = makeSpiRamObject<CandidateDriver>();
         if (!driver || !candidate.read(cfgDriverVar_[i], s.driverJson, driver->json) ||
             !parsePoolDriverConfig(driver->json, driver->config, nullptr, 0)) return false;
-        if (driver->config.capabilities.unit == PoolSetpointUnit::Rpm &&
+        if (poolPersistsRequestedSpeed(driver->config) &&
             !validatePoolTarget(driver->config, {false, rpm}))
             return false;
     }
@@ -406,13 +409,13 @@ bool PoolDeviceModule::validateSpeedConfiguration_(const ConfigCandidate& candid
 bool PoolDeviceModule::restoreRequestedSpeed_(uint8_t slot)
 {
     auto& s = slots_[slot];
-    if (s.driverConfig.capabilities.unit != PoolSetpointUnit::Rpm) return true;
+    if (!poolPersistsRequestedSpeed(s.driverConfig)) return true;
     bool stored = false;
     if (!cfgStore_ || !cfgStore_->persistentKeyExists(s.requestedRpmKey, stored)) return false;
     if (stored && validatePoolTarget(s.driverConfig, {false, s.requestedRpm})) return true;
     // First upgrade, or a changed driver range: use the profile's valid default.
     // The observed RPM (including the startup speed) must never become the target.
-    if (stored) LOGW("PoolDevice slot=%u stored RPM incompatible with driver; restoring profile default", slot);
+    if (stored) LOGW("PoolDevice slot=%u stored speed incompatible with driver; restoring profile default", slot);
     const float initial = s.driverConfig.capabilities.startup;
     return s.requestedRpm == initial ? cfgStore_->persistRegisteredValue(&s.requestedRpm)
         : cfgStore_->set(cfgRequestedRpmVar_[slot], initial);

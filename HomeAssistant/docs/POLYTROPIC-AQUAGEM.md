@@ -66,3 +66,7 @@ Les deux cartes sont enregistrées par `src/index.ts`. Le bundle HACS est constr
 ## Pas de la vitesse AquaGem
 
 Les boutons − / + et le curseur règlent la vitesse par pas de **50 tr/min** par défaut ; l'option `speed_step` (1 à 1000) modifie ce pas.
+
+## Pompe Aquagem InverPro IP30S
+
+La même carte `flowio-aquagem-card` convient : elle passe en **%** dès que l'entité consigne est en %. Le pas (5 %) vient alors de l'entité, et les préréglages sont `eco_percent` (40), `normal_percent` (60) et `boost_percent` (100). La puissance s'affiche si `sensor.<instance>_pd<slot>_power` existe. Pendant l'amorçage, la vitesse réelle peut dépasser 100 %.

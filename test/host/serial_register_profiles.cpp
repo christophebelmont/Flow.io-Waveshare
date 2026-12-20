@@ -98,7 +98,7 @@ void signedFeedbackAndLimits() {
     c = pump(); c.capabilities.minimum = 1201; c.capabilities.maximum = 1249;
     c.capabilities.startup = 1220; assert(!validatePoolDriverConfig(c));
 
-    c = {}; c.capabilities.kind = PoolControlKind::Rs485; c.capabilities.unit = PoolSetpointUnit::Celsius;
+    c = PoolDriverConfig{}; c.capabilities.kind = PoolControlKind::Rs485; c.capabilities.unit = PoolSetpointUnit::Celsius;
     c.capabilities.minimum = 5; c.capabilities.maximum = 40; c.capabilities.startup = 25;
     c.serial.hasFeedback = true; c.serial.rawPerUnit = 10;
     c.serial.feedbackType = PoolRegisterValueType::Signed16; c.serial.feedbackUnitsPerRaw = .1f;

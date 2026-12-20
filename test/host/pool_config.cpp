@@ -175,7 +175,7 @@ int main() {
         R"({"kind":3,"serial":{"run_modes":[{"label":"Eco","value":1},{"label":"Eco","value":2}]}})"
     };
     for (auto json : invalid) assert(!parsePoolDriverConfig(json,c,error,sizeof(error)));
-    c = {}; c.capabilities.kind = PoolControlKind::Rs485;
+    c = PoolDriverConfig{}; c.capabilities.kind = PoolControlKind::Rs485;
     c.serial.telemetryProfile = PoolTelemetryProfile::HeatPumpPoly;
     c.serial.feedbackType = PoolRegisterValueType::Signed16;
     c.serial.modes.count = POOL_MAX_RUN_MODES;
@@ -221,7 +221,7 @@ int main() {
     assert(decoded.dependencyOverrides == 0x8004 && decoded.dependencyConfirmed == 4 && decoded.dependencyLevels[15] == 1500);
     assert(!parsePoolDriverConfig(R"({"kind":0,"outputs":[0],"dependencies":[[24,0,true]]})", c, error, sizeof(error)));
     assert(!parsePoolDriverConfig(R"({"kind":0,"outputs":[0],"dependencies":[[0,0,true],[0,2,false]]})", c, error, sizeof(error)));
-    for (uint8_t model : {1,2}) {
+    for (uint8_t model : {1,2,3,4}) {
         const std::string json = "{\"kind\":3,\"serial\":{\"model\":" + std::to_string(model) + "}}";
         assert(parsePoolDriverConfig(json.c_str(),c,error,sizeof(error)));
         assert(uint8_t(c.serial.model) == model);
@@ -230,7 +230,7 @@ int main() {
         assert(parsePoolDriverConfig(encoded,decoded,error,sizeof(error)));
         assert(decoded.serial.model == c.serial.model && decoded.serial.setpoint.function == c.serial.setpoint.function);
     }
-    for (auto json : {R"({"kind":3,"serial":{"model":0}})", R"({"kind":3,"serial":{"model":3}})",
+    for (auto json : {R"({"kind":3,"serial":{"model":0}})", R"({"kind":3,"serial":{"model":5}})",
                      R"({"kind":3,"serial":{"model":1,"baud":9600}})"})
         assert(!parsePoolDriverConfig(json,c,error,sizeof(error)));
     assert(parsePoolDriverConfig(R"({"kind":3,"verified_flow_grace_ms":5000,"serial":{"model":2}})",c,error,sizeof(error)));

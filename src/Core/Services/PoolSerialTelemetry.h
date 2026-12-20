@@ -3,7 +3,7 @@
 #include <stddef.h>
 #include "Core/Generated/EquipmentMetric_Generated.h"
 
-enum class PoolTelemetryProfile : uint8_t { None, HeatPumpPoly };
+enum class PoolTelemetryProfile : uint8_t { None, HeatPumpPoly, InverProV1, InverProV15 };
 constexpr uint8_t POOL_TELEMETRY_BLOCKS = 2;
 constexpr uint8_t POOL_TELEMETRY_REGISTERS = 26;
 
@@ -100,6 +100,75 @@ inline constexpr PoolTelemetryAlarmField kHeatPumpPolyAlarmFields[] = {
     {"fault_main_pcb_communication", 3, 0x0001}, {"fault_eeprom", 3, 0x0002}
 };
 inline constexpr size_t POOL_TELEMETRY_ALARMS = sizeof(kHeatPumpPolyAlarmFields) / sizeof(kHeatPumpPolyAlarmFields[0]);
+
+/** Aquagem RS485 Modbus protocol. Registers 2001-2004 are the pump's feedback read;
+ *  registers 2007-2009 only exist in protocol V1.5 and are polled separately. */
+constexpr uint8_t POOL_INVERPRO_FAULTS = 0;
+constexpr uint8_t POOL_INVERPRO_STATUS = 1;
+constexpr uint8_t POOL_INVERPRO_CAPACITY = 2;
+inline constexpr PoolTelemetryBlock kInverProBlocks[] = {
+    {2001, 4, 0}, {2007, 3, 4}
+};
+static_assert(sizeof(kInverProBlocks) / sizeof(kInverProBlocks[0]) <= POOL_TELEMETRY_BLOCKS);
+// These readings have no catalogue identity: every metric of the equipment bank is allocated.
+constexpr EquipmentMetric POOL_TELEMETRY_NO_METRIC = EquipmentMetric(0xFF);
+// The V1 pump exposes the first field only.
+inline constexpr PoolTelemetryField kInverProFields[] = {
+    {"power", "Power", "W", 0, 3, 0, false, 1, POOL_TELEMETRY_NO_METRIC},
+    {"energy", "Energy", "kWh", 1, 4, 0, false, .001f, POOL_TELEMETRY_NO_METRIC},
+    {"mode_code", "Mode code", "", 1, 5, 0, false, 1, POOL_TELEMETRY_NO_METRIC},
+    {"software_version", "Software version", "", 1, 6, 0, false, 1, POOL_TELEMETRY_NO_METRIC}
+};
+// Manufacturer fault word, protocol V1 (RS485 Modbus protocol, 2023).
+inline constexpr PoolTelemetryAlarmField kInverProV1AlarmFields[] = {
+    {"pump_fault_dc_voltage", POOL_INVERPRO_FAULTS, 0x0001}, {"pump_fault_ac_current_sampling", POOL_INVERPRO_FAULTS, 0x0002},
+    {"pump_fault_phase_loss", POOL_INVERPRO_FAULTS, 0x0004}, {"pump_fault_drive", POOL_INVERPRO_FAULTS, 0x0008},
+    {"pump_fault_heatsink_sensor", POOL_INVERPRO_FAULTS, 0x0010}, {"pump_fault_heatsink_overheat", POOL_INVERPRO_FAULTS, 0x0020},
+    {"pump_fault_overcurrent", POOL_INVERPRO_FAULTS, 0x0040}, {"pump_fault_input_voltage", POOL_INVERPRO_FAULTS, 0x0080},
+    {"pump_fault_no_water", POOL_INVERPRO_FAULTS, 0x0100}, {"pump_fault_display_communication", POOL_INVERPRO_FAULTS, 0x0200},
+    {"pump_fault_display_eeprom", POOL_INVERPRO_FAULTS, 0x0400}, {"pump_fault_clock", POOL_INVERPRO_FAULTS, 0x0800},
+    {"pump_fault_main_eeprom", POOL_INVERPRO_FAULTS, 0x1000}, {"pump_fault_motor_current", POOL_INVERPRO_FAULTS, 0x2000},
+    {"pump_fault_motor_overload", POOL_INVERPRO_FAULTS, 0x4000}, {"pump_fault_pfc", POOL_INVERPRO_FAULTS, 0x8000}
+};
+// Protocol V1.5 reassigns every bit; bit 0 is not documented.
+inline constexpr PoolTelemetryAlarmField kInverProV15AlarmFields[] = {
+    {"pump_fault_communication", POOL_INVERPRO_FAULTS, 0x0002}, {"pump_fault_no_water", POOL_INVERPRO_FAULTS, 0x0004},
+    {"pump_fault_clock", POOL_INVERPRO_FAULTS, 0x0008}, {"pump_fault_display_eeprom", POOL_INVERPRO_FAULTS, 0x0010},
+    {"pump_fault_circuit_board", POOL_INVERPRO_FAULTS, 0x0020}, {"pump_fault_motor_overload", POOL_INVERPRO_FAULTS, 0x0040},
+    {"pump_fault_pfc", POOL_INVERPRO_FAULTS, 0x0080}, {"pump_fault_dc_voltage", POOL_INVERPRO_FAULTS, 0x0100},
+    {"pump_fault_ac_current_sampling", POOL_INVERPRO_FAULTS, 0x0200}, {"pump_fault_phase_loss", POOL_INVERPRO_FAULTS, 0x0400},
+    {"pump_fault_drive", POOL_INVERPRO_FAULTS, 0x0800}, {"pump_fault_heatsink_sensor", POOL_INVERPRO_FAULTS, 0x1000},
+    {"pump_fault_heatsink_overheat", POOL_INVERPRO_FAULTS, 0x2000}, {"pump_fault_overcurrent", POOL_INVERPRO_FAULTS, 0x4000},
+    {"pump_fault_input_voltage", POOL_INVERPRO_FAULTS, 0x8000}
+};
+
+/** Everything the driver and the JSON writers need to know about one telemetry profile. */
+struct PoolTelemetryMap {
+    const PoolTelemetryBlock* blocks = nullptr;
+    uint8_t blockCount = 0;
+    uint8_t firstPolledBlock = 0; // Earlier blocks are filled by the regular feedback read.
+    const PoolTelemetryField* fields = nullptr;
+    size_t fieldCount = 0;
+    const PoolTelemetryAlarmField* alarms = nullptr;
+    size_t alarmCount = 0;
+    constexpr bool polled() const { return firstPolledBlock < blockCount; }
+};
+inline constexpr PoolTelemetryMap poolTelemetryMap(PoolTelemetryProfile profile)
+{
+    switch (profile) {
+        case PoolTelemetryProfile::HeatPumpPoly:
+            return {kHeatPumpPolyBlocks, POOL_TELEMETRY_BLOCKS, 0, kHeatPumpPolyFields, POOL_TELEMETRY_FIELDS,
+                    kHeatPumpPolyAlarmFields, POOL_TELEMETRY_ALARMS};
+        case PoolTelemetryProfile::InverProV1:
+            return {kInverProBlocks, 1, 1, kInverProFields, 1, kInverProV1AlarmFields,
+                    sizeof(kInverProV1AlarmFields) / sizeof(kInverProV1AlarmFields[0])};
+        case PoolTelemetryProfile::InverProV15:
+            return {kInverProBlocks, 2, 1, kInverProFields, sizeof(kInverProFields) / sizeof(kInverProFields[0]),
+                    kInverProV15AlarmFields, sizeof(kInverProV15AlarmFields) / sizeof(kInverProV15AlarmFields[0])};
+        case PoolTelemetryProfile::None: break;
+    }
+    return {};
+}
 
 inline int32_t poolRegisterNumber(uint16_t raw, bool signedValue)
 {

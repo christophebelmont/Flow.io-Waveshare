@@ -132,7 +132,7 @@ PoolDeviceSvcStatus PoolDeviceModule::svcReadActualOnImpl_(uint8_t slot, uint8_t
 
 bool PoolDeviceModule::configurationSetpoint_(uint8_t slot, float& out) const
 {
-    if (slots_[slot].driverConfig.capabilities.unit == PoolSetpointUnit::Rpm) {
+    if (poolPersistsRequestedSpeed(slots_[slot].driverConfig)) {
         out = slots_[slot].requestedRpm;
         return true;
     }
@@ -214,7 +214,7 @@ void PoolDeviceModule::adoptSerialFeedback_(uint8_t slot, uint32_t nowMs)
         float configured = 0.0f;
         if (configurationSetpoint_(slot, configured) &&
             fabsf(configured - adopted.setpoint) > 0.0001f) {
-            const bool persisted = s.driverConfig.capabilities.unit == PoolSetpointUnit::Rpm
+            const bool persisted = poolPersistsRequestedSpeed(s.driverConfig)
                 ? cfgStore_ && cfgStore_->set(cfgRequestedRpmVar_[slot], adopted.setpoint)
                 : poolConfigurationSvc_ && poolConfigurationSvc_->setDeviceSetpoint &&
                   poolConfigurationSvc_->setDeviceSetpoint(poolConfigurationSvc_->ctx, slot, adopted.setpoint);
@@ -312,7 +312,7 @@ PoolDeviceSvcStatus PoolDeviceModule::setTarget_(uint8_t slot, const PoolDeviceT
     }
     float configuredSetpoint = 0;
     if (configurationSetpoint_(slot, configuredSetpoint) && target->setpoint != configuredSetpoint) {
-        const bool persisted = s.driverConfig.capabilities.unit == PoolSetpointUnit::Rpm
+        const bool persisted = poolPersistsRequestedSpeed(s.driverConfig)
             ? cfgStore_ && cfgStore_->set(cfgRequestedRpmVar_[slot], target->setpoint)
             : poolConfigurationSvc_->setDeviceSetpoint &&
                 poolConfigurationSvc_->setDeviceSetpoint(poolConfigurationSvc_->ctx, slot, target->setpoint);

@@ -72,5 +72,27 @@ int main() {
     missingKey.slots_[0].requestedRpm = 2900;
     assert(missingKey.restoreRequestedSpeed_(0));
     assert(missingKey.storage.prefs.rpm.at("act0_rpm") == 2900 && missingKey.storage.writes == 1);
+
+    // Switching an AquaGem to an InverPro: the form sends the old speed back with
+    // the new model. It must be accepted, then replaced by a valid % at boot.
+    PoolDeviceModule swap;
+    swap.storage.prefs.rpm["act0_rpm"] = 1800;
+    swap.boot();
+    StaticJsonDocument<256> change;
+    assert(!deserializeJson(change, R"({"pdm/pd0":{"driver":"{\"kind\":3,\"serial\":{\"model\":3}}","requested_rpm":1800}})"));
+    assert(swap.validateSpeedConfiguration_(ConfigCandidate(change.as<JsonObjectConst>())));
+    change["pdm/pd0"]["requested_rpm"] = 1700;
+    assert(!swap.validateSpeedConfiguration_(ConfigCandidate(change.as<JsonObjectConst>())));
+    assert(applyPoolSerialProfile(PoolSerialModel::InverProV1, swap.slots_[0].driverConfig));
+    assert(serializePoolDriverConfig(swap.slots_[0].driverConfig, swap.slots_[0].driverJson, sizeof(swap.slots_[0].driverJson)));
+    swap.boot();
+    assert(swap.slots_[0].desired.setpoint == 100 && swap.storage.prefs.rpm.at("act0_rpm") == 100);
+    target = {true, 55};
+    assert(swap.svcSetTargetImpl_(0, &target) == POOLDEV_SVC_OK);
+    assert(swap.storage.prefs.rpm.at("act0_rpm") == 55);
+    assert(swap.storage.set(swap.cfgRequestedRpmVar_[0], 70.0f));
+    swap.syncConfigurationSetpoint_(0);
+    assert(swap.slots_[0].desired.setpoint == 70);
+    assert(!swap.storage.set(swap.cfgRequestedRpmVar_[0], 20.0f));
     puts("Requested RPM persistence, reboot, stop, validation and failure rollback passed");
 }

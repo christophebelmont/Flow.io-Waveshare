@@ -114,6 +114,7 @@ private:
     bool frozen_ = false;
     bool pollTelemetry_ = false;
     uint8_t telemetryBlock_ = 0;
+    PoolTelemetryMap telemetryMap_{};
 };
 
 // Every callback and tick is serialized by PoolDeviceModule's state mutex.

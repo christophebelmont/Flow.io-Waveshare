@@ -10,6 +10,8 @@ export interface SerialDeviceCardConfig {
   eco_rpm: number; normal_rpm: number; boost_rpm: number;
   /** Pas de réglage de la vitesse AquaGem (tr/min) pour − / + et le curseur. */
   speed_step: number;
+  /** Préréglages des pompes pilotées en % (InverPro IP30S) ; leur pas vient de l'entité. */
+  eco_percent: number; normal_percent: number; boost_percent: number;
   /** Interrupteur marche/arrêt affiché dans l'en-tête (oui par défaut). */
   show_switch: boolean;
   grid_options?: Record<string, unknown>;
@@ -54,6 +56,9 @@ function normalizeSerialDeviceConfigBase(input: unknown, kind: SerialCardKind): 
     normal_rpm: int(raw.normal_rpm, 1800, 1, 65535),
     boost_rpm: int(raw.boost_rpm, 2700, 1, 65535),
     speed_step: int(raw.speed_step, 50, 1, 1000),
+    eco_percent: int(raw.eco_percent, 40, 1, 100),
+    normal_percent: int(raw.normal_percent, 60, 1, 100),
+    boost_percent: int(raw.boost_percent, 100, 1, 100),
     ...(grid_options === undefined ? {} : { grid_options: grid_options as Record<string, unknown> })
   };
 }
@@ -110,6 +115,14 @@ export function targetRange(state: EntityState | undefined): TargetRange | undef
     providedStep = Number(state.attributes.step);
   if (!Number.isFinite(min) || !Number.isFinite(max) || min >= max) return undefined;
   return { min, max, step: Number.isFinite(providedStep) && providedStep > 0 ? providedStep : 1 };
+}
+/** Unité de vitesse publiée par Flow.io pour la pompe : % (InverPro) ou tr/min (AquaGem). */
+export function speedUnit(state: EntityState | undefined): '%' | 'tr/min' {
+  return state?.attributes.unit_of_measurement === '%' ? '%' : 'tr/min';
+}
+/** Puissance électrique, publiée seulement par les pompes qui la mesurent. */
+export function pumpPowerId(c: SerialDeviceCardConfig): string {
+  return entityFor(c.instance, 'sensor', 'pd' + c.device_slot + '_power');
 }
 /** Plage de vitesse avec le pas imposé par la configuration (au lieu de celui de l'entité). */
 export function withStep(range: TargetRange | undefined, step: number): TargetRange | undefined {
