@@ -175,7 +175,7 @@ void PoolDeviceModule::adoptSerialFeedback_(uint8_t slot, uint32_t nowMs)
     PoolDeviceTarget adopted = s.desired;
     adopted.running = s.feedback.observed.running;
     const auto model = s.driverConfig.serial.model;
-    if (model == PoolSerialModel::Polytropic) {
+    if (poolSerialHeatPump(model)) {
         adopted.setpoint = s.feedback.observed.setpoint;
         adopted.mode = s.feedback.observed.mode;
     } else if (model == PoolSerialModel::AquaGem) {
@@ -1004,7 +1004,7 @@ bool PoolDeviceModule::dependenciesSatisfied_(uint8_t slotIdx, bool continuing) 
     if (slotIdx >= POOL_DEVICE_MAX) return false;
     const PoolDeviceSlot& s = slots_[slotIdx];
     if (!s.used) return false;
-    const bool heater = s.driverConfig.serial.model == PoolSerialModel::Polytropic;
+    const bool heater = poolSerialHeatPump(s.driverConfig.serial.model);
     const bool continuingHeat = continuing && heater && s.feedback.hasObservation &&
         s.feedback.appliedValid && s.feedback.applied.running && s.feedback.observed.running;
     const uint32_t now = millis();

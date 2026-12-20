@@ -129,7 +129,7 @@ Le formulaire expose uniquement **Modèle d’équipement** pour le protocole :
 **Aquagem InverPro IP30S (V1.5)**. Les dépendances métier restent indépendantes.
 La configuration persistée est `{"kind":3,"serial":{"model":1}}` pour AquaGem,
 `{"kind":3,"serial":{"model":2}}` pour Polytropic, `"model":3` pour InverPro V1 et
-`"model":4` pour InverPro V1.5, `"model":5` pour Speck BADU VS et `"model":6` pour Emaux SPV/EPV. Le firmware résout les paramètres
+`"model":4` pour InverPro V1.5, `"model":5` pour Speck BADU VS et `"model":6` pour Emaux SPV/EPV, `"model":7` pour une PAC PHNIX et `"model":8` pour une PAC Fairland. Le firmware résout les paramètres
 avec `PoolSerialProfiles.h`. Les surcharges de paramètres série d'un modèle sont refusées.
 Un modèle absent de l'ancien format n'est jamais déduit de l'adresse ou d'un libellé :
 les anciennes configurations restent lisibles au démarrage, mais leur édition Web exige
@@ -220,6 +220,37 @@ de ces pompes après une coupure RS485 n'est pas documenté.
 
 Sources : notices [Speck Prime Neo VS](https://cms.speck-pumps.com/product-file/PDB_BADU%20Prime%20Neo%20VS_09-2024.pdf)
 et [Emaux SPV RS485](https://www.poolspa.co.th/wp-content/uploads/2023/01/P_S-MANUAL-Pump-EMAUX-SPV-RS485-MODBUS-manual-v1.0-English.pdf).
+
+**PAC PHNIX PC1002/PC1004** (modèle 7) et **PAC Fairland InverX / Inverter Plus** (modèle 8), Modbus RTU
+standard, 9600 bauds, 8N1, adresse **1**. Profils établis d'après des intégrations qui fonctionnent chez leurs
+auteurs, **non testés avec Flow.io** :
+
+| | PHNIX | Fairland (cartes MWH216 / MWH298) |
+|---|---|---|
+| Raccordement | prise **CN13** de la carte, jamais CN8 (afficheur) | prise du module WiFi (B, A, GND) |
+| Marche | registre 1011 | bobine 0 (fonctions 01 et 05) |
+| Mode | 1012 : 0 froid, 1 chaud, 2 auto | 0 : 0 auto, 1 chaud, 2 froid |
+| Consigne froid / chaud / auto | 1135 / 1136 / 1137, en 0,1 °C | 4 / 3 / 2, brut = 2 × °C + 60, au degré entier |
+| Plage acceptée par Flow.io | 10 à 40 °C | 12 à 40 °C |
+| Contact de débit | 2034 bit 2 (1 = pas de débit) | défaut E3 |
+| Défauts | 2074 à 2077 | entrées 48 à 95 (fonction 02) |
+| Mesures | 2019 à 2022, 2045 à 2050 | registres d'entrée 0 à 11 (fonction 04) |
+
+Sur ces PAC, l'adresse 1 entre en conflit avec une pompe Speck ou Emaux du même bus : il faut en changer une.
+Flow.io n'écrit que la marche, le mode et la consigne du mode choisi, et seulement lors d'une commande, car la PAC
+enregistre ses réglages en mémoire permanente. Le mode n'est écrit que s'il diffère. Une PAC qui refuse un mode
+ou une consigne hors de sa propre plage laisse la commande en échec.
+
+Les changements faits au panneau sont repris comme pour la Polytropic. Après un changement de mode, la consigne
+n'est reprise qu'une fois relue dans le registre du nouveau mode. Sans dépendance configurée, la marche exige une
+lecture récente du débit. Il faut tout de même déclarer la pompe de filtration comme dépendance : le défaut E3
+d'une Fairland arrêtée peut ne refléter aucun débit réel. Un défaut de débit est affiché, mais ne bloque pas le
+démarrage quand une dépendance est satisfaite : ces PAC se protègent et repartent seules.
+`65535` (sonde PHNIX en défaut) s'affiche −0,1 °C.
+
+Sources : [EvoHeat sur CN13 et table du fabricant](https://github.com/HeapsGo0d/pool-heater-rs485-controller),
+[VBIV PC1004](https://github.com/fleuke/VBIV-Fairland-Norsup-ha),
+[Fairland](https://github.com/King007t/esphome-fairland-heatpump).
 
 La vitesse demandée est persistée dans le ConfigStore, par équipement :
 `pdm/pdN.requested_rpm` (clé NVS `actN_rpm`). Les commandes de vitesse passent

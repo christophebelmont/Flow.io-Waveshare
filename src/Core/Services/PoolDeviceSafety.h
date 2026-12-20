@@ -51,7 +51,7 @@ inline bool poolLocalFlowPermitsHeat(const PoolDriverConfig& config, const PoolD
                                      bool continuingHeat, uint32_t now)
 {
     const auto& t = heater.telemetry;
-    if (poolFlowProtectionActive(t) || !(t.raw[0] & 0x0008U)) return false;
+    if (!poolHeaterFlowDetected(config.serial.telemetryProfile, t)) return false;
     const uint32_t age = now - t.readAtMs[0];
     if ((t.validBlocks & 1U) && age <= config.serial.telemetryStaleMs) return true;
     return continuingHeat && config.verifiedFlowGraceMs && age <= config.verifiedFlowGraceMs;

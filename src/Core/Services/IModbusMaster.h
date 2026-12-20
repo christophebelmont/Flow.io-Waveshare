@@ -14,7 +14,12 @@ constexpr uint8_t MODBUS_MAX_WRITE_REGISTERS = 123U;
 constexpr uint8_t MODBUS_MAX_REGISTERS_PER_REQUEST = MODBUS_MAX_READ_REGISTERS;
 constexpr uint16_t MODBUS_TRANSACTION_INVALID = 0U;
 
+/** FC01/FC02 requests count bits in registerCount; their response packs 16 bits
+ *  per value (first bit = LSB of values[0]) and counts those values. */
 enum ModbusFunction : uint8_t {
+    MODBUS_FC_READ_COILS = 0x01,
+    MODBUS_FC_READ_DISCRETE_INPUTS = 0x02,
+    MODBUS_FC_WRITE_SINGLE_COIL = 0x05, // Value 0xFF00 = ON, 0 = OFF.
     MODBUS_FC_READ_HOLDING_REGISTERS = 0x03,
     MODBUS_FC_READ_INPUT_REGISTERS = 0x04,
     MODBUS_FC_WRITE_SINGLE_REGISTER = 0x06,

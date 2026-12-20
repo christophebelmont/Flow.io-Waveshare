@@ -55,7 +55,7 @@ public:
     void applyTarget(const PoolDeviceTarget&, uint32_t revision) override;
     void tick(uint32_t now, bool writesEnabled) override;
 private:
-    enum class Operation : uint8_t { None, Setpoint, Run, Status, Feedback, Telemetry, Limits };
+    enum class Operation : uint8_t { None, Setpoint, Run, Status, Feedback, Telemetry, Limits, ModeWrite, ModeRead };
     bool submit_(Operation, uint32_t now);
     void consume_(const ModbusResponse&, uint32_t now);
     void commandAcknowledged_(uint32_t now);
@@ -89,6 +89,13 @@ private:
     bool deliveryStarted_ = false;
     uint32_t deliveryAt_ = 0;
     uint16_t lastStatusWord_ = 0;
+    bool modeKnown_(uint32_t now) const;
+    uint16_t feedbackModeValue_() const;
+    uint16_t lastModeValue_ = 0;
+    uint32_t modeAt_ = 0;
+    uint32_t modeRevision_ = 0;
+    bool modeValid_ = false;
+    bool modeFresh_ = false;
     uint16_t transaction_ = MODBUS_TRANSACTION_INVALID;
     Operation operation_ = Operation::None;
     Operation confirmation_ = Operation::None;

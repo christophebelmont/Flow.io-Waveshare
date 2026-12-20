@@ -18,7 +18,16 @@ inline const char* poolSetpointUnitSymbol(PoolSetpointUnit unit)
     return "";
 }
 // Persisted as a number in the driver configuration: append only.
-enum class PoolSerialModel : uint8_t { Custom, AquaGem, Polytropic, InverProV1, InverProV15, SpeckBadu, EmauxSpv };
+enum class PoolSerialModel : uint8_t { Custom, AquaGem, Polytropic, InverProV1, InverProV15, SpeckBadu, EmauxSpv, Phnix, Fairland };
+/** PHNIX and Fairland heat pumps: on/off, mode and one temperature setpoint per mode in separate registers. */
+constexpr bool poolSerialSeparateModeHeatPump(PoolSerialModel model)
+{
+    return model == PoolSerialModel::Phnix || model == PoolSerialModel::Fairland;
+}
+constexpr bool poolSerialHeatPump(PoolSerialModel model)
+{
+    return model == PoolSerialModel::Polytropic || poolSerialSeparateModeHeatPump(model);
+}
 /** Speck BADU VS and Emaux SPV/EPV pumps: standard Modbus, speed in rpm, separate run register. */
 constexpr bool poolSerialRpmPump(PoolSerialModel model)
 {
@@ -110,6 +119,10 @@ struct PoolSerialConfig {
     float runningThreshold = 0;
     uint16_t runValue = 1;
     PoolRunModes modes{};
+    // Mode held in its own register (FC03/FC06) instead of the run word. Each
+    // mode then has its own setpoint, at setpoint/feedback address + mode value.
+    bool separateMode = false;
+    uint16_t modeRegister = 0;
     PoolTelemetryProfile telemetryProfile = PoolTelemetryProfile::None;
     uint32_t telemetryStaleMs = 30000;
     uint16_t stopValue = 0;

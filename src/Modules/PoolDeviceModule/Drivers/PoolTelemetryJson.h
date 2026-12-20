@@ -23,7 +23,7 @@ inline void writePoolTelemetryJson(JsonObject root, PoolTelemetryProfile profile
     }
     for (size_t i = 0; i < map.alarmCount; ++i) {
         const auto& alarm = map.alarms[i];
-        if (!(state.validBlocks & 1U)) values[alarm.key] = nullptr;
+        if (!(state.validBlocks & (1U << map.alarmBlock))) values[alarm.key] = nullptr;
         else values[alarm.key] = (state.raw[alarm.index] & alarm.mask) != 0;
     }
     root["telemetry_error"] = state.error;

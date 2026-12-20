@@ -17170,7 +17170,9 @@
             [1, 'AquaGem'], [2, 'Polytropic IVS/IVN/IVP/IVR (>2018)'],
             [3, 'Aquagem InverPro IP30S (V1)'], [4, 'Aquagem InverPro IP30S (V1.5)'],
             [5, 'Speck BADU VS (' + tr('pool.driver.untested', 'non testé') + ')'],
-            [6, 'Emaux SPV/EPV (' + tr('pool.driver.untested', 'non testé') + ')']];
+            [6, 'Emaux SPV/EPV (' + tr('pool.driver.untested', 'non testé') + ')'],
+            [7, 'PAC PHNIX PC1002/PC1004, prise CN13 (' + tr('pool.driver.untested', 'non testé') + ')'],
+            [8, 'PAC Fairland InverX / Inverter Plus (' + tr('pool.driver.untested', 'non testé') + ')']];
           options.forEach(([value, label]) => {
             const option = document.createElement('option');
             option.value = String(value); option.textContent = label; model.appendChild(option);

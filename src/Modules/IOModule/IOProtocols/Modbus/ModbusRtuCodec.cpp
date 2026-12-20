@@ -6,10 +6,19 @@
 #include "ModbusRtuCodec.h"
 #include "AquaGemRtuCodec.h"
 
+namespace {
+bool readsBits(const ModbusRequest& r)
+{
+    return r.protocol == RegisterWireProtocol::ModbusRtu &&
+        (r.function == MODBUS_FC_READ_COILS || r.function == MODBUS_FC_READ_DISCRETE_INPUTS);
+}
+}
+
 RegisterOperation ModbusRtuCodec::operation(const ModbusRequest& r)
 {
     if (r.protocol != RegisterWireProtocol::ModbusRtu) return r.operation;
-    if (r.function == MODBUS_FC_WRITE_SINGLE_REGISTER) return RegisterOperation::WriteSingle;
+    if (r.function == MODBUS_FC_WRITE_SINGLE_REGISTER ||
+        r.function == MODBUS_FC_WRITE_SINGLE_COIL) return RegisterOperation::WriteSingle;
     if (r.function == MODBUS_FC_WRITE_MULTIPLE_REGISTERS) return RegisterOperation::WriteMultiple;
     return RegisterOperation::Read;
 }
@@ -23,7 +32,9 @@ bool ModbusRtuCodec::validRequest(const ModbusRequest& r)
         uint8_t(r.responseLayout) > uint8_t(RegisterResponseLayout::AddressByteCount)) return false;
     if (r.protocol == RegisterWireProtocol::ModbusRtu) {
         if (r.responseLayout != RegisterResponseLayout::Standard) return false;
-        if (r.function != 0x03 && r.function != 0x04 && r.function != 0x06 && r.function != 0x10) return false;
+        if (r.function != 0x03 && r.function != 0x04 && r.function != 0x06 && r.function != 0x10 &&
+            r.function != MODBUS_FC_WRITE_SINGLE_COIL && !readsBits(r)) return false;
+        if (r.function == MODBUS_FC_WRITE_SINGLE_COIL && r.values[0] != 0 && r.values[0] != 0xFF00U) return false;
         // Standard Modbus RTU uses a one-byte byte-count field. The legal
         // maxima differ: 125 registers for reads, 123 for FC16 writes.
         if ((operation(r) == RegisterOperation::Read &&
@@ -163,6 +174,17 @@ ModbusResultCode ModbusRtuCodec::decodeResponse(const ModbusRequest& request,
             return MODBUS_RESULT_PROTOCOL_ERROR;
         }
         const uint8_t byteCount = frame[countOffset];
+        if (readsBits(request)) {
+            if (byteCount != (request.registerCount + 7U) / 8U ||
+                length != valuesOffset + byteCount + 2U) return MODBUS_RESULT_PROTOCOL_ERROR;
+            outResponse.registerCount = (request.registerCount + 15U) / 16U;
+            for (uint8_t i = 0U; i < byteCount; ++i)
+                outResponse.values[i / 2U] |= uint16_t(frame[valuesOffset + i]) << (i % 2U ? 8U : 0U);
+            // Padding bits of the last byte are not data.
+            const uint8_t used = request.registerCount % 16U;
+            if (used) outResponse.values[outResponse.registerCount - 1U] &= uint16_t((1U << used) - 1U);
+            return MODBUS_RESULT_OK;
+        }
         if (byteCount != request.registerCount * 2U || length != valuesOffset + byteCount + 2U) {
             return MODBUS_RESULT_PROTOCOL_ERROR;
         }

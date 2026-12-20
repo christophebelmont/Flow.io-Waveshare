@@ -55,11 +55,14 @@ inline bool define(Store& store, uint8_t slot, const char* name, const PoolDrive
         (!declare(EquipmentMetric::Observed, unit, false, config.serial.staleMs,
                   config.capabilities.unit == PoolSetpointUnit::Rpm ? 0 : 1) ||
          !declare(EquipmentMetric::Running, "", true, config.serial.staleMs, 0))) return false;
-    if (config.serial.telemetryProfile == PoolTelemetryProfile::HeatPumpPoly)
-        for (const auto& field : kHeatPumpPolyFields)
-            if (!declare(field.metric, field.unit, field.mask != 0, config.serial.telemetryStaleMs,
+    const PoolTelemetryMap map = poolTelemetryMap(config.serial.telemetryProfile);
+    for (size_t i = 0; i < map.fieldCount; ++i) {
+        const auto& field = map.fields[i];
+        if (field.metric == POOL_TELEMETRY_NO_METRIC) continue;
+        if (!declare(field.metric, field.unit, field.mask != 0, config.serial.telemetryStaleMs,
                          field.metric == EquipmentMetric::Current ? 2 :
                              (field.mask || field.scale >= 1.0f ? 0 : 1))) return false;
+    }
     return true;
 }
 inline void publish(ValueRegistry& values, uint8_t slot, const PoolDriverConfig& config,
@@ -87,9 +90,12 @@ inline void publish(ValueRegistry& values, uint8_t slot, const PoolDriverConfig&
         uint32_t(nowMs - feedback.observedAtMs) <= config.serial.staleMs;
     write(EquipmentMetric::Observed, feedback.observed.setpoint, observed, feedback.observedAtMs);
     write(EquipmentMetric::Running, feedback.observed.running, observed, feedback.observedAtMs);
-    for (const auto& field : kHeatPumpPolyFields) {
+    const PoolTelemetryMap map = poolTelemetryMap(config.serial.telemetryProfile);
+    for (size_t i = 0; i < map.fieldCount; ++i) {
+        const auto& field = map.fields[i];
+        if (field.metric == POOL_TELEMETRY_NO_METRIC) continue;
         const auto readAt = feedback.telemetry.readAtMs[field.block];
-        const bool valid = serial && config.serial.telemetryProfile == PoolTelemetryProfile::HeatPumpPoly &&
+        const bool valid = serial &&
             (feedback.telemetry.validBlocks & (1U << field.block)) &&
             uint32_t(nowMs - readAt) <= config.serial.telemetryStaleMs;
         write(field.metric, poolTelemetryValue(feedback.telemetry, field), valid, readAt);

@@ -5,7 +5,8 @@
 inline bool applyPoolSerialProfile(PoolSerialModel model, PoolDriverConfig& c)
 {
     if (model != PoolSerialModel::AquaGem && model != PoolSerialModel::Polytropic &&
-        !poolSerialInverPro(model) && !poolSerialRpmPump(model)) return false;
+        !poolSerialInverPro(model) && !poolSerialRpmPump(model) &&
+        !poolSerialSeparateModeHeatPump(model)) return false;
     c.capabilities = {};
     c.capabilities.kind = PoolControlKind::Rs485;
     c.serial = {};
@@ -62,6 +63,37 @@ inline bool applyPoolSerialProfile(PoolSerialModel model, PoolDriverConfig& c)
             s.status = {3, 4, RegisterOperation::Read}; s.runningMask = 1;
             s.feedback = {1, 4, RegisterOperation::Read};
             s.telemetryProfile = PoolTelemetryProfile::EmauxSpv;
+        }
+    } else if (poolSerialSeparateModeHeatPump(model)) {
+        // From owners' working integrations; not yet validated with Flow.io.
+        c.capabilities.unit = PoolSetpointUnit::Celsius;
+        c.capabilities.maximum = 40; c.capabilities.startup = 25;
+        s.address = 1; s.line.baud = 9600; s.line.quietMs = 100;
+        s.pollMs = 1500; s.timeoutMs = 1000; s.staleMs = 20000; s.telemetryStaleMs = 45000;
+        s.separateMode = true;
+        s.runningMask = 1;
+        if (model == PoolSerialModel::Phnix) {
+            c.capabilities.minimum = 10;
+            s.run = {1011, 6, RegisterOperation::WriteSingle};
+            s.status = {1011, 3, RegisterOperation::Read};
+            s.modeRegister = 1012;
+            s.modes = {3, {{"Heating", 1}, {"Cooling", 0}, {"Auto", 2}}};
+            s.setpoint = {1135, 6, RegisterOperation::WriteSingle};
+            s.feedback = {1135, 3, RegisterOperation::Read};
+            s.rawPerUnit = 10; s.feedbackUnitsPerRaw = .1f;
+            s.telemetryProfile = PoolTelemetryProfile::Phnix;
+        } else {
+            c.capabilities.minimum = 12;
+            s.run = {0, MODBUS_FC_WRITE_SINGLE_COIL, RegisterOperation::WriteSingle}; s.runValue = 0xFF00;
+            s.status = {0, MODBUS_FC_READ_COILS, RegisterOperation::Read};
+            s.modeRegister = 0;
+            s.modes = {3, {{"Heating", 1}, {"Cooling", 2}, {"Auto", 0}}};
+            s.setpoint = {2, 6, RegisterOperation::WriteSingle};
+            s.feedback = {2, 3, RegisterOperation::Read};
+            // raw = 2 x temperature + 60, whole degrees only.
+            s.rawPerUnit = 2; s.rawOffset = 60; s.rawStep = 2;
+            s.feedbackUnitsPerRaw = .5f; s.feedbackOffset = -30;
+            s.telemetryProfile = PoolTelemetryProfile::Fairland;
         }
     } else {
         c.capabilities.unit = PoolSetpointUnit::Celsius;

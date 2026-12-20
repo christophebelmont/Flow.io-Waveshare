@@ -204,7 +204,7 @@ void configuration() {
         assert(!validatePoolTarget(config, {true, 29}) && !validatePoolTarget(config, {true, 105}));
     }
     PoolDriverConfig config;
-    assert(!parsePoolDriverConfig(R"({"kind":3,"serial":{"model":7}})", config, nullptr, 0));
+    assert(!parsePoolDriverConfig(R"({"kind":3,"serial":{"model":9}})", config, nullptr, 0));
     assert(parsePoolDriverConfig(R"({"kind":3,"serial":{"model":2}})", config, nullptr, 0) && !poolPersistsRequestedSpeed(config));
 }
 
