@@ -4,7 +4,8 @@
 /** Manufacturer profiles are resolved in firmware; the UI persists only the model identifier. */
 inline bool applyPoolSerialProfile(PoolSerialModel model, PoolDriverConfig& c)
 {
-    if (model != PoolSerialModel::AquaGem && model != PoolSerialModel::Polytropic && !poolSerialInverPro(model)) return false;
+    if (model != PoolSerialModel::AquaGem && model != PoolSerialModel::Polytropic &&
+        !poolSerialInverPro(model) && !poolSerialRpmPump(model)) return false;
     c.capabilities = {};
     c.capabilities.kind = PoolControlKind::Rs485;
     c.serial = {};
@@ -38,6 +39,30 @@ inline bool applyPoolSerialProfile(PoolSerialModel model, PoolDriverConfig& c)
         s.pollMs = 1000; s.timeoutMs = 1000; s.staleMs = 6000; s.telemetryStaleMs = 10000;
         s.telemetryProfile = model == PoolSerialModel::InverProV15 ?
             PoolTelemetryProfile::InverProV15 : PoolTelemetryProfile::InverProV1;
+    } else if (poolSerialRpmPump(model)) {
+        // From the manufacturers' manuals; not yet validated on a real pump.
+        c.capabilities.unit = PoolSetpointUnit::Rpm;
+        s.address = 1; s.line.quietMs = 50;
+        s.pollMs = 1000; s.timeoutMs = 1000; s.staleMs = 8000; s.telemetryStaleMs = 20000;
+        if (model == PoolSerialModel::SpeckBadu) {
+            // Zero-based addresses: 40000 is register 40001. Start/stop is edge-controlled.
+            c.capabilities.minimum = 600; c.capabilities.maximum = 3000; c.capabilities.startup = 2850;
+            s.line.baud = 19200;
+            s.run = {40000, 6, RegisterOperation::WriteSingle};
+            s.setpoint = {40004, 6, RegisterOperation::WriteSingle};
+            s.feedback = {40003, 3, RegisterOperation::Read};
+            // No running register: the pump turns at about 100 rpm or more when running.
+            s.runningSource = PoolRunningSource::FeedbackThreshold; s.runningThreshold = 50;
+            s.telemetryProfile = PoolTelemetryProfile::SpeckBadu;
+        } else {
+            c.capabilities.minimum = 800; c.capabilities.maximum = 3400; c.capabilities.startup = 2900;
+            s.line.baud = 9600;
+            s.run = {8, 6, RegisterOperation::WriteSingle}; s.runValue = 1; s.stopValue = 2;
+            s.setpoint = {9, 6, RegisterOperation::WriteSingle};
+            s.status = {3, 4, RegisterOperation::Read}; s.runningMask = 1;
+            s.feedback = {1, 4, RegisterOperation::Read};
+            s.telemetryProfile = PoolTelemetryProfile::EmauxSpv;
+        }
     } else {
         c.capabilities.unit = PoolSetpointUnit::Celsius;
         c.capabilities.minimum = 0; c.capabilities.maximum = 60; c.capabilities.startup = 25;

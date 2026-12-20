@@ -129,7 +129,7 @@ Le formulaire expose uniquement **Modèle d’équipement** pour le protocole :
 **Aquagem InverPro IP30S (V1.5)**. Les dépendances métier restent indépendantes.
 La configuration persistée est `{"kind":3,"serial":{"model":1}}` pour AquaGem,
 `{"kind":3,"serial":{"model":2}}` pour Polytropic, `"model":3` pour InverPro V1 et
-`"model":4` pour InverPro V1.5. Le firmware résout les paramètres
+`"model":4` pour InverPro V1.5, `"model":5` pour Speck BADU VS et `"model":6` pour Emaux SPV/EPV. Le firmware résout les paramètres
 avec `PoolSerialProfiles.h`. Les surcharges de paramètres série d'un modèle sont refusées.
 Un modèle absent de l'ancien format n'est jamais déduit de l'adresse ou d'un libellé :
 les anciennes configurations restent lisibles au démarrage, mais leur édition Web exige
@@ -195,6 +195,31 @@ consigne de lui-même.
 Les défauts, la puissance et l'énergie figurent dans `telemetry` (MQTT et page web). Home Assistant reçoit
 aussi la puissance et, en V1.5, l'énergie. Ces mesures n'ont pas d'identité dans le catalogue de données,
 dont la banque d'équipement est pleine : elles ne sont donc pas disponibles dans l'historique Flow.io.
+
+**Speck BADU VS** (modèle 5) et **Emaux SPV/EPV** (modèle 6), Modbus RTU standard, vitesse en tr/min.
+Profils établis d'après les notices, **non testés sur une vraie pompe** :
+
+| | Speck BADU Prime Neo VS, Prime Eco VS, EV Delta VS | Emaux SPV / EPV |
+|---|---|---|
+| Ligne | 19200 bauds, 8N1 | 9600 bauds, 8N1 (format absent de la notice) |
+| Adresse à régler sur la pompe | **1** | **1** (2 d'origine sur la SPV150) |
+| Marche / arrêt | 40000 : 1 / 0, sur front | 8 : 1 / 2 |
+| Consigne | 40004, 600 à 3000 | 9, 800 à 3400 |
+| État | vitesse mesurée supérieure à 50 | entrée 3, bit 0 |
+| Vitesse mesurée | 40003 | entrée 1 |
+| Puissance (W) | 40015 | entrée 2 |
+| Défaut | 40005 (code) | entrées 4 (présent) et 5 (code) |
+| Consigne initiale | 2850 | 2900 |
+
+Adresses telles qu'envoyées sur le bus : la notice Speck numérote à partir de 40001. Écritures en fonction 06,
+lectures en 03, entrées Emaux en 04. La fonction d'écriture attendue par Speck n'est pas documentée.
+Sur la pompe, activer la commande RS485 ; une Speck doit rester en mode vitesse (40062 = 0), que Flow.io ne
+modifie pas. Pour l'Emaux, le code de défaut 0 est un vrai défaut : seul l'indicateur « présent » fait foi.
+Comme pour l'InverPro, la commande est confirmée par l'état de marche et non par la vitesse. Le comportement
+de ces pompes après une coupure RS485 n'est pas documenté.
+
+Sources : notices [Speck Prime Neo VS](https://cms.speck-pumps.com/product-file/PDB_BADU%20Prime%20Neo%20VS_09-2024.pdf)
+et [Emaux SPV RS485](https://www.poolspa.co.th/wp-content/uploads/2023/01/P_S-MANUAL-Pump-EMAUX-SPV-RS485-MODBUS-manual-v1.0-English.pdf).
 
 La vitesse demandée est persistée dans le ConfigStore, par équipement :
 `pdm/pdN.requested_rpm` (clé NVS `actN_rpm`). Les commandes de vitesse passent

@@ -481,6 +481,8 @@ void PoolDeviceModule::registerDriverHa_(uint8_t slot)
     const auto& c = s.driverConfig.capabilities;
     if (!haSvc_ || !s.def.enabled || poolBinaryControl(c.kind)) return;
     const bool inverPro = c.kind == PoolControlKind::Rs485 && poolSerialInverPro(s.driverConfig.serial.model);
+    const bool meteredPump = inverPro ||
+        (c.kind == PoolControlKind::Rs485 && poolSerialRpmPump(s.driverConfig.serial.model));
     snprintf(s.haSuffix, sizeof(s.haSuffix), "pd%u_setpoint", unsigned(slot));
     snprintf(s.haTopic, sizeof(s.haTopic), "rt/pdm/state/pd%u", unsigned(slot));
     snprintf(s.haCommand, sizeof(s.haCommand),
@@ -517,11 +519,11 @@ void PoolDeviceModule::registerDriverHa_(uint8_t slot)
     if (serial.telemetryProfile != PoolTelemetryProfile::None && haSvc_->addSensor) {
         snprintf(s.haTelemetrySuffix, sizeof(s.haTelemetrySuffix), "pd%u_diagnostics", unsigned(slot));
         const HASensorEntry entry{"pooldev", s.haTelemetrySuffix, s.def.label, s.haTopic,
-            "{{ value_json.telemetry_error }}", "diagnostic", inverPro ? "mdi:pump" : "mdi:heat-pump", nullptr, true, nullptr, false,
+            "{{ value_json.telemetry_error }}", "diagnostic", meteredPump ? "mdi:pump" : "mdi:heat-pump", nullptr, true, nullptr, false,
             "{{ value_json.telemetry | tojson }}"};
         if (!haSvc_->addSensor(haSvc_->ctx, &entry)) LOGW("HA telemetry registration failed slot=%u", unsigned(slot));
     }
-    if (inverPro && haSvc_->addSensor) {
+    if (meteredPump && haSvc_->addSensor) {
         snprintf(s.haPowerSuffix, sizeof(s.haPowerSuffix), "pd%u_power", unsigned(slot));
         snprintf(s.haPowerName, sizeof(s.haPowerName), "%s · Puissance", s.def.label);
         const HASensorEntry power{"pooldev", s.haPowerSuffix, s.haPowerName, s.haTopic,

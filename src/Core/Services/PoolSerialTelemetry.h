@@ -3,7 +3,7 @@
 #include <stddef.h>
 #include "Core/Generated/EquipmentMetric_Generated.h"
 
-enum class PoolTelemetryProfile : uint8_t { None, HeatPumpPoly, InverProV1, InverProV15 };
+enum class PoolTelemetryProfile : uint8_t { None, HeatPumpPoly, InverProV1, InverProV15, SpeckBadu, EmauxSpv };
 constexpr uint8_t POOL_TELEMETRY_BLOCKS = 2;
 constexpr uint8_t POOL_TELEMETRY_REGISTERS = 26;
 
@@ -142,6 +142,21 @@ inline constexpr PoolTelemetryAlarmField kInverProV15AlarmFields[] = {
     {"pump_fault_input_voltage", POOL_INVERPRO_FAULTS, 0x8000}
 };
 
+// Speck BADU VS: zero-based addresses of registers 40006 (error) and 40016 (mains power).
+inline constexpr PoolTelemetryBlock kSpeckBaduBlocks[] = {{40005, 1, 0}, {40015, 1, 1}};
+inline constexpr PoolTelemetryField kSpeckBaduFields[] = {
+    {"power", "Power", "W", 1, 1, 0, false, 1, POOL_TELEMETRY_NO_METRIC},
+    {"fault_code", "Fault code", "", 0, 0, 0, false, 1, POOL_TELEMETRY_NO_METRIC}
+};
+// Emaux SPV/EPV input registers: 4 fault flag, 5 fault code, 2 power.
+// Code 0 is a real fault (OC1): only the flag tells whether the code applies.
+inline constexpr PoolTelemetryBlock kEmauxSpvBlocks[] = {{4, 2, 0}, {2, 1, 2}};
+inline constexpr PoolTelemetryField kEmauxSpvFields[] = {
+    {"power", "Power", "W", 1, 2, 0, false, 1, POOL_TELEMETRY_NO_METRIC},
+    {"fault_code", "Fault code", "", 0, 1, 0, false, 1, POOL_TELEMETRY_NO_METRIC}
+};
+inline constexpr PoolTelemetryAlarmField kEmauxSpvAlarmFields[] = {{"pump_fault_active", 0, 0x0001}};
+
 /** Everything the driver and the JSON writers need to know about one telemetry profile. */
 struct PoolTelemetryMap {
     const PoolTelemetryBlock* blocks = nullptr;
@@ -151,6 +166,7 @@ struct PoolTelemetryMap {
     size_t fieldCount = 0;
     const PoolTelemetryAlarmField* alarms = nullptr;
     size_t alarmCount = 0;
+    uint8_t function = 3;
     constexpr bool polled() const { return firstPolledBlock < blockCount; }
 };
 inline constexpr PoolTelemetryMap poolTelemetryMap(PoolTelemetryProfile profile)
@@ -165,6 +181,10 @@ inline constexpr PoolTelemetryMap poolTelemetryMap(PoolTelemetryProfile profile)
         case PoolTelemetryProfile::InverProV15:
             return {kInverProBlocks, 2, 1, kInverProFields, sizeof(kInverProFields) / sizeof(kInverProFields[0]),
                     kInverProV15AlarmFields, sizeof(kInverProV15AlarmFields) / sizeof(kInverProV15AlarmFields[0])};
+        case PoolTelemetryProfile::SpeckBadu:
+            return {kSpeckBaduBlocks, 2, 0, kSpeckBaduFields, 2, nullptr, 0};
+        case PoolTelemetryProfile::EmauxSpv:
+            return {kEmauxSpvBlocks, 2, 0, kEmauxSpvFields, 2, kEmauxSpvAlarmFields, 1, 4};
         case PoolTelemetryProfile::None: break;
     }
     return {};

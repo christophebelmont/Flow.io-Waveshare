@@ -17168,7 +17168,9 @@
           model.required = true;
           const options = [['', tr('pool.driver.chooseModel', 'Choisir un modèle')],
             [1, 'AquaGem'], [2, 'Polytropic IVS/IVN/IVP/IVR (>2018)'],
-            [3, 'Aquagem InverPro IP30S (V1)'], [4, 'Aquagem InverPro IP30S (V1.5)']];
+            [3, 'Aquagem InverPro IP30S (V1)'], [4, 'Aquagem InverPro IP30S (V1.5)'],
+            [5, 'Speck BADU VS (' + tr('pool.driver.untested', 'non testé') + ')'],
+            [6, 'Emaux SPV/EPV (' + tr('pool.driver.untested', 'non testé') + ')']];
           options.forEach(([value, label]) => {
             const option = document.createElement('option');
             option.value = String(value); option.textContent = label; model.appendChild(option);

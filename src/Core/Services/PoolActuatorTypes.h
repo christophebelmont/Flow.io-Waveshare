@@ -18,7 +18,12 @@ inline const char* poolSetpointUnitSymbol(PoolSetpointUnit unit)
     return "";
 }
 // Persisted as a number in the driver configuration: append only.
-enum class PoolSerialModel : uint8_t { Custom, AquaGem, Polytropic, InverProV1, InverProV15 };
+enum class PoolSerialModel : uint8_t { Custom, AquaGem, Polytropic, InverProV1, InverProV15, SpeckBadu, EmauxSpv };
+/** Speck BADU VS and Emaux SPV/EPV pumps: standard Modbus, speed in rpm, separate run register. */
+constexpr bool poolSerialRpmPump(PoolSerialModel model)
+{
+    return model == PoolSerialModel::SpeckBadu || model == PoolSerialModel::EmauxSpv;
+}
 /** Aquagem InverPro pumps: standard Modbus, capacity in %, same registers in both protocol versions. */
 constexpr bool poolSerialInverPro(PoolSerialModel model)
 {

@@ -95,11 +95,11 @@ bool validatePoolDriverConfig(const PoolDriverConfig& c)
             std::isfinite(p.maximum * c.analogGain + c.analogOffset);
     if (p.kind != PoolControlKind::Rs485) return true;
     const auto& s = c.serial;
-    if (uint8_t(s.model) > uint8_t(PoolSerialModel::InverProV15)) return false;
+    if (uint8_t(s.model) > uint8_t(PoolSerialModel::EmauxSpv)) return false;
     if (s.runningSource == PoolRunningSource::DeviceStatus && s.protocol != RegisterWireProtocol::AquaGem &&
         !poolSerialInverPro(s.model)) return false;
     const bool telemetry = s.telemetryProfile != PoolTelemetryProfile::None;
-    if (uint8_t(s.telemetryProfile) > uint8_t(PoolTelemetryProfile::InverProV15) ||
+    if (uint8_t(s.telemetryProfile) > uint8_t(PoolTelemetryProfile::EmauxSpv) ||
         (telemetry && (s.protocol != RegisterWireProtocol::ModbusRtu ||
                       s.telemetryStaleMs > 600000 ||
                       uint64_t(s.telemetryStaleMs) < uint64_t(2 * POOL_TELEMETRY_BLOCKS) * s.pollMs + s.timeoutMs))) return false;
@@ -383,7 +383,7 @@ bool SerialDeviceDriver::submit_(Operation op, uint32_t now)
     const PoolTelemetryBlock telemetryBlock = op == Operation::Telemetry ?
         telemetryMap_.blocks[telemetryBlock_] : PoolTelemetryBlock{};
     const PoolRegisterOperation telemetryRead{
-        telemetryBlock.address, MODBUS_FC_READ_HOLDING_REGISTERS, RegisterOperation::Read};
+        telemetryBlock.address, telemetryMap_.function, RegisterOperation::Read};
     const PoolRegisterOperation limitRead{58, MODBUS_FC_READ_HOLDING_REGISTERS, RegisterOperation::Read};
     switch (op) {
         case Operation::Setpoint: wire = &c.setpoint; break;
@@ -488,6 +488,9 @@ bool SerialDeviceDriver::observedTargetReached_() const
     // The measured capacity legitimately differs for up to 25 minutes while the
     // pump primes itself (up to 120 %), or when it limits its own speed.
     if (poolSerialInverPro(serial.model)) return true;
+    // Same for Speck and Emaux: priming runs at its own speed (several minutes by
+    // default) and the feedback is the measured speed, not a copy of the request.
+    if (poolSerialRpmPump(serial.model)) return true;
     // Compare with the normalized wire target, within the feedback register's
     // resolution. An acknowledgement or an old startup RPM is not convergence.
     // AquaGem reports the physical RPM, not a separate register containing
