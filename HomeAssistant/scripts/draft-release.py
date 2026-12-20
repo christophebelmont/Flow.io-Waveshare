@@ -9,14 +9,12 @@ from pathlib import Path
 import subprocess
 import sys
 from check_version import check_version
+from release_number import git, remote_inventory, select_number
 
 ROOT = Path(__file__).resolve().parents[1]
 FILES = ("flowio-home-assistant-cards.js", "release-metadata.json",
          "THIRD_PARTY_NOTICES.txt", "LICENSE", "package-lock.json",
          "RELEASE_NOTES.md", "SHA256SUMS")
-
-def git(*args):
-    return subprocess.check_output(["git", "-C", str(ROOT), *args], text=True).strip()
 
 def main():
     if len(sys.argv) != 3:
@@ -43,29 +41,12 @@ def main():
     for name in FILES[:-1]:
         if hashlib.sha256((package / name).read_bytes()).hexdigest() != sums.get(name):
             raise SystemExit("Checksum mismatch: " + name)
-    # Resolve the current checkout's repository via gh, never a hardcoded owner.
-    origin = git("remote", "get-url", "origin")
-    repo = subprocess.check_output(["gh", "repo", "view", origin, "--json", "nameWithOwner",
-                                    "--jq", ".nameWithOwner"], cwd=ROOT, text=True).strip()
-    # Query drafts too. Fail closed if GitHub cannot list releases.
-    releases = json.loads(subprocess.check_output(
-        ["gh", "api", "--paginate", "--slurp", "repos/" + repo + "/releases?per_page=100"],
-        cwd=ROOT, text=True))
+    # Recheck after the build. Never silently renumber a prepared release.
+    repo, tags = remote_inventory()
     if auto:
-        # Next number = highest existing v<version>.<N> or v<version>-beta.<N> (releases, drafts and tags) + 1.
-        numbered = re.compile(base + r"(?:\.|-beta\.)([1-9][0-9]*)$")
-        names = [item["tag_name"] for page in releases for item in page]
-        names += [ref.split("refs/tags/")[-1] for ref in git("ls-remote", "--tags", "origin").splitlines()]
-        found = [int(m.group(1)) for name in names if (m := numbered.fullmatch(name))]
-        tag = "v" + version + "." + str((max(found) if found else 0) + 1)
-        print("Next test tag: " + tag)
-    # Refuse existing tags; never attach to an older source commit.
-    if git("ls-remote", "--tags", "origin", "refs/tags/" + tag):
-        raise SystemExit("Tag already exists; use the existing release process instead")
-    matches = [item for page in releases for item in page
-               if item["tag_name"] == tag]
-    if matches:
-        raise SystemExit("A release or draft already exists. Refusing automatic replacement; review the existing draft first.")
+        tag = f"v{version}.{select_number(version, (), tags)}"
+    if tag in tags:
+        raise SystemExit(f"Tag, release or draft already exists: {tag}")
     draft = not beta or os.environ.get("FLOWIO_HA_DRAFT") == "1"
     subprocess.run(["gh", "release", "create", tag, "--repo", repo,
                     "--target", commit, *(["--draft"] if draft else []), "--latest=false",

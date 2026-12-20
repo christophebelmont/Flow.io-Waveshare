@@ -12,6 +12,7 @@ import tarfile
 import zipfile
 import tempfile
 from check_version import check_version
+from release_number import git, local_packages, remote_inventory, select_number
 
 ROOT = Path(__file__).resolve().parents[1]
 MAJOR = (ROOT / ".nvmrc").read_text().strip().lstrip("v")
@@ -139,17 +140,16 @@ def main():
     if mode not in ("build", "check", "test", "audit", "package", "release"):
         raise SystemExit("Expected build, check, test, audit, package or release")
     version = check_version()
-    package = ROOT / "binary" / version
-    publish_mode = "release" if mode == "release" else None
+    publish = mode == "release"
     if mode in ("build", "release"):
         mode = "package"
     if mode == "package":
-        tracked = subprocess.check_output(["git", "ls-files", "--", "binary/" + version + "/"], cwd=ROOT, text=True).strip()
-        if tracked:
-            raise RuntimeError("Published package is tracked; refusing to overwrite it. Use a new version.")
-        commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
-        if subprocess.check_output(["git", "status", "--porcelain", "--untracked-files=no"], cwd=ROOT, text=True).strip():
+        commit = git("rev-parse", "HEAD")
+        if git("status", "--porcelain", "--untracked-files=no"):
             raise RuntimeError("Tracked source files must be clean")
+        tags = remote_inventory()[1] if publish else set()
+        number = select_number(version, local_packages(), tags, os.environ.get("FLOWIO_HA_RELEASE", "auto"))
+        package = ROOT / "binary" / f"{version}.{number}"
     workspace = local_workspace()
     directory = runtime()
     node = directory / ("node.exe" if WINDOWS else "node")
@@ -180,7 +180,7 @@ def main():
         stamp.write_text(fingerprint + "\n")
     else:
         print("Reusing local npm dependencies", flush=True)
-    if mode in ("build", "package"):
+    if mode == "package":
         print("Running unit tests and building bundle...", flush=True)
         run("test")
         run("run", "build")
@@ -196,27 +196,26 @@ def main():
                 shutil.copy2(source, temporary)
                 temporary.replace(target)
         print(f"Validated bundle available in {output}", flush=True)
-        if mode == "package":
-            env.update(RELEASE_VERSION=version, RELEASE_SOURCE_SHA=commit)
-            env.pop("HA_SMOKE_TESTED", None)
-            subprocess.run([str(node), "scripts/prepare-release.mjs"], cwd=workspace, env=env, check=True)
-            names = ("flowio-home-assistant-cards.js", "release-metadata.json",
-                     "THIRD_PARTY_NOTICES.txt", "LICENSE", "package-lock.json", "RELEASE_NOTES.md")
-            if subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip() != commit or subprocess.check_output(["git", "status", "--porcelain", "--untracked-files=no"], cwd=ROOT, text=True).strip():
-                raise RuntimeError("Source changed during packaging")
-            package.parent.mkdir(exist_ok=True)
-            with tempfile.TemporaryDirectory(dir=package.parent) as temp:
-                staging = Path(temp) / "marketplace"
-                staging.mkdir()
-                for name in names:
-                    shutil.copy2(workspace / "dist" / name, staging / name)
-                (staging / "SHA256SUMS").write_text("".join(
-                    hashlib.sha256((staging / name).read_bytes()).hexdigest() + "  " + name + "\n"
-                    for name in names), encoding="utf-8")
-                if package.exists():
-                    shutil.rmtree(package)
-                staging.rename(package)
-            print(f"Local and Marketplace package available in {package}", flush=True)
+        env.update(RELEASE_VERSION=version, RELEASE_SOURCE_SHA=commit)
+        env.pop("HA_SMOKE_TESTED", None)
+        subprocess.run([str(node), "scripts/prepare-release.mjs"], cwd=workspace, env=env, check=True)
+        names = ("flowio-home-assistant-cards.js", "release-metadata.json",
+                 "THIRD_PARTY_NOTICES.txt", "LICENSE", "package-lock.json", "RELEASE_NOTES.md")
+        if git("rev-parse", "HEAD") != commit or git("status", "--porcelain", "--untracked-files=no"):
+            raise RuntimeError("Source changed during packaging")
+        package.parent.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=package.parent) as temp:
+            staging = Path(temp) / "marketplace"
+            staging.mkdir()
+            for name in names:
+                shutil.copy2(workspace / "dist" / name, staging / name)
+            (staging / "SHA256SUMS").write_text("".join(
+                hashlib.sha256((staging / name).read_bytes()).hexdigest() + "  " + name + "\n"
+                for name in names), encoding="utf-8")
+            if package.name in local_packages():
+                raise RuntimeError(f"Package already exists: {package}")
+            staging.rename(package)
+        print(f"Local and Marketplace package available in {package}", flush=True)
     elif mode == "check":
         run("run", "check")
     elif mode == "test":
@@ -225,13 +224,8 @@ def main():
         first = run("audit", check=False)
         second = run("audit", "--omit=dev", check=False)
         return first or second
-    if publish_mode:
-        tag = "v" + version
-        # Numéro incrémenté automatiquement (v<version>.<N>) ; FLOWIO_HA_RELEASE=<N> force un numéro.
-        number = os.environ.get("FLOWIO_HA_RELEASE", "auto")
-        if number != "auto" and (not number.isascii() or not number.isdecimal() or number.startswith("0")):
-            raise RuntimeError("FLOWIO_HA_RELEASE must be a positive integer")
-        tag += "." + number
+    if publish:
+        tag = "v" + package.name
         subprocess.run([sys.executable, str(ROOT / "scripts" / "draft-release.py"),
                         str(package), tag], cwd=ROOT, check=True)
     return 0

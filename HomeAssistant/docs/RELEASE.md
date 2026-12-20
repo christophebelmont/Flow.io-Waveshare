@@ -47,4 +47,10 @@ pio run -e homeassistant -t release
 
 Cette seule commande lance les tests, compile, prépare le paquet, puis publie. Aucun fichier suivi par git ne doit être modifié. `-t package` reste utile pour préparer le paquet en local sans le publier.
 
-Le tag est `v<version>.<N>` (ex. `v2026.12.15.19`) : `N` est calculé automatiquement, plus grand numéro existant (releases, brouillons et tags, y compris les anciens `-beta.<N>`) plus 1. Pour forcer un numéro : `FLOWIO_HA_RELEASE=<N>`. La release est **publiée directement** sur le dépôt courant (déduit de `gh`, aucun propriétaire en dur), prête pour HACS ; `FLOWIO_HA_DRAFT=1` la garde en brouillon. Un tag ou une release existants ne sont jamais remplacés.
+Le paquet `HomeAssistant/binary/<version>.<N>/` et le tag `v<version>.<N>` utilisent le même numéro. Par exemple, pour le firmware `2026.12.15`, le dossier `2026.12.15.19/` correspond au tag `v2026.12.15.19`. Les anciens dossiers sans numéro restent intacts.
+
+- `release` prend le plus grand numéro de cette version parmi les paquets locaux, les releases GitHub, les brouillons et les tags distants (y compris `-beta.<N>`), puis ajoute 1. Le premier numéro est 1.
+- `package` et la compilation par défaut utilisent uniquement les paquets locaux. Chaque paquet conservé occupe un numéro, même si la publication échoue. Il est donc inutile de lancer `package` avant `release`.
+- `FLOWIO_HA_RELEASE=<N>` impose un entier positif disponible. En cas de conflit, la commande s'arrête sans remplacer le paquet ni la release.
+
+La commande `release` publie directement sur le dépôt GitHub correspondant à `origin`. Utiliser `FLOWIO_HA_DRAFT=1` pour créer un brouillon.
