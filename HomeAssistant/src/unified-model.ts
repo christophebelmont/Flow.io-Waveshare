@@ -106,6 +106,7 @@ export function isCard(section: UnifiedSection): section is CardSection {
 }
 
 export interface UnifiedConfig {
+  /** Titre affiché au-dessus des sections ; vide = aucun titre. */
   title: string;
   controller?: string;
   design: Design;
@@ -156,7 +157,7 @@ export function normalizeUnifiedConfig(input: unknown): UnifiedConfig {
   const sections = (raw.sections ?? DEFAULT_SECTIONS.map(section => ({ ...section }))) as unknown[];
   const controller = text(raw.controller, 'controller');
   return {
-    title: typeof raw.title === 'string' ? raw.title : 'Flow.io',
+    title: text(raw.title, 'title') ?? '',
     controller,
     design: normalizeDesign(raw.design),
     columns,
@@ -195,7 +196,7 @@ export function sectionLabel(section: UnifiedSection): string {
 export function serializeUnifiedConfig(config: UnifiedConfig) {
   return {
     type: 'custom:flowio-card',
-    title: config.title,
+    ...(config.title ? { title: config.title } : {}),
     ...(config.controller ? { controller: config.controller } : {}),
     design: config.design,
     columns: config.columns,

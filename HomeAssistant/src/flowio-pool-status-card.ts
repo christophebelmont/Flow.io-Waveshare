@@ -1,13 +1,14 @@
-import { LitElement, html, css, nothing } from 'lit';
+import { html, css, nothing } from 'lit';
 import { designClass } from './design';
 import { InstanceController } from './instance';
+import { FlowioSectionElement } from './section-element';
 import type { Hass } from './model';
 import { normalizePoolStatusConfig, poolStatus, statusDescription, type PoolStatusConfig, type StatusTone } from './pool-status-model';
 
 const STATUS_ICONS: Record<StatusTone, string> = { ok: 'mdi:check', alert: 'mdi:exclamation-thick', unknown: 'mdi:help' };
 
 /** État du bassin : état général et phrase du mode de fonctionnement, comme le bandeau d'accueil de l'interface web. */
-class FlowioPoolStatusCard extends LitElement {
+class FlowioPoolStatusCard extends FlowioSectionElement {
   readonly instanceResolver = new InstanceController(this, () => this.hass, () => this.config);
   static properties = { hass: { attribute: false }, config: { state: true } };
   declare hass?: Hass;
@@ -17,7 +18,7 @@ class FlowioPoolStatusCard extends LitElement {
   setConfig(input: unknown) { this.config = normalizePoolStatusConfig(input); }
   getCardSize() { return 2; }
 
-  render() {
+  protected renderSection() {
     const config = this.config, hass = this.hass;
     if (!config || !hass) return html`<ha-card><div class=body>En attente de Home Assistant…</div></ha-card>`;
     const status = poolStatus(hass, config.instance), description = statusDescription(hass, config.instance);

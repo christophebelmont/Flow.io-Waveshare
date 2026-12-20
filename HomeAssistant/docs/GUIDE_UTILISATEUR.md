@@ -38,13 +38,15 @@ HACS signale les nouvelles versions (numéro `année.mois.jour.N`, par exemple `
 3. Taper **Flow.io** dans la recherche : une seule carte est proposée, **Flow.io**.
 4. L'ajouter, puis composer son contenu dans l'éditeur (section suivante) et **Enregistrer**.
 
+Les anciennes cartes `custom:flowio-*-card` ne sont plus proposées. Utilisées seules dans un tableau de bord, elles affichent un avis d'obsolescence : les recréer avec la carte unique (« 4 bis »).
+
 Le détail des blocs (filtration, traitement, alarmes, historiques, PAC, AquaGem…) est dans le [README](../README.md).
 
 ## 4 bis. La carte unique « Flow.io »
 
 Une seule carte remplace les cartes séparées. On la compose **élément par élément** dans l'éditeur visuel.
 
-**Réglages généraux** : titre, instance Flow.io (détectée automatiquement), design (Flow.io ou standard), nombre de colonnes (automatique, ou 1 à 4).
+**Réglages généraux** : titre (une carte neuve porte « Flow.io » ; vider le champ retire l'en-tête, sans être remplacé automatiquement), instance Flow.io (détectée automatiquement), design (Flow.io ou standard), nombre de colonnes (automatique, ou 1 à 4).
 
 **Ajouter des éléments** (groupes déroulants, une carte neuve ne contient que le logo Flow.io) :
 - **Piscine** : logo, mesures Eau, Air, pH, ORP, Pression (jauge en demi-cercle par défaut, ou 3/4 de cercle, barre, valeur seule ; les zones de couleur indiquent la qualité), état du bassin (état général et phrase du mode Auto, Manu ou Hiver, comme l'accueil de l'interface web), lien.

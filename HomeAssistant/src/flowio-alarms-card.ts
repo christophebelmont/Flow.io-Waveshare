@@ -1,12 +1,13 @@
 import { designClass, designField } from './design';
 import { EditorInstances, controllerField } from './instance';
 import { InstanceController } from './instance';
+import { FlowioSectionElement } from './section-element';
 import { LitElement, html, css, nothing } from 'lit';
 import { alarmEntries, alarmSummary, normalizeAlarmsConfig, type AlarmsConfig } from './alarms-model';
 import { commonEntityPrefix, displayName } from './names';
 import type { Hass } from './model';
 
-class FlowioAlarmsCard extends LitElement {
+class FlowioAlarmsCard extends FlowioSectionElement {
   readonly instanceResolver = new InstanceController(this, () => this.hass, () => this.config);
   static properties = { hass: { attribute: false }, config: { state: true } };
   declare hass?: Hass;
@@ -23,7 +24,7 @@ class FlowioAlarmsCard extends LitElement {
     }
   }
 
-  render() {
+  protected renderSection() {
     const config = this.config, hass = this.hass;
     if (!config || !hass) return html`<ha-card><div class=body>En attente de Home Assistant…</div></ha-card>`;
     const summary = alarmSummary(hass, config.instance);

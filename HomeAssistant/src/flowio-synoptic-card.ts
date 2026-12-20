@@ -6,6 +6,7 @@ import { arcMarker, bandPath, pressureQuality, qualityFor, type GaugeQuality } f
 import { numericValue, userScale } from './gauge-model';
 import { gaugeUnit } from './header-model';
 import { EditorInstances, InstanceController, controllerField } from './instance';
+import { FlowioSectionElement } from './section-element';
 import { entityFor } from './instance-registry';
 import { available, type Hass } from './model';
 import { ACCESSORIES, fraction, flowLitresPerMinute, meterDigits, meterLitres, normalizeSynopticConfig, serializeSynopticConfig, showKey, visibleButtons, type SynopticConfig } from './synoptic-model';
@@ -46,7 +47,7 @@ const MACH_Y = 345, PUMP_X = 436, PAC_X = 598, MODE_X = 510;
  * Synoptique de la piscine : le bassin et ses cadrans, la canalisation avec les doseurs, la pompe, la PAC et le compteur,
  * puis une rangée de boutons. Les valeurs viennent des entités de l'instance ; les accessoires s'activent un à un.
  */
-class FlowioSynopticCard extends LitElement {
+class FlowioSynopticCard extends FlowioSectionElement {
   readonly instanceResolver = new InstanceController(this, () => this.hass, () => this.config);
   static properties = { hass: { attribute: false }, config: { state: true }, awaiting: { state: true } };
   /** Commandes envoyées dont le firmware n'a pas encore confirmé le nouvel état (id → état attendu). */
@@ -326,7 +327,7 @@ class FlowioSynopticCard extends LitElement {
     </div>`;
   }
 
-  render() {
+  protected renderSection() {
     const config = this.config, hass = this.hass;
     if (!config || !hass) return html`<ha-card><div class=body>En attente de Home Assistant…</div></ha-card>`;
     const show = config.show, water = this.number(this.entity('water_temperature')), waterState = this.state(this.entity('water_temperature'));

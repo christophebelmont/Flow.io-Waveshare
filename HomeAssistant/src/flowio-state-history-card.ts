@@ -1,6 +1,7 @@
 import { designClass, designField } from './design';
 import { EditorInstances, controllerField } from './instance';
 import { InstanceController } from './instance';
+import { FlowioSectionElement } from './section-element';
 import { LitElement, html, css, nothing, type PropertyValues } from 'lit';
 import './order-list';
 import type { EntityState, Hass } from './model';
@@ -42,7 +43,7 @@ interface Row {
 const TICKS = ['00:00', '03:00', '06:00', '09:00', '12:00', '15:00', '18:00', '21:00', '24:00'];
 const DAY_MS = 86400000;
 
-class FlowioStateHistoryCard extends LitElement {
+class FlowioStateHistoryCard extends FlowioSectionElement {
   readonly instanceResolver = new InstanceController(this, () => this.hass, () => this.config);
   static properties = {
     hass: { attribute: false },
@@ -169,7 +170,7 @@ class FlowioStateHistoryCard extends LitElement {
       <span class=row-total style=${`grid-row:${line};grid-column:4`}>${formatDuration(row.total)}</span>`;
   }
 
-  render() {
+  protected renderSection() {
     const config = this.config;
     if (!config) return nothing;
     const rows = this.rows;

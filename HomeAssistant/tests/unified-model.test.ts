@@ -30,6 +30,15 @@ describe('carte unique : modèle', () => {
     expect(serializeUnifiedConfig(normalizeUnifiedConfig({})).type).toBe('custom:flowio-card');
   });
 
+  it('ne remplit pas le titre général : vide = aucun titre', () => {
+    expect(normalizeUnifiedConfig({}).title).toBe('');
+    expect(normalizeUnifiedConfig({ title: '' }).title).toBe('');
+    expect(normalizeUnifiedConfig({ title: 'Piscine' }).title).toBe('Piscine');
+    expect(() => normalizeUnifiedConfig({ title: 3 })).toThrow();
+    expect(serializeUnifiedConfig(normalizeUnifiedConfig({ title: '' }))).not.toHaveProperty('title');
+    expect(serializeUnifiedConfig(normalizeUnifiedConfig({ title: 'Piscine' })).title).toBe('Piscine');
+  });
+
   it('valide les éléments individuels et leurs modes d\'affichage', () => {
     const config = normalizeUnifiedConfig({ sections: [
       { type: 'measure', role: 'pressure' }, { type: 'measure', role: 'ph', display: 'three_quarter' },

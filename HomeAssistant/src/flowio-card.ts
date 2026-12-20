@@ -3,6 +3,7 @@ import './flowio-cards';
 import { applyDesignStyles } from './design';
 import './flowio-element';
 import { normalizeUnifiedConfig, serializeUnifiedConfig, childConfig, elementConfig, isElement, sectionIcon, sectionLabel, type UnifiedConfig, type UnifiedSection, SECTIONS } from './unified-model';
+import { markSectionElement } from './section-element';
 import type { Hass } from './model';
 
 type CardElement = HTMLElement & { hass?: Hass; setConfig?: (config: unknown) => void };
@@ -19,7 +20,8 @@ export class FlowioCard extends LitElement {
   private readonly mounted = new Map<number, { element: CardElement; key: string }>();
 
   static getConfigElement() { return document.createElement('flowio-card-editor'); }
-  static getStubConfig() { return serializeUnifiedConfig(normalizeUnifiedConfig({})); }
+  /** Carte neuve : titre « Flow.io » (effaçable dans l'éditeur) et logo seul. */
+  static getStubConfig() { return { ...serializeUnifiedConfig(normalizeUnifiedConfig({})), title: 'Flow.io' }; }
   getCardSize() { return Math.max(1, this.config?.sections.filter(s => s.enabled).length ?? 1) * 3; }
   getGridOptions() { return { columns: 12, min_columns: 6 }; }
 
@@ -60,6 +62,7 @@ export class FlowioCard extends LitElement {
       if (!entry || entry.element.localName !== tag || entry.element.parentElement !== slot) {
         slot.replaceChildren();
         entry = { element: document.createElement(tag) as CardElement, key: '' };
+        markSectionElement(entry.element);
         slot.append(entry.element);
         this.mounted.set(index, entry);
       }

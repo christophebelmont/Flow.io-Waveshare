@@ -137,3 +137,16 @@ Fin de la liste : `tsc`, 174 tests unitaires et build verts ; branche fusionnée
 
 ## État du bassin (18/12/2026)
 Bloc `pool_status` (`src/flowio-pool-status-card.ts`, `src/pool-status-model.ts`) : oublié lors de la suppression de la carte d'entête. Textes repris de l'interface web (`pool.summary.*`, `pool.state.*` dans `fr.json`) ; sans jauges. L'ancien calcul (`poolStatus`, `statusDescription`) est retiré de `header-model.ts`.
+
+## Cartes rendues inopérantes et pompe de filtration (20/12/2026)
+- Les anciennes cartes ne s'affichent plus seules. `src/section-element.ts` introduit la marque `data-flowio-section`, l'avis `flowio-obsolete-notice` et la base `FlowioSectionElement` (rendu via `renderSection()`). `flowio-card` marque chaque composant qu'elle instancie ; les 15 cartes héritent de la base. Hors carte unique, une carte affiche l'avis d'obsolescence à la place de son contenu (choix validé : avis au rendu, pas de renommage des tags).
+- Démo `demo/cards.html` : ses cartes sont marquées comme sections pour rester visibles ; nouveau test e2e `e2e/section-gate.spec.ts` (carte seule → avis).
+- Carte Filtration : réglage `show_pump` (case « Afficher la pompe animée » dans l'éditeur) pour masquer la pompe animée de l'en-tête ; `src/filtration-model.ts`, éditeur de la carte, `tests/filtration-card.test.ts`, e2e `e2e/filtration-card.spec.ts`.
+- Vérifié : `tsc`, 178 tests unitaires, build, 13 tests e2e.
+- Reste : les cartes internes (`flowio-element`, `flowio-machine`, `flowio-graph-chart`, `flowio-history-chart`, `flowio-order-list`) ne sont pas des cartes proposées et ne sont donc pas filtrées.
+
+## Titre de la carte graphique (20/12/2026)
+`src/graph-model.ts` et `src/flowio-graph-card.ts` : le titre par défaut n'est plus la chaîne `'Graphique'` (comparaison de chaîne retirée). Le modèle conserve `title` vide par défaut, et le rendu n'affiche le nom de l'entité que si le titre est vide et qu'une seule série est présente ; sans titre ni série unique, l'en-tête n'affiche aucun nom (plus de repli automatique sur « Graphique »). Un titre saisi, y compris « Graphique », est affiché tel quel. Le champ de l'éditeur n'est donc plus prérempli avec « Graphique » (libellé « Titre (vide : nom de l'entité) ») et n'est jamais complété automatiquement. `src/flowio-graph-chart.ts` : l'`aria-label` du graphique omet le titre absent au lieu de produire une virgule orpheline. Tests : `tests/graph-card.test.ts`, e2e `e2e/graph-card.spec.ts`.
+
+## Titre général de la carte unique (20/12/2026)
+`src/unified-model.ts` : `normalizeUnifiedConfig` ne retombe plus sur `'Flow.io'`. Le titre passe par le même helper que les autres champs (`text(raw.title, 'title') ?? ''`) : absent ou vide → chaîne vide, valeur non textuelle → erreur. `serializeUnifiedConfig` omet `title` quand il est vide (champs vides omis, comme le reste du YAML). `src/flowio-card.ts` : `getStubConfig` porte toujours le titre « Flow.io » pour une carte neuve, mais un champ vidé dans l'éditeur n'est plus réécrit. Tests : `tests/unified-model.test.ts`, e2e `e2e/unified-card.spec.ts` (aller-retour éditeur → YAML → éditeur).

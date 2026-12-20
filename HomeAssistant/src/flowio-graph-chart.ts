@@ -132,7 +132,7 @@ class FlowioGraphChart extends LitElement {
   }
 
   render() {
-    return html`${this.error ? html`<p role=alert>${this.error}</p>` : nothing}<div class=plot data-chart=apexcharts role=img aria-label=${`${this.label}, graphique en ${this.unit || 'valeur sans unité'}.`}></div>`;
+    return html`${this.error ? html`<p role=alert>${this.error}</p>` : nothing}<div class=plot data-chart=apexcharts role=img aria-label=${`${this.label ? `${this.label}, ` : ''}graphique en ${this.unit || 'valeur sans unité'}.`}></div>`;
   }
 
   static styles = css`

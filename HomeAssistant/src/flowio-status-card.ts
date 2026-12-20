@@ -1,6 +1,7 @@
 import { designClass, designField } from './design';
 import { EditorInstances, controllerField } from './instance';
 import { InstanceController } from './instance';
+import { FlowioSectionElement } from './section-element';
 import { LitElement, html, css, nothing } from 'lit';
 import { softwareVersion } from './instance-registry';
 import type { Hass } from './model';
@@ -31,7 +32,7 @@ const ICONS: Record<StatusItem, string> = {
   nextion_remote_esp32_firmware_version: 'mdi:monitor-share'
 };
 
-class FlowioStatusCard extends LitElement {
+class FlowioStatusCard extends FlowioSectionElement {
   readonly instanceResolver = new InstanceController(this, () => this.hass, () => this.config);
   static properties = { hass: { attribute: false }, config: { state: true } };
   declare hass?: Hass;
@@ -48,7 +49,7 @@ class FlowioStatusCard extends LitElement {
     }
   }
 
-  render() {
+  protected renderSection() {
     const config = this.config, hass = this.hass;
     if (!config || !hass) return html`<ha-card><div class=body>En attente de Home Assistant…</div></ha-card>`;
     const bindings = statusBindings(config.instance, config.items);

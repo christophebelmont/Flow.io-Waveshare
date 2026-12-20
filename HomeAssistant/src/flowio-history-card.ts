@@ -1,10 +1,11 @@
 import { designClass, designField } from './design';
+import { FlowioSectionElement } from './section-element';
 import { EditorInstances, controllerField } from './instance';
 import { InstanceController } from './instance';
 import{LitElement,html,css,nothing,type PropertyValues}from'lit';import'./flowio-history-chart';import{normalizeHistoryConfig,historyEntityId,historyLabel,type HistoryConfig,type HistoryRole}from'./history-model';import{MEASUREMENTS,roleLabel,type Measurement}from'./entities';import{CALCULATED_VALUES}from'./firmware-model';import{available,type Hass}from'./model';import{iconFor,toneFor}from'./visual';import{baseStyles,historyStyles}from'./card-styles';import{historyPoints,historySummary,historyNumber,historyUnit,type HistoryPoint}from'./history-data';import{ensureHaElements}from'./ha-controls';
 type HistoryHass=Hass&{callApi?:(method:string,path:string)=>Promise<unknown>};type Row={role:HistoryRole;points:HistoryPoint[];unit:string;error?:string};const EMPTY:HistoryPoint[]=[];
 function isMeasurement(role:HistoryRole):role is Measurement{return(MEASUREMENTS as readonly string[]).includes(role);}
-class FlowioHistoryCard extends LitElement{
+class FlowioHistoryCard extends FlowioSectionElement{
   readonly instanceResolver = new InstanceController(this, () => this.hass, () => this.config);
 static properties={hass:{attribute:false},config:{state:true},rows:{state:true},hours:{state:true},loading:{state:true},error:{state:true},controlsError:{state:true},start:{state:true},end:{state:true}};declare hass?:HistoryHass;declare private config?:HistoryConfig;private rows:Row[]=[];private hours=24;private loading=false;private error='';private controlsError='';private start=0;private end=0;private generation=0;private loaded=false;private timer?:number;
 static getConfigElement(){return document.createElement('flowio-history-card-editor');}static getStubConfig(){return normalizeHistoryConfig({});}getCardSize(){return 2+4*((this.config?.measurements.length??0)+(this.config?.calculated_values.length??0));}
@@ -16,7 +17,7 @@ private state(role:HistoryRole){return this.config?this.hass?.states[historyEnti
 private format(n:number|undefined,role:HistoryRole){return n===undefined?'—':new Intl.NumberFormat('fr-FR',{maximumFractionDigits:role==='orp'?0:2}).format(n);}
 private async load(){const c=this.config,h=this.hass,roles=this.roles();if(!c||!h)return;const token=++this.generation;this.error='';this.loading=true;this.loaded=true;if(!roles.length){this.rows=[];this.loading=false;return;}if(!h.callApi){this.rows=[];this.error='Impossible de charger les historiques : API Home Assistant indisponible.';this.loading=false;return;}const api=h.callApi.bind(h);this.end=Date.now();this.start=this.end-this.hours*3600000;const start=this.start,end=this.end;const rows=await Promise.all(roles.map(async(role):Promise<Row>=>{const id=historyEntityId(c.instance,role),sourceUnit=h.states[id]?.attributes.unit_of_measurement,unit=historyUnit(role,sourceUnit);try{const query=new URLSearchParams({filter_entity_id:id,end_time:new Date(end).toISOString()});const response=await api('GET',`history/period/${new Date(start).toISOString()}?${query}`);return{role,unit,points:historyPoints(response,role,sourceUnit,start,end)};}catch{return{role,unit,points:[],error:'Impossible de charger cette mesure. Vérifier le Recorder et les droits.'};}}));if(token!==this.generation||!this.isConnected)return;this.rows=rows;this.loading=false;}
 private select(hours:number){this.hours=hours;this.rows=[];void this.load();}
-render(){
+protected renderSection(){
  const c=this.config;if(!c)return nothing;
  const periods=[...new Set([6,12,24,48,168,this.hours])].sort((a,b)=>a-b),roles=this.roles();
  return html`

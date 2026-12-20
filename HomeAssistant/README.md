@@ -12,7 +12,7 @@ Cartes de supervision et de pilotage pour les entités Home Assistant du firmwar
 
 Une seule carte remplace toutes les autres dans le sélecteur de cartes de Home Assistant. L'éditeur permet d'y ajouter, dans l'ordre voulu, des éléments individuels (jauges, entrées, sorties, valeurs, choix, réglages), des blocs (filtration, traitement, PAC Polytropic, AquaGem, alarmes, historiques, graphique…) et des séparateurs, avec un titre et une icône par section et un nombre de colonnes réglable. Voir le guide utilisateur (`docs/GUIDE_UTILISATEUR.md`, section « La carte unique »).
 
-Les anciennes cartes `custom:flowio-*-card` ne sont plus proposées. Les cartes Piscine, État du bassin (entête), Modes, Équipements et Sondes sont supprimées : leurs éléments se recomposent un à un dans la carte unique. Les autres cartes sont devenues des blocs (`type:` de section) ; il n'y a pas de migration automatique des anciens YAML vers `sections:`.
+Les anciennes cartes `custom:flowio-*-card` ne sont plus proposées. Utilisées seules dans un tableau de bord, elles affichent désormais un avis d'obsolescence invitant à passer à la carte unique. Les cartes Piscine, État du bassin (entête), Modes, Équipements et Sondes sont supprimées : leurs éléments se recomposent un à un dans la carte unique. Les autres cartes sont devenues des blocs (`type:` de section) ; il n'y a pas de migration automatique des anciens YAML vers `sections:`.
 
 ### PAC Polytropic et pompe AquaGem
 
@@ -90,7 +90,7 @@ sections:
       title: Filtration
 ```
 
-La carte affiche la plage de filtration calculée par Flow.io depuis `sensor.<instance>_pl_flt_start` et `sensor.<instance>_pl_flt_stop` : frise sur 24 h, repère de l’heure courante, début, fin et durée prévue. C’est une fenêtre prévue, distincte des compteurs journaliers. `title` et `description` sont personnalisables.
+La carte affiche la plage de filtration calculée par Flow.io depuis `sensor.<instance>_pl_flt_start` et `sensor.<instance>_pl_flt_stop` : frise sur 24 h, repère de l'heure courante, début, fin et durée prévue. C'est une fenêtre prévue, distincte des compteurs journaliers. `title` et `description` sont personnalisables. La pompe animée de l'en-tête s'affiche par défaut ; le réglage `show_pump` (case « Afficher la pompe animée » dans l'éditeur) permet de la masquer.
 
 ## Traitement
 
@@ -209,7 +209,7 @@ sections:
         switch.unit_a_io_flt_pmp: ''
 ```
 
-Un seul graphique ApexCharts, en courbe (`line`) ou en barres (`bar`). `entities` liste les séries (l’éditeur propose toutes les entités du préfixe) ; `name_prefix` retire un texte devant les noms (vide = détection automatique) ; chaque série peut recevoir une couleur via `colors` (choix par pastilles dans l’éditeur, ou code CSS). La couleur n’est portée que par le graphique : en-tête et pied restent au thème. Des boutons de période (6 h, 12 h, 24 h, 7 j) ajustent l’intervalle ; `hours_to_show` fixe la période par défaut (12 h, 1–168). `shades` liste des entités on/off (pdN) : leurs périodes allumées sont ombrées dans le graphique, avec une couleur pastel réglable dans l’éditeur (vide = palette par défaut). Avec une seule entité, l’en-tête affiche son nom, son unité et la valeur actuelle, et le pied le minimum, la moyenne des échantillons et le maximum ; `show_stats: false` masque ce bandeau Min · Moy · Max. Les données proviennent du Recorder ; aucune valeur indisponible n’est remplacée par zéro. Les valeurs sont consolidées selon la période (moyenne par intervalle) via les statistiques du Recorder : 5 min sur 6 h, 10 min sur 12 h, 15 min sur 24 h et 1 h sur 7 j, pour alléger le chargement ; les entités sans statistiques retombent sur l’historique brut, regroupé de la même façon.
+Un seul graphique ApexCharts, en courbe (`line`) ou en barres (`bar`). `entities` liste les séries (l’éditeur propose toutes les entités du préfixe) ; `name_prefix` retire un texte devant les noms (vide = détection automatique) ; chaque série peut recevoir une couleur via `colors` (choix par pastilles dans l’éditeur, ou code CSS). La couleur n’est portée que par le graphique : en-tête et pied restent au thème. Des boutons de période (6 h, 12 h, 24 h, 7 j) ajustent l’intervalle ; `hours_to_show` fixe la période par défaut (12 h, 1–168). `shades` liste des entités on/off (pdN) : leurs périodes allumées sont ombrées dans le graphique, avec une couleur pastel réglable dans l’éditeur (vide = palette par défaut). Avec une seule entité, l’en-tête affiche son nom, son unité et la valeur actuelle, et le pied le minimum, la moyenne des échantillons et le maximum ; `show_stats: false` masque ce bandeau Min · Moy · Max. Le titre (`title`) remplace ce nom : seul un titre vide reprend le nom de l’entité quand une seule série est affichée (aucun titre sinon), un titre saisi est affiché tel quel. Les données proviennent du Recorder ; aucune valeur indisponible n’est remplacée par zéro. Les valeurs sont consolidées selon la période (moyenne par intervalle) via les statistiques du Recorder : 5 min sur 6 h, 10 min sur 12 h, 15 min sur 24 h et 1 h sur 7 j, pour alléger le chargement ; les entités sans statistiques retombent sur l’historique brut, regroupé de la même façon.
 
 ## Historiques
 
