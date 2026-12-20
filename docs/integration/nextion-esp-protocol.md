@@ -206,7 +206,7 @@ printh 23 03 60 03 00
 | 12 | `globals.vaAnORpc.txt` | Bidon traitement | `60` (% 0–100) |
 | 13 | `globals.vaAnWX.txt` | Code météo | `--` tant qu'aucun fournisseur vérifié n'est raccordé |
 | 14 | `globals.vaAnFlow.txt` | Débit instantané | `12.60` (m³/h, 2 décimales) |
-| 15 | `globals.vaAnRPM.txt` | Vitesse mesurée de filtration | `1650` (tr/min) |
+| 15 | `globals.vaAnRPM.txt` | Vitesse mesurée de filtration | `1650` (tr/min, l'écran ajoute « RPM ») ou `60 %` (pompe pilotée en %) |
 | 16 | `globals.vaAnPACsp.txt` | Consigne demandée chauffage PAC | `28.0` (°C, 1 décimale) |
 | 17 | `globals.vaAnIdx.txt` | Index du compteur d'eau (mode 1) | `123456` (nombre entier d'impulsions, éditable dans Flow.io) |
 

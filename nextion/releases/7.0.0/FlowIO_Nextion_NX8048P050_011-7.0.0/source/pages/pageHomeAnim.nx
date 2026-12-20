@@ -590,7 +590,14 @@ on bUpdateGauge.down:
   tAnRPM.txt=globals.vaAnRPM.txt
   if(tAnRPM.txt!="--")
   {
-    tAnRPM.txt+=" RPM"
+    // "60 %" already carries its unit; a bare number is in RPM.
+    strlen tAnRPM.txt,sys0
+    sys0-=1
+    substr tAnRPM.txt,vaPrInt.txt,sys0,1
+    if(vaPrInt.txt!="%")
+    {
+      tAnRPM.txt+=" RPM"
+    }
   }
   tAnFlow.txt=globals.vaAnFlow.txt
   if(tAnFlow.txt!="--")

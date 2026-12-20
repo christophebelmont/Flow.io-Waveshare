@@ -1555,9 +1555,11 @@ bool HMIModule::publishHomeText_(HmiHomeTextField field)
             }
             case HmiHomeTextField::FiltrationRpm:
                 if (readAnimNumber_(store, SerialEquipmentValues::id(
-                        filtrationDeviceSlot_, EquipmentMetric::Observed), number, metadata) &&
-                    strcmp(metadata.displayUnit, "rpm") == 0 && number >= 0.0)
-                    snprintf(value, sizeof(value), "%.0f", number);
+                        filtrationDeviceSlot_, EquipmentMetric::Observed), number, metadata) && number >= 0.0) {
+                    // A bare number means RPM for the HMI; a percentage carries its unit.
+                    if (strcmp(metadata.displayUnit, "rpm") == 0) snprintf(value, sizeof(value), "%.0f", number);
+                    else if (strcmp(metadata.displayUnit, "%") == 0) snprintf(value, sizeof(value), "%.0f %%", number);
+                }
                 break;
             case HmiHomeTextField::PacSetpointC:
                 if (cfgSvc_ && cfgSvc_->toJsonModule) {
