@@ -7875,7 +7875,7 @@ void WebInterfaceModule::startServer_()
             return;
         }
 
-        char reply[320] = {0};
+        char reply[448] = {0};
         LOGI("runtime action id=%u action=%s cmd=%s",
              (unsigned)runtimeIdRaw,
              action->actionId,

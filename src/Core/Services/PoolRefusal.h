@@ -10,7 +10,21 @@
 
 enum class PoolRefusal : uint8_t {
     None,
-    AutoMode, WinterMode,
+    // Automatic control: what holds the equipment in its present state.
+    FiltrationOffSchedule,
+    FiltrationInSchedule,
+    WinterCold,
+    FiltrationNeeded,
+    CycleRunning,
+    WinterStopped,
+    AutomationOff,
+    CirculationDelay,
+    PhReached,
+    OrpReached,
+    HeaterReached,
+    RobotNotToday,
+    RobotDone,
+    NoObstacle,
     ControlNotReady, Starting, Busy,
     PressureHigh, PressureLow, FreezeProtection,
     PhTankLow, DisinfectantTankLow, PhUnavailable, OrpUnavailable,
@@ -28,7 +42,20 @@ enum class PoolRefusal : uint8_t {
 /** Stable wire identifiers, in enum order. They are also the Web translation keys. */
 inline constexpr const char* kPoolRefusalNames[] = {
     "none",
-    "auto_mode", "winter_mode",
+    "filtration_off_schedule",
+    "filtration_in_schedule",
+    "winter_cold",
+    "filtration_needed",
+    "cycle_running",
+    "winter_stopped",
+    "automation_off",
+    "circulation_delay",
+    "ph_reached",
+    "orp_reached",
+    "heater_reached",
+    "robot_not_today",
+    "robot_done",
+    "no_obstacle",
     "control_not_ready", "starting", "busy",
     "pressure_high", "pressure_low", "freeze_protection",
     "ph_tank_low", "disinfectant_tank_low", "ph_unavailable", "orp_unavailable",
@@ -56,9 +83,15 @@ inline PoolRefusal poolRefusalFromName(const char* name)
     return PoolRefusal::None;
 }
 
-struct PoolRefusalDetail {
+struct PoolRefusalFact {
     PoolRefusal reason = PoolRefusal::None;
     char device[24] = {0};  // Other equipment responsible for the refusal.
     float value = NAN;      // Measurement and configured limit, when the reason compares them.
     float limit = NAN;
+};
+
+/** The obstacle, and what is ultimately behind it when the obstacle is another equipment. */
+struct PoolRefusalDetail : PoolRefusalFact {
+    uint8_t parent = UINT8_MAX; // Slot of `device`.
+    PoolRefusalFact cause;
 };

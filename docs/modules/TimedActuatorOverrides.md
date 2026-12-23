@@ -126,5 +126,6 @@ Quand `pooldevice.write` ou un forçage est refusé, la réponse contient `err.r
 - PoolLogic ne publie que sa décision. `PoolDeviceRefusal.cpp` en cherche la cause, après le refus, dans le mode
   actif, les alarmes et les capteurs configurés. Il n'autorise ni ne bloque rien. Sans cause identifiée, le motif
   reste `controller`.
-- Une commande directe n'est bloquée que par le démarrage, un changement en cours ou le mode Auto/Hiver.
+- En automatique, `explainAutomaticControl_` nomme l'obstacle réel (plage, circulation, consigne atteinte...), jamais
+  le mode. Ses seuils suivent ceux de PoolLogic : les modifier ensemble.
 - Si une condition de `protect(...)` change dans `PoolLogicControl.cpp`, adapter aussi `explainRoleRefusal_`.

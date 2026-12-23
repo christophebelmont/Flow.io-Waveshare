@@ -248,12 +248,16 @@ private:
     bool overrideAllowed_(uint8_t slot, bool on, PoolRefusalDetail& why) const;
     PoolDeviceSvcStatus svcOverrideRefusalImpl_(uint8_t slot, uint8_t on, PoolRefusalDetail* out) const;
     // Controller refusals are explained from published services, without the state lock.
-    void explainManualRefusal_(uint8_t slot, PoolRefusalDetail& why) const;
+    void followRefusalCause_(PoolRefusalDetail& why) const;
+    PoolRefusalDetail explainStopped_(uint8_t slot) const;
+    void explainManualRefusal_(uint8_t slot, bool on, PoolRefusalDetail& why) const;
+    void explainAutomaticControl_(uint8_t slot, bool on, const PoolOperatingConfiguration& config,
+                                  PoolRefusalDetail& why) const;
     void explainPolicyRefusal_(uint8_t slot, bool on, PoolRefusalDetail& why) const;
     bool explainRoleRefusal_(uint8_t slot, const PoolDeviceAssignments& roles, PoolRefusalDetail& why) const;
     bool readPoolConfig_(const char* module, const char* key, double& out) const;
     bool readPoolAnalog_(const char* idKey, float& out) const;
-    static void setDependencyRefusal_(PoolRefusalDetail* why, PoolRefusal reason, const PoolDeviceSlot& parent);
+    void setDependencyRefusal_(PoolRefusalDetail* why, PoolRefusal reason, uint8_t parent) const;
     static void writeRefusal_(char* reply, size_t len, ErrorCode code, const char* where,
                               const PoolRefusalDetail& why, const uint8_t* slot = nullptr);
     uint64_t overrideUtc_() const;

@@ -806,10 +806,11 @@
       const sentence = tr(key, '');
       if (sentence === key) return '';
       const number = (value) => Number(value).toLocaleString(webUiLocale, { maximumFractionDigits: 2 });
+      const cause = poolRefusalMessage(refusal.cause);
       return sentence
         .replace('{device}', () => String(refusal.device || ''))
         .replace('{value}', () => number(refusal.value))
-        .replace('{limit}', () => number(refusal.limit));
+        .replace('{limit}', () => number(refusal.limit)) + (cause && ' : ' + cause);
     }
 
     function extractApiErrorMessage(data, fallback) {

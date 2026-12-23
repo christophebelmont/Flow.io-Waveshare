@@ -2933,7 +2933,7 @@ bool HMIModule::executeForceRequest_(uint8_t packed)
     const uint8_t slot = resolveForceDevice_(role);
     if (slot >= POOL_DEVICE_MAX || slot != forceSelectedSlot_ || !cmdSvc_ || !cmdSvc_->execute) return false;
     char args[64]{};
-    char reply[256]{};
+    char reply[384]{};
     const auto* pool = services_ ? services_->get<PoolDeviceService>(ServiceId::PoolDevice) : nullptr;
     PoolDeviceSvcMeta meta{};
     if (!pool || !pool->meta || pool->meta(pool->ctx, slot, &meta) != POOLDEV_SVC_OK) return false;
@@ -3266,7 +3266,7 @@ bool HMIModule::executeCommandBool_(const char* cmdName, bool value)
     }
 
     char args[32]{};
-    char reply[256]{};
+    char reply[384]{};
     snprintf(args, sizeof(args), "{\"value\":%s}", value ? "true" : "false");
 
     const bool ok = cmdSvc_->execute(cmdSvc_->ctx, cmdName, args, nullptr, systemActor(), reply, sizeof(reply));
@@ -3293,7 +3293,7 @@ bool HMIModule::executePoolDeviceWrite_(uint8_t slot, bool value)
     }
 
     char args[40]{};
-    char reply[256]{};
+    char reply[384]{};
     snprintf(args, sizeof(args), "{\"slot\":%u,\"value\":%s}", (unsigned)slot, value ? "true" : "false");
 
     const bool ok = cmdSvc_->execute(cmdSvc_->ctx, "pooldevice.write", args, nullptr, systemActor(), reply, sizeof(reply));

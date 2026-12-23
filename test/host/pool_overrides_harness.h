@@ -97,6 +97,7 @@ public:
   PoolDeviceFeedback feedback{};
   PoolDeviceTarget desired, effective;
   float requestedRpm=0;
+  uint32_t actualOnSinceMs=0;
   bool retryExpiredCommand=false;
   bool bootResumePending=false;
   uint32_t revision=0, rs485LastObservationMs=0, aquaStableSinceMs=0;
@@ -141,13 +142,15 @@ public:
  bool lockState_() const {return true;}
  void unlockState_() const {}
  bool dependenciesSatisfied_(uint8_t slot, bool = false, PoolRefusalDetail* why = nullptr) const {
-   if (!slots_[slot].dependencies) setDependencyRefusal_(why, PoolRefusal::DependencyOff, slots_[0]);
+   if (!slots_[slot].dependencies) setDependencyRefusal_(why, PoolRefusal::DependencyOff, 0);
    return slots_[slot].dependencies;
  }
- static void setDependencyRefusal_(PoolRefusalDetail* why, PoolRefusal reason, const PoolDeviceSlot& parent) {
+ void setDependencyRefusal_(PoolRefusalDetail* why, PoolRefusal reason, uint8_t parent) const {
    if (!why) return;
-   why->reason=reason; snprintf(why->device,sizeof(why->device),"%s",parent.def.label);
+   why->reason=reason; why->parent=parent; snprintf(why->device,sizeof(why->device),"%s",slots_[parent].def.label);
  }
+ void followRefusalCause_(PoolRefusalDetail&) const;
+ PoolRefusalDetail explainStopped_(uint8_t) const;
  static bool maxUptimeReached_(const PoolDeviceSlot& s){return s.maxUptime;}
  bool persistRunning_(uint8_t, bool) const { return !storage.fail; }
  void tickDevices_(uint32_t, bool) {
@@ -174,7 +177,8 @@ public:
  bool overrideReady_(uint8_t,PoolRefusalDetail&) const;
  bool overrideAllowed_(uint8_t,bool,PoolRefusalDetail&) const;
  PoolDeviceSvcStatus svcOverrideRefusalImpl_(uint8_t,uint8_t,PoolRefusalDetail*) const;
- void explainManualRefusal_(uint8_t,PoolRefusalDetail&) const;
+ void explainManualRefusal_(uint8_t,bool,PoolRefusalDetail&) const;
+ void explainAutomaticControl_(uint8_t,bool,const PoolOperatingConfiguration&,PoolRefusalDetail&) const;
  void explainPolicyRefusal_(uint8_t,bool,PoolRefusalDetail&) const;
  bool explainRoleRefusal_(uint8_t,const PoolDeviceAssignments&,PoolRefusalDetail&) const;
  bool readPoolConfig_(const char*,const char*,double&) const;

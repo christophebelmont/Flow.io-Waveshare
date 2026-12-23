@@ -1023,11 +1023,13 @@ void PoolDeviceModule::tickDevices_(uint32_t nowMs, bool allowPersist)
     }
 }
 
-void PoolDeviceModule::setDependencyRefusal_(PoolRefusalDetail* why, PoolRefusal reason, const PoolDeviceSlot& parent)
+void PoolDeviceModule::setDependencyRefusal_(PoolRefusalDetail* why, PoolRefusal reason, uint8_t parent) const
 {
     if (!why) return;
+    const auto& s = slots_[parent];
     why->reason = reason;
-    snprintf(why->device, sizeof(why->device), "%s", parent.def.label[0] ? parent.def.label : (parent.id ? parent.id : ""));
+    why->parent = parent;
+    snprintf(why->device, sizeof(why->device), "%s", s.def.label[0] ? s.def.label : (s.id ? s.id : ""));
 }
 
 bool PoolDeviceModule::dependenciesSatisfied_(uint8_t slotIdx, bool continuing, PoolRefusalDetail* why) const
@@ -1074,7 +1076,7 @@ bool PoolDeviceModule::dependenciesSatisfied_(uint8_t slotIdx, bool continuing, 
             case PoolDependencyState::Fault: reason = PoolRefusal::DependencyFault; break;
             case PoolDependencyState::Unconfirmed: reason = PoolRefusal::DependencyUnconfirmed; break;
         }
-        setDependencyRefusal_(why, reason, dep);
+        setDependencyRefusal_(why, reason, i);
         return false;
     }
     return true;

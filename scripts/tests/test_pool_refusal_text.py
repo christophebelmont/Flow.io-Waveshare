@@ -23,7 +23,8 @@ class PoolRefusalTextTests(unittest.TestCase):
             found = {key: text for key, text in texts.items() if key.startswith('refusal.')}
             self.assertEqual(set(found), reasons)
             for key, text in found.items():
-                named = (key.startswith('refusal.dependency_') and key != 'refusal.dependency_invalid')
+                named = key == 'refusal.filtration_needed' or (
+                    key.startswith('refusal.dependency_') and key != 'refusal.dependency_invalid')
                 self.assertEqual('{device}' in text, named, key)
 
 

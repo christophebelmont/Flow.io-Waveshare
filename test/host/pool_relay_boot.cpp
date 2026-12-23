@@ -159,7 +159,7 @@ public:
     void tickDevices_(uint32_t, bool = true);
     PoolDeviceSvcStatus svcSetWritesEnabledImpl_(uint8_t);
     bool dependenciesSatisfied_(uint8_t, bool = false, PoolRefusalDetail* = nullptr) const;
-    static void setDependencyRefusal_(PoolRefusalDetail*, PoolRefusal, const PoolDeviceSlot&);
+    void setDependencyRefusal_(PoolRefusalDetail*, PoolRefusal, uint8_t) const;
     static bool maxUptimeReached_(const PoolDeviceSlot&);
     static uint32_t toSeconds_(uint64_t);
     static bool isFiniteNonNegative_(float value) { return isfinite(value) && value >= 0; }

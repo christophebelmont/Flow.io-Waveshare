@@ -54,7 +54,7 @@ bool PoolDeviceModule::overrideDependenciesSatisfied_(uint8_t slot, PoolRefusalD
         else if (parent.feedback.error) reason = PoolRefusal::DependencyFault;
         else if (parent.feedback.quality == PoolFeedbackQuality::Stale) reason = PoolRefusal::DependencyUnconfirmed;
         else continue;
-        setDependencyRefusal_(why, reason, parent);
+        setDependencyRefusal_(why, reason, i);
         return false;
     }
     return true;
@@ -103,6 +103,7 @@ PoolDeviceSvcStatus PoolDeviceModule::svcOverrideRefusalImpl_(uint8_t slot, uint
     if (overrideReady_(slot, *out)) (void)overrideAllowed_(slot, on != 0, *out);
     unlockState_();
     if (out->reason == PoolRefusal::Controller) explainPolicyRefusal_(slot, on != 0, *out);
+    followRefusalCause_(*out);
     return POOLDEV_SVC_OK;
 }
 
@@ -403,6 +404,7 @@ bool PoolDeviceModule::svcOverrideCommandImpl_(const CommandRequest& req, char* 
             if (!overrideAllowed_(slot, value, why)) {
                 unlockState_();
                 if (why.reason == PoolRefusal::Controller) explainPolicyRefusal_(slot, value, why);
+                followRefusalCause_(why);
                 writeRefusal_(reply, replyLen, ErrorCode::InterlockBlocked, where, why);
                 return false;
             }

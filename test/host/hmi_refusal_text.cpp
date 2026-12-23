@@ -10,7 +10,8 @@ int main()
         detail.reason = PoolRefusal(i);
         assert(poolRefusalFromName(poolRefusalName(detail.reason)) == detail.reason);
         // Longest accented name and extreme temperatures.
-        const bool named = (detail.reason >= PoolRefusal::DependencyOff && detail.reason <= PoolRefusal::DependencyBlocked);
+        const bool named = (detail.reason >= PoolRefusal::DependencyOff && detail.reason <= PoolRefusal::DependencyBlocked) ||
+            detail.reason == PoolRefusal::FiltrationNeeded;
         if (named) strcpy(detail.device, "\xC3\xA9\xC3\xA9\xC3\xA9\xC3\xA9\xC3\xA9\xC3\xA9\xC3\xA9\xC3\xA9\xC3\xA9\xC3\xA9\xC3\xA9x");
         detail.value = -10.5f; detail.limit = 40.5f;
         char text[64];

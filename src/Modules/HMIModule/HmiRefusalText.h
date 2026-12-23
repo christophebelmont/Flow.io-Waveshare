@@ -9,8 +9,13 @@ constexpr size_t kHmiRefusalTextMax = 28;
 inline const char* hmiRefusalLabel(PoolRefusal reason)
 {
     switch (reason) {
-        case PoolRefusal::AutoMode: return "Bloque par le mode Auto";
-        case PoolRefusal::WinterMode: return "Bloque par le mode Hiver";
+        case PoolRefusal::FiltrationNeeded: return " en marche";
+        case PoolRefusal::CycleRunning: return "Cycle auto en cours";
+        case PoolRefusal::WinterStopped: return "Arrete pour hivernage";
+        case PoolRefusal::AutomationOff: return "Gestion auto desactivee";
+        case PoolRefusal::RobotNotToday: return "Pas de robot ce jour";
+        case PoolRefusal::RobotDone: return "Robot deja passe";
+        case PoolRefusal::NoObstacle: return "Depart auto en attente";
         case PoolRefusal::ControlNotReady: return "Changement reglage en cours";
         case PoolRefusal::Starting: return "Demarrage en cours";
         case PoolRefusal::Busy: return "Controleur occupe";
@@ -47,6 +52,13 @@ inline const char* hmiRefusalLabel(PoolRefusal reason)
         case PoolRefusal::SavePending: return "Enregistrement en cours";
         case PoolRefusal::SaveFailed: return "Echec d'enregistrement";
         case PoolRefusal::Controller: return "Securite, cause inconnue";
+        case PoolRefusal::FiltrationOffSchedule:
+        case PoolRefusal::FiltrationInSchedule:
+        case PoolRefusal::WinterCold:
+        case PoolRefusal::CirculationDelay:
+        case PoolRefusal::PhReached:
+        case PoolRefusal::OrpReached:
+        case PoolRefusal::HeaterReached:
         case PoolRefusal::WaterTooCold:
         case PoolRefusal::None:
         case PoolRefusal::Count: break;
@@ -54,11 +66,20 @@ inline const char* hmiRefusalLabel(PoolRefusal reason)
     return "";
 }
 
-inline void hmiRefusalText(const PoolRefusalDetail& detail, char* out, size_t len)
+// One short line: the original cause when it is known, otherwise the obstacle.
+inline void hmiRefusalText(const PoolRefusalDetail& refusal, char* out, size_t len)
 {
+    const PoolRefusalFact& detail = refusal.cause.reason != PoolRefusal::None ? refusal.cause : refusal;
     const double value = detail.value, limit = detail.limit;
     switch (detail.reason) {
         case PoolRefusal::WaterTooCold: snprintf(out, len, "Eau %.1fC, mini %.1fC", value, limit); return;
+        case PoolRefusal::FiltrationOffSchedule: snprintf(out, len, "Hors plage %.0fh-%.0fh", value, limit); return;
+        case PoolRefusal::FiltrationInSchedule: snprintf(out, len, "Plage en cours: %.0fh-%.0fh", value, limit); return;
+        case PoolRefusal::WinterCold: snprintf(out, len, "Air %.1fC, seuil %.1fC", value, limit); return;
+        case PoolRefusal::CirculationDelay: snprintf(out, len, "Filtration %.0f/%.0f min", value, limit); return;
+        case PoolRefusal::PhReached: snprintf(out, len, "pH %.2f, consigne %.2f", value, limit); return;
+        case PoolRefusal::OrpReached: snprintf(out, len, "ORP %.0f, depart < %.0f", value, limit); return;
+        case PoolRefusal::HeaterReached: snprintf(out, len, "Eau %.1fC, depart < %.1fC", value, limit); return;
         default: break;
     }
     const char* label = hmiRefusalLabel(detail.reason);

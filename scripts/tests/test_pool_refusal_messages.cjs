@@ -22,6 +22,8 @@ assert.equal(en(reply({ reason: 'pressure_low' }), ''), 'the low pressure alarm 
 assert.equal(fr(reply({ reason: 'dependency_off', device: 'Pompe $& A' }), ''), '« Pompe $& A » est à l’arrêt');
 assert.equal(fr(reply({ reason: 'water_too_cold', value: 12.3, limit: 15 }), ''),
   'l’eau est à 12,3 °C, sous le minimum de 15 °C réglé pour l’électrolyseur');
+assert.equal(fr(reply({ reason: 'dependency_off', device: 'Filtration', cause: { reason: 'pressure_low' } }), ''),
+  '« Filtration » est à l’arrêt : l’alarme de pression basse est active');
 // Older or newer firmware: the technical code stays visible.
 assert.equal(fr(reply({}), ''), 'InterlockBlocked @ pooldevice.override');
 assert.equal(fr(reply({ reason: 'future_reason' }), ''), 'InterlockBlocked @ pooldevice.override');
