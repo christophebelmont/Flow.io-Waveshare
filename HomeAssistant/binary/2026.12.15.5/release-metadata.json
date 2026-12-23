@@ -1,0 +1,39 @@
+{
+  "version": "2026.12.15",
+  "commit": "e59a3fef867791423d4e91ac20980d8c6f965acf",
+  "node": "v24.24.0",
+  "builtAt": "2026-12-23T10:20:44.727Z",
+  "bundleSha256": "8764c52ed4eeea41eafbe43b0138f9a7d05f530007cc621904eb76a459e8fad0",
+  "lockfileSha256": "625205307b5cce192b98bf12b36cdd8f92a24ae608eb18d4346e579ba4db136c",
+  "packages": [
+    {
+      "name": "@lit/reactive-element",
+      "version": "2.1.2",
+      "license": "BSD-3-Clause"
+    },
+    {
+      "name": "apexcharts",
+      "version": "4.7.0",
+      "license": "MIT"
+    },
+    {
+      "name": "lit",
+      "version": "3.3.3",
+      "license": "BSD-3-Clause"
+    },
+    {
+      "name": "lit-element",
+      "version": "4.2.2",
+      "license": "BSD-3-Clause"
+    },
+    {
+      "name": "lit-html",
+      "version": "3.3.3",
+      "license": "BSD-3-Clause"
+    }
+  ],
+  "validation": {
+    "homeAssistantSmokeTest": "not declared",
+    "physicalInstallation": "not certified by this build"
+  }
+}
