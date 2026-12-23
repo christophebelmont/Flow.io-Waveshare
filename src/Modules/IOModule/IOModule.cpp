@@ -3081,36 +3081,65 @@ bool IOModule::resolveDsBusAddress_(OneWireBus* bus, const char* runtimeKey, uin
 {
     if (!bus || !runtimeKey || !outAddr) return false;
 
-    bus->begin();
-    const uint8_t count = bus->deviceCount();
+    // A present probe can miss one search: give it several before concluding.
+    constexpr uint8_t kMaxAttempts = 5U;
+    constexpr uint32_t kRetryDelayMs = 10U;
 
+    bus->begin();
+
+    uint8_t cached[8]{};
     size_t len = 0U;
     const bool readOk = cfgSvc_ && cfgSvc_->readRuntimeBlob
-        ? cfgSvc_->readRuntimeBlob(cfgSvc_->ctx, runtimeKey, outAddr, 8U, &len)
-        : (cfgStore_ && cfgStore_->readRuntimeBlob(runtimeKey, outAddr, 8U, &len));
-    if (readOk && len == 8U) {
-        char cached[24]{};
-        formatDs18Address_(outAddr, cached, sizeof(cached));
-        if (bus->hasAddress(outAddr)) {
-            LOGI("DS18B20 resolved from cache key=%s GPIO=%d count=%u rom=%s",
-                 runtimeKey,
-                 bus->pin(),
-                 (unsigned)count,
-                 cached);
-            return true;
+        ? cfgSvc_->readRuntimeBlob(cfgSvc_->ctx, runtimeKey, cached, 8U, &len)
+        : (cfgStore_ && cfgStore_->readRuntimeBlob(runtimeKey, cached, 8U, &len));
+    const bool haveCached = readOk && len == 8U;
+
+    uint8_t found[8]{};
+    bool foundValid = false;
+    uint8_t attempts = 0U;
+    while (attempts < kMaxAttempts) {
+        if (attempts++ > 0U) {
+            vTaskDelay(pdMS_TO_TICKS(kRetryDelayMs));
+            bus->rescan();
         }
-        LOGW("Cached DS18B20 address for %s not found on current bus GPIO=%d count=%u rom=%s; rescanning",
+        if (haveCached && bus->hasAddress(cached)) {
+            memcpy(found, cached, sizeof(found));
+            foundValid = true;
+            break;
+        }
+        uint8_t candidate[8]{};
+        if (bus->deviceCount() != 1U || !bus->getAddress(0, candidate)) continue;
+        memcpy(found, candidate, sizeof(found));
+        foundValid = true;
+        // Another address replaces the known probe only after every attempt.
+        if (!haveCached || memcmp(found, cached, sizeof(found)) == 0) break;
+    }
+
+    if (foundValid) {
+        const bool changed = !haveCached || memcmp(found, cached, sizeof(found)) != 0;
+        memcpy(outAddr, found, sizeof(found));
+        char rom[24]{};
+        formatDs18Address_(found, rom, sizeof(rom));
+        if (haveCached && changed) {
+            char previous[24]{};
+            formatDs18Address_(cached, previous, sizeof(previous));
+            LOGW("DS18B20 probe replaced key=%s GPIO=%d previous=%s", runtimeKey, bus->pin(), previous);
+        }
+        LOGI("DS18B20 resolved by scan key=%s GPIO=%d rom=%s count=%u",
+             runtimeKey, bus->pin(), rom, (unsigned)attempts);
+        if (changed && cfgSvc_ && cfgSvc_->writeRuntimeBlobAsync) {
+            (void)cfgSvc_->writeRuntimeBlobAsync(cfgSvc_->ctx, runtimeKey, outAddr, 8U);
+        }
+        return true;
+    }
+
+    const uint8_t count = bus->deviceCount();
+    if (count != 1U) {
+        LOGW("DS18B20 scan unresolved key=%s GPIO=%d devices=%u expected=1 count=%u",
              runtimeKey,
              bus->pin(),
              (unsigned)count,
-             cached);
-    }
-
-    if (count != 1U) {
-        LOGW("DS18B20 scan unresolved key=%s GPIO=%d count=%u expected=1",
-             runtimeKey,
-             bus->pin(),
-             (unsigned)count);
+             (unsigned)attempts);
         for (uint8_t i = 0; i < count; ++i) {
             uint8_t found[8]{};
             if (!bus->getAddress(i, found)) continue;
@@ -3124,22 +3153,11 @@ bool IOModule::resolveDsBusAddress_(OneWireBus* bus, const char* runtimeKey, uin
         }
         return false;
     }
-    if (!bus->getAddress(0, outAddr)) {
-        LOGW("DS18B20 scan failed to read address key=%s GPIO=%d count=%u",
-             runtimeKey,
-             bus->pin(),
-             (unsigned)count);
-        return false;
-    }
-
-    char resolved[24]{};
-    formatDs18Address_(outAddr, resolved, sizeof(resolved));
-    LOGI("DS18B20 resolved by scan key=%s GPIO=%d rom=%s", runtimeKey, bus->pin(), resolved);
-
-    if (cfgSvc_ && cfgSvc_->writeRuntimeBlobAsync) {
-        (void)cfgSvc_->writeRuntimeBlobAsync(cfgSvc_->ctx, runtimeKey, outAddr, 8U);
-    }
-    return true;
+    LOGW("DS18B20 scan failed to read address key=%s GPIO=%d count=%u",
+         runtimeKey,
+         bus->pin(),
+         (unsigned)attempts);
+    return false;
 }
 
 bool IOModule::configureRuntime_()
