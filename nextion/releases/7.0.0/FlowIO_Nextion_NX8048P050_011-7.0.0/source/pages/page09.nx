@@ -6,13 +6,13 @@ on page09.load:
   sys1=sys1%2
   if(sys1==1)
   {
-    tTitle.txt="Mode hiver : forçage"
+    tHead.txt="Mode hiver : forçage"
   }else if(sys0==1)
   {
-    tTitle.txt="Mode auto : forçage"
+    tHead.txt="Mode auto : forçage"
   }else
   {
-    tTitle.txt="Commande temporisée"
+    tHead.txt="Commande temporisée"
   }
   printh 23 02 50 09
   click bSelect,1
