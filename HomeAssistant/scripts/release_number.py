@@ -5,6 +5,8 @@ import re
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
+# Output of every local build, ignored by Git and replaced at each build.
+LOCAL_PACKAGE = "local"
 
 
 def git(*args):
@@ -32,6 +34,7 @@ def local_packages():
     for path in git("ls-files", "-z", "--", "binary/").split("\0"):
         if path:
             names.add(Path(path).parts[1])
+    names.discard(LOCAL_PACKAGE)
     return names
 
 

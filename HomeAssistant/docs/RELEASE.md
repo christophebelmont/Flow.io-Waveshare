@@ -50,7 +50,8 @@ Cette seule commande lance les tests, compile, prépare le paquet, puis publie. 
 Le paquet `HomeAssistant/binary/<version>.<N>/` et le tag `v<version>.<N>` utilisent le même numéro. Par exemple, pour le firmware `2026.12.15`, le dossier `2026.12.15.19/` correspond au tag `v2026.12.15.19`. Les anciens dossiers sans numéro restent intacts.
 
 - `release` prend le plus grand numéro de cette version parmi les paquets locaux, les releases GitHub, les brouillons et les tags distants (y compris `-beta.<N>`), puis ajoute 1. Le premier numéro est 1.
-- `package` et la compilation par défaut utilisent uniquement les paquets locaux. Chaque paquet conservé occupe un numéro, même si la publication échoue. Il est donc inutile de lancer `package` avant `release`.
+- La compilation par défaut ne crée aucun paquet numéroté : elle remplace `binary/local/`, ignoré par git. Une mise à jour (`git pull`) ne peut donc pas entrer en conflit avec elle.
+- `package` utilise uniquement les paquets locaux. Chaque paquet conservé occupe un numéro, même si la publication échoue. Il est donc inutile de lancer `package` avant `release`.
 - `FLOWIO_HA_RELEASE=<N>` impose un entier positif disponible. En cas de conflit, la commande s'arrête sans remplacer le paquet ni la release.
 
 La commande `release` publie directement sur le dépôt GitHub correspondant à `origin`. Utiliser `FLOWIO_HA_DRAFT=1` pour créer un brouillon.

@@ -122,14 +122,15 @@ Depuis la racine du dépôt firmware :
 
 | Commande | Effet |
 |---|---|
-| `pio run -e homeassistant` | Tests unitaires, vérification TypeScript, bundle `dist/` |
+| `pio run -e homeassistant` | Tests unitaires, bundle `dist/` et paquet local `HomeAssistant/binary/local/` (ignoré par git, remplacé à chaque compilation) |
 | `pio run -e homeassistant -t check` | Vérification TypeScript seule |
 | `pio run -e homeassistant -t test` | Tests unitaires (vitest) |
 | `pio run -e homeassistant -t e2e` | Tests Playwright dans Docker ; compte rendu dans `HomeAssistant/playwright.txt` |
 | `pio run -e homeassistant -t audit` | Audit des dépendances npm |
-| `pio run -e homeassistant -t package` | Paquet HACS local dans `HomeAssistant/binary/<version>.<N>/` |
+| `pio run -e homeassistant -t package` | Nouveau paquet numéroté `HomeAssistant/binary/<version>.<N>/`, à commiter, sur demande seulement (sources commitées exigées) |
 
 - Node 24 minimum ; PlatformIO le télécharge au besoin.
+- Mise à jour du dépôt : `python3 scripts/git_pull_dev.py` fait un `git pull --ff-only`. Si un fichier commité remplace une copie produite par une compilation locale (dossiers `binary/`), la version commitée l'emporte ; tout autre fichier bloquant arrête la mise à jour sans rien toucher.
 - Les tests e2e **doivent** tourner dans Docker (image officielle Playwright) : sinon les captures README diffèrent d'une machine à l'autre. Docker est requis.
 - Les captures du README (`HomeAssistant/docs/flowio-card*.png`) se régénèrent à la main depuis `demo/cards.html?c=2` ; elles ne sont plus testées.
 - Ne jamais commiter `playwright.txt`, `playwright.local.config.ts`, `node_modules`, `dist`, `test-results`.
