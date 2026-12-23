@@ -319,6 +319,7 @@ void setupProfile(AppContext& ctx)
     requireSetup(ReleaseStorage::beginRuntimeFilesystem(), "mount runtime filesystem");
     registerModules(ctx, modules);
     modules.hmiModule.setRemoteUdpServer(&modules.hmiUdpServerModule);
+    modules.poolDeviceModule.configureControllerStates(&modules.poolLogicModule);
     modules.poolDeviceModule.configureDomainStatus(*ctx.domain, &Profiles::Waveshare::IoLayout::bindingPortExists);
     configureIoModule(ctx, modules);
     configurePoolDevices(ctx, modules);

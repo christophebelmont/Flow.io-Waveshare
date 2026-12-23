@@ -73,6 +73,19 @@ static void overridePublication()
     utc = initialUtc;
 }
 
+struct ControllerStates : IRuntimeSnapshotProvider {
+    std::map<std::string, std::string> states;
+    const char* names[4] = {"rt/poollogic/ph", "rt/poollogic/orp", "rt/poollogic/heat_assist", "rt/poollogic/disinfection"};
+    uint16_t runtimeSnapshotCount() const override { return 4; }
+    const char* runtimeSnapshotSuffix(uint16_t i) const override { return names[i]; }
+    RuntimeRouteClass runtimeSnapshotClass(uint16_t) const override { return RuntimeRouteClass::NumericThrottled; }
+    bool runtimeSnapshotAffectsKey(uint16_t, DataKey) const override { return false; }
+    bool buildRuntimeSnapshot(uint16_t i, char* out, size_t len, uint32_t&) const override {
+        const auto it = states.find(names[i]);
+        return it != states.end() && size_t(snprintf(out, len, "%s", it->second.c_str())) < len;
+    }
+};
+
 // Every controller refusal must name the published fact behind it.
 static void refusalReasons()
 {
@@ -230,6 +243,33 @@ static void refusalReasons()
     world.water = 7.6f; assert(direct(Ph, true).reason == R::NoObstacle);
     world.water = 750; assert(direct(Disinfection, true).reason == R::OrpReached);
     assert(direct(Generator, true).reason == R::AutomationOff && manual(true) == R::RobotDone);
+    ControllerStates published;
+    module.controllerStates_ = &published;
+    auto& heat = published.states["rt/poollogic/heat_assist"];
+    auto& oxygen = published.states["rt/poollogic/disinfection"];
+    world.water = 7.6f;
+    auto& ph = published.states["rt/poollogic/ph"];
+    ph = R"({"in":7.6,"sp":7.2,"en":true,"on":60000,"we":90000,"w":600000})";
+    assert(direct(Ph, true).reason == R::DosePause && direct(Ph, true).value == 9);
+    ph = R"({"in":7.21,"sp":7.2,"en":true,"on":0,"we":90000,"w":600000})"; assert(direct(Ph, true).reason == R::DoseTooSmall);
+    assert(direct(Ph, false).reason == R::DosingRunning && direct(Robot, false).reason == R::RobotRunning);
+    heat = R"({"ri":"PROBE_RUNNING","prm":130000,"irm":0})";
+    assert(direct(Heater, true).reason == R::ProbeRunning && direct(Heater, true).value == 3);
+    assert(direct(Filtration, false).reason == R::FiltrationForProbe);
+    heat = R"({"ri":"SETPOINT_INVALID"})"; assert(direct(Heater, true).reason == R::SetpointInvalid);
+    heat = R"({"ri":"HEATING"})"; assert(direct(Heater, true).reason == R::NoObstacle);
+    module.slots_[Filtration].actualOn = false;
+    heat = R"({"ri":"PROBE_WAIT_ADAPTIVE","irm":600000})";
+    assert(direct(Heater, true).reason == R::ProbeWait && direct(Heater, true).value == 10);
+    world.method = PoolDisinfectionMethod::ActiveOxygen;
+    module.slots_[Disinfection].overridePolicy.requiredOnMask = 1;
+    oxygen = R"({"o2":{"block_s":"none","pending_ml":0.0}})"; assert(direct(Disinfection, true).reason == R::OxygenNotDue);
+    oxygen = R"({"o2":{"block_s":"filtration_wait","pending_ml":120.0}})"; assert(direct(Disinfection, true).reason == R::DependencyOff);
+    module.slots_[Filtration].actualOn = true;
+    assert(direct(Disinfection, true).reason == R::CirculationDelay && direct(Filtration, false).reason == R::FiltrationForOxygen);
+    oxygen = R"({"o2":{"block_s":"flow_invalid","pending_ml":120.0}})"; assert(direct(Disinfection, true).reason == R::OxygenFlow);
+    world.method = PoolDisinfectionMethod::ChlorineBromine;
+    module.controllerStates_ = nullptr;
     world.water = 12.34f; world.mode = PoolOperatingMode::Winter;
     assert(direct(Ph, true).reason == R::WinterStopped && direct(Filtration, false).reason == R::WinterCold);
     world.mode = PoolOperatingMode::Automatic;

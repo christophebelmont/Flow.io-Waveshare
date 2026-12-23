@@ -16,6 +16,13 @@ inline const char* hmiRefusalLabel(PoolRefusal reason)
         case PoolRefusal::RobotNotToday: return "Pas de robot ce jour";
         case PoolRefusal::RobotDone: return "Robot deja passe";
         case PoolRefusal::NoObstacle: return "Depart auto en attente";
+        case PoolRefusal::RobotRunning: return "Nettoyage en cours";
+        case PoolRefusal::FillingRunning: return "Remplissage: niveau bas";
+        case PoolRefusal::FiltrationForOxygen: return "Dose oxygene en attente";
+        case PoolRefusal::SetpointInvalid: return "Consigne invalide";
+        case PoolRefusal::OxygenNotDue: return "Pas de dose a injecter";
+        case PoolRefusal::OxygenFlow: return "Debit pompe non regle";
+        case PoolRefusal::OxygenConfig: return "Dose oxygene nulle";
         case PoolRefusal::ControlNotReady: return "Changement reglage en cours";
         case PoolRefusal::Starting: return "Demarrage en cours";
         case PoolRefusal::Busy: return "Controleur occupe";
@@ -59,6 +66,13 @@ inline const char* hmiRefusalLabel(PoolRefusal reason)
         case PoolRefusal::PhReached:
         case PoolRefusal::OrpReached:
         case PoolRefusal::HeaterReached:
+        case PoolRefusal::HeatingRunning:
+        case PoolRefusal::DosingRunning:
+        case PoolRefusal::FiltrationForProbe:
+        case PoolRefusal::ProbeRunning:
+        case PoolRefusal::ProbeWait:
+        case PoolRefusal::DosePause:
+        case PoolRefusal::DoseTooSmall:
         case PoolRefusal::WaterTooCold:
         case PoolRefusal::None:
         case PoolRefusal::Count: break;
@@ -80,6 +94,13 @@ inline void hmiRefusalText(const PoolRefusalDetail& refusal, char* out, size_t l
         case PoolRefusal::PhReached: snprintf(out, len, "pH %.2f, consigne %.2f", value, limit); return;
         case PoolRefusal::OrpReached: snprintf(out, len, "ORP %.0f, depart < %.0f", value, limit); return;
         case PoolRefusal::HeaterReached: snprintf(out, len, "Eau %.1fC, depart < %.1fC", value, limit); return;
+        case PoolRefusal::HeatingRunning: snprintf(out, len, "Chauffe %.1fC/%.1fC", value, limit); return;
+        case PoolRefusal::DosingRunning: snprintf(out, len, "Injection: %.4g/%.4g", value, limit); return;
+        case PoolRefusal::FiltrationForProbe: snprintf(out, len, "Mesure eau: encore %.0f min", value); return;
+        case PoolRefusal::ProbeRunning: snprintf(out, len, "Mesure eau: encore %.0f min", value); return;
+        case PoolRefusal::ProbeWait: snprintf(out, len, "Mesure eau dans %.0f min", value); return;
+        case PoolRefusal::DosePause: snprintf(out, len, "Pause dosage: %.0f min", value); return;
+        case PoolRefusal::DoseTooSmall: snprintf(out, len, "Ecart faible: %.4g/%.4g", value, limit); return;
         default: break;
     }
     const char* label = hmiRefusalLabel(detail.reason);

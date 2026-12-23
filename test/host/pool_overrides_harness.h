@@ -10,6 +10,9 @@
 #include "Core/Services/IHA.h"
 #include "Core/Services/IPoolConfiguration.h"
 #include "Core/Services/IAlarm.h"
+#include "Core/RuntimeSnapshotProvider.h"
+#include "Core/SpiRamObject.h"
+#include <array>
 #include "Core/Services/IConfig.h"
 #include "Core/Services/PoolRefusalJson.h"
 #include "Core/Services/PoolDeviceSafety.h"
@@ -115,6 +118,7 @@ public:
  } slots_[POOL_DEVICE_MAX];
  const PoolConfigurationService* poolConfigurationSvc_=nullptr;
  const AlarmService* alarmSvc_=nullptr;
+ const IRuntimeSnapshotProvider* controllerStates_=nullptr;
  const ConfigStoreService* cfgSvc_=nullptr;
  bool configurationSetpoint_(uint8_t,float&) const;
  void adoptSerialFeedback_(uint8_t,uint32_t);
@@ -182,6 +186,9 @@ public:
  void explainPolicyRefusal_(uint8_t,bool,PoolRefusalDetail&) const;
  bool explainRoleRefusal_(uint8_t,const PoolDeviceAssignments&,PoolRefusalDetail&) const;
  bool readPoolConfig_(const char*,const char*,double&) const;
+ bool readControllerState_(const char*,JsonDocument&) const;
+ void explainDosing_(const char*,PoolRefusalDetail&) const;
+ void explainOxygen_(uint32_t,PoolRefusalDetail&) const;
  bool readPoolAnalog_(const char*,float&) const;
  static void writeRefusal_(char*,size_t,ErrorCode,const char*,const PoolRefusalDetail&,const uint8_t* = nullptr);
  uint64_t overrideUtc_() const;

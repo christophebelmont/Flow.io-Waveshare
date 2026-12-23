@@ -841,3 +841,7 @@ Leur suppression et l'adaptation des automatisations existantes sont manuelles.
 ### Calendrier du robot dans le Web
 
 Dans PoolLogic → Robot, les sept interrupteurs sont regroupés du lundi au dimanche avec une aide commune. Les clés `robot_day_1` à `robot_day_7` restent indépendantes. Sans jour sélectionné, le nettoyage automatique est désactivé.
+
+## Comprendre un arrêt ou un refus
+
+L'[arbre des causes d'arrêt](PoolLogicBlockingTree.md) décrit, pour chaque équipement, ce qui le retient et le message affiché.

@@ -86,6 +86,8 @@ public:
                                bool (*bindingPortExists)(uint16_t bindingPort)) {
         domainStatusProvider_.configure(domain, bindingPortExists);
     }
+    /** Published states of the pool controller, read only to explain what it is waiting for. */
+    void configureControllerStates(const IRuntimeSnapshotProvider* provider) { controllerStates_ = provider; }
     const char* deviceLabel(uint8_t idx) const;
     /** Snapshot serial settings for an existing enabled RS485 device. */
     bool serialLineForDevice(uint16_t deviceId, SerialLineProfile& out) const;
@@ -256,6 +258,9 @@ private:
     void explainPolicyRefusal_(uint8_t slot, bool on, PoolRefusalDetail& why) const;
     bool explainRoleRefusal_(uint8_t slot, const PoolDeviceAssignments& roles, PoolRefusalDetail& why) const;
     bool readPoolConfig_(const char* module, const char* key, double& out) const;
+    bool readControllerState_(const char* suffix, JsonDocument& out) const;
+    void explainDosing_(const char* state, PoolRefusalDetail& why) const;
+    void explainOxygen_(uint32_t circulationMin, PoolRefusalDetail& why) const;
     bool readPoolAnalog_(const char* idKey, float& out) const;
     void setDependencyRefusal_(PoolRefusalDetail* why, PoolRefusal reason, uint8_t parent) const;
     static void writeRefusal_(char* reply, size_t len, ErrorCode code, const char* where,
@@ -414,6 +419,7 @@ private:
     void adoptSerialFeedback_(uint8_t slot, uint32_t nowMs);
     const PoolConfigurationService* poolConfigurationSvc_ = nullptr;
     const AlarmService* alarmSvc_ = nullptr;
+    const IRuntimeSnapshotProvider* controllerStates_ = nullptr;
     ConfigStore* cfgStore_ = nullptr;
     const ConfigStoreService* cfgSvc_ = nullptr;
     MqttConfigRouteProducer* cfgMqttPub_ = nullptr;

@@ -17,13 +17,13 @@ function load(locale) {
 const reply = (err) => ({ ok: false, err: { code: 'InterlockBlocked', where: 'pooldevice.override', ...err } });
 const fr = load('fr');
 const en = load('en');
-assert.equal(fr(reply({ reason: 'pressure_low' }), ''), 'l’alarme de pression basse est active');
-assert.equal(en(reply({ reason: 'pressure_low' }), ''), 'the low pressure alarm is active');
+assert.equal(fr(reply({ reason: 'pressure_low' }), ''), 'l’alarme de pression basse est enregistrée et n’a pas été réinitialisée');
+assert.equal(en(reply({ reason: 'pressure_low' }), ''), 'the low pressure alarm is latched and has not been reset');
 assert.equal(fr(reply({ reason: 'dependency_off', device: 'Pompe $& A' }), ''), '« Pompe $& A » est à l’arrêt');
 assert.equal(fr(reply({ reason: 'water_too_cold', value: 12.3, limit: 15 }), ''),
   'l’eau est à 12,3 °C, sous le minimum de 15 °C réglé pour l’électrolyseur');
 assert.equal(fr(reply({ reason: 'dependency_off', device: 'Filtration', cause: { reason: 'pressure_low' } }), ''),
-  '« Filtration » est à l’arrêt : l’alarme de pression basse est active');
+  '« Filtration » est à l’arrêt : l’alarme de pression basse est enregistrée et n’a pas été réinitialisée');
 // Older or newer firmware: the technical code stays visible.
 assert.equal(fr(reply({}), ''), 'InterlockBlocked @ pooldevice.override');
 assert.equal(fr(reply({ reason: 'future_reason' }), ''), 'InterlockBlocked @ pooldevice.override');
