@@ -9,7 +9,7 @@ type: custom:flowio-card
 sections:
   - type: polytropic
     config:
-      title: PAC Polytropic
+      title: Pompe à chaleur
       device_slot: 7
       power_entity: switch.unit_a_io_wat_htr
       setpoint_entity: number.unit_a_pd7_setpoint
@@ -24,7 +24,7 @@ type: custom:flowio-card
 sections:
   - type: aquagem
     config:
-      title: Pompe de filtration AquaGem
+      title: Pompe de filtration
       device_slot: 0
       power_entity: switch.unit_a_io_flt_pmp
       setpoint_entity: number.unit_a_pd0_setpoint

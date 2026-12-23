@@ -41,7 +41,7 @@ function normalizeSerialDeviceConfigBase(input: unknown, kind: SerialCardKind): 
   if (raw.type !== undefined && raw.type !== type) throw Error('Type de carte attendu : ' + type);
   const controller = label(raw.controller, '') || undefined;
   const device_slot = int(raw.device_slot, kind === 'polytropic' ? 7 : 0, 0, 15);
-  const title = label(raw.title, kind === 'polytropic' ? 'PAC Polytropic' : 'Pompe de filtration AquaGem');
+  const title = label(raw.title, kind === 'polytropic' ? 'Pompe à chaleur' : 'Pompe de filtration');
   if (!title) throw Error('Titre obligatoire');
   const grid_options = raw.grid_options;
   if (grid_options !== undefined &&
