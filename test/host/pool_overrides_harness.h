@@ -9,6 +9,12 @@
 #include "Core/Control/ActuatorOverrideDuration.h"
 #include "Core/Services/IHA.h"
 #include "Core/Services/IPoolConfiguration.h"
+#include "Core/Services/IAlarm.h"
+#include "Core/RuntimeSnapshotProvider.h"
+#include "Core/SpiRamObject.h"
+#include <array>
+#include "Core/Services/IConfig.h"
+#include "Core/Services/PoolRefusalJson.h"
 #include "Core/Services/PoolDeviceSafety.h"
 #include <cmath>
 #include "Core/ConfigTypes.h"
@@ -28,7 +34,10 @@ constexpr auto POOLDEV_SVC_ERR_MAX_UPTIME=PoolDeviceSvcStatus::MaxUptime;
 constexpr auto POOLDEV_SVC_ERR_INTERLOCK=PoolDeviceSvcStatus::Interlock;
 template<class T> bool validatePoolTarget(const T&,const PoolDeviceTarget& target){return target.setpoint>=0&&target.setpoint<=100;}
 enum class ErrorCode { MissingArgs, BadSlot, BadCmdJson, Failed, Disabled, NotReady, InterlockBlocked };
-void writeErrorJson(char* out, size_t len, ErrorCode, const char*) { snprintf(out,len,"{\"ok\":false}"); }
+const char* errorCodeStr(ErrorCode code) { return code==ErrorCode::InterlockBlocked?"InterlockBlocked":code==ErrorCode::NotReady?"NotReady":"Other"; }
+bool errorCodeRetryable(ErrorCode code) { return code==ErrorCode::NotReady; }
+bool writeErrorJson(char* out, size_t len, ErrorCode, const char*) { snprintf(out,len,"{\"ok\":false}"); return true; }
+bool writeErrorJsonWithSlot(char* out, size_t len, ErrorCode code, const char* where, uint8_t) { return writeErrorJson(out,len,code,where); }
 struct CommandRequest { const char* cmd=nullptr; const char* json=nullptr; const char* args=nullptr; int actor=42; };
 enum class ActivityCode { PoolLogicOverrideOnRequested, PoolLogicOverrideOffRequested };
 enum class ActivityRole { None };
@@ -70,6 +79,9 @@ struct TimeService {
 struct IoService {
  void* ctx=nullptr;
  IoStatus (*meta)(void*,IoId,IoEndpointMeta*)=[](void*,IoId id,IoEndpointMeta* m){m->bindingPort=id+1;return IO_OK;};
+ IoStatus (*readAnalog)(void*,IoId,float*,uint32_t*,IoSeq*)=nullptr;
+ IoStatus (*readAnalogRaw)(void*,IoId,float*,uint32_t*,IoSeq*)=nullptr;
+ IoStatus (*readDigital)(void*,IoId,uint8_t*,uint32_t*,IoSeq*)=nullptr;
  void (*setOutputControlState)(void*,int,int,const ActuatorControlState*,bool)=nullptr;
 };
 #define LOGE(...) ((void)0)
@@ -83,10 +95,12 @@ public:
   const char* id=nullptr;
   struct { bool enabled=true; char label[24]="Equipment"; } def;
   PoolDriverConfig driverConfig{};
+  struct { struct Mqtt { void requestStop() {} }; Mqtt* mqtt() { return nullptr; } } driver;
   bool mqttRegistered=false, driverReady=true, desiredOn=false, actualOn=false, dependencies=true, maxUptime=false;
   PoolDeviceFeedback feedback{};
   PoolDeviceTarget desired, effective;
   float requestedRpm=0;
+  uint32_t actualOnSinceMs=0;
   bool retryExpiredCommand=false;
   bool bootResumePending=false;
   uint32_t revision=0, rs485LastObservationMs=0, aquaStableSinceMs=0;
@@ -103,6 +117,9 @@ public:
   uint64_t overrideRetryMs=0, overridePublishMs=0;
  } slots_[POOL_DEVICE_MAX];
  const PoolConfigurationService* poolConfigurationSvc_=nullptr;
+ const AlarmService* alarmSvc_=nullptr;
+ const IRuntimeSnapshotProvider* controllerStates_=nullptr;
+ const ConfigStoreService* cfgSvc_=nullptr;
  bool configurationSetpoint_(uint8_t,float&) const;
  void adoptSerialFeedback_(uint8_t,uint32_t);
  void syncConfigurationSetpoint_(uint8_t);
@@ -128,7 +145,16 @@ public:
  }
  bool lockState_() const {return true;}
  void unlockState_() const {}
- bool dependenciesSatisfied_(uint8_t slot, bool = false) const {return slots_[slot].dependencies;}
+ bool dependenciesSatisfied_(uint8_t slot, bool = false, PoolRefusalDetail* why = nullptr) const {
+   if (!slots_[slot].dependencies) setDependencyRefusal_(why, PoolRefusal::DependencyOff, 0);
+   return slots_[slot].dependencies;
+ }
+ void setDependencyRefusal_(PoolRefusalDetail* why, PoolRefusal reason, uint8_t parent) const {
+   if (!why) return;
+   why->reason=reason; why->parent=parent; snprintf(why->device,sizeof(why->device),"%s",slots_[parent].def.label);
+ }
+ void followRefusalCause_(PoolRefusalDetail&) const;
+ PoolRefusalDetail explainStopped_(uint8_t) const;
  static bool maxUptimeReached_(const PoolDeviceSlot& s){return s.maxUptime;}
  bool persistRunning_(uint8_t, bool) const { return !storage.fail; }
  void tickDevices_(uint32_t, bool) {
@@ -145,13 +171,26 @@ public:
                     ActivityReason, uint8_t, const char*, const char*, const char*, int actor) { loggedActor=actor; ++logCount; }
  PoolDeviceSvcStatus svcSetRunningImpl_(uint8_t,uint8_t);
  PoolDeviceSvcStatus svcSetManualRunningImpl_(uint8_t,uint8_t);
- PoolDeviceSvcStatus setRunning_(uint8_t,uint8_t,bool,const float* = nullptr);
+ PoolDeviceSvcStatus setRunning_(uint8_t,uint8_t,bool,const float* = nullptr,PoolRefusalDetail* = nullptr);
  PoolDeviceSvcStatus svcSetRunningAtSetpointImpl_(uint8_t,uint8_t,float);
  PoolDeviceSvcStatus svcSetTargetImpl_(uint8_t,const PoolDeviceTarget*);
- PoolDeviceSvcStatus setTarget_(uint8_t,const PoolDeviceTarget*,bool);
+ PoolDeviceSvcStatus setTarget_(uint8_t,const PoolDeviceTarget*,bool,PoolRefusalDetail* = nullptr);
  bool overrideSupported_(uint8_t) const;
  uint32_t overrideBinding_(uint8_t) const;
- bool overrideDependenciesSatisfied_(uint8_t) const;
+ bool overrideDependenciesSatisfied_(uint8_t,PoolRefusalDetail* = nullptr) const;
+ bool overrideReady_(uint8_t,PoolRefusalDetail&) const;
+ bool overrideAllowed_(uint8_t,bool,PoolRefusalDetail&) const;
+ PoolDeviceSvcStatus svcOverrideRefusalImpl_(uint8_t,uint8_t,PoolRefusalDetail*) const;
+ void explainManualRefusal_(uint8_t,bool,PoolRefusalDetail&) const;
+ void explainAutomaticControl_(uint8_t,bool,const PoolOperatingConfiguration&,PoolRefusalDetail&) const;
+ void explainPolicyRefusal_(uint8_t,bool,PoolRefusalDetail&) const;
+ bool explainRoleRefusal_(uint8_t,const PoolDeviceAssignments&,PoolRefusalDetail&) const;
+ bool readPoolConfig_(const char*,const char*,double&) const;
+ bool readControllerState_(const char*,JsonDocument&) const;
+ void explainDosing_(const char*,PoolRefusalDetail&) const;
+ void explainOxygen_(uint32_t,PoolRefusalDetail&) const;
+ bool readPoolAnalog_(const char*,float&) const;
+ static void writeRefusal_(char*,size_t,ErrorCode,const char*,const PoolRefusalDetail&,const uint8_t* = nullptr);
  uint64_t overrideUtc_() const;
  static bool saveOverride_(void*,const uint8_t*,size_t);
  static bool saveOverrideDuration_(void*,const uint8_t*,size_t);

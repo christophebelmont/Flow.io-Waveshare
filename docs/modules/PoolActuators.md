@@ -125,9 +125,12 @@ Les vitesses sont strictement croissantes. Une consigne doit correspondre exacte
 ### Modèles RS485 intégrés
 
 Le formulaire expose uniquement **Modèle d’équipement** pour le protocole :
-**AquaGem** ou **Polytropic IVS/IVN/IVP/IVR (>2018)**. Les dépendances métier restent indépendantes.
-La configuration persistée est `{"kind":3,"serial":{"model":1}}` pour AquaGem,
-`{"kind":3,"serial":{"model":2}}` pour Polytropic. Le firmware résout les paramètres
+**Aquagem iSAVER X 1100**, **Polytropic IVS/IVN/IVP/IVR (>2018)**, **Aquagem InverPro IP30S (V1)**,
+**Aquagem InverPro IP30S (V1.5)**, **Speck BADU VS**, **Emaux SPV/EPV**, **PAC PHNIX PC1002/PC1004, prise CN13**
+ou **PAC Fairland InverX / Inverter Plus**. Les dépendances métier restent indépendantes.
+La configuration persistée est `{"kind":3,"serial":{"model":1}}` pour Aquagem iSAVER X 1100,
+`{"kind":3,"serial":{"model":2}}` pour Polytropic, `"model":3` pour InverPro V1 et
+`"model":4` pour InverPro V1.5, `"model":5` pour Speck BADU VS et `"model":6` pour Emaux SPV/EPV, `"model":7` pour une PAC PHNIX et `"model":8` pour une PAC Fairland. Le firmware résout les paramètres
 avec `PoolSerialProfiles.h`. Les surcharges de paramètres série d'un modèle sont refusées.
 Un modèle absent de l'ancien format n'est jamais déduit de l'adresse ou d'un libellé :
 les anciennes configurations restent lisibles au démarrage, mais leur édition Web exige
@@ -149,13 +152,114 @@ ont été remplacés par ces configurations compactes.
 - Deux requêtes du pilote sont espacées d'au moins 500 ms ; silence de 50 ms après réponse.
   Les réessais du transport respectent une garde de 500 ms après échec.
 
+**Aquagem InverPro IP30S** (modèles 3 et 4), Modbus RTU standard, d'après le
+[protocole du fabricant](https://www.welldana.dk/media/wysiwyg/attachments/Manualer/RS485_Modbus_protocol_Aquagreen_ENG_2023_.pdf),
+les trames relevées sur une IP30S et, pour la V1.5, le projet
+[ha-aquagem-isaver](https://github.com/jptstar/ha-aquagem-isaver) validé sur une DM15 :
+
+- Adresse `0xAA`, 9600 bauds, 8N1, silence de 50 ms, délai de réponse de 1000 ms, interrogation chaque seconde.
+- Écriture `10`, registre 3001 : **0** = arrêt, 30 à 100 = vitesse en %, par pas de 5 (une valeur
+  intermédiaire est arrondie au pas le plus proche). Consigne initiale : 100 %.
+- Lecture `03`, registres 2001 à 2004 : défauts (16 bits), état (bit 0 = marche), vitesse réelle en %, puissance en W.
+- V1.5 seulement : registres 2007 à 2009, énergie (kWh × 1000), code de mode, version du logiciel.
+  L'énergie tient sur 16 bits : elle ne peut pas dépasser 65,535 kWh avant de repartir.
+
+| Bit de 2001 | V1 | V1.5 |
+|---|---|---|
+| 0 | tension continue | non documenté |
+| 1 | mesure du courant secteur | communication |
+| 2 | perte de phase | **manque d'eau** |
+| 3 | variateur | horloge |
+| 4 | sonde du radiateur | mémoire de l'afficheur |
+| 5 | surchauffe du radiateur | carte électronique |
+| 6 | surintensité en sortie | surcharge du moteur |
+| 7 | tension d'entrée | protection PFC |
+| 8 | **manque d'eau** | tension continue |
+| 9 | communication avec l'afficheur | mesure du courant secteur |
+| 10 | mémoire de l'afficheur | perte de phase |
+| 11 | horloge | variateur |
+| 12 | mémoire de la carte principale | sonde du radiateur |
+| 13 | mesure du courant moteur | surchauffe du radiateur |
+| 14 | surcharge du moteur | surintensité en sortie |
+| 15 | protection PFC | tension d'entrée |
+
+Choisir la version : lire 2007 à 2009 (`AA 03 07 D7 00 03 AD 5C`). Une réponse `AA 03 06 …` avec un code de
+mode 10, 15, 19, 23 ou 28 désigne la V1.5 ; une exception `AA 83 …` désigne la V1. Le pilotage est identique :
+un mauvais choix ne fausse que le libellé des défauts et laisse l'énergie vide.
+
+La commande est confirmée par l'acquittement **et** l'état de marche, pas par la vitesse : pendant
+l'amorçage, la pompe tourne à sa propre vitesse, jusqu'à 120 % et 25 minutes. Pour la même raison, la vitesse
+mesurée n'est jamais adoptée comme consigne. Après une coupure RS485 d'environ une minute, la pompe
+reprend sa vitesse locale ; Flow.io affiche alors la vitesse réelle et n'impose pas à nouveau l'ancienne
+consigne de lui-même.
+
+Les défauts, la puissance et l'énergie figurent dans `telemetry` (MQTT et page web). Home Assistant reçoit
+aussi la puissance et, en V1.5, l'énergie. Ces mesures n'ont pas d'identité dans le catalogue de données,
+dont la banque d'équipement est pleine : elles ne sont donc pas disponibles dans l'historique Flow.io.
+
+**Speck BADU VS** (modèle 5) et **Emaux SPV/EPV** (modèle 6), Modbus RTU standard, vitesse en tr/min.
+Profils établis d'après les notices, **non testés sur une vraie pompe** :
+
+| | Speck BADU Prime Neo VS, Prime Eco VS, EV Delta VS | Emaux SPV / EPV |
+|---|---|---|
+| Ligne | 19200 bauds, 8N1 | 9600 bauds, 8N1 (format absent de la notice) |
+| Adresse à régler sur la pompe | **1** | **1** (2 d'origine sur la SPV150) |
+| Marche / arrêt | 40000 : 1 / 0, sur front | 8 : 1 / 2 |
+| Consigne | 40004, 600 à 3000 | 9, 800 à 3400 |
+| État | vitesse mesurée supérieure à 50 | entrée 3, bit 0 |
+| Vitesse mesurée | 40003 | entrée 1 |
+| Puissance (W) | 40015 | entrée 2 |
+| Défaut | 40005 (code) | entrées 4 (présent) et 5 (code) |
+| Consigne initiale | 2850 | 2900 |
+
+Adresses telles qu'envoyées sur le bus : la notice Speck numérote à partir de 40001. Écritures en fonction 06,
+lectures en 03, entrées Emaux en 04. La fonction d'écriture attendue par Speck n'est pas documentée.
+Sur la pompe, activer la commande RS485 ; une Speck doit rester en mode vitesse (40062 = 0), que Flow.io ne
+modifie pas. Pour l'Emaux, le code de défaut 0 est un vrai défaut : seul l'indicateur « présent » fait foi.
+Comme pour l'InverPro, la commande est confirmée par l'état de marche et non par la vitesse. Le comportement
+de ces pompes après une coupure RS485 n'est pas documenté.
+
+Sources : notices [Speck Prime Neo VS](https://cms.speck-pumps.com/product-file/PDB_BADU%20Prime%20Neo%20VS_09-2024.pdf)
+et [Emaux SPV RS485](https://www.poolspa.co.th/wp-content/uploads/2023/01/P_S-MANUAL-Pump-EMAUX-SPV-RS485-MODBUS-manual-v1.0-English.pdf).
+
+**PAC PHNIX PC1002/PC1004** (modèle 7) et **PAC Fairland InverX / Inverter Plus** (modèle 8), Modbus RTU
+standard, 9600 bauds, 8N1, adresse **1**. Profils établis d'après des intégrations qui fonctionnent chez leurs
+auteurs, **non testés avec Flow.io** :
+
+| | PHNIX | Fairland (cartes MWH216 / MWH298) |
+|---|---|---|
+| Raccordement | prise **CN13** de la carte, jamais CN8 (afficheur) | prise du module WiFi (B, A, GND) |
+| Marche | registre 1011 | bobine 0 (fonctions 01 et 05) |
+| Mode | 1012 : 0 froid, 1 chaud, 2 auto | 0 : 0 auto, 1 chaud, 2 froid |
+| Consigne froid / chaud / auto | 1135 / 1136 / 1137, en 0,1 °C | 4 / 3 / 2, brut = 2 × °C + 60, au degré entier |
+| Plage acceptée par Flow.io | 10 à 40 °C | 12 à 40 °C |
+| Contact de débit | 2034 bit 2 (1 = pas de débit) | défaut E3 |
+| Défauts | 2074 à 2077 | entrées 48 à 95 (fonction 02) |
+| Mesures | 2019 à 2022, 2045 à 2050 | registres d'entrée 0 à 11 (fonction 04) |
+
+Sur ces PAC, l'adresse 1 entre en conflit avec une pompe Speck ou Emaux du même bus : il faut en changer une.
+Flow.io n'écrit que la marche, le mode et la consigne du mode choisi, et seulement lors d'une commande, car la PAC
+enregistre ses réglages en mémoire permanente. Le mode n'est écrit que s'il diffère. Une PAC qui refuse un mode
+ou une consigne hors de sa propre plage laisse la commande en échec.
+
+Les changements faits au panneau sont repris comme pour la Polytropic. Après un changement de mode, la consigne
+n'est reprise qu'une fois relue dans le registre du nouveau mode. Sans dépendance configurée, la marche exige une
+lecture récente du débit. Il faut tout de même déclarer la pompe de filtration comme dépendance : le défaut E3
+d'une Fairland arrêtée peut ne refléter aucun débit réel. Un défaut de débit est affiché, mais ne bloque pas le
+démarrage quand une dépendance est satisfaite : ces PAC se protègent et repartent seules.
+`65535` (sonde PHNIX en défaut) s'affiche −0,1 °C.
+
+Sources : [EvoHeat sur CN13 et table du fabricant](https://github.com/HeapsGo0d/pool-heater-rs485-controller),
+[VBIV PC1004](https://github.com/fleuke/VBIV-Fairland-Norsup-ha),
+[Fairland](https://github.com/King007t/esphome-fairland-heatpump).
+
 La vitesse demandée est persistée dans le ConfigStore, par équipement :
 `pdm/pdN.requested_rpm` (clé NVS `actN_rpm`). Les commandes de vitesse passent
 par cette configuration avant de modifier la cible du pilote ; un échec
 d'enregistrement rejette la nouvelle consigne. Un arrêt conserve cette vitesse,
 et les lectures de RPM ne la remplacent jamais. Au premier démarrage après mise
 à jour, sans consigne enregistrée, la valeur du profil est utilisée (2900 RPM
-pour AquaGem). Une valeur enregistrée incompatible avec le nouveau pilote est
+pour AquaGem, 100 % pour InverPro). Une valeur enregistrée incompatible avec le nouveau pilote est
 signalée dans le journal et remplacée par la valeur initiale de ce pilote.
 
 Au reboot, la vitesse est restaurée avant l'envoi de la cible ; la décision de

@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 class OverrideCommandTests(unittest.TestCase):
     def test_production_manager(self):
         source = (ROOT / 'test/host/pool_overrides_harness.h').read_text().replace('#pragma once\n', '', 1)
-        for file in ('PoolDeviceOverrides.cpp', 'PoolDeviceOverrideHa.cpp'):
+        for file in ('PoolDeviceRefusal.cpp', 'PoolDeviceOverrides.cpp', 'PoolDeviceOverrideHa.cpp'):
             body = (ROOT / 'src/Modules/PoolDeviceModule' / file).read_text()
             source += '\n' + '\n'.join(line for line in body.splitlines() if not line.startswith(('#include', '#define')))
             if file == 'PoolDeviceOverrides.cpp':
@@ -31,7 +31,7 @@ class OverrideCommandTests(unittest.TestCase):
             binary = Path(directory) / 'test'
             main.write_text(source)
             for command in ([
-                'c++', '-std=c++17', '-Wall', '-Wextra', '-Werror', '-Isrc', '-Iinclude',
+                'c++', '-std=c++17', '-Wall', '-Wextra', '-Werror', '-Isrc', '-Iinclude', '-Itest/host/value_stubs',
                 '-I.pio/libdeps/Flowio-waveshare-esp32-s3/ArduinoJson/src', str(main), '-o', str(binary)], [str(binary)]):
                 result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

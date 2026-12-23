@@ -132,7 +132,7 @@ PoolDeviceSvcStatus PoolDeviceModule::svcReadActualOnImpl_(uint8_t slot, uint8_t
 
 bool PoolDeviceModule::configurationSetpoint_(uint8_t slot, float& out) const
 {
-    if (slots_[slot].driverConfig.capabilities.unit == PoolSetpointUnit::Rpm) {
+    if (poolPersistsRequestedSpeed(slots_[slot].driverConfig)) {
         out = slots_[slot].requestedRpm;
         return true;
     }
@@ -175,7 +175,7 @@ void PoolDeviceModule::adoptSerialFeedback_(uint8_t slot, uint32_t nowMs)
     PoolDeviceTarget adopted = s.desired;
     adopted.running = s.feedback.observed.running;
     const auto model = s.driverConfig.serial.model;
-    if (model == PoolSerialModel::Polytropic) {
+    if (poolSerialHeatPump(model)) {
         adopted.setpoint = s.feedback.observed.setpoint;
         adopted.mode = s.feedback.observed.mode;
     } else if (model == PoolSerialModel::AquaGem) {
@@ -214,7 +214,7 @@ void PoolDeviceModule::adoptSerialFeedback_(uint8_t slot, uint32_t nowMs)
         float configured = 0.0f;
         if (configurationSetpoint_(slot, configured) &&
             fabsf(configured - adopted.setpoint) > 0.0001f) {
-            const bool persisted = s.driverConfig.capabilities.unit == PoolSetpointUnit::Rpm
+            const bool persisted = poolPersistsRequestedSpeed(s.driverConfig)
                 ? cfgStore_ && cfgStore_->set(cfgRequestedRpmVar_[slot], adopted.setpoint)
                 : poolConfigurationSvc_ && poolConfigurationSvc_->setDeviceSetpoint &&
                   poolConfigurationSvc_->setDeviceSetpoint(poolConfigurationSvc_->ctx, slot, adopted.setpoint);
@@ -242,9 +242,13 @@ PoolDeviceSvcStatus PoolDeviceModule::svcSetManualRunningImpl_(uint8_t slot, uin
 PoolDeviceSvcStatus PoolDeviceModule::svcSetRunningAtSetpointImpl_(uint8_t slot, uint8_t on, float setpoint)
 { return setRunning_(slot, on, false, &setpoint); }
 
-PoolDeviceSvcStatus PoolDeviceModule::setRunning_(uint8_t slot, uint8_t on, bool manual, const float* setpoint)
+PoolDeviceSvcStatus PoolDeviceModule::setRunning_(uint8_t slot, uint8_t on, bool manual, const float* setpoint,
+                                                  PoolRefusalDetail* why)
 {
-    if (!lockState_()) return POOLDEV_SVC_ERR_NOT_READY;
+    if (!lockState_()) {
+        if (why) why->reason = PoolRefusal::Busy;
+        return POOLDEV_SVC_ERR_NOT_READY;
+    }
     if (slot >= POOL_DEVICE_MAX || !slots_[slot].used) { unlockState_(); return POOLDEV_SVC_ERR_UNKNOWN_SLOT; }
     auto target = slots_[slot].desired;
     target.running = on != 0;
@@ -252,7 +256,7 @@ PoolDeviceSvcStatus PoolDeviceModule::setRunning_(uint8_t slot, uint8_t on, bool
     // configuration changed since the previous control tick.
     (void)configurationSetpoint_(slot, target.setpoint);
     if (setpoint) target.setpoint = *setpoint;
-    const auto result = setTarget_(slot, &target, manual);
+    const auto result = setTarget_(slot, &target, manual, why);
     unlockState_();
     return result;
 }
@@ -260,12 +264,15 @@ PoolDeviceSvcStatus PoolDeviceModule::setRunning_(uint8_t slot, uint8_t on, bool
 PoolDeviceSvcStatus PoolDeviceModule::svcSetTargetImpl_(uint8_t slot, const PoolDeviceTarget* target)
 { return setTarget_(slot, target, false); }
 
-PoolDeviceSvcStatus PoolDeviceModule::setTarget_(uint8_t slot, const PoolDeviceTarget* target, bool manual)
+PoolDeviceSvcStatus PoolDeviceModule::setTarget_(uint8_t slot, const PoolDeviceTarget* target, bool manual,
+                                                 PoolRefusalDetail* why)
 {
+    const auto because = [why](PoolRefusal reason) { if (why) why->reason = reason; };
     if (!target) return POOLDEV_SVC_ERR_INVALID_ARG;
     if (manual && poolConfigurationSvc_ && poolConfigurationSvc_->manualControlAllowed &&
         !poolConfigurationSvc_->manualControlAllowed(poolConfigurationSvc_->ctx, slot))
     {
+        because(PoolRefusal::Controller);
         return POOLDEV_SVC_ERR_INTERLOCK;
     }
     if (!lockState_()) {
@@ -273,13 +280,17 @@ PoolDeviceSvcStatus PoolDeviceModule::setTarget_(uint8_t slot, const PoolDeviceT
         // parser. Diagnose a lock failure separately from an offline driver.
         if (manual) LOGW("PoolDevice manual NotReady: state lock slot=%u requestedOn=%u",
                          (unsigned)slot, target->running ? 1U : 0U);
+        because(PoolRefusal::Busy);
         return POOLDEV_SVC_ERR_NOT_READY;
     }
     auto finish = [this](PoolDeviceSvcStatus status) { unlockState_(); return status; };
     if (slot >= POOL_DEVICE_MAX || !slots_[slot].used) return finish(POOLDEV_SVC_ERR_UNKNOWN_SLOT);
     auto& s = slots_[slot];
     if (s.driverConfig.capabilities.kind == PoolControlKind::Mqtt && (manual || target->running != s.desiredOn)) {
-        if (target->running && s.feedback.communicationLost) return finish(POOLDEV_SVC_ERR_NOT_READY);
+        if (target->running && s.feedback.communicationLost) {
+            because(PoolRefusal::CommunicationLost);
+            return finish(POOLDEV_SVC_ERR_NOT_READY);
+        }
     }
     if (manual && !target->running && s.driverConfig.capabilities.kind == PoolControlKind::Mqtt)
         if (auto* mqtt = s.driver.mqtt()) mqtt->requestStop();
@@ -289,15 +300,24 @@ PoolDeviceSvcStatus PoolDeviceModule::setTarget_(uint8_t slot, const PoolDeviceT
                  (unsigned)slot, runtimeReady_ ? 1U : 0U, s.driverReady ? 1U : 0U,
                  (unsigned)s.driverConfig.serial.model, target->running ? 1U : 0U);
         }
+        because(runtimeReady_ ? PoolRefusal::DriverNotReady : PoolRefusal::Starting);
         return finish(POOLDEV_SVC_ERR_NOT_READY);
     }
     if (!validatePoolTarget(s.driverConfig, *target)) return finish(POOLDEV_SVC_ERR_INVALID_ARG);
     if (target->running) {
-        if (!s.def.enabled) return finish(POOLDEV_SVC_ERR_DISABLED);
-        if (maxUptimeReached_(s)) return finish(POOLDEV_SVC_ERR_MAX_UPTIME);
-        if (s.driverConfig.serial.model == PoolSerialModel::Polytropic && poolFlowProtectionActive(s.feedback.telemetry))
+        if (!s.def.enabled) {
+            because(PoolRefusal::Disabled);
+            return finish(POOLDEV_SVC_ERR_DISABLED);
+        }
+        if (maxUptimeReached_(s)) {
+            because(PoolRefusal::DailyLimit);
+            return finish(POOLDEV_SVC_ERR_MAX_UPTIME);
+        }
+        if (s.driverConfig.serial.model == PoolSerialModel::Polytropic && poolFlowProtectionActive(s.feedback.telemetry)) {
+            because(PoolRefusal::HeaterFlowFault);
             return finish(POOLDEV_SVC_ERR_INTERLOCK);
-        if (!dependenciesSatisfied_(slot, s.effective.running)) {
+        }
+        if (!dependenciesSatisfied_(slot, s.effective.running, why)) {
             if (s.bootResumePending && !manual && target->running == s.desired.running &&
                 target->setpoint == s.desired.setpoint && target->mode == s.desired.mode)
                 return finish(POOLDEV_SVC_OK);
@@ -308,20 +328,24 @@ PoolDeviceSvcStatus PoolDeviceModule::setTarget_(uint8_t slot, const PoolDeviceT
     }
     if (manual && !s.overrideTimer.cancel(ActuatorOverrideReason::Released)) {
         tickDevices_(millis(), false);
+        because(PoolRefusal::SaveFailed);
         return finish(POOLDEV_SVC_ERR_IO);
     }
     float configuredSetpoint = 0;
     if (configurationSetpoint_(slot, configuredSetpoint) && target->setpoint != configuredSetpoint) {
-        const bool persisted = s.driverConfig.capabilities.unit == PoolSetpointUnit::Rpm
+        const bool persisted = poolPersistsRequestedSpeed(s.driverConfig)
             ? cfgStore_ && cfgStore_->set(cfgRequestedRpmVar_[slot], target->setpoint)
             : poolConfigurationSvc_->setDeviceSetpoint &&
                 poolConfigurationSvc_->setDeviceSetpoint(poolConfigurationSvc_->ctx, slot, target->setpoint);
-        if (!persisted)
+        if (!persisted) {
+            because(PoolRefusal::SaveFailed);
             return finish(POOLDEV_SVC_ERR_IO);
+        }
     }
     // Starts must be durable before actuation. A failed save must never delay
     // a physical stop; the control tick retries that OFF record.
     const bool runningSaved = persistRunning_(slot, target->running);
+    if (!runningSaved) because(PoolRefusal::SaveFailed);
     if (!runningSaved && target->running) return finish(POOLDEV_SVC_ERR_IO);
     s.bootResumePending = false;
     s.interlockState = PoolInterlockState::Ready;
@@ -999,22 +1023,38 @@ void PoolDeviceModule::tickDevices_(uint32_t nowMs, bool allowPersist)
     }
 }
 
-bool PoolDeviceModule::dependenciesSatisfied_(uint8_t slotIdx, bool continuing) const
+void PoolDeviceModule::setDependencyRefusal_(PoolRefusalDetail* why, PoolRefusal reason, uint8_t parent) const
+{
+    if (!why) return;
+    const auto& s = slots_[parent];
+    why->reason = reason;
+    why->parent = parent;
+    snprintf(why->device, sizeof(why->device), "%s", s.def.label[0] ? s.def.label : (s.id ? s.id : ""));
+}
+
+bool PoolDeviceModule::dependenciesSatisfied_(uint8_t slotIdx, bool continuing, PoolRefusalDetail* why) const
 {
     if (slotIdx >= POOL_DEVICE_MAX) return false;
     const PoolDeviceSlot& s = slots_[slotIdx];
     if (!s.used) return false;
-    const bool heater = s.driverConfig.serial.model == PoolSerialModel::Polytropic;
+    const bool heater = poolSerialHeatPump(s.driverConfig.serial.model);
     const bool continuingHeat = continuing && heater && s.feedback.hasObservation &&
         s.feedback.appliedValid && s.feedback.applied.running && s.feedback.observed.running;
     const uint32_t now = millis();
-    if (s.def.dependsOnMask == 0)
-        return !heater || poolLocalFlowPermitsHeat(s.driverConfig, s.feedback, continuingHeat, now);
+    if (s.def.dependsOnMask == 0) {
+        const bool permitted = !heater || poolLocalFlowPermitsHeat(s.driverConfig, s.feedback, continuingHeat, now);
+        if (!permitted && why) why->reason = PoolRefusal::HeaterNoFlow;
+        return permitted;
+    }
     const uint32_t validMask = (1UL << POOL_DEVICE_MAX) - 1UL;
-    if (s.def.dependsOnMask & ~validMask) return false;
+    const auto invalid = [why] {
+        if (why) why->reason = PoolRefusal::DependencyInvalid;
+        return false;
+    };
+    if (s.def.dependsOnMask & ~validMask) return invalid();
     uint32_t reachable = s.def.dependsOnMask;
     for (uint8_t pass = 0; pass < POOL_DEVICE_MAX; ++pass) {
-        if (reachable & (uint32_t(1U) << slotIdx)) return false;
+        if (reachable & (uint32_t(1U) << slotIdx)) return invalid();
         uint32_t expanded = reachable;
         for (uint8_t i = 0; i < POOL_DEVICE_MAX; ++i)
             if (reachable & (uint32_t(1U) << i)) expanded |= slots_[i].def.dependsOnMask;
@@ -1026,10 +1066,18 @@ bool PoolDeviceModule::dependenciesSatisfied_(uint8_t slotIdx, bool continuing) 
         if ((s.def.dependsOnMask & (1u << i)) == 0) continue;
         if (i == slotIdx) continue;
         const PoolDeviceSlot& dep = slots_[i];
-        if (!dep.used || !dep.def.enabled || !dep.driverReady ||
-            dep.blockReason != POOL_DEVICE_BLOCK_NONE) return false;
-        if (!poolDependencyPermitsRun(s.driverConfig, dep.feedback, dep.effective.running, continuingHeat, now, i))
-            return false;
+        PoolRefusal reason = PoolRefusal::None;
+        if (!dep.used || !dep.def.enabled) reason = PoolRefusal::DependencyDisabled;
+        else if (!dep.driverReady || dep.blockReason != POOL_DEVICE_BLOCK_NONE) reason = PoolRefusal::DependencyBlocked;
+        else switch (poolDependencyState(s.driverConfig, dep.feedback, dep.effective.running, continuingHeat, now, i)) {
+            case PoolDependencyState::Ready: continue;
+            case PoolDependencyState::Off: reason = PoolRefusal::DependencyOff; break;
+            case PoolDependencyState::Slow: reason = PoolRefusal::DependencySlow; break;
+            case PoolDependencyState::Fault: reason = PoolRefusal::DependencyFault; break;
+            case PoolDependencyState::Unconfirmed: reason = PoolRefusal::DependencyUnconfirmed; break;
+        }
+        setDependencyRefusal_(why, reason, i);
+        return false;
     }
     return true;
 }

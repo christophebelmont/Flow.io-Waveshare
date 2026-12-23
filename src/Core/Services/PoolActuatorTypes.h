@@ -17,7 +17,27 @@ inline const char* poolSetpointUnitSymbol(PoolSetpointUnit unit)
     }
     return "";
 }
-enum class PoolSerialModel : uint8_t { Custom, AquaGem, Polytropic };
+// Persisted as a number in the driver configuration: append only.
+enum class PoolSerialModel : uint8_t { Custom, AquaGem, Polytropic, InverProV1, InverProV15, SpeckBadu, EmauxSpv, Phnix, Fairland };
+/** PHNIX and Fairland heat pumps: on/off, mode and one temperature setpoint per mode in separate registers. */
+constexpr bool poolSerialSeparateModeHeatPump(PoolSerialModel model)
+{
+    return model == PoolSerialModel::Phnix || model == PoolSerialModel::Fairland;
+}
+constexpr bool poolSerialHeatPump(PoolSerialModel model)
+{
+    return model == PoolSerialModel::Polytropic || poolSerialSeparateModeHeatPump(model);
+}
+/** Speck BADU VS and Emaux SPV/EPV pumps: standard Modbus, speed in rpm, separate run register. */
+constexpr bool poolSerialRpmPump(PoolSerialModel model)
+{
+    return model == PoolSerialModel::SpeckBadu || model == PoolSerialModel::EmauxSpv;
+}
+/** Aquagem InverPro pumps: standard Modbus, capacity in %, same registers in both protocol versions. */
+constexpr bool poolSerialInverPro(PoolSerialModel model)
+{
+    return model == PoolSerialModel::InverProV1 || model == PoolSerialModel::InverProV15;
+}
 enum class PoolSerialControl : uint8_t { SeparateRun, SetpointOrStop };
 enum class PoolRunningSource : uint8_t { StatusMask, FeedbackThreshold, DeviceStatus };
 enum class PoolRegisterValueType : uint8_t { Unsigned16, Signed16 };
@@ -99,6 +119,10 @@ struct PoolSerialConfig {
     float runningThreshold = 0;
     uint16_t runValue = 1;
     PoolRunModes modes{};
+    // Mode held in its own register (FC03/FC06) instead of the run word. Each
+    // mode then has its own setpoint, at setpoint/feedback address + mode value.
+    bool separateMode = false;
+    uint16_t modeRegister = 0;
     PoolTelemetryProfile telemetryProfile = PoolTelemetryProfile::None;
     uint32_t telemetryStaleMs = 30000;
     uint16_t stopValue = 0;
@@ -149,3 +173,9 @@ struct PoolDriverConfig {
     PoolFlowPoint flowPoints[POOL_MAX_SPEED_STEPS]{};
     PoolSerialConfig serial{};
 };
+/** Variable-speed pumps whose requested speed is owned by the persistent `requested_rpm` setting. */
+inline bool poolPersistsRequestedSpeed(const PoolDriverConfig& c)
+{
+    return c.capabilities.unit == PoolSetpointUnit::Rpm ||
+        (c.capabilities.kind == PoolControlKind::Rs485 && poolSerialInverPro(c.serial.model));
+}

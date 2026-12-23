@@ -356,6 +356,7 @@ void PoolDeviceModule::onConfigPrepared(ConfigStore&, ServiceRegistry&)
 void PoolDeviceModule::onConfigLoaded(ConfigStore&, ServiceRegistry& services)
 {
     poolConfigurationSvc_ = services.get<PoolConfigurationService>(ServiceId::PoolConfiguration);
+    alarmSvc_ = services.get<AlarmService>(ServiceId::Alarm);
     static constexpr MqttConfigRouteProducer::Route kPoolDeviceCfgRoutes[] = {
         {kCfgMsgBasePdm,
          {(uint8_t)ConfigModuleId::PoolDevice, ConfigBranchRef::UnknownLocalBranch},
@@ -480,6 +481,9 @@ void PoolDeviceModule::registerDriverHa_(uint8_t slot)
     auto& s = slots_[slot];
     const auto& c = s.driverConfig.capabilities;
     if (!haSvc_ || !s.def.enabled || poolBinaryControl(c.kind)) return;
+    const bool inverPro = c.kind == PoolControlKind::Rs485 && poolSerialInverPro(s.driverConfig.serial.model);
+    const bool meteredPump = inverPro ||
+        (c.kind == PoolControlKind::Rs485 && poolSerialRpmPump(s.driverConfig.serial.model));
     snprintf(s.haSuffix, sizeof(s.haSuffix), "pd%u_setpoint", unsigned(slot));
     snprintf(s.haTopic, sizeof(s.haTopic), "rt/pdm/state/pd%u", unsigned(slot));
     snprintf(s.haCommand, sizeof(s.haCommand),
@@ -497,7 +501,8 @@ void PoolDeviceModule::registerDriverHa_(uint8_t slot)
     } else if (haSvc_->addNumber) {
         const HANumberEntry entry{"pooldev", s.haSuffix, s.def.label, s.haTopic,
             "{{ value_json.setpoint }}", MqttTopics::SuffixCmd, s.haCommand,
-            c.minimum, c.maximum, c.unit == PoolSetpointUnit::Rpm ? 1.0f : 0.1f,
+            c.minimum, c.maximum, inverPro ? float(s.driverConfig.serial.rawStep) :
+                c.unit == PoolSetpointUnit::Rpm ? 1.0f : 0.1f,
             "box", nullptr, "mdi:pump", poolSetpointUnitSymbol(c.unit)};
         (void)haSvc_->addNumber(haSvc_->ctx, &entry);
     }
@@ -515,9 +520,23 @@ void PoolDeviceModule::registerDriverHa_(uint8_t slot)
     if (serial.telemetryProfile != PoolTelemetryProfile::None && haSvc_->addSensor) {
         snprintf(s.haTelemetrySuffix, sizeof(s.haTelemetrySuffix), "pd%u_diagnostics", unsigned(slot));
         const HASensorEntry entry{"pooldev", s.haTelemetrySuffix, s.def.label, s.haTopic,
-            "{{ value_json.telemetry_error }}", "diagnostic", "mdi:heat-pump", nullptr, true, nullptr, false,
+            "{{ value_json.telemetry_error }}", "diagnostic", meteredPump ? "mdi:pump" : "mdi:heat-pump", nullptr, true, nullptr, false,
             "{{ value_json.telemetry | tojson }}"};
         if (!haSvc_->addSensor(haSvc_->ctx, &entry)) LOGW("HA telemetry registration failed slot=%u", unsigned(slot));
+    }
+    if (meteredPump && haSvc_->addSensor) {
+        snprintf(s.haPowerSuffix, sizeof(s.haPowerSuffix), "pd%u_power", unsigned(slot));
+        snprintf(s.haPowerName, sizeof(s.haPowerName), "%s · Puissance", s.def.label);
+        const HASensorEntry power{"pooldev", s.haPowerSuffix, s.haPowerName, s.haTopic,
+            "{{ value_json.telemetry.power }}", nullptr, "mdi:flash", "W", true, nullptr, false, nullptr, "power"};
+        if (!haSvc_->addSensor(haSvc_->ctx, &power)) LOGW("HA power registration failed slot=%u", unsigned(slot));
+        if (serial.telemetryProfile == PoolTelemetryProfile::InverProV15) {
+            snprintf(s.haEnergySuffix, sizeof(s.haEnergySuffix), "pd%u_energy", unsigned(slot));
+            snprintf(s.haEnergyName, sizeof(s.haEnergyName), "%s · Énergie", s.def.label);
+            const HASensorEntry energy{"pooldev", s.haEnergySuffix, s.haEnergyName, s.haTopic,
+                "{{ value_json.telemetry.energy }}", nullptr, "mdi:counter", "kWh", true, nullptr, false, nullptr, "energy"};
+            if (!haSvc_->addSensor(haSvc_->ctx, &energy)) LOGW("HA energy registration failed slot=%u", unsigned(slot));
+        }
     }
 }
 

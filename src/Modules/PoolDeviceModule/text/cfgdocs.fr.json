@@ -593,8 +593,7 @@
     "*/requested_rpm": {
       "type": "float",
       "label_t": "cfgdocs.pooldev.requested_rpm.label",
-      "help_t": "cfgdocs.pooldev.requested_rpm.help",
-      "unit": "rpm"
+      "help_t": "cfgdocs.pooldev.requested_rpm.help"
     }
   }
 }

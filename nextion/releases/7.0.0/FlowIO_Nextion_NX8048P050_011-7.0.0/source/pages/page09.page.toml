@@ -6,20 +6,18 @@ y = 0
 w = 800
 h = 480
 sta = 2
-pic = "picture-0029"
+pic = "picture-0000"
 
 [[component]]
 name = "tTitle"
 type = "text"
-x = 124
-y = 50
-w = 552
-h = 48
-sta = 3
-font = "InterMedium_24"
-pco = "#ffffff"
-txt = "Forçage temporaire"
-txt_maxl = 32
+aph = 80
+x = 94
+y = 36
+w = 612
+h = 408
+bco = "#000000"
+txt = ""
 
 [[component]]
 name = "tStatus"
@@ -37,6 +35,7 @@ txt_maxl = 31
 [[component]]
 name = "bFiltr"
 type = "button"
+aph = 115
 x = 124
 y = 126
 w = 174
@@ -52,6 +51,7 @@ txt_maxl = 32
 [[component]]
 name = "bPh"
 type = "button"
+aph = 115
 x = 310
 y = 126
 w = 174
@@ -67,6 +67,7 @@ txt_maxl = 32
 [[component]]
 name = "bTreat"
 type = "button"
+aph = 115
 x = 496
 y = 126
 w = 174
@@ -82,6 +83,7 @@ txt_maxl = 32
 [[component]]
 name = "bRobot"
 type = "button"
+aph = 115
 x = 124
 y = 178
 w = 174
@@ -97,6 +99,7 @@ txt_maxl = 32
 [[component]]
 name = "bFill"
 type = "button"
+aph = 115
 x = 310
 y = 178
 w = 174
@@ -112,6 +115,7 @@ txt_maxl = 32
 [[component]]
 name = "bHeat"
 type = "button"
+aph = 115
 x = 496
 y = 178
 w = 174
@@ -127,6 +131,7 @@ txt_maxl = 32
 [[component]]
 name = "b30s"
 type = "button"
+aph = 115
 x = 124
 y = 289
 w = 132
@@ -142,6 +147,7 @@ txt_maxl = 32
 [[component]]
 name = "b2m"
 type = "button"
+aph = 115
 x = 264
 y = 289
 w = 132
@@ -157,6 +163,7 @@ txt_maxl = 32
 [[component]]
 name = "b5m"
 type = "button"
+aph = 115
 x = 404
 y = 289
 w = 132
@@ -172,6 +179,7 @@ txt_maxl = 32
 [[component]]
 name = "b30m"
 type = "button"
+aph = 115
 x = 544
 y = 289
 w = 132
@@ -187,6 +195,7 @@ txt_maxl = 32
 [[component]]
 name = "bRelease"
 type = "button"
+aph = 115
 x = 124
 y = 366
 w = 270
@@ -202,6 +211,7 @@ txt_maxl = 32
 [[component]]
 name = "bBack"
 type = "button"
+aph = 115
 x = 406
 y = 366
 w = 270
@@ -229,3 +239,26 @@ h = 2
 font = "InterMedium_24"
 txt = ""
 txt_maxl = 32
+
+[[component]]
+name = "tHead"
+type = "text"
+x = 124
+y = 50
+w = 552
+h = 48
+sta = 3
+font = "InterMedium_24"
+pco = "#ffffff"
+txt = "Forçage temporaire"
+txt_maxl = 32
+
+[[component]]
+name = "tLine"
+type = "text"
+x = 124
+y = 109
+w = 552
+h = 2
+bco = "#949a9c"
+txt = ""

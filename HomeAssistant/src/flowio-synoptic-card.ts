@@ -12,7 +12,7 @@ import { available, type Hass } from './model';
 import { ACCESSORIES, fraction, flowLitresPerMinute, meterDigits, meterLitres, normalizeSynopticConfig, serializeSynopticConfig, showKey, visibleButtons, type SynopticConfig } from './synoptic-model';
 import { LOGO_FLOWIO_BANNER_DARK, LOGO_FLOWIO_BANNER_LIGHT } from './logo-art';
 import { webAddress } from './link-model';
-import { deviceMetricId } from './serial-device-model';
+import { deviceMetricId, speedUnit } from './serial-device-model';
 
 const START = 135, SPAN = 270;
 const PIPE_Y = 268;
@@ -373,7 +373,7 @@ class FlowioSynopticCard extends FlowioSectionElement {
           ${show.orp_dosing ? this.doser(252, 'disinfection_pump', 'disinfection_tank_percent', 'ORP', '#f5a623') : nothing}
           ${show.meter ? this.meter(742) : nothing}
           ${show.filling ? this.valve(742) : nothing}
-          ${show.filtration ? svg`<g transform="translate(0 80)">${this.pumpScreen(PUMP_X, this.entity('filtration'), rpm === undefined || flowText === undefined ? undefined : `${Math.round(rpm)} tr/min`, rpm === undefined ? undefined : flowText)}</g>` : nothing}
+          ${show.filtration ? svg`<g transform="translate(0 80)">${this.pumpScreen(PUMP_X, this.entity('filtration'), rpm === undefined || flowText === undefined ? undefined : `${Math.round(rpm)} ${speedUnit(this.hass?.states[deviceMetricId(instance, 0, 1)])}`, rpm === undefined ? undefined : flowText)}</g>` : nothing}
           ${show.heater ? svg`<g transform=${`translate(${MODE_X} 205) scale(1.2) translate(${-MODE_X} -196)`}>${this.modePlate(MODE_X, mode === 'MODE' ? '—' : mode, entityFor(instance, 'select', 'pl_operating_mode'))}</g>` : nothing}
           </g>
           ${show.air ? this.airChip() : nothing}

@@ -409,6 +409,16 @@
       "label_t": "cfgdocs.poollogic.ph.correction_type.label",
       "help_t": "cfgdocs.poollogic.ph.correction_type.help"
     },
+    "poollogic/sensors/dis_only_circulating": {
+      "type": "Bool",
+      "label_t": "cfgdocs.poollogic.sensors.dis_only_circulating.label",
+      "help_t": "cfgdocs.poollogic.sensors.dis_only_circulating.help"
+    },
+    "poollogic/sensors/ph_only_circulating": {
+      "type": "Bool",
+      "label_t": "cfgdocs.poollogic.sensors.ph_only_circulating.label",
+      "help_t": "cfgdocs.poollogic.sensors.ph_only_circulating.help"
+    },
     "poollogic/sensors/wat_temp_only_circulating": {
       "type": "Bool",
       "label_t": "cfgdocs.poollogic.sensors.wat_temp_only_circulating.label",

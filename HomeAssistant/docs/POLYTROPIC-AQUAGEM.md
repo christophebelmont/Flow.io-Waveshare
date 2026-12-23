@@ -9,7 +9,7 @@ type: custom:flowio-card
 sections:
   - type: polytropic
     config:
-      title: PAC Polytropic
+      title: Pompe à chaleur
       device_slot: 7
       power_entity: switch.unit_a_io_wat_htr
       setpoint_entity: number.unit_a_pd7_setpoint
@@ -24,7 +24,7 @@ type: custom:flowio-card
 sections:
   - type: aquagem
     config:
-      title: Pompe de filtration AquaGem
+      title: Pompe de filtration
       device_slot: 0
       power_entity: switch.unit_a_io_flt_pmp
       setpoint_entity: number.unit_a_pd0_setpoint
@@ -72,3 +72,13 @@ Les deux blocs sont des composants de la carte unique, importés par `src/flowio
 ## Pas de la vitesse AquaGem
 
 Les boutons − / + et le curseur règlent la vitesse par pas de **50 tr/min** par défaut ; l'option `speed_step` (1 à 1000) modifie ce pas.
+
+## Autres équipements RS485
+
+Ces équipements s'affichent dans les mêmes sections de la carte unique Flow.io (`type: aquagem` ou `type: polytropic`) ; ajoutées seules dans un tableau de bord, ces cartes affichent un avis d'obsolescence.
+
+- **Pompes Aquagem InverPro IP30S** : la section `aquagem` passe en **%** dès que l'entité consigne est en %. Le pas (5 %) vient alors de l'entité, et les préréglages sont `eco_percent` (40), `normal_percent` (60) et `boost_percent` (100). Pendant l'amorçage, la vitesse réelle peut dépasser 100 %.
+- **Pompes Speck BADU VS et Emaux SPV/EPV** : section `aquagem`, en tr/min. Régler `eco_rpm`, `normal_rpm` et `boost_rpm` dans leur plage (600 à 3000 et 800 à 3400 tr/min).
+- **PAC PHNIX et Fairland** : section `polytropic`. Le mode (chaud, froid, auto), le débit d'eau, le compresseur, le dégivrage, les températures et les défauts en clair sont lus dans le capteur `sensor.<instance>_pd<slot>_diagnostics`, sans activer la diffusion des données.
+
+Pour toutes ces pompes, la puissance s'affiche si `sensor.<instance>_pd<slot>_power` existe.

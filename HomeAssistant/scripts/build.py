@@ -12,7 +12,7 @@ import tarfile
 import zipfile
 import tempfile
 from check_version import check_version
-from release_number import git, local_packages, remote_inventory, select_number
+from release_number import LOCAL_PACKAGE, git, local_packages, remote_inventory, select_number
 
 ROOT = Path(__file__).resolve().parents[1]
 MAJOR = (ROOT / ".nvmrc").read_text().strip().lstrip("v")
@@ -141,15 +141,22 @@ def main():
         raise SystemExit("Expected build, check, test, audit, package or release")
     version = check_version()
     publish = mode == "release"
+    # A local build never writes where Git tracks packages: it replaces binary/local/,
+    # which Git ignores, so a pull can never collide with it and a rebuild never fails.
+    # Numbered packages (binary/<version>.<N>, to commit) come only from package or release.
+    local = mode == "build"
     if mode in ("build", "release"):
         mode = "package"
     if mode == "package":
         commit = git("rev-parse", "HEAD")
-        if git("status", "--porcelain", "--untracked-files=no"):
-            raise RuntimeError("Tracked source files must be clean")
-        tags = remote_inventory()[1] if publish else set()
-        number = select_number(version, local_packages(), tags, os.environ.get("FLOWIO_HA_RELEASE", "auto"))
-        package = ROOT / "binary" / f"{version}.{number}"
+        if local:
+            package = ROOT / "binary" / LOCAL_PACKAGE
+        else:
+            if git("status", "--porcelain", "--untracked-files=no"):
+                raise RuntimeError("Tracked source files must be clean")
+            tags = remote_inventory()[1] if publish else set()
+            number = select_number(version, local_packages(), tags, os.environ.get("FLOWIO_HA_RELEASE", "auto"))
+            package = ROOT / "binary" / f"{version}.{number}"
     workspace = local_workspace()
     directory = runtime()
     node = directory / ("node.exe" if WINDOWS else "node")
@@ -201,7 +208,7 @@ def main():
         subprocess.run([str(node), "scripts/prepare-release.mjs"], cwd=workspace, env=env, check=True)
         names = ("flowio-home-assistant-cards.js", "release-metadata.json",
                  "THIRD_PARTY_NOTICES.txt", "LICENSE", "package-lock.json", "RELEASE_NOTES.md")
-        if git("rev-parse", "HEAD") != commit or git("status", "--porcelain", "--untracked-files=no"):
+        if not local and (git("rev-parse", "HEAD") != commit or git("status", "--porcelain", "--untracked-files=no")):
             raise RuntimeError("Source changed during packaging")
         package.parent.mkdir(exist_ok=True)
         with tempfile.TemporaryDirectory(dir=package.parent) as temp:
@@ -212,7 +219,10 @@ def main():
             (staging / "SHA256SUMS").write_text("".join(
                 hashlib.sha256((staging / name).read_bytes()).hexdigest() + "  " + name + "\n"
                 for name in names), encoding="utf-8")
-            if package.name in local_packages():
+            if local:
+                if package.exists():
+                    shutil.rmtree(package)
+            elif package.name in local_packages():
                 raise RuntimeError(f"Package already exists: {package}")
             staging.rename(package)
         print(f"Local and Marketplace package available in {package}", flush=True)

@@ -17,7 +17,7 @@ struct IOModule {
     IoRuntimeStatus acquisition{IO_ID_AI_BASE, IO_RUNTIME_ACTIVE, IO_RUNTIME_REASON_NONE};
     IoPublicationStatus publication{};
     IoPublicationStatus publicationStatus_(IoId) const { return publication; }
-    bool waterTempPublicationAllowed_(IoId) const { return publication.allowed(); }
+    bool publicationAllowed_(IoId) const { return publication.allowed(); }
     IoStatus ioAcquisitionRuntimeStatus_(IoId id, IoRuntimeStatus* out) const {
         if (!out) return IO_ERR_INVALID_ARG;
         if (id != IO_ID_AI_BASE) return IO_ERR_UNKNOWN_ID;

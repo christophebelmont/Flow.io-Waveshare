@@ -21,6 +21,7 @@
 #include "Core/Generated/RuntimeUiManifestJson_Generated.h"
 #include "Core/I2cCfgProtocol.h"
 #include "Core/Services/IAlarm.h"
+#include "Core/Services/PoolRefusalJson.h"
 #include "Core/SystemLimits.h"
 #include "Core/SystemStats.h"
 #include "Core/SpiRamJsonDocument.h"
@@ -2786,9 +2787,9 @@ bool waveshareReadDashboardIoBackendValue_(const IOServiceV2* ioSvc,
 // The gate itself remains solely in IOModule's shared exposure layer.
 IoId waveshareConfiguredWaterTemperatureInput_(const PoolConfigurationService* poolCfgSvc)
 {
-    PoolWaterTemperaturePublicationPolicy policy{};
-    if (poolCfgSvc && poolCfgSvc->getWaterTempPublicationPolicy &&
-        poolCfgSvc->getWaterTempPublicationPolicy(poolCfgSvc->ctx, &policy) &&
+    PoolSensorPublicationPolicy policy{};
+    if (poolCfgSvc && poolCfgSvc->getSensorPublicationPolicy &&
+        poolCfgSvc->getSensorPublicationPolicy(poolCfgSvc->ctx, PoolPublishedSensor::WaterTemperature, &policy) &&
         policy.ioId >= IO_ID_AI_BASE && policy.ioId < (IoId)(IO_ID_AI_BASE + Limits::Io::MaxAnalogEndpoints))
         return IoId(policy.ioId);
     return ioIdFromSlot(analogInputSlot(4));
@@ -7874,7 +7875,7 @@ void WebInterfaceModule::startServer_()
             return;
         }
 
-        char reply[220] = {0};
+        char reply[448] = {0};
         LOGI("runtime action id=%u action=%s cmd=%s",
              (unsigned)runtimeIdRaw,
              action->actionId,
@@ -8347,6 +8348,11 @@ void WebInterfaceModule::startServer_()
                 continue;
             }
             writeActuatorControlJson(deviceDoc, devices[idx].control);
+            PoolRefusalDetail refusal;
+            if (devices[idx].control.supported && !devices[idx].control.available && poolSvc->overrideRefusal &&
+                poolSvc->overrideRefusal(poolSvc->ctx, devices[idx].slot, !devices[idx].guidedOn, &refusal) == POOLDEV_SVC_OK &&
+                refusal.reason != PoolRefusal::None)
+                writePoolRefusalFields(deviceDoc.createNestedObject("override_refusal"), refusal);
             deviceDoc["deviceId"] = devices[idx].runtimeId;
             deviceDoc["domainSlot"] = devices[idx].commandSlot;
             PoolDeviceRuntimeStateEntry state{};

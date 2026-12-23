@@ -7,6 +7,7 @@
 #include "Modules/PoolDeviceModule/Drivers/PoolDriverConfig.h"
 #include "Modules/PoolDeviceModule/Drivers/PoolSerialProfiles.h"
 #include "Core/Services/IPoolConfiguration.h"
+#include "Core/Services/PoolRefusal.h"
 
 uint32_t testNowMs = 0;
 uint32_t millis() { return testNowMs; }
@@ -69,6 +70,7 @@ public:
         uint32_t revision=0;
         PoolInterlockState interlockState=PoolInterlockState::Ready;
         struct { bool cancel(ActuatorOverrideReason) { return true; } } overrideTimer;
+        struct { struct Mqtt { void requestStop() {} }; Mqtt* mqtt() { return nullptr; } } driver;
     } slots_[POOL_DEVICE_MAX];
     ConfigVariable<float,0> cfgRequestedRpmVar_[POOL_DEVICE_MAX]{};
     ConfigVariable<char,0> cfgDriverVar_[POOL_DEVICE_MAX]{};
@@ -93,7 +95,7 @@ public:
     }
     bool lockState_() const { return true; }
     void unlockState_() const {}
-    bool dependenciesSatisfied_(uint8_t, bool) const { return true; }
+    bool dependenciesSatisfied_(uint8_t, bool, PoolRefusalDetail* = nullptr) const { return true; }
     bool maxUptimeReached_(const Slot&) const { return false; }
     void tickDevices_(uint32_t, bool) { ++ticks; }
     bool persistRunning_(uint8_t, bool) { return true; } // Run-state persistence has a separate integration suite.
@@ -105,8 +107,8 @@ public:
     PoolDeviceSvcStatus svcSetManualRunningImpl_(uint8_t,uint8_t);
     PoolDeviceSvcStatus svcSetRunningAtSetpointImpl_(uint8_t,uint8_t,float);
     PoolDeviceSvcStatus svcSetTargetImpl_(uint8_t,const PoolDeviceTarget*);
-    PoolDeviceSvcStatus setTarget_(uint8_t,const PoolDeviceTarget*,bool);
-    PoolDeviceSvcStatus setRunning_(uint8_t,uint8_t,bool,const float* = nullptr);
+    PoolDeviceSvcStatus setTarget_(uint8_t,const PoolDeviceTarget*,bool,PoolRefusalDetail* = nullptr);
+    PoolDeviceSvcStatus setRunning_(uint8_t,uint8_t,bool,const float* = nullptr,PoolRefusalDetail* = nullptr);
     void boot() {
         for(uint8_t i=0;i<POOL_DEVICE_MAX;++i) {
             storage.loadPersistentVar(cfgRequestedRpmVar_[i]);

@@ -95,18 +95,20 @@ bool validatePoolDriverConfig(const PoolDriverConfig& c)
             std::isfinite(p.maximum * c.analogGain + c.analogOffset);
     if (p.kind != PoolControlKind::Rs485) return true;
     const auto& s = c.serial;
-    if (uint8_t(s.model) > uint8_t(PoolSerialModel::Polytropic)) return false;
-    if (s.runningSource == PoolRunningSource::DeviceStatus && s.protocol != RegisterWireProtocol::AquaGem) return false;
+    if (uint8_t(s.model) > uint8_t(PoolSerialModel::Fairland)) return false;
+    if (s.runningSource == PoolRunningSource::DeviceStatus && s.protocol != RegisterWireProtocol::AquaGem &&
+        !poolSerialInverPro(s.model)) return false;
     const bool telemetry = s.telemetryProfile != PoolTelemetryProfile::None;
-    if (uint8_t(s.telemetryProfile) > uint8_t(PoolTelemetryProfile::HeatPumpPoly) ||
+    if (uint8_t(s.telemetryProfile) > uint8_t(PoolTelemetryProfile::Fairland) ||
         (telemetry && (s.protocol != RegisterWireProtocol::ModbusRtu ||
                       s.telemetryStaleMs > 600000 ||
-                      uint64_t(s.telemetryStaleMs) < uint64_t(2 * POOL_TELEMETRY_BLOCKS) * s.pollMs + s.timeoutMs))) return false;
+                      uint64_t(s.telemetryStaleMs) < uint64_t(poolSerialSeparateModeHeatPump(s.model) ? 2 * POOL_TELEMETRY_BLOCKS : 4) * s.pollMs + s.timeoutMs))) return false;
     if (s.modes.count > POOL_MAX_RUN_MODES ||
         (s.modes.count && s.control != PoolSerialControl::SeparateRun)) return false;
     for (uint8_t i = 0; i < s.modes.count; ++i) {
         const auto& mode = s.modes.options[i];
-        if (!mode.label[0] || !std::memchr(mode.label, '\0', sizeof(mode.label)) || mode.value == s.stopValue) return false;
+        if (!mode.label[0] || !std::memchr(mode.label, '\0', sizeof(mode.label)) ||
+            (!s.separateMode && mode.value == s.stopValue)) return false;
         for (uint8_t j = 0; j < i; ++j) {
             if (mode.value == s.modes.options[j].value || std::strcmp(mode.label, s.modes.options[j].label) == 0) return false;
         }
@@ -185,6 +187,8 @@ bool SerialDeviceDriver::begin(const PoolDriverConfig& config, const IOServiceV2
     aquaGemFirstRead_ = false;
     aquaGemWriteReadyAtMs_ = 0;
     commandConfirmed_ = false;
+    telemetryMap_ = poolTelemetryMap(config_.serial.telemetryProfile);
+    telemetryBlock_ = telemetryMap_.firstPolledBlock;
     return true;
 }
 
@@ -376,8 +380,17 @@ bool SerialDeviceDriver::submit_(Operation op, uint32_t now)
 {
     const auto& c = config_.serial;
     const PoolRegisterOperation* wire = nullptr;
+    if (op == Operation::Telemetry && !telemetryMap_.polled()) return false;
+    const PoolTelemetryBlock telemetryBlock = op == Operation::Telemetry ?
+        telemetryMap_.blocks[telemetryBlock_] : PoolTelemetryBlock{};
     const PoolRegisterOperation telemetryRead{
-        kHeatPumpPolyBlocks[telemetryBlock_].address, MODBUS_FC_READ_HOLDING_REGISTERS, RegisterOperation::Read};
+        telemetryBlock.address, telemetryBlock.function ? telemetryBlock.function : telemetryMap_.function,
+        RegisterOperation::Read};
+    const bool statusRead = op == Operation::Status;
+    // The mode has its own register: read it just before every status read.
+    if (statusRead && c.separateMode && !modeFresh_) op = Operation::ModeRead;
+    const PoolRegisterOperation modeWrite{c.modeRegister, MODBUS_FC_WRITE_SINGLE_REGISTER, RegisterOperation::WriteSingle};
+    const PoolRegisterOperation modeRead{c.modeRegister, MODBUS_FC_READ_HOLDING_REGISTERS, RegisterOperation::Read};
     const PoolRegisterOperation limitRead{58, MODBUS_FC_READ_HOLDING_REGISTERS, RegisterOperation::Read};
     switch (op) {
         case Operation::Setpoint: wire = &c.setpoint; break;
@@ -386,13 +399,21 @@ bool SerialDeviceDriver::submit_(Operation op, uint32_t now)
         case Operation::Feedback: wire = &c.feedback; break;
         case Operation::Telemetry: wire = &telemetryRead; break;
         case Operation::Limits: wire = &limitRead; break;
+        case Operation::ModeWrite: wire = &modeWrite; break;
+        case Operation::ModeRead: wire = &modeRead; break;
         default: return false;
     }
     ModbusRequest r{};
     r.ownerId = owner_; r.slaveAddress = c.address; r.line = c.line; r.protocol = c.protocol;
     r.function = wire->function; r.operation = wire->operation; r.registerAddress = wire->address;
     r.responseLayout = wire->responseLayout;
-    if (op == Operation::Telemetry) r.registerCount = kHeatPumpPolyBlocks[telemetryBlock_].count;
+    if (c.separateMode) {
+        if (op == Operation::Setpoint) r.registerAddress += c.modes.options[target_.mode].value;
+        if (op == Operation::Feedback) r.registerAddress += feedbackModeValue_();
+    }
+    if (op == Operation::Telemetry)
+        r.registerCount = r.function == MODBUS_FC_READ_DISCRETE_INPUTS ? telemetryBlock.count * 16U : telemetryBlock.count;
+    else if (op == Operation::Feedback && poolSerialInverPro(c.model)) r.registerCount = kInverProBlocks[0].count;
     r.responseTimeoutMs = c.timeoutMs;
     r.retries = wire->operation == RegisterOperation::Read || !c.hasFeedback ? c.retries : 0;
     r.transactionBudgetMs = 3000U + c.timeoutMs * (1U + r.retries) + c.line.lateResponseGuardMs * r.retries;
@@ -406,14 +427,15 @@ bool SerialDeviceDriver::submit_(Operation op, uint32_t now)
     r.priority = recoveryRound_ ? MODBUS_PRIORITY_NORMAL :
         op == Operation::Run && !target_.running ? MODBUS_PRIORITY_SAFETY :
         (op == Operation::Run || op == Operation::Setpoint || op == Operation::Limits ||
-         op == confirmation_ ? MODBUS_PRIORITY_COMMAND : MODBUS_PRIORITY_BACKGROUND);
+         op == Operation::ModeWrite || op == confirmation_ || (statusRead && confirmation_ == Operation::Status) ? MODBUS_PRIORITY_COMMAND : MODBUS_PRIORITY_BACKGROUND);
     if (op == Operation::Run) {
         if (!target_.running) r.values[0] = c.stopValue;
         else if (c.control == PoolSerialControl::SetpointOrStop) r.values[0] = poolSerialRawSetpoint(config_, target_.setpoint);
-        else if (c.modes.count) r.values[0] = c.modes.options[target_.mode].value;
+        else if (c.modes.count && !c.separateMode) r.values[0] = c.modes.options[target_.mode].value;
         else r.values[0] = c.runValue;
     }
     if (op == Operation::Setpoint) r.values[0] = poolSerialRawSetpoint(config_, target_.setpoint);
+    if (op == Operation::ModeWrite) r.values[0] = c.modes.options[target_.mode].value;
     const auto result = bus_->submit(bus_->ctx, &r, &transaction_);
     if (result != MODBUS_RESULT_OK) {
         transaction_ = MODBUS_TRANSACTION_INVALID;
@@ -422,12 +444,13 @@ bool SerialDeviceDriver::submit_(Operation op, uint32_t now)
         return false;
     }
     nextRequestAt_ = now + c.line.minimumRequestIntervalMs;
+    if (op == Operation::Status) modeFresh_ = false;
     operation_ = op; sentTarget_ = target_; sentRevision_ = revision_;
     if (sentTarget_.running || op == Operation::Setpoint || uncertainWrite_ == Operation::Setpoint) {
         sentTarget_.setpoint = (poolSerialRawSetpoint(config_, target_.setpoint) - c.rawOffset) / c.rawPerUnit;
     }
     LOGD("RS485 command rev=%lu tx=%u op=%u register=%u value=%u submitted_at_ms=%lu",
-         (unsigned long)revision_, transaction_, (unsigned)op, wire->address,
+         (unsigned long)revision_, transaction_, (unsigned)op, r.registerAddress,
          (unsigned)r.values[0], (unsigned long)now);
     return true;
 }
@@ -464,8 +487,26 @@ SerialDeviceDriver::Operation SerialDeviceDriver::firstRead_() const
     return config_.serial.runningSource == PoolRunningSource::StatusMask ? Operation::Status : Operation::Feedback;
 }
 
+bool SerialDeviceDriver::modeKnown_(uint32_t now) const
+{
+    return modeValid_ && uint32_t(now - modeAt_) <= config_.serial.staleMs;
+}
+
+uint16_t SerialDeviceDriver::feedbackModeValue_() const
+{
+    const auto& modes = config_.serial.modes;
+    // Verifying a lost setpoint write concerns the requested mode's register;
+    // otherwise follow the mode the heat pump is actually in.
+    if (modeValid_ && uncertainWrite_ != Operation::Setpoint)
+        for (uint8_t i = 0; i < modes.count; ++i)
+            if (modes.options[i].value == lastModeValue_) return lastModeValue_;
+    return modes.options[target_.mode].value;
+}
+
 bool SerialDeviceDriver::modeMatches_(uint16_t status, const PoolDeviceTarget& target) const
 {
+    if (config_.serial.separateMode)
+        return !target.running || (modeValid_ && lastModeValue_ == config_.serial.modes.options[target.mode].value);
     if (config_.serial.model != PoolSerialModel::Polytropic || !target.running) return true;
     return (status & 0x0FU) == (config_.serial.modes.options[target.mode].value & 0x0FU);
 }
@@ -477,6 +518,15 @@ bool SerialDeviceDriver::observedTargetReached_() const
     const auto& serial = config_.serial;
     // A combined stop register reports a stopped speed, not the prepared target.
     if (!state_.applied.running && serial.control == PoolSerialControl::SetpointOrStop) return true;
+    // The register read back belongs to the current mode, which a stop does not change.
+    if (!state_.applied.running && serial.separateMode) return true;
+    // InverPro: the write is acknowledged and the status bit confirms rotation.
+    // The measured capacity legitimately differs for up to 25 minutes while the
+    // pump primes itself (up to 120 %), or when it limits its own speed.
+    if (poolSerialInverPro(serial.model)) return true;
+    // Same for Speck and Emaux: priming runs at its own speed (several minutes by
+    // default) and the feedback is the measured speed, not a copy of the request.
+    if (poolSerialRpmPump(serial.model)) return true;
     // Compare with the normalized wire target, within the feedback register's
     // resolution. An acknowledgement or an old startup RPM is not convergence.
     // AquaGem reports the physical RPM, not a separate register containing
@@ -551,7 +601,7 @@ void SerialDeviceDriver::consume_(const ModbusResponse& r, uint32_t now)
          (unsigned)r.aquaGem.rpm, (unsigned)r.aquaGem.status);
     if (operation_ == Operation::Telemetry) {
         auto& t = state_.telemetry;
-        const auto& block = kHeatPumpPolyBlocks[telemetryBlock_];
+        const auto& block = telemetryMap_.blocks[telemetryBlock_];
         t.error = r.result;
         if (r.result == MODBUS_RESULT_OK && r.registerCount == block.count) {
             for (uint8_t i = 0; i < block.count; ++i) t.raw[block.offset + i] = r.values[i];
@@ -561,7 +611,7 @@ void SerialDeviceDriver::consume_(const ModbusResponse& r, uint32_t now)
             t.validBlocks &= uint8_t(~(1U << telemetryBlock_));
             if (r.result == MODBUS_RESULT_OK) t.error = MODBUS_RESULT_PROTOCOL_ERROR;
         }
-        telemetryBlock_ = uint8_t((telemetryBlock_ + 1) % POOL_TELEMETRY_BLOCKS);
+        if (++telemetryBlock_ >= telemetryMap_.blockCount) telemetryBlock_ = telemetryMap_.firstPolledBlock;
         state_.changedAtMs = now;
         return;
     }
@@ -577,11 +627,22 @@ void SerialDeviceDriver::consume_(const ModbusResponse& r, uint32_t now)
             if (config_.serial.hasFeedback && (operation_ == Operation::Run || operation_ == Operation::Setpoint))
                 uncertainWrite_ = operation_;
             else if (config_.serial.hasFeedback && uncertainWrite_ == Operation::None &&
-                     (operation_ == Operation::Feedback || operation_ == Operation::Status))
+                     (operation_ == Operation::Feedback || operation_ == Operation::Status ||
+                      operation_ == Operation::ModeRead))
                 reconnectRead_ = firstRead_();
             linkFailure_(r.result, now);
         }
         return;
+    }
+    if (operation_ == Operation::ModeRead) {
+        if (r.registerCount != 1) { failed_(MODBUS_RESULT_PROTOCOL_ERROR, now); return; }
+        // The level on record belongs to the previous mode's setpoint register.
+        if (!modeValid_ || lastModeValue_ != r.values[0]) levelValid_ = false;
+        lastModeValue_ = r.values[0];
+        modeAt_ = now; modeValid_ = modeFresh_ = true;
+        lastCommunicationAtMs_ = now;
+        communicationResponseSeen_ = true;
+        return; // The status read that requested it follows immediately.
     }
     if (operation_ == Operation::Limits) {
         // Polytropic register 58 uses tenths of a degree, like setpoint 1001.
@@ -617,9 +678,19 @@ void SerialDeviceDriver::consume_(const ModbusResponse& r, uint32_t now)
                 commandAcknowledged_(now);
             }
             break;
+        case Operation::ModeWrite:
+            modeRevision_ = sentRevision_;
+            break;
         case Operation::Status:
             lastStatusWord_ = r.values[0];
             state_.observed.running = (r.values[0] & config_.serial.runningMask) != 0;
+            if (config_.serial.separateMode) {
+                state_.observed.mode = target_.mode;
+                for (uint8_t mode = 0; mode < config_.serial.modes.count; ++mode)
+                    if (config_.serial.modes.options[mode].value == lastModeValue_) state_.observed.mode = mode;
+                // Complete the observation without waiting for the next poll.
+                if (!levelValid_) { pollLevel_ = true; pollTelemetry_ = false; nextPollAt_ = now; }
+            }
             if (config_.serial.model == PoolSerialModel::Polytropic) {
                 // A stopped PAC reports no meaningful mode bits; retain the
                 // last configured mode instead of silently selecting index 0.
@@ -636,10 +707,24 @@ void SerialDeviceDriver::consume_(const ModbusResponse& r, uint32_t now)
             statusAt_ = now; statusValid_ = true; break;
         case Operation::Feedback: {
             const auto& c = config_.serial;
-            const int32_t raw = poolRegisterNumber(r.values[0], c.feedbackType == PoolRegisterValueType::Signed16);
+            const bool inverPro = poolSerialInverPro(c.model);
+            if (inverPro && r.registerCount != kInverProBlocks[0].count) {
+                statusValid_ = levelValid_ = false;
+                failed_(MODBUS_RESULT_PROTOCOL_ERROR, now);
+                return;
+            }
+            const int32_t raw = poolRegisterNumber(r.values[inverPro ? POOL_INVERPRO_CAPACITY : 0],
+                                                   c.feedbackType == PoolRegisterValueType::Signed16);
             state_.observed.setpoint = raw * c.feedbackUnitsPerRaw + c.feedbackOffset;
             levelAt_ = now; levelValid_ = true;
-            if (c.runningSource == PoolRunningSource::DeviceStatus) {
+            if (inverPro) {
+                state_.observed.running = (r.values[POOL_INVERPRO_STATUS] & 1U) != 0;
+                state_.deviceFaults = r.values[POOL_INVERPRO_FAULTS];
+                auto& t = state_.telemetry;
+                for (uint8_t i = 0; i < kInverProBlocks[0].count; ++i) t.raw[kInverProBlocks[0].offset + i] = r.values[i];
+                t.readAtMs[0] = now; t.validBlocks |= 1U;
+                statusAt_ = now; statusValid_ = true;
+            } else if (c.runningSource == PoolRunningSource::DeviceStatus) {
                 if (!r.aquaGem.valid) { statusValid_ = levelValid_ = false; failed_(MODBUS_RESULT_PROTOCOL_ERROR, now); return; }
                 state_.observed.running = (r.aquaGem.status & 1) != 0;
                 state_.deviceFaults = r.aquaGem.faults;
@@ -829,7 +914,10 @@ void SerialDeviceDriver::tick(uint32_t now, bool enabled)
             if (!limitValid_ || limitRevision_ != revision_) { submit_(Operation::Limits, now); return; }
             if (target_.setpoint > maximumTemperature_) { failed_(MODBUS_RESULT_INVALID_ARGUMENT, now); return; }
         }
-        submit_(separate && (!target_.running || speedRevision_ != revision_) ? Operation::Setpoint : Operation::Run, now);
+        const bool modePending = config_.serial.separateMode && target_.running && modeRevision_ != revision_ &&
+            !(modeKnown_(now) && modeMatches_(0, target_));
+        submit_(separate && (!target_.running || speedRevision_ != revision_) ? Operation::Setpoint :
+                modePending ? Operation::ModeWrite : Operation::Run, now);
         return;
     }
     if (confirmation_ != Operation::None) {
@@ -840,14 +928,14 @@ void SerialDeviceDriver::tick(uint32_t now, bool enabled)
     if (!config_.serial.hasFeedback && !deliveryExpired_ && uint32_t(now - state_.observedAtMs) >= config_.serial.pollMs) {
         // Explicit idempotent register writes refresh devices without readback.
         submit_(Operation::Run, now);
-    } else if ((config_.serial.hasFeedback || config_.serial.telemetryProfile != PoolTelemetryProfile::None) &&
+    } else if ((config_.serial.hasFeedback || telemetryMap_.polled()) &&
                due(now, nextPollAt_)) {
         const bool feedbackOnly = config_.serial.runningSource != PoolRunningSource::StatusMask;
-        const bool telemetry = config_.serial.telemetryProfile != PoolTelemetryProfile::None &&
+        const bool telemetry = telemetryMap_.polled() &&
             (!config_.serial.hasFeedback || pollTelemetry_);
         const Operation next = telemetry ? Operation::Telemetry :
             (feedbackOnly || pollLevel_ ? Operation::Feedback : Operation::Status);
-        if (submit_(next, now)) {
+        if (submit_(next, now) && operation_ != Operation::ModeRead) {
             if (!telemetry) pollLevel_ = !pollLevel_;
             pollTelemetry_ = !pollTelemetry_;
             nextPollAt_ = now + config_.serial.pollMs;

@@ -21,13 +21,13 @@ class WaterTemperatureGateTest(unittest.TestCase):
 #include <limits>
 int main() {
     // Configuration off preserves existing behavior.
-    static_assert(poolWaterTemperatureCanPublish(false, false, false));
-    static_assert(poolWaterTemperatureCanPublish(false, true, false));
+    static_assert(poolSensorCanPublish(false, false, false));
+    static_assert(poolSensorCanPublish(false, true, false));
     // Enabled: either filtration or a positive flow restores publication.
-    static_assert(!poolWaterTemperatureCanPublish(true, false, false));
-    static_assert(poolWaterTemperatureCanPublish(true, true, false));
-    static_assert(poolWaterTemperatureCanPublish(true, false, true));
-    static_assert(poolWaterTemperatureCanPublish(true, true, true));
+    static_assert(!poolSensorCanPublish(true, false, false));
+    static_assert(poolSensorCanPublish(true, true, false));
+    static_assert(poolSensorCanPublish(true, false, true));
+    static_assert(poolSensorCanPublish(true, true, true));
 
     constexpr uint64_t now = 50000;
     assert(poolFreshPositiveFlow(true, true, 3.3, 49000, now));
@@ -60,7 +60,7 @@ int main() {
 
     def test_mqtt_omits_blocked_temperature_without_zero_or_null(self):
         cpp = (ROOT / "src/Modules/IOModule/IOModule.cpp").read_text()
-        start = cpp.index("const bool publicationAllowed = waterTempPublicationAllowed_(ep->numericId);")
+        start = cpp.index("const bool publicationAllowed = publicationAllowed_(ep->numericId);")
         end = cpp.index("if (ep->numericId >= IO_ID_DO_BASE", start)
         block = cpp[start:end]
         self.assertIn('doc["available"] = value.valid && publicationAllowed;', block)
@@ -91,6 +91,24 @@ int main() {
         self.assertIn("cfg.registerVar(waterTempCirculationOnlyVar_, kCfgModuleId, kCfgBranchSensors);", cpp)
         self.assertIn("bool waterTempCirculationOnly_ = false;", header)
         self.assertIn('"wat_temp_io_id", "poollogic/sensors"', header)
+        for key, name in (("ph", "ph"), ("dis", "orp")):
+            field = f"poollogic/sensors/{key}_only_circulating"
+            self.assertEqual(docs[field]["type"], "Bool")
+            for locale in ("fr", "en"):
+                strings = json.loads((prefix / f"text/i18n.{locale}.json").read_text())["translations"]
+                self.assertIn(docs[field]["label_t"], strings)
+                self.assertIn(docs[field]["help_t"], strings)
+            self.assertIn(f"cfg.registerVar({name}CirculationOnlyVar_, kCfgModuleId, kCfgBranchSensors);", cpp)
+            self.assertIn(f"bool {name}CirculationOnly_ = false;", header)
+
+    def test_calibration_and_regulation_keep_physical_samples(self):
+        hmi = (ROOT / "src/Modules/HMIModule/HMIModule.cpp").read_text()
+        pool = (ROOT / "src/Modules/PoolLogicModule/PoolLogicControl.cpp").read_text()
+        for cpp, function in ((hmi, "bool HMIModule::readCalibrationSample_("),
+                              (pool, "bool PoolLogicModule::loadAnalogSensor_(")):
+            start = cpp.index(function)
+            self.assertIn("ioSvc_->readAnalogRaw ? ioSvc_->readAnalogRaw : ioSvc_->readAnalog",
+                          cpp[start:cpp.index("\n}\n", start)])
 
 
     def test_shared_source_gates_web_mqtt_hmi_and_rf(self):
@@ -104,9 +122,9 @@ int main() {
         self.assertIn("publish ? ValueQuality::Valid : ValueQuality::Invalid", io)
         self.assertIn("if (publish) (void)setIoEndpointFloat(", io)
         self.assertIn("else (void)setIoEndpointInvalid(", io)
-        self.assertIn("const bool publish = waterTempPublicationAllowed_(slot.ioId);", io)
+        self.assertIn("const bool publish = publicationAllowed_(slot.ioId);", io)
         self.assertIn("updatePublished(policy.ioId, allowed);", io)
-        self.assertIn("if (!waterTempPublicationAllowed_(id)) return IO_ERR_NOT_READY;", io)
+        self.assertIn("if (!publicationAllowed_(id)) return IO_ERR_NOT_READY;", io)
 
         # All public typed I/O reads are gated; physical acquisition remains
         # available to PoolLogic regulation, including while filtration is off.
@@ -124,8 +142,8 @@ int main() {
 
         # Physical analogue outputs and non-water sensors stay untouched.
         self.assertIn("slot.endpoint->update(rounded, true", io)
-        self.assertIn("const IoId previouslyGatedId = waterTempGateLastIoId_;", io)
-        self.assertIn("updatePublished(previouslyGatedId, true);", io)
+        self.assertIn("const IoId previousId = gate.ioId;", io)
+        self.assertIn("updatePublished(previousId, publicationAllowed_(previousId));", io)
 
     def test_both_supported_flowmeter_modes(self):
         io = (ROOT / "src/Modules/IOModule/IOModule.cpp").read_text()

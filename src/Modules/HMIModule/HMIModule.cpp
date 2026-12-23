@@ -7,6 +7,8 @@
 #include "../../../shared/hmi/NextionPagePolicy.h"
 #include "../../../shared/hmi/HmiForceProtocol.h"
 #include "Core/Services/IPoolDevice.h"
+#include "Core/Services/PoolRefusalJson.h"
+#include "Modules/HMIModule/HmiRefusalText.h"
 
 #include "App/BuildFlags.h"
 #include "Board/BoardSpec.h"
@@ -1555,9 +1557,11 @@ bool HMIModule::publishHomeText_(HmiHomeTextField field)
             }
             case HmiHomeTextField::FiltrationRpm:
                 if (readAnimNumber_(store, SerialEquipmentValues::id(
-                        filtrationDeviceSlot_, EquipmentMetric::Observed), number, metadata) &&
-                    strcmp(metadata.displayUnit, "rpm") == 0 && number >= 0.0)
-                    snprintf(value, sizeof(value), "%.0f", number);
+                        filtrationDeviceSlot_, EquipmentMetric::Observed), number, metadata) && number >= 0.0) {
+                    // A bare number means RPM for the HMI; a percentage carries its unit.
+                    if (strcmp(metadata.displayUnit, "rpm") == 0) snprintf(value, sizeof(value), "%.0f", number);
+                    else if (strcmp(metadata.displayUnit, "%") == 0) snprintf(value, sizeof(value), "%.0f %%", number);
+                }
                 break;
             case HmiHomeTextField::PacSetpointC:
                 if (cfgSvc_ && cfgSvc_->toJsonModule) {
@@ -2780,7 +2784,11 @@ void HMIModule::reportCommandError_(const char* operation, const char* reply)
     const bool haveWhere = extractJsonStringField_(reply, "where", where, sizeof(where));
 
     char message[sizeof(homeErrorMessage_)]{};
-    if (haveCode && haveWhere) {
+    PoolRefusalDetail refusal;
+    const bool explained = readPoolRefusalReply(reply, refusal);
+    if (explained) {
+        hmiRefusalText(refusal, message, sizeof(message));
+    } else if (haveCode && haveWhere) {
         snprintf(message, sizeof(message), "%s (%s)", code, where);
     } else if (haveCode) {
         snprintf(message, sizeof(message), "%s", code);
@@ -2791,7 +2799,7 @@ void HMIModule::reportCommandError_(const char* operation, const char* reply)
     }
 
     setHomeErrorMessage_(message, true);
-    if (haveCode && strcmp(code, errorCodeStr(ErrorCode::InterlockBlocked)) == 0) {
+    if (explained || (haveCode && strcmp(code, errorCodeStr(ErrorCode::InterlockBlocked)) == 0)) {
         interlockNoticeAtMs_ = millis();
         interlockNoticeActive_ = true;
     }
@@ -2888,9 +2896,12 @@ void HMIModule::publishForceStatus_(uint8_t role)
         } else if (forceReply_[0] && uint32_t(millis() - forceReplyAtMs_) < 4000U)
             snprintf(text, sizeof(text), "%s", forceReply_);
         else if (!meta.control.supported) snprintf(text, sizeof(text), "Forcage non compatible");
-        else if (!meta.control.available) snprintf(text, sizeof(text), "Forcage indisponible");
-        else if (poolInterlockBlocked(meta.interlockState)) snprintf(text, sizeof(text), "Interlock actif");
-        else if (meta.blockReason) snprintf(text, sizeof(text), "Securite active");
+        else if (!meta.control.available || poolInterlockBlocked(meta.interlockState) || meta.blockReason) {
+            PoolRefusalDetail refusal;
+            if (pool->overrideRefusal && pool->overrideRefusal(pool->ctx, slot, 1, &refusal) == POOLDEV_SVC_OK &&
+                refusal.reason != PoolRefusal::None) hmiRefusalText(refusal, text, sizeof(text));
+            else snprintf(text, sizeof(text), "Forcage indisponible");
+        }
         else {
             uint8_t actual = 0;
             if (pool->readActualOn && pool->readActualOn(pool->ctx, slot, &actual, nullptr) == POOLDEV_SVC_OK) {
@@ -2899,7 +2910,12 @@ void HMIModule::publishForceStatus_(uint8_t role)
             } else snprintf(text, sizeof(text), "Etat indisponible");
         }
     }
-    if (role < HmiForceProtocol::Count) {
+    if (role < HmiForceProtocol::Count && action == '?') {
+        // The role digit identifies the response; its full text needs the label's room.
+        char message[32]{};
+        snprintf(message, sizeof(message), "?%u %.28s", unsigned(role), text);
+        (void)driver_->publishHomeText(HmiHomeTextField::ForceStatus, message);
+    } else if (role < HmiForceProtocol::Count) {
         // Identify the response even if UDP delivers a previous selection late.
         static constexpr const char* labels[] = {"Filtr", "pH", "Trait", "Robot", "Rempl", "PAC"};
         char labelled[32]{};
@@ -2917,7 +2933,7 @@ bool HMIModule::executeForceRequest_(uint8_t packed)
     const uint8_t slot = resolveForceDevice_(role);
     if (slot >= POOL_DEVICE_MAX || slot != forceSelectedSlot_ || !cmdSvc_ || !cmdSvc_->execute) return false;
     char args[64]{};
-    char reply[192]{};
+    char reply[384]{};
     const auto* pool = services_ ? services_->get<PoolDeviceService>(ServiceId::PoolDevice) : nullptr;
     PoolDeviceSvcMeta meta{};
     if (!pool || !pool->meta || pool->meta(pool->ctx, slot, &meta) != POOLDEV_SVC_OK) return false;
@@ -2938,7 +2954,9 @@ bool HMIModule::executeForceRequest_(uint8_t packed)
     const bool ok = cmdSvc_->execute(cmdSvc_->ctx, command, args, nullptr, systemActor(), reply, sizeof(reply));
     if (!ok) {
         char code[40]{};
-        if (extractJsonStringField_(reply, "code", code, sizeof(code)))
+        PoolRefusalDetail refusal;
+        if (readPoolRefusalReply(reply, refusal)) hmiRefusalText(refusal, forceReply_, sizeof(forceReply_));
+        else if (extractJsonStringField_(reply, "code", code, sizeof(code)))
             snprintf(forceReply_, sizeof(forceReply_), "Refus : %.22s", code);
         else snprintf(forceReply_, sizeof(forceReply_), "Forcage refuse");
         forceReplyAtMs_ = millis();
@@ -2990,7 +3008,9 @@ bool HMIModule::resolveCalibrationTarget_(uint8_t sensor, CalibrationTarget& out
 bool HMIModule::readCalibrationSample_(const CalibrationTarget& target, float& value) const
 {
     uint32_t sampledAtMs = 0;
-    if (!ioSvc_->readAnalog || ioSvc_->readAnalog(ioSvc_->ctx, target.ioId, &value, &sampledAtMs, nullptr) != IO_OK ||
+    // Probes are calibrated out of the circulation: read the physical sample, published or not.
+    const auto read = ioSvc_->readAnalogRaw ? ioSvc_->readAnalogRaw : ioSvc_->readAnalog;
+    if (!read || read(ioSvc_->ctx, target.ioId, &value, &sampledAtMs, nullptr) != IO_OK ||
         !isfinite(value)) return false;
     return !calibrationSettling_ || int32_t(sampledAtMs - calibrationAppliedAtMs_) > 500;
 }
@@ -3248,7 +3268,7 @@ bool HMIModule::executeCommandBool_(const char* cmdName, bool value)
     }
 
     char args[32]{};
-    char reply[192]{};
+    char reply[384]{};
     snprintf(args, sizeof(args), "{\"value\":%s}", value ? "true" : "false");
 
     const bool ok = cmdSvc_->execute(cmdSvc_->ctx, cmdName, args, nullptr, systemActor(), reply, sizeof(reply));
@@ -3275,7 +3295,7 @@ bool HMIModule::executePoolDeviceWrite_(uint8_t slot, bool value)
     }
 
     char args[40]{};
-    char reply[192]{};
+    char reply[384]{};
     snprintf(args, sizeof(args), "{\"slot\":%u,\"value\":%s}", (unsigned)slot, value ? "true" : "false");
 
     const bool ok = cmdSvc_->execute(cmdSvc_->ctx, "pooldevice.write", args, nullptr, systemActor(), reply, sizeof(reply));

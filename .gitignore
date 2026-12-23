@@ -109,3 +109,5 @@ htmlcov/
 /data/webinterface/cfgmods.json
 /data/webinterface/cfgdocs.jz
 /data/webinterface/cfgmods.jz
+# Sortie des compilations locales des cartes Home Assistant (jamais commitée)
+/HomeAssistant/binary/local/

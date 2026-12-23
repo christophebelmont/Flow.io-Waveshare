@@ -34,6 +34,7 @@ class PoolRelayBootTests(unittest.TestCase):
                 'setPoolDeviceRuntimeMetrics')))
         control = (module / 'PoolDeviceControl.cpp').read_text()
         for signature in ('void PoolDeviceModule::tickDevices_',
+                          'void PoolDeviceModule::setDependencyRefusal_',
                           'bool PoolDeviceModule::dependenciesSatisfied_',
                           'bool PoolDeviceModule::maxUptimeReached_',
                           'uint32_t PoolDeviceModule::toSeconds_',

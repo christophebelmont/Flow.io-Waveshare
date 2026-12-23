@@ -1434,6 +1434,7 @@ select.runtime-setpoint-input { width: auto; max-width: 120px; text-align: left;
 .runtime-override-custom { display:flex; align-items:center; gap:8px; margin-top:12px; }
 .runtime-override-custom input { width:90px; }
 .runtime-override-hint { font-size:12px; color:var(--text-muted); margin:16px 0 0; }
+.runtime-override-hint.is-error { color:var(--danger); }
 .runtime-override-footer { display:flex; align-items:center; justify-content:flex-end; gap:8px; margin-top:22px; flex-shrink:0; }
 .runtime-override-release { margin-top:12px; }
 .runtime-management-dialog .runtime-override-row,.runtime-management-dialog .runtime-counter-device.is-override-selected { background:color-mix(in srgb,var(--danger) 8%,var(--surface)); }

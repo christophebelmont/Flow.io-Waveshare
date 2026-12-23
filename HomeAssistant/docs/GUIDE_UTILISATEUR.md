@@ -52,7 +52,7 @@ Une seule carte remplace les cartes séparées. On la compose **élément par é
 - **Piscine** : logo, mesures Eau, Air, pH, ORP, Pression (jauge en demi-cercle par défaut, ou 3/4 de cercle, barre, valeur seule ; les zones de couleur indiquent la qualité), état du bassin (état général et phrase du mode Auto, Manu ou Hiver, comme l'accueil de l'interface web), lien.
 - **Entrées** : une entrée analogique (jauge) ou numérique (pastille d’état, case à cocher), choisie directement par son nom dans la liste ; boutons « Toutes les entrées analogiques / numériques » pour tout ajouter d'un coup.
 - **Équipements** : une sortie (interrupteur, case à cocher, bouton, tuile ou pastille d'état), un choix (liste ou boutons, par exemple le mode de traitement), un réglage (champ, curseur ou boutons + et −, par exemple une consigne), « Toutes les sorties », puis les blocs Filtration, Traitement, Actionneurs et forçage.
-- **Appareils RS485** : PAC Polytropic et AquaGem (toujours proposées : à ajouter à la main).
+- **Appareils RS485** : pompe à chaleur (Polytropic, PHNIX, Fairland) et pompe de filtration (AquaGem, InverPro, Speck, Emaux), toujours proposées : à ajouter à la main.
 - **Alarmes** : « Toutes les alarmes », synthèse et gestion des alarmes.
 - **Système** : une valeur (ligne, tuile ou texte), état système.
 - **Historique** : historique, historique des états, graphique.
@@ -122,14 +122,15 @@ Depuis la racine du dépôt firmware :
 
 | Commande | Effet |
 |---|---|
-| `pio run -e homeassistant` | Tests unitaires, vérification TypeScript, bundle `dist/` |
+| `pio run -e homeassistant` | Tests unitaires, bundle `dist/` et paquet local `HomeAssistant/binary/local/` (ignoré par git, remplacé à chaque compilation) |
 | `pio run -e homeassistant -t check` | Vérification TypeScript seule |
 | `pio run -e homeassistant -t test` | Tests unitaires (vitest) |
 | `pio run -e homeassistant -t e2e` | Tests Playwright dans Docker ; compte rendu dans `HomeAssistant/playwright.txt` |
 | `pio run -e homeassistant -t audit` | Audit des dépendances npm |
-| `pio run -e homeassistant -t package` | Paquet HACS local dans `HomeAssistant/binary/<version>.<N>/` |
+| `pio run -e homeassistant -t package` | Nouveau paquet numéroté `HomeAssistant/binary/<version>.<N>/`, à commiter, sur demande seulement (sources commitées exigées) |
 
 - Node 24 minimum ; PlatformIO le télécharge au besoin.
+- Mise à jour du dépôt : `python3 scripts/git_pull_dev.py` fait un `git pull --ff-only`. Si un fichier commité remplace une copie produite par une compilation locale (dossiers `binary/`), la version commitée l'emporte ; tout autre fichier bloquant arrête la mise à jour sans rien toucher.
 - Les tests e2e **doivent** tourner dans Docker (image officielle Playwright) : sinon les captures README diffèrent d'une machine à l'autre. Docker est requis.
 - Les captures du README (`HomeAssistant/docs/flowio-card*.png`) se régénèrent à la main depuis `demo/cards.html?c=2` ; elles ne sont plus testées.
 - Ne jamais commiter `playwright.txt`, `playwright.local.config.ts`, `node_modules`, `dist`, `test-results`.

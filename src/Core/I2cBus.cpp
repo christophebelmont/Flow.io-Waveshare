@@ -18,6 +18,25 @@ static bool isValidI2cPinLocal(int pin)
     return pin >= 0;
 #endif
 }
+
+// Devices usually found at each address on Flow.io boards. An address does not
+// prove the chip identity: the scan only reports what is expected there.
+const char* expectedI2cDevice(uint8_t address)
+{
+    switch (address) {
+        case 0x20: return "TCA9554 (output expander)";
+        case 0x21: return "MCP23017 (I/O expander)";
+        case 0x3C: return "PCF8574A (front LED panel)";
+        case 0x40: return "INA226 (power monitor)";
+        case 0x44: return "SHT40 (temperature/humidity) or secondary INA226";
+        case 0x48: return "ADS1115 (analog inputs)";
+        case 0x49: return "ADS1115 (analog inputs, second converter)";
+        case 0x51: return "PCF85063 (real-time clock)";
+        case 0x76: return "BMP280 (pressure/temperature)";
+        case 0x77: return "BME680 (air quality/temperature)";
+        default: return "unknown";
+    }
+}
 }  // namespace
 
 void I2CBus::begin(int sda, int scl, uint32_t frequencyHz)
@@ -54,7 +73,7 @@ void I2CBus::scanAndLog_()
     for (uint8_t addr = kScanFirstAddress; addr <= kScanLastAddress; ++addr) {
         if (!probe(addr)) continue;
         ++found;
-        LOGI("i2c.scan addr=0x%02X", addr);
+        LOGI("i2c.scan addr=0x%02X expected=%s", addr, expectedI2cDevice(addr));
     }
 
     LOGI("i2c.scan done found=%u", found);
