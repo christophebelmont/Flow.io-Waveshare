@@ -85,7 +85,6 @@ static void refusalReasons()
         IoId missing = IO_ID_INVALID;
         float water = 12.34f;
         uint8_t levelLow = 0;
-        int start = 0, stop = 0;
     };
     static World world;
     world = World{};
@@ -93,9 +92,6 @@ static void refusalReasons()
     config.manualControlAllowed = [](void*, uint8_t) { return false; };
     config.getOperatingConfiguration = [](void*, PoolOperatingConfiguration* out) {
         out->available = true; out->operatingMode = world.mode;
-        out->phAutoMode = out->orpAutoMode = out->heaterAutoMode = true;
-        out->phSetpointValid = out->orpSetpointValid = out->heaterSetpointValid = true;
-        out->phSetpoint = 7.2f; out->orpSetpointMv = 700; out->heaterSetpointC = 27;
         return true;
     };
     config.getCharacteristics = [](void*, PoolCharacteristics* out) {
@@ -109,8 +105,7 @@ static void refusalReasons()
     ConfigStoreService store{};
     store.visitValues = [](void*, const char*, const char* key, ConfigReadVisitor visit, void* ctx) {
         ConfigReadValue value;
-        const std::map<std::string, int> ids{{"ph_io_id", 1}, {"dis_io_id", 2}, {"wat_temp_io_id", 3}, {"pool_lvl_io_id", 4}, {"air_temp_io_id", 5},
-            {"filtr_start_clc", world.start}, {"filtr_stop_clc", world.stop}};
+        const std::map<std::string, int> ids{{"ph_io_id", 1}, {"dis_io_id", 2}, {"wat_temp_io_id", 3}, {"pool_lvl_io_id", 4}};
         const auto id = ids.find(key);
         if (id != ids.end()) value.integer = id->second;
         else { value.type = ConfigReadValue::Type::Real; value.real = 15.0; }
@@ -187,7 +182,7 @@ static void refusalReasons()
     robot.def.enabled = false; assert(robotReason() == R::Disabled); robot.def.enabled = true;
     robot.driverReady = false; assert(robotReason() == R::DriverNotReady); robot.driverReady = true;
     robot.overridePolicy.ready = false; assert(robotReason() == R::ControlNotReady); robot.overridePolicy.ready = true;
-    module.writesEnabled_ = false; assert(robotReason() == R::OutputsSuspended); module.writesEnabled_ = true;
+    module.writesEnabled_ = false; assert(robotReason() == R::Starting); module.writesEnabled_ = true;
     robot.feedback.quality = PoolFeedbackQuality::Stale; assert(robotReason() == R::FeedbackStale);
     robot.feedback.communicationLost = true; assert(robotReason() == R::CommunicationLost);
     robot.feedback.communicationLost = false; robot.feedback.quality = PoolFeedbackQuality::Confirmed;
@@ -196,37 +191,18 @@ static void refusalReasons()
     const auto direct = [&](uint8_t slot, bool on) {
         PoolRefusalDetail why;
         assert(module.setRunning_(slot, on, true, nullptr, &why) != POOLDEV_SVC_OK);
-        if (why.reason == R::Controller) module.explainManualRefusal_(slot, on, why);
+        if (why.reason == R::Controller) module.explainManualRefusal_(slot, why);
         return why;
     };
     const auto manual = [&](bool on) { return direct(Robot, on).reason; };
-    assert(manual(true) == R::RobotProgram && manual(false) == R::RobotProgram);
-    for (auto& slot : module.slots_) slot.actualOn = false;
-    const time_t now = time_t(utc);
-    const int hour = localtime(&now)->tm_hour;
-    world.start = hour; world.stop = hour + 1;
-    const auto scheduled = direct(Filtration, false);
-    assert(scheduled.reason == R::FiltrationScheduled && scheduled.value == hour && scheduled.limit == hour + 1);
-    assert(direct(Filtration, true).reason == R::AutoMode);
-    world.start = hour + 1; world.stop = hour + 2;
-    assert(direct(Filtration, true).reason == R::FiltrationOffSchedule);
-    assert(direct(Filtration, false).reason == R::AutoMode);
-    module.slots_[Heater].actualOn = true;
-    assert(direct(Filtration, false).reason == R::FiltrationNeeded);
-    world.mode = PoolOperatingMode::Winter;
-    assert(direct(Filtration, false).reason == R::WinterCold);
-    module.slots_[Filtration].overridePolicy.allowOff = false;
-    assert(direct(Filtration, false).reason == R::FreezeProtection);
-    module.slots_[Filtration].overridePolicy.allowOff = true;
-    world.mode = PoolOperatingMode::Automatic;
-    assert(direct(Ph, true).reason == R::PhRegulation && direct(Ph, true).limit == 7.2f);
-    assert(direct(Disinfection, true).reason == R::OrpRegulation);
-    assert(direct(Heater, true).reason == R::HeaterRegulation);
-    module.slots_[Ph].overridePolicy.allowOn = false; world.alarm = AlarmId::PoolPhTankLow;
-    assert(direct(Ph, true).reason == R::PhTankLow);
-    module.slots_[Ph].overridePolicy.allowOn = true; world.alarm = AlarmId::None;
-    module.slots_[Ph].dependencies = false;
-    assert(direct(Ph, true).reason == R::DependencyOff);
+    // Schedule, measurements and alarms never block a direct command: only the mode does.
+    world.alarm = AlarmId::PoolPsiHigh;
+    for (uint8_t slot : {Filtration, Ph, Disinfection, Robot, Filling, Generator, Heater})
+        assert(direct(slot, true).reason == R::AutoMode && direct(slot, false).reason == R::AutoMode);
+    world.alarm = AlarmId::None;
+    robot.overridePolicy.ready = false; assert(manual(true) == R::ControlNotReady);
+    module.writesEnabled_ = false; assert(manual(true) == R::Starting);
+    module.writesEnabled_ = robot.overridePolicy.ready = true;
     world.mode = PoolOperatingMode::Winter; assert(manual(true) == R::WinterMode);
     world.mode = PoolOperatingMode::Manual; assert(manual(true) == R::ControlNotReady);
     config.manualControlAllowed = nullptr;

@@ -65,8 +65,8 @@ bool PoolDeviceModule::overrideReady_(uint8_t slot, PoolRefusalDetail& why) cons
     const auto& s = slots_[slot];
     if (!overrideSupported_(slot) || !overrideBinding_(slot)) why.reason = PoolRefusal::Unsupported;
     else if (!s.def.enabled) why.reason = PoolRefusal::Disabled;
-    else if (!runtimeReady_ || !s.overridePolicy.ready) why.reason = PoolRefusal::ControlNotReady;
-    else if (!writesEnabled_) why.reason = PoolRefusal::OutputsSuspended;
+    else if (!runtimeReady_ || !writesEnabled_) why.reason = PoolRefusal::Starting;
+    else if (!s.overridePolicy.ready) why.reason = PoolRefusal::ControlNotReady;
     else if (!s.driverReady) why.reason = PoolRefusal::DriverNotReady;
     else if (s.overrideTimer.pendingSave()) why.reason = PoolRefusal::SavePending;
     else if (!overrideUtc_()) why.reason = PoolRefusal::ClockUnset;

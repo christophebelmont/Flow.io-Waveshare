@@ -248,9 +248,7 @@ private:
     bool overrideAllowed_(uint8_t slot, bool on, PoolRefusalDetail& why) const;
     PoolDeviceSvcStatus svcOverrideRefusalImpl_(uint8_t slot, uint8_t on, PoolRefusalDetail* out) const;
     // Controller refusals are explained from published services, without the state lock.
-    void explainManualRefusal_(uint8_t slot, bool on, PoolRefusalDetail& why) const;
-    bool explainAutomaticControl_(uint8_t slot, bool on, const PoolOperatingConfiguration& config,
-                                  PoolRefusalDetail& why) const;
+    void explainManualRefusal_(uint8_t slot, PoolRefusalDetail& why) const;
     void explainPolicyRefusal_(uint8_t slot, bool on, PoolRefusalDetail& why) const;
     bool explainRoleRefusal_(uint8_t slot, const PoolDeviceAssignments& roles, PoolRefusalDetail& why) const;
     bool readPoolConfig_(const char* module, const char* key, double& out) const;

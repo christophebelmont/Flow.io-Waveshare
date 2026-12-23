@@ -300,7 +300,7 @@ PoolDeviceSvcStatus PoolDeviceModule::setTarget_(uint8_t slot, const PoolDeviceT
                  (unsigned)slot, runtimeReady_ ? 1U : 0U, s.driverReady ? 1U : 0U,
                  (unsigned)s.driverConfig.serial.model, target->running ? 1U : 0U);
         }
-        because(runtimeReady_ ? PoolRefusal::DriverNotReady : PoolRefusal::ControlNotReady);
+        because(runtimeReady_ ? PoolRefusal::DriverNotReady : PoolRefusal::Starting);
         return finish(POOLDEV_SVC_ERR_NOT_READY);
     }
     if (!validatePoolTarget(s.driverConfig, *target)) return finish(POOLDEV_SVC_ERR_INVALID_ARG);
