@@ -22,6 +22,10 @@ The Home Assistant cards now live in `HomeAssistant/` of this repository. The ve
 - Heat pump and AquaGem cards: no confirmation prompt before commands (on/off, setpoint, mode, speed).
 - Flow.io logo: light and dark variants (transparent background, theme-based by default); the link card now shows the wave only.
 - Removed cards: Pool, Header, Modes, Equipment and Probes; their tests, screenshots and demo page are gone. README, YAML examples and guide rewritten for the single card.
+- Legacy cards: when used on their own in a dashboard (rather than as sections of the single card), they now show an obsolete notice instead of their content.
+- Filtration card: new `show_pump` setting ("Show animated pump" checkbox in the editor) to hide the animated pump in the header; it stays visible by default.
+- Graph card: only a blank title falls back to the entity name when a single series is shown (no title otherwise); an entered title, including "Graphique", is shown as-is. The field is no longer pre-filled with "Graphique" and is never filled in automatically.
+- Single card: the general title can be cleared. An empty field is no longer replaced with "Flow.io" (only a new card carries that default title); a blank title is not stored in YAML.
 - Editor: inputs, outputs, values, choices and settings are picked by entity name in the "Add" menu, and the section list shows that name.
 - Cards ported from the original project: header, filtration, treatment, equipment, probes, alarms, system status, override, graph, pool, history, state history, actuators and alarm management.
 

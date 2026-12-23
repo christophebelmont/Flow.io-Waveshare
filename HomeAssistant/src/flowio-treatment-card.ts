@@ -1,6 +1,7 @@
 import { designClass, designField } from './design';
 import { EditorInstances, controllerField } from './instance';
 import { InstanceController } from './instance';
+import { FlowioSectionElement } from './section-element';
 import { LitElement, html, css, nothing } from 'lit';
 import { treatmentFromFirmware } from './modes-model';
 import type { Hass } from './model';
@@ -13,7 +14,7 @@ import {
   type TreatmentTile
 } from './treatment-model';
 
-class FlowioTreatmentCard extends LitElement {
+class FlowioTreatmentCard extends FlowioSectionElement {
   readonly instanceResolver = new InstanceController(this, () => this.hass, () => this.config);
   static properties = { hass: { attribute: false }, config: { state: true } };
   declare hass?: Hass;
@@ -38,7 +39,7 @@ class FlowioTreatmentCard extends LitElement {
     </button>`;
   }
 
-  render() {
+  protected renderSection() {
     const config = this.config, hass = this.hass;
     if (!config || !hass) return html`<ha-card><div class=body>En attente de Home Assistant…</div></ha-card>`;
     const treatment = treatmentFromFirmware(hass, config.instance);

@@ -38,13 +38,15 @@ HACS signale les nouvelles versions (numéro `année.mois.jour.N`, par exemple `
 3. Taper **Flow.io** dans la recherche : une seule carte est proposée, **Flow.io**.
 4. L'ajouter, puis composer son contenu dans l'éditeur (section suivante) et **Enregistrer**.
 
+Les anciennes cartes `custom:flowio-*-card` ne sont plus proposées. Utilisées seules dans un tableau de bord, elles affichent un avis d'obsolescence : les recréer avec la carte unique (« 4 bis »).
+
 Le détail des blocs (filtration, traitement, alarmes, historiques, PAC, AquaGem…) est dans le [README](../README.md).
 
 ## 4 bis. La carte unique « Flow.io »
 
 Une seule carte remplace les cartes séparées. On la compose **élément par élément** dans l'éditeur visuel.
 
-**Réglages généraux** : titre, instance Flow.io (détectée automatiquement), design (Flow.io ou standard), nombre de colonnes (automatique, ou 1 à 4).
+**Réglages généraux** : titre (une carte neuve porte « Flow.io » ; vider le champ retire l'en-tête, sans être remplacé automatiquement), instance Flow.io (détectée automatiquement), design (Flow.io ou standard), nombre de colonnes (automatique, ou 1 à 4).
 
 **Ajouter des éléments** (groupes déroulants, une carte neuve ne contient que le logo Flow.io) :
 - **Piscine** : logo, mesures Eau, Air, pH, ORP, Pression (jauge en demi-cercle par défaut, ou 3/4 de cercle, barre, valeur seule ; les zones de couleur indiquent la qualité), état du bassin (état général et phrase du mode Auto, Manu ou Hiver, comme l'accueil de l'interface web), lien.
@@ -125,7 +127,7 @@ Depuis la racine du dépôt firmware :
 | `pio run -e homeassistant -t test` | Tests unitaires (vitest) |
 | `pio run -e homeassistant -t e2e` | Tests Playwright dans Docker ; compte rendu dans `HomeAssistant/playwright.txt` |
 | `pio run -e homeassistant -t audit` | Audit des dépendances npm |
-| `pio run -e homeassistant -t package` | Paquet HACS local dans `HomeAssistant/binary/<version>` |
+| `pio run -e homeassistant -t package` | Paquet HACS local dans `HomeAssistant/binary/<version>.<N>/` |
 
 - Node 24 minimum ; PlatformIO le télécharge au besoin.
 - Les tests e2e **doivent** tourner dans Docker (image officielle Playwright) : sinon les captures README diffèrent d'une machine à l'autre. Docker est requis.
@@ -142,7 +144,8 @@ Depuis la racine du dépôt firmware :
 2. Mettre à jour `CHANGELOG.md` et `SUIVI.md`.
 3. **Commiter puis pousser** sur la branche distante : `git push origin <branche>`. La publication utilise le commit `HEAD` exact ; s'il n'est pas sur GitHub, la création de la release échoue (`target_commitish is invalid`).
 4. Publier : `pio run -e homeassistant -t release`. La version suit le firmware (`firmware_version` dans `platformio.ini`, par exemple `2026.12.15`) et le tag prend un numéro final automatique : `v2026.12.15.23`, puis `.24`…
-   - `FLOWIO_HA_RELEASE=<N>` impose le numéro final ;
+   - Le paquet local et le tag partagent le même numéro. Les paquets locaux déjà présents comptent dans la numérotation.
+   - `FLOWIO_HA_RELEASE=<N>` impose un numéro encore disponible.
    - `FLOWIO_HA_DRAFT=1` crée un brouillon sans publier.
 5. Dans Home Assistant : HACS → mettre à jour → recharger sans cache.
 

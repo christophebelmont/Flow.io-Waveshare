@@ -10,6 +10,7 @@ export const SHADE_PALETTE = ['#dbeafe', '#dcfce7', '#fef9c3', '#fae8ff', '#cffa
 
 export interface GraphConfig {
   type: string;
+  /** Titre affiché ; vide = nom de l'entité (une seule), sinon aucun titre. */
   title: string;
   instance: string;
   controller?: string;
@@ -26,8 +27,8 @@ export interface GraphConfig {
 function normalizeGraphConfigBase(input: unknown): GraphConfig {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Configuration objet attendue');
   const raw = input as Record<string, unknown>;
-  const title = raw.title ?? 'Graphique';
-  if (typeof title !== 'string' || !title.trim()) throw new Error('Titre invalide');
+  const title = raw.title ?? '';
+  if (typeof title !== 'string') throw new Error('Titre invalide');
   const hours = raw.hours_to_show ?? 12;
   if (typeof hours !== 'number' || !Number.isInteger(hours) || hours < 1 || hours > 168) {
     throw new Error('Durée entière attendue entre 1 et 168 heures');

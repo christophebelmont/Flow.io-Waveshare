@@ -1,13 +1,14 @@
 import { LitElement, html, css, nothing } from 'lit';
 import { designClass, designField } from './design';
 import { EditorInstances, InstanceController, controllerField } from './instance';
+import { FlowioSectionElement } from './section-element';
 import { entityFor } from './instance-registry';
 import { LOGO_FLOWIO_WAVE } from './logo-art';
 import { normalizeLinkConfig, webAddress, type LinkConfig } from './link-model';
 import type { Hass } from './model';
 
 /** Lien vers l'interface web du contrôleur : ouvre l'adresse IP (capteur firmware `wifi_ip`) dans un nouvel onglet. */
-class FlowioLinkCard extends LitElement {
+class FlowioLinkCard extends FlowioSectionElement {
   readonly instanceResolver = new InstanceController(this, () => this.hass, () => this.config);
   static properties = { hass: { attribute: false }, config: { state: true } };
   declare hass?: Hass;
@@ -18,7 +19,7 @@ class FlowioLinkCard extends LitElement {
   setConfig(input: unknown) { this.config = normalizeLinkConfig(input); }
   getCardSize() { return 1; }
 
-  render() {
+  protected renderSection() {
     const config = this.config, hass = this.hass;
     if (!config || !hass) return html`<ha-card><div class=body>En attente de Home Assistant…</div></ha-card>`;
     const state = hass.states[entityFor(config.instance, 'sensor', 'wifi_ip')];

@@ -6,13 +6,19 @@ const normalizeGraphConfig = withInstance(real_normalizeGraphConfig);
 
 it('applique les valeurs par défaut de la carte graphique', () => {
   const config = normalizeGraphConfig({});
-  expect(config.title).toBe('Graphique');
+  expect(config.title).toBe('');
   expect(config.instance).toBe('unit_a');
   expect(config.hours_to_show).toBe(12);
   expect(config.chart_type).toBe('line');
   expect(config.show_stats).toBe(true);
   expect(config.entities).toEqual([]);
   expect(config.colors).toEqual({});
+});
+
+it('distingue un titre vide (nom de l’entité) d’un titre explicite', () => {
+  expect(normalizeGraphConfig({ title: '' }).title).toBe('');
+  expect(normalizeGraphConfig({ title: 'Graphique' }).title).toBe('Graphique');
+  expect(() => normalizeGraphConfig({ title: 3 })).toThrow();
 });
 
 it('accepte de masquer le bandeau Min · Moy · Max', () => {

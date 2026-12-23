@@ -33,6 +33,10 @@
 - Listes déroulantes : le texte des options est lisible en thème sombre (il restait noir sur fond sombre).
 - Éditeur : les entrées, sorties, valeurs, choix et réglages se choisissent par le nom de leur entité dans le menu « Ajouter », et la liste des sections affiche ce nom.
 - Version alignée sur celle du firmware ; construction et tests via `pio run -e homeassistant`.
+- Anciennes cartes : utilisées seules dans un tableau de bord (et non comme sections de la carte unique), elles affichent un avis d'obsolescence à la place de leur contenu.
+- Carte Filtration : nouveau réglage `show_pump` (case « Afficher la pompe animée » dans l'éditeur) pour masquer la pompe animée de l'en-tête ; elle reste affichée par défaut.
+- Carte Graphique : seul un titre vide affiche le nom de l'entité quand une seule série est présente (aucun titre sinon) ; un titre saisi, y compris « Graphique », est affiché tel quel. Le champ n'est plus prérempli avec « Graphique » et n'est jamais complété automatiquement.
+- Carte unique : le titre général peut être effacé. Un champ vide n'est plus remplacé par « Flow.io » (seule une carte neuve porte ce titre par défaut) ; le titre vide n'est pas enregistré dans le YAML.
 
 ## 0.3.5 — en préparation
 

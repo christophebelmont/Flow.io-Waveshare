@@ -2,6 +2,7 @@ import { designClass, designField } from './design';
 import { instanceEntityIds } from './instance-registry';
 import { EditorInstances, controllerField } from './instance';
 import { InstanceController } from './instance';
+import { FlowioSectionElement } from './section-element';
 import { LitElement, html, css, nothing, type PropertyValues } from 'lit';
 import './flowio-graph-chart';
 import { available, type Hass } from './model';
@@ -16,7 +17,7 @@ type GraphHass = Hass & {
 };
 interface LoadedSeries { id: string; name: string; color: string; unit: string; points: HistoryPoint[]; }
 
-class FlowioGraphCard extends LitElement {
+class FlowioGraphCard extends FlowioSectionElement {
   readonly instanceResolver = new InstanceController(this, () => this.hass, () => this.config);
   static properties = { hass: { attribute: false }, config: { state: true }, loaded: { state: true }, hours: { state: true }, loading: { state: true }, error: { state: true }, start: { state: true }, end: { state: true } };
   declare hass?: GraphHass;
@@ -162,12 +163,12 @@ class FlowioGraphCard extends LitElement {
     }
   }
 
-  render() {
+  protected renderSection() {
     const config = this.config, hass = this.hass;
     if (!config || !hass) return nothing;
     const single = config.entities.length === 1 ? this.loaded[0] : undefined;
     const singleState = single ? hass.states[single.id] : undefined;
-    const title = config.title !== 'Graphique' ? config.title : (single ? single.name : 'Graphique');
+    const title = config.title.trim() || (single ? single.name : '');
     const icon = typeof singleState?.attributes.icon === 'string' && singleState.attributes.icon ? singleState.attributes.icon : 'mdi:chart-line';
     const current = singleState && available(singleState) ? numericValue(singleState.state) : undefined;
     const summary = single ? historySummary(single.points) : undefined;
@@ -175,7 +176,7 @@ class FlowioGraphCard extends LitElement {
       <div class=head>
         <span class=icon-plate><ha-icon .icon=${icon} aria-hidden=true></ha-icon></span>
         <div class=head-copy>
-          <span class=name>${title}</span>
+          ${title ? html`<span class=name>${title}</span>` : nothing}
           ${single ? html`<span class=unit>${single.unit || 'Sans unité'}</span>` : nothing}
         </div>
         <div class=head-side>
@@ -309,7 +310,7 @@ class FlowioGraphCardEditor extends LitElement {
   render() {
     if (!this.config || !this.hass) return nothing;
     const labels: Record<string, string> = {
-      title: 'Titre',
+      title: 'Titre (vide : nom de l’entité)',
       controller: 'Instance Flow.io', design: 'Design',
       name_prefix: 'Texte à retirer devant les noms (vide = automatique)',
       hours_to_show: 'Période affichée (heures)',

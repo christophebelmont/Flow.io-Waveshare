@@ -8,11 +8,12 @@ import { available, type Hass } from './model';
 import { formatHour, timingBindings, type RuntimeSlots } from './timing-model';
 import { scheduleWindow, plannedDuration } from './filtration-schedule';
 import { normalizeFiltrationConfig, type FiltrationConfig } from './filtration-model';
+import { FlowioSectionElement } from './section-element';
 
 const SLOTS: RuntimeSlots = { filtration: 0, ph: 1, disinfection: 2 };
 const TICKS = ['00:00', '06:00', '12:00', '18:00', '24:00'];
 
-class FlowioFiltrationCard extends LitElement {
+class FlowioFiltrationCard extends FlowioSectionElement {
   readonly instanceResolver = new InstanceController(this, () => this.hass, () => this.config);
   static properties = { hass: { attribute: false }, config: { state: true }, now: { state: true } };
   declare hass?: Hass;
@@ -62,7 +63,7 @@ class FlowioFiltrationCard extends LitElement {
     }
   }
 
-  render() {
+  protected renderSection() {
     const config = this.config, hass = this.hass;
     if (!config || !hass) return html`<ha-card><div class=body>En attente de Home Assistant…</div></ha-card>`;
     const [startBinding, stopBinding] = timingBindings(config.instance, SLOTS, 'filtration_schedule');
@@ -76,7 +77,7 @@ class FlowioFiltrationCard extends LitElement {
             <h3>${config.title}</h3>
             ${config.description ? html`<p>${config.description}</p>` : nothing}
           </div>
-          <flowio-machine kind=pump label="Pompe de filtration" .running=${hass.states[entityFor(config.instance, 'switch', 'io_flt_pmp')]?.state === 'on'}></flowio-machine>
+          ${config.show_pump ? html`<flowio-machine kind=pump label="Pompe de filtration" .running=${hass.states[entityFor(config.instance, 'switch', 'io_flt_pmp')]?.state === 'on'}></flowio-machine>` : nothing}
         </div>
         <div class=timeline>
           <div class=rail role=img aria-label=${window ? `Filtration prévue de ${window.startText} à ${window.endText}, durée ${plannedDuration(window.durationMinutes)}${window.overnight ? ', passage à minuit' : ''}` : 'Plage de filtration indisponible'}>
@@ -144,9 +145,10 @@ class FlowioFiltrationCardEditor extends LitElement {
     const schema = [
       { name: 'title', selector: { text: {} } },
       { name: 'description', selector: { text: { multiline: true } } },
+      { name: 'show_pump', selector: { boolean: {} } },
       controllerField(this.instanceList.list), designField
     ];
-    const labels: Record<string, string> = { title: 'Titre', description: 'Description', controller: 'Instance Flow.io', design: 'Design' };
+    const labels: Record<string, string> = { title: 'Titre', description: 'Description', show_pump: 'Afficher la pompe animée', controller: 'Instance Flow.io', design: 'Design' };
     return html`${this.error ? html`<p role=alert>${this.error}</p>` : nothing}<ha-form .hass=${this.hass} .data=${this.config} .schema=${schema} .computeLabel=${(field: { name: string }) => labels[field.name] ?? field.name} @value-changed=${this.changed}></ha-form>`;
   }
 

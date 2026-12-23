@@ -12,7 +12,13 @@ it('applique le titre et la description par défaut', () => {
 
 it('accepte un titre, une description et un préfixe personnalisés', () => {
   const config = normalizeFiltrationConfig({ title: 'Plage', description: 'Perso', instance: '' });
-  expect(config).toEqual({ type: 'custom:flowio-filtration-card', design: 'flowio', title: 'Plage', description: 'Perso', instance: '' });
+  expect(config).toEqual({ type: 'custom:flowio-filtration-card', design: 'flowio', title: 'Plage', description: 'Perso', instance: '', show_pump: true });
+});
+
+it('affiche la pompe animée par défaut et accepte de la masquer', () => {
+  expect(normalizeFiltrationConfig({}).show_pump).toBe(true);
+  expect(normalizeFiltrationConfig({ show_pump: false }).show_pump).toBe(false);
+  expect(() => normalizeFiltrationConfig({ show_pump: 'oui' })).toThrow();
 });
 
 it('rejette les configurations invalides', () => {

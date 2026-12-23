@@ -1,6 +1,7 @@
 import { designClass, designField } from './design';
 import { EditorInstances, controllerField } from './instance';
 import { InstanceController } from './instance';
+import { FlowioSectionElement } from './section-element';
 import { LitElement, html, css, nothing } from 'lit';
 import { ensureHaElements } from './ha-controls';
 import { overrideEntityIds } from './firmware-model';
@@ -14,7 +15,7 @@ import {
   type OverrideConfig
 } from './override-model';
 
-class FlowioOverrideCard extends LitElement {
+class FlowioOverrideCard extends FlowioSectionElement {
   readonly instanceResolver = new InstanceController(this, () => this.hass, () => this.config);
   static properties = { hass: { attribute: false }, config: { state: true }, duration: { state: true }, busy: { state: true }, error: { state: true } };
   declare hass?: Hass;
@@ -76,7 +77,7 @@ class FlowioOverrideCard extends LitElement {
     }
   }
 
-  render() {
+  protected renderSection() {
     const config = this.config, hass = this.hass;
     if (!config || !hass) return html`<ha-card><div class=body>En attente de Home Assistant…</div></ha-card>`;
     const ids = overrideEntityIds(config.instance);

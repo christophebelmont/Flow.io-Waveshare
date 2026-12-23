@@ -2,6 +2,7 @@ import './flowio-machine';
 import { designClass, designField } from './design';
 import { EditorInstances, controllerField } from './instance';
 import { InstanceController } from './instance';
+import { FlowioSectionElement } from './section-element';
 import { LitElement, html, css, nothing, svg } from 'lit';
 import { ensureHaElements } from './ha-controls';
 import type { Hass } from './model';
@@ -17,7 +18,7 @@ import {
 interface BlockLine { arrow?: string; offset: number; name: string; unit?: string; decimals?: number; text?: (states: EntityStates, prefix: string, slot: number) => string }
 
 /** Pure HA frontend controls; Flow.io keeps all RS485 sequencing and safety. */
-abstract class FlowioSerialDeviceCard extends LitElement {
+abstract class FlowioSerialDeviceCard extends FlowioSectionElement {
   readonly instanceResolver = new InstanceController(this, () => this.hass, () => this.config);
   static properties = {
     hass: { attribute: false }, config: { state: true },
@@ -280,7 +281,7 @@ abstract class FlowioSerialDeviceCard extends LitElement {
     `;
   }
 
-  render() {
+  protected renderSection() {
     const config = this.config, hass = this.hass;
     if (!config || !hass) return html`<ha-card><div class="body">En attente de Home Assistant…</div></ha-card>`;
     const on = powerState(hass.states, powerEntity(config));
