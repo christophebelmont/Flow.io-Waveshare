@@ -8,6 +8,7 @@
 #include "IIO.h"
 #include "PoolActuatorTypes.h"
 #include "ActuatorControlState.h"
+#include "PoolRefusal.h"
 #include "Domain/DomainTypes.h"
 
 struct CommandRequest;
@@ -85,4 +86,6 @@ struct PoolDeviceService {
     PoolDeviceSvcStatus (*setManualRunning)(void* ctx, uint8_t slot, uint8_t on) = nullptr;
     /** Atomically change running/setpoint while preserving the currently selected operating mode. */
     PoolDeviceSvcStatus (*setRunningAtSetpoint)(void* ctx, uint8_t slot, uint8_t on, float setpoint) = nullptr;
+    /** Explain why a temporary request would be refused now; reason None when it would be accepted. */
+    PoolDeviceSvcStatus (*overrideRefusal)(void* ctx, uint8_t slot, uint8_t on, PoolRefusalDetail* out) = nullptr;
 };

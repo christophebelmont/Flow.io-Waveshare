@@ -21,6 +21,7 @@
 #include "Core/Generated/RuntimeUiManifestJson_Generated.h"
 #include "Core/I2cCfgProtocol.h"
 #include "Core/Services/IAlarm.h"
+#include "Core/Services/PoolRefusalJson.h"
 #include "Core/SystemLimits.h"
 #include "Core/SystemStats.h"
 #include "Core/SpiRamJsonDocument.h"
@@ -7874,7 +7875,7 @@ void WebInterfaceModule::startServer_()
             return;
         }
 
-        char reply[220] = {0};
+        char reply[320] = {0};
         LOGI("runtime action id=%u action=%s cmd=%s",
              (unsigned)runtimeIdRaw,
              action->actionId,
@@ -8347,6 +8348,11 @@ void WebInterfaceModule::startServer_()
                 continue;
             }
             writeActuatorControlJson(deviceDoc, devices[idx].control);
+            PoolRefusalDetail refusal;
+            if (devices[idx].control.supported && !devices[idx].control.available && poolSvc->overrideRefusal &&
+                poolSvc->overrideRefusal(poolSvc->ctx, devices[idx].slot, !devices[idx].guidedOn, &refusal) == POOLDEV_SVC_OK &&
+                refusal.reason != PoolRefusal::None)
+                writePoolRefusalFields(deviceDoc.createNestedObject("override_refusal"), refusal);
             deviceDoc["deviceId"] = devices[idx].runtimeId;
             deviceDoc["domainSlot"] = devices[idx].commandSlot;
             PoolDeviceRuntimeStateEntry state{};

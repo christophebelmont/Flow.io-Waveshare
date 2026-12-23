@@ -115,3 +115,15 @@ Voir [la carte Home Assistant commune](../examples/home-assistant/README.md).
 ### Réouverture pendant un forçage
 
 Le Web relit les données à l’ouverture. Le Web et Nextion consultent le minuteur de l’équipement avant de choisir une action selon son état physique. Un arrêt forcé reste actif lorsque le retour de marche passe à OFF. Pendant un forçage ON ou OFF, le popup indique le sens et le temps restant et propose uniquement le retour en automatique. Cette commande libère la consigne temporaire. La logique normale et les sécurités déterminent ensuite la marche de l’équipement.
+
+## Motif d'un refus
+
+Quand `pooldevice.write` ou un forçage est refusé, la réponse contient `err.reason`, un identifiant stable de
+`src/Core/Services/PoolRefusal.h`, et selon le cas `err.device`, `err.value` et `err.limit`. `err.code` ne change pas.
+
+- L'interface web traduit le motif avec les clés `refusal.*` (français et anglais).
+- Le Nextion affiche un texte de 28 caractères au plus (`HmiRefusalText.h`), sans changement de TFT.
+- PoolLogic ne publie que sa décision. `PoolDeviceRefusal.cpp` en cherche la cause, après le refus, dans le mode
+  actif, les alarmes et les capteurs configurés. Il n'autorise ni ne bloque rien. Sans cause identifiée, le motif
+  reste `controller`.
+- Si une condition de `protect(...)` change dans `PoolLogicControl.cpp`, adapter aussi `explainRoleRefusal_`.

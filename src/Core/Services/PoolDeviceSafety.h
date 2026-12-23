@@ -28,21 +28,33 @@ inline bool poolEquipmentMirrorOn(PoolControlKind kind, const PoolDeviceFeedback
         feedback.observedValid && feedback.observed.running && feedback.phase == PoolCommandPhase::Applied;
 }
 
-inline bool poolDependencyPermitsRun(const PoolDriverConfig& config, const PoolDeviceFeedback& parent,
-                                     bool parentRequestedOn, bool continuingHeat, uint32_t now,
-                                     uint8_t slot = UINT8_MAX)
+enum class PoolDependencyState : uint8_t { Ready, Off, Slow, Fault, Unconfirmed };
+
+inline PoolDependencyState poolDependencyState(const PoolDriverConfig& config, const PoolDeviceFeedback& parent,
+                                               bool parentRequestedOn, bool continuingHeat, uint32_t now,
+                                               uint8_t slot = UINT8_MAX)
 {
+    using State = PoolDependencyState;
     const uint32_t bit = slot < EquipmentValueSlots ? (1U << slot) : 0;
     const bool specific = config.dependencyOverrides & bit;
     const float minimum = specific ? config.dependencyLevels[slot] : config.dependencyMinimum;
     const bool confirmed = specific ? bool(config.dependencyConfirmed & bit) : config.requireConfirmedDependency;
-    if (!parentRequestedOn || !parent.observed.running ||
-        !(parent.observed.setpoint >= minimum)) return false;
-    if (parent.error && !parent.communicationDegraded) return false;
-    if (parent.observedValid)
-        return !confirmed || parent.quality == PoolFeedbackQuality::Confirmed;
-    return !confirmed && continuingHeat && config.verifiedFlowGraceMs && parent.hasObservation &&
-        now - parent.observedAtMs <= config.verifiedFlowGraceMs;
+    if (!parentRequestedOn || !parent.observed.running) return State::Off;
+    if (!(parent.observed.setpoint >= minimum)) return State::Slow;
+    if (parent.error && !parent.communicationDegraded) return State::Fault;
+    const bool permitted = parent.observedValid
+        ? !confirmed || parent.quality == PoolFeedbackQuality::Confirmed
+        : !confirmed && continuingHeat && config.verifiedFlowGraceMs && parent.hasObservation &&
+            now - parent.observedAtMs <= config.verifiedFlowGraceMs;
+    return permitted ? State::Ready : State::Unconfirmed;
+}
+
+inline bool poolDependencyPermitsRun(const PoolDriverConfig& config, const PoolDeviceFeedback& parent,
+                                     bool parentRequestedOn, bool continuingHeat, uint32_t now,
+                                     uint8_t slot = UINT8_MAX)
+{
+    return poolDependencyState(config, parent, parentRequestedOn, continuingHeat, now, slot) ==
+        PoolDependencyState::Ready;
 }
 
 // Without a configured upstream device the local flow switch is the proof

@@ -15,6 +15,7 @@
 #include "Core/ServiceBinding.h"
 #include "Core/Services/Services.h"
 #include "Core/CommandRegistry.h"
+#include "Core/ErrorCodes.h"
 #include "Core/ConfigTypes.h"
 #include "Core/Services/ITime.h"
 #include "Domain/DomainStatusServiceProvider.h"
@@ -241,7 +242,20 @@ private:
     void registerOverrideHa_();
     bool overrideSupported_(uint8_t slot) const;
     uint32_t overrideBinding_(uint8_t slot) const;
-    bool overrideDependenciesSatisfied_(uint8_t slot) const;
+    bool overrideDependenciesSatisfied_(uint8_t slot, PoolRefusalDetail* why = nullptr) const;
+    // Both run under the state lock and always name a reason when they return false.
+    bool overrideReady_(uint8_t slot, PoolRefusalDetail& why) const;
+    bool overrideAllowed_(uint8_t slot, bool on, PoolRefusalDetail& why) const;
+    PoolDeviceSvcStatus svcOverrideRefusalImpl_(uint8_t slot, uint8_t on, PoolRefusalDetail* out) const;
+    // Controller refusals are explained from published services, without the state lock.
+    void explainManualRefusal_(PoolRefusalDetail& why) const;
+    void explainPolicyRefusal_(uint8_t slot, bool on, PoolRefusalDetail& why) const;
+    bool explainRoleRefusal_(uint8_t slot, const PoolDeviceAssignments& roles, PoolRefusalDetail& why) const;
+    bool readPoolConfig_(const char* module, const char* key, double& out) const;
+    bool readPoolAnalog_(const char* idKey, float& out) const;
+    static void setDependencyRefusal_(PoolRefusalDetail* why, PoolRefusal reason, const PoolDeviceSlot& parent);
+    static void writeRefusal_(char* reply, size_t len, ErrorCode code, const char* where,
+                              const PoolRefusalDetail& why, const uint8_t* slot = nullptr);
     uint64_t overrideUtc_() const;
     bool resolveOverride_(uint8_t slot, bool safe, uint64_t now, bool& refreshCountdown);
     static bool saveOverride_(void*, const uint8_t*, size_t);
@@ -258,9 +272,11 @@ private:
     char overrideOptions_[1536]{};
     PoolDeviceSvcStatus svcSetRunningImpl_(uint8_t slot, uint8_t on);
     PoolDeviceSvcStatus svcSetManualRunningImpl_(uint8_t slot, uint8_t on);
-    PoolDeviceSvcStatus setRunning_(uint8_t slot, uint8_t on, bool manual, const float* setpoint = nullptr);
+    PoolDeviceSvcStatus setRunning_(uint8_t slot, uint8_t on, bool manual, const float* setpoint = nullptr,
+                                    PoolRefusalDetail* why = nullptr);
     PoolDeviceSvcStatus svcSetRunningAtSetpointImpl_(uint8_t slot, uint8_t on, float setpoint);
-    PoolDeviceSvcStatus setTarget_(uint8_t slot, const PoolDeviceTarget* target, bool manual);
+    PoolDeviceSvcStatus setTarget_(uint8_t slot, const PoolDeviceTarget* target, bool manual,
+                                   PoolRefusalDetail* why = nullptr);
     PoolDeviceSvcStatus svcSetWritesEnabledImpl_(uint8_t enabled);
     uint8_t svcWritesEnabledImpl_() const;
     PoolDeviceSvcStatus svcRefillTankImpl_(uint8_t slot, float remainingL);
@@ -274,7 +290,8 @@ private:
     bool reconcilePeriodCountersFromClock_();
     bool loadPersistedMetrics_(uint8_t slotIdx, PoolDeviceSlot& slot);
     bool persistMetrics_(uint8_t slotIdx, PoolDeviceSlot& slot, uint32_t nowMs);
-    bool dependenciesSatisfied_(uint8_t slotIdx, bool continuing = false) const;
+    bool dependenciesSatisfied_(uint8_t slotIdx, bool continuing = false,
+                                PoolRefusalDetail* why = nullptr) const;
     void logStartInterlock_(uint8_t slotIdx, uint8_t reason) const;
     static bool maxUptimeReached_(const PoolDeviceSlot& slot);
     PoolDeviceSvcStatus svcSetTargetImpl_(uint8_t slot, const PoolDeviceTarget* target);
@@ -382,7 +399,8 @@ private:
         ServiceBinding::bind<&PoolDeviceModule::svcOverrideCommandImpl_>,
         ServiceBinding::bind<&PoolDeviceModule::svcOverrideDurationImpl_>,
         ServiceBinding::bind<&PoolDeviceModule::svcSetManualRunningImpl_>,
-        ServiceBinding::bind<&PoolDeviceModule::svcSetRunningAtSetpointImpl_>
+        ServiceBinding::bind<&PoolDeviceModule::svcSetRunningAtSetpointImpl_>,
+        ServiceBinding::bind<&PoolDeviceModule::svcOverrideRefusalImpl_>
     };
     DomainStatusServiceProvider domainStatusProvider_{};
     EventBus* eventBus_ = nullptr;
@@ -391,6 +409,7 @@ private:
     void syncConfigurationSetpoint_(uint8_t slot);
     void adoptSerialFeedback_(uint8_t slot, uint32_t nowMs);
     const PoolConfigurationService* poolConfigurationSvc_ = nullptr;
+    const AlarmService* alarmSvc_ = nullptr;
     ConfigStore* cfgStore_ = nullptr;
     const ConfigStoreService* cfgSvc_ = nullptr;
     MqttConfigRouteProducer* cfgMqttPub_ = nullptr;

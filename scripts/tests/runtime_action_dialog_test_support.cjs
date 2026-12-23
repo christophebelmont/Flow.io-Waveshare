@@ -33,6 +33,7 @@ async function installDialog(page, entry) {
     window.loadPoolMeasureDomain = async domain => { testState.refreshes.push(domain); };
     window.refreshPoolOverview = async () => { testState.refreshes.push('overview'); };
     window.extractApiErrorMessage = data => data.error;
+    window.poolRefusalMessage = refusal => refusal ? refusal.reason : '';
     const script = document.createElement('script');
     script.textContent = 'let runtimeActionBusyKey = ""; let runtimeActionDialog = null; let runtimeActionDialogRefresh = null; const runtimeActionFeedback = new Map();\n'
       + runtimeActions + '\ndocument.querySelector(".status-card").appendChild(buildRuntimeActionDialogButton(testEntry));';

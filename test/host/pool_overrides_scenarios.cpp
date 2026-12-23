@@ -73,8 +73,143 @@ static void overridePublication()
     utc = initialUtc;
 }
 
+// Every controller refusal must name the published fact behind it.
+static void refusalReasons()
+{
+    PoolDeviceModule module;
+    enum : uint8_t { Filtration, Ph, Disinfection, Robot, Filling, Generator, Heater, Free };
+    struct World {
+        PoolOperatingMode mode = PoolOperatingMode::Automatic;
+        PoolDisinfectionMethod method = PoolDisinfectionMethod::ChlorineBromine;
+        AlarmId alarm = AlarmId::None;
+        IoId missing = IO_ID_INVALID;
+        float water = 12.34f;
+        uint8_t levelLow = 0;
+    };
+    static World world;
+    world = World{};
+    PoolConfigurationService config{};
+    config.manualControlAllowed = [](void*, uint8_t) { return false; };
+    config.getOperatingConfiguration = [](void*, PoolOperatingConfiguration* out) {
+        out->available = true; out->operatingMode = world.mode; return true;
+    };
+    config.getCharacteristics = [](void*, PoolCharacteristics* out) {
+        out->disinfectionMethod = world.method; return true;
+    };
+    config.getDeviceAssignments = [](void*, PoolDeviceAssignments* out) {
+        *out = {Filtration, Ph, Disinfection, Robot, Filling, Generator, Heater}; return true;
+    };
+    AlarmService alarms{};
+    alarms.isActive = [](void*, AlarmId id) { return world.alarm != AlarmId::None && id == world.alarm; };
+    ConfigStoreService store{};
+    store.visitValues = [](void*, const char*, const char* key, ConfigReadVisitor visit, void* ctx) {
+        ConfigReadValue value;
+        const std::map<std::string, int> ids{{"ph_io_id", 1}, {"dis_io_id", 2}, {"wat_temp_io_id", 3}, {"pool_lvl_io_id", 4}};
+        const auto id = ids.find(key);
+        if (id != ids.end()) value.integer = id->second;
+        else { value.type = ConfigReadValue::Type::Real; value.real = 15.0; }
+        visit(ctx, key, value);
+        return true;
+    };
+    module.io.readAnalog = [](void*, IoId id, float* out, uint32_t*, IoSeq*) {
+        *out = world.water; return id == world.missing ? IO_ERR_NOT_READY : IO_OK;
+    };
+    module.io.readDigital = [](void*, IoId id, uint8_t* out, uint32_t*, IoSeq*) {
+        *out = world.levelLow; return id == world.missing ? IO_ERR_NOT_READY : IO_OK;
+    };
+    module.poolConfigurationSvc_ = &config;
+    module.alarmSvc_ = &alarms;
+    module.cfgSvc_ = &store;
+    snprintf(module.slots_[0].def.label, sizeof(module.slots_[0].def.label), "Pompe \"A\"");
+
+    using R = PoolRefusal;
+    const auto refusal = [&](uint8_t slot, bool on) {
+        // The command reply and the display query must agree.
+        char args[64], reply[256];
+        snprintf(args, sizeof(args), "{\"slot\":%u,\"duration_s\":60}", slot);
+        assert(!module.svcOverrideCommandImpl_({nullptr, nullptr, args}, reply, sizeof(reply),
+            on ? ActuatorOverrideCommand::On : ActuatorOverrideCommand::Off));
+        assert(!module.slots_[slot].overrideTimer.active());
+        PoolRefusalDetail sent, asked;
+        assert(readPoolRefusalReply(reply, sent));
+        assert(module.svcOverrideRefusalImpl_(slot, on, &asked) == POOLDEV_SVC_OK);
+        assert(sent.reason == asked.reason && !strcmp(sent.device, asked.device));
+        return sent;
+    };
+    for (auto& slot : module.slots_) slot.overridePolicy.allowOn = false;
+    for (uint8_t slot : {Filtration, Ph, Disinfection, Robot, Generator, Heater}) {
+        world.alarm = AlarmId::PoolPsiHigh; assert(refusal(slot, true).reason == R::PressureHigh);
+        world.alarm = AlarmId::PoolPsiLow; assert(refusal(slot, true).reason == R::PressureLow);
+    }
+    world.alarm = AlarmId::PoolPhTankLow; assert(refusal(Ph, true).reason == R::PhTankLow);
+    world.alarm = AlarmId::PoolChlorineTankLow; assert(refusal(Disinfection, true).reason == R::DisinfectantTankLow);
+    world.alarm = AlarmId::PoolPsiHigh; world.levelLow = 0;
+    assert(refusal(Filling, true).reason == R::LevelSufficient); // Pressure never blocks the filling.
+    world.levelLow = 1; assert(refusal(Filling, true).reason == R::FillTimeout);
+    world.alarm = AlarmId::None;
+    world.missing = 4; assert(refusal(Filling, true).reason == R::LevelUnavailable);
+    world.missing = 1; assert(refusal(Ph, true).reason == R::PhUnavailable);
+    world.missing = 2; assert(refusal(Disinfection, true).reason == R::OrpUnavailable);
+    world.missing = 3;
+    assert(refusal(Generator, true).reason == R::WaterTempUnavailable);
+    assert(refusal(Heater, true).reason == R::WaterTempUnavailable);
+    world.method = PoolDisinfectionMethod::ActiveOxygen;
+    assert(refusal(Disinfection, true).reason == R::WaterTempUnavailable);
+    world.missing = IO_ID_INVALID;
+    const auto cold = refusal(Generator, true);
+    assert(cold.reason == R::WaterTooCold && fabsf(cold.value - 12.3f) < 0.01f && cold.limit == 15.0f);
+    assert(refusal(Heater, true).reason == R::WaterTempStale);
+    // Nothing published explains these: say so instead of guessing.
+    for (uint8_t slot : {Filtration, Robot, Ph, Disinfection, Free}) assert(refusal(slot, true).reason == R::Controller);
+    module.slots_[Filtration].overridePolicy.allowOff = false;
+    assert(refusal(Filtration, false).reason == R::FreezeProtection);
+
+    for (auto& slot : module.slots_) slot.overridePolicy = ActuatorOverridePolicy{};
+    auto& robot = module.slots_[Robot];
+    const auto robotReason = [&] { return refusal(Robot, true).reason; };
+    robot.dependencies = false;
+    const auto stopped = refusal(Robot, true);
+    assert(stopped.reason == R::DependencyOff && !strcmp(stopped.device, "Pompe \"A\""));
+    robot.dependencies = true;
+    robot.overridePolicy.requiredOnMask = 1;
+    assert(robotReason() == R::DependencyOff);
+    module.slots_[0].actualOn = true; module.slots_[0].feedback.error = MODBUS_RESULT_TIMEOUT;
+    assert(module.overrideDependenciesSatisfied_(Robot) == false);
+    module.slots_[0].feedback.error = decltype(module.slots_[0].feedback.error){};
+    robot.overridePolicy.requiredOnMask = 0;
+    robot.maxUptime = true; assert(robotReason() == R::DailyLimit); robot.maxUptime = false;
+    robot.def.enabled = false; assert(robotReason() == R::Disabled); robot.def.enabled = true;
+    robot.driverReady = false; assert(robotReason() == R::DriverNotReady); robot.driverReady = true;
+    robot.overridePolicy.ready = false; assert(robotReason() == R::ControlNotReady); robot.overridePolicy.ready = true;
+    module.writesEnabled_ = false; assert(robotReason() == R::OutputsSuspended); module.writesEnabled_ = true;
+    robot.feedback.quality = PoolFeedbackQuality::Stale; assert(robotReason() == R::FeedbackStale);
+    robot.feedback.communicationLost = true; assert(robotReason() == R::CommunicationLost);
+    robot.feedback.communicationLost = false; robot.feedback.quality = PoolFeedbackQuality::Confirmed;
+    const auto savedUtc = utc; utc = 0; assert(robotReason() == R::ClockUnset); utc = savedUtc;
+
+    const auto manual = [&](bool on) {
+        PoolRefusalDetail why;
+        assert(module.setRunning_(Robot, on, true, nullptr, &why) != POOLDEV_SVC_OK);
+        if (why.reason == R::Controller) module.explainManualRefusal_(why);
+        return why.reason;
+    };
+    assert(manual(true) == R::AutoMode && manual(false) == R::AutoMode);
+    world.mode = PoolOperatingMode::Winter; assert(manual(true) == R::WinterMode);
+    world.mode = PoolOperatingMode::Manual; assert(manual(true) == R::ControlNotReady);
+    config.manualControlAllowed = nullptr;
+    robot.dependencies = false; assert(manual(true) == R::DependencyOff); robot.dependencies = true;
+    robot.maxUptime = true; assert(manual(true) == R::DailyLimit);
+
+    // A caller with a small buffer keeps a valid reply without the explanation.
+    char small[24];
+    PoolDeviceModule::writeRefusal_(small, sizeof(small), ErrorCode::Failed, "x", stopped);
+    PoolRefusalDetail none;
+    assert(!strcmp(small, "{\"ok\":false}") && !readPoolRefusalReply(small, none) && none.reason == R::None);
+}
+
 int main() {
  overridePublication();
+ refusalReasons();
  PoolDeviceModule module;
  unsigned sensors=0,numbers=0,buttons=0,selects=0;
  struct Capture { unsigned *s,*n,*b,*sel; } capture{&sensors,&numbers,&buttons,&selects};

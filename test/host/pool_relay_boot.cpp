@@ -148,7 +148,7 @@ public:
     bool restoreRunning_(uint8_t);
     bool persistRunning_(uint8_t, bool);
     bool bootDependenciesPending_(uint8_t, uint32_t, bool, bool);
-    PoolDeviceSvcStatus setTarget_(uint8_t, const PoolDeviceTarget*, bool);
+    PoolDeviceSvcStatus setTarget_(uint8_t, const PoolDeviceTarget*, bool, PoolRefusalDetail* = nullptr);
     bool configurationSetpoint_(uint8_t, float&) const { return false; }
     void saved(bool on, uint8_t slot = 0) { storage.blobs[slots_[slot].runStateKey] = {1, uint8_t(on)}; }
     void advance(uint32_t duration) {
@@ -158,7 +158,8 @@ public:
     }
     void tickDevices_(uint32_t, bool = true);
     PoolDeviceSvcStatus svcSetWritesEnabledImpl_(uint8_t);
-    bool dependenciesSatisfied_(uint8_t, bool = false) const;
+    bool dependenciesSatisfied_(uint8_t, bool = false, PoolRefusalDetail* = nullptr) const;
+    static void setDependencyRefusal_(PoolRefusalDetail*, PoolRefusal, const PoolDeviceSlot&);
     static bool maxUptimeReached_(const PoolDeviceSlot&);
     static uint32_t toSeconds_(uint64_t);
     static bool isFiniteNonNegative_(float value) { return isfinite(value) && value >= 0; }

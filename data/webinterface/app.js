@@ -799,12 +799,25 @@
       return method === 'GET' ? limitJsonRead(readResponse) : readResponse();
     }
 
+    // The firmware sends a stable reason and its facts; the sentence is chosen here.
+    function poolRefusalMessage(refusal) {
+      if (!refusal || typeof refusal.reason !== 'string') return '';
+      const key = 'refusal.' + refusal.reason;
+      const sentence = tr(key, '');
+      if (sentence === key) return '';
+      const number = (value) => Number(value).toLocaleString(webUiLocale, { maximumFractionDigits: 1 });
+      return sentence
+        .replace('{device}', () => String(refusal.device || ''))
+        .replace('{value}', () => number(refusal.value))
+        .replace('{limit}', () => number(refusal.limit));
+    }
+
     function extractApiErrorMessage(data, fallback) {
       if (!data || typeof data !== 'object') return fallback;
       const err = data.err;
       if (!err || typeof err !== 'object') return fallback;
 
-      const msg = typeof err.msg === 'string' ? err.msg.trim() : '';
+      const msg = poolRefusalMessage(err) || (typeof err.msg === 'string' ? err.msg.trim() : '');
       const code = typeof err.code === 'string' ? err.code.trim() : '';
       const where = typeof err.where === 'string' ? err.where.trim() : '';
       const debugDetail = typeof err.detail === 'string' ? err.detail.trim() : '';
@@ -10436,7 +10449,6 @@
         durationField.field.appendChild(customLabel);
         const hint = document.createElement('p');
         hint.className = 'runtime-override-hint';
-        hint.textContent = tr('override.hint', 'Retour automatique au pilotage habituel à la fin du délai.');
         const footer = document.createElement('div');
         footer.className = 'runtime-override-footer';
         const release = makeButton(tr('override.auto', 'Retour en automatique'));
@@ -10476,6 +10488,11 @@
               return;
             }
             const available = target.override_available === true && target.controllable === true;
+            const refusal = available ? '' : poolRefusalMessage(target.override_refusal);
+            setRuntimeActionText(hint, refusal
+              ? tr('override.blocked', 'Indisponible : {reason}.').replace('{reason}', () => refusal)
+              : tr('override.hint', 'Retour automatique au pilotage habituel à la fin du délai.'));
+            hint.classList.toggle('is-error', refusal !== '');
             durationButtons.forEach(({ node, value }) => node.setAttribute('aria-pressed', String(custom ? value === null : value === minutes)));
             customLabel.hidden = !custom;
             duration.disabled = blocked || !available;
