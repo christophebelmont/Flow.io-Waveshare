@@ -17505,6 +17505,14 @@
       if (moduleName === 'poollogic/refill' && keys.includes('fill_min_on_s')) {
         keys.unshift(...keys.splice(keys.indexOf('fill_min_on_s'), 1));
       }
+      if (moduleName === 'poollogic/sensors') {
+        // Each option sits right below its own sensor input.
+        for (const reference of keys.filter(isPoolSensorReference)) {
+          const options = poolSensorOptionKeys(keys, reference);
+          for (const key of options) keys.splice(keys.indexOf(key), 1);
+          keys.splice(keys.indexOf(reference) + 1, 0, ...options);
+        }
+      }
       if (String(moduleName || '').toLowerCase() === 'hmi/nextion') {
         const transport = keys.indexOf('transport');
         if (transport >= 0) {
@@ -17987,7 +17995,10 @@
       }
       const slot = flowCfgIoOutputSlotIndex(flowCfgCurrentModule, dataObj);
       if (slot >= 0) arrangeOutputFields(flowCfgFields, slot, flowCfgPoolSections);
-      else arrangeInputFields(flowCfgFields, flowCfgCurrentModule);
+      else {
+        arrangeInputFields(flowCfgFields, flowCfgCurrentModule);
+        if (flowCfgPoolSections.length) insertPoolSections(flowCfgFields, flowCfgPoolSections);
+      }
       if (flowCfgCurrentModule === 'poollogic/robot') arrangeRobotDays(flowCfgFields);
       updatePrimaryCfgApplyState();
     }
@@ -18111,13 +18122,40 @@
       watchMqttPorts();
     }
 
+    async function readPoolModule(module) {
+      const body = await fetchConfigJson('/api/flowcfg/module?name=' + encodeURIComponent(module), module);
+      if (!body.data || body.truncated) throw new Error(module);
+      return body.data;
+    }
+
+    function isPoolSensorReference(key) {
+      return key.endsWith('_io_id');
+    }
+
+    // Naming rule of poollogic/sensors: "<sensor>_io_id" selects an input and every
+    // other "<sensor>_..." key is an option of that sensor. New options need no change here.
+    function poolSensorOptionKeys(keys, reference) {
+      const prefix = key => key.slice(0, -'io_id'.length);
+      const prefixes = keys.filter(isPoolSensorReference).map(prefix);
+      return keys.filter(key => !isPoolSensorReference(key) &&
+        prefixes.filter(item => key.startsWith(item)).sort((a, b) => b.length - a.length)[0] === prefix(reference));
+    }
+
+    async function loadPoolSensorSections(moduleName) {
+      const match = moduleName.match(/^io\/input\/(?:analog\/|digital\/)?([ai])(\d{2})$/);
+      if (!match) return [];
+      const ioId = (match[1] === 'a' ? 192 : 64) + Number(match[2]);
+      const module = 'poollogic/sensors';
+      const sensors = await readPoolModule(module);
+      const keys = Object.keys(sensors);
+      return keys.filter(key => isPoolSensorReference(key) && Number(sensors[key]) === ioId)
+        .map(key => ({module, key, titleModule:module,
+          data:Object.fromEntries(poolSensorOptionKeys(keys, key).map(option => [option, sensors[option]]))}))
+        .filter(section => Object.keys(section.data).length);
+    }
+
     async function loadPoolSections(slot) {
-      const read = async module => {
-        const body = await fetchConfigJson('/api/flowcfg/module?name=' + encodeURIComponent(module), module);
-        if (!body.data || body.truncated) throw new Error(module);
-        return body.data;
-      };
-      const devices = await read('poollogic/devices');
+      const devices = await readPoolModule('poollogic/devices');
       const sections = [];
       for (const [key, branch] of Object.entries({
         dis_pump_slot:'chlorine', fill_slot:'refill', filtr_slot:'filtration',
@@ -18125,8 +18163,8 @@
       })) {
         if (poolLogicDeviceSlotRef(devices[key]) !== poolLogicDeviceSlotRef(slot)) continue;
         const module = 'poollogic/' + branch;
-        const [data] = await Promise.all([read(module), ensureCfgDocsForModule(module)]);
-        sections.push({module, data, key});
+        const [data] = await Promise.all([readPoolModule(module), ensureCfgDocsForModule(module)]);
+        sections.push({module, data, key, titleModule:'poollogic/devices'});
       }
       return sections;
     }
@@ -18134,10 +18172,10 @@
     function insertPoolSections(container, poolSections) {
       const group = configGroup('PoolLogic');
       group.dataset.poolSections = '1';
-      for (const { module, data, key } of poolSections) {
+      for (const { module, data, key, titleModule } of poolSections) {
         renderConfigFields(group, module, data, {
           append:true, controlsPrimaryPane:true,
-          sectionTitle:configDocFor('poollogic/devices', key, [])?.label || cfgPathLabel(module),
+          sectionTitle:configDocFor(titleModule, key, [])?.label || cfgPathLabel(module),
           perFieldApply:flowCfgApplyPerFieldEnabled(flowCfgCurrentModule),
           onApplyField:appliquerFlowCfgField
         });
@@ -18146,9 +18184,9 @@
       container.insertBefore(group, container.querySelector('[data-output-specific]'));
     }
 
-    async function loadOutputPoolSections(slot, loadId) {
+    async function loadIoPoolSections(loading, titleModule, loadId) {
       try {
-        const [sections] = await Promise.all([loadPoolSections(slot), ensureCfgDocsForModule('poollogic/devices')]);
+        const [sections] = await Promise.all([loading, ensureCfgDocsForModule(titleModule)]);
         if (loadId !== flowCfgLoadId || !sections.length) return;
         // Never rebuild the editor: its inputs may have changed during the read.
         insertPoolSections(flowCfgFields, sections);
@@ -18317,7 +18355,7 @@
       fields.forEach((el) => {
         if (el.dataset.runtimeHidden === '1' || el.dataset.tftDisabled === '1') return;
         // Never overwrite an untouched setting from an embedded branch.
-        if (el.dataset.module?.startsWith('poollogic/') && moduleName.startsWith('io/output/') &&
+        if (el.dataset.module?.startsWith('poollogic/') && /^io\/(?:input|output)\//.test(moduleName) &&
             !configFieldIsDirty(el)) return;
         const targetModule = nettoyerNomFlowCfg(el.dataset.module || moduleName);
         if (!targetModule) return;
@@ -18395,7 +18433,9 @@
         flowCfgPoolSections = [];
         renderFlowCfgFieldsWithExtensions(flowCfgCurrentData);
         if (pdmModule && isWaveshareProfile())
-          void loadOutputPoolSections(flowCfgIoOutputSlotIndex(m, data.data), loadId);
+          void loadIoPoolSections(loadPoolSections(flowCfgIoOutputSlotIndex(m, data.data)), 'poollogic/devices', loadId);
+        else if (m.startsWith('io/input/') && isWaveshareProfile())
+          void loadIoPoolSections(loadPoolSensorSections(m), 'poollogic/sensors', loadId);
         flowCfgStatus.textContent = optionsMissing
           ? tr('output.optionsMissing', 'Options équipement indisponibles. Actualisez pour réessayer.')
           : data.truncated
@@ -18533,7 +18573,8 @@
       if (!Array.isArray(data) || !flowCfgCurrentModule || !isPageActive('page-control')) return;
       const interested = data.includes(flowCfgCurrentModule) ||
         (flowCfgCurrentModule.startsWith('io/output/') &&
-          (data.includes('poollogic/devices') || flowCfgPoolSections.some(s => data.includes(s.module))));
+          (data.includes('poollogic/devices') || flowCfgPoolSections.some(s => data.includes(s.module)))) ||
+        (flowCfgCurrentModule.startsWith('io/input/') && data.includes('poollogic/sensors'));
       if (!interested || flowCfgLocalApplyBusyDepth > 0) return;
       if (Array.from(flowCfgFields.querySelectorAll('[data-key]')).some(configFieldIsDirty)) {
         flowCfgStatus.textContent = tr('output.poolChanged','PoolLogic a changé. Vérifiez vos modifications avant de sauvegarder.');

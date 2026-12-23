@@ -6,7 +6,7 @@ const { loadFunctions } = require('./app_function_test_support.cjs');
 const source = fs.readFileSync('data/webinterface/app.js','utf8');
 const context = vm.createContext({});
 loadFunctions(source, context, [
-  'poolLogicDeviceSlotRef','loadPoolSections','insertPoolSections','arrangeOutputFields','configGroup','portConnected',
+  'poolLogicDeviceSlotRef','buildFlowSwitch','setRuntimeActionAttribute','setRuntimeActionDisabled','readPoolModule','isPoolSensorReference','poolSensorOptionKeys','loadPoolSensorSections','loadPoolSections','insertPoolSections','arrangeOutputFields','configGroup','portConnected',
   'arrangeInputFields','renderConfigFields','arrangeRobotDays','storeConfigFieldInitialValue',
   'readConfigFieldValue','configFieldIsDirty','normalizeDigitalInputConfigKey','isDigitalInputConfigModule',
   'parseDigitalInputModeValue','isCounterModeOnlyConfigField','configConditionMatches','buildPatchJsonFromFields','buildFlowCfgSingleFieldPatchJson'
@@ -67,6 +67,25 @@ loadFunctions(source, context, [
       set('binding_port',400);
       check(!mqtt().hidden && !field('mqtt_topic').disabled && mqtt().previousElementSibling===field('binding_port').closest('.control-row'),'digital primary');
       check(Array.from(mqtt().querySelectorAll('[data-key]'),x=>x.dataset.key).join()==='mqtt_topic,mqtt_key,mqtt_on,mqtt_off,mqtt_timeout_s','digital order');
+      // Sensor options are linked to the input selected in poollogic/sensors, whatever their name.
+      const sensors = db['poollogic/sensors'] = {dis_io_id:192,dis_only_circulating:false,ph_io_id:193,ph_lvl_io_id:68,
+        ph_lvl_future:5,ph_only_circulating:false,ph_future:7,psi_io_id:194};
+      const order = () => Array.from(area.querySelectorAll('[data-key]'),x=>x.dataset.key).join();
+      renderConfigFields(area,'poollogic/sensors',sensors);
+      check(order()==='dis_io_id,dis_only_circulating,ph_io_id,ph_future,ph_only_circulating,ph_lvl_io_id,ph_lvl_future,psi_io_id','options below sensors: '+order());
+      const input='io/input/analog/a01';
+      renderConfigFields(area,input,{a01_name:'pH'});
+      arrangeInputFields(area,input);
+      insertPoolSections(area,await loadPoolSensorSections(input));
+      check(titles().join()==='Variables,PoolLogic' && order()==='a01_name,ph_future,ph_only_circulating','linked options: '+order());
+      check(!buildPatchJsonFromFields(area,input).includes('poollogic'),'untouched link');
+      field('ph_only_circulating').checked=true;
+      const linked=JSON.parse(buildPatchJsonFromFields(area,input))['poollogic/sensors'];
+      check(JSON.stringify(linked)==='{"ph_only_circulating":true}','source branch only');
+      check((await loadPoolSensorSections('io/input/digital/i04'))[0].data.ph_lvl_future===5,'digital reference');
+      check(!(await loadPoolSensorSections('io/input/a02')).length,'sensor without option');
+      sensors.ph_io_id=195;
+      check(!(await loadPoolSensorSections(input)).length && (await loadPoolSensorSections('io/input/a03')).length===1,'reassigned sensor');
       renderConfigFields(area,'poollogic/refill',{fill_max_min:60,fill_min_on_s:30});
       check(area.querySelector('[data-key]').dataset.key==='fill_min_on_s','minimum first');
       set('fill_max_min',0);
