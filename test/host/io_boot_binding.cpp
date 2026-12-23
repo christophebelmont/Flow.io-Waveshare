@@ -51,6 +51,8 @@ struct IOModule {
     bool expanderEnabled = true;
     bool bindingsResolved_ = false, bindingMigrationPending_ = false;
     uint32_t legacyBindingSlots_ = 0;
+    uint32_t preferredPortSlots_ = 0;
+    uint32_t legacyCalibrationSlots_ = 0;
     IOBindingPortSpec ports[7] = {
         {100,IO_PORT_KIND_ADS_INTERNAL_SINGLE,0,0,"internal"},
         {110,IO_PORT_KIND_ADS_EXTERNAL_DIFF,0,0,"external"},
@@ -219,6 +221,44 @@ int main()
     persisted.failWrite = false;
     legacy.persistBindingMigration_(persisted);
     assert(persisted.hasVersion && legacy.analogCfg_[0].c0 == 150.0f);
+
+    // Calibrated but port never saved: external first, saved calibration kept on the internal port.
+    const auto unsaved = [&](IOModule& io, ConfigStore& store) {
+        io.analogSlots_[0].def.legacyDefault = {100,129.2f,384.1f};
+        io.analogSlots_[0].def.c0 = 431.03f; io.analogSlots_[0].def.c1 = 0.0f;
+        io.analogCfg_[0].binding = {110,100};
+        io.analogCfg_[0].c0 = 431.03f; io.analogCfg_[0].secondaryC0 = 129.2f;
+        io.prepareBindingMigration_(store);
+    };
+    const auto moved = [](const IOModule& io) {
+        const auto& c = io.analogCfg_[0];
+        return c.binding.primaryPort == 110 && c.binding.secondaryPort == 100 && c.c0 == 431.03f && c.c1 == 0.0f &&
+            c.secondaryC0 == 150.0f && c.secondaryC1 == 384.1f;
+    };
+    IOModule calibrated;
+    ConfigStore calibration;
+    calibration.keys.insert(calibrated.descriptors.analog[0].c0Key);
+    unsaved(calibrated, calibration);
+    calibrated.analogCfg_[0].c0 = 150.0f; // Loaded from storage.
+    calibration.failWrite = true;
+    calibrated.persistBindingMigration_(calibration);
+    assert(moved(calibrated) && !calibration.hasVersion);
+    calibration.failWrite = false;
+    calibrated.persistBindingMigration_(calibration);
+    assert(moved(calibrated) && calibration.hasVersion);
+    // Power lost after the calibration was copied, even once the primary port is written.
+    for (bool primaryWritten : {false, true}) {
+        IOModule resumed;
+        ConfigStore partial;
+        const auto& keys = resumed.descriptors.analog[0];
+        for (const char* key : {keys.c0Key, keys.secondaryC0Key, keys.secondaryC1Key}) partial.keys.insert(key);
+        if (primaryWritten) partial.keys.insert(keys.bindingKey);
+        unsaved(resumed, partial);
+        resumed.analogCfg_[0].secondaryC0 = 150.0f; resumed.analogCfg_[0].secondaryC1 = 384.1f;
+        resumed.persistBindingMigration_(partial);
+        assert(moved(resumed) && partial.hasVersion);
+    }
+
     IOModule fresh;
     fresh.analogCfg_[0].binding = choices;
     ConfigStore empty;

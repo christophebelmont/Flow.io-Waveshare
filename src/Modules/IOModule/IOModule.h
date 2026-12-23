@@ -294,6 +294,8 @@ private:
     bool bindingsResolved_ = false;
     bool bindingMigrationPending_ = false;
     uint32_t legacyBindingSlots_ = 0;
+    uint32_t preferredPortSlots_ = 0;
+    uint32_t legacyCalibrationSlots_ = 0;
     uint8_t expanderI2cAddresses_[IO_MAX_EXPANDERS]{};
     uint8_t expanderMaskDefault_(IOExpanderId expanderId) const;
     bool expanderOutputsInverted_(IOExpanderId expanderId) const;
