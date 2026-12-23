@@ -364,7 +364,6 @@
     "pool.telemetry.hp_ambient_range": "Protection PAC : température extérieure",
     "pool.telemetry.hp_communication": "Défaut PAC : communication interne",
     "pool.telemetry.hp_memory": "Défaut PAC : mémoire",
-    "pool.driver.untested": "non testé",
     "pool.telemetry.pump_fault_dc_voltage": "Défaut pompe : tension continue anormale",
     "pool.telemetry.pump_fault_ac_current_sampling": "Défaut pompe : mesure du courant secteur",
     "pool.telemetry.pump_fault_phase_loss": "Défaut pompe : perte de phase",

@@ -125,9 +125,10 @@ Les vitesses sont strictement croissantes. Une consigne doit correspondre exacte
 ### Modèles RS485 intégrés
 
 Le formulaire expose uniquement **Modèle d’équipement** pour le protocole :
-**AquaGem**, **Polytropic IVS/IVN/IVP/IVR (>2018)**, **Aquagem InverPro IP30S (V1)** ou
-**Aquagem InverPro IP30S (V1.5)**. Les dépendances métier restent indépendantes.
-La configuration persistée est `{"kind":3,"serial":{"model":1}}` pour AquaGem,
+**Aquagem iSAVER X 1100**, **Polytropic IVS/IVN/IVP/IVR (>2018)**, **Aquagem InverPro IP30S (V1)**,
+**Aquagem InverPro IP30S (V1.5)**, **Speck BADU VS**, **Emaux SPV/EPV**, **PAC PHNIX PC1002/PC1004, prise CN13**
+ou **PAC Fairland InverX / Inverter Plus**. Les dépendances métier restent indépendantes.
+La configuration persistée est `{"kind":3,"serial":{"model":1}}` pour Aquagem iSAVER X 1100,
 `{"kind":3,"serial":{"model":2}}` pour Polytropic, `"model":3` pour InverPro V1 et
 `"model":4` pour InverPro V1.5, `"model":5` pour Speck BADU VS et `"model":6` pour Emaux SPV/EPV, `"model":7` pour une PAC PHNIX et `"model":8` pour une PAC Fairland. Le firmware résout les paramètres
 avec `PoolSerialProfiles.h`. Les surcharges de paramètres série d'un modèle sont refusées.

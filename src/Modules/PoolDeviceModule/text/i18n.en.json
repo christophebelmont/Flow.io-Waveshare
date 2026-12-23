@@ -365,7 +365,6 @@
     "pool.telemetry.hp_ambient_range": "Heat pump protection: ambient temperature",
     "pool.telemetry.hp_communication": "Heat pump fault: internal communication",
     "pool.telemetry.hp_memory": "Heat pump fault: memory",
-    "pool.driver.untested": "untested",
     "pool.telemetry.pump_fault_dc_voltage": "Pump fault: abnormal DC voltage",
     "pool.telemetry.pump_fault_ac_current_sampling": "Pump fault: AC current sampling",
     "pool.telemetry.pump_fault_phase_loss": "Pump fault: phase loss",
