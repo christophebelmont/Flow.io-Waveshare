@@ -9,13 +9,14 @@ import type { Hass } from './model';
 import {
   compressorFrequencyId, deviceMetricId, faultStatus,
   heaterStatus, nextTarget, operationMode, operationModeIndex, operationModeIcon, dialFraction, waterFlowId, defrostId, normalizeSerialDeviceConfig, numericMetric,
-  numericValue, powerEntity, powerState, reading, setpointEntity, targetAllowed, targetRange, withStep, speedUnit, pumpPowerId, modeEntity, modeOptions,
+  numericValue, powerEntity, powerState, reading, setpointEntity, targetAllowed, targetRange, withStep, speedUnit, pumpPowerId, telemetry, genericHeatPump, heatPumpFaults, telemetryNumber, diagnosticsId, modeEntity, modeOptions,
   type EntityStates, type SerialCardKind, type SerialDeviceCardConfig,
   type TargetRange
 } from './serial-device-model';
 
 /** Ligne d'un bloc : valeur numérique (°C par défaut) ou texte calculé (ex. code défaut). */
-interface BlockLine { arrow?: string; offset: number; name: string; unit?: string; decimals?: number; text?: (states: EntityStates, prefix: string, slot: number) => string }
+interface BlockLine { arrow?: string; offset: number; name: string; unit?: string; decimals?: number; text?: (states: EntityStates, prefix: string, slot: number) => string;
+  /** Clé de télémétrie utilisée si la mesure n'est pas diffusée. */ key?: string; entity?: string }
 
 /** Pure HA frontend controls; Flow.io keeps all RS485 sequencing and safety. */
 abstract class FlowioSerialDeviceCard extends FlowioSectionElement {
@@ -156,12 +157,18 @@ abstract class FlowioSerialDeviceCard extends FlowioSectionElement {
   }
   private block(icon: string, label: string, lines: BlockLine[], wide = false) {
     const prefix = this.config!.instance, slot = this.config!.device_slot;
+    const t = telemetry(this.hass!.states, this.config!);
     return html`<div class="block" data-wide=${wide}><div class="block-head"><ha-icon .icon=${icon} aria-hidden="true"></ha-icon><span>${label}</span></div>
       <div class="block-lines">${lines.map(line => {
         const { states } = this.hass!;
+        const metricId = deviceMetricId(prefix, slot, line.offset);
+        // Une mesure non diffusée vers Home Assistant est lue dans le capteur de diagnostic.
+        const fallback = line.key && !states[metricId];
         const value = line.text ? line.text(states, prefix, slot) :
-          reading(numericMetric(states, prefix, slot, line.offset), line.unit ?? '°C', line.decimals ?? 0);
-        return this.blockLine(line.arrow ?? '', line.name, value, deviceMetricId(prefix, slot, line.offset));
+          reading(fallback ? telemetryNumber(t, line.key!) : numericMetric(states, prefix, slot, line.offset),
+            line.unit ?? '°C', line.decimals ?? 0);
+        return this.blockLine(line.arrow ?? '', line.name, value,
+          line.entity ?? (fallback ? diagnosticsId(this.config!) : metricId));
       })}</div></div>`;
   }
   private blockLine(arrow: string, name: string, value: string, entityId: string) {
@@ -174,7 +181,9 @@ abstract class FlowioSerialDeviceCard extends FlowioSectionElement {
     const target = numericValue(hass.states[setpointEntity(config)]);
     const bounds = targetRange(hass.states[setpointEntity(config)]);
     const metric = (offset: number) => deviceMetricId(prefix, slot, offset);
-    const water = numericMetric(hass.states, prefix, slot, 19);
+    // PHNIX / Fairland : la température non diffusée est lue dans la télémétrie.
+    const waterMetric = hass.states[metric(19)] ? metric(19) : undefined;
+    const water = waterMetric ? numericMetric(hass.states, prefix, slot, 19) : telemetryNumber(telemetry(hass.states, config), 'water_in');
     const flag = (id: string) => powerState(hass.states, id);
     const hz = numericValue(hass.states[compressorFrequencyId(prefix, slot)]);
     const fan = numericMetric(hass.states, prefix, slot, 29);
@@ -184,18 +193,7 @@ abstract class FlowioSerialDeviceCard extends FlowioSectionElement {
     const targetFraction = dialFraction(target, bounds), waterFraction = dialFraction(water, bounds);
     const marker = waterFraction === undefined ? undefined : (START + SPAN * waterFraction) * Math.PI / 180;
     return html`
-      ${modes.length ? html`<div class="status-line">
-        <select class="mode-select" aria-label="Mode de fonctionnement" ?disabled=${this.busy}
-          .value=${hass.states[modeEntity(config)].state} @change=${this.changeMode}>
-          ${modes.map(mode => html`<option value=${mode} ?selected=${mode === hass.states[modeEntity(config)].state}>${mode}</option>`)}
-        </select></div>` : nothing}
-      <div class="indicators">
-        ${this.indicator(hass.states[modeEntity(config)]?.state ?? operationMode(hass.states, prefix, slot), operationModeIcon(modeIndex), modeIndex === undefined ? undefined : modeIndex > 0, metric(27))}
-        ${this.indicator('Circulation d’eau', 'mdi:waves-arrow-right', flag(waterFlowId(prefix, slot)), waterFlowId(prefix, slot))}
-        ${this.indicator('Ventilateur 1', 'mdi:fan', fan === undefined ? undefined : fan > 0, metric(29), fan === undefined ? undefined : reading(fan, '', 0))}
-        ${this.indicator('Compresseur', 'mdi:engine-outline', hz === undefined ? undefined : hz > 0, compressorFrequencyId(prefix, slot))}
-        ${this.indicator('Dégivrage', 'mdi:snowflake-melt', flag(defrostId(prefix, slot)), defrostId(prefix, slot))}
-      </div>
+      ${genericHeatPump(telemetry(hass.states, config)) ? this.genericHeater(config, hass) : this.polytropicHeater(config, hass, modes, modeIndex, metric, flag, fan, hz)}
       <div class="dial">
         <div class="dial-face">
           <svg viewBox="6 6 108 98" role="img" aria-label=${'Température de l’eau ' + reading(water, '°C') + ', consigne ' + reading(target, '°C')}>
@@ -204,7 +202,7 @@ abstract class FlowioSerialDeviceCard extends FlowioSectionElement {
             ${targetFraction ? svg`<path class="dial-fill" stroke="url(#dial-heat)" d=${this.arc(R, START, Math.max(1, SPAN * targetFraction))} />` : nothing}
             ${marker === undefined ? nothing : svg`<circle class="dial-marker" cx=${60 + R * Math.cos(marker)} cy=${60 + R * Math.sin(marker)} r="5.5"/>`}
           </svg>
-          <button type="button" class="dial-center" ?disabled=${!hass.states[metric(19)]} @click=${() => this.more(metric(19))}>
+          <button type="button" class="dial-center" ?disabled=${!hass.states[waterMetric ?? diagnosticsId(config)]} @click=${() => this.more(waterMetric ?? diagnosticsId(config))}>
             <span class="dial-label">Eau</span><strong>${reading(water, '°C')}</strong>
           </button>
         </div>
@@ -220,14 +218,67 @@ abstract class FlowioSerialDeviceCard extends FlowioSectionElement {
           </div>
         </div>
       </div>
-      <div class="blocks">
+      ${genericHeatPump(telemetry(hass.states, config)) ? this.genericBlocks(config) : html`<div class="blocks">
         ${this.block('mdi:water-thermometer', 'Eau', [{ arrow: '→', offset: 19, name: 'Entrée' }, { arrow: '←', offset: 20, name: 'Sortie' }])}
         ${this.block('mdi:weather-partly-cloudy', 'Extérieur', [{ offset: 22, name: 'Air' }])}
         ${this.block('mdi:engine-outline', 'Compresseur', [{ arrow: '→', offset: 17, name: 'Sortie' }, { arrow: '←', offset: 18, name: 'Entrée' }, { offset: 23, name: 'IPM' }])}
         ${this.block('mdi:snowflake-melt', 'Échangeur', [{ offset: 21, name: 'Coil' }])}
         ${this.block('mdi:flash-outline', 'Électrique', [{ offset: 24, name: 'Tension', unit: 'V' }, { offset: 25, name: 'Courant', unit: 'A', decimals: 1 }, { offset: 26, name: 'Défaut', text: faultStatus }], true)}
-      </div>
+      </div>`}
     `;
+  }
+
+  /** PAC Polytropic : présentation d'origine. */
+  private polytropicHeater(config: SerialDeviceCardConfig, hass: Hass, modes: string[], modeIndex: number | undefined,
+                           metric: (offset: number) => string, flag: (id: string) => boolean | undefined,
+                           fan: number | undefined, hz: number | undefined) {
+    const prefix = config.instance, slot = config.device_slot;
+    return html`
+      ${modes.length ? html`<div class="status-line">
+        <select class="mode-select" aria-label="Mode de fonctionnement" ?disabled=${this.busy}
+          .value=${hass.states[modeEntity(config)].state} @change=${this.changeMode}>
+          ${modes.map(mode => html`<option value=${mode} ?selected=${mode === hass.states[modeEntity(config)].state}>${mode}</option>`)}
+        </select></div>` : nothing}
+      <div class="indicators">
+        ${this.indicator(hass.states[modeEntity(config)]?.state ?? operationMode(hass.states, prefix, slot), operationModeIcon(modeIndex), modeIndex === undefined ? undefined : modeIndex > 0, metric(27))}
+        ${this.indicator('Circulation d’eau', 'mdi:waves-arrow-right', flag(waterFlowId(prefix, slot)), waterFlowId(prefix, slot))}
+        ${this.indicator('Ventilateur 1', 'mdi:fan', fan === undefined ? undefined : fan > 0, metric(29), fan === undefined ? undefined : reading(fan, '', 0))}
+        ${this.indicator('Compresseur', 'mdi:engine-outline', hz === undefined ? undefined : hz > 0, compressorFrequencyId(prefix, slot))}
+        ${this.indicator('Dégivrage', 'mdi:snowflake-melt', flag(defrostId(prefix, slot)), defrostId(prefix, slot))}
+      </div>`;
+  }
+
+  /** PAC PHNIX ou Fairland : mode, débit, compresseur et dégivrage lus dans leur télémétrie. */
+  private genericHeater(config: SerialDeviceCardConfig, hass: Hass) {
+    const t = telemetry(hass.states, config), modes = modeOptions(hass.states[modeEntity(config)]);
+    const diagnostics = diagnosticsId(config), on = powerState(hass.states, powerEntity(config));
+    const bool = (key: string) => typeof t[key] === 'boolean' ? t[key] as boolean : undefined;
+    const hz = telemetryNumber(t, 'compressor_frequency');
+    const flow = bool('water_flow') ?? (typeof t.hp_water_flow === 'boolean' ? !t.hp_water_flow : undefined);
+    const compressor = bool('compressor_running') ?? (hz === undefined ? undefined : hz > 0);
+    return html`
+      ${modes.length ? html`<div class="status-line">
+        <select class="mode-select" aria-label="Mode de fonctionnement" ?disabled=${this.busy}
+          .value=${hass.states[modeEntity(config)].state} @change=${this.changeMode}>
+          ${modes.map(mode => html`<option value=${mode} ?selected=${mode === hass.states[modeEntity(config)].state}>${mode}</option>`)}
+        </select></div>` : nothing}
+      <div class="indicators">
+        ${this.indicator(hass.states[modeEntity(config)]?.state ?? 'Mode', 'mdi:thermostat', on, modeEntity(config))}
+        ${this.indicator('Circulation d’eau', 'mdi:waves-arrow-right', flow, diagnostics)}
+        ${this.indicator('Compresseur', 'mdi:engine-outline', compressor, diagnostics, hz === undefined ? undefined : reading(hz, 'Hz', 0))}
+        ${this.indicator('Dégivrage', 'mdi:snowflake-melt', bool('defrost'), diagnostics)}
+        ${this.indicator('Défaut', 'mdi:alert-outline', heatPumpFaults(t) === 'Indisponible' ? undefined : heatPumpFaults(t) !== 'Aucun', diagnostics)}
+      </div>`;
+  }
+  private genericBlocks(config: SerialDeviceCardConfig) {
+    const faults = heatPumpFaults(telemetry(this.hass!.states, config));
+    return html`<div class="blocks">
+        ${this.block('mdi:water-thermometer', 'Eau', [{ arrow: '→', offset: 19, key: 'water_in', name: 'Entrée' }, { arrow: '←', offset: 20, key: 'water_out', name: 'Sortie' }])}
+        ${this.block('mdi:weather-partly-cloudy', 'Extérieur', [{ offset: 22, key: 'ambient', name: 'Air' }])}
+        ${this.block('mdi:engine-outline', 'Compresseur', [{ offset: 25, key: 'current', name: 'Courant', unit: 'A', decimals: 1 }])}
+        ${this.block('mdi:snowflake-melt', 'Échangeur', [{ offset: 21, key: 'coil', name: 'Coil' }])}
+        ${this.block('mdi:alert-outline', 'Défauts', [{ offset: 26, name: 'Actifs', text: () => faults, entity: diagnosticsId(config) }], true)}
+      </div>`;
   }
 
   private pump(config: SerialDeviceCardConfig, hass: Hass) {

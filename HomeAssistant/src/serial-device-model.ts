@@ -124,6 +124,38 @@ export function speedUnit(state: EntityState | undefined): '%' | 'tr/min' {
 export function pumpPowerId(c: SerialDeviceCardConfig): string {
   return entityFor(c.instance, 'sensor', 'pd' + c.device_slot + '_power');
 }
+/** Capteur de diagnostic de l'appareil : ses attributs sont la télémétrie complète publiée par Flow.io. */
+export function diagnosticsId(c: SerialDeviceCardConfig): string {
+  return entityFor(c.instance, 'sensor', 'pd' + c.device_slot + '_diagnostics');
+}
+export function telemetry(states: EntityStates, c: SerialDeviceCardConfig): Record<string, unknown> {
+  return states[diagnosticsId(c)]?.attributes ?? {};
+}
+/** PAC PHNIX ou Fairland : leurs défauts sont publiés sous les clés `hp_…` (la Polytropic n'en a aucune). */
+export function genericHeatPump(t: Record<string, unknown>): boolean {
+  return Object.keys(t).some(key => key.startsWith('hp_'));
+}
+const HEAT_PUMP_FAULTS: Record<string, string> = {
+  hp_water_flow: 'Débit d’eau', hp_high_pressure: 'Haute pression', hp_low_pressure: 'Basse pression',
+  hp_sensor_water_in: 'Sonde entrée d’eau', hp_sensor_water_out: 'Sonde sortie d’eau', hp_sensor_ambient: 'Sonde ambiante',
+  hp_sensor_coil: 'Sonde échangeur', hp_sensor_suction: 'Sonde aspiration', hp_sensor_discharge: 'Sonde refoulement',
+  hp_sensor_other: 'Autre sonde', hp_compressor_overcurrent: 'Surintensité compresseur', hp_antifreeze: 'Antigel',
+  hp_discharge_temperature: 'Refoulement trop chaud', hp_delta_t: 'Écart entrée/sortie', hp_lockout: 'Verrouillage',
+  hp_inverter: 'Variateur', hp_power: 'Électronique de puissance', hp_fan: 'Ventilateur', hp_phase: 'Phases',
+  hp_supply: 'Alimentation', hp_outlet_temperature: 'Température de sortie', hp_overheat: 'Surchauffe',
+  hp_ambient_range: 'Température extérieure', hp_communication: 'Communication interne', hp_memory: 'Mémoire'
+};
+/** Défauts actifs d'une PAC PHNIX ou Fairland, en clair. */
+export function heatPumpFaults(t: Record<string, unknown>): string {
+  const keys = Object.keys(t).filter(key => key.startsWith('hp_'));
+  if (!keys.length || keys.some(key => typeof t[key] !== 'boolean')) return 'Indisponible';
+  const active = keys.filter(key => t[key] === true).map(key => HEAT_PUMP_FAULTS[key] ?? key);
+  return active.length ? active.join(', ') : 'Aucun';
+}
+export function telemetryNumber(t: Record<string, unknown>, key: string): number | undefined {
+  const value = t[key];
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+}
 /** Plage de vitesse avec le pas imposé par la configuration (au lieu de celui de l'entité). */
 export function withStep(range: TargetRange | undefined, step: number): TargetRange | undefined {
   return range && { ...range, step };
@@ -147,7 +179,9 @@ export function heaterStatus(states: EntityStates, c: SerialDeviceCardConfig): s
   const on = powerState(states, powerEntity(c));
   if (on === undefined) return 'État indisponible';
   if (!on) return 'À l’arrêt';
-  const hz = numericValue(states[compressorFrequencyId(c.instance, c.device_slot)]);
+  const t = telemetry(states, c);
+  const hz = numericValue(states[compressorFrequencyId(c.instance, c.device_slot)]) ??
+    (typeof t.compressor_running === 'boolean' ? (t.compressor_running ? 1 : 0) : telemetryNumber(t, 'compressor_frequency'));
   return hz === undefined ? 'Marche demandée' : hz > 0 ? 'En chauffe' : 'En veille';
 }
 /** Code défaut compresseur (registre 523) : 1 à 19 → EA01 à EA19, 0 → Aucun. */

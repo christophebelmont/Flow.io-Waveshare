@@ -147,3 +147,17 @@ describe('pompe en % (InverPro IP30S)', () => {
     expect(() => normalizeSerialDeviceConfig({ eco_percent: 101 }, 'aquagem')).toThrow();
   });
 });
+
+describe('PAC PHNIX et Fairland', () => {
+  it('reconnaît leur télémétrie et nomme les défauts actifs', async () => {
+    const { genericHeatPump, heatPumpFaults, telemetryNumber } = await import('../src/serial-device-model');
+    expect(genericHeatPump({ fault_water_inlet: false, water_in: 26 })).toBe(false);
+    const t = { water_in: 20.5, hp_water_flow: false, hp_high_pressure: false };
+    expect(genericHeatPump(t)).toBe(true);
+    expect(heatPumpFaults(t)).toBe('Aucun');
+    expect(heatPumpFaults({ ...t, hp_water_flow: true, hp_lockout: true })).toBe('Débit d’eau, Verrouillage');
+    expect(heatPumpFaults({ hp_water_flow: null })).toBe('Indisponible');
+    expect(telemetryNumber(t, 'water_in')).toBe(20.5);
+    expect(telemetryNumber({ water_in: null }, 'water_in')).toBeUndefined();
+  });
+});
