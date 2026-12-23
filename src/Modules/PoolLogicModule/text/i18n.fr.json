@@ -200,6 +200,10 @@
     "cfgmods_meta.poollogicmodule.enum_sets.poollogic_ph_correction.0.label": "Désactivée",
     "cfgmods_meta.poollogicmodule.enum_sets.poollogic_ph_correction.1.label": "pH−",
     "cfgmods_meta.poollogicmodule.enum_sets.poollogic_ph_correction.2.label": "pH+",
+    "cfgdocs.poollogic.sensors.dis_only_circulating.label": "Publier ORP uniquement en circulation",
+    "cfgdocs.poollogic.sensors.dis_only_circulating.help": "Désactivé par défaut. Activé : publier l'ORP seulement lorsque la filtration fonctionne ou qu'un débitmètre configuré mesure un débit strictement positif. Sinon, la mesure est indisponible et aucune valeur n'est diffusée. La régulation et l'étalonnage sur l'écran Nextion gardent la mesure réelle.",
+    "cfgdocs.poollogic.sensors.ph_only_circulating.label": "Publier pH uniquement en circulation",
+    "cfgdocs.poollogic.sensors.ph_only_circulating.help": "Désactivé par défaut. Activé : publier le pH seulement lorsque la filtration fonctionne ou qu'un débitmètre configuré mesure un débit strictement positif. Sinon, la mesure est indisponible et aucune valeur n'est diffusée. La régulation et l'étalonnage sur l'écran Nextion gardent la mesure réelle.",
     "cfgdocs.poollogic.sensors.wat_temp_only_circulating.label": "Publier température eau uniquement en circulation",
     "cfgdocs.poollogic.sensors.wat_temp_only_circulating.help": "Désactivé par défaut. Activé : publier la température d'eau seulement lorsque la filtration fonctionne ou qu'un débitmètre configuré mesure un débit strictement positif. Sinon, la température est indisponible et aucune valeur n'est diffusée."
   }

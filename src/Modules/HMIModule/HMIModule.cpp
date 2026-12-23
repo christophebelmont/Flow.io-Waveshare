@@ -3008,7 +3008,9 @@ bool HMIModule::resolveCalibrationTarget_(uint8_t sensor, CalibrationTarget& out
 bool HMIModule::readCalibrationSample_(const CalibrationTarget& target, float& value) const
 {
     uint32_t sampledAtMs = 0;
-    if (!ioSvc_->readAnalog || ioSvc_->readAnalog(ioSvc_->ctx, target.ioId, &value, &sampledAtMs, nullptr) != IO_OK ||
+    // Probes are calibrated out of the circulation: read the physical sample, published or not.
+    const auto read = ioSvc_->readAnalogRaw ? ioSvc_->readAnalogRaw : ioSvc_->readAnalog;
+    if (!read || read(ioSvc_->ctx, target.ioId, &value, &sampledAtMs, nullptr) != IO_OK ||
         !isfinite(value)) return false;
     return !calibrationSettling_ || int32_t(sampledAtMs - calibrationAppliedAtMs_) > 500;
 }

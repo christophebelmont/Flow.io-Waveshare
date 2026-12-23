@@ -2787,9 +2787,9 @@ bool waveshareReadDashboardIoBackendValue_(const IOServiceV2* ioSvc,
 // The gate itself remains solely in IOModule's shared exposure layer.
 IoId waveshareConfiguredWaterTemperatureInput_(const PoolConfigurationService* poolCfgSvc)
 {
-    PoolWaterTemperaturePublicationPolicy policy{};
-    if (poolCfgSvc && poolCfgSvc->getWaterTempPublicationPolicy &&
-        poolCfgSvc->getWaterTempPublicationPolicy(poolCfgSvc->ctx, &policy) &&
+    PoolSensorPublicationPolicy policy{};
+    if (poolCfgSvc && poolCfgSvc->getSensorPublicationPolicy &&
+        poolCfgSvc->getSensorPublicationPolicy(poolCfgSvc->ctx, PoolPublishedSensor::WaterTemperature, &policy) &&
         policy.ioId >= IO_ID_AI_BASE && policy.ioId < (IoId)(IO_ID_AI_BASE + Limits::Io::MaxAnalogEndpoints))
         return IoId(policy.ioId);
     return ioIdFromSlot(analogInputSlot(4));

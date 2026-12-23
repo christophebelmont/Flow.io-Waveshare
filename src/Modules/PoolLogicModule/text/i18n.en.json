@@ -201,6 +201,10 @@
     "cfgmods_meta.poollogicmodule.enum_sets.poollogic_ph_correction.0.label": "Disabled",
     "cfgmods_meta.poollogicmodule.enum_sets.poollogic_ph_correction.1.label": "pH−",
     "cfgmods_meta.poollogicmodule.enum_sets.poollogic_ph_correction.2.label": "pH+",
+    "cfgdocs.poollogic.sensors.dis_only_circulating.label": "Publish ORP only with circulation",
+    "cfgdocs.poollogic.sensors.dis_only_circulating.help": "Off by default. When enabled, publish ORP only if filtration runs or a configured flow meter reports positive flow. Otherwise, the measurement is unavailable and no value is published. Regulation and calibration on the Nextion screen keep the actual measurement.",
+    "cfgdocs.poollogic.sensors.ph_only_circulating.label": "Publish pH only with circulation",
+    "cfgdocs.poollogic.sensors.ph_only_circulating.help": "Off by default. When enabled, publish pH only if filtration runs or a configured flow meter reports positive flow. Otherwise, the measurement is unavailable and no value is published. Regulation and calibration on the Nextion screen keep the actual measurement.",
     "cfgdocs.poollogic.sensors.wat_temp_only_circulating.label": "Publish water temperature only with circulation",
     "cfgdocs.poollogic.sensors.wat_temp_only_circulating.help": "Off by default. When enabled, expose the water temperature only if filtration runs or a configured flow meter reports positive flow. Otherwise, the sensor is unavailable and no temperature value is published."
   }

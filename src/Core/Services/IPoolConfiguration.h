@@ -64,15 +64,18 @@ struct PoolOperatingConfiguration {
     uint32_t orpAutoModeSinceMs = 0;
 };
 
+/** Pool readings that can be published only while water circulates. */
+enum class PoolPublishedSensor : uint8_t { WaterTemperature, Ph, Orp, Count };
+
 /** Optional publication rule. Internal pool control always retains access to the raw measurement. */
-struct PoolWaterTemperaturePublicationPolicy {
+struct PoolSensorPublicationPolicy {
     uint16_t ioId = UINT16_MAX;
     bool circulationOnly = false;
     bool filtrationOn = false;
 };
 
-/** Return true if a water temperature reading may be exposed externally. */
-constexpr bool poolWaterTemperatureCanPublish(bool circulationOnly, bool filtrationOn, bool flowPositive)
+/** Return true if a pool reading may be exposed externally. */
+constexpr bool poolSensorCanPublish(bool circulationOnly, bool filtrationOn, bool flowPositive)
 {
     return !circulationOnly || filtrationOn || flowPositive;
 }
@@ -108,5 +111,6 @@ struct PoolConfigurationService {
     bool (*getDeviceSetpoint)(void* ctx, uint8_t slot, float* out) = nullptr;
     bool (*setDeviceSetpoint)(void* ctx, uint8_t slot, float value) = nullptr;
     bool (*manualControlAllowed)(void* ctx, uint8_t slot) = nullptr;
-    bool (*getWaterTempPublicationPolicy)(void* ctx, PoolWaterTemperaturePublicationPolicy* out) = nullptr;
+    bool (*getSensorPublicationPolicy)(void* ctx, PoolPublishedSensor sensor,
+                                       PoolSensorPublicationPolicy* out) = nullptr;
 };

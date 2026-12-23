@@ -186,12 +186,26 @@ bool PoolLogicModule::serviceGetPoolCharacteristics_(void* ctx,
     return self && outCharacteristics && self->getPoolCharacteristics_(*outCharacteristics);
 }
 
-bool PoolLogicModule::serviceWaterTempPublicationPolicy_(void* ctx, PoolWaterTemperaturePublicationPolicy* out)
+bool PoolLogicModule::serviceSensorPublicationPolicy_(void* ctx, PoolPublishedSensor sensor,
+                                                      PoolSensorPublicationPolicy* out)
 {
     const auto* self = static_cast<const PoolLogicModule*>(ctx);
     if (!self || !out) return false;
-    out->ioId = self->waterTempIoId_;
-    out->circulationOnly = self->waterTempCirculationOnly_;
+    switch (sensor) {
+        case PoolPublishedSensor::WaterTemperature:
+            out->ioId = self->waterTempIoId_;
+            out->circulationOnly = self->waterTempCirculationOnly_;
+            break;
+        case PoolPublishedSensor::Ph:
+            out->ioId = self->phIoId_;
+            out->circulationOnly = self->phCirculationOnly_;
+            break;
+        case PoolPublishedSensor::Orp:
+            out->ioId = self->orpIoId_;
+            out->circulationOnly = self->orpCirculationOnly_;
+            break;
+        case PoolPublishedSensor::Count: return false;
+    }
     out->filtrationOn = self->filtrationFsm_.on;
     return true;
 }
@@ -328,6 +342,8 @@ void PoolLogicModule::init(ConfigStore& cfg, ServiceRegistry& services)
     psiIdVar_.moduleName = kCfgModuleSensors;
     waterTempIdVar_.moduleName = kCfgModuleSensors;
     waterTempCirculationOnlyVar_.moduleName = kCfgModuleSensors;
+    phCirculationOnlyVar_.moduleName = kCfgModuleSensors;
+    orpCirculationOnlyVar_.moduleName = kCfgModuleSensors;
     airTempIdVar_.moduleName = kCfgModuleSensors;
     levelIdVar_.moduleName = kCfgModuleSensors;
     phLevelIdVar_.moduleName = kCfgModuleSensors;
@@ -412,6 +428,8 @@ void PoolLogicModule::init(ConfigStore& cfg, ServiceRegistry& services)
     cfg.registerVar(psiIdVar_, kCfgModuleId, kCfgBranchSensors);
     cfg.registerVar(waterTempIdVar_, kCfgModuleId, kCfgBranchSensors);
     cfg.registerVar(waterTempCirculationOnlyVar_, kCfgModuleId, kCfgBranchSensors);
+    cfg.registerVar(phCirculationOnlyVar_, kCfgModuleId, kCfgBranchSensors);
+    cfg.registerVar(orpCirculationOnlyVar_, kCfgModuleId, kCfgBranchSensors);
     cfg.registerVar(airTempIdVar_, kCfgModuleId, kCfgBranchSensors);
     cfg.registerVar(levelIdVar_, kCfgModuleId, kCfgBranchSensors);
     cfg.registerVar(phLevelIdVar_, kCfgModuleId, kCfgBranchSensors);

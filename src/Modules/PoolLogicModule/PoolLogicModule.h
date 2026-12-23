@@ -186,7 +186,8 @@ private:
     void reconcileModes_(uint32_t nowMs);
     static bool validateModes_(void* ctx, const ConfigCandidate& candidate);
     static bool serviceManualControlAllowed_(void* ctx, uint8_t slot);
-    static bool serviceWaterTempPublicationPolicy_(void* ctx, PoolWaterTemperaturePublicationPolicy* out);
+    static bool serviceSensorPublicationPolicy_(void* ctx, PoolPublishedSensor sensor,
+                                                PoolSensorPublicationPolicy* out);
     bool indoorPool_ = false;
     bool automaticCoverPresent_ = false;
     bool coverClosedAtNight_ = false;
@@ -207,6 +208,8 @@ private:
     IoId psiIoId_ = IO_ID_PSI_DEFAULT;
     IoId waterTempIoId_ = IO_ID_WATER_TEMP_DEFAULT;
     bool waterTempCirculationOnly_ = false;
+    bool phCirculationOnly_ = false;
+    bool orpCirculationOnly_ = false;
     IoId airTempIoId_ = IO_ID_AIR_TEMP_DEFAULT;
     IoId levelIoId_ = IO_ID_LEVEL_DEFAULT;
     IoId phLevelIoId_ = IO_ID_PH_LEVEL_DEFAULT;
@@ -337,8 +340,14 @@ private:
 
     ConfigVariable<IoId,0> phIdVar_{NVS_KEY(NvsKeys::PoolLogic::PhIoId), "ph_io_id", "poollogic/sensors", ConfigType::UInt16,
                                        &phIoId_, ConfigPersistence::Persistent, 0};
+    ConfigVariable<bool,0> phCirculationOnlyVar_{NVS_KEY(NvsKeys::PoolLogic::PhCirculationOnly),
+        "ph_only_circulating", "poollogic/sensors", ConfigType::Bool,
+        &phCirculationOnly_, ConfigPersistence::Persistent, 0};
     ConfigVariable<IoId,0> orpIdVar_{NVS_KEY(NvsKeys::PoolLogic::OrpIoId), "dis_io_id", "poollogic/sensors", ConfigType::UInt16,
                                         &orpIoId_, ConfigPersistence::Persistent, 0};
+    ConfigVariable<bool,0> orpCirculationOnlyVar_{NVS_KEY(NvsKeys::PoolLogic::OrpCirculationOnly),
+        "dis_only_circulating", "poollogic/sensors", ConfigType::Bool,
+        &orpCirculationOnly_, ConfigPersistence::Persistent, 0};
     ConfigVariable<IoId,0> psiIdVar_{NVS_KEY(NvsKeys::PoolLogic::PsiIoId), "psi_io_id", "poollogic/sensors", ConfigType::UInt16,
                                         &psiIoId_, ConfigPersistence::Persistent, 0};
     ConfigVariable<IoId,0> waterTempIdVar_{NVS_KEY(NvsKeys::PoolLogic::WaterTempIoId), "wat_temp_io_id", "poollogic/sensors", ConfigType::UInt16,
@@ -511,7 +520,7 @@ private:
         &PoolLogicModule::serviceGetDeviceSetpoint_,
         &PoolLogicModule::serviceSetDeviceSetpoint_,
         &PoolLogicModule::serviceManualControlAllowed_,
-        &PoolLogicModule::serviceWaterTempPublicationPolicy_
+        &PoolLogicModule::serviceSensorPublicationPolicy_
     };
     MqttConfigRouteProducer* cfgMqttPub_ = nullptr;
 
