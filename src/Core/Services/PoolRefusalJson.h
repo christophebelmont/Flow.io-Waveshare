@@ -10,11 +10,11 @@ constexpr size_t kPoolRefusalJsonCapacity = 384;
 
 inline void writePoolRefusalFields(JsonObject out, const PoolRefusalDetail& detail)
 {
-    const auto tenth = [](float value) { return round(double(value) * 10.0) / 10.0; };
+    const auto rounded = [](float value) { return round(double(value) * 100.0) / 100.0; };
     out["reason"] = poolRefusalName(detail.reason);
     if (detail.device[0]) out["device"] = detail.device;
-    if (isfinite(detail.value)) out["value"] = tenth(detail.value);
-    if (isfinite(detail.limit)) out["limit"] = tenth(detail.limit);
+    if (isfinite(detail.value)) out["value"] = rounded(detail.value);
+    if (isfinite(detail.limit)) out["limit"] = rounded(detail.limit);
 }
 
 /** Read the refusal carried by a command reply. False when the reply explains nothing. */

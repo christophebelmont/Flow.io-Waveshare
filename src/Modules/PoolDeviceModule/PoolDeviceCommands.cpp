@@ -192,7 +192,7 @@ bool PoolDeviceModule::handlePoolWrite_(const CommandRequest& req, char* reply, 
         else if (st == POOLDEV_SVC_ERR_INTERLOCK) code = ErrorCode::InterlockBlocked;
         else if (st == POOLDEV_SVC_ERR_MAX_UPTIME) code = ErrorCode::MaxUptimeReached;
         else if (st == POOLDEV_SVC_ERR_IO) code = ErrorCode::IoError;
-        if (why.reason == PoolRefusal::Controller) explainManualRefusal_(why);
+        if (why.reason == PoolRefusal::Controller) explainManualRefusal_(slot, requested, why);
         writeRefusal_(reply, replyLen, code, "pooldevice.write", why, &slot);
         return false;
     }

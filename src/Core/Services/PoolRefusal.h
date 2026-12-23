@@ -10,7 +10,10 @@
 
 enum class PoolRefusal : uint8_t {
     None,
-    AutoMode, WinterMode, ControlNotReady, OutputsSuspended, Busy,
+    AutoMode, WinterMode,
+    FiltrationScheduled, FiltrationOffSchedule, WinterCold, FiltrationNeeded,
+    PhRegulation, OrpRegulation, HeaterRegulation, RobotProgram,
+    ControlNotReady, OutputsSuspended, Busy,
     PressureHigh, PressureLow, FreezeProtection,
     PhTankLow, DisinfectantTankLow, PhUnavailable, OrpUnavailable,
     WaterTempUnavailable, WaterTempStale, WaterTooCold,
@@ -27,7 +30,10 @@ enum class PoolRefusal : uint8_t {
 /** Stable wire identifiers, in enum order. They are also the Web translation keys. */
 inline constexpr const char* kPoolRefusalNames[] = {
     "none",
-    "auto_mode", "winter_mode", "control_not_ready", "outputs_suspended", "busy",
+    "auto_mode", "winter_mode",
+    "filtration_scheduled", "filtration_off_schedule", "winter_cold", "filtration_needed",
+    "ph_regulation", "orp_regulation", "heater_regulation", "robot_program",
+    "control_not_ready", "outputs_suspended", "busy",
     "pressure_high", "pressure_low", "freeze_protection",
     "ph_tank_low", "disinfectant_tank_low", "ph_unavailable", "orp_unavailable",
     "water_temp_unavailable", "water_temp_stale", "water_too_cold",
@@ -56,7 +62,7 @@ inline PoolRefusal poolRefusalFromName(const char* name)
 
 struct PoolRefusalDetail {
     PoolRefusal reason = PoolRefusal::None;
-    char device[24] = {0};  // Equipment responsible for a dependency refusal.
-    float value = NAN;      // Measurement and configured limit, when the reason compares them.
+    char device[24] = {0};  // Other equipment responsible for the refusal.
+    float value = NAN;      // Measurement and limit or setpoint; start and stop hours for a schedule.
     float limit = NAN;
 };

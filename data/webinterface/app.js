@@ -805,7 +805,7 @@
       const key = 'refusal.' + refusal.reason;
       const sentence = tr(key, '');
       if (sentence === key) return '';
-      const number = (value) => Number(value).toLocaleString(webUiLocale, { maximumFractionDigits: 1 });
+      const number = (value) => Number(value).toLocaleString(webUiLocale, { maximumFractionDigits: 2 });
       return sentence
         .replace('{device}', () => String(refusal.device || ''))
         .replace('{value}', () => number(refusal.value))

@@ -174,7 +174,8 @@ public:
  bool overrideReady_(uint8_t,PoolRefusalDetail&) const;
  bool overrideAllowed_(uint8_t,bool,PoolRefusalDetail&) const;
  PoolDeviceSvcStatus svcOverrideRefusalImpl_(uint8_t,uint8_t,PoolRefusalDetail*) const;
- void explainManualRefusal_(PoolRefusalDetail&) const;
+ void explainManualRefusal_(uint8_t,bool,PoolRefusalDetail&) const;
+ bool explainAutomaticControl_(uint8_t,bool,const PoolOperatingConfiguration&,PoolRefusalDetail&) const;
  void explainPolicyRefusal_(uint8_t,bool,PoolRefusalDetail&) const;
  bool explainRoleRefusal_(uint8_t,const PoolDeviceAssignments&,PoolRefusalDetail&) const;
  bool readPoolConfig_(const char*,const char*,double&) const;
