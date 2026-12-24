@@ -60,6 +60,8 @@
     const deviceReachabilityProbeMs = 5000;
     const deviceReachabilityFetchTimeoutMs = 2500;
     const deviceReachabilityLostThreshold = 3;
+    const remoteMenuIconFontLinkId = 'flowMenuIconFontRemote';
+    const remoteMenuIconFontHref = 'https://fonts.googleapis.com/icon?family=Material+Symbols+Rounded&display=block';
     const remoteMenuIconLigatures = {
       'icon-dashboard': 'dashboard',
       'icon-io': 'cable',
@@ -118,7 +120,8 @@
     let networkTransport = 'none';
     let currentFlowTimeSourceLabel = '';
     let useRemoteMenuIcons = false;
-    let iconFontReady = false;
+    let remoteMenuIconFontReady = false;
+    let remoteMenuIconFontPromise = null;
     let appHeaderClockTimer = null;
     let deviceReachabilityTimer = null;
     let deviceReachabilityInFlight = false;
@@ -439,16 +442,43 @@
       return '';
     }
 
-    // The icon font comes from flow.io (registered by app-core.js): wait for it.
-    function ensureIconFontLoaded() {
-      if (iconFontReady) return Promise.resolve(true);
-      if (!document.fonts || typeof document.fonts.load !== 'function') return Promise.resolve(false);
-      return document.fonts.load('24px "Material Symbols Rounded"', 'home')
-        .then((faces) => {
-          iconFontReady = faces.length > 0;
-          return iconFontReady;
-        })
-        .catch(() => false);
+    function ensureRemoteMenuIconFontLoaded() {
+      if (remoteMenuIconFontReady) return Promise.resolve(true);
+      if (remoteMenuIconFontPromise) return remoteMenuIconFontPromise;
+
+      remoteMenuIconFontPromise = new Promise((resolve) => {
+        let link = document.getElementById(remoteMenuIconFontLinkId);
+        if (link) {
+          remoteMenuIconFontReady = link.getAttribute('data-flow-ready') === '1';
+          if (remoteMenuIconFontReady) {
+            resolve(true);
+            return;
+          }
+          link.remove();
+        }
+        link = document.createElement('link');
+        link.id = remoteMenuIconFontLinkId;
+        link.rel = 'stylesheet';
+        link.href = remoteMenuIconFontHref;
+        let done = false;
+        const finalize = (ok) => {
+          if (done) return;
+          done = true;
+          remoteMenuIconFontReady = !!ok;
+          if (remoteMenuIconFontReady) {
+            link.setAttribute('data-flow-ready', '1');
+          }
+          resolve(remoteMenuIconFontReady);
+        };
+        link.onload = () => finalize(true);
+        link.onerror = () => finalize(false);
+        document.head.appendChild(link);
+        setTimeout(() => finalize(false), 2600);
+      }).finally(() => {
+        remoteMenuIconFontPromise = null;
+      });
+
+      return remoteMenuIconFontPromise;
     }
 
     function menuFallbackLetter(label) {
@@ -2299,7 +2329,7 @@
                          deferredHeavyMs > 0 ? (deferredHeavyMs + 120) : 0,
                          async () => {
                            await loadWebMeta({ skipDrawerRuntimeRender: true });
-                           ensureIconFontLoaded().catch(() => false);
+                           ensureRemoteMenuIconFontLoaded().catch(() => false);
                            await refreshInfoFlowDomains(true);
                            renderInfoPanel();
                            if (pageToken !== pageLoadToken || !isPageActive('page-info') || !isInfoPageVisible()) return;

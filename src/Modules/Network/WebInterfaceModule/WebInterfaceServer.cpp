@@ -1325,8 +1325,7 @@ bool hasPathSuffix_(const char* path, const char* suffix)
 
 bool isMinorWebAssetPath_(const char* path)
 {
-    return hasPathSuffix_(path, ".svg") || hasPathSuffix_(path, ".png") || hasPathSuffix_(path, ".ico") ||
-           hasPathSuffix_(path, ".woff2");
+    return hasPathSuffix_(path, ".svg") || hasPathSuffix_(path, ".png") || hasPathSuffix_(path, ".ico");
 }
 
 bool isLightWebAssetPath_(const char* path)
@@ -1624,7 +1623,6 @@ const char* webAssetVersion_()
         hash = webAssetFingerprintFile_(hash, "/webinterface/sh.html.gz");
         hash = webAssetFingerprintFile_(hash, "/webinterface/app.js.gz");
         hash = webAssetFingerprintFile_(hash, "/webinterface/modbus.js.gz");
-        hash = webAssetFingerprintFile_(hash, "/webinterface/msr.woff2");
         hash = webAssetFingerprintFile_(hash, "/wc/i.j.gz");
         snprintf(fingerprint, sizeof(fingerprint), "%08lx", (unsigned long)hash);
     }
@@ -6206,25 +6204,6 @@ void WebInterfaceModule::startServer_()
         AsyncWebServerResponse* response =
             beginSpiffsAssetResponse(
                 request, "/webinterface/favicon.svg", "image/svg+xml", true, nullptr, &forensicMeta, &heapRejected, &buildBusy);
-        if (!response) {
-            if (heapRejected || buildBusy) {
-                sendTinyBusyJson_(request, heapRejected ? "low_memory" : "asset_build_busy");
-                return;
-            }
-            request->send(404, "text/plain", "Not found");
-            return;
-        }
-        sendPreparedAssetResponse(request, response, &forensicMeta);
-    });
-    // Icon font, requested by app-core.js with the asset version: the browser
-    // keeps it, and the interface needs no Internet access to draw its icons.
-    server_.on("/webinterface/msr.woff2", HTTP_GET, [this, beginSpiffsAssetResponse, sendPreparedAssetResponse](AsyncWebServerRequest* request) {
-        SpiffsAssetForensicMeta forensicMeta{};
-        bool heapRejected = false;
-        bool buildBusy = false;
-        AsyncWebServerResponse* response =
-            beginSpiffsAssetResponse(
-                request, "/webinterface/msr.woff2", "font/woff2", true, nullptr, &forensicMeta, &heapRejected, &buildBusy);
         if (!response) {
             if (heapRejected || buildBusy) {
                 sendTinyBusyJson_(request, heapRejected ? "low_memory" : "asset_build_busy");
