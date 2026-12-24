@@ -30,12 +30,31 @@ API backend:
 Fallback:
 - si les chunks ne sont pas disponibles, le frontend retombe sur `cfgdocs.fr.json` / `cfgmods.fr.json`.
 
+## Premier chargement
+
+- `app-core.js` lit `/api/web/meta`, puis charge l'un après l'autre la feuille
+  de style, la structure (`sh.html`) et `app.js` ; `app.js` réutilise cette
+  réponse meta au lieu de la redemander.
+- `/api/runtime/manifest` est stocké compressé (gzip) dans le firmware et
+  gardé par le navigateur jusqu'au prochain firmware.
+- Les fichiers versionnés (`?v=`) sont gardés par le navigateur, `sh.html` compris.
+- La version des fichiers est calculée à la compilation
+  (`webinterface/version.txt`), l'ESP32 n'a plus à relire tous les fichiers.
+- Le tableau de bord lit ses modules PoolLogic en une requête,
+  `GET /api/flowcfg/bundle?names=a,b,…` (16 modules, 48 Ko au plus), en même
+  temps que leur documentation ; en cas d'échec il revient à
+  `GET /api/flowcfg/module` module par module.
+- Dans l'image SPIFFS, les `.js` perdent leur indentation et leurs lignes de
+  commentaire (`scripts/web_minify.py`, environ 12 % de moins compressé) ; le
+  contenu des gabarits `` `…` `` est conservé tel quel.
+
 ## Compression
 Le pipeline compresse désormais aussi:
 - `app-core.js(.gz)`
 - `app-core.css(.gz)`
 - `pages/*.css(.gz)`
 - `wc/*.j(.gz)`
+- `modbus.js(.gz)`
 
 Scripts:
 - `scripts/gzip_web_assets.sh`

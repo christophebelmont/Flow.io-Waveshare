@@ -205,9 +205,10 @@
 
       const promise = (async () => {
         try {
+          // A versioned URL never changes content: the browser may keep it.
           const response = await fetchWithBusyRetry(
             webI18nAssetUrlForLocale(normalized),
-            { cache: 'no-store' }
+            { cache: (forceReload || !webAssetVersion) ? 'no-store' : 'default' }
           );
           const payload = await response.json().catch(() => null);
           const source = payload && typeof payload === 'object' && payload.translations && typeof payload.translations === 'object'
@@ -1033,9 +1034,28 @@
         || phase === 'reboot' || phase === 'reconnect';
     }
 
+    // app-core.js has just read /api/web/meta to choose the asset version:
+    // the start-up reuses that answer instead of asking the ESP32 again.
+    const bootstrapWebMetaMaxAgeMs = 5000;
+    let bootstrapWebMetaTaken = false;
+
+    function freshBootstrapWebMeta() {
+      const meta = window.__FLOW_WEB_META__;
+      const fetchedAt = Number(window.__FLOW_WEB_META_AT__);
+      if (!meta || meta.ok !== true || !Number.isFinite(fetchedAt)) return null;
+      return Date.now() - fetchedAt <= bootstrapWebMetaMaxAgeMs ? meta : null;
+    }
+
+    function takeBootstrapWebMeta() {
+      if (bootstrapWebMetaTaken) return null;
+      bootstrapWebMetaTaken = true;
+      return freshBootstrapWebMeta();
+    }
+
     async function loadWebMeta(options) {
       try {
-        const data = await fetchOkJson('/api/web/meta', { cache: 'no-store' }, 'meta web indisponible');
+        const data = takeBootstrapWebMeta()
+          || await fetchOkJson('/api/web/meta', { cache: 'no-store' }, 'meta web indisponible');
         ingestWebProfileMeta(data);
 
         if (typeof data.web_asset_version === 'string') {
@@ -1320,8 +1340,16 @@
     }
 
     function startHeaderReachabilityProbe() {
-      renderHeaderReachability();
-      probeHeaderReachability().catch(() => {});
+      const initialMeta = freshBootstrapWebMeta();
+      if (initialMeta) {
+        syncRemoteDisplayPage(initialMeta);
+        deviceReachabilityMisses = 0;
+        deviceReachabilityReachable = true;
+        renderHeaderReachability();
+      } else {
+        renderHeaderReachability();
+        probeHeaderReachability().catch(() => {});
+      }
       if (deviceReachabilityTimer || !headerDeviceStatus) return;
       deviceReachabilityTimer = setInterval(() => {
         if (document.hidden) return;
@@ -12539,33 +12567,56 @@
       poolConfigGrid.appendChild(card);
     }
 
+    // Reads every module the pool cards need: one /api/flowcfg/bundle request,
+    // or, if that fails (firmware without the route, answer too large), one
+    // request per module with at most two at a time so the ESP32 is not flooded.
+    async function poolConfigFetchModules(moduleNames, isCurrent) {
+      const names = moduleNames.map((name) => nettoyerNomFlowCfg(name));
+      try {
+        const bundle = await fetchOkJson(
+          '/api/flowcfg/bundle?names=' + encodeURIComponent(names.join(',')),
+          { cache: 'no-store' },
+          tr('pool.error.moduleRead', 'lecture {module} impossible').replace('{module}', names.join(', ')),
+          fetchWithBusyRetry
+        );
+        const found = bundle && bundle.modules && typeof bundle.modules === 'object' ? bundle.modules : null;
+        if (found && names.every((name) => found[name] && typeof found[name] === 'object')) {
+          return Object.fromEntries(names.map((name) => [name, found[name]]));
+        }
+      } catch (err) {
+      }
+      const modules = {};
+      const workers = Math.min(2, names.length);
+      await Promise.all(Array.from({ length: workers }, async (_, worker) => {
+        for (let index = worker; index < names.length; index += workers) {
+          if (!isCurrent()) return;
+          const payload = await poolConfigFetchModule(names[index]);
+          modules[payload.module] = payload.data;
+        }
+      }));
+      return modules;
+    }
+
     async function loadPoolConfig(forceRefresh) {
       const reqSeq = ++poolConfigReqSeq;
+      const isCurrent = () => reqSeq === poolConfigReqSeq;
       if (!poolConfigLoadedOnce || forceRefresh) poolConfigRenderSkeleton();
       if (forceRefresh) invalidatePoolDashboardSlots();
       try {
-        await poolConfigEnsureDocs().catch(() => {});
-        const modules = {};
         const allDefs = poolConfigModuleDefs.concat(poolDisinfectionModeDefs);
-        // Read independent ConfigStore modules with at most two workers, never
-        // dropping a module. This reduces first-paint time without flooding the ESP32.
-        const workers = Math.min(2, allDefs.length);
-        await Promise.all(Array.from({ length: workers }, async (_, worker) => {
-          for (let index = worker; index < allDefs.length; index += workers) {
-            if (reqSeq !== poolConfigReqSeq) return;
-            const payload = await poolConfigFetchModule(allDefs[index].module);
-            if (reqSeq !== poolConfigReqSeq) return;
-            modules[payload.module] = payload.data;
-          }
-        }));
-        if (reqSeq !== poolConfigReqSeq) return;
-        const alarmSlots = await fetchPoolAlarmSlots();
-        if (reqSeq !== poolConfigReqSeq) return;
+        // The field documentation, the values and the alarm slots do not
+        // depend on each other: request them together.
+        const [, modules, alarmSlots] = await Promise.all([
+          poolConfigEnsureDocs().catch(() => {}),
+          poolConfigFetchModules(allDefs.map((def) => def.module), isCurrent),
+          fetchPoolAlarmSlots()
+        ]);
+        if (!isCurrent()) return;
         poolConfigModulesCache = modules;
         poolConfigRender(modules, alarmSlots);
         poolConfigLoadedOnce = true;
       } catch (err) {
-        if (reqSeq !== poolConfigReqSeq) return;
+        if (!isCurrent()) return;
         poolConfigRenderError(err);
       }
     }

@@ -191,8 +191,9 @@
     return promise;
   }
 
-  async function fetchShellMarkup(url) {
-    var res = await busyFetch(url, { cache: 'no-store' }, { retries: 4 });
+  async function fetchShellMarkup(url, versioned) {
+    // A versioned shell URL never changes content: the browser may keep it.
+    var res = await busyFetch(url, { cache: versioned ? 'default' : 'no-store' }, { retries: 4 });
     if (!res.ok) throw new Error('shell');
     return res.text();
   }
@@ -203,6 +204,7 @@
     var data = await res.json();
     if (!data || data.ok !== true) throw new Error('meta');
     window.__FLOW_WEB_META__ = data;
+    window.__FLOW_WEB_META_AT__ = Date.now();
     var version = '';
     if (typeof data.web_asset_version === 'string') {
       version = data.web_asset_version.trim();
@@ -225,9 +227,10 @@
 
       window.__FLOW_WEB_ASSET_VERSION__ = version;
       storeVersion(version);
-
+      // One file at a time: the ESP32 drops transfers when several large
+      // responses stream together (ERR_CONTENT_LENGTH_MISMATCH in the browser).
       await loadCssOnce(assetUrl('/webinterface/app-core.css', version), { retries: 3 });
-      var shellMarkup = await fetchShellMarkup(assetUrl('/webinterface/sh.html', version));
+      var shellMarkup = await fetchShellMarkup(assetUrl('/webinterface/sh.html', version), !!version);
       root.innerHTML = shellMarkup;
       root.className = '';
       await loadScriptOnce(assetUrl('/webinterface/app.js', version), { retries: 3 });
