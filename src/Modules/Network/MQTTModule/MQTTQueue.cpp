@@ -410,27 +410,20 @@ bool MQTTModule::dequeueNextJob_(uint32_t nowMs, uint8_t& slotIdx)
     return false;
 }
 
-bool MQTTModule::tryPublishNow_(const char* topic, const char* payload, uint8_t qos, bool retain)
+bool MQTTModule::tryPublishNow_(const char* topic, const char* payload, uint8_t qos, bool retain, bool& refusedByMemory)
 {
+    refusedByMemory = false;
     if (!topic || !payload) return false;
     if (state_ != MQTTState::Connected) return false;
     if (!client_) return false;
 
+    // Sending goes through the client and the network stack, both in internal
+    // RAM: keep a reserve. A refused message waits in the queue and is retried;
+    // processQueue_ reports one refused many times in a row.
     const uint32_t internalCaps = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
-    const uint32_t freeInternal = heap_caps_get_free_size(internalCaps);
-    const uint32_t largestInternal = heap_caps_get_largest_free_block(internalCaps);
-    if (freeInternal < Limits::NetworkPublish::MinInternalFreeBytes ||
-        largestInternal < Limits::NetworkPublish::MinInternalLargestBlockBytes) {
-        const uint32_t nowMs = millis();
-        if (lastMemoryGuardLogMs_ == 0U ||
-            (uint32_t)(nowMs - lastMemoryGuardLogMs_) >= 5000U) {
-            lastMemoryGuardLogMs_ = nowMs;
-            LOGW("publish deferred: internal memory reserve free=%lu largest=%lu required_free=%lu required_largest=%lu",
-                 (unsigned long)freeInternal,
-                 (unsigned long)largestInternal,
-                 (unsigned long)Limits::NetworkPublish::MinInternalFreeBytes,
-                 (unsigned long)Limits::NetworkPublish::MinInternalLargestBlockBytes);
-        }
+    if (heap_caps_get_free_size(internalCaps) < Limits::NetworkPublish::MinInternalFreeBytes ||
+        heap_caps_get_largest_free_block(internalCaps) < Limits::NetworkPublish::MinInternalLargestBlockBytes) {
+        refusedByMemory = true;
         return false;
     }
 
@@ -481,6 +474,7 @@ void MQTTModule::processJobs_(uint32_t nowMs)
         const MqttPublishProducer* producer = findProducer_(producerId);
         MqttBuildResult buildResult = MqttBuildResult::PermanentError;
         bool published = false;
+        bool refusedByMemory = false;
 
         memset(scratch_->topic, 0, sizeof(scratch_->topic));
         memset(scratch_->payload, 0, sizeof(scratch_->payload));
@@ -510,7 +504,7 @@ void MQTTModule::processJobs_(uint32_t nowMs)
                                              ctx.topic,
                                              nullptr);
                     lastPublishDispatchMs_ = nowMs;
-                    published = tryPublishNow_(ctx.topic, ctx.payload, ctx.qos, ctx.retain);
+                    published = tryPublishNow_(ctx.topic, ctx.payload, ctx.qos, ctx.retain, refusedByMemory);
                 }
             }
         }
@@ -518,6 +512,9 @@ void MQTTModule::processJobs_(uint32_t nowMs)
         bool callbackPublished = false;
         bool callbackDeferred = false;
         bool callbackDropped = false;
+        uint8_t memoryRefusalsReported = 0;  // set when this message is reported blocked
+        uint8_t memoryRefusalsBeforeSend = 0; // set when a reported message finally goes out
+        uint16_t pendingJobs = 0;
 
         portENTER_CRITICAL(&jobsMux_);
         Job& job = txStorage_->jobs[slotIdx];
@@ -527,6 +524,8 @@ void MQTTModule::processJobs_(uint32_t nowMs)
         }
 
         if (published) {
+            if (job.memoryRefusals >= MemoryRefusalReportCount) memoryRefusalsBeforeSend = job.memoryRefusals;
+            job.memoryRefusals = 0;
             job.retryCount = 0;
             job.notBeforeMs = 0;
             if (job.requeueAfterProcess) {
@@ -546,6 +545,14 @@ void MQTTModule::processJobs_(uint32_t nowMs)
             if (backoff > RetryMaxMs) backoff = RetryMaxMs;
 
             if (job.retryCount < 15U) ++job.retryCount;
+            if (!refusedByMemory) {
+                job.memoryRefusals = 0;
+            } else if (job.memoryRefusals < UINT8_MAX && ++job.memoryRefusals == MemoryRefusalReportCount) {
+                memoryRefusalsReported = job.memoryRefusals;
+                QueueSnapshot snapshot{};
+                snapshotQueueStatsNoLock_(snapshot, nowMs);
+                pendingJobs = snapshot.used;
+            }
             job.notBeforeMs = nowMs + backoff;
             job.requeueAfterProcess = false;
             deferJob_(slotIdx);
@@ -554,6 +561,7 @@ void MQTTModule::processJobs_(uint32_t nowMs)
             if (job.requeueAfterProcess) {
                 job.requeueAfterProcess = false;
                 job.retryCount = 0;
+                job.memoryRefusals = 0;
                 job.notBeforeMs = 0;
                 deferJob_(slotIdx);
                 callbackDeferred = true;
@@ -564,6 +572,24 @@ void MQTTModule::processJobs_(uint32_t nowMs)
         }
         retryPendingJobsNoLock_(nowMs);
         portEXIT_CRITICAL(&jobsMux_);
+
+        if (memoryRefusalsReported) {
+            const uint32_t internalCaps = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
+            // Kept under LOG_MSG_MAX (160) so no value is cut.
+            LOGW("publish blocked by memory reserve: producer=%u id=%u size=%u refused=%u pending=%u "
+                 "free=%lu largest=%lu need=%lu/%lu",
+                 (unsigned)producerId, (unsigned)messageId, (unsigned)ctx.payloadLen,
+                 (unsigned)memoryRefusalsReported, (unsigned)pendingJobs,
+                 (unsigned long)heap_caps_get_free_size(internalCaps),
+                 (unsigned long)heap_caps_get_largest_free_block(internalCaps),
+                 (unsigned long)Limits::NetworkPublish::MinInternalFreeBytes,
+                 (unsigned long)Limits::NetworkPublish::MinInternalLargestBlockBytes);
+        }
+        if (memoryRefusalsBeforeSend) {
+            LOGI("publish unblocked: producer=%u id=%u size=%u sent after refused=%u",
+                 (unsigned)producerId, (unsigned)messageId, (unsigned)ctx.payloadLen,
+                 (unsigned)memoryRefusalsBeforeSend);
+        }
 
         if (producer) {
             if (callbackPublished && producer->onMessagePublished) {
