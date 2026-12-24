@@ -192,24 +192,47 @@
   }
 
   // Icon font served by flow.io itself: the interface needs no Internet access.
-  // display 'block' hides an icon name until its glyph can be drawn.
-  function registerIconFont(version) {
-    if (typeof FontFace !== 'function' || !document.fonts) return;
-    try {
-      var font = new FontFace('Material Symbols Rounded',
-        'url(' + assetUrl('/webinterface/msr.woff2', version) + ') format("woff2")',
-        { display: 'block', weight: '500 600' });
-      document.fonts.add(font);
-      font.load().catch(function () {});
-    } catch (err) {}
+  // display 'block' hides an icon name until its glyph can be drawn. A broken
+  // download is retried once; if flow.io still cannot send it, the same icons
+  // are taken from Google Fonts when Internet is reachable.
+  var iconFontFamily = 'Material Symbols Rounded';
+  var iconFontRemoteHref = 'https://fonts.googleapis.com/icon?family=Material+Symbols+Rounded&display=block';
+
+  function addIconFontFace(version) {
+    var font = new FontFace(iconFontFamily,
+      'url(' + assetUrl('/webinterface/msr.woff2', version) + ') format("woff2")',
+      { display: 'block', weight: '500 600' });
+    document.fonts.add(font);
+    return font;
   }
 
-  function preloadScript(href) {
+  function useRemoteIconFont() {
     var link = document.createElement('link');
-    link.rel = 'preload';
-    link.as = 'script';
-    link.href = href;
+    link.rel = 'stylesheet';
+    link.href = iconFontRemoteHref;
     document.head.appendChild(link);
+  }
+
+  function registerIconFont(version) {
+    if (typeof FontFace !== 'function' || !document.fonts) {
+      useRemoteIconFont();
+      return;
+    }
+    try {
+      var first = addIconFontFace(version);
+      first.loaded.catch(function () {
+        document.fonts.delete(first);
+        return sleep(1500).then(function () {
+          var retry = addIconFontFace(version);
+          return retry.load().catch(function () {
+            document.fonts.delete(retry);
+            useRemoteIconFont();
+          });
+        });
+      });
+    } catch (err) {
+      useRemoteIconFont();
+    }
   }
 
   async function fetchShellMarkup(url, versioned) {
@@ -248,19 +271,16 @@
 
       window.__FLOW_WEB_ASSET_VERSION__ = version;
       storeVersion(version);
+      // One file at a time: the ESP32 drops transfers when several large
+      // responses stream together (ERR_CONTENT_LENGTH_MISMATCH in the browser).
+      await loadCssOnce(assetUrl('/webinterface/app-core.css', version), { retries: 3 });
+      // Registered before the shell: the font downloads once an icon is drawn,
+      // and display 'block' keeps icon names hidden until then.
       registerIconFont(version);
-
-      // Request the style sheet, the shell and the application together; the
-      // script still runs only once the shell is in place.
-      var appUrl = assetUrl('/webinterface/app.js', version);
-      // Only a versioned URL is cached, so only it can be fetched ahead.
-      if (version) preloadScript(appUrl);
-      var cssReady = loadCssOnce(assetUrl('/webinterface/app-core.css', version), { retries: 3 });
-      var shellMarkup = fetchShellMarkup(assetUrl('/webinterface/sh.html', version), !!version);
-      await cssReady;
-      root.innerHTML = await shellMarkup;
+      var shellMarkup = await fetchShellMarkup(assetUrl('/webinterface/sh.html', version), !!version);
+      root.innerHTML = shellMarkup;
       root.className = '';
-      await loadScriptOnce(appUrl, { retries: 3 });
+      await loadScriptOnce(assetUrl('/webinterface/app.js', version), { retries: 3 });
     } catch (err) {
       setBootStatus("Chargement de l'interface impossible.", true);
     }

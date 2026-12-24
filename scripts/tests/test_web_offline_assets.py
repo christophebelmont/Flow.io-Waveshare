@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """The web interface must work without Internet access.
 
-* No page, style sheet or script of data/webinterface loads anything from
-  another host.
+* No page, style sheet or script of data/webinterface needs another host.
+  The only address allowed is the Google Fonts copy of the icon font, used by
+  app-core.js only when flow.io itself could not send msr.woff2.
 * Every icon name the interface or the firmware uses is in the icon font
   served by the ESP32 (scripts/build_web_icon_font.py rebuilds it).
 * The copy of a script written into the filesystem image keeps exactly the
@@ -27,6 +28,8 @@ from web_minify import minify_js  # noqa: E402
 WEB = ROOT / "data" / "webinterface"
 # The SVG namespace is an identifier written in inline drawings, never fetched.
 NOT_FETCHED = ("http://www.w3.org/2000/svg", "http://www.w3.org/1999/xlink")
+ICON_FONT_FALLBACK = ("data/webinterface/app-core.js",
+                      "https://fonts.googleapis.com/icon?family=Material+Symbols+Rounded&display=block")
 
 
 class WebOfflineAssetsTest(unittest.TestCase):
@@ -37,7 +40,9 @@ class WebOfflineAssetsTest(unittest.TestCase):
                 continue
             text = path.read_text(encoding="utf-8")
             for url in re.findall(r"https?://[^\s\"'`)<>]+", text):
-                if not url.startswith(NOT_FETCHED):
+                if url.startswith(NOT_FETCHED):
+                    continue
+                if (path.relative_to(ROOT).as_posix(), url) != ICON_FONT_FALLBACK:
                     offenders.append(f"{path.relative_to(ROOT)}: {url}")
         self.assertEqual(offenders, [], "the web interface must not depend on Internet")
 
