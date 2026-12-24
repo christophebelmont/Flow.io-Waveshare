@@ -182,6 +182,8 @@ private:
         uint8_t priority = 0;
         uint8_t flags = 0;
         uint8_t retryCount = 0;
+        // Consecutive publishes of this message refused by the internal memory reserve.
+        uint8_t memoryRefusals = 0;
         uint32_t notBeforeMs = 0;
         uint32_t admittedMs = 0;
         uint8_t queuedPrio = 0;
@@ -232,6 +234,8 @@ private:
     static constexpr uint8_t MaxBackgroundJobs = Limits::Mqtt::Capacity::MaxBackgroundJobs;
     static constexpr uint16_t RetryMinMs = 250;
     static constexpr uint16_t RetryMaxMs = 10000;
+    /** A message refused this many times in a row by the memory reserve is reported (about 56 s). */
+    static constexpr uint8_t MemoryRefusalReportCount = 10;
     static constexpr uint8_t ProcessBudgetPerTick = 1;
 
     static constexpr uint16_t HighQueueCap = Limits::Mqtt::Capacity::HighQueueCap;
@@ -369,14 +373,6 @@ private:
     uint8_t queueRetryCursor_[3]{};
     uint32_t lastDataChangedTraceLogMs_ = 0;
     uint32_t lastPublishDispatchMs_ = 0;
-    uint32_t lastMemoryGuardLogMs_ = 0;
-    // Publishes refused by the internal memory reserve: since the last log line,
-    // and over the whole blocked period (reported once publishing resumes).
-    uint32_t memoryGuardBlockedSinceMs_ = 0;
-    uint32_t memoryGuardRefusedTotal_ = 0;
-    uint32_t memoryGuardRefusedSinceLog_ = 0;
-    uint32_t memoryGuardSizeMin_ = 0;
-    uint32_t memoryGuardSizeMax_ = 0;
     uint32_t mqttClientStackReportDueMs_ = 0;
     bool mqttClientStackReportPending_ = false;
     uint32_t occLastReportMs_ = 0;
@@ -438,7 +434,7 @@ private:
     void countOversizeDrop_();
 
     // Queue and dispatch
-    bool tryPublishNow_(const char* topic, const char* payload, uint8_t qos, bool retain);
+    bool tryPublishNow_(const char* topic, const char* payload, uint8_t qos, bool retain, bool& refusedByMemory);
     void processJobs_(uint32_t nowMs);
     bool enqueueJob_(uint8_t producerId, uint16_t messageId, uint8_t priority, uint8_t flags);
     MqttAdmissionResult admitJob_(uint8_t producerId, uint16_t messageId, uint8_t priority,
