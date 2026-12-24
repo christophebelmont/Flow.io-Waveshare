@@ -419,19 +419,50 @@ bool MQTTModule::tryPublishNow_(const char* topic, const char* payload, uint8_t 
     const uint32_t internalCaps = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
     const uint32_t freeInternal = heap_caps_get_free_size(internalCaps);
     const uint32_t largestInternal = heap_caps_get_largest_free_block(internalCaps);
+    const uint32_t payloadBytes = (uint32_t)strlen(payload);
     if (freeInternal < Limits::NetworkPublish::MinInternalFreeBytes ||
         largestInternal < Limits::NetworkPublish::MinInternalLargestBlockBytes) {
         const uint32_t nowMs = millis();
+        if (memoryGuardBlockedSinceMs_ == 0U) memoryGuardBlockedSinceMs_ = nowMs ? nowMs : 1U;
+        ++memoryGuardRefusedTotal_;
+        if (memoryGuardRefusedSinceLog_ == 0U || payloadBytes < memoryGuardSizeMin_) memoryGuardSizeMin_ = payloadBytes;
+        if (payloadBytes > memoryGuardSizeMax_) memoryGuardSizeMax_ = payloadBytes;
+        ++memoryGuardRefusedSinceLog_;
         if (lastMemoryGuardLogMs_ == 0U ||
             (uint32_t)(nowMs - lastMemoryGuardLogMs_) >= 5000U) {
             lastMemoryGuardLogMs_ = nowMs;
-            LOGW("publish deferred: internal memory reserve free=%lu largest=%lu required_free=%lu required_largest=%lu",
+            // Messages waiting in the queue: each keeps a small fixed record, its
+            // payload is only built when it is sent.
+            QueueSnapshot snapshot{};
+            portENTER_CRITICAL(&jobsMux_);
+            snapshotQueueStatsNoLock_(snapshot, nowMs);
+            portEXIT_CRITICAL(&jobsMux_);
+            LOGW("publish deferred: internal memory reserve free=%lu largest=%lu required_free=%lu required_largest=%lu "
+                 "pending=%u refused=%lu size_min=%lu size_max=%lu",
                  (unsigned long)freeInternal,
                  (unsigned long)largestInternal,
                  (unsigned long)Limits::NetworkPublish::MinInternalFreeBytes,
-                 (unsigned long)Limits::NetworkPublish::MinInternalLargestBlockBytes);
+                 (unsigned long)Limits::NetworkPublish::MinInternalLargestBlockBytes,
+                 (unsigned)snapshot.used,
+                 (unsigned long)memoryGuardRefusedSinceLog_,
+                 (unsigned long)memoryGuardSizeMin_,
+                 (unsigned long)memoryGuardSizeMax_);
+            memoryGuardRefusedSinceLog_ = 0U;
+            memoryGuardSizeMin_ = 0U;
+            memoryGuardSizeMax_ = 0U;
         }
         return false;
+    }
+    if (memoryGuardBlockedSinceMs_ != 0U) {
+        LOGI("publish resumed after %lu ms: refused=%lu first_size=%lu",
+             (unsigned long)(millis() - memoryGuardBlockedSinceMs_),
+             (unsigned long)memoryGuardRefusedTotal_,
+             (unsigned long)payloadBytes);
+        memoryGuardBlockedSinceMs_ = 0U;
+        memoryGuardRefusedTotal_ = 0U;
+        memoryGuardRefusedSinceLog_ = 0U;
+        memoryGuardSizeMin_ = 0U;
+        memoryGuardSizeMax_ = 0U;
     }
 
     if (qos > 0U) {

@@ -370,6 +370,13 @@ private:
     uint32_t lastDataChangedTraceLogMs_ = 0;
     uint32_t lastPublishDispatchMs_ = 0;
     uint32_t lastMemoryGuardLogMs_ = 0;
+    // Publishes refused by the internal memory reserve: since the last log line,
+    // and over the whole blocked period (reported once publishing resumes).
+    uint32_t memoryGuardBlockedSinceMs_ = 0;
+    uint32_t memoryGuardRefusedTotal_ = 0;
+    uint32_t memoryGuardRefusedSinceLog_ = 0;
+    uint32_t memoryGuardSizeMin_ = 0;
+    uint32_t memoryGuardSizeMax_ = 0;
     uint32_t mqttClientStackReportDueMs_ = 0;
     bool mqttClientStackReportPending_ = false;
     uint32_t occLastReportMs_ = 0;
