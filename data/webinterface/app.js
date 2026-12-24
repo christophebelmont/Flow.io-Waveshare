@@ -202,9 +202,10 @@
 
       const promise = (async () => {
         try {
+          // A versioned URL never changes content: the browser may keep it.
           const response = await fetchWithBusyRetry(
             webI18nAssetUrlForLocale(normalized),
-            { cache: 'no-store' }
+            { cache: (forceReload || !webAssetVersion) ? 'no-store' : 'default' }
           );
           const payload = await response.json().catch(() => null);
           const source = payload && typeof payload === 'object' && payload.translations && typeof payload.translations === 'object'

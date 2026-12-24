@@ -7838,12 +7838,13 @@ void WebInterfaceModule::startServer_()
     server_.on("/api/runtime/manifest", HTTP_GET, [this, beginSpiffsAssetResponse, sendPreparedAssetResponse](AsyncWebServerRequest* request) {
         HttpLatencyScope latency(request, "/api/runtime/manifest");
         LOGD("runtime.call route=/api/runtime/manifest");
+        // Stored gzip-compressed in flash (about 40 KB instead of 650 KB) and
+        // fixed for a firmware build: the browser keeps the versioned URL.
         AsyncWebServerResponse* response =
-            request->beginResponse(200,
-                                   "application/json",
-                                   reinterpret_cast<const uint8_t*>(kRuntimeUiManifestJson),
-                                   sizeof(kRuntimeUiManifestJson) - 1U);
-        addNoCacheHeaders_(response);
+            request->beginResponse(200, "application/json", kRuntimeUiManifestJsonGz, kRuntimeUiManifestJsonGzSize);
+        response->addHeader("Content-Encoding", "gzip");
+        response->addHeader("Vary", "Accept-Encoding");
+        addCacheAwareAssetHeaders_(request, response);
         request->send(response);
     });
 
