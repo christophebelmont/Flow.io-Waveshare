@@ -30,12 +30,41 @@ API backend:
 Fallback:
 - si les chunks ne sont pas disponibles, le frontend retombe sur `cfgdocs.fr.json` / `cfgmods.fr.json`.
 
+## Sans accès à Internet
+
+Aucune page ne charge de ressource hors de l'ESP32 (contrôlé par
+`scripts/tests/test_web_offline_assets.py`).
+
+- Police d'icônes : `data/webinterface/msr.woff2`, extrait de Material Symbols
+  Rounded (Google, licence Apache 2.0) limité aux icônes utilisées par l'interface
+  et par le firmware (environ 55 Ko au lieu de plusieurs Mo). `app-core.js`
+  l'enregistre avec la version des fichiers, le navigateur la garde donc en cache.
+- Après l'ajout d'une icône, le test liste les noms manquants ; régénérer avec
+  `scripts/build_web_icon_font.py` (mode d'emploi en tête du script).
+
+## Premier chargement
+
+- `app-core.js` lit `/api/web/meta`, puis demande ensemble la feuille de style,
+  la structure (`sh.html`) et `app.js` ; `app.js` réutilise cette réponse meta
+  au lieu de la redemander.
+- Les fichiers versionnés (`?v=`) sont gardés par le navigateur, `sh.html` compris.
+- La version des fichiers est calculée à la compilation
+  (`webinterface/version.txt`), l'ESP32 n'a plus à relire tous les fichiers.
+- Le tableau de bord lit ses modules PoolLogic en une requête,
+  `GET /api/flowcfg/bundle?names=a,b,…` (16 modules, 48 Ko au plus), en même
+  temps que leur documentation ; en cas d'échec il revient à
+  `GET /api/flowcfg/module` module par module.
+- Dans l'image SPIFFS, les `.js` perdent leur indentation et leurs lignes de
+  commentaire (`scripts/web_minify.py`, environ 12 % de moins compressé) ; le
+  contenu des gabarits `` `…` `` est conservé tel quel.
+
 ## Compression
 Le pipeline compresse désormais aussi:
 - `app-core.js(.gz)`
 - `app-core.css(.gz)`
 - `pages/*.css(.gz)`
 - `wc/*.j(.gz)`
+- `modbus.js(.gz)`
 
 Scripts:
 - `scripts/gzip_web_assets.sh`

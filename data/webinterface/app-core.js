@@ -191,8 +191,30 @@
     return promise;
   }
 
-  async function fetchShellMarkup(url) {
-    var res = await busyFetch(url, { cache: 'no-store' }, { retries: 4 });
+  // Icon font served by flow.io itself: the interface needs no Internet access.
+  // display 'block' hides an icon name until its glyph can be drawn.
+  function registerIconFont(version) {
+    if (typeof FontFace !== 'function' || !document.fonts) return;
+    try {
+      var font = new FontFace('Material Symbols Rounded',
+        'url(' + assetUrl('/webinterface/msr.woff2', version) + ') format("woff2")',
+        { display: 'block', weight: '500 600' });
+      document.fonts.add(font);
+      font.load().catch(function () {});
+    } catch (err) {}
+  }
+
+  function preloadScript(href) {
+    var link = document.createElement('link');
+    link.rel = 'preload';
+    link.as = 'script';
+    link.href = href;
+    document.head.appendChild(link);
+  }
+
+  async function fetchShellMarkup(url, versioned) {
+    // A versioned shell URL never changes content: the browser may keep it.
+    var res = await busyFetch(url, { cache: versioned ? 'default' : 'no-store' }, { retries: 4 });
     if (!res.ok) throw new Error('shell');
     return res.text();
   }
@@ -203,6 +225,7 @@
     var data = await res.json();
     if (!data || data.ok !== true) throw new Error('meta');
     window.__FLOW_WEB_META__ = data;
+    window.__FLOW_WEB_META_AT__ = Date.now();
     var version = '';
     if (typeof data.web_asset_version === 'string') {
       version = data.web_asset_version.trim();
@@ -225,12 +248,19 @@
 
       window.__FLOW_WEB_ASSET_VERSION__ = version;
       storeVersion(version);
+      registerIconFont(version);
 
-      await loadCssOnce(assetUrl('/webinterface/app-core.css', version), { retries: 3 });
-      var shellMarkup = await fetchShellMarkup(assetUrl('/webinterface/sh.html', version));
-      root.innerHTML = shellMarkup;
+      // Request the style sheet, the shell and the application together; the
+      // script still runs only once the shell is in place.
+      var appUrl = assetUrl('/webinterface/app.js', version);
+      // Only a versioned URL is cached, so only it can be fetched ahead.
+      if (version) preloadScript(appUrl);
+      var cssReady = loadCssOnce(assetUrl('/webinterface/app-core.css', version), { retries: 3 });
+      var shellMarkup = fetchShellMarkup(assetUrl('/webinterface/sh.html', version), !!version);
+      await cssReady;
+      root.innerHTML = await shellMarkup;
       root.className = '';
-      await loadScriptOnce(assetUrl('/webinterface/app.js', version), { retries: 3 });
+      await loadScriptOnce(appUrl, { retries: 3 });
     } catch (err) {
       setBootStatus("Chargement de l'interface impossible.", true);
     }

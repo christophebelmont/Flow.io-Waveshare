@@ -60,8 +60,6 @@
     const deviceReachabilityProbeMs = 5000;
     const deviceReachabilityFetchTimeoutMs = 2500;
     const deviceReachabilityLostThreshold = 3;
-    const remoteMenuIconFontLinkId = 'flowMenuIconFontRemote';
-    const remoteMenuIconFontHref = 'https://fonts.googleapis.com/icon?family=Material+Symbols+Rounded&display=block';
     const remoteMenuIconLigatures = {
       'icon-dashboard': 'dashboard',
       'icon-io': 'cable',
@@ -120,8 +118,7 @@
     let networkTransport = 'none';
     let currentFlowTimeSourceLabel = '';
     let useRemoteMenuIcons = false;
-    let remoteMenuIconFontReady = false;
-    let remoteMenuIconFontPromise = null;
+    let iconFontReady = false;
     let appHeaderClockTimer = null;
     let deviceReachabilityTimer = null;
     let deviceReachabilityInFlight = false;
@@ -441,43 +438,16 @@
       return '';
     }
 
-    function ensureRemoteMenuIconFontLoaded() {
-      if (remoteMenuIconFontReady) return Promise.resolve(true);
-      if (remoteMenuIconFontPromise) return remoteMenuIconFontPromise;
-
-      remoteMenuIconFontPromise = new Promise((resolve) => {
-        let link = document.getElementById(remoteMenuIconFontLinkId);
-        if (link) {
-          remoteMenuIconFontReady = link.getAttribute('data-flow-ready') === '1';
-          if (remoteMenuIconFontReady) {
-            resolve(true);
-            return;
-          }
-          link.remove();
-        }
-        link = document.createElement('link');
-        link.id = remoteMenuIconFontLinkId;
-        link.rel = 'stylesheet';
-        link.href = remoteMenuIconFontHref;
-        let done = false;
-        const finalize = (ok) => {
-          if (done) return;
-          done = true;
-          remoteMenuIconFontReady = !!ok;
-          if (remoteMenuIconFontReady) {
-            link.setAttribute('data-flow-ready', '1');
-          }
-          resolve(remoteMenuIconFontReady);
-        };
-        link.onload = () => finalize(true);
-        link.onerror = () => finalize(false);
-        document.head.appendChild(link);
-        setTimeout(() => finalize(false), 2600);
-      }).finally(() => {
-        remoteMenuIconFontPromise = null;
-      });
-
-      return remoteMenuIconFontPromise;
+    // The icon font comes from flow.io (registered by app-core.js): wait for it.
+    function ensureIconFontLoaded() {
+      if (iconFontReady) return Promise.resolve(true);
+      if (!document.fonts || typeof document.fonts.load !== 'function') return Promise.resolve(false);
+      return document.fonts.load('24px "Material Symbols Rounded"', 'home')
+        .then((faces) => {
+          iconFontReady = faces.length > 0;
+          return iconFontReady;
+        })
+        .catch(() => false);
     }
 
     function menuFallbackLetter(label) {
@@ -1033,9 +1003,28 @@
         || phase === 'reboot' || phase === 'reconnect';
     }
 
+    // app-core.js has just read /api/web/meta to choose the asset version:
+    // the start-up reuses that answer instead of asking the ESP32 again.
+    const bootstrapWebMetaMaxAgeMs = 5000;
+    let bootstrapWebMetaTaken = false;
+
+    function freshBootstrapWebMeta() {
+      const meta = window.__FLOW_WEB_META__;
+      const fetchedAt = Number(window.__FLOW_WEB_META_AT__);
+      if (!meta || meta.ok !== true || !Number.isFinite(fetchedAt)) return null;
+      return Date.now() - fetchedAt <= bootstrapWebMetaMaxAgeMs ? meta : null;
+    }
+
+    function takeBootstrapWebMeta() {
+      if (bootstrapWebMetaTaken) return null;
+      bootstrapWebMetaTaken = true;
+      return freshBootstrapWebMeta();
+    }
+
     async function loadWebMeta(options) {
       try {
-        const data = await fetchOkJson('/api/web/meta', { cache: 'no-store' }, 'meta web indisponible');
+        const data = takeBootstrapWebMeta()
+          || await fetchOkJson('/api/web/meta', { cache: 'no-store' }, 'meta web indisponible');
         ingestWebProfileMeta(data);
 
         if (typeof data.web_asset_version === 'string') {
@@ -1320,8 +1309,16 @@
     }
 
     function startHeaderReachabilityProbe() {
-      renderHeaderReachability();
-      probeHeaderReachability().catch(() => {});
+      const initialMeta = freshBootstrapWebMeta();
+      if (initialMeta) {
+        syncRemoteDisplayPage(initialMeta);
+        deviceReachabilityMisses = 0;
+        deviceReachabilityReachable = true;
+        renderHeaderReachability();
+      } else {
+        renderHeaderReachability();
+        probeHeaderReachability().catch(() => {});
+      }
       if (deviceReachabilityTimer || !headerDeviceStatus) return;
       deviceReachabilityTimer = setInterval(() => {
         if (document.hidden) return;
@@ -2301,7 +2298,7 @@
                          deferredHeavyMs > 0 ? (deferredHeavyMs + 120) : 0,
                          async () => {
                            await loadWebMeta({ skipDrawerRuntimeRender: true });
-                           ensureRemoteMenuIconFontLoaded().catch(() => false);
+                           ensureIconFontLoaded().catch(() => false);
                            await refreshInfoFlowDomains(true);
                            renderInfoPanel();
                            if (pageToken !== pageLoadToken || !isPageActive('page-info') || !isInfoPageVisible()) return;
@@ -12539,33 +12536,56 @@
       poolConfigGrid.appendChild(card);
     }
 
+    // Reads every module the pool cards need: one /api/flowcfg/bundle request,
+    // or, if that fails (firmware without the route, answer too large), one
+    // request per module with at most two at a time so the ESP32 is not flooded.
+    async function poolConfigFetchModules(moduleNames, isCurrent) {
+      const names = moduleNames.map((name) => nettoyerNomFlowCfg(name));
+      try {
+        const bundle = await fetchOkJson(
+          '/api/flowcfg/bundle?names=' + encodeURIComponent(names.join(',')),
+          { cache: 'no-store' },
+          tr('pool.error.moduleRead', 'lecture {module} impossible').replace('{module}', names.join(', ')),
+          fetchWithBusyRetry
+        );
+        const found = bundle && bundle.modules && typeof bundle.modules === 'object' ? bundle.modules : null;
+        if (found && names.every((name) => found[name] && typeof found[name] === 'object')) {
+          return Object.fromEntries(names.map((name) => [name, found[name]]));
+        }
+      } catch (err) {
+      }
+      const modules = {};
+      const workers = Math.min(2, names.length);
+      await Promise.all(Array.from({ length: workers }, async (_, worker) => {
+        for (let index = worker; index < names.length; index += workers) {
+          if (!isCurrent()) return;
+          const payload = await poolConfigFetchModule(names[index]);
+          modules[payload.module] = payload.data;
+        }
+      }));
+      return modules;
+    }
+
     async function loadPoolConfig(forceRefresh) {
       const reqSeq = ++poolConfigReqSeq;
+      const isCurrent = () => reqSeq === poolConfigReqSeq;
       if (!poolConfigLoadedOnce || forceRefresh) poolConfigRenderSkeleton();
       if (forceRefresh) invalidatePoolDashboardSlots();
       try {
-        await poolConfigEnsureDocs().catch(() => {});
-        const modules = {};
         const allDefs = poolConfigModuleDefs.concat(poolDisinfectionModeDefs);
-        // Read independent ConfigStore modules with at most two workers, never
-        // dropping a module. This reduces first-paint time without flooding the ESP32.
-        const workers = Math.min(2, allDefs.length);
-        await Promise.all(Array.from({ length: workers }, async (_, worker) => {
-          for (let index = worker; index < allDefs.length; index += workers) {
-            if (reqSeq !== poolConfigReqSeq) return;
-            const payload = await poolConfigFetchModule(allDefs[index].module);
-            if (reqSeq !== poolConfigReqSeq) return;
-            modules[payload.module] = payload.data;
-          }
-        }));
-        if (reqSeq !== poolConfigReqSeq) return;
-        const alarmSlots = await fetchPoolAlarmSlots();
-        if (reqSeq !== poolConfigReqSeq) return;
+        // The field documentation, the values and the alarm slots do not
+        // depend on each other: request them together.
+        const [, modules, alarmSlots] = await Promise.all([
+          poolConfigEnsureDocs().catch(() => {}),
+          poolConfigFetchModules(allDefs.map((def) => def.module), isCurrent),
+          fetchPoolAlarmSlots()
+        ]);
+        if (!isCurrent()) return;
         poolConfigModulesCache = modules;
         poolConfigRender(modules, alarmSlots);
         poolConfigLoadedOnce = true;
       } catch (err) {
-        if (reqSeq !== poolConfigReqSeq) return;
+        if (!isCurrent()) return;
         poolConfigRenderError(err);
       }
     }
