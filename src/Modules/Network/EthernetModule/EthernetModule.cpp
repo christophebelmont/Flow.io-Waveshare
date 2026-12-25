@@ -25,6 +25,7 @@ const char* stateName(EthernetState s)
         case EthernetState::WaitingIp: return "WaitingIp";
         case EthernetState::Connected: return "Connected";
         case EthernetState::ErrorWait: return "ErrorWait";
+        case EthernetState::StoppedUntilReboot: return "StoppedUntilReboot";
         default: return "Unknown";
     }
 }
@@ -200,8 +201,19 @@ void EthernetModule::loop()
         case EthernetState::WaitingIp:
             if (gotIp_) {
                 setState_(EthernetState::Connected);
+            } else if (!linkUp_ && wifiStaConnected_() && (millis() - stateTs_) >= kStopWithoutLinkMs) {
+                // The W5500 driver and its network interface hold about 30 KB
+                // of internal RAM for nothing while Wi-Fi is in use.
+                LOGI("[NET] No Ethernet link after %lu ms and WiFi connected: Ethernet driver stopped until reboot",
+                     (unsigned long)kStopWithoutLinkMs);
+                cleanupDriver_();
+                setState_(EthernetState::StoppedUntilReboot);
             }
             delayNextCycle(pdMS_TO_TICKS(120));
+            break;
+
+        case EthernetState::StoppedUntilReboot:
+            delayNextCycle(pdMS_TO_TICKS(1000));
             break;
 
         case EthernetState::Connected:
