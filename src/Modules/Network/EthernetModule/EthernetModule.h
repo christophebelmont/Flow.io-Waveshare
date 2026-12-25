@@ -24,7 +24,10 @@ enum class EthernetState : uint8_t {
     Starting,
     WaitingIp,
     Connected,
-    ErrorWait
+    ErrorWait,
+    // No cable while Wi-Fi carries the network: the driver is stopped to give
+    // its internal RAM back, and Ethernet comes back at the next restart.
+    StoppedUntilReboot
 };
 
 struct EthernetConfig {

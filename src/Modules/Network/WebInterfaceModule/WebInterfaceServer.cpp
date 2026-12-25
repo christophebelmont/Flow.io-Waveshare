@@ -2454,6 +2454,100 @@ struct WaveshareDashboardRuntimeValue : DataValuePresentation {
 
 constexpr uint8_t kWaveshareDashboardSensorSlotCount = 10U;
 constexpr size_t kWebDashboardMaxSensorSelections = 64U;
+
+/**
+ * Runtime UI ids of each data value, built once from the generated manifest.
+ * /api/data/values lists hundreds of values: scanning the 1344 manifest items
+ * for each of them blocked the web task for seconds.
+ */
+class DataValueRuntimeIdIndex {
+public:
+    /** Calls @p emit for each runtime id bound to @p valueId. */
+    template <typename Emit>
+    bool forEach(uint16_t valueId, Emit&& emit)
+    {
+        if (!ensure_() || valueId >= ValueIds::Capacity) return false;
+        for (uint16_t i = offsets_[valueId]; i < offsets_[valueId + 1U]; ++i) emit(ids_[i]);
+        return true;
+    }
+
+private:
+    bool ensure_()
+    {
+        if (offsets_) return true;
+        const size_t offsetCount = size_t(ValueIds::Capacity) + 1U;
+        auto* offsets = static_cast<uint16_t*>(
+            heap_caps_calloc(offsetCount, sizeof(uint16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+        auto* ids = static_cast<RuntimeUiId*>(
+            heap_caps_malloc(kRuntimeUiManifestItemCount * sizeof(RuntimeUiId), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+        if (!offsets || !ids) {
+            heap_caps_free(offsets);
+            heap_caps_free(ids);
+            return false;
+        }
+        // Counting sort by data value: offsets[v]..offsets[v + 1] hold value v.
+        for (const auto& ui : kRuntimeUiManifestItems)
+            if (ui.dataValueId < ValueIds::Capacity) ++offsets[ui.dataValueId + 1U];
+        for (size_t v = 1U; v < offsetCount; ++v) offsets[v] = uint16_t(offsets[v] + offsets[v - 1U]);
+        uint16_t* next = static_cast<uint16_t*>(
+            heap_caps_malloc(offsetCount * sizeof(uint16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+        if (!next) {
+            heap_caps_free(offsets);
+            heap_caps_free(ids);
+            return false;
+        }
+        memcpy(next, offsets, offsetCount * sizeof(uint16_t));
+        for (const auto& ui : kRuntimeUiManifestItems)
+            if (ui.dataValueId < ValueIds::Capacity) ids[next[ui.dataValueId]++] = ui.id;
+        heap_caps_free(next);
+        ids_ = ids;
+        offsets_ = offsets;
+        return true;
+    }
+
+    uint16_t* offsets_ = nullptr;
+    RuntimeUiId* ids_ = nullptr;
+};
+
+/**
+ * Hardware behind each IO input (IO_BACKEND_*), read once per input: the
+ * binding is resolved at boot and stays fixed until the next restart.
+ */
+class IoInputBackendCache {
+public:
+    static constexpr uint8_t kUnknown = 0xFFU;
+    IoInputBackendCache()
+    {
+        memset(analog_, kUnknown, sizeof(analog_));
+        memset(digital_, kUnknown, sizeof(digital_));
+    }
+    uint8_t get(const IOServiceV2* io, IoId id)
+    {
+        uint8_t* slot = slotFor_(id);
+        if (!slot) return kUnknown;
+        if (*slot == kUnknown && io && io->meta) {
+            IoEndpointMeta meta{};
+            if (io->meta(io->ctx, id, &meta) == IO_OK) *slot = meta.backend;
+        }
+        return *slot;
+    }
+
+private:
+    uint8_t* slotFor_(IoId id)
+    {
+        if (id >= IO_ID_AI_BASE && id < IO_ID_AI_BASE + kSlots) return &analog_[id - IO_ID_AI_BASE];
+        if (id >= IO_ID_DI_BASE && id < IO_ID_DI_BASE + kSlots) return &digital_[id - IO_ID_DI_BASE];
+        return nullptr;
+    }
+    static constexpr uint8_t kSlots = 32U;
+    uint8_t analog_[kSlots];
+    uint8_t digital_[kSlots];
+};
+
+DataValueRuntimeIdIndex gDataValueRuntimeIds;
+IoInputBackendCache gIoInputBackends;
+// Dashboard sonde display: a=automatic, r=bar, c=semicircular dial, f=propeller, l=two-state lamp, v=value only.
+constexpr const char* kWebSondeDisplayModes = "arcflv";
 constexpr const char* kWebSensorSelectionNvsKey = "hmiwbsns";
 constexpr const char* kWebSensorPresentationNvsKey = "hmiwbprs"; // Legacy 32-card NVS string
 constexpr const char* kWebSensorPresentationBlobNvsKey = "hmiwbprb"; // Full 64-card NVS blob
@@ -2479,7 +2573,7 @@ bool webValidatePresentationEntries_(JsonArrayConst entries, const RuntimeUiId* 
         const char* mode = item[3].as<const char*>();
         if (!name || strlen(name) > 48U || !color || strlen(color) != 7U ||
             color[0] != '#' || !mode || strlen(mode) != 1U ||
-            (mode[0] != 'a' && mode[0] != 'r' && mode[0] != 'v' && mode[0] != 'c')) return false;
+            !strchr(kWebSondeDisplayModes, mode[0])) return false;
         if (item.size() == 6U) {
             if ((!item[4].is<float>() && !item[4].is<double>() && !item[4].is<int>() && !item[4].is<long>()) ||
                 (!item[5].is<float>() && !item[5].is<double>() && !item[5].is<int>() && !item[5].is<long>())) return false;
@@ -4005,7 +4099,7 @@ void sendWaveshareDashboardSlotsResponse_(Print& response,
         if (label[0] == '\0') waveshareDashboardFallbackLabel_(slot.runtimeUiId, label, sizeof(label));
 
         const char* tileColor = waveshareDashboardColorHex_(slot.colorId, (uint8_t)i);
-        char tileMode = 'a'; // a=automatic, r=bar, c=semicircular dial, v=value only
+        char tileMode = 'a'; // one of kWebSondeDisplayModes
         bool customRange = false;
         double customMin = 0.0, customMax = 0.0;
         for (JsonVariantConst entry : presentations) {
@@ -8057,6 +8151,7 @@ void WebInterfaceModule::startServer_()
         // Reserve once: AsyncResponseStream grows and copies on individual JSON writes.
         // Budget includes JSON escaping of each descriptor and runtime label.
         const bool sensorsOnly = request->hasParam("sondes");
+        if (!ioSvc_ && services_) ioSvc_ = services_->get<IOServiceV2>(ServiceId::Io);
         size_t count = 0;
         for (const auto& descriptor : kDataValues) {
             ValueSnapshot sample{};
@@ -8070,19 +8165,23 @@ void WebInterfaceModule::startServer_()
             ValueSnapshot value{}; ValueMetadata meta{};
             const bool defined = dataStore_ && dataStore_->values.read(descriptor.id, value, &meta) && dataValueCompatible(descriptor, meta);
             if (dataValueIsEquipment(descriptor) && !defined) continue;
-            if (sensorsOnly && (!defined || value.quality != ValueQuality::Valid ||
-                                !dataStore_->values.usable(descriptor.id))) continue;
+            // A value without a measurement yet (equipment switched off) is still
+            // offered for the dashboard: its sonde shows "Indisponible" until then.
+            if (sensorsOnly && (!defined || !dataStore_->values.usable(descriptor.id))) continue;
             if (!first) body->print(',');
             first = false;
             StaticJsonDocument<2048> item;
             item["id"] = descriptor.id;
             item["runtimeId"] = kDataRuntimeUiBase + descriptor.id;
             auto runtimeIds = item.createNestedArray("runtime_ids");
-            for (const auto& ui : kRuntimeUiManifestItems)
-                if (ui.dataValueId == descriptor.id) runtimeIds.add(ui.id);
+            if (!gDataValueRuntimeIds.forEach(descriptor.id, [&](RuntimeUiId id) { runtimeIds.add(id); })) {
+                for (const auto& ui : kRuntimeUiManifestItems)
+                    if (ui.dataValueId == descriptor.id) runtimeIds.add(ui.id);
+            }
             item["reference"] = descriptor.reference;
             item["name"] = dataValueLabel(descriptor.id, meta);
             if (sensorsOnly) {
+                item["available"] = value.quality == ValueQuality::Valid;
                 if (item.overflowed()) { sendTinyBusyJson_(request, "sensor_catalog_capacity"); return; }
                 serializeJson(item, *body);
                 continue;
@@ -8091,6 +8190,15 @@ void WebInterfaceModule::startServer_()
             item["kind"] = uint8_t(descriptor.kind);
             if (dataValueIsEquipment(descriptor) || descriptor.kind == DataValueKind::Tank || descriptor.kind == DataValueKind::Uptime)
                 item["equipment_slot"] = descriptor.slot;
+            // Hardware behind an IO input (IO_BACKEND_*): the page groups the
+            // optional I2C sensors, the MCP23017 and the GPIO inputs by it.
+            if (descriptor.kind == DataValueKind::Analog || descriptor.kind == DataValueKind::Digital ||
+                descriptor.kind == DataValueKind::Counter) {
+                const IoId ioId = descriptor.kind == DataValueKind::Analog
+                    ? IoId(IO_ID_AI_BASE + descriptor.slot) : IoId(IO_ID_DI_BASE + descriptor.slot);
+                const uint8_t backend = gIoInputBackends.get(ioSvc_, ioId);
+                if (backend != IoInputBackendCache::kUnknown) item["io_backend"] = backend;
+            }
             item["unit"] = defined ? meta.displayUnit : descriptor.unit;
             item["defined"] = defined;
             item["available"] = defined && value.quality == ValueQuality::Valid;
