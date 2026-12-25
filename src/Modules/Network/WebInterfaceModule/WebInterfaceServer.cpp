@@ -2454,6 +2454,8 @@ struct WaveshareDashboardRuntimeValue : DataValuePresentation {
 
 constexpr uint8_t kWaveshareDashboardSensorSlotCount = 10U;
 constexpr size_t kWebDashboardMaxSensorSelections = 64U;
+// Dashboard sonde display: a=automatic, r=bar, c=semicircular dial, f=propeller, l=two-state lamp, v=value only.
+constexpr const char* kWebSondeDisplayModes = "arcflv";
 constexpr const char* kWebSensorSelectionNvsKey = "hmiwbsns";
 constexpr const char* kWebSensorPresentationNvsKey = "hmiwbprs"; // Legacy 32-card NVS string
 constexpr const char* kWebSensorPresentationBlobNvsKey = "hmiwbprb"; // Full 64-card NVS blob
@@ -2479,7 +2481,7 @@ bool webValidatePresentationEntries_(JsonArrayConst entries, const RuntimeUiId* 
         const char* mode = item[3].as<const char*>();
         if (!name || strlen(name) > 48U || !color || strlen(color) != 7U ||
             color[0] != '#' || !mode || strlen(mode) != 1U ||
-            (mode[0] != 'a' && mode[0] != 'r' && mode[0] != 'v' && mode[0] != 'c')) return false;
+            !strchr(kWebSondeDisplayModes, mode[0])) return false;
         if (item.size() == 6U) {
             if ((!item[4].is<float>() && !item[4].is<double>() && !item[4].is<int>() && !item[4].is<long>()) ||
                 (!item[5].is<float>() && !item[5].is<double>() && !item[5].is<int>() && !item[5].is<long>())) return false;
@@ -4005,7 +4007,7 @@ void sendWaveshareDashboardSlotsResponse_(Print& response,
         if (label[0] == '\0') waveshareDashboardFallbackLabel_(slot.runtimeUiId, label, sizeof(label));
 
         const char* tileColor = waveshareDashboardColorHex_(slot.colorId, (uint8_t)i);
-        char tileMode = 'a'; // a=automatic, r=bar, c=semicircular dial, v=value only
+        char tileMode = 'a'; // one of kWebSondeDisplayModes
         bool customRange = false;
         double customMin = 0.0, customMax = 0.0;
         for (JsonVariantConst entry : presentations) {
@@ -8057,6 +8059,7 @@ void WebInterfaceModule::startServer_()
         // Reserve once: AsyncResponseStream grows and copies on individual JSON writes.
         // Budget includes JSON escaping of each descriptor and runtime label.
         const bool sensorsOnly = request->hasParam("sondes");
+        if (!ioSvc_ && services_) ioSvc_ = services_->get<IOServiceV2>(ServiceId::Io);
         size_t count = 0;
         for (const auto& descriptor : kDataValues) {
             ValueSnapshot sample{};
@@ -8070,8 +8073,9 @@ void WebInterfaceModule::startServer_()
             ValueSnapshot value{}; ValueMetadata meta{};
             const bool defined = dataStore_ && dataStore_->values.read(descriptor.id, value, &meta) && dataValueCompatible(descriptor, meta);
             if (dataValueIsEquipment(descriptor) && !defined) continue;
-            if (sensorsOnly && (!defined || value.quality != ValueQuality::Valid ||
-                                !dataStore_->values.usable(descriptor.id))) continue;
+            // A value without a measurement yet (equipment switched off) is still
+            // offered for the dashboard: its sonde shows "Indisponible" until then.
+            if (sensorsOnly && (!defined || !dataStore_->values.usable(descriptor.id))) continue;
             if (!first) body->print(',');
             first = false;
             StaticJsonDocument<2048> item;
@@ -8083,6 +8087,7 @@ void WebInterfaceModule::startServer_()
             item["reference"] = descriptor.reference;
             item["name"] = dataValueLabel(descriptor.id, meta);
             if (sensorsOnly) {
+                item["available"] = value.quality == ValueQuality::Valid;
                 if (item.overflowed()) { sendTinyBusyJson_(request, "sensor_catalog_capacity"); return; }
                 serializeJson(item, *body);
                 continue;
@@ -8091,6 +8096,16 @@ void WebInterfaceModule::startServer_()
             item["kind"] = uint8_t(descriptor.kind);
             if (dataValueIsEquipment(descriptor) || descriptor.kind == DataValueKind::Tank || descriptor.kind == DataValueKind::Uptime)
                 item["equipment_slot"] = descriptor.slot;
+            // Hardware behind an IO input (IO_BACKEND_*): the page groups the
+            // optional I2C sensors, the MCP23017 and the GPIO inputs by it.
+            if (ioSvc_ && ioSvc_->meta && (descriptor.kind == DataValueKind::Analog ||
+                                           descriptor.kind == DataValueKind::Digital ||
+                                           descriptor.kind == DataValueKind::Counter)) {
+                const IoId ioId = descriptor.kind == DataValueKind::Analog
+                    ? IoId(IO_ID_AI_BASE + descriptor.slot) : IoId(IO_ID_DI_BASE + descriptor.slot);
+                IoEndpointMeta ioMeta{};
+                if (ioSvc_->meta(ioSvc_->ctx, ioId, &ioMeta) == IO_OK) item["io_backend"] = ioMeta.backend;
+            }
             item["unit"] = defined ? meta.displayUnit : descriptor.unit;
             item["defined"] = defined;
             item["available"] = defined && value.quality == ValueQuality::Valid;

@@ -8610,6 +8610,8 @@
             ['a', 'Automatique (jauge si plage disponible)'],
             ['r', 'Barre horizontale'],
             ['c', 'Cadran semi-circulaire'],
+            ['f', 'Hélice (rotation)'],
+            ['l', 'Voyant (deux états)'],
             ['v', 'Valeur seule']
           ]) {
             const opt = document.createElement('option');
@@ -8698,13 +8700,18 @@
         maxSelections = Number.isInteger(Number(settings.max)) ? Number(settings.max) : 64;
         // Prefer DataStore friendly names when present; unit remains
         // a separate value on the dashboard and must not enter the name.
+        // A value without a measurement yet (equipment switched off) can be
+        // chosen too: its sonde shows "Indisponible" until the device answers.
         (Array.isArray(catalog?.values) ? catalog.values : dataValueCatalog || []).forEach((item) => {
-          if (!item || item.available === false || item.usable === false ||
-              !Array.isArray(item.runtime_ids)) return;
+          if (!item || item.usable === false || !Array.isArray(item.runtime_ids)) return;
+          const name = String(item.name || item.reference || '');
           item.runtime_ids.forEach((value) => {
             const id = Number(value);
             if (!Number.isInteger(id) || id <= 0 || id > 65535 || known.has(id)) return;
-            known.set(id, String(item.name || item.reference || ('Mesure ' + id)));
+            const label = name || ('Mesure ' + id);
+            known.set(id, item.available === false
+              ? label + ' (' + tr('data.unavailable', 'Indisponible').toLowerCase() + ')'
+              : label);
           });
         });
         (entries || []).forEach((entry) => {
@@ -8988,6 +8995,91 @@
       grid.style.setProperty('--sonde-card-height', Math.ceil(Math.max(58, commonHeight)) + 'px');
     }
 
+    // Two-state sensor values: a number other than 0, or an "on" word.
+    function sondeValueIsActive(text) {
+      const raw = String(text || '').trim().toLowerCase();
+      const number = Number(raw.replace(',', '.'));
+      if (raw !== '' && Number.isFinite(number)) return number !== 0;
+      return ['on', 'true', 'oui', 'yes', 'actif', 'active', 'ouvert', 'open'].includes(raw);
+    }
+
+    function buildSondeLampGraphic(label, active) {
+      const svgNS = 'http://www.w3.org/2000/svg';
+      const lamp = document.createElement('div');
+      lamp.className = 'status-sonde-slot-lamp';
+      lamp.setAttribute('role', 'img');
+      lamp.setAttribute('aria-label', label + ' : ' + (active
+        ? tr('dashboard.sondes.active', 'Actif') : tr('dashboard.sondes.inactive', 'Inactif')));
+      const svg = document.createElementNS(svgNS, 'svg');
+      svg.setAttribute('viewBox', '0 0 64 64');
+      svg.setAttribute('aria-hidden', 'true');
+      const halo = document.createElementNS(svgNS, 'circle');
+      halo.setAttribute('class', 'status-sonde-slot-lamp-halo');
+      const dot = document.createElementNS(svgNS, 'circle');
+      dot.setAttribute('class', 'status-sonde-slot-lamp-dot');
+      for (const circle of [halo, dot]) {
+        circle.setAttribute('cx', '32');
+        circle.setAttribute('cy', '32');
+        circle.setAttribute('r', '13');
+      }
+      svg.append(halo, dot);
+      lamp.appendChild(svg);
+      return lamp;
+    }
+
+    // Propeller inside a ring filled from the range minimum to its maximum; it
+    // turns faster as the value rises and stops at 0, below the range or
+    // without a measurement.
+    function buildSondeFanGraphic(label, progress, spinning, range) {
+      const svgNS = 'http://www.w3.org/2000/svg';
+      const fan = document.createElement('div');
+      fan.className = 'status-sonde-slot-fan';
+      fan.setAttribute('role', 'progressbar');
+      fan.setAttribute('aria-label', label);
+      if (range) {
+        fan.setAttribute('aria-valuemin', String(range[0]));
+        fan.setAttribute('aria-valuemax', String(range[1]));
+      }
+      const svg = document.createElementNS(svgNS, 'svg');
+      svg.setAttribute('viewBox', '0 0 64 64');
+      svg.setAttribute('aria-hidden', 'true');
+      const ring = (className) => {
+        const circle = document.createElementNS(svgNS, 'circle');
+        circle.setAttribute('class', className);
+        circle.setAttribute('cx', '32');
+        circle.setAttribute('cy', '32');
+        circle.setAttribute('r', '28');
+        return circle;
+      };
+      const track = ring('status-sonde-slot-fan-track');
+      const fill = ring('status-sonde-slot-fan-fill');
+      fill.setAttribute('pathLength', '100');
+      fill.setAttribute('stroke-dasharray', (progress * 100).toFixed(2) + ' 100');
+      fill.setAttribute('transform', 'rotate(-90 32 32)');
+      const rotor = document.createElementNS(svgNS, 'g');
+      rotor.setAttribute('class', 'status-sonde-slot-fan-rotor' + (spinning ? ' is-spinning' : ''));
+      // One turn takes 2.4 s at the range minimum, 0.3 s at its maximum.
+      if (spinning) rotor.style.animationDuration = (2.4 - 2.1 * progress).toFixed(2) + 's';
+      for (const angle of [0, 90, 180, 270]) {
+        const blade = document.createElementNS(svgNS, 'ellipse');
+        blade.setAttribute('cx', '32');
+        blade.setAttribute('cy', '22');
+        blade.setAttribute('rx', '4.5');
+        blade.setAttribute('ry', '9');
+        if (angle) blade.setAttribute('transform', 'rotate(' + angle + ' 32 32)');
+        rotor.appendChild(blade);
+      }
+      const hub = document.createElementNS(svgNS, 'circle');
+      hub.setAttribute('class', 'status-sonde-slot-fan-hub');
+      hub.setAttribute('cx', '32');
+      hub.setAttribute('cy', '32');
+      hub.setAttribute('r', '3.5');
+      rotor.appendChild(hub);
+      svg.append(track, fill, rotor);
+      fan.appendChild(svg);
+      return fan;
+    }
+
     function buildPoolSondeSlotsGrid(slots) {
       const activeSlots = Array.isArray(slots)
         ? slots.filter((slot) => slot && slot.enabled === true &&
@@ -9041,7 +9133,25 @@
         head.appendChild(metric);
         tile.appendChild(head);
 
-        if (hasRange && slot.displayMode !== 'v') {
+        if (slot.displayMode === 'l') {
+          // Read-only two-state sensor (PIR, contact...): a lamp, not a switch.
+          const active = available && sondeValueIsActive(display.value);
+          value.textContent = available
+            ? (active ? tr('dashboard.sondes.active', 'Actif') : tr('dashboard.sondes.inactive', 'Inactif'))
+            : (display.value || '-');
+          metric.querySelectorAll('.status-sonde-slot-unit').forEach((node) => node.remove());
+          tile.classList.add('is-dial', 'is-lamp');
+          if (active) tile.classList.add('is-active');
+          tile.appendChild(buildSondeLampGraphic(title.textContent, active));
+        } else if (slot.displayMode === 'f') {
+          tile.classList.add('is-dial', 'is-fan');
+          const progress = available && Number.isFinite(numericValue) && hasRange
+            ? Math.max(0, Math.min(1, (numericValue - rangeMin) / (rangeMax - rangeMin))) : 0;
+          const spinning = available && Number.isFinite(numericValue) && numericValue > 0 &&
+            (!hasRange || numericValue > rangeMin);
+          tile.appendChild(buildSondeFanGraphic(title.textContent, progress, spinning,
+            hasRange ? [rangeMin, rangeMax] : null));
+        } else if (hasRange && slot.displayMode !== 'v') {
         if (slot.displayMode === 'c') {
           tile.classList.add('is-dial');
           const dial = document.createElement('div');
@@ -14629,8 +14739,34 @@
       { key: 'safety', title: 'Sécurités et diagnostics', fields: ['interlock_state', 'block', 'driver_ready', 'driver_error', 'communication_degraded', 'quality'] },
       { key: 'telemetry', title: 'Télémétrie', fields: [] },
     ];
+    // Inside "Données": optional I2C sensors, the MCP23017 and the GPIO inputs
+    // get their own folded sub-list, keyed by the hardware behind the input
+    // (IO_BACKEND_* sent as io_backend), never by the displayed name.
+    const dataIoBackendGroups = [
+      { backend: 7, title: 'BME680/688' },
+      { backend: 6, title: 'BMP280' },
+      { backend: 5, title: 'SHT40' },
+      { backend: 8, title: 'INA226' },
+      { backend: 10, title: 'MCP23017' },
+      { backend: 0, title: 'Entrées I0x', key: 'data.group.gpioInputs' }
+    ];
+
+    function dataGeneralSections(items) {
+      const grouped = new Map(dataIoBackendGroups.map(group => [group.backend, []]));
+      const main = [];
+      items.forEach((item) => {
+        const rows = Number.isInteger(item.io_backend) ? grouped.get(item.io_backend) : null;
+        (rows || main).push(item);
+      });
+      return [{ items: main }].concat(dataIoBackendGroups.map(group => ({
+        title: group.key ? tr(group.key, group.title) : group.title,
+        foldKey: 'io-' + group.backend,
+        items: grouped.get(group.backend)
+      }))).filter(section => section.items.length);
+    }
+
     function dataEquipmentSections(slot, items) {
-      if (!Number.isInteger(slot)) return [{ items }];
+      if (!Number.isInteger(slot)) return dataGeneralSections(items);
       const remaining = new Map(items.map(item => [item.reference, item]));
       const output = 'd' + String(slot).padStart(2, '0');
       const references = new Map(items.map(item => [item.reference.slice(item.reference.indexOf('.') + 1), item.reference]));
@@ -14675,10 +14811,10 @@
           dataExposureEdits.push(entry);
           entriesById.set(item.id, entry);
         });
-        const available = dataValueCatalog.filter((item) => item.available === true);
-        const unavailable = dataValueCatalog.filter((item) => item.available !== true);
+        // Values without a measurement stay in their equipment group: their row
+        // is greyed and shows "Indisponible", their exposure stays editable.
         const groups = new Map();
-        available.forEach((item) => {
+        dataValueCatalog.forEach((item) => {
           const key = Number.isInteger(item.equipment_slot) ? item.equipment_slot : null;
           if (!groups.has(key)) groups.set(key, []);
           groups.get(key).push(item);
@@ -14688,20 +14824,10 @@
           const items = groups.get(slot);
           container.appendChild(buildDataValuesCard(items, entriesById, {
             groupKey: slot,
-            title: slot === null ? tr('data.sectionAvailable', 'Données disponibles') : dataEquipmentTitle(slot, dataValueCatalog),
-            hint: tr('data.availableHint', 'Valeurs mesurées en direct'),
-            unavailable: false
+            title: slot === null ? tr('data.sectionAvailable', 'Données') : dataEquipmentTitle(slot, dataValueCatalog),
+            hint: tr('data.availableHint', 'Valeurs mesurées en direct')
           }));
         });
-        if (unavailable.length) {
-          container.appendChild(buildDataValuesCard(unavailable, entriesById, {
-            groupKey: 'unavailable',
-            title: tr('data.sectionUnavailable', 'Données indisponibles'),
-            hint: tr('data.unavailableHint', 'Entrées configurées sans mesure'),
-            note: tr('data.unavailableNote', 'Ces entrées sont configurées mais ne renvoient aucune mesure. Leur exposition reste modifiable et prendra effet au redémarrage.'),
-            unavailable: true
-          }));
-        }
         renderDataValuesIntro();
         renderDataValuesChips();
         applyDataValuesFilter();
@@ -14817,6 +14943,7 @@
 
     function buildDataValueRow(item, entry) {
       const row = document.createElement('tr');
+      if (item.available !== true) row.className = 'is-unavailable';
       row.dataset.search = (String(item.name) + ' ' + String(item.reference)).toLowerCase();
 
       const nameCell = document.createElement('td');
@@ -14976,7 +15103,7 @@
     function buildDataValuesCard(items, entriesById, options) {
       const card = document.createElement('section');
       if (Number.isInteger(options.groupKey)) card.dataset.equipmentTitle = options.title.toLowerCase();
-      card.className = 'data-values-card' + (options.unavailable ? ' is-unavailable' : '');
+      card.className = 'data-values-card';
 
       const head = document.createElement('div');
       head.className = 'data-values-card-head';
@@ -14991,12 +15118,6 @@
         collapseGlyph.className = 'data-values-collapse-glyph';
         collapseButton.appendChild(collapseGlyph);
         head.appendChild(collapseButton);
-      }
-      if (options.unavailable) {
-        const icon = document.createElement('span');
-        icon.className = 'data-values-card-icon';
-        icon.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v-5"/><path d="M12 8h.01"/></svg>';
-        head.appendChild(icon);
       }
       const title = document.createElement('h2');
       title.textContent = options.title;
@@ -15054,38 +15175,56 @@
       headRow.appendChild(stateTh);
       thead.appendChild(headRow);
       table.appendChild(thead);
+      const foldedBodies = [];
       for (const section of dataEquipmentSections(options.groupKey, items)) {
         const tbody = table.createTBody();
         if (section.title) {
           const label = document.createElement('th');
           label.scope = 'rowgroup';
           label.colSpan = 4;
-          label.textContent = section.title;
+          if (section.foldKey) {
+            // Folded sub-list: the heading opens and closes its rows.
+            tbody.className = 'data-values-subgroup';
+            const toggle = document.createElement('button');
+            toggle.type = 'button';
+            toggle.className = 'data-values-subgroup-toggle';
+            const glyph = document.createElement('span');
+            glyph.className = 'data-values-collapse-glyph';
+            const name = document.createElement('span');
+            name.textContent = section.title;
+            const count = document.createElement('span');
+            count.className = 'data-values-subgroup-count';
+            count.textContent = String(section.items.length);
+            toggle.append(glyph, name, count);
+            label.appendChild(toggle);
+            const applyFolded = (folded) => {
+              tbody.classList.toggle('is-folded', folded);
+              glyph.textContent = folded ? '+' : '-';
+              toggle.setAttribute('aria-expanded', folded ? 'false' : 'true');
+            };
+            applyFolded(!expandedDataGroups.has(section.foldKey));
+            toggle.addEventListener('click', () => {
+              const folded = !tbody.classList.contains('is-folded');
+              if (folded) expandedDataGroups.delete(section.foldKey);
+              else expandedDataGroups.add(section.foldKey);
+              applyFolded(folded);
+            });
+            foldedBodies.push(tbody);
+          } else {
+            label.textContent = section.title;
+          }
           tbody.insertRow().appendChild(label);
         }
         section.items.forEach(item => tbody.appendChild(buildDataValueRow(item, entriesById.get(item.id))));
       }
+      // A search shows its matches even inside a folded sub-list.
+      if (foldedBodies.length) card.showSubgroupMatches = searching => card.classList.toggle('is-searching', searching);
       wrap.appendChild(table);
       card.appendChild(wrap);
-
-      let note = null;
-      if (options.note) {
-        note = document.createElement('div');
-        note.className = 'data-values-note';
-        const noteIcon = document.createElement('span');
-        noteIcon.className = 'data-values-note-icon';
-        noteIcon.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v-5"/><path d="M12 8h.01"/></svg>';
-        const noteText = document.createElement('span');
-        noteText.textContent = options.note;
-        note.appendChild(noteIcon);
-        note.appendChild(noteText);
-        card.appendChild(note);
-      }
 
       if (collapseButton) {
         const applyCollapsed = (collapsed) => {
           wrap.hidden = collapsed;
-          if (note) note.hidden = collapsed;
           collapseGlyph.textContent = collapsed ? '+' : '-';
           collapseButton.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
         };
@@ -15196,6 +15335,7 @@
         card.hidden = visible === 0;
         card.querySelector('.data-values-card-count').textContent = String(visible);
         if (card.showMatches) card.showMatches(query.length > 0 && visible > 0);
+        if (card.showSubgroupMatches) card.showSubgroupMatches(query.length > 0);
       });
     }
 
