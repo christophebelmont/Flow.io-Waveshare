@@ -64,8 +64,6 @@ public:
 
 private:
     static constexpr uint32_t kErrorRetryMs = 3000U;
-    /** Time without Ethernet link, Wi-Fi connected, before the driver is stopped. */
-    static constexpr uint32_t kStopWithoutLinkMs = 30000U;
 
     EthernetConfig cfgData_{};
     EthernetState state_ = EthernetState::Disabled;

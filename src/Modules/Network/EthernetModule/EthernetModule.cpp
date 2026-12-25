@@ -201,11 +201,12 @@ void EthernetModule::loop()
         case EthernetState::WaitingIp:
             if (gotIp_) {
                 setState_(EthernetState::Connected);
-            } else if (!linkUp_ && wifiStaConnected_() && (millis() - stateTs_) >= kStopWithoutLinkMs) {
+            } else if (!linkUp_ && wifiStaConnected_()) {
                 // The W5500 driver and its network interface hold about 30 KB
-                // of internal RAM for nothing while Wi-Fi is in use.
-                LOGI("[NET] No Ethernet link after %lu ms and WiFi connected: Ethernet driver stopped until reboot",
-                     (unsigned long)kStopWithoutLinkMs);
+                // of internal RAM for nothing while Wi-Fi is in use. Wi-Fi only
+                // connects after the Ethernet fallback delay, so a cable would
+                // already show a link here.
+                LOGI("[NET] No Ethernet link and WiFi connected: Ethernet driver stopped until reboot");
                 cleanupDriver_();
                 setState_(EthernetState::StoppedUntilReboot);
             }
