@@ -1850,10 +1850,6 @@ select.runtime-setpoint-input { width: auto; max-width: 120px; text-align: left;
 .data-values-collapse-glyph{display:block;transform:translateY(-0.5px);}
 .data-values-table-wrap[hidden]{display:none;}
 .data-values-table tr.is-unavailable td{color:#7b8aa0;}
-.data-values-subgroup-toggle{display:inline-flex;align-items:center;gap:8px;border:0;background:none;padding:0;font:inherit;color:inherit;cursor:pointer;}
-.data-values-subgroup-count{font-size:11px;font-weight:600;color:var(--text-muted);}
-.data-values-subgroup.is-folded tr[data-search]{display:none;}
-.data-values-card.is-searching .data-values-subgroup.is-folded tr[data-search]:not([hidden]){display:table-row;}
 .data-values-table tr.is-unavailable .data-value-name-text{color:#6b7c92;}
 
 .data-values-table-wrap{overflow-x:auto;}
@@ -2008,7 +2004,10 @@ select.runtime-setpoint-input { width: auto; max-width: 120px; text-align: left;
 .status-sonde-slot .status-sonde-slot-dial-fill{
   stroke:var(--sonde-color,var(--primary));
 }
-.status-sonde-slot-fan,.status-sonde-slot-lamp{width:64px;height:64px;margin:4px auto 0;}
+/* Graphic sondes: name and value stacked on the left, drawing on the right. */
+.status-sonde-slot.is-graphic{grid-template-columns:minmax(0,1fr) 56px;column-gap:10px;align-items:center;}
+.status-sonde-slot.is-graphic .status-sonde-slot-head{grid-column:1;grid-row:1;flex-direction:column;align-items:flex-start;gap:2px;}
+.status-sonde-slot-fan,.status-sonde-slot-lamp{grid-column:2;grid-row:1;width:56px;height:56px;}
 .status-sonde-slot-fan svg,.status-sonde-slot-lamp svg{width:100%;height:100%;display:block;overflow:visible;}
 .status-sonde-slot-fan-track{fill:none;stroke:var(--border);stroke-width:5;}
 .status-sonde-slot-fan-fill{fill:none;stroke:var(--sonde-color,var(--primary));stroke-width:5;stroke-linecap:round;transition:stroke-dasharray .2s ease;}

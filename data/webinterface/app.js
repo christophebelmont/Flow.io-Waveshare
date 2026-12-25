@@ -8701,17 +8701,14 @@
         // Prefer DataStore friendly names when present; unit remains
         // a separate value on the dashboard and must not enter the name.
         // A value without a measurement yet (equipment switched off) can be
-        // chosen too: its sonde shows "Indisponible" until the device answers.
+        // chosen too: its sonde shows no value until the device answers.
         (Array.isArray(catalog?.values) ? catalog.values : dataValueCatalog || []).forEach((item) => {
           if (!item || item.usable === false || !Array.isArray(item.runtime_ids)) return;
           const name = String(item.name || item.reference || '');
           item.runtime_ids.forEach((value) => {
             const id = Number(value);
             if (!Number.isInteger(id) || id <= 0 || id > 65535 || known.has(id)) return;
-            const label = name || ('Mesure ' + id);
-            known.set(id, item.available === false
-              ? label + ' (' + tr('data.unavailable', 'Indisponible').toLowerCase() + ')'
-              : label);
+            known.set(id, name || ('Mesure ' + id));
           });
         });
         (entries || []).forEach((entry) => {
@@ -8962,9 +8959,12 @@
         const chrome = (parseFloat(style.paddingLeft) || 0) +
           (parseFloat(style.paddingRight) || 0) + 2;
         // A dial stacks name and value; bar and value cards keep them side by side.
+        // A graphic card puts its 56 px drawing right of the stacked name and value.
         const content = card.classList.contains('is-dial')
           ? Math.max(142, title + 5, metric + 5)
-          : title + metric + 6;
+          : card.classList.contains('is-graphic')
+            ? 56 + 10 + Math.max(title, metric) + 6
+            : title + metric + 6;
         commonWidth = Math.max(commonWidth, Math.ceil(content + chrome + 3));
         const limits = card.querySelectorAll('.status-sonde-slot-range-values span, .status-sonde-slot-dial-ends span');
         if (limits.length === 2) {
@@ -9140,11 +9140,11 @@
             ? (active ? tr('dashboard.sondes.active', 'Actif') : tr('dashboard.sondes.inactive', 'Inactif'))
             : (display.value || '-');
           metric.querySelectorAll('.status-sonde-slot-unit').forEach((node) => node.remove());
-          tile.classList.add('is-dial', 'is-lamp');
+          tile.classList.add('is-graphic', 'is-lamp');
           if (active) tile.classList.add('is-active');
           tile.appendChild(buildSondeLampGraphic(title.textContent, active));
         } else if (slot.displayMode === 'f') {
-          tile.classList.add('is-dial', 'is-fan');
+          tile.classList.add('is-graphic', 'is-fan');
           const progress = available && Number.isFinite(numericValue) && hasRange
             ? Math.max(0, Math.min(1, (numericValue - rangeMin) / (rangeMax - rangeMin))) : 0;
           const spinning = available && Number.isFinite(numericValue) && numericValue > 0 &&
@@ -14739,9 +14739,10 @@
       { key: 'safety', title: 'Sécurités et diagnostics', fields: ['interlock_state', 'block', 'driver_ready', 'driver_error', 'communication_degraded', 'quality'] },
       { key: 'telemetry', title: 'Télémétrie', fields: [] },
     ];
-    // Inside "Données": optional I2C sensors, the MCP23017 and the GPIO inputs
-    // get their own folded sub-list, keyed by the hardware behind the input
-    // (IO_BACKEND_* sent as io_backend), never by the displayed name.
+    // Cards placed right after "Données": calculated values, then optional I2C
+    // sensors, the MCP23017 and the GPIO inputs, keyed by the hardware behind
+    // the input (IO_BACKEND_* sent as io_backend), never by the displayed name.
+    const dataValueKindDerived = 2; // DataValueKind::Derived (scripts/data_catalog.py)
     const dataIoBackendGroups = [
       { backend: 7, title: 'BME680/688' },
       { backend: 6, title: 'BMP280' },
@@ -14750,23 +14751,19 @@
       { backend: 10, title: 'MCP23017' },
       { backend: 0, title: 'Entrées I0x', key: 'data.group.gpioInputs' }
     ];
+    const dataGeneralGroups = [{ key: 'derived', title: 'Valeurs calculées', i18n: 'data.group.derived' }]
+      .concat(dataIoBackendGroups.map(group => ({ key: 'io-' + group.backend, title: group.title, i18n: group.key })));
 
-    function dataGeneralSections(items) {
-      const grouped = new Map(dataIoBackendGroups.map(group => [group.backend, []]));
-      const main = [];
-      items.forEach((item) => {
-        const rows = Number.isInteger(item.io_backend) ? grouped.get(item.io_backend) : null;
-        (rows || main).push(item);
-      });
-      return [{ items: main }].concat(dataIoBackendGroups.map(group => ({
-        title: group.key ? tr(group.key, group.title) : group.title,
-        foldKey: 'io-' + group.backend,
-        items: grouped.get(group.backend)
-      }))).filter(section => section.items.length);
+    function dataValueGroupKey(item) {
+      if (Number.isInteger(item.equipment_slot)) return item.equipment_slot;
+      if (Number(item.kind) === dataValueKindDerived) return 'derived';
+      if (Number.isInteger(item.io_backend) && dataIoBackendGroups.some(group => group.backend === item.io_backend))
+        return 'io-' + item.io_backend;
+      return null;
     }
 
     function dataEquipmentSections(slot, items) {
-      if (!Number.isInteger(slot)) return dataGeneralSections(items);
+      if (!Number.isInteger(slot)) return [{ items }];
       const remaining = new Map(items.map(item => [item.reference, item]));
       const output = 'd' + String(slot).padStart(2, '0');
       const references = new Map(items.map(item => [item.reference.slice(item.reference.indexOf('.') + 1), item.reference]));
@@ -14815,16 +14812,19 @@
         // is greyed and shows "Indisponible", their exposure stays editable.
         const groups = new Map();
         dataValueCatalog.forEach((item) => {
-          const key = Number.isInteger(item.equipment_slot) ? item.equipment_slot : null;
+          const key = dataValueGroupKey(item);
           if (!groups.has(key)) groups.set(key, []);
           groups.get(key).push(item);
         });
-        const sortedSlots = [...groups.keys()].sort((a, b) => (a ?? -1) - (b ?? -1));
-        sortedSlots.forEach(slot => {
-          const items = groups.get(slot);
-          container.appendChild(buildDataValuesCard(items, entriesById, {
-            groupKey: slot,
-            title: slot === null ? tr('data.sectionAvailable', 'Données') : dataEquipmentTitle(slot, dataValueCatalog),
+        const generalTitles = new Map(dataGeneralGroups.map(group =>
+          [group.key, group.i18n ? tr(group.i18n, group.title) : group.title]));
+        const orderedKeys = [null].concat(dataGeneralGroups.map(group => group.key))
+          .concat([...groups.keys()].filter(Number.isInteger).sort((a, b) => a - b));
+        orderedKeys.filter(key => groups.has(key)).forEach(key => {
+          container.appendChild(buildDataValuesCard(groups.get(key), entriesById, {
+            groupKey: key,
+            title: key === null ? tr('data.sectionAvailable', 'Données')
+              : (generalTitles.get(key) || dataEquipmentTitle(key, dataValueCatalog)),
             hint: tr('data.availableHint', 'Valeurs mesurées en direct')
           }));
         });
@@ -15102,7 +15102,7 @@
 
     function buildDataValuesCard(items, entriesById, options) {
       const card = document.createElement('section');
-      if (Number.isInteger(options.groupKey)) card.dataset.equipmentTitle = options.title.toLowerCase();
+      if (options.groupKey != null) card.dataset.equipmentTitle = options.title.toLowerCase();
       card.className = 'data-values-card';
 
       const head = document.createElement('div');
@@ -15175,50 +15175,17 @@
       headRow.appendChild(stateTh);
       thead.appendChild(headRow);
       table.appendChild(thead);
-      const foldedBodies = [];
       for (const section of dataEquipmentSections(options.groupKey, items)) {
         const tbody = table.createTBody();
         if (section.title) {
           const label = document.createElement('th');
           label.scope = 'rowgroup';
           label.colSpan = 4;
-          if (section.foldKey) {
-            // Folded sub-list: the heading opens and closes its rows.
-            tbody.className = 'data-values-subgroup';
-            const toggle = document.createElement('button');
-            toggle.type = 'button';
-            toggle.className = 'data-values-subgroup-toggle';
-            const glyph = document.createElement('span');
-            glyph.className = 'data-values-collapse-glyph';
-            const name = document.createElement('span');
-            name.textContent = section.title;
-            const count = document.createElement('span');
-            count.className = 'data-values-subgroup-count';
-            count.textContent = String(section.items.length);
-            toggle.append(glyph, name, count);
-            label.appendChild(toggle);
-            const applyFolded = (folded) => {
-              tbody.classList.toggle('is-folded', folded);
-              glyph.textContent = folded ? '+' : '-';
-              toggle.setAttribute('aria-expanded', folded ? 'false' : 'true');
-            };
-            applyFolded(!expandedDataGroups.has(section.foldKey));
-            toggle.addEventListener('click', () => {
-              const folded = !tbody.classList.contains('is-folded');
-              if (folded) expandedDataGroups.delete(section.foldKey);
-              else expandedDataGroups.add(section.foldKey);
-              applyFolded(folded);
-            });
-            foldedBodies.push(tbody);
-          } else {
-            label.textContent = section.title;
-          }
+          label.textContent = section.title;
           tbody.insertRow().appendChild(label);
         }
         section.items.forEach(item => tbody.appendChild(buildDataValueRow(item, entriesById.get(item.id))));
       }
-      // A search shows its matches even inside a folded sub-list.
-      if (foldedBodies.length) card.showSubgroupMatches = searching => card.classList.toggle('is-searching', searching);
       wrap.appendChild(table);
       card.appendChild(wrap);
 
@@ -15335,7 +15302,6 @@
         card.hidden = visible === 0;
         card.querySelector('.data-values-card-count').textContent = String(visible);
         if (card.showMatches) card.showMatches(query.length > 0 && visible > 0);
-        if (card.showSubgroupMatches) card.showSubgroupMatches(query.length > 0);
       });
     }
 

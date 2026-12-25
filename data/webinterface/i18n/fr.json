@@ -952,6 +952,7 @@
     "data.category.telemetry": "Télémétrie",
     "dashboard.sondes.active": "Actif",
     "dashboard.sondes.inactive": "Inactif",
+    "data.group.derived": "Valeurs calculées",
     "data.group.gpioInputs": "Entrées I0x",
     "data.sectionAvailable": "Données",
     "data.availableHint": "Valeurs mesurées en direct",
