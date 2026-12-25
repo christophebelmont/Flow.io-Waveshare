@@ -8448,6 +8448,18 @@
         .sort((a, b) => a.slot - b.slot);
     }
 
+    // Dashboard sonde displays; the firmware accepts the same letters
+    // (kWebSondeDisplayModes). The menu and the reading of saved settings both
+    // use this list so a new display cannot be dropped back to automatic.
+    const webSondeDisplayModes = [
+      ['a', 'Automatique (jauge si plage disponible)'],
+      ['r', 'Barre horizontale'],
+      ['c', 'Cadran semi-circulaire'],
+      ['f', 'Hélice (rotation)'],
+      ['l', 'Voyant (deux états)'],
+      ['v', 'Valeur seule']
+    ];
+
     // Only the Web dashboard uses hmi/web/sondes. The TFT keeps its own slots.
     async function openWebSondeManagementDialog(trigger) {
       const dialog = document.createElement('dialog');
@@ -8606,14 +8618,7 @@
           modeBox.textContent = 'Affichage';
           const mode = document.createElement('select');
           mode.className = 'control-input';
-          for (const [value, label] of [
-            ['a', 'Automatique (jauge si plage disponible)'],
-            ['r', 'Barre horizontale'],
-            ['c', 'Cadran semi-circulaire'],
-            ['f', 'Hélice (rotation)'],
-            ['l', 'Voyant (deux états)'],
-            ['v', 'Valeur seule']
-          ]) {
+          for (const [value, label] of webSondeDisplayModes) {
             const opt = document.createElement('option');
             opt.value = value;
             opt.textContent = label;
@@ -8744,7 +8749,7 @@
           selectedItem.name = (selectedItem.id === 2206 && savedName === 'PSI'
             ? 'Water Pressure' : savedName).slice(0, 48);
           if (isValidHexColor(item[2])) selectedItem.color = item[2];
-          if (['a', 'r', 'v', 'c'].includes(item[3])) selectedItem.mode = item[3];
+          if (webSondeDisplayModes.some(([mode]) => mode === item[3])) selectedItem.mode = item[3];
           if (item.length === 6 && Number.isFinite(item[4]) && Number.isFinite(item[5]) && item[5] > item[4]) {
             selectedItem.min = item[4];
             selectedItem.max = item[5];
