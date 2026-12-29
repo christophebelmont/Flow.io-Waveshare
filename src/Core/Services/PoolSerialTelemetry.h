@@ -109,8 +109,9 @@ inline constexpr size_t POOL_TELEMETRY_ALARMS = sizeof(kHeatPumpPolyAlarmFields)
 constexpr uint8_t POOL_INVERPRO_FAULTS = 0;
 constexpr uint8_t POOL_INVERPRO_STATUS = 1;
 constexpr uint8_t POOL_INVERPRO_CAPACITY = 2;
+// V1.5 also answers 2018-2020 and 3001 (IP30S tests, December 2026); reads stay at 8 registers or fewer.
 inline constexpr PoolTelemetryBlock kInverProBlocks[] = {
-    {2001, 4, 0}, {2007, 3, 4}
+    {2001, 4, 0}, {2007, 3, 4}, {2018, 3, 7}, {3001, 1, 10}
 };
 static_assert(sizeof(kInverProBlocks) / sizeof(kInverProBlocks[0]) <= POOL_TELEMETRY_BLOCKS);
 // These readings have no catalogue identity: every metric of the equipment bank is allocated.
@@ -120,7 +121,12 @@ inline constexpr PoolTelemetryField kInverProFields[] = {
     {"power", "Power", "W", 0, 3, 0, false, 1, POOL_TELEMETRY_NO_METRIC},
     {"energy", "Energy", "kWh", 1, 4, 0, false, .001f, POOL_TELEMETRY_NO_METRIC},
     {"mode_code", "Mode code", "", 1, 5, 0, false, 1, POOL_TELEMETRY_NO_METRIC},
-    {"software_version", "Software version", "", 1, 6, 0, false, 1, POOL_TELEMETRY_NO_METRIC}
+    {"software_version", "Software version", "", 1, 6, 0, false, 1, POOL_TELEMETRY_NO_METRIC},
+    // Meanings inferred from IP30S measurements, not from the manufacturer's protocol.
+    {"mains_voltage", "Mains voltage", "V", 2, 7, 0, false, 1, EquipmentMetric::Voltage},
+    {"current", "Current", "A", 2, 8, 0, false, .1f, EquipmentMetric::Current},
+    {"internal_temperature", "Internal temperature", "°C", 2, 9, 0, true, 1, EquipmentMetric::Ipm},
+    {"applied_setpoint", "Applied setpoint", "%", 3, 10, 0, false, 1, POOL_TELEMETRY_NO_METRIC}
 };
 // Manufacturer fault word, protocol V1 (RS485 Modbus protocol, 2023).
 inline constexpr PoolTelemetryAlarmField kInverProV1AlarmFields[] = {
@@ -279,7 +285,7 @@ inline constexpr PoolTelemetryMap poolTelemetryMap(PoolTelemetryProfile profile)
             return {kInverProBlocks, 1, 1, kInverProFields, 1, kInverProV1AlarmFields,
                     sizeof(kInverProV1AlarmFields) / sizeof(kInverProV1AlarmFields[0])};
         case PoolTelemetryProfile::InverProV15:
-            return {kInverProBlocks, 2, 1, kInverProFields, sizeof(kInverProFields) / sizeof(kInverProFields[0]),
+            return {kInverProBlocks, 4, 1, kInverProFields, sizeof(kInverProFields) / sizeof(kInverProFields[0]),
                     kInverProV15AlarmFields, sizeof(kInverProV15AlarmFields) / sizeof(kInverProV15AlarmFields[0])};
         case PoolTelemetryProfile::SpeckBadu:
             return {kSpeckBaduBlocks, 2, 0, kSpeckBaduFields, 2, nullptr, 0};

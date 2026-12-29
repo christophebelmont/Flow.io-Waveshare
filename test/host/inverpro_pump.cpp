@@ -19,6 +19,7 @@ struct Pump {
     bool queued = false, offline = false, loseNextAck = false, ignoreStart = false, v15 = true;
     uint16_t faults = 0, capacity = 0, measured = 0, power = 0;
     uint16_t energy = 1234, mode = 15, version = 102;
+    uint16_t voltage = 227, current = 16, temperature = 24;
     uint32_t lastReadAt = 0, longestReadGap = 0;
     std::vector<Frame> writes;
     std::vector<uint16_t> telemetryReads;
@@ -64,10 +65,21 @@ struct Pump {
                 const uint16_t values[] = {p.faults, uint16_t(p.measured ? 1 : 0), p.measured, p.power};
                 std::memcpy(response->values, values, sizeof(values));
             } else {
-                assert(p.pending.registerAddress == 2007 && p.pending.registerCount == 3);
+                // The pump rejects reads of more than 8 registers (exception 0x0B).
+                assert(p.pending.registerCount <= 8);
                 if (!p.v15) { response->result = MODBUS_RESULT_EXCEPTION; response->exceptionCode = 2; return MODBUS_RESULT_OK; }
-                const uint16_t values[] = {p.energy, p.mode, p.version};
-                std::memcpy(response->values, values, sizeof(values));
+                if (p.pending.registerAddress == 2007) {
+                    assert(p.pending.registerCount == 3);
+                    const uint16_t values[] = {p.energy, p.mode, p.version};
+                    std::memcpy(response->values, values, sizeof(values));
+                } else if (p.pending.registerAddress == 2018) {
+                    assert(p.pending.registerCount == 3);
+                    const uint16_t values[] = {p.voltage, p.current, p.temperature};
+                    std::memcpy(response->values, values, sizeof(values));
+                } else {
+                    assert(p.pending.registerAddress == 3001 && p.pending.registerCount == 1);
+                    response->values[0] = p.capacity;
+                }
             }
             return MODBUS_RESULT_OK;
         };
@@ -175,10 +187,15 @@ void readingsAndFaults() {
     assert(b["telemetry"]["energy"].as<float>() > 1.2339f && b["telemetry"]["energy"].as<float>() < 1.2341f);
     assert(b["telemetry"]["mode_code"].as<int>() == 15 && b["telemetry"]["software_version"].as<int>() == 102);
     v15.pump.faults = 0x0004; v15.advance(3000);
-    assert(json(v15.state(), PoolTelemetryProfile::InverProV15)["telemetry"]["pump_fault_no_water"].as<bool>());
+    auto d = json(v15.state(), PoolTelemetryProfile::InverProV15);
+    assert(d["telemetry"]["pump_fault_no_water"].as<bool>());
+    assert(d["telemetry"]["mains_voltage"].as<float>() == 227 && !strcmp(d["telemetry_units"]["mains_voltage"], "V"));
+    assert(d["telemetry"]["current"].as<double>() == 1.6 && d["telemetry"]["internal_temperature"].as<float>() == 24);
+    assert(d["telemetry"]["applied_setpoint"].as<float>() == 60);
     v15.pump.offline = true; v15.advance(15000);
     auto stale = json(v15.state(), PoolTelemetryProfile::InverProV15);
     assert(stale["telemetry"]["power"].isNull() && stale["telemetry"]["energy"].isNull());
+    assert(stale["telemetry"]["mains_voltage"].isNull() && stale["telemetry"]["applied_setpoint"].isNull());
 
     // V1.5 selected for a pump without registers 2007-2009: control is unaffected.
     Scenario wrong(PoolSerialModel::InverProV15);
@@ -187,6 +204,7 @@ void readingsAndFaults() {
     assert(wrong.state().phase == PoolCommandPhase::Applied && !wrong.state().communicationLost);
     auto c = json(wrong.state(), PoolTelemetryProfile::InverProV15);
     assert(c["telemetry"]["energy"].isNull() && !c["telemetry"]["power"].isNull() && c["telemetry_error"].as<int>() != 0);
+    assert(c["telemetry"]["mains_voltage"].isNull() && c["telemetry"]["applied_setpoint"].isNull());
 }
 
 void configuration() {

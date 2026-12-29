@@ -536,6 +536,11 @@ void PoolDeviceModule::registerDriverHa_(uint8_t slot)
             const HASensorEntry energy{"pooldev", s.haEnergySuffix, s.haEnergyName, s.haTopic,
                 "{{ value_json.telemetry.energy }}", nullptr, "mdi:counter", "kWh", true, nullptr, false, nullptr, "energy"};
             if (!haSvc_->addSensor(haSvc_->ctx, &energy)) LOGW("HA energy registration failed slot=%u", unsigned(slot));
+            snprintf(s.haAppliedSuffix, sizeof(s.haAppliedSuffix), "pd%u_applied_setpoint", unsigned(slot));
+            snprintf(s.haAppliedName, sizeof(s.haAppliedName), "%s · Consigne appliquée", s.def.label);
+            const HASensorEntry applied{"pooldev", s.haAppliedSuffix, s.haAppliedName, s.haTopic,
+                "{{ value_json.telemetry.applied_setpoint }}", nullptr, "mdi:speedometer", "%", true, nullptr, false, nullptr, "applied_setpoint"};
+            if (!haSvc_->addSensor(haSvc_->ctx, &applied)) LOGW("HA applied setpoint registration failed slot=%u", unsigned(slot));
         }
     }
 }

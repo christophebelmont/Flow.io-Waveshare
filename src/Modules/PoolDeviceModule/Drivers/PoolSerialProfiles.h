@@ -37,7 +37,8 @@ inline bool applyPoolSerialProfile(PoolSerialModel model, PoolDriverConfig& c)
         s.feedback = {kInverProBlocks[0].address, 3, RegisterOperation::Read};
         s.stopValue = 0; s.rawStep = 5;
         // The pump leaves remote control without traffic: keep polling it every second.
-        s.pollMs = 1000; s.timeoutMs = 1000; s.staleMs = 6000; s.telemetryStaleMs = 10000;
+        // Telemetry alternates with the feedback read: each V1.5 block is read every 6 s.
+        s.pollMs = 1000; s.timeoutMs = 1000; s.staleMs = 6000; s.telemetryStaleMs = 15000;
         s.telemetryProfile = model == PoolSerialModel::InverProV15 ?
             PoolTelemetryProfile::InverProV15 : PoolTelemetryProfile::InverProV1;
     } else if (poolSerialRpmPump(model)) {
