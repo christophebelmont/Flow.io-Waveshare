@@ -49,7 +49,8 @@ public:
     void init(ConfigStore& cfg, ServiceRegistry& services) override;
     void onConfigLoaded(ConfigStore& cfg, ServiceRegistry& services) override;
     void loop() override;
-    uint16_t taskStackSize() const override { return 4096; }
+    // Measured high-water: 536 bytes left of 4096 (log 2026-12-25); +1 KiB margin.
+    uint16_t taskStackSize() const override { return 5120; }
     uint32_t startDelayMs() const override {
         return 8000U;
     }
