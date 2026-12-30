@@ -161,6 +161,8 @@ private:
         char haPowerName[64]{};
         char haEnergySuffix[24]{};
         char haEnergyName[64]{};
+        char haAppliedSuffix[24]{};
+        char haAppliedName[64]{};
         bool retryExpiredCommand = false;
         bool driverReady = false;
         PoolDeviceTarget desired{};

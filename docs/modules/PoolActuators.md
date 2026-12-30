@@ -163,6 +163,11 @@ les trames relevées sur une IP30S et, pour la V1.5, le projet
 - Lecture `03`, registres 2001 à 2004 : défauts (16 bits), état (bit 0 = marche), vitesse réelle en %, puissance en W.
 - V1.5 seulement : registres 2007 à 2009, énergie (kWh × 1000), code de mode, version du logiciel.
   L'énergie tient sur 16 bits : elle ne peut pas dépasser 65,535 kWh avant de repartir.
+- V1.5 seulement, d'après des mesures sur une IP30S (décembre 2026) et non d'après le protocole du fabricant :
+  registres 2018 à 2020, tension secteur (V), courant (A × 10) et température interne (°C), et registre 3001
+  relu, consigne appliquée (%). La pompe refuse une lecture de plus de 8 registres (exception `0B`).
+  Chaque lecture de télémétrie alterne avec la lecture de l'état : chaque bloc est relu toutes les 6 s.
+  Une lecture refusée laisse les valeurs du bloc vides sans toucher à la communication ni au pilotage.
 
 | Bit de 2001 | V1 | V1.5 |
 |---|---|---|
