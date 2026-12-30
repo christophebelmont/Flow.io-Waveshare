@@ -473,13 +473,18 @@ void SerialDeviceDriver::linkFailure_(uint8_t result, uint32_t now)
     state_.communicationDegraded = true;
     state_.error = result;
     state_.changedAtMs = now;
+    // Logged once per outage: a device left switched off would otherwise
+    // repeat it every retry. "RS485 communication fresh" marks the recovery.
+    const bool firstFailure = communicationFailures_ == 0;
     if (communicationFailures_ < 4) ++communicationFailures_;
     recoveryRound_ = true;
     retryAt_ = now + (1000U << (communicationFailures_ - 1U));
-    LOGW("RS485 communication failure rev=%lu tx=%u result=%u failures=%u retry_in_ms=%lu observed_age_ms=%lu",
-         (unsigned long)revision_, transaction_, result, communicationFailures_,
-         (unsigned long)(retryAt_ - now),
-         (unsigned long)(state_.hasObservation ? now - state_.observedAtMs : UINT32_MAX));
+    if (firstFailure) {
+        LOGW("RS485 communication failure rev=%lu tx=%u result=%u retry_in_ms=%lu observed_age_ms=%lu",
+             (unsigned long)revision_, transaction_, result,
+             (unsigned long)(retryAt_ - now),
+             (unsigned long)(state_.hasObservation ? now - state_.observedAtMs : UINT32_MAX));
+    }
 }
 
 SerialDeviceDriver::Operation SerialDeviceDriver::firstRead_() const

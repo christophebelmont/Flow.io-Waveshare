@@ -970,8 +970,10 @@ void PoolLogicModule::applyDeviceControl_(uint8_t deviceSlot,
         const bool accepted = writeDeviceDesired_(deviceSlot, desired);
         fsm.rejectedSubmissionPending = info.sharedRs485 && !accepted;
         if (accepted) {
-            LOGI("%s %s", desired ? "Start" : "Stop", label ? label : "Pool Device");
+            // Only a new request is logged; the periodic resend of the same one
+            // (device not yet confirming, e.g. switched off) is not.
             if (desiredChanged) {
+                LOGI("%s %s", desired ? "Start" : "Stop", label ? label : "Pool Device");
                 emitDeviceActivity_(true, desired, deviceSlot, label, ActivityReason::Auto);
             }
         }
