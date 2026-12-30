@@ -13,13 +13,18 @@ if scripts_dir not in sys.path:
     sys.path.insert(0, scripts_dir)
 
 from version_utils import normalize_config_string
+from web_minify import minify_js
 
 Import("env")
 
 
 def _gzip_file(src: Path, dst: Path):
     dst.parent.mkdir(parents=True, exist_ok=True)
-    payload = gzip.compress(src.read_bytes(), mtime=0)
+    source = src.read_bytes()
+    if src.suffix == ".js":
+        # The filesystem copy drops indentation and comment lines (see web_minify).
+        source = minify_js(source.decode("utf-8")).encode("utf-8")
+    payload = gzip.compress(source, mtime=0)
     _write_bytes_if_changed(dst, payload)
 
 
@@ -139,6 +144,7 @@ if src_dir.exists():
         Path("webinterface/light.js"): Path("webinterface/light.js.gz"),
         Path("webinterface/prov.html"): Path("webinterface/prov.html.gz"),
         Path("webinterface/prov.js"): Path("webinterface/prov.js.gz"),
+        Path("webinterface/modbus.js"): Path("webinterface/modbus.js.gz"),
         Path("webinterface/runtimeui.json"): Path("webinterface/runtimeui.json.gz"),
     }
     cfgdoc_dir = src_dir / "wc"
@@ -165,6 +171,16 @@ if src_dir.exists():
         if src.exists():
             _gzip_file(src, staging_dir / dst_rel)
             desired.add(dst_rel)
+
+    # Fingerprint of the versioned web assets: the firmware reads it instead of
+    # hashing every asset itself the first time a page asks for its version.
+    web_fingerprint = hashlib.sha256()
+    for rel in sorted(r for r in desired if r.parts[0] in ("webinterface", "wc")):
+        web_fingerprint.update(rel.as_posix().encode("utf-8") + b"\0")
+        web_fingerprint.update(hashlib.sha256((staging_dir / rel).read_bytes()).digest())
+    version_rel = Path("webinterface/version.txt")
+    _write_bytes_if_changed(staging_dir / version_rel, web_fingerprint.hexdigest()[:8].encode("ascii"))
+    desired.add(version_rel)
 
     try:
         release_version = str(env.GetProjectOption("custom_version") or "0.0.0")

@@ -1229,7 +1229,7 @@ body.web-icons-disabled .control-field-apply{font-size:15px;font-weight:800;lett
 .logs-overlay-head h2{font-size:18px;margin:0;}
 .logs-overlay-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;}
 .logs-overlay-terminal{height:auto;border:0;border-radius:0;min-height:0;}
-.action-tile-msr{width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;color:var(--primary);font-size:28px;flex:0 0 30px;}
+.action-tile-msr{width:40px;height:40px;display:inline-flex;align-items:center;justify-content:center;justify-self:center;color:#2f9bff;font-size:40px;flex:0 0 40px;}
 :root[data-theme="dark"] .activity-range-card{background:var(--surface-soft);border-bottom-color:var(--border);}
 :root[data-theme="dark"] .activity-day-events{background:var(--surface);box-shadow:none;}
 :root[data-theme="dark"] .activity-row-icon{border-color:var(--surface);background:#173a56;}

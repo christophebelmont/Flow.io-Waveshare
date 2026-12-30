@@ -655,6 +655,36 @@ struct WebHeapCharBuffer {
     size_t capacity = 0;
 };
 
+enum class ModuleJsonStatus : uint8_t { Ok, NotFound, TooLarge, NoMemory };
+
+/**
+ * @brief Serialize one ConfigStore module and hand the JSON to @p emit.
+ *
+ * Branches such as hmi/web/sondes can exceed the MQTT state scratch size: the
+ * buffer grows (in PSRAM when possible) up to 64 KB rather than letting a
+ * truncated fragment reach an otherwise successful response.
+ */
+template <typename Emit>
+ModuleJsonStatus withModuleJson_(const ConfigStore& store, const char* module, Emit&& emit)
+{
+    constexpr size_t kMaxModuleJsonBytes = 64U * 1024U;
+    for (size_t capacity = Limits::Mqtt::Buffers::StateCfg;
+         capacity <= kMaxModuleJsonBytes;
+         capacity = (capacity == kMaxModuleJsonBytes)
+             ? kMaxModuleJsonBytes + 1U
+             : ((capacity > kMaxModuleJsonBytes / 2U) ? kMaxModuleJsonBytes : capacity * 2U)) {
+        WebHeapCharBuffer moduleJson(capacity);
+        if (!moduleJson) return ModuleJsonStatus::NoMemory;
+        bool truncated = false;
+        const bool found = store.toJsonModule(module, moduleJson.data, moduleJson.capacity, &truncated);
+        if (!found && !truncated) return ModuleJsonStatus::NotFound;
+        if (truncated) continue;
+        emit(moduleJson.data);
+        return ModuleJsonStatus::Ok;
+    }
+    return ModuleJsonStatus::TooLarge;
+}
+
 struct BootLogJsonPageCtx {
     WebInterfaceModule* self = nullptr;
     Print* response = nullptr;
@@ -1561,19 +1591,42 @@ uint32_t webAssetFingerprintFile_(uint32_t hash, const char* path)
     return hash;
 }
 
+// Fingerprint of the web assets, written into the filesystem image by
+// scripts/prepare_spiffs_data.py so the ESP32 does not re-read every asset.
+bool readBuildWebAssetFingerprint_(char* out, size_t outLen)
+{
+    if (!out || outLen < 9U || !SPIFFS.exists("/webinterface/version.txt")) return false;
+    File file = SPIFFS.open("/webinterface/version.txt", FILE_READ);
+    if (!file) return false;
+    const size_t got = file.readBytes(out, 8U);
+    file.close();
+    out[got] = '\0';
+    if (got != 8U) return false;
+    for (size_t i = 0; i < got; ++i) {
+        const char c = out[i];
+        if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return false;
+    }
+    return true;
+}
+
 const char* webAssetVersion_()
 {
     static char version[64] = {0};
     if (version[0] != '\0') return version;
 
-    uint32_t hash = 2166136261UL;
-    hash = webAssetFingerprintFile_(hash, "/webinterface/app-core.js.gz");
-    hash = webAssetFingerprintFile_(hash, "/webinterface/app-core.css.gz");
-    hash = webAssetFingerprintFile_(hash, "/webinterface/sh.html.gz");
-    hash = webAssetFingerprintFile_(hash, "/webinterface/app.js.gz");
-    hash = webAssetFingerprintFile_(hash, "/webinterface/modbus.js.gz");
-    hash = webAssetFingerprintFile_(hash, "/wc/i.j.gz");
-    snprintf(version, sizeof(version), "%s-%08lx", FirmwareVersion::BuildRef, (unsigned long)hash);
+    char fingerprint[9] = {0};
+    if (!readBuildWebAssetFingerprint_(fingerprint, sizeof(fingerprint))) {
+        // Filesystem images built before version.txt: hash the assets.
+        uint32_t hash = 2166136261UL;
+        hash = webAssetFingerprintFile_(hash, "/webinterface/app-core.js.gz");
+        hash = webAssetFingerprintFile_(hash, "/webinterface/app-core.css.gz");
+        hash = webAssetFingerprintFile_(hash, "/webinterface/sh.html.gz");
+        hash = webAssetFingerprintFile_(hash, "/webinterface/app.js.gz");
+        hash = webAssetFingerprintFile_(hash, "/webinterface/modbus.js.gz");
+        hash = webAssetFingerprintFile_(hash, "/wc/i.j.gz");
+        snprintf(fingerprint, sizeof(fingerprint), "%08lx", (unsigned long)hash);
+    }
+    snprintf(version, sizeof(version), "%s-%s", FirmwareVersion::BuildRef, fingerprint);
     return version;
 }
 
@@ -7764,12 +7817,13 @@ void WebInterfaceModule::startServer_()
     server_.on("/api/runtime/manifest", HTTP_GET, [this, beginSpiffsAssetResponse, sendPreparedAssetResponse](AsyncWebServerRequest* request) {
         HttpLatencyScope latency(request, "/api/runtime/manifest");
         LOGD("runtime.call route=/api/runtime/manifest");
+        // Stored gzip-compressed in flash (about 40 KB instead of 650 KB) and
+        // fixed for a firmware build: the browser keeps the versioned URL.
         AsyncWebServerResponse* response =
-            request->beginResponse(200,
-                                   "application/json",
-                                   reinterpret_cast<const uint8_t*>(kRuntimeUiManifestJson),
-                                   sizeof(kRuntimeUiManifestJson) - 1U);
-        addNoCacheHeaders_(response);
+            request->beginResponse(200, "application/json", kRuntimeUiManifestJsonGz, kRuntimeUiManifestJsonGzSize);
+        response->addHeader("Content-Encoding", "gzip");
+        response->addHeader("Vary", "Accept-Encoding");
+        addCacheAwareAssetHeaders_(request, response);
         request->send(response);
     });
 
@@ -8731,48 +8785,104 @@ void WebInterfaceModule::startServer_()
         snprintf(moduleName, sizeof(moduleName), "%s", moduleStr);
         sanitizeJsonString_(moduleName);
 
-        // ConfigStore branches (especially hmi/web/sondes) can exceed the
-        // MQTT state scratch size. Retry in PSRAM rather than embedding a
-        // truncated JSON fragment in an otherwise successful HTTP response.
-        constexpr size_t kMaxModuleJsonBytes = 64U * 1024U;
-        for (size_t capacity = Limits::Mqtt::Buffers::StateCfg;
-             capacity <= kMaxModuleJsonBytes;
-             capacity = (capacity == kMaxModuleJsonBytes)
-                 ? kMaxModuleJsonBytes + 1U
-                 : ((capacity > kMaxModuleJsonBytes / 2U)
-                     ? kMaxModuleJsonBytes : capacity * 2U)) {
-            WebHeapCharBuffer moduleJson(capacity);
-            if (!moduleJson) {
-                sendTinyBusyJson_(request, "web_scratch_alloc");
-                return;
-            }
-
-            bool truncated = false;
-            const bool found = cfgStore_->toJsonModule(
-                moduleStr, moduleJson.data, moduleJson.capacity, &truncated);
-            if (!found && !truncated) {
-                request->send(404, "application/json",
-                              "{\"ok\":false,\"err\":{\"code\":\"NotFound\",\"where\":\"flowcfg.module.get\"}}");
-                return;
-            }
-            if (truncated) continue;
-
-            AsyncResponseStream* response = request->beginResponseStream("application/json");
+        AsyncResponseStream* response = nullptr;
+        const ModuleJsonStatus status = withModuleJson_(*cfgStore_, moduleStr, [&](const char* json) {
+            response = request->beginResponseStream("application/json");
             addNoCacheHeaders_(response);
             response->print("{\"ok\":true,\"module\":");
             printJsonEscaped_(*response, moduleName);
             response->print(",\"truncated\":false,\"data\":");
-            response->print(moduleJson.data);
+            response->print(json);
             response->print('}');
+        });
+        if (status == ModuleJsonStatus::Ok) {
             request->send(response);
+        } else if (status == ModuleJsonStatus::NotFound) {
+            request->send(404, "application/json",
+                          "{\"ok\":false,\"err\":{\"code\":\"NotFound\",\"where\":\"flowcfg.module.get\"}}");
+        } else if (status == ModuleJsonStatus::NoMemory) {
+            sendTinyBusyJson_(request, "web_scratch_alloc");
+        } else {
+            LOGW("flowcfg.module.get: module '%s' exceeds the JSON limit", moduleStr);
+            request->send(507, "application/json",
+                          "{\"ok\":false,\"err\":{\"code\":\"PayloadTooLarge\",\"where\":\"flowcfg.module.get\"}}");
+        }
+    });
+
+    // Several modules in one answer: the dashboard reads about ten PoolLogic
+    // modules at start-up, one request each would cost a round trip apiece.
+    // An unknown module is left out of "modules"; a module that cannot be
+    // serialized fails the whole request and the page falls back to
+    // /api/flowcfg/module.
+    server_.on("/api/flowcfg/bundle", HTTP_GET, [this](AsyncWebServerRequest* request) {
+        HttpLatencyScope latency(request,
+                                 "/api/flowcfg/bundle",
+                                 kHttpLatencyFlowCfgInfoMs,
+                                 kHttpLatencyFlowCfgWarnMs);
+        if (!cfgStore_) {
+            request->send(503, "application/json",
+                          "{\"ok\":false,\"err\":{\"code\":\"NotReady\",\"where\":\"flowcfg.bundle\"}}");
+            return;
+        }
+        constexpr size_t kMaxModules = 16U;
+        constexpr size_t kMaxResponseBytes = 48U * 1024U;
+        char names[kMaxModules * 32U] = {0};
+        copyRequestParamValue_(request, "names", false, names, sizeof(names), "");
+        if (names[0] == '\0') {
+            request->send(400, "application/json",
+                          "{\"ok\":false,\"err\":{\"code\":\"InvalidArg\",\"where\":\"flowcfg.bundle.names\"}}");
             return;
         }
 
-        LOGW("flowcfg.module.get: module '%s' exceeds %lu-byte JSON limit",
-             moduleStr, (unsigned long)kMaxModuleJsonBytes);
-        request->send(507, "application/json",
-                      "{\"ok\":false,\"err\":{\"code\":\"PayloadTooLarge\",\"where\":\"flowcfg.module.get\"}}");
-        return;
+        AsyncResponseStream* response = request->beginResponseStream("application/json");
+        addNoCacheHeaders_(response);
+        response->print("{\"ok\":true,\"modules\":{");
+        size_t count = 0U;
+        size_t bytes = 0U;
+        bool firstModule = true;
+        ModuleJsonStatus failure = ModuleJsonStatus::Ok;
+        char* cursor = names;
+        while (cursor && *cursor && failure == ModuleJsonStatus::Ok) {
+            char* comma = strchr(cursor, ',');
+            if (comma) *comma = '\0';
+            char module[64] = {0};
+            snprintf(module, sizeof(module), "%s", cursor);
+            cursor = comma ? comma + 1 : nullptr;
+            if (module[0] == '\0') continue;
+            if (++count > kMaxModules) {
+                failure = ModuleJsonStatus::TooLarge;
+                break;
+            }
+            char moduleName[64] = {0};
+            snprintf(moduleName, sizeof(moduleName), "%s", module);
+            sanitizeJsonString_(moduleName);
+            const ModuleJsonStatus status = withModuleJson_(*cfgStore_, module, [&](const char* json) {
+                bytes += strlen(json) + strlen(moduleName) + 4U;
+                if (bytes > kMaxResponseBytes) return;
+                if (!firstModule) response->print(',');
+                firstModule = false;
+                printJsonEscaped_(*response, moduleName);
+                response->print(':');
+                response->print(json);
+            });
+            if (status == ModuleJsonStatus::NoMemory || status == ModuleJsonStatus::TooLarge) {
+                failure = status;
+            } else if (bytes > kMaxResponseBytes) {
+                failure = ModuleJsonStatus::TooLarge;
+            }
+        }
+        if (failure != ModuleJsonStatus::Ok) {
+            delete response;
+            if (failure == ModuleJsonStatus::NoMemory) {
+                sendTinyBusyJson_(request, "web_scratch_alloc");
+            } else {
+                request->send(507, "application/json",
+                              "{\"ok\":false,\"err\":{\"code\":\"PayloadTooLarge\",\"where\":\"flowcfg.bundle\"}}");
+            }
+            return;
+        }
+        response->print("}}");
+        request->send(response);
     });
 
     server_.on("/api/flowcfg/apply", HTTP_POST, [this](AsyncWebServerRequest* request) {
